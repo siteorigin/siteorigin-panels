@@ -8,13 +8,13 @@
  * SiteOrigin_Panels_Abilities::update_meta_layout(), and the Layout Block path
  * in SiteOrigin_Panels_Compat_Layout_Block::render_layout_block().
  *
- * @since {NEXT_VERSION}
+ * @since 2.37.0
  */
 class SiteOrigin_Panels_Layout_Update_Pre_Write {
 	/**
 	 * Fire the pre-write hook for one layout-update write.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.37.0
 	 *
 	 * @param array    $panels_data Sanitized layout exactly as it will be stored. The filter receives a deep copy.
 	 * @param int      $post_id     The post being written.
@@ -101,7 +101,7 @@ class SiteOrigin_Panels_Layout_Update_Pre_Write {
 		 * does not settle within 8 save-filter passes; then nothing is written
 		 * or rendered and this filter does not fire.
 		 *
-		 * @since {NEXT_VERSION}
+		 * @since 2.37.0
 		 * @api
 		 *
 		 * @param true|WP_Error $result      Pass-through; true means continue.

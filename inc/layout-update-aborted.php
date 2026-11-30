@@ -9,7 +9,7 @@
  * layout-update ability catches it and returns the WP_Error, so nothing is
  * stored or rendered.
  *
- * @since {NEXT_VERSION}
+ * @since 2.37.0
  */
 class SiteOrigin_Panels_Layout_Update_Aborted extends Exception {
 	/**

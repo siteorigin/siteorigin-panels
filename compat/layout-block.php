@@ -277,7 +277,7 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 			 * capability — AI-transformed output is prompt-injectable no matter
 			 * whose credential carries the request. Non-array returns are ignored.
 			 *
-			 * @since {NEXT_VERSION}
+			 * @since 2.36.0
 			 * @api
 			 *
 			 * @param array $panels_data The Layout Block's panels_data (grids, grid_cells, widgets).
