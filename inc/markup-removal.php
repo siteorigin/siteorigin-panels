@@ -335,7 +335,7 @@ class SiteOrigin_Panels_Markup_Removal {
 	 * is still reported. Identifiers only: no markup and no field values are
 	 * passed.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.39.0
 	 * @api
 	 *
 	 * @param array $report {

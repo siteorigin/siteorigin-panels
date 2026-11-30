@@ -741,7 +741,7 @@ class SiteOrigin_Panels_Renderer {
 		 * understand the page being rendered. Read-only; do not mutate $panels_data here
 		 * (use the `siteorigin_panels_data` filter for transforms).
 		 *
-		 * @since {NEXT_VERSION}
+		 * @since 2.36.0
 		 * @api
 		 *
 		 * @param array      $panels_data Canonical panels_data (grids, grid_cells, widgets).

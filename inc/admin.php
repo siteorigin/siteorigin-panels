@@ -442,7 +442,7 @@ class SiteOrigin_Panels_Admin {
 		 * layout here, the result is re-sanitized through process_raw_widgets()
 		 * below, so returned widgets are NEVER trusted raw.
 		 *
-		 * @since {NEXT_VERSION}
+		 * @since 2.36.0
 		 * @api
 		 *
 		 * @param array   $panels_data Canonical panels_data to be saved.
@@ -493,7 +493,7 @@ class SiteOrigin_Panels_Admin {
 		 * layout being saved. Read-only; to transform a layout before save use the
 		 * `siteorigin_panels_ai_layout_pre_save` filter.
 		 *
-		 * @since {NEXT_VERSION}
+		 * @since 2.36.0
 		 * @api
 		 *
 		 * @param array   $panels_data Final canonical panels_data being saved.
@@ -779,7 +779,7 @@ class SiteOrigin_Panels_Admin {
 							 * or when the new widget markup holds a script, an iframe, media, an embed, noscript
 							 * or template.
 							 *
-							 * @since {NEXT_VERSION}
+							 * @since 2.38.0
 							 *
 							 * @param string[] $classes Widget class names.
 							 */
