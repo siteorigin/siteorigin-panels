@@ -12,6 +12,12 @@ class SiteOrigin_Panels_Admin {
 	private $in_save_post;
 
 	/**
+	 * @var callable|null Read-only observer for the next process_raw_widgets()
+	 *                    call only. See observe_next_process_raw_widgets().
+	 */
+	private $widget_observer = null;
+
+	/**
 	 * @var bool Whether save_home_page() wrote the home page layout during this request.
 	 */
 	private $home_page_saved = false;
@@ -436,7 +442,7 @@ class SiteOrigin_Panels_Admin {
 		 * layout here, the result is re-sanitized through process_raw_widgets()
 		 * below, so returned widgets are NEVER trusted raw.
 		 *
-		 * @since {NEXT_VERSION}
+		 * @since 2.36.0
 		 * @api
 		 *
 		 * @param array   $panels_data Canonical panels_data to be saved.
@@ -487,7 +493,7 @@ class SiteOrigin_Panels_Admin {
 		 * layout being saved. Read-only; to transform a layout before save use the
 		 * `siteorigin_panels_ai_layout_pre_save` filter.
 		 *
-		 * @since {NEXT_VERSION}
+		 * @since 2.36.0
 		 * @api
 		 *
 		 * @param array   $panels_data Final canonical panels_data being saved.
@@ -757,11 +763,14 @@ class SiteOrigin_Panels_Admin {
 					array_unique(
 						array_filter(
 							/**
-							 * Filters the widget classes the Live Editor may update in place after an edit.
+							 * Filters the widget classes the Live Editor may update in place.
 							 *
 							 * After an edit to one of these widgets, the Live Editor fetches the preview twice
 							 * (before and after the edit) and replaces only that widget in the preview, if the two
-							 * pages are the same apart from it. Otherwise the preview reloads.
+							 * pages are the same apart from it. Otherwise the preview reloads. The same classes
+							 * are the ones that may be added, deleted or renumbered in the preview without a reload
+							 * when widgets or rows are added or deleted: a widget that is not listed makes that
+							 * change reload.
 							 *
 							 * List a class only if its front end needs no script setup: the replaced markup runs
 							 * no setup code. Page Builder's legacy widgets are not listed (the embedded video
@@ -770,7 +779,7 @@ class SiteOrigin_Panels_Admin {
 							 * or when the new widget markup holds a script, an iframe, media, an embed, noscript
 							 * or template.
 							 *
-							 * @since {NEXT_VERSION}
+							 * @since 2.38.0
 							 *
 							 * @param string[] $classes Widget class names.
 							 */
@@ -1312,7 +1321,16 @@ class SiteOrigin_Panels_Admin {
 		$widgets = array();
 
 		foreach ( $wp_widget_factory->widgets as $class => $widget_obj ) {
-			$class = preg_match( '/[0-9a-f]{32}/', $class ) ? get_class( $widget_obj ) : $class;
+			// A widget registered as an object is keyed by spl_object_hash() before
+			// WordPress 7.1, by the integer spl_object_id() in 7.1.0 and by
+			// 'spl_object_id:' . spl_object_id() from 7.1.1. Those keys change
+			// between requests, so the object's class is used instead. Any other key
+			// is the plugin's own name for the widget and is kept.
+			$is_instance_key = preg_match( '/[0-9a-f]{32}/', $class ) || (
+				function_exists( 'spl_object_id' ) &&
+				in_array( $class, array( spl_object_id( $widget_obj ), 'spl_object_id:' . spl_object_id( $widget_obj ) ), true )
+			);
+			$class = $is_instance_key ? get_class( $widget_obj ) : $class;
 			$widgets[ $class ] = array(
 				'class'       => $class,
 				'title'       => ! empty( $widget_obj->name ) ? $widget_obj->name : __( 'Untitled Widget', 'siteorigin-panels' ),
@@ -1404,6 +1422,11 @@ class SiteOrigin_Panels_Admin {
 	 * @return array
 	 */
 	public function process_raw_widgets( $widgets, $old_widgets = array(), $escape_classes = false, $force = false, $structural_only = false ) {
+		// Take the observer once, so a nested call (a Layout widget's own
+		// update(), or a save started from inside one) never sees it.
+		$observer = $this->widget_observer;
+		$this->widget_observer = null;
+
 		if ( empty( $widgets ) || ! is_array( $widgets ) ) {
 			return array();
 		}
@@ -1425,10 +1448,16 @@ class SiteOrigin_Panels_Admin {
 			}
 
 			if ( is_array( $widget ) ) {
-				$info = (array) ( is_array( $widget['panels_info'] ) ? $widget['panels_info'] : $widget['info'] );
+				$info = (array) (
+					isset( $widget['panels_info'] ) && is_array( $widget['panels_info'] )
+						? $widget['panels_info']
+						: ( isset( $widget['info'] ) ? $widget['info'] : array() )
+				);
 			} else {
 				$info = array();
 			}
+			// The widget as it entered, older `info` key included, so its identity is kept.
+			$observed_input = $observer !== null ? $widget : null;
 			unset( $widget['info'] );
 
 			$info[ 'class' ] = apply_filters( 'siteorigin_panels_widget_class', $info[ 'class' ] );
@@ -1485,9 +1514,30 @@ class SiteOrigin_Panels_Admin {
 			}
 
 			$widget['panels_info'] = $info;
+
+			if ( $observer !== null ) {
+				call_user_func( $observer, $i, $observed_input, $widget );
+			}
 		}
 
 		return $widgets;
+	}
+
+	/**
+	 * Watch the next process_raw_widgets() call, read-only.
+	 *
+	 * The observer is called once per widget with the widget's key, the widget
+	 * as it entered (with panels_info, or with the older info key for a legacy
+	 * widget) and the widget as it left (always with panels_info). The next
+	 * process_raw_widgets() call takes it and clears it, so no other call sees
+	 * it. Pass null to clear it. Used by the Layout Block markup-removed report.
+	 *
+	 * @internal
+	 *
+	 * @param callable|null $observer function( $key, $input, $output ).
+	 */
+	public function observe_next_process_raw_widgets( $observer ) {
+		$this->widget_observer = is_callable( $observer ) ? $observer : null;
 	}
 
 	/**

@@ -90,8 +90,8 @@ test( 'hasDeferredContent refuses shortcodes and auto-embed URLs in any widget v
 } );
 
 // A minimal element tree for needsDocumentSetup() and target().
-const el = ( tag, classes = [], children = [] ) => {
-	const node = { tagName: tag.toUpperCase(), classList: classes, children };
+const el = ( tag, classes = [], children = [], attributes = [] ) => {
+	const node = { tagName: tag.toUpperCase(), classList: classes, children, hasAttribute: ( name ) => attributes.includes( name ) };
 	node.querySelectorAll = ( selector ) => {
 		const all = [];
 		const walk = ( n ) => n.children.forEach( ( c ) => {
@@ -117,6 +117,8 @@ test( 'needsDocumentSetup finds scripts, media, embeds, noscript and template at
 	assert.equal( swap.needsDocumentSetup( el( 'div', [], [ el( 'blockquote', [ 'wp-embedded-content' ] ) ] ) ), true );
 	assert.equal( swap.needsDocumentSetup( el( 'div', [], [ el( 'figure', [ 'wp-block-embed', 'is-type-video' ] ) ] ) ), true );
 	assert.equal( swap.needsDocumentSetup( el( 'div', [ 'my-wp-embed' ] ) ), false, 'the prefix must start the class name' );
+	assert.equal( swap.needsDocumentSetup( el( 'div', [], [ el( 'div', [], [], [ 'data-siteorigin-parallax' ] ) ] ) ), true, 'a parallax background' );
+	assert.equal( swap.needsDocumentSetup( el( 'div', [], [], [ 'data-index' ] ) ), false );
 	assert.deepEqual( swap.documentSetupMarkup.classPrefixes, [ 'wp-embed', 'wp-block-embed' ] );
 } );
 
@@ -133,4 +135,25 @@ test( 'target refuses a widget that needs document setup', () => {
 	const twin = el( 'div' );
 	twin.id = 'panel-1-0-0-0';
 	assert.equal( swap.target( el( 'body', [], [ plain, twin ] ), 'panel-1-0-0-0' ), null, 'not unique' );
+} );
+
+test( 'pairStyles pairs the layout style blocks of two responses by key', () => {
+	const a = [ { key: 'siteorigin-panels-layouts-head', text: 'a{}' }, { key: 'panels-style-5', text: 'x' } ];
+	const b = [ { key: 'panels-style-5', text: 'y' }, { key: 'siteorigin-panels-layouts-head', text: 'b{}' } ];
+
+	assert.deepEqual( swap.pairStyles( a, b ), [
+		{ key: 'siteorigin-panels-layouts-head', before: 'a{}', after: 'b{}' },
+		{ key: 'panels-style-5', before: 'x', after: 'y' },
+	] );
+} );
+
+test( 'pairStyles is null for a missing, extra, duplicate or absent block', () => {
+	const head = { key: 'siteorigin-panels-layouts-head', text: 'a{}' };
+	const footer = { key: 'siteorigin-panels-layouts-footer', text: 'f{}' };
+
+	assert.equal( swap.pairStyles( [ head ], [ footer ] ), null, 'different keys' );
+	assert.equal( swap.pairStyles( [ head ], [ head, footer ] ), null, 'an extra block' );
+	assert.equal( swap.pairStyles( [ head, head ], [ head, head ] ), null, 'a duplicate key' );
+	assert.equal( swap.pairStyles( [], [] ), null, 'no block' );
+	assert.equal( swap.pairStyles( null, [ head ] ), null );
 } );

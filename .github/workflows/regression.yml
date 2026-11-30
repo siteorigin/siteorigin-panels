@@ -47,6 +47,18 @@ jobs:
         run: |
           npm ci
           npx gulp css browserify
+      # The pane fuzz spec (tests/e2e/builder-pane-fuzz.test.js) compares this revision's builder script with the base revision's.
+      # Pull requests only: elsewhere there is no earlier revision to compare with, and the spec is skipped.
+      - name: Build the base revision's builder script for the pane fuzz spec
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          mkdir -p tests/cache/fuzz/src
+          git archive FETCH_HEAD js/siteorigin-panels | tar -x -C tests/cache/fuzz/src
+          build/node_modules/.bin/browserify tests/cache/fuzz/src/js/siteorigin-panels/main.js -o tests/cache/fuzz/base.js
+          test -s tests/cache/fuzz/base.js
       # The browserify task runs babel, which rewrites the tracked Layout Block script. Test the committed one.
       - run: git checkout -- compat/js/
       - run: test -f js/siteorigin-panels.js && test -f css/admin.css
@@ -67,10 +79,10 @@ jobs:
         run: |
           npx --yes --package=less@4.4.1 lessc tests/deps/so-widgets-bundle/css/slider/slider.less tests/deps/so-widgets-bundle/css/slider/slider.css
           test -s tests/deps/so-widgets-bundle/css/slider/slider.css
-      - name: Layout Slider nested stretch integration
+      - name: Widgets Bundle integration (Layout Slider stretch, Heading Color)
         env:
           PANELS_E2E_WIDGETS_BUNDLE_ROOT: tests/deps/so-widgets-bundle
-        run: npm run e2e -- tests/e2e/layout-slider-stretch.test.js
+        run: npm run e2e -- tests/e2e/layout-slider-stretch.test.js tests/e2e/heading-color.test.js --workers=1
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -55,7 +55,7 @@
  *     stored meta as-is (no render-time re-sanitize), so the save pass is the
  *     only floor this surface gets.
  *
- * @since {NEXT_VERSION}
+ * @since 2.36.0
  * @api
  */
 class SiteOrigin_Panels_AI_Exposure {
@@ -88,7 +88,7 @@ class SiteOrigin_Panels_AI_Exposure {
 	 * and the route path `/layouts/(?P<id>\d+)` are load-bearing; a premium
 	 * addon binds to them. Do not rename.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.36.0
 	 * @api
 	 */
 	public function register_routes() {
@@ -120,7 +120,7 @@ class SiteOrigin_Panels_AI_Exposure {
 	 * Authorization, not just authentication: the caller must be able to edit
 	 * the target post to read its layout.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.36.0
 	 * @api
 	 *
 	 * @param WP_REST_Request $request The REST request.
@@ -150,7 +150,7 @@ class SiteOrigin_Panels_AI_Exposure {
 	 * Public API — premium-addon-facing, read-only in Phase 1. The response
 	 * shape (post_id / source / layouts) is a committed contract.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.36.0
 	 * @api
 	 *
 	 * @param WP_REST_Request $request The REST request.
@@ -195,7 +195,7 @@ class SiteOrigin_Panels_AI_Exposure {
 	 * gets its 0-based ordinal in document order (see the index walk below). This
 	 * index is the LOCKED selector `layout-update` accepts as `block_index`.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.36.0
 	 * @api
 	 *
 	 * @param int $post_id Post ID of the layout to read.
@@ -263,7 +263,7 @@ class SiteOrigin_Panels_AI_Exposure {
 	 * Single source of truth for the block-name resolution shared by the read
 	 * labeller and the Abilities API targeted write.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.36.0
 	 * @api
 	 *
 	 * @return string
@@ -296,7 +296,7 @@ class SiteOrigin_Panels_AI_Exposure {
 	 * unavailable (or the post has no content) this returns an empty list rather
 	 * than fataling.
 	 *
-	 * @since {NEXT_VERSION}
+	 * @since 2.36.0
 	 * @api
 	 *
 	 * @param WP_Post $post The post to inspect.
