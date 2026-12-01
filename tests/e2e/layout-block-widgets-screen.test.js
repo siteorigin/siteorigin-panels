@@ -126,6 +126,12 @@ const openWidgetsScreen = async ( page ) => {
 	await expect( root.locator( '.so-builder-toolbar' ) ).toBeVisible( { timeout: 30000 } );
 	await expect( root.locator( '.so-widget' ).first() ).toBeVisible();
 
+	// Copy Content sends the same layout request from the builder itself (view/builder.js
+	// handleContentChange()). Turn it off, so every held request is the block's own.
+	await page.evaluate( () => {
+		window.panelsOptions.copy_content = false;
+	} );
+
 	return root;
 };
 
@@ -197,17 +203,24 @@ test.describe( 'Layout Block on the block widgets screen', () => {
 		expect( await blockText( page ) ).toBe( 'B' );
 	} );
 
-	test( 'right after Done the widget area has unsaved changes', async () => {
+	test( 'leaving the screen right after Done warns about unsaved changes', async () => {
 		const { page } = ctx;
 		const root = await openWidgetsScreen( page );
 		expect( await hasUnsavedWidgetAreas( page ) ).toBe( false );
 		await editText( page, root, hold, 'B' );
 
-		// The unsaved-changes warning on leaving the screen reads this same state.
-		expect( await hasUnsavedWidgetAreas( page ) ).toBe( true );
-
 		// The edit is in the block while every layout request still waits for its answer.
 		expect( await blockText( page ) ).toBe( 'B' );
+		expect( await hasUnsavedWidgetAreas( page ) ).toBe( true );
+
+		// A reload asks first.
+		const dialog = page.waitForEvent( 'dialog', { timeout: 10000 } );
+		const reload = page.reload();
+		const warning = await dialog;
+		expect( warning.type() ).toBe( 'beforeunload' );
+		await warning.accept();
+		await reload;
+		expect( await storedText( admin ), 'nothing was saved' ).toBe( 'A' );
 	} );
 
 	test( 'an edit back to the saved text is kept over an earlier answer', async () => {
@@ -232,10 +245,13 @@ test.describe( 'Layout Block on the block widgets screen', () => {
 /**
  * Widgets Bundle fields whose values have been lost when their sanitizers ran again over stored
  * output (posts, media, select, icon, font). Each is stored once, then sent through its own form in
- * the builder and saved, twice in one session. The stored values must not change. The run mounts the
- * Widgets Bundle (PANELS_E2E_WIDGETS_BUNDLE_ROOT); without it this test fails rather than skips.
+ * the builder and saved, twice in one session. The stored values must stay the values entered, and
+ * each widget must render them. Needs the Widgets Bundle (PANELS_E2E_WIDGETS_BUNDLE_ROOT), as the
+ * Widgets Bundle integration run in CI sets.
  */
 test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets screen', () => {
+	test.skip( ! process.env.PANELS_E2E_WIDGETS_BUNDLE_ROOT, 'Requires Widgets Bundle.' );
+
 	let admin;
 	let ctx;
 	let attachmentId;
@@ -279,6 +295,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		} );
 		expect( media.status(), await media.text() ).toBe( 201 );
 		attachmentId = ( await media.json() ).id;
+
 	} );
 
 	test.afterAll( async () => {
@@ -318,9 +335,16 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 				panels_info: info( 'SiteOrigin_Widgets_ImageGrid_Widget', 3 ),
 			},
 		] );
+		const entered = {
+			buttonIcon: 'fontawesome-sow-fas-star',
+			buttonAlign: 'left',
+			buttonFont: 'Arvo',
+			carouselPosts: { post_type: 'post', orderby: 'title', order: 'ASC', posts_per_page: '3' },
+			carouselDefaultThumbnail: attachmentId,
+			gridImages: [ attachmentId ],
+		};
 		await seedWidgetArea( admin, layout, { paragraph: true } );
-		const seeded = fieldValues( await storedLayout( admin ) );
-		expect( seeded.gridImages, 'the seeded image grid holds the image' ).toEqual( [ attachmentId ] );
+		expect( fieldValues( await storedLayout( admin ) ), 'as stored' ).toEqual( entered );
 
 		ctx = await newLoggedInPage( browser, process.env.WP_USERNAME, process.env.WP_PASSWORD );
 		const { page } = ctx;
@@ -344,7 +368,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		}
 		await expectWidgetsSave( page, () => updateButton( page ).click() );
 		expect( await storedText( admin ) ).toBe( 'B' );
-		expect( fieldValues( await storedLayout( admin ) ), 'after the first save' ).toEqual( seeded );
+		expect( fieldValues( await storedLayout( admin ) ), 'after the first save' ).toEqual( entered );
 
 		// A second save in the same session, from an edit to another block in the area.
 		await page.evaluate( () => {
@@ -353,15 +377,29 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( id, { content: 'Paragraph two' } );
 		} );
 		await expectWidgetsSave( page, () => updateButton( page ).click() );
-		expect( fieldValues( await storedLayout( admin ) ), 'after the second save' ).toEqual( seeded );
+		expect( fieldValues( await storedLayout( admin ) ), 'after the second save' ).toEqual( entered );
 		await hold.release();
 
-		const front = await page.request.get( siteUrl( '' ) );
+		const front = await page.goto( siteUrl( '' ) );
 		expect( front.status() ).toBe( 200 );
 		const html = await front.text();
-		expect( html ).toContain( 'Go 1405' );
-		expect( html ).toContain( 'Paragraph two' );
 		expect( html ).not.toMatch( /Fatal error|<b>Warning<\/b>|<b>Notice<\/b>|Warning: |Notice: / );
+		const area = page.locator( '#panels-e2e-sidebar' );
+		await expect( area ).toContainText( 'Paragraph two' );
+
+		// The button: its text, left alignment, star icon and font.
+		const button = area.locator( '.so-widget-sow-button' );
+		await expect( button ).toContainText( 'Go 1405' );
+		await expect( button.locator( '.ow-button-base.ow-button-align-left' ) ).toHaveCount( 1 );
+		await expect( button.locator( '[data-sow-icon]' ) ).toHaveCount( 1 );
+		expect( await button.locator( 'a' ).first().evaluate( ( el ) => getComputedStyle( el ).fontFamily ) ).toContain( 'Arvo' );
+
+		// The Post Carousel prints nothing on this site, before this change as after it (its template
+		// needs posts its query finds, tpl/base.php), so its posts value is checked in storage only.
+		await expect( area.locator( '.so-widget-sow-post-carousel' ) ).toHaveCount( 1 );
+
+		// The image grid: the stored image.
+		await expect( area.locator( '.so-widget-sow-image-grid img[src*="panels-e2e-1405"]' ) ).toHaveCount( 1 );
 
 		expectNoPageErrors( ctx.errors );
 	} );

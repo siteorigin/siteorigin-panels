@@ -261,6 +261,12 @@ test.describe( 'Layout Block layout requests in the post editor', () => {
 		}
 		await expect( root.locator( '.so-widget' ).first() ).toBeVisible( { timeout: 30000 } );
 		expect( await blockText( page ) ).toBe( 'A' );
+
+		// Copy Content sends the same layout request from the builder itself (view/builder.js
+		// handleContentChange()). Turn it off, so every held request is the block's own.
+		await page.evaluate( () => {
+			window.panelsOptions.copy_content = false;
+		} );
 		expect( await savingLocked( page ) ).toBe( false );
 	} );
 
