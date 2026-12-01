@@ -253,8 +253,8 @@ function SiteOriginPanelsLayoutBlock(props) {
               if (builderViewRef.current && builderViewRef.current.pendingContentChange === pendingContentChange) {
                 builderViewRef.current.pendingContentChange = null;
               }
-            })["catch"](function () {// A failed request leaves the block's layout as it was. Saving
-              // (helpers/utils.js saveBlockEditor()) reads the rejection itself.
+            })["catch"](function () {// A failed request leaves the block's layout as it was. This chain
+              // only clears pendingContentChange, so its rejection needs no handling.
             });
           }
         }

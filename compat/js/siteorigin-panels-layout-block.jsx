@@ -237,8 +237,8 @@ function SiteOriginPanelsLayoutBlock( props ) {
 									builderViewRef.current.pendingContentChange = null;
 								}
 							} ).catch( () => {
-								// A failed request leaves the block's layout as it was. Saving
-								// (helpers/utils.js saveBlockEditor()) reads the rejection itself.
+								// A failed request leaves the block's layout as it was. This chain
+								// only clears pendingContentChange, so its rejection needs no handling.
 							} );
 						}
 					}
