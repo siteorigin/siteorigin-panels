@@ -315,7 +315,18 @@ const holdLayoutRequests = async ( page ) => {
 	let sent = 0;
 	let finished = 0;
 	const isLayoutRequest = ( request ) => request.url().includes( 'admin-ajax.php' ) && ( request.postData() || '' ).includes( 'action=so_panels_builder_content_json' );
-	const settle = () => expect.poll( () => finished, { timeout: 20000 } ).toBe( sent - held.length );
+	// Answers let through since watch(), which counts the ones the page has handled.
+	let released = 0;
+	let watching = false;
+
+	// The answers are in. When watching, also wait until jQuery has run their callbacks: it fires
+	// ajaxComplete after them.
+	const settle = async () => {
+		await expect.poll( () => finished, { timeout: 20000 } ).toBe( sent - held.length );
+		if ( watching ) {
+			await page.waitForFunction( ( count ) => window.panelsE2eLayoutAnswers >= count, released, { timeout: 20000 } );
+		}
+	};
 
 	page.on( 'requestfinished', ( request ) => {
 		if ( isLayoutRequest( request ) ) {
@@ -338,16 +349,31 @@ const holdLayoutRequests = async ( page ) => {
 	return {
 		sent: () => sent,
 		held: () => held.length,
+		// Count the layout answers the page handles from now on. Call once the page has loaded.
+		watch: async () => {
+			released = 0;
+			watching = true;
+			await page.evaluate( () => {
+				window.panelsE2eLayoutAnswers = 0;
+				window.jQuery( document ).on( 'ajaxComplete', ( event, xhr, settings ) => {
+					if ( String( settings.data || '' ).includes( 'action=so_panels_builder_content_json' ) ) {
+						window.panelsE2eLayoutAnswers++;
+					}
+				} );
+			} );
+		},
 		release: async ( { oldestFirst = false, fulfill } = {} ) => {
 			while ( held.length ) {
 				const route = oldestFirst ? held.shift() : held.pop();
 				await ( fulfill ? route.fulfill( fulfill ) : route.continue() );
+				released++;
 				await settle();
 			}
 		},
 		releaseOne: async ( { oldest = true, fulfill } = {} ) => {
 			const route = oldest ? held.shift() : held.pop();
 			await ( fulfill ? route.fulfill( fulfill ) : route.continue() );
+			released++;
 			await settle();
 		},
 	};

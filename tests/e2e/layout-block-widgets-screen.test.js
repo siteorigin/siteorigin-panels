@@ -23,7 +23,7 @@ const {
 } = require( './builder-helpers' );
 
 const SIDEBAR = 'panels-e2e-sidebar';
-const OPTIONS = [ 'panels_e2e_classic_widgets', 'sidebars_widgets', 'widget_block', 'siteorigin_widgets_active' ];
+const OPTIONS = [ 'panels_e2e_classic_widgets', 'sidebars_widgets', 'widget_block' ];
 const LAYOUT_BLOCK = 'siteorigin-panels/layout-block';
 
 const cell = { grid: 0, index: 0, weight: 1, style: {} };
@@ -226,12 +226,12 @@ test.describe( 'Layout Block on the block widgets screen', () => {
 	test( 'an edit back to the saved text is kept over an earlier answer', async () => {
 		const { page } = ctx;
 		const root = await openWidgetsScreen( page );
+		await hold.watch();
 		await editText( page, root, hold, 'B' );
 		await editText( page, root, hold, 'A' );
 
 		// Any layout request still waiting now gets its answer, the one for "B" last.
 		await hold.release();
-		await page.waitForTimeout( 500 );
 		expect( await blockText( page ) ).toBe( 'A' );
 
 		// The builder marks an edited widget as raw, so the area can stay unsaved here. Save it if so.
@@ -244,7 +244,8 @@ test.describe( 'Layout Block on the block widgets screen', () => {
 
 /**
  * Widgets Bundle fields whose values have been lost when their sanitizers ran again over stored
- * output (posts, media, select, icon, font). Each is stored once, then sent through its own form in
+ * output (posts, media, repeated media, select, icon, font). The widgets are ones the Widgets
+ * Bundle turns on by default. Each is stored once, then sent through its own form in
  * the builder and saved, twice in one session. The stored values must stay the values entered, and
  * each widget must render them. Needs the Widgets Bundle (PANELS_E2E_WIDGETS_BUNDLE_ROOT), as the
  * Widgets Bundle integration run in CI sets.
@@ -262,7 +263,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		const byClass = ( name ) => layout.widgets.find( ( w ) => w.panels_info && w.panels_info.class === name ) || {};
 		const button = byClass( 'SiteOrigin_Widget_Button_Widget' );
 		const carousel = byClass( 'SiteOrigin_Widget_PostCarousel_Widget' );
-		const grid = byClass( 'SiteOrigin_Widgets_ImageGrid_Widget' );
+		const slider = byClass( 'SiteOrigin_Widget_Slider_Widget' );
 
 		return {
 			buttonIcon: button.button_icon && button.button_icon.icon_selected,
@@ -271,7 +272,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			// The posts field's form adds its own defaults to the query, so compare the keys it was given.
 			carouselPosts: typeof carousel.posts === 'string' ? Object.fromEntries( [ 'post_type', 'orderby', 'order', 'posts_per_page' ].map( ( key ) => [ key, new URLSearchParams( carousel.posts ).get( key ) ] ) ) : carousel.posts,
 			carouselDefaultThumbnail: carousel.default_thumbnail,
-			gridImages: ( grid.images || [] ).map( ( image ) => image.image ),
+			sliderImages: ( slider.frames || [] ).map( ( frame ) => [ frame.background_image, frame.foreground_image ] ),
 		};
 	};
 
@@ -284,8 +285,6 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 
 		const button = await rest( admin, 'GET', '/wp/v2/widget-types/sow-button' );
 		expect( button.status, 'the Widgets Bundle is active (set PANELS_E2E_WIDGETS_BUNDLE_ROOT)' ).toBe( 200 );
-		const active = saved.siteorigin_widgets_active.exists && saved.siteorigin_widgets_active.value ? saved.siteorigin_widgets_active.value : {};
-		await uiOption( admin, 'siteorigin_widgets_active', { value: { ...active, button: true, 'post-carousel': true, 'image-grid': true } } );
 
 		// One image for the media fields.
 		const png = Buffer.from( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64' );
@@ -331,8 +330,8 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 				panels_info: info( 'SiteOrigin_Widget_PostCarousel_Widget', 2 ),
 			},
 			{
-				images: [ { image: attachmentId, title: 'Image 1405', url: '' } ],
-				panels_info: info( 'SiteOrigin_Widgets_ImageGrid_Widget', 3 ),
+				frames: [ { background_image: attachmentId, foreground_image: attachmentId, url: '' } ],
+				panels_info: info( 'SiteOrigin_Widget_Slider_Widget', 3 ),
 			},
 		] );
 		const entered = {
@@ -341,7 +340,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			buttonFont: 'Arvo',
 			carouselPosts: { post_type: 'post', orderby: 'title', order: 'ASC', posts_per_page: '3' },
 			carouselDefaultThumbnail: attachmentId,
-			gridImages: [ attachmentId ],
+			sliderImages: [ [ attachmentId, attachmentId ] ],
 		};
 		await seedWidgetArea( admin, layout, { paragraph: true } );
 		expect( fieldValues( await storedLayout( admin ) ), 'as stored' ).toEqual( entered );
@@ -394,12 +393,12 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		await expect( button.locator( '[data-sow-icon]' ) ).toHaveCount( 1 );
 		expect( await button.locator( 'a' ).first().evaluate( ( el ) => getComputedStyle( el ).fontFamily ) ).toContain( 'Arvo' );
 
-		// The Post Carousel prints nothing on this site, before this change as after it (its template
-		// needs posts its query finds, tpl/base.php), so its posts value is checked in storage only.
+		// The Post Carousel prints its posts only when its query finds some (tpl/base.php), which it
+		// does not on the test site, so its posts value is checked in storage only.
 		await expect( area.locator( '.so-widget-sow-post-carousel' ) ).toHaveCount( 1 );
 
-		// The image grid: the stored image.
-		await expect( area.locator( '.so-widget-sow-image-grid img[src*="panels-e2e-1405"]' ) ).toHaveCount( 1 );
+		// The slider: the stored image.
+		await expect( area.locator( '.so-widget-sow-slider img[src*="panels-e2e-1405"]' ).first() ).toBeAttached();
 
 		expectNoPageErrors( ctx.errors );
 	} );

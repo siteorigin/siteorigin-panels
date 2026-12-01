@@ -267,6 +267,7 @@ test.describe( 'Layout Block layout requests in the post editor', () => {
 		await page.evaluate( () => {
 			window.panelsOptions.copy_content = false;
 		} );
+		await hold.watch();
 		expect( await savingLocked( page ) ).toBe( false );
 	} );
 
@@ -324,6 +325,13 @@ test.describe( 'Layout Block layout requests in the post editor', () => {
 		await hold.release();
 		await expect.poll( () => savingLocked( page ) ).toBe( false );
 		expect( await blockText( page ) ).toBe( 'A' );
+
+		// Saved and stored as "A".
+		await page.evaluate( () => wp.data.dispatch( 'core/editor' ).savePost() );
+		await waitForSaved( page );
+		const raw = await rawStorage( admin, postId );
+		expect( raw.blocks ).toHaveLength( 1 );
+		expect( raw.blocks[ 0 ].widgets.map( ( w ) => w.text ) ).toEqual( [ 'A' ] );
 	} );
 
 	test( 'a failed answer keeps the layout and unlocks saving', async () => {
