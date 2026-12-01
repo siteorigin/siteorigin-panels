@@ -39,7 +39,10 @@ function SiteOriginIsPanelsEqual(newPanelsData, oldPanelsData) {
   return keys.every(function (k) {
     return SiteOriginIsPanelsEqual(newPanelsData[k], oldPanelsData[k]);
   });
-}
+} // Numbers each Layout Block layout request, so every request holds its own save lock.
+
+
+var siteOriginLayoutBlockRequests = 0;
 
 function SiteOriginPanelsLayoutBlock(props) {
   var editing = props.editing,
@@ -157,7 +160,10 @@ function SiteOriginPanelsLayoutBlock(props) {
       config: config
     }); // Make sure panelsData is defined and clone so that we don't alter the underlying attribute.
 
-    var initialPanelsData = JSON.parse(JSON.stringify(jQuery.extend({}, panelsData))); // Disable block selection while dragging rows or widgets.
+    var initialPanelsData = JSON.parse(JSON.stringify(jQuery.extend({}, panelsData))); // The layout last handed to onContentChange. Each change is compared with this, not with the
+    // layout the block opened with, so a change back to an earlier layout is still sent.
+
+    var lastPanelsData = initialPanelsData; // Disable block selection while dragging rows or widgets.
 
     var rowOrWidgetMouseDown = function rowOrWidgetMouseDown(e) {
       // toggleSelection(false) tells the block editor to not start its own drag-selection
@@ -234,7 +240,10 @@ function SiteOriginPanelsLayoutBlock(props) {
 
       var newPanelsData = builderViewRef.current.getData();
 
-      if (!SiteOriginIsPanelsEqual(initialPanelsData, newPanelsData)) {
+      if (!SiteOriginIsPanelsEqual(lastPanelsData, newPanelsData)) {
+        // A copy: getData() shares nested objects with the builder, which changes them in place.
+        lastPanelsData = JSON.parse(JSON.stringify(newPanelsData));
+
         if (typeof onContentChangeRef.current === 'function') {
           var pendingContentChange = onContentChangeRef.current(newPanelsData);
 
@@ -244,6 +253,8 @@ function SiteOriginPanelsLayoutBlock(props) {
               if (builderViewRef.current && builderViewRef.current.pendingContentChange === pendingContentChange) {
                 builderViewRef.current.pendingContentChange = null;
               }
+            })["catch"](function () {// A failed request leaves the block's layout as it was. Saving
+              // (helpers/utils.js saveBlockEditor()) reads the rejection itself.
             });
           }
         }
@@ -413,7 +424,8 @@ wp.blocks.registerBlockType('siteorigin-panels/layout-block', {
   edit: function edit(_ref) {
     var attributes = _ref.attributes,
         setAttributes = _ref.setAttributes,
-        toggleSelection = _ref.toggleSelection;
+        toggleSelection = _ref.toggleSelection,
+        clientId = _ref.clientId;
     var blockProps = wp.blockEditor.useBlockProps(); // Derive the initial editing state once.
 
     var hasPanelsData = attributes.panelsData && _typeof(attributes.panelsData) === 'object' && Object.keys(attributes.panelsData).length > 0;
@@ -431,60 +443,75 @@ wp.blocks.registerBlockType('siteorigin-panels/layout-block', {
       if (attributes.panelsData) {
         setEditing(false);
       }
-    }, [attributes.panelsData]);
+    }, [attributes.panelsData]); // The number of the latest layout change. An answer to an earlier one is out of date.
+
+    var latestChange = wp.element.useRef(0);
     var onLayoutBlockContentChange = wp.element.useCallback(function (newPanelsData) {
-      if (newPanelsData.widgets !== null && _typeof(newPanelsData.widgets) === 'object' && Object.keys(newPanelsData.widgets).length > 0) {
-        // Send panelsData to server for sanitization.
-        var isNewWPBlockEditor = jQuery('.widgets-php').length;
+      // Every change, including one that sends no request, makes earlier answers out of date.
+      var change = ++latestChange.current;
 
-        if (!isNewWPBlockEditor) {
-          wp.data.dispatch('core/editor').lockPostSaving();
-        }
+      if (newPanelsData.widgets === null || _typeof(newPanelsData.widgets) !== 'object' || Object.keys(newPanelsData.widgets).length === 0) {
+        setAttributes({
+          panelsData: null,
+          contentPreview: null
+        });
+        return Promise.resolve();
+      } // On the block widgets screen the layout goes into the block at once. Saving the widget
+      // area sanitizes it and builds its stored preview (validate_widget_block_option() in
+      // compat/layout-block.php), and the editor preview has its own request. That screen has
+      // no core/editor store to lock saving with, so a layout that waited for a server answer
+      // would be missed by a save made in the meantime.
 
-        return new Promise(function (resolve, reject) {
-          jQuery.post(panelsOptions.ajaxurl, {
-            action: 'so_panels_builder_content_json',
-            panels_data: JSON.stringify(newPanelsData),
-            post_id: !isNewWPBlockEditor ? wp.data.select("core/editor").getCurrentPostId() : ''
-          }).done(function (content) {
-            var panelsAttributes = {};
 
-            if (content.sanitized_panels_data !== '') {
-              panelsAttributes.panelsData = content.sanitized_panels_data;
-            }
+      if (jQuery('.widgets-php').length) {
+        setAttributes({
+          panelsData: JSON.parse(JSON.stringify(newPanelsData))
+        });
+        return Promise.resolve();
+      } // Send the layout to the server for sanitization, and lock saving until the answer is in
+      // the block. Each request holds its own lock, so saving stays locked until all have answered.
 
-            if (content.preview !== '') {
-              panelsAttributes.contentPreview = content.preview;
-            }
 
+      var lockName = 'siteorigin-panels-layout-block-' + clientId + '-' + ++siteOriginLayoutBlockRequests;
+
+      var unlock = function unlock() {
+        return wp.data.dispatch('core/editor').unlockPostSaving(lockName);
+      };
+
+      wp.data.dispatch('core/editor').lockPostSaving(lockName);
+      return new Promise(function (resolve, reject) {
+        jQuery.post(panelsOptions.ajaxurl, {
+          action: 'so_panels_builder_content_json',
+          panels_data: JSON.stringify(newPanelsData),
+          post_id: wp.data.select('core/editor').getCurrentPostId()
+        }).done(function (content) {
+          // The server answers with an empty sanitized_panels_data when it cannot read the
+          // layout. Keep the block's layout as it is.
+          if (!content || _typeof(content) !== 'object' || !content.sanitized_panels_data || _typeof(content.sanitized_panels_data) !== 'object') {
+            unlock();
+            reject(new Error('The layout could not be sanitized.'));
+            return;
+          } // Only the answer to the latest change goes into the block.
+
+
+          if (change === latestChange.current) {
             setAttributes({
-              contentPreview: panelsAttributes.contentPreview,
-              panelsData: panelsAttributes.panelsData,
+              contentPreview: typeof content.preview === 'string' ? content.preview : '',
+              panelsData: content.sanitized_panels_data,
               previewInitialized: false
             });
-            setTimeout(function () {
-              if (!isNewWPBlockEditor) {
-                wp.data.dispatch('core/editor').unlockPostSaving();
-              }
+          }
 
-              resolve(content);
-            }, 0);
-          }).fail(function (jqXHR, textStatus, errorThrown) {
-            if (!isNewWPBlockEditor) {
-              wp.data.dispatch('core/editor').unlockPostSaving();
-            }
-
-            reject(errorThrown || textStatus);
-          });
+          setTimeout(function () {
+            unlock();
+            resolve(content);
+          }, 0);
+        }).fail(function (jqXHR, textStatus, errorThrown) {
+          unlock();
+          reject(errorThrown || textStatus);
         });
-      }
-
-      setAttributes({
-        panelsData: null,
-        contentPreview: null
       });
-      return Promise.resolve();
-    }, [setAttributes]);
+    }, [setAttributes, clientId]);
     var disableSelection = wp.element.useCallback(function () {
       toggleSelection(false);
     }, [toggleSelection]);

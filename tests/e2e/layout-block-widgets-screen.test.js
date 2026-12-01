@@ -205,6 +205,9 @@ test.describe( 'Layout Block on the block widgets screen', () => {
 
 		// The unsaved-changes warning on leaving the screen reads this same state.
 		expect( await hasUnsavedWidgetAreas( page ) ).toBe( true );
+
+		// The edit is in the block while every layout request still waits for its answer.
+		expect( await blockText( page ) ).toBe( 'B' );
 	} );
 
 	test( 'an edit back to the saved text is kept over an earlier answer', async () => {
