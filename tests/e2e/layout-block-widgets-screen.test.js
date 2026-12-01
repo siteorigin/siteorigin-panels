@@ -256,6 +256,8 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 	let admin;
 	let ctx;
 	let attachmentId;
+	let backgroundId;
+	let carouselPostId;
 	const saved = {};
 
 	// The field values to compare, by widget.
@@ -286,14 +288,23 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		const button = await rest( admin, 'GET', '/wp/v2/widget-types/sow-button' );
 		expect( button.status, 'the Widgets Bundle is active (set PANELS_E2E_WIDGETS_BUNDLE_ROOT)' ).toBe( 200 );
 
-		// One image for the media fields.
+		// Two images for the media fields.
 		const png = Buffer.from( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64' );
-		const media = await admin.context.post( siteUrl( 'wp-json/wp/v2/media' ), {
-			headers: { 'X-WP-Nonce': admin.nonce, 'Content-Disposition': 'attachment; filename="panels-e2e-1405.png"', 'Content-Type': 'image/png' },
-			data: png,
-		} );
-		expect( media.status(), await media.text() ).toBe( 201 );
-		attachmentId = ( await media.json() ).id;
+		const upload = async ( filename ) => {
+			const media = await admin.context.post( siteUrl( 'wp-json/wp/v2/media' ), {
+				headers: { 'X-WP-Nonce': admin.nonce, 'Content-Disposition': `attachment; filename="${ filename }"`, 'Content-Type': 'image/png' },
+				data: png,
+			} );
+			expect( media.status(), await media.text() ).toBe( 201 );
+			return ( await media.json() ).id;
+		};
+		attachmentId = await upload( 'panels-e2e-1405.png' );
+		backgroundId = await upload( 'panels-e2e-1405-background.png' );
+
+		// A published post with a featured image for the carousel to list.
+		const post = await rest( admin, 'POST', '/wp/v2/posts', { data: { title: 'Carousel post 1405', status: 'publish', featured_media: attachmentId } } );
+		expect( post.status, JSON.stringify( post.body ) ).toBe( 201 );
+		carouselPostId = post.body.id;
 
 	} );
 
@@ -301,8 +312,13 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		if ( ctx ) {
 			await ctx.context.close();
 		}
-		if ( attachmentId ) {
-			await rest( admin, 'DELETE', `/wp/v2/media/${ attachmentId }`, { params: { force: true } } );
+		if ( carouselPostId ) {
+			await rest( admin, 'DELETE', `/wp/v2/posts/${ carouselPostId }`, { params: { force: true } } );
+		}
+		for ( const id of [ attachmentId, backgroundId ] ) {
+			if ( id ) {
+				await rest( admin, 'DELETE', `/wp/v2/media/${ id }`, { params: { force: true } } );
+			}
 		}
 		for ( const name of OPTIONS ) {
 			const old = saved[ name ];
@@ -330,7 +346,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 				panels_info: info( 'SiteOrigin_Widget_PostCarousel_Widget', 2 ),
 			},
 			{
-				frames: [ { background_image: attachmentId, foreground_image: attachmentId, url: '' } ],
+				frames: [ { background_image: backgroundId, foreground_image: attachmentId, url: '' } ],
 				panels_info: info( 'SiteOrigin_Widget_Slider_Widget', 3 ),
 			},
 		] );
@@ -340,7 +356,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			buttonFont: 'Arvo',
 			carouselPosts: { post_type: 'post', orderby: 'title', order: 'ASC', posts_per_page: '3' },
 			carouselDefaultThumbnail: attachmentId,
-			sliderImages: [ [ attachmentId, attachmentId ] ],
+			sliderImages: [ [ backgroundId, attachmentId ] ],
 		};
 		await seedWidgetArea( admin, layout, { paragraph: true } );
 		expect( fieldValues( await storedLayout( admin ) ), 'as stored' ).toEqual( entered );
@@ -375,7 +391,11 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			const id = editor.getClientIdsWithDescendants().find( ( clientId ) => editor.getBlockName( clientId ) === 'core/paragraph' );
 			wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( id, { content: 'Paragraph two' } );
 		} );
+		const secondSave = page.waitForRequest( ( r ) => /\/batch\/v1/.test( decodeURIComponent( r.url() ) ) && r.method() === 'POST' );
 		await expectWidgetsSave( page, () => updateButton( page ).click() );
+		// The Layout Block widget is sent again: the block still holds the layout as edited, which
+		// differs from the stored, sanitized one.
+		expect( ( await secondSave ).postData() ).toContain( 'siteorigin-panels/layout-block' );
 		expect( fieldValues( await storedLayout( admin ) ), 'after the second save' ).toEqual( entered );
 		await hold.release();
 
@@ -393,12 +413,16 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		await expect( button.locator( '[data-sow-icon]' ) ).toHaveCount( 1 );
 		expect( await button.locator( 'a' ).first().evaluate( ( el ) => getComputedStyle( el ).fontFamily ) ).toContain( 'Arvo' );
 
-		// The Post Carousel prints its posts only when its query finds some (tpl/base.php), which it
-		// does not on the test site, so its posts value is checked in storage only.
-		await expect( area.locator( '.so-widget-sow-post-carousel' ) ).toHaveCount( 1 );
+		// The carousel: its title and a post its query finds. The published posts here are this test's
+		// post and the site's first post.
+		const carousel = area.locator( '.so-widget-sow-post-carousel' );
+		await expect( carousel ).toContainText( 'Carousel 1405' );
+		await expect( carousel ).toContainText( /Carousel post 1405|Hello world!/ );
 
-		// The slider: the stored image.
-		await expect( area.locator( '.so-widget-sow-slider img[src*="panels-e2e-1405"]' ).first() ).toBeAttached();
+		// The slider: the foreground image and the background image.
+		const slider = area.locator( '.so-widget-sow-slider' );
+		await expect( slider.locator( 'img[src*="panels-e2e-1405"]' ).first() ).toBeAttached();
+		expect( await slider.innerHTML() ).toContain( 'panels-e2e-1405-background' );
 
 		expectNoPageErrors( ctx.errors );
 	} );
