@@ -15,6 +15,10 @@
  * another one: tests/playground/blueprint-multisite.json starts a network.
  * Set PANELS_E2E_WIDGETS_BUNDLE_ROOT to mount and activate Widgets Bundle for
  * Layout Slider integration tests.
+ *
+ * The WordPress version defaults to the latest release. Set PANELS_E2E_WP to a
+ * version such as 6.8 to run another one. Playground picks the version from this
+ * setting, not from the blueprint's preferredVersions.
  */
 const fs = require( 'fs' );
 const path = require( 'path' );
@@ -24,6 +28,7 @@ const root = path.resolve( __dirname, '..', '..' );
 const port = parseInt( process.env.PANELS_E2E_PORT || '1129', 10 );
 const blueprintPath = path.resolve( root, process.env.PANELS_E2E_BLUEPRINT || path.join( 'tests', 'playground', 'blueprint.json' ) );
 const widgetsBundleRoot = process.env.PANELS_E2E_WIDGETS_BUNDLE_ROOT;
+const wpVersion = process.env.PANELS_E2E_WP;
 
 const startPlayground = async () => {
 	const { runCLI } = require( '@wp-playground/cli' );
@@ -56,6 +61,7 @@ const startPlayground = async () => {
 		port,
 		blueprint,
 		'mount-before-install': mounts,
+		...( wpVersion ? { wp: wpVersion } : {} ),
 	} );
 };
 
