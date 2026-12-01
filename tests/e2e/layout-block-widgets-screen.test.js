@@ -12,6 +12,7 @@ const {
 	closeDialog,
 	expectNoPageErrors,
 	expectOpenDialogs,
+	holdLayoutRequests,
 	layoutBlock,
 	newLoggedInPage,
 	openWidgetDialog,
@@ -55,47 +56,6 @@ const seedWidgetArea = async ( admin, panelsData, { paragraph = false } = {} ) =
 	// Only the test widget area: WordPress maps the widgets of areas the theme does not register into
 	// the registered ones, which would show a stored widget id twice.
 	await uiOption( admin, 'sidebars_widgets', { value: { wp_inactive_widgets: [], [ SIDEBAR ]: area, array_version: 3 } } );
-};
-
-/**
- * Hold every so_panels_builder_content_json request until release() is called, and count them.
- */
-const holdLayoutRequests = async ( page ) => {
-	const held = [];
-	let sent = 0;
-	let finished = 0;
-	const isLayoutRequest = ( request ) => request.url().includes( 'admin-ajax.php' ) && ( request.postData() || '' ).includes( 'action=so_panels_builder_content_json' );
-
-	page.on( 'requestfinished', ( request ) => {
-		if ( isLayoutRequest( request ) ) {
-			finished++;
-		}
-	} );
-	page.on( 'requestfailed', ( request ) => {
-		if ( isLayoutRequest( request ) ) {
-			finished++;
-		}
-	} );
-	await page.route( '**/wp-admin/admin-ajax.php*', ( route ) => {
-		if ( ! isLayoutRequest( route.request() ) ) {
-			return route.fallback();
-		}
-		sent++;
-		held.push( route );
-	} );
-
-	return {
-		sent: () => sent,
-		// Let every held request through and wait for their answers. Newest first, unless told
-		// otherwise, so an older answer arrives last.
-		release: async ( { oldestFirst = false } = {} ) => {
-			while ( held.length ) {
-				await ( oldestFirst ? held.shift() : held.pop() ).continue();
-				await expect.poll( () => finished, { timeout: 20000 } ).toBe( sent - held.length );
-			}
-			await expect.poll( () => finished, { timeout: 20000 } ).toBe( sent );
-		},
-	};
 };
 
 const blockLayout = ( page ) => page.evaluate( ( name ) => {

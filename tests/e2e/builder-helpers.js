@@ -303,6 +303,56 @@ const waitForField = async ( scope, check, message ) => {
 	}
 };
 
+/**
+ * Hold every so_panels_builder_content_json request (the Layout Block's layout request) until the
+ * test lets it through, and count them. One builder change can send more than one. release() lets
+ * every held request through, newest first unless told otherwise, so an older answer arrives last.
+ * releaseOne() lets one through. Either can answer with a given response instead. Both wait for
+ * the answers.
+ */
+const holdLayoutRequests = async ( page ) => {
+	const held = [];
+	let sent = 0;
+	let finished = 0;
+	const isLayoutRequest = ( request ) => request.url().includes( 'admin-ajax.php' ) && ( request.postData() || '' ).includes( 'action=so_panels_builder_content_json' );
+	const settle = () => expect.poll( () => finished, { timeout: 20000 } ).toBe( sent - held.length );
+
+	page.on( 'requestfinished', ( request ) => {
+		if ( isLayoutRequest( request ) ) {
+			finished++;
+		}
+	} );
+	page.on( 'requestfailed', ( request ) => {
+		if ( isLayoutRequest( request ) ) {
+			finished++;
+		}
+	} );
+	await page.route( '**/wp-admin/admin-ajax.php*', ( route ) => {
+		if ( ! isLayoutRequest( route.request() ) ) {
+			return route.fallback();
+		}
+		sent++;
+		held.push( route );
+	} );
+
+	return {
+		sent: () => sent,
+		held: () => held.length,
+		release: async ( { oldestFirst = false, fulfill } = {} ) => {
+			while ( held.length ) {
+				const route = oldestFirst ? held.shift() : held.pop();
+				await ( fulfill ? route.fulfill( fulfill ) : route.continue() );
+				await settle();
+			}
+		},
+		releaseOne: async ( { oldest = true, fulfill } = {} ) => {
+			const route = oldest ? held.shift() : held.pop();
+			await ( fulfill ? route.fulfill( fulfill ) : route.continue() );
+			await settle();
+		},
+	};
+};
+
 module.exports = {
 	...helpers,
 	addRow,
@@ -316,6 +366,7 @@ module.exports = {
 	expectOpenDialogs,
 	expectNoPageErrors,
 	fieldLayout,
+	holdLayoutRequests,
 	newLoggedInPage,
 	openClassicBuilder,
 	openDialog,
