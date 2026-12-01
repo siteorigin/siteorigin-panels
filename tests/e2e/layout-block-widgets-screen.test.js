@@ -301,8 +301,9 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		attachmentId = await upload( 'panels-e2e-1405.png' );
 		backgroundId = await upload( 'panels-e2e-1405-background.png' );
 
-		// A published post with a featured image for the carousel to list.
-		const post = await rest( admin, 'POST', '/wp/v2/posts', { data: { title: 'Carousel post 1405', status: 'publish', featured_media: attachmentId } } );
+		// A published post with its own featured image, so the carousel has posts to list. The site's
+		// first post has none, so the carousel shows it with the default thumbnail.
+		const post = await rest( admin, 'POST', '/wp/v2/posts', { data: { title: 'Carousel post 1405', status: 'publish', featured_media: backgroundId } } );
 		expect( post.status, JSON.stringify( post.body ) ).toBe( 201 );
 		carouselPostId = post.body.id;
 
@@ -413,15 +414,15 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		await expect( button.locator( '[data-sow-icon]' ) ).toHaveCount( 1 );
 		expect( await button.locator( 'a' ).first().evaluate( ( el ) => getComputedStyle( el ).fontFamily ) ).toContain( 'Arvo' );
 
-		// The carousel: its title and a post its query finds. The published posts here are this test's
-		// post and the site's first post.
+		// The carousel: its title, and the site's first post shown with the default thumbnail.
 		const carousel = area.locator( '.so-widget-sow-post-carousel' );
 		await expect( carousel ).toContainText( 'Carousel 1405' );
-		await expect( carousel ).toContainText( /Carousel post 1405|Hello world!/ );
+		await expect( carousel ).toContainText( 'Hello world!' );
+		expect( await carousel.innerHTML() ).toMatch( /panels-e2e-1405\.png/ );
 
 		// The slider: the foreground image and the background image.
 		const slider = area.locator( '.so-widget-sow-slider' );
-		await expect( slider.locator( 'img[src*="panels-e2e-1405"]' ).first() ).toBeAttached();
+		await expect( slider.locator( 'img[src*="panels-e2e-1405.png"]' ).first() ).toBeAttached();
 		expect( await slider.innerHTML() ).toContain( 'panels-e2e-1405-background' );
 
 		expectNoPageErrors( ctx.errors );
