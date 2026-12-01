@@ -46,7 +46,7 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 	private $layout_update_pre_write = null;
 
 	/**
-	 * Open save attempts, innermost last, for the markup-removed report (#1454).
+	 * Open save attempts, innermost last, for the markup-removed report.
 	 *
 	 * Each entry point that sanitizes Layout Blocks (server_side_validation(),
 	 * validate_post_data(), sanitize_block_for_layout_update()) opens one, and
@@ -327,10 +327,10 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 				}
 			}
 
-			// Report only (#1454): when this block belongs to an open save
-			// attempt, keep a copy of the widgets as they enter Page Builder's
-			// filtering, after the AI pre-save filter, to compare with each
-			// completed stage below. Nothing here changes what is stored.
+			// For the markup-removed report: when this block belongs to an
+			// open save attempt, keep a copy of the widgets as they enter Page
+			// Builder's filtering, after the AI pre-save filter, to compare with
+			// each completed stage below. Nothing here changes what is stored.
 			$attempt  = $this->recording_attempt();
 			$snapshot = null;
 			if ( $attempt !== null && isset( $panels_data['widgets'] ) && is_array( $panels_data['widgets'] ) ) {
@@ -633,11 +633,11 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 		$admin = SiteOrigin_Panels_Admin::single();
 		$entry_widgets = isset( $panels_data['widgets'] ) && is_array( $panels_data['widgets'] ) ? $panels_data['widgets'] : array();
 
-		// Provisional record (#1454): each widget's input and output as its
-		// update() completes, so a later throw still reports the widgets that
-		// were done. Only the next process_raw_widgets() call sees the observer.
-		// A replaced admin class without the method simply records nothing
-		// provisional; stage (a) still reports.
+		// Record each widget's input and output as its update() completes,
+		// so a later throw still reports the widgets that were done. Only the
+		// next process_raw_widgets() call sees the observer. A replaced admin
+		// class without the method records nothing per widget; the record made
+		// after process_raw_widgets() returns still reports.
 		$observe_widgets = $attempt !== null && method_exists( $admin, 'observe_next_process_raw_widgets' );
 		if ( $observe_widgets ) {
 			$admin->observe_next_process_raw_widgets(
@@ -944,9 +944,9 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 
 		$post_id = is_array( $postarr ) && isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
 
-		// Report only (#1454): what the save filters removed before this
-		// check, then what Page Builder removes below. Both are fired when
-		// this call ends, whichever return it takes.
+		// For the markup-removed report: what the save filters removed
+		// before this check, then what Page Builder removes below. Both are
+		// fired when this call ends, whichever return it takes.
 		$this->open_attempt();
 		try {
 			$this->record_post_save_filter_removals( $data, $unsanitized_postarr );
