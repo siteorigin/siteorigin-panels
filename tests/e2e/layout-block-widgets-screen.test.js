@@ -257,7 +257,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 	let ctx;
 	let attachmentId;
 	let backgroundId;
-	let carouselPostId;
+	const carouselPostIds = [];
 	const saved = {};
 
 	// The field values to compare, by widget.
@@ -272,7 +272,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			buttonAlign: button.design && button.design.align,
 			buttonFont: button.design && button.design.font,
 			// The posts field's form adds its own defaults to the query, so compare the keys it was given.
-			carouselPosts: typeof carousel.posts === 'string' ? Object.fromEntries( [ 'post_type', 'orderby', 'order', 'posts_per_page' ].map( ( key ) => [ key, new URLSearchParams( carousel.posts ).get( key ) ] ) ) : carousel.posts,
+			carouselPosts: typeof carousel.posts === 'string' ? Object.fromEntries( [ 'post_type', 'post__in', 'orderby', 'order', 'posts_per_page' ].map( ( key ) => [ key, new URLSearchParams( carousel.posts ).get( key ) ] ) ) : carousel.posts,
 			carouselDefaultThumbnail: carousel.default_thumbnail,
 			sliderImages: ( slider.frames || [] ).map( ( frame ) => [ frame.background_image, frame.foreground_image ] ),
 		};
@@ -301,11 +301,13 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		attachmentId = await upload( 'panels-e2e-1405.png' );
 		backgroundId = await upload( 'panels-e2e-1405-background.png' );
 
-		// A published post with its own featured image, so the carousel has posts to list. The site's
-		// first post has none, so the carousel shows it with the default thumbnail.
-		const post = await rest( admin, 'POST', '/wp/v2/posts', { data: { title: 'Carousel post 1405', status: 'publish', featured_media: backgroundId } } );
-		expect( post.status, JSON.stringify( post.body ) ).toBe( 201 );
-		carouselPostId = post.body.id;
+		// The carousel's posts: one with its own featured image, and one without, which the carousel
+		// shows with the default thumbnail.
+		for ( const data of [ { title: 'Carousel post 1405', featured_media: backgroundId }, { title: 'Carousel default 1405' } ] ) {
+			const post = await rest( admin, 'POST', '/wp/v2/posts', { data: { status: 'publish', ...data } } );
+			expect( post.status, JSON.stringify( post.body ) ).toBe( 201 );
+			carouselPostIds.push( post.body.id );
+		}
 
 	} );
 
@@ -313,8 +315,8 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		if ( ctx ) {
 			await ctx.context.close();
 		}
-		if ( carouselPostId ) {
-			await rest( admin, 'DELETE', `/wp/v2/posts/${ carouselPostId }`, { params: { force: true } } );
+		for ( const id of carouselPostIds ) {
+			await rest( admin, 'DELETE', `/wp/v2/posts/${ id }`, { params: { force: true } } );
 		}
 		for ( const id of [ attachmentId, backgroundId ] ) {
 			if ( id ) {
@@ -343,7 +345,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			{
 				title: 'Carousel 1405',
 				default_thumbnail: attachmentId,
-				posts: 'post_type=post&orderby=title&order=ASC&posts_per_page=3',
+				posts: `post_type=post&post__in=${ carouselPostIds.join( ',' ) }&orderby=title&order=ASC&posts_per_page=3`,
 				panels_info: info( 'SiteOrigin_Widget_PostCarousel_Widget', 2 ),
 			},
 			{
@@ -355,7 +357,7 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 			buttonIcon: 'fontawesome-sow-fas-star',
 			buttonAlign: 'left',
 			buttonFont: 'Arvo',
-			carouselPosts: { post_type: 'post', orderby: 'title', order: 'ASC', posts_per_page: '3' },
+			carouselPosts: { post_type: 'post', post__in: carouselPostIds.join( ',' ), orderby: 'title', order: 'ASC', posts_per_page: '3' },
 			carouselDefaultThumbnail: attachmentId,
 			sliderImages: [ [ backgroundId, attachmentId ] ],
 		};
@@ -414,10 +416,10 @@ test.describe( 'Widgets Bundle fields in a Layout Block on the block widgets scr
 		await expect( button.locator( '[data-sow-icon]' ) ).toHaveCount( 1 );
 		expect( await button.locator( 'a' ).first().evaluate( ( el ) => getComputedStyle( el ).fontFamily ) ).toContain( 'Arvo' );
 
-		// The carousel: its title, and the site's first post shown with the default thumbnail.
+		// The carousel: its title, and its post without a featured image shown with the default thumbnail.
 		const carousel = area.locator( '.so-widget-sow-post-carousel' );
 		await expect( carousel ).toContainText( 'Carousel 1405' );
-		await expect( carousel ).toContainText( 'Hello world!' );
+		await expect( carousel ).toContainText( 'Carousel default 1405' );
 		expect( await carousel.innerHTML() ).toMatch( /panels-e2e-1405\.png/ );
 
 		// The slider: the foreground image and the background image.
