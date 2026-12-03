@@ -423,6 +423,8 @@ test.describe( 'author (no unfiltered_html)', () => {
 
 		const raw = await rawStorage( admin, blockPost );
 		expectPayloadEqualsStored( state.log[ 0 ], raw );
-		expect( raw.blocks[ 0 ].widgets[ 0 ].text ).toBe( '&#091;x&#093;' );
+		// Before WordPress 7.2, kses pads the entities (&#091;x&#093;). From 7.2 it decodes them to the
+		// brackets. Either way no amp; level is left.
+		expect( [ '&#091;x&#093;', '[x]' ] ).toContain( raw.blocks[ 0 ].widgets[ 0 ].text );
 	} );
 } );
