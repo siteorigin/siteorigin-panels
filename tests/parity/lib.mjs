@@ -80,7 +80,9 @@ export class Site {
 		const o = this.o;
 		const wp = String( o.wp || 'latest' );
 		const php = String( o.php || '8.3' );
-		const steps = [ { step: 'defineWpConfigConsts', consts: { PANELS_PARITY_HARNESS: true } } ];
+		// No automatic updates: a WordPress release candidate updates itself to a newer build about a
+		// minute after boot, and the site answers 503 (maintenance) while it does.
+		const steps = [ { step: 'defineWpConfigConsts', consts: { PANELS_PARITY_HARNESS: true, AUTOMATIC_UPDATER_DISABLED: true } } ];
 		const wb = wbSource( o.wb );
 		if ( wb && wb.mount ) {
 			mounts.push( `--mount=${ wb.mount }:/wordpress/wp-content/plugins/so-widgets-bundle` );
