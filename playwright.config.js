@@ -14,6 +14,13 @@ const LISTENER_SPECS = [
 	'**/layout-update-unchanged-widgets.test.js',
 ];
 
+// These specs replace the site's widget areas (the widget_block and sidebars_widgets options).
+// Run them one at a time, so one spec's widgets never reach another.
+const WIDGET_AREA_SPECS = [
+	'**/builder-widget-area.test.js',
+	'**/layout-block-widgets-screen.test.js',
+];
+
 const [ chrome ] = config.projects;
 
 module.exports = {
@@ -21,12 +28,18 @@ module.exports = {
 	projects: [
 		{
 			...chrome,
-			testIgnore: LISTENER_SPECS,
+			testIgnore: [ ...LISTENER_SPECS, ...WIDGET_AREA_SPECS ],
 		},
 		{
 			...chrome,
 			name: `${ chrome.name } (listener)`,
 			testMatch: LISTENER_SPECS,
+			workers: 1,
+		},
+		{
+			...chrome,
+			name: `${ chrome.name } (widget areas)`,
+			testMatch: WIDGET_AREA_SPECS,
 			workers: 1,
 		},
 	],

@@ -303,6 +303,82 @@ const waitForField = async ( scope, check, message ) => {
 	}
 };
 
+/**
+ * Hold every so_panels_builder_content_json request (the Layout Block's layout request) until the
+ * test lets it through, and count them. One builder change can send more than one. release() lets
+ * every held request through, newest first unless told otherwise, so an older answer arrives last.
+ * releaseOne() lets one through. Either can answer with a given response instead. Both wait for
+ * the answers.
+ */
+const holdLayoutRequests = async ( page ) => {
+	const held = [];
+	let sent = 0;
+	let finished = 0;
+	const isLayoutRequest = ( request ) => request.url().includes( 'admin-ajax.php' ) && ( request.postData() || '' ).includes( 'action=so_panels_builder_content_json' );
+	// Answers let through since watch(), which counts the ones the page has handled.
+	let released = 0;
+	let watching = false;
+
+	// The answers are in. When watching, also wait until jQuery has run their callbacks: it fires
+	// ajaxComplete after them.
+	const settle = async () => {
+		await expect.poll( () => finished, { timeout: 20000 } ).toBe( sent - held.length );
+		if ( watching ) {
+			await page.waitForFunction( ( count ) => window.panelsE2eLayoutAnswers >= count, released, { timeout: 20000 } );
+		}
+	};
+
+	page.on( 'requestfinished', ( request ) => {
+		if ( isLayoutRequest( request ) ) {
+			finished++;
+		}
+	} );
+	page.on( 'requestfailed', ( request ) => {
+		if ( isLayoutRequest( request ) ) {
+			finished++;
+		}
+	} );
+	await page.route( '**/wp-admin/admin-ajax.php*', ( route ) => {
+		if ( ! isLayoutRequest( route.request() ) ) {
+			return route.fallback();
+		}
+		sent++;
+		held.push( route );
+	} );
+
+	return {
+		sent: () => sent,
+		held: () => held.length,
+		// Count the layout answers the page handles from now on. Call once the page has loaded.
+		watch: async () => {
+			released = 0;
+			watching = true;
+			await page.evaluate( () => {
+				window.panelsE2eLayoutAnswers = 0;
+				window.jQuery( document ).on( 'ajaxComplete', ( event, xhr, settings ) => {
+					if ( String( settings.data || '' ).includes( 'action=so_panels_builder_content_json' ) ) {
+						window.panelsE2eLayoutAnswers++;
+					}
+				} );
+			} );
+		},
+		release: async ( { oldestFirst = false, fulfill } = {} ) => {
+			while ( held.length ) {
+				const route = oldestFirst ? held.shift() : held.pop();
+				await ( fulfill ? route.fulfill( fulfill ) : route.continue() );
+				released++;
+				await settle();
+			}
+		},
+		releaseOne: async ( { oldest = true, fulfill } = {} ) => {
+			const route = oldest ? held.shift() : held.pop();
+			await ( fulfill ? route.fulfill( fulfill ) : route.continue() );
+			released++;
+			await settle();
+		},
+	};
+};
+
 module.exports = {
 	...helpers,
 	addRow,
@@ -316,6 +392,7 @@ module.exports = {
 	expectOpenDialogs,
 	expectNoPageErrors,
 	fieldLayout,
+	holdLayoutRequests,
 	newLoggedInPage,
 	openClassicBuilder,
 	openDialog,
