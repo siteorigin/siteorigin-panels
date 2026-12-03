@@ -11,3 +11,17 @@ if ( isset( $_GET['panels_e2e_css_container'] ) ) {
 		return '600px';
 	} );
 }
+
+/*
+ * Search results show the full post, so the layout renders there. The breaker test needs a search
+ * page that renders a layout, and a block theme's search template may print only the excerpt
+ * (WordPress 7.2's default theme does).
+ */
+if ( isset( $_GET['panels_e2e_css_container'] ) ) {
+	add_filter(
+		'render_block_core/post-excerpt',
+		function ( $content ) {
+			return is_search() && get_post() ? apply_filters( 'the_content', get_the_content() ) : $content;
+		}
+	);
+}
