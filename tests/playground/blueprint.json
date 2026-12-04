@@ -10,6 +10,12 @@
 	"extraLibraries": [ "wp-cli" ],
 	"steps": [
 		{
+			"step": "defineWpConfigConsts",
+			"consts": {
+				"AUTOMATIC_UPDATER_DISABLED": true
+			}
+		},
+		{
 			"step": "activatePlugin",
 			"pluginPath": "/wordpress/wp-content/plugins/siteorigin-panels/siteorigin-panels.php"
 		}

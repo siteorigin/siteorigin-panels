@@ -142,6 +142,9 @@ test.describe( 'widget area', () => {
 			saved[ name ] = await uiOption( admin, name );
 		}
 		await uiOption( admin, 'panels_e2e_classic_widgets', { value: 1 } );
+		// Start from an empty test widget area. The default theme may register no area for the widgets
+		// WordPress installs by default, and WordPress then moves them into this one, the only area registered.
+		await uiOption( admin, 'sidebars_widgets', { value: { wp_inactive_widgets: [], [ SIDEBAR ]: [], array_version: 3 } } );
 		ctx = await newLoggedInPage( browser, process.env.WP_USERNAME, process.env.WP_PASSWORD );
 	} );
 
