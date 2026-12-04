@@ -3,7 +3,8 @@
  * reach the block as soon as the widget dialog closes, and be stored when the template is saved.
  * The layout request is held for the whole test, so a template edit that still waits for it fails.
  * Blocks owned by a page or a synced pattern keep the layout request, with a numeric or empty post ID.
- * Runs as an administrator; the sanitizing tests add a second administrator without unfiltered_html.
+ * Runs as an administrator; the sanitizing tests add a second administrator without unfiltered_html,
+ * through the shared listener state, so this spec runs in the listener project (playwright.config.js).
  * Every template, part, pattern, page and user made here is deleted by its ID after the run.
  */
 const { expect, test } = require( '@playwright/test' );
@@ -235,7 +236,10 @@ test.describe( 'Layout Block in templates and template parts', () => {
 			// The editor shows the part read-only inside the template and opens it to edit it.
 			await page.evaluate( ( id ) => wp.data.select( 'core/block-editor' ).getSettings().onNavigateToEntityRecord( { postId: id, postType: 'wp_template_part' } ), partId );
 			await waitForLayoutBlock( page );
-			await expect.poll( () => page.evaluate( () => wp.data.select( 'core/editor' ).getCurrentPostType() ) ).toBe( 'wp_template_part' );
+			await expect.poll( () => page.evaluate( () => {
+				const editSite = wp.data.select( 'core/edit-site' );
+				return wp.data.select( 'core/editor' ).getCurrentPostType() || ( editSite && editSite.getEditedPostType ? editSite.getEditedPostType() : null );
+			} ) ).toBe( 'wp_template_part' );
 			[ clientId ] = await layoutBlockIds( page );
 		}
 		const hold = await holdLayoutRequests( page );
