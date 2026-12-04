@@ -34,6 +34,52 @@ function SiteOriginIsPanelsEqual( newPanelsData, oldPanelsData ) {
 // Numbers each Layout Block layout request, so every request holds its own save lock.
 let siteOriginLayoutBlockRequests = 0;
 
+/**
+ * The post type of the entity that stores a Layout Block: the nearest template part, synced pattern
+ * or post content around it, else the entity the editor is editing.
+ *
+ * Template and template part saves go through wp_insert_post(), where Page Builder's
+ * wp_insert_post_data filter sanitizes each Layout Block. The layout request cannot check a template
+ * ID (it is not a post ID), and the site editor's Save does not wait for the post saving lock, so a
+ * Layout Block stored in a template takes its edits at once.
+ *
+ * @param {string} clientId The Layout Block's client ID.
+ * @returns {string} The owner's post type, 'post-content', or '' when no store reports one.
+ */
+function siteOriginLayoutBlockOwnerType( clientId ) {
+	const blockEditor = wp.data.select( 'core/block-editor' );
+	const areas = blockEditor.getBlockParentsByBlockName( clientId, [ 'core/template-part', 'core/block', 'core/post-content' ] );
+	if ( areas && areas.length ) {
+		const area = blockEditor.getBlockName( areas[ areas.length - 1 ] );
+		if ( area === 'core/template-part' ) {
+			return 'wp_template_part';
+		}
+
+		return area === 'core/block' ? 'wp_block' : 'post-content';
+	}
+
+	const editor = wp.data.select( 'core/editor' );
+	// Before WordPress opened templates as their own entity in the post editor (no getRenderingMode),
+	// its template mode kept the post as the edited entity.
+	const editPost = wp.data.select( 'core/edit-post' );
+	if ( editor && ! editor.getRenderingMode && editPost && editPost.isEditingTemplate && editPost.isEditingTemplate() ) {
+		return 'wp_template';
+	}
+
+	const editorType = editor ? editor.getCurrentPostType() : null;
+	if ( editorType ) {
+		return editorType;
+	}
+
+	// Site editors that did not set up core/editor.
+	const editSite = wp.data.select( 'core/edit-site' );
+	if ( editSite && editSite.getEditedPostType && editSite.getEditedPostType() ) {
+		return editSite.getEditedPostType();
+	}
+
+	return jQuery( 'body.site-editor-php' ).length ? new URLSearchParams( window.location.search ).get( 'postType' ) || '' : '';
+}
+
 function SiteOriginPanelsLayoutBlock( props ) {
 	const { editing, panelsData, onContentChange, onRowOrWidgetMouseDown, onRowOrWidgetMouseUp } = props;
 
@@ -467,12 +513,16 @@ wp.blocks.registerBlockType( 'siteorigin-panels/layout-block', {
 				return Promise.resolve();
 			}
 
-			// On the block widgets screen the layout goes into the block at once. Saving the widget
-			// area sanitizes it and builds its stored preview (validate_widget_block_option() in
-			// compat/layout-block.php), and the editor preview has its own request. That screen has
-			// no core/editor store to lock saving with, so a layout that waited for a server answer
-			// would be missed by a save made in the meantime.
-			if ( jQuery( '.widgets-php' ).length ) {
+			// On the block widgets screen, and for a Layout Block stored in a template or template
+			// part, the layout goes into the block at once. Saving sanitizes it and builds its stored
+			// preview (validate_widget_block_option() and validate_post_data() in
+			// compat/layout-block.php), and the editor preview has its own request. Neither save
+			// waits for a post saving lock, so a layout that waited for a server answer would be
+			// missed by a save made in the meantime.
+			if (
+				jQuery( '.widgets-php' ).length ||
+				[ 'wp_template', 'wp_template_part' ].includes( siteOriginLayoutBlockOwnerType( clientId ) )
+			) {
 				setAttributes( {
 					panelsData: JSON.parse( JSON.stringify( newPanelsData ) ),
 				} );
@@ -486,13 +536,18 @@ wp.blocks.registerBlockType( 'siteorigin-panels/layout-block', {
 			const unlock = () => wp.data.dispatch( 'core/editor' ).unlockPostSaving( lockName );
 			wp.data.dispatch( 'core/editor' ).lockPostSaving( lockName );
 
+			// Only a post ID: the server checks it with edit_post. Anything else (a template ID in the
+			// site editor) goes as no ID, which the server treats as a layout outside any post.
+			const editorPostId = wp.data.select( 'core/editor' ).getCurrentPostId();
+			const postId = /^[1-9]\d*$/.test( String( editorPostId ) ) ? editorPostId : '';
+
 			return new Promise( ( resolve, reject ) => {
 				jQuery.post(
 					panelsOptions.ajaxurl,
 					{
 						action: 'so_panels_builder_content_json',
 						panels_data: JSON.stringify( newPanelsData ),
-						post_id: wp.data.select( 'core/editor' ).getCurrentPostId()
+						post_id: postId
 					}
 				)
 				.done( function( content ) {
