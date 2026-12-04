@@ -98,7 +98,15 @@ const builderRoot = async ( page, clientId ) => {
 		await page.getByRole( 'button', { name: 'Edit layout.' } ).click();
 	}
 	await expect( root.locator( '.so-builder-toolbar' ) ).toBeVisible( { timeout: 30000 } );
-	await expect( root.locator( '.so-widget' ).first() ).toBeVisible();
+	const widget = root.locator( '.so-widget' ).first();
+	await expect( widget ).toBeVisible();
+	// The site editor moves the canvas into place as it opens. Hover once the widget has stopped moving.
+	await expect.poll( async () => {
+		const a = await widget.boundingBox();
+		await page.waitForTimeout( 250 );
+		const b = await widget.boundingBox();
+		return !! a && !! b && a.x === b.x && a.y === b.y && a.width === b.width;
+	}, { timeout: 15000 } ).toBe( true );
 
 	return root;
 };
@@ -277,6 +285,11 @@ test.describe( 'Layout Block in templates and template parts', () => {
 		const root = await builderRoot( page, clientId );
 		const saved = page.waitForRequest( ( request ) => decodeURIComponent( request.url() ).includes( '/wp/v2/templates/' ) && request.method() !== 'GET', { timeout: 15000 } );
 		await editText( page, root, 'Shortcut edit' );
+		if ( ! atLeast( await wpVersion( page ), 6, 3 ) ) {
+			// WordPress 6.2 handles the editor's shortcuts only while focus is inside the editor, and
+			// closing the builder's dialog leaves it outside. Focus the block first, as a person would.
+			await ( await canvasOf( page ) ).locator( `[data-block="${ clientId }"]` ).first().focus();
+		}
 		await page.keyboard.press( 'ControlOrMeta+s' );
 		const panelSave = page.locator( '.entities-saved-states__panel button:has-text("Save"), .entities-saved-states__save-button' ).first();
 		await panelSave.waitFor( { timeout: 3000 } ).then( () => panelSave.click() ).catch( () => {} );
