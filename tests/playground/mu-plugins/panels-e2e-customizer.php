@@ -4,22 +4,24 @@
  * Description: Test-only must-use plugin for the Layout Block Customizer spec (tests/e2e/layout-block-customizer.test.js). Never shipped (the release build excludes tests/).
  */
 
-/*
- * A block theme doesn't load the Customizer's widgets. Load them for requests
- * that carry the spec's cookie, in the controls, the preview and shared preview
- * links alike.
+/**
+ * Add the Customizer's widgets component, which a block theme drops.
+ *
+ * @param string[] $components Customizer components.
+ * @return string[]
  */
-if ( ! empty( $_COOKIE['panels_e2e_customizer_widgets'] ) ) {
-	add_filter(
-		'customize_loaded_components',
-		function ( $components ) {
-			if ( ! in_array( 'widgets', $components, true ) ) {
-				$components[] = 'widgets';
-			}
+function panels_e2e_customizer_widgets_component( $components ) {
+	if ( ! in_array( 'widgets', $components, true ) ) {
+		$components[] = 'widgets';
+	}
 
-			return $components;
-		}
-	);
+	return $components;
+}
+
+// Load the widgets for requests that carry the spec's cookie: the controls,
+// the preview and shared preview links alike.
+if ( ! empty( $_COOKIE['panels_e2e_customizer_widgets'] ) ) {
+	add_filter( 'customize_loaded_components', 'panels_e2e_customizer_widgets_component' );
 }
 
 /*
@@ -72,6 +74,9 @@ add_action(
 							return new WP_Error( 'panels_e2e_no_changeset', 'No changeset with that UUID.', array( 'status' => 404 ) );
 						}
 
+						// Core builds the Customizer while publishing; give it the
+						// widgets, as a classic theme would.
+						add_filter( 'customize_loaded_components', 'panels_e2e_customizer_widgets_component' );
 						$before = get_post_status( $changesets[0]->ID );
 						wp_publish_post( $changesets[0]->ID );
 

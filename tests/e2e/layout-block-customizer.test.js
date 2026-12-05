@@ -120,9 +120,17 @@ const editHtml = async ( page, root, content ) => {
 	await expect( dialog.locator( '.so-sidebar .so-visual-styles .style-section-wrapper' ).first() ).toBeAttached( { timeout: 15000 } );
 	const field = dialog.locator( 'textarea[name$="[content]"]' );
 	await expect( field ).toBeAttached( { timeout: 15000 } );
-	await field.evaluate( ( el, value ) => {
-		el.value = value;
-		el.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+	// In the Customizer the Custom HTML form runs the code editor, which writes its own content back
+	// into the textarea; type into the editor there, and into the textarea elsewhere.
+	await dialog.evaluate( ( el, value ) => {
+		const editor = el.querySelector( '.CodeMirror' );
+		if ( editor && editor.CodeMirror ) {
+			editor.CodeMirror.setValue( value );
+			editor.CodeMirror.save();
+		}
+		const textarea = el.querySelector( 'textarea[name$="[content]"]' );
+		textarea.value = value;
+		textarea.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 	}, content );
 	await closeDialog( page );
 	await expectOpenDialogs( page, 0 );
@@ -149,11 +157,23 @@ const saveChangeset = ( page, status, date ) => page.evaluate( ( args ) => new P
 } ), { status, date } );
 
 // The Customizer preview's markup, once it shows the expected text.
-const previewHtml = async ( page, text ) => {
-	const frame = page.frameLocator( '#customize-preview iframe' );
-	await expect( frame.locator( `#${ SIDEBAR }` ) ).toContainText( text, { timeout: 30000 } );
+// The Customizer preview. While it refreshes there are two iframes; wait for the new one alone.
+const previewFrame = async ( page ) => {
+	await expect( page.locator( '#customize-preview iframe' ) ).toHaveCount( 1, { timeout: 30000 } );
 
-	return frame.locator( `#${ SIDEBAR }` ).evaluate( ( el ) => el.innerHTML );
+	return page.frameLocator( '#customize-preview iframe' );
+};
+
+// The preview's widget area markup, once it shows the text. Polled, since the preview can refresh
+// again while it is read.
+const previewHtml = async ( page, text ) => {
+	let html = '';
+	await expect.poll( async () => {
+		html = await ( await previewFrame( page ) ).locator( `#${ SIDEBAR }` ).evaluate( ( el ) => el.innerHTML ).catch( () => '' );
+		return html;
+	}, { timeout: 30000 } ).toContain( text );
+
+	return html;
 };
 
 test.describe( 'Layout Block in the Customizer', () => {
@@ -234,12 +254,15 @@ test.describe( 'Layout Block in the Customizer', () => {
 		expect( await isSaved( page ) ).toBe( false );
 		await expect( page.locator( '#save' ) ).toBeEnabled();
 
-		// The close button asks first.
-		const confirm = page.waitForEvent( 'dialog', { timeout: 10000 } );
+		// The close button asks first. The confirm opens during the click, so it is answered by a
+		// handler set before the click.
+		let asked = null;
+		page.once( 'dialog', async ( dialog ) => {
+			asked = dialog.type();
+			await dialog.dismiss();
+		} );
 		await page.locator( '.customize-controls-close' ).click();
-		const dialog = await confirm;
-		expect( dialog.type() ).toBe( 'confirm' );
-		await dialog.dismiss();
+		await expect.poll( () => asked ).toBe( 'confirm' );
 		await expect( page ).toHaveURL( /customize\.php/ );
 
 		await publish( page );
@@ -347,8 +370,9 @@ test.describe( 'Layout Block in the Customizer', () => {
 		const root = await openCustomizer( page );
 
 		await editText( page, root, 'Fish & chips' );
-		const frame = page.frameLocator( '#customize-preview iframe' );
-		await expect( frame.locator( `#${ SIDEBAR }` ) ).toContainText( 'Fish & chips', { timeout: 30000 } );
+		await expectInSettingAtDone( page, 'Fish & chips' );
+		await expect.poll( async () => ( await previewFrame( page ) ).locator( `#${ SIDEBAR }` ).innerText().catch( () => '' ), { timeout: 30000 } ).toContain( 'Fish & chips' );
+		const frame = await previewFrame( page );
 		await expect( frame.locator( `#${ SIDEBAR }` ) ).not.toContainText( 'Fish &amp; chips' );
 
 		await publish( page );
