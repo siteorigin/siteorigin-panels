@@ -24,8 +24,20 @@ if ( ! class_exists( 'SiteOrigin_Panels', false ) ) {
 	);
 }
 
+// The same WP_Error stub the other tests in this suite define, so whichever
+// file loads first, every test gets the full stub.
 if ( ! class_exists( 'WP_Error', false ) ) {
-	eval( 'class WP_Error { public $code; public function __construct( $code = "" ) { $this->code = $code; } }' );
+	eval(
+		'class WP_Error {'
+		. ' public $code; public $message; public $data;'
+		. ' public function __construct( $code = "", $message = "", $data = array() ) {'
+		. '   $this->code = $code; $this->message = $message; $this->data = $data;'
+		. ' }'
+		. ' public function get_error_code() { return $this->code; }'
+		. ' public function get_error_message() { return $this->message; }'
+		. ' public function get_error_data() { return $this->data; }'
+		. '}'
+	);
 }
 
 /**
@@ -177,7 +189,7 @@ class LayoutBlockCustomizerSanitizeTest extends TestCase {
 			function ( $blocks ) {
 				foreach ( $blocks as $block ) {
 					if ( ! empty( $block['innerBlocks'] ) ) {
-						return 'TREE:' . json_encode( $blocks );
+						return 'TREE:' . json_encode( $blocks, JSON_UNESCAPED_SLASHES );
 					}
 				}
 
@@ -474,7 +486,7 @@ class LayoutBlockCustomizerSanitizeTest extends TestCase {
 				'innerContent' => array(),
 			),
 		);
-		$value = array( 'content' => 'TREE:' . json_encode( $tree ) );
+		$value = array( 'content' => 'TREE:' . json_encode( $tree, JSON_UNESCAPED_SLASHES ) );
 
 		$result = $this->layout_block()->floor_customizer_widget_block( $value, $this->setting() );
 		$blocks = parse_blocks( $result['content'] );
