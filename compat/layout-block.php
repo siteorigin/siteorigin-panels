@@ -135,6 +135,172 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 		// force_kses_floor), which always sanitizes regardless of the memo so
 		// the forced floor can never be skipped.
 		add_filter( 'wp_insert_post_data', array( $this, 'validate_post_data' ), 10, 3 );
+
+		// The Customizer keeps block widget edits in a changeset, unsanitized,
+		// and renders them in its preview and in shared preview links before
+		// Publish. Every read of a changed widget_block setting runs its
+		// sanitize callback, so the kses floor is added there.
+		add_filter( 'widget_customizer_setting_args', array( $this, 'customizer_widget_block_setting_args' ), 10, 2 );
+	}
+
+	/**
+	 * Add the Layout Block read floor to a block widget's Customizer setting.
+	 *
+	 * Wraps the sanitize callback of `widget_block[N]` settings: core's
+	 * callback runs first, then floor_customizer_widget_block(). Other
+	 * settings are returned unchanged.
+	 *
+	 * @param array  $args Customizer setting arguments.
+	 * @param string $id   The setting ID.
+	 * @return array
+	 */
+	public function customizer_widget_block_setting_args( $args, $id ) {
+		if (
+			! is_array( $args ) ||
+			empty( $args['sanitize_callback'] ) ||
+			! is_callable( $args['sanitize_callback'] ) ||
+			! preg_match( '/^widget_block\[\d+\]$/', (string) $id )
+		) {
+			return $args;
+		}
+
+		$core_callback = $args['sanitize_callback'];
+		$layout_block  = $this;
+
+		$args['sanitize_callback'] = function ( $value, $setting = null ) use ( $core_callback, $layout_block ) {
+			$value = call_user_func( $core_callback, $value, $setting );
+			if ( null === $value || is_wp_error( $value ) ) {
+				return $value;
+			}
+
+			return $layout_block->floor_customizer_widget_block( $value, $setting );
+		};
+
+		return $args;
+	}
+
+	/**
+	 * Apply the kses floor to the Layout Blocks in a block widget's Customizer
+	 * value, for a viewer or an author without `unfiltered_html`.
+	 *
+	 * Runs on every Customizer read of a changed `widget_block[N]` setting:
+	 * the controls pane, the preview, selective refresh, a shared preview link
+	 * and Publish. It is the same floor the save path applies
+	 * (SiteOrigin_Panels_Admin::kses_deep() on each Layout Block's widgets), and
+	 * nothing else: no widget update(), no save-time filter, so a preview never
+	 * runs widget code. Publish still runs the full save pipeline through
+	 * validate_widget_block_option().
+	 *
+	 * For a viewer without `unfiltered_html`, core's callback has just run
+	 * wp_kses_post() over the block content, so the `&amp;` it leaves in
+	 * tag-free widget strings is undone first, as on save (#1377).
+	 *
+	 * The author is whoever wrote the value: the current user when this
+	 * request posted it, else the changeset's `user_id` for the setting. No
+	 * author found counts as one without `unfiltered_html`.
+	 *
+	 * @param mixed                     $value   The block widget instance, after core's sanitizer.
+	 * @param WP_Customize_Setting|null $setting The setting being read.
+	 * @return mixed The instance, with only its content changed when needed.
+	 */
+	public function floor_customizer_widget_block( $value, $setting = null ) {
+		if (
+			! is_array( $value ) ||
+			empty( $value['content'] ) ||
+			! is_string( $value['content'] ) ||
+			strpos( $value['content'], self::BLOCK_NAME ) === false
+		) {
+			return $value;
+		}
+
+		$viewer_unfiltered = current_user_can( 'unfiltered_html' );
+		$repair            = ! $viewer_unfiltered;
+		$floor             = ! $viewer_unfiltered || ! $this->customizer_setting_author_can_unfiltered_html( $setting );
+
+		if ( ! $repair && ! $floor ) {
+			return $value;
+		}
+
+		$blocks = parse_blocks( $value['content'] );
+		if ( empty( $blocks ) ) {
+			return $value;
+		}
+
+		foreach ( $blocks as &$block ) {
+			if ( $repair ) {
+				$block = $this->repair_core_kses_ampersands_in_blocks( $block );
+			}
+			if ( $floor ) {
+				$block = $this->floor_layout_block_widgets( $block );
+			}
+		}
+		unset( $block );
+
+		$value['content'] = serialize_blocks( $blocks );
+
+		return $value;
+	}
+
+	/**
+	 * Whether the user who wrote a Customizer setting's value has
+	 * `unfiltered_html`.
+	 *
+	 * @param WP_Customize_Setting|null $setting The setting.
+	 * @return bool False when no author is found.
+	 */
+	private function customizer_setting_author_can_unfiltered_html( $setting ) {
+		global $wp_customize;
+
+		if (
+			! is_object( $setting ) ||
+			empty( $setting->id ) ||
+			! is_object( $wp_customize ) ||
+			! method_exists( $wp_customize, 'unsanitized_post_values' ) ||
+			! method_exists( $wp_customize, 'changeset_data' )
+		) {
+			return false;
+		}
+
+		// Core reads this request's posted value over the changeset's, so the
+		// current user wrote the value being read.
+		$posted = $wp_customize->unsanitized_post_values( array( 'exclude_changeset' => true ) );
+		if ( is_array( $posted ) && array_key_exists( $setting->id, $posted ) ) {
+			return current_user_can( 'unfiltered_html' );
+		}
+
+		$changeset = $wp_customize->changeset_data();
+		if ( empty( $changeset[ $setting->id ]['user_id'] ) ) {
+			return false;
+		}
+
+		return user_can( (int) $changeset[ $setting->id ]['user_id'], 'unfiltered_html' );
+	}
+
+	/**
+	 * Apply SiteOrigin_Panels_Admin::kses_deep() to the widgets of every Layout
+	 * Block in a parsed block tree, at any depth. Grids, cells and other
+	 * layout fields are left as they are, as on the save path.
+	 *
+	 * @param array $block A parsed block (parse_blocks() shape).
+	 * @return array
+	 */
+	private function floor_layout_block_widgets( $block ) {
+		if (
+			! empty( $block['blockName'] ) &&
+			$block['blockName'] === self::BLOCK_NAME &&
+			! empty( $block['attrs']['panelsData']['widgets'] ) &&
+			is_array( $block['attrs']['panelsData']['widgets'] )
+		) {
+			$block['attrs']['panelsData']['widgets'] = SiteOrigin_Panels_Admin::kses_deep( $block['attrs']['panelsData']['widgets'] );
+		}
+
+		if ( ! empty( $block['innerBlocks'] ) ) {
+			foreach ( $block['innerBlocks'] as $i => $inner ) {
+				$block['innerBlocks'][ $i ] = $this->floor_layout_block_widgets( $inner );
+			}
+		}
+
+		return $block;
 	}
 
 	public function register_layout_block() {
@@ -939,6 +1105,17 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 			// parent post's own save. Revision rows are never independently
 			// rendered by render_layout_block(), so skipping them loses no
 			// coverage — only avoids redundant work.
+			return $data;
+		}
+
+		if ( ! empty( $data['post_type'] ) && $data['post_type'] === 'customize_changeset' ) {
+			// A Customizer changeset's content is JSON holding setting values,
+			// not post content. A Layout Block inside a block widget's value
+			// sits there with escaped attributes that do not parse, so
+			// re-serializing it would store an empty Layout Block. The values
+			// are sanitized when the Customizer reads them
+			// (floor_customizer_widget_block()) and when they are published
+			// (validate_widget_block_option()).
 			return $data;
 		}
 
