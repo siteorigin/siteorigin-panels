@@ -19,6 +19,7 @@ const LISTENER_SPECS = [
 // Run them one at a time, so one spec's widgets never reach another.
 const WIDGET_AREA_SPECS = [
 	'**/builder-widget-area.test.js',
+	'**/layout-block-customizer.test.js',
 	'**/layout-block-widgets-screen.test.js',
 ];
 
