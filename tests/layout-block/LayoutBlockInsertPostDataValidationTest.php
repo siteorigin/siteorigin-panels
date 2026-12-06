@@ -349,6 +349,29 @@ class LayoutBlockInsertPostDataValidationTest extends TestCase {
 		);
 	}
 
+	// --- (b2) Customizer changesets skip ALL processing. ----------------------
+	//
+	// A customize_changeset post's content is JSON holding setting values. A
+	// Layout Block inside a block widget's value sits there with escaped
+	// attributes, which do not parse; re-serializing it would store an empty
+	// Layout Block. Its values are sanitized when read and on Publish instead.
+
+	public function test_customize_changeset_post_type_returned_unchanged_with_no_processing() {
+		$data = array(
+			'post_type'    => 'customize_changeset',
+			'post_content' => self::slash_deep( $this->build_block_content( $this->marker_panels_data() ) ),
+		);
+
+		$result = $this->layout_block()->validate_post_data( $data );
+
+		$this->assertSame( $data, $result, 'Changeset rows must pass through byte-identical.' );
+		$this->assertSame(
+			0,
+			$this->parse_blocks_calls,
+			'parse_blocks() (and therefore sanitize) must never run for changesets.'
+		);
+	}
+
 	// --- (c) Layout Block runs the strict sanitize path exactly once. ---------
 
 	public function test_layout_block_is_sanitized() {

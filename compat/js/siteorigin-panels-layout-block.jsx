@@ -513,14 +513,16 @@ wp.blocks.registerBlockType( 'siteorigin-panels/layout-block', {
 				return Promise.resolve();
 			}
 
-			// On the block widgets screen, and for a Layout Block stored in a template or template
-			// part, the layout goes into the block at once. Saving sanitizes it and builds its stored
-			// preview (validate_widget_block_option() and validate_post_data() in
-			// compat/layout-block.php), and the editor preview has its own request. Neither save
-			// waits for a post saving lock, so a layout that waited for a server answer would be
-			// missed by a save made in the meantime.
+			// On the block widgets screen, in the Customizer, and for a Layout Block stored in a
+			// template or template part, the layout goes into the block at once. Saving sanitizes it
+			// and builds its stored preview (validate_widget_block_option() and validate_post_data()
+			// in compat/layout-block.php); the Customizer also floors it on every preview read
+			// (floor_customizer_widget_block()); and the editor preview has its own request. None of
+			// these saves waits for a post saving lock, so a layout that waited for a server answer
+			// would be missed by a save made in the meantime.
 			if (
 				jQuery( '.widgets-php' ).length ||
+				jQuery( 'body.wp-customizer' ).length ||
 				[ 'wp_template', 'wp_template_part' ].includes( siteOriginLayoutBlockOwnerType( clientId ) )
 			) {
 				setAttributes( {
