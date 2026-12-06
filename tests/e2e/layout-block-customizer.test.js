@@ -33,7 +33,7 @@ const SCRIPT_MARKER = 'panelsE2eCustomizerScript';
 // Whether page markup holds an executable script element carrying the marker. Core's own
 // settings script carries the sanitized text as data, and some WordPress versions' kses keep a
 // removed script's text outside any element; neither counts.
-const isDataScript = ( attributes, body ) => /\btype\s*=\s*["']?(application\/(ld\+)?json|text\/template|text\/html)/i.test( attributes ) ||
+const isDataScript = ( attributes, body ) => /(?:^|\s)type\s*=\s*["']?(application\/(ld\+)?json|text\/template|text\/html)["'\s>]?/i.test( attributes ) ||
 	/^\s*var\s+_wpCustomize\w*Settings\s*=/.test( body );
 const hasMarkedScript = ( html ) => [ ...html.matchAll( /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi ) ]
 	.some( ( [ , attributes, body ] ) => ! isDataScript( attributes, body ) && body.includes( SCRIPT_MARKER ) );
@@ -223,7 +223,10 @@ test.describe( 'Layout Block in the Customizer', () => {
 		for ( const name of OPTIONS ) {
 			saved[ name ] = await uiOption( admin, name );
 		}
-		savedRestricted = ( await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: {} } ) ).body.restricted_user;
+		const snapshot = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: {} } );
+		expect( snapshot.status, JSON.stringify( snapshot.body ) ).toBe( 200 );
+		expect( Number.isInteger( snapshot.body.restricted_user ), 'the restricted user option is read' ).toBe( true );
+		savedRestricted = snapshot.body.restricted_user;
 		await uiOption( admin, 'panels_e2e_classic_widgets', { exists: false } );
 	} );
 
@@ -265,8 +268,9 @@ test.describe( 'Layout Block in the Customizer', () => {
 				}
 			}
 			changesets = [];
-			await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
+			const restored = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
 			expect( left, 'every changeset the test saved is deleted' ).toEqual( [] );
+			expect( restored.body.restricted_user, 'the restricted user option is restored' ).toBe( savedRestricted );
 		}
 		expectNoPageErrors( errors );
 	} );
