@@ -12,6 +12,7 @@ const { expect, test } = require( '@playwright/test' );
 
 const { adminLogin, deleteUser, rest, siteUrl } = require( './helpers' );
 const {
+	browserLogin,
 	closeDialog,
 	createBrowserUser,
 	expectNoPageErrors,
@@ -29,6 +30,11 @@ const SETTING = 'widget_block[2]';
 const OPTIONS = [ 'panels_e2e_classic_widgets', 'sidebars_widgets', 'widget_block' ];
 const COOKIE = { name: 'panels_e2e_customizer_widgets', value: '1' };
 const SCRIPT_MARKER = 'panelsE2eCustomizerScript';
+// A script element carrying the marker, in page markup. Some WordPress versions' kses keep a removed
+// script's text, so the marker text alone may remain; the element must not.
+const SCRIPT_IN_PAGE = new RegExp( `<script\\b[^>]*>[^<]*${ SCRIPT_MARKER }`, 'i' );
+// Any script element in a stored block widget, written as markup or as block attribute JSON.
+const SCRIPT_IN_STORAGE = /<script\b|\\u003cscript/i;
 
 const cell = { grid: 0, index: 0, weight: 1, style: {} };
 const layoutOf = ( widget ) => ( { widgets: [ widget ], grids: [ { cells: 1, style: {} } ], grid_cells: [ cell ] } );
@@ -78,9 +84,15 @@ const withCookie = async ( context ) => {
  * Open the Customizer on the test widget area, with the Layout Block's builder showing. Returns the
  * builder root.
  */
-const openCustomizer = async ( page, { copyContent = true } = {} ) => {
+const openCustomizerOnce = async ( page, { copyContent = true } = {} ) => {
 	await page.goto( siteUrl( `wp-admin/customize.php?autofocus[section]=sidebar-widgets-${ SIDEBAR }` ) );
 	await page.waitForFunction( ( id ) => window.wp && wp.customize && wp.customize( id ) && wp.data && wp.data.select( 'core/block-editor' ), SETTING, { timeout: 60000 } );
+	// Core renders a widget area's block editor only while its section is open. Ask for it to open
+	// (autofocus may already be opening it); the wait below is for the block itself.
+	await page.waitForFunction( ( sidebar ) => !! wp.customize.section( `sidebar-widgets-${ sidebar }` ), SIDEBAR, { timeout: 60000 } );
+	await page.evaluate( ( sidebar ) => {
+		wp.customize.section( `sidebar-widgets-${ sidebar }` ).expand();
+	}, SIDEBAR );
 	for ( let i = 0; i < 4; i++ ) {
 		const gotIt = page.getByRole( 'button', { name: 'Got it' } );
 		if ( await gotIt.isVisible().catch( () => false ) ) {
@@ -111,6 +123,23 @@ const openCustomizer = async ( page, { copyContent = true } = {} ) => {
 	}
 
 	return root;
+};
+
+/**
+ * Open the Customizer, trying a second time when the first load does not show the Layout Block:
+ * the Playground site now and then drops a fresh login, or renders the widget area late.
+ * `credentials` logs the page in again when it lands on the login screen.
+ */
+const openCustomizer = async ( page, options = {}, credentials = null ) => {
+	try {
+		return await openCustomizerOnce( page, options );
+	} catch ( error ) {
+		if ( credentials && page.url().includes( 'wp-login.php' ) ) {
+			await browserLogin( page, credentials.username, credentials.password );
+		}
+
+		return openCustomizerOnce( page, options );
+	}
 };
 
 const editText = ( page, root, text ) => setWidgetText( root, root.locator( '.so-widget' ).first(), text, page );
@@ -225,6 +254,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 
 	const openAsAdmin = async ( browser ) => {
 		ctx = await newLoggedInPage( browser, process.env.WP_USERNAME, process.env.WP_PASSWORD );
+		ctx.credentials = { username: process.env.WP_USERNAME, password: process.env.WP_PASSWORD };
 		await withCookie( ctx.context );
 
 		return ctx.page;
@@ -237,6 +267,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 		const denied = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: user.userId } } );
 		expect( denied.body.restricted_user ).toBe( user.userId );
 		ctx = await newLoggedInPage( browser, user.username, user.password );
+		ctx.credentials = user;
 		await withCookie( ctx.context );
 
 		return ctx.page;
@@ -245,7 +276,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 	test( 'an edit is a Customizer change as soon as the dialog closes', async ( { browser } ) => {
 		await seedWidgetArea( admin, textLayout( 'A' ) );
 		const page = await openAsAdmin( browser );
-		const root = await openCustomizer( page );
+		const root = await openCustomizer( page, {}, ctx.credentials );
 		// Copy Content stays on, as shipped; every layout request is held.
 		const hold = await holdLayoutRequests( page );
 
@@ -274,7 +305,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 		await seedWidgetArea( admin, textLayout( 'A' ) );
 		const page = await openAsAdmin( browser );
 		// With Copy Content off, any layout request would be the block's.
-		const root = await openCustomizer( page, { copyContent: false } );
+		const root = await openCustomizer( page, { copyContent: false }, ctx.credentials );
 		const hold = await holdLayoutRequests( page );
 
 		await editText( page, root, 'B' );
@@ -286,7 +317,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 	test( 'leaving the page right after Done warns', async ( { browser } ) => {
 		await seedWidgetArea( admin, textLayout( 'A' ) );
 		const page = await openAsAdmin( browser );
-		const root = await openCustomizer( page );
+		const root = await openCustomizer( page, {}, ctx.credentials );
 		const hold = await holdLayoutRequests( page );
 
 		await editText( page, root, 'B' );
@@ -303,7 +334,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 	test( 'an edit survives switching sections before Publish', async ( { browser } ) => {
 		await seedWidgetArea( admin, textLayout( 'A' ) );
 		const page = await openAsAdmin( browser );
-		const root = await openCustomizer( page );
+		const root = await openCustomizer( page, {}, ctx.credentials );
 		const hold = await holdLayoutRequests( page );
 
 		await editText( page, root, 'B' );
@@ -322,13 +353,13 @@ test.describe( 'Layout Block in the Customizer', () => {
 	test( 'a user without unfiltered_html never previews or publishes a script', async ( { browser } ) => {
 		await seedWidgetArea( admin, htmlLayout( '<p>Old</p>' ) );
 		const page = await openAsRestricted( browser );
-		const root = await openCustomizer( page );
+		const root = await openCustomizer( page, {}, ctx.credentials );
 
 		await editHtml( page, root, `<p>Kept text</p><script>window.${ SCRIPT_MARKER } = 1;</script>` );
 
 		// The Customizer preview.
 		const html = await previewHtml( page, 'Kept text' );
-		expect( html ).not.toContain( SCRIPT_MARKER );
+		expect( html ).not.toMatch( SCRIPT_IN_PAGE );
 
 		// A shared preview link, opened logged out.
 		const uuid = await saveChangeset( page, 'draft' );
@@ -339,7 +370,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 			const response = await anonymous.request.get( siteUrl( `?customize_changeset_uuid=${ uuid }` ) );
 			const body = await response.text();
 			expect( body ).toContain( 'Kept text' );
-			expect( body ).not.toContain( SCRIPT_MARKER );
+			expect( body ).not.toMatch( SCRIPT_IN_PAGE );
 		} finally {
 			await anonymous.close();
 		}
@@ -351,7 +382,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 			const response = await capable.context.request.get( siteUrl( `?customize_changeset_uuid=${ uuid }` ) );
 			const body = await response.text();
 			expect( body ).toContain( 'Kept text' );
-			expect( body, 'the author lacks unfiltered_html, so the stricter rule applies' ).not.toContain( SCRIPT_MARKER );
+			expect( body, 'the author lacks unfiltered_html, so the stricter rule applies' ).not.toMatch( SCRIPT_IN_PAGE );
 		} finally {
 			await capable.context.close();
 		}
@@ -361,13 +392,13 @@ test.describe( 'Layout Block in the Customizer', () => {
 		await page.waitForFunction( () => wp.customize.state( 'saved' ).get(), null, { timeout: 60000 } );
 		const stored = await storedMarkup( admin );
 		expect( layoutText( stored ) ).toContain( 'Kept text' );
-		expect( stored ).not.toContain( SCRIPT_MARKER );
+		expect( stored ).not.toMatch( SCRIPT_IN_STORAGE );
 	} );
 
 	test( 'a bare ampersand from a user without unfiltered_html survives the preview and Publish', async ( { browser } ) => {
 		await seedWidgetArea( admin, textLayout( 'A' ) );
 		const page = await openAsRestricted( browser );
-		const root = await openCustomizer( page );
+		const root = await openCustomizer( page, {}, ctx.credentials );
 
 		await editText( page, root, 'Fish & chips' );
 		await expectInSettingAtDone( page, 'Fish & chips' );
@@ -382,7 +413,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 	test( 'a scheduled changeset from a user without unfiltered_html publishes no script', async ( { browser } ) => {
 		await seedWidgetArea( admin, htmlLayout( '<p>Old</p>' ) );
 		const page = await openAsRestricted( browser );
-		const root = await openCustomizer( page );
+		const root = await openCustomizer( page, {}, ctx.credentials );
 
 		await editHtml( page, root, `<p>Kept text</p><script>window.${ SCRIPT_MARKER } = 1;</script>` );
 		await expectInSettingAtDone( page, 'Kept text' );
@@ -394,6 +425,6 @@ test.describe( 'Layout Block in the Customizer', () => {
 		expect( published.body.before ).toBe( 'future' );
 		const stored = await storedMarkup( admin );
 		expect( layoutText( stored ) ).toContain( 'Kept text' );
-		expect( stored ).not.toContain( SCRIPT_MARKER );
+		expect( stored ).not.toMatch( SCRIPT_IN_STORAGE );
 	} );
 } );
