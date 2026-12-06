@@ -168,12 +168,21 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 		$layout_block  = $this;
 
 		$args['sanitize_callback'] = function ( $value, $setting = null ) use ( $core_callback, $layout_block ) {
+			// Core runs wp_kses_post() over the content only for a block-editor
+			// value (raw_instance) read by a user without unfiltered_html
+			// (WP_Customize_Widgets::sanitize_widget_instance()).
+			$core_kses = is_array( $value ) &&
+				isset( $value['raw_instance'] ) &&
+				function_exists( 'wp_use_widgets_block_editor' ) &&
+				wp_use_widgets_block_editor() &&
+				! current_user_can( 'unfiltered_html' );
+
 			$value = call_user_func( $core_callback, $value, $setting );
 			if ( null === $value || is_wp_error( $value ) ) {
 				return $value;
 			}
 
-			return $layout_block->floor_customizer_widget_block( $value, $setting );
+			return $layout_block->floor_customizer_widget_block( $value, $setting, $core_kses );
 		};
 
 		return $args;
@@ -187,23 +196,23 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 	 * the controls pane, the preview, selective refresh, a shared preview link
 	 * and Publish. It is the same floor the save path applies
 	 * (SiteOrigin_Panels_Admin::kses_deep() on each Layout Block's widgets), and
-	 * nothing else: no widget update(), no save-time filter, so a preview never
-	 * runs widget code. Publish still runs the full save pipeline through
-	 * validate_widget_block_option().
+	 * nothing else: it calls no widget update() and no save-time filter. Publish
+	 * still runs the full save pipeline through validate_widget_block_option().
 	 *
-	 * For a viewer without `unfiltered_html`, core's callback has just run
-	 * wp_kses_post() over the block content, so the `&amp;` it leaves in
-	 * tag-free widget strings is undone first, as on save (#1377).
+	 * When core's callback has just run wp_kses_post() over the block content
+	 * ($core_kses), the `&amp;` it leaves in tag-free widget strings is undone
+	 * first, as on save (#1377). Without that pass, an `&amp;` is the author's.
 	 *
 	 * The author is whoever wrote the value: the current user when this
 	 * request posted it, else the changeset's `user_id` for the setting. No
 	 * author found counts as one without `unfiltered_html`.
 	 *
-	 * @param mixed                     $value   The block widget instance, after core's sanitizer.
-	 * @param WP_Customize_Setting|null $setting The setting being read.
+	 * @param mixed                     $value     The block widget instance, after core's sanitizer.
+	 * @param WP_Customize_Setting|null $setting   The setting being read.
+	 * @param bool                      $core_kses Whether core's sanitizer ran wp_kses_post() over the content.
 	 * @return mixed The instance, with only its content changed when needed.
 	 */
-	public function floor_customizer_widget_block( $value, $setting = null ) {
+	public function floor_customizer_widget_block( $value, $setting = null, $core_kses = false ) {
 		if (
 			! is_array( $value ) ||
 			empty( $value['content'] ) ||
@@ -214,7 +223,7 @@ class SiteOrigin_Panels_Compat_Layout_Block {
 		}
 
 		$viewer_unfiltered = current_user_can( 'unfiltered_html' );
-		$repair            = ! $viewer_unfiltered;
+		$repair            = (bool) $core_kses;
 		$floor             = ! $viewer_unfiltered || ! $this->customizer_setting_author_can_unfiltered_html( $setting );
 
 		if ( ! $repair && ! $floor ) {
