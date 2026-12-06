@@ -33,7 +33,18 @@ const SCRIPT_MARKER = 'panelsE2eCustomizerScript';
 // Whether page markup holds an executable script element carrying the marker. Core's own
 // settings script carries the sanitized text as data, and some WordPress versions' kses keep a
 // removed script's text outside any element; neither counts.
-const isDataScript = ( attributes, body ) => /(?:^|\s)type\s*=\s*["']?(application\/(ld\+)?json|text\/template|text\/html)["'\s>]?/i.test( attributes ) ||
+// A script element's own type attribute, read attribute by attribute so another attribute's value
+// cannot pass for it.
+const scriptType = ( attributes ) => {
+	for ( const [ , name, value = '' ] of attributes.matchAll( /([^\s=>]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g ) ) {
+		if ( name.toLowerCase() === 'type' ) {
+			return value.replace( /^["']|["']$/g, '' ).trim().toLowerCase();
+		}
+	}
+
+	return '';
+};
+const isDataScript = ( attributes, body ) => [ 'application/json', 'application/ld+json', 'text/template', 'text/html' ].includes( scriptType( attributes ) ) ||
 	/^\s*var\s+_wpCustomize\w*Settings\s*=/.test( body );
 const hasMarkedScript = ( html ) => [ ...html.matchAll( /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi ) ]
 	.some( ( [ , attributes, body ] ) => ! isDataScript( attributes, body ) && body.includes( SCRIPT_MARKER ) );
@@ -213,7 +224,8 @@ test.describe( 'Layout Block in the Customizer', () => {
 	let admin;
 	let ctx;
 	const saved = {};
-	let savedRestricted = 0;
+	// The restricted user option before the run; null until it has been read.
+	let savedRestricted = null;
 	const users = [];
 	// Changesets this run saved, by UUID; each test deletes its own.
 	let changesets = [];
@@ -231,8 +243,10 @@ test.describe( 'Layout Block in the Customizer', () => {
 	} );
 
 	test.afterAll( async () => {
-		const restored = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
-		expect( restored.body.restricted_user, 'the restricted user option is restored' ).toBe( savedRestricted );
+		if ( savedRestricted !== null ) {
+			const restored = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
+			expect( restored.body.restricted_user, 'the restricted user option is restored' ).toBe( savedRestricted );
+		}
 		for ( const id of users ) {
 			await deleteUser( admin, id );
 		}
@@ -268,9 +282,11 @@ test.describe( 'Layout Block in the Customizer', () => {
 				}
 			}
 			changesets = [];
-			const restored = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
 			expect( left, 'every changeset the test saved is deleted' ).toEqual( [] );
-			expect( restored.body.restricted_user, 'the restricted user option is restored' ).toBe( savedRestricted );
+			if ( savedRestricted !== null ) {
+				const restored = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
+				expect( restored.body.restricted_user, 'the restricted user option is restored' ).toBe( savedRestricted );
+			}
 		}
 		expectNoPageErrors( errors );
 	} );
