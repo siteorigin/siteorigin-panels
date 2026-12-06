@@ -30,9 +30,11 @@ const SETTING = 'widget_block[2]';
 const OPTIONS = [ 'panels_e2e_classic_widgets', 'sidebars_widgets', 'widget_block' ];
 const COOKIE = { name: 'panels_e2e_customizer_widgets', value: '1' };
 const SCRIPT_MARKER = 'panelsE2eCustomizerScript';
-// A script element carrying the marker, in page markup. Some WordPress versions' kses keep a removed
-// script's text, so the marker text alone may remain; the element must not.
-const SCRIPT_IN_PAGE = new RegExp( `<script\\b[^>]*>[^<]*${ SCRIPT_MARKER }`, 'i' );
+const SCRIPT_BODY = `window.${ SCRIPT_MARKER } = 1;`;
+// Whether page markup holds the injected script element: one whose body is the payload. Core's
+// own settings script carries the sanitized text, and some WordPress versions' kses keep a
+// removed script's text; neither is the element.
+const hasMarkedScript = ( html ) => [ ...html.matchAll( /<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi ) ].some( ( match ) => match[ 1 ].trim() === SCRIPT_BODY );
 // Any script element in a stored block widget, written as markup or as block attribute JSON.
 const SCRIPT_IN_STORAGE = /<script\b|\\u003cscript/i;
 
@@ -235,21 +237,28 @@ test.describe( 'Layout Block in the Customizer', () => {
 	} );
 
 	test.afterEach( async () => {
-		if ( ctx ) {
-			// The session's own changeset too: the Customizer resumes the latest draft.
-			const own = await ctx.page.evaluate( () => window.wp && wp.customize && wp.customize.settings ? wp.customize.settings.changeset.uuid : null ).catch( () => null );
-			if ( own ) {
-				changesets.push( own );
+		const errors = ctx ? ctx.errors : [];
+		try {
+			if ( ctx ) {
+				// The session's own changeset too: the Customizer resumes the latest draft.
+				const own = await ctx.page.evaluate( () => window.wp && wp.customize && wp.customize.settings ? wp.customize.settings.changeset.uuid : null ).catch( () => null );
+				if ( own ) {
+					changesets.push( own );
+				}
+				await ctx.context.close();
+				ctx = null;
 			}
-			expectNoPageErrors( ctx.errors );
-			await ctx.context.close();
-			ctx = null;
+			for ( const uuid of new Set( changesets ) ) {
+				const removed = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { delete_changeset: uuid } } );
+				// An unsaved session changeset has no post; any other must be gone.
+				const left = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { read_changeset: uuid } } );
+				expect( left.status, `changeset ${ uuid } remains (deleted: ${ removed.body.deleted })` ).toBe( 404 );
+			}
+		} finally {
+			changesets = [];
+			await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: 0 } } );
 		}
-		for ( const uuid of new Set( changesets ) ) {
-			await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { delete_changeset: uuid } } );
-		}
-		changesets = [];
-		await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: 0 } } );
+		expectNoPageErrors( errors );
 	} );
 
 	const openAsAdmin = async ( browser ) => {
@@ -355,22 +364,26 @@ test.describe( 'Layout Block in the Customizer', () => {
 		const page = await openAsRestricted( browser );
 		const root = await openCustomizer( page, {}, ctx.credentials );
 
-		await editHtml( page, root, `<p>Kept text</p><script>window.${ SCRIPT_MARKER } = 1;</script>` );
+		await editHtml( page, root, `<p>Kept text</p><script>${ SCRIPT_BODY }</script>` );
 
 		// The Customizer preview.
 		const html = await previewHtml( page, 'Kept text' );
-		expect( html ).not.toMatch( SCRIPT_IN_PAGE );
+		expect( hasMarkedScript( html ) ).toBe( false );
 
 		// A shared preview link, opened logged out.
 		const uuid = await saveChangeset( page, 'draft' );
 		changesets.push( uuid );
+		// The draft keeps the layout (#1484).
+		const draft = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { read_changeset: uuid } } );
+		expect( draft.body.status ).toBe( 'draft' );
+		expect( JSON.stringify( draft.body.data[ SETTING ] ) ).toContain( 'Kept text' );
 		const anonymous = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		try {
 			await withCookie( anonymous );
 			const response = await anonymous.request.get( siteUrl( `?customize_changeset_uuid=${ uuid }` ) );
 			const body = await response.text();
 			expect( body ).toContain( 'Kept text' );
-			expect( body ).not.toMatch( SCRIPT_IN_PAGE );
+			expect( hasMarkedScript( body ) ).toBe( false );
 		} finally {
 			await anonymous.close();
 		}
@@ -382,7 +395,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 			const response = await capable.context.request.get( siteUrl( `?customize_changeset_uuid=${ uuid }` ) );
 			const body = await response.text();
 			expect( body ).toContain( 'Kept text' );
-			expect( body, 'the author lacks unfiltered_html, so the stricter rule applies' ).not.toMatch( SCRIPT_IN_PAGE );
+			expect( hasMarkedScript( body ), 'the author lacks unfiltered_html, so the stricter rule applies' ).toBe( false );
 		} finally {
 			await capable.context.close();
 		}
@@ -415,7 +428,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 		const page = await openAsRestricted( browser );
 		const root = await openCustomizer( page, {}, ctx.credentials );
 
-		await editHtml( page, root, `<p>Kept text</p><script>window.${ SCRIPT_MARKER } = 1;</script>` );
+		await editHtml( page, root, `<p>Kept text</p><script>${ SCRIPT_BODY }</script>` );
 		await expectInSettingAtDone( page, 'Kept text' );
 		const uuid = await saveChangeset( page, 'future', '2099-01-01 00:00:00' );
 		changesets.push( uuid );

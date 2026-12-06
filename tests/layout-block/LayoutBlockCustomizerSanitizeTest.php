@@ -56,14 +56,30 @@ class CustomizerSanitizeCountingWidgetStub {
 
 /**
  * Stand-in for the global WP_Customize_Manager: the values this request posted
- * and the changeset's per-setting data, as the floor reads them.
+ * and the changeset's per-setting data. unsanitized_post_values() merges them
+ * as core does (POST over the changeset) unless asked to exclude the changeset,
+ * and records the arguments it was called with.
  */
 class CustomizerSanitizeManagerStub {
 	public $posted = array();
 	public $changeset = array();
+	public $post_values_args = array();
 
 	public function unsanitized_post_values( $args = array() ) {
-		return $this->posted;
+		$this->post_values_args[] = $args;
+
+		if ( ! empty( $args['exclude_changeset'] ) ) {
+			return $this->posted;
+		}
+
+		$values = array();
+		foreach ( $this->changeset as $id => $entry ) {
+			if ( is_array( $entry ) && array_key_exists( 'value', $entry ) ) {
+				$values[ $id ] = $entry['value'];
+			}
+		}
+
+		return array_merge( $values, $this->posted );
 	}
 
 	public function changeset_data() {
@@ -154,6 +170,8 @@ class LayoutBlockCustomizerSanitizeTest extends TestCase {
 				return 'unfiltered_html' === $capability && $test->user_can_unfiltered( (int) $user );
 			}
 		);
+
+		Functions\when( 'wp_use_widgets_block_editor' )->justReturn( true );
 
 		Functions\when( 'is_wp_error' )->alias(
 			function ( $value ) {
@@ -428,6 +446,23 @@ class LayoutBlockCustomizerSanitizeTest extends TestCase {
 		$this->assertSame( '<p>Kept text</p>', $this->read_panels_data( $result )['widgets'][0]['content'], 'No setting means no author: floored.' );
 	}
 
+	public function test_a_changeset_value_is_not_taken_for_this_requests_post() {
+		// The changeset holds the value a restricted user wrote; nothing was
+		// posted. The author must come from the changeset, not the merged values.
+		$this->can_unfiltered               = array( 1 => true, 7 => false );
+		$GLOBALS['wp_customize']->changeset = array( 'widget_block[2]' => array( 'value' => array( 'raw_instance' => array() ), 'user_id' => 7 ) );
+		$value                              = $this->widget_value( $this->panels_data( '<p>Kept text</p><script>window.x = 1;</script>' ) );
+
+		$result = $this->layout_block()->floor_customizer_widget_block( $value, $this->setting() );
+
+		$this->assertSame( '<p>Kept text</p>', $this->read_panels_data( $result )['widgets'][0]['content'] );
+		$this->assertSame(
+			array( array( 'exclude_changeset' => true ) ),
+			$GLOBALS['wp_customize']->post_values_args,
+			'Only this request\'s POST values decide the current user is the author.'
+		);
+	}
+
 	public function test_this_requests_post_value_takes_the_current_user_as_author() {
 		// The changeset says a restricted user wrote the setting, but this
 		// request's POST carries it: core reads the POST value, so its author is
@@ -448,13 +483,41 @@ class LayoutBlockCustomizerSanitizeTest extends TestCase {
 
 	// --- The ampersand repair. -----------------------------------------------
 
-	public function test_core_kses_ampersand_is_undone_for_a_restricted_viewer() {
+	public function test_core_kses_ampersand_is_undone_after_core_kses() {
 		$this->can_unfiltered = array( 1 => false );
 		$value                = $this->widget_value( $this->panels_data( 'post_type=post&amp;tax_query=category:jobs' ) );
 
-		$result = $this->layout_block()->floor_customizer_widget_block( $value, $this->setting() );
+		$result = $this->layout_block()->floor_customizer_widget_block( $value, $this->setting(), true );
 
 		$this->assertSame( 'post_type=post&tax_query=category:jobs', $this->read_panels_data( $result )['widgets'][0]['content'] );
+	}
+
+	public function test_an_ampersand_entity_is_kept_when_core_did_not_kses() {
+		// A restricted viewer, but core's sanitizer took the classic-widget
+		// path and ran no kses: the &amp; is the author's.
+		$this->can_unfiltered = array( 1 => false );
+		$value                = $this->widget_value( $this->panels_data( 'Fish &amp; chips' ) );
+
+		$result = $this->layout_block()->floor_customizer_widget_block( $value, $this->setting(), false );
+
+		$this->assertSame( 'Fish &amp; chips', $this->read_panels_data( $result )['widgets'][0]['content'] );
+	}
+
+	public function test_wrapper_repairs_only_a_block_editor_value_read_by_a_restricted_viewer() {
+		$this->can_unfiltered = array( 1 => false );
+		$block                = $this->layout_block();
+		$content              = $this->widget_value( $this->panels_data( 'A &amp; B' ) );
+		$core                 = function ( $value ) {
+			// Core returns the instance: the raw_instance for a block-editor value.
+			return isset( $value['raw_instance'] ) ? $value['raw_instance'] : $value;
+		};
+		$args                 = $block->customizer_widget_block_setting_args( array( 'sanitize_callback' => $core ), 'widget_block[2]' );
+
+		$result = call_user_func( $args['sanitize_callback'], array( 'raw_instance' => $content ), $this->setting() );
+		$this->assertSame( 'A & B', $this->read_panels_data( $result )['widgets'][0]['content'], 'A block-editor value went through core kses.' );
+
+		$result = call_user_func( $args['sanitize_callback'], $content, $this->setting() );
+		$this->assertSame( 'A &amp; B', $this->read_panels_data( $result )['widgets'][0]['content'], 'A classic value did not.' );
 	}
 
 	public function test_capable_viewer_keeps_an_intentional_ampersand_entity() {
