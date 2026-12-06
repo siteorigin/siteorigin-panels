@@ -55,8 +55,14 @@ add_action(
 					return current_user_can( 'manage_options' );
 				},
 				'callback'            => function ( WP_REST_Request $request ) {
+					// 0 removes the option, as on a site the spec never ran on.
 					if ( $request->has_param( 'restricted_user' ) ) {
-						update_option( 'panels_e2e_customizer_restricted_user', (int) $request->get_param( 'restricted_user' ), false );
+						$restricted = (int) $request->get_param( 'restricted_user' );
+						if ( $restricted > 0 ) {
+							update_option( 'panels_e2e_customizer_restricted_user', $restricted, false );
+						} else {
+							delete_option( 'panels_e2e_customizer_restricted_user' );
+						}
 					}
 
 					// Publish a scheduled changeset now, through the post status

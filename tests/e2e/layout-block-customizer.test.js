@@ -30,11 +30,13 @@ const SETTING = 'widget_block[2]';
 const OPTIONS = [ 'panels_e2e_classic_widgets', 'sidebars_widgets', 'widget_block' ];
 const COOKIE = { name: 'panels_e2e_customizer_widgets', value: '1' };
 const SCRIPT_MARKER = 'panelsE2eCustomizerScript';
-const SCRIPT_BODY = `window.${ SCRIPT_MARKER } = 1;`;
-// Whether page markup holds the injected script element: one whose body is the payload. Core's
-// own settings script carries the sanitized text, and some WordPress versions' kses keep a
-// removed script's text; neither is the element.
-const hasMarkedScript = ( html ) => [ ...html.matchAll( /<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi ) ].some( ( match ) => match[ 1 ].trim() === SCRIPT_BODY );
+// Whether page markup holds an executable script element carrying the marker. Core's own
+// settings script carries the sanitized text as data, and some WordPress versions' kses keep a
+// removed script's text outside any element; neither counts.
+const isDataScript = ( attributes, body ) => /\btype\s*=\s*["']?(application\/(ld\+)?json|text\/template|text\/html)/i.test( attributes ) ||
+	/^\s*var\s+_wpCustomize\w*Settings\s*=/.test( body );
+const hasMarkedScript = ( html ) => [ ...html.matchAll( /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi ) ]
+	.some( ( [ , attributes, body ] ) => ! isDataScript( attributes, body ) && body.includes( SCRIPT_MARKER ) );
 // Any script element in a stored block widget, written as markup or as block attribute JSON.
 const SCRIPT_IN_STORAGE = /<script\b|\\u003cscript/i;
 
@@ -211,6 +213,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 	let admin;
 	let ctx;
 	const saved = {};
+	let savedRestricted = 0;
 	const users = [];
 	// Changesets this run saved, by UUID; each test deletes its own.
 	let changesets = [];
@@ -220,11 +223,13 @@ test.describe( 'Layout Block in the Customizer', () => {
 		for ( const name of OPTIONS ) {
 			saved[ name ] = await uiOption( admin, name );
 		}
+		savedRestricted = ( await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: {} } ) ).body.restricted_user;
 		await uiOption( admin, 'panels_e2e_classic_widgets', { exists: false } );
 	} );
 
 	test.afterAll( async () => {
-		await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: 0 } } );
+		const restored = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
+		expect( restored.body.restricted_user, 'the restricted user option is restored' ).toBe( savedRestricted );
 		for ( const id of users ) {
 			await deleteUser( admin, id );
 		}
@@ -246,17 +251,22 @@ test.describe( 'Layout Block in the Customizer', () => {
 					changesets.push( own );
 				}
 				await ctx.context.close();
-				ctx = null;
-			}
-			for ( const uuid of new Set( changesets ) ) {
-				const removed = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { delete_changeset: uuid } } );
-				// An unsaved session changeset has no post; any other must be gone.
-				const left = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { read_changeset: uuid } } );
-				expect( left.status, `changeset ${ uuid } remains (deleted: ${ removed.body.deleted })` ).toBe( 404 );
 			}
 		} finally {
+			ctx = null;
+			// Every changeset is attempted, whatever happens to the others; then each must be gone.
+			// An unsaved session changeset has no post, so it reads as gone too.
+			const left = [];
+			for ( const uuid of new Set( changesets ) ) {
+				await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { delete_changeset: uuid } } ).catch( () => null );
+				const read = await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { read_changeset: uuid } } ).catch( () => null );
+				if ( ! read || read.status !== 404 ) {
+					left.push( uuid );
+				}
+			}
 			changesets = [];
-			await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: 0 } } );
+			await rest( admin, 'POST', '/panels-e2e/v1/customizer', { data: { restricted_user: savedRestricted } } );
+			expect( left, 'every changeset the test saved is deleted' ).toEqual( [] );
 		}
 		expectNoPageErrors( errors );
 	} );
@@ -364,7 +374,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 		const page = await openAsRestricted( browser );
 		const root = await openCustomizer( page, {}, ctx.credentials );
 
-		await editHtml( page, root, `<p>Kept text</p><script>${ SCRIPT_BODY }</script>` );
+		await editHtml( page, root, `<p>Kept text</p><script>window.${ SCRIPT_MARKER } = 1;</script>` );
 
 		// The Customizer preview.
 		const html = await previewHtml( page, 'Kept text' );
@@ -428,7 +438,7 @@ test.describe( 'Layout Block in the Customizer', () => {
 		const page = await openAsRestricted( browser );
 		const root = await openCustomizer( page, {}, ctx.credentials );
 
-		await editHtml( page, root, `<p>Kept text</p><script>${ SCRIPT_BODY }</script>` );
+		await editHtml( page, root, `<p>Kept text</p><script>window.${ SCRIPT_MARKER } = 1;</script>` );
 		await expectInSettingAtDone( page, 'Kept text' );
 		const uuid = await saveChangeset( page, 'future', '2099-01-01 00:00:00' );
 		changesets.push( uuid );
