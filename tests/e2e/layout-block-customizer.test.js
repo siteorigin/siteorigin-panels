@@ -221,6 +221,9 @@ const previewHtml = async ( page, text ) => {
 };
 
 test.describe( 'Layout Block in the Customizer', () => {
+	// A first Customizer load can wait 60 seconds before openCustomizer tries again; leave room for both.
+	test.describe.configure( { timeout: 180_000 } );
+
 	let admin;
 	let ctx;
 	const saved = {};
