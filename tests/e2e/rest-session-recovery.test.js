@@ -14,6 +14,8 @@ const ME = '/wp/v2/users/me';
 
 let admin;
 const users = [];
+// Users whose sessions a test ended on purpose: warnings about them are expected.
+const killed = new Set();
 let warnings;
 let consoleWarn;
 
@@ -26,16 +28,20 @@ const newAuthor = async () => {
 
 // Log the user out everywhere: the session's cookie stops authenticating.
 const killSessions = async ( session ) => {
+	killed.add( session.username );
 	const response = await rest( admin, 'DELETE', `/panels-e2e/v1/sessions/${ session.userId }` );
 	expect( response.status, JSON.stringify( response.body ) ).toBe( 200 );
 };
 
 // Count calls to the session's re-login, keeping what it does.
-const countRelogins = ( session, after ) => {
+const countRelogins = ( session, after, before ) => {
 	const counter = { calls: 0 };
 	const relogin = session.relogin;
 	session.relogin = async () => {
 		counter.calls++;
+		if ( before ) {
+			await before();
+		}
 		await relogin();
 		if ( after ) {
 			await after();
@@ -57,10 +63,17 @@ test.afterAll( async () => {
 	await admin.context.dispose();
 } );
 
+// Collect rest()'s warnings; pass on any about a session no test ended, so the CI log keeps them.
 test.beforeEach( () => {
 	warnings = [];
 	consoleWarn = console.warn;
-	console.warn = ( ...args ) => warnings.push( args.join( ' ' ) );
+	console.warn = ( ...args ) => {
+		const text = args.join( ' ' );
+		warnings.push( text );
+		if ( ! [ ...killed ].some( ( username ) => text.includes( username ) ) ) {
+			consoleWarn( ...args );
+		}
+	};
 } );
 
 test.afterEach( () => {
@@ -82,7 +95,7 @@ test( 'R1 a refused session logs in again in the same context and the request is
 	expect( warnings ).toHaveLength( 1 );
 	expect( warnings[ 0 ] ).toContain( author.username );
 	expect( warnings[ 0 ] ).toContain( `GET ${ ME }` );
-	expect( warnings[ 0 ] ).toContain( 'bad_session_token' );
+	expect( warnings[ 0 ] ).toContain( 'bad_session_token nonce=fail token=absent' );
 } );
 
 test( 'R2 cookies the server set on the context are sent with the request sent again', async () => {
@@ -136,14 +149,39 @@ test( 'R5 the request is sent again only once', async () => {
 
 test( 'R6 calls refused together log in once', async () => {
 	const author = await newAuthor();
-	const counter = countRelogins( author );
 	await killSessions( author );
 
-	const responses = await Promise.all( [ rest( author, 'GET', ME ), rest( author, 'GET', ME ) ] );
+	// Count both refusals, and hold the new login until both have reached rest()'s retry.
+	const fetch = author.context.fetch.bind( author.context );
+	let refusals = 0;
+	let bothRefused;
+	const refused = new Promise( ( resolve ) => {
+		bothRefused = resolve;
+	} );
+	author.context.fetch = async ( ...args ) => {
+		const response = await fetch( ...args );
+		if ( response.status() === 403 && ++refusals === 2 ) {
+			bothRefused();
+		}
 
-	expect( responses.map( ( response ) => response.status ) ).toEqual( [ 200, 200 ] );
-	expect( counter.calls ).toBe( 1 );
-	expect( warnings ).toHaveLength( 1 );
+		return response;
+	};
+	const counter = countRelogins( author, null, async () => {
+		await refused;
+		await new Promise( ( resolve ) => setTimeout( resolve, 250 ) );
+	} );
+
+	try {
+		const responses = await Promise.all( [ rest( author, 'GET', ME ), rest( author, 'GET', ME ) ] );
+
+		expect( responses.map( ( response ) => response.status ) ).toEqual( [ 200, 200 ] );
+		expect( refusals ).toBe( 2 );
+		expect( counter.calls ).toBe( 1 );
+		expect( warnings ).toHaveLength( 1 );
+	} finally {
+		bothRefused();
+		delete author.context.fetch;
+	}
 } );
 
 test( 'R7 a refusal that arrives after the new login uses it without logging in again', async () => {

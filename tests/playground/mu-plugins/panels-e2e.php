@@ -271,19 +271,34 @@ add_action(
 /*
  * Name the cookie check that refused a REST request, in an X-Panels-E2E-Auth
  * header on every 403 response: the auth_cookie_* action that fired for the
- * logged-in cookie, and whether the wp_rest nonce verifies (1 or 2) or fails.
+ * logged-in cookie, whether the wp_rest nonce verifies (1 or 2) or fails, and,
+ * for a bad session token, whether that user's stored session tokens hold the
+ * cookie's token when the response is built. The last is read later in the
+ * request than the cookie check, so it is a clue, not proof of the cause.
  */
-$GLOBALS['panels_e2e_auth_check'] = 'none';
+$GLOBALS['panels_e2e_auth'] = array( 'check' => 'none' );
 foreach ( array( 'valid', 'bad_session_token', 'bad_hash', 'expired', 'bad_username', 'malformed' ) as $panels_e2e_check ) {
 	add_action(
 		'auth_cookie_' . $panels_e2e_check,
-		function ( $elements = null ) use ( $panels_e2e_check ) {
-			if ( is_array( $elements ) && isset( $elements['scheme'] ) && $elements['scheme'] !== 'logged_in' ) {
+		function ( $elements = null, $second = null ) use ( $panels_e2e_check ) {
+			// auth_cookie_malformed passes the cookie and its scheme; the others pass the cookie's parts.
+			$scheme = is_array( $elements ) ? ( isset( $elements['scheme'] ) ? $elements['scheme'] : '' ) : $second;
+			if ( $scheme && $scheme !== 'logged_in' ) {
 				return;
 			}
-			// An empty cookie reports as malformed: no auth cookie was sent.
-			$GLOBALS['panels_e2e_auth_check'] = $panels_e2e_check === 'malformed' && empty( $elements ) ? 'none' : $panels_e2e_check;
-		}
+			if ( $panels_e2e_check === 'malformed' && empty( $elements ) ) {
+				// An empty cookie reports as malformed: no logged-in cookie was sent.
+				$GLOBALS['panels_e2e_auth'] = array( 'check' => 'none' );
+				return;
+			}
+			$GLOBALS['panels_e2e_auth'] = array(
+				'check'    => $panels_e2e_check,
+				'username' => is_array( $elements ) && isset( $elements['username'] ) ? $elements['username'] : '',
+				'token'    => is_array( $elements ) && isset( $elements['token'] ) ? $elements['token'] : '',
+			);
+		},
+		10,
+		2
 	);
 }
 unset( $panels_e2e_check );
@@ -291,11 +306,24 @@ unset( $panels_e2e_check );
 add_filter(
 	'rest_post_dispatch',
 	function ( $response ) {
-		if ( $response instanceof WP_REST_Response && $response->get_status() === 403 ) {
-			$nonce  = isset( $_SERVER['HTTP_X_WP_NONCE'] ) ? wp_verify_nonce( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_WP_NONCE'] ) ), 'wp_rest' ) : 'none';
-			$result = $nonce === false ? 'fail' : $nonce;
-			$response->header( 'X-Panels-E2E-Auth', $GLOBALS['panels_e2e_auth_check'] . ' nonce=' . $result );
+		global $wpdb;
+
+		if ( ! $response instanceof WP_REST_Response || $response->get_status() !== 403 ) {
+			return $response;
 		}
+
+		$auth   = $GLOBALS['panels_e2e_auth'];
+		$nonce  = isset( $_SERVER['HTTP_X_WP_NONCE'] ) ? wp_verify_nonce( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_WP_NONCE'] ) ), 'wp_rest' ) : 'none';
+		$header = $auth['check'] . ' nonce=' . ( $nonce === false ? 'fail' : $nonce );
+
+		$user = $auth['check'] === 'bad_session_token' ? get_user_by( 'login', $auth['username'] ) : false;
+		if ( $user ) {
+			// Read the database directly: no object cache.
+			$stored = maybe_unserialize( $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s", $user->ID, 'session_tokens' ) ) );
+			$header .= ' token=' . ( is_array( $stored ) && isset( $stored[ hash( 'sha256', $auth['token'] ) ] ) ? 'present' : 'absent' );
+		}
+
+		$response->header( 'X-Panels-E2E-Auth', $header );
 
 		return $response;
 	}
