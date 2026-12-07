@@ -153,16 +153,16 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		expectSideBySide( geometry.first, geometry.second, geometry.row );
 	};
 
-	// Two cells share a line, and both fit inside their row.
+	// Two cells share a line without overlapping, and both fit inside their row.
 	const expectSideBySide = ( first, second, row ) => {
 		expect( Math.abs( first.top - second.top ) ).toBeLessThanOrEqual( 1 );
-		expect( second.left ).toBeGreaterThan( first.left + first.width / 2 );
+		expect( second.left ).toBeGreaterThanOrEqual( first.right - 1 );
 		expect( first.left ).toBeGreaterThanOrEqual( row.left - 1 );
 		expect( second.right ).toBeLessThanOrEqual( row.right + 1 );
 	};
 
-	// The first row's box and its two cells' boxes.
-	const cellRects = ( page, id ) => page.locator( `#pg-${ id }-0` ).evaluate( ( rowEl, layoutId ) => {
+	// The box of the first row's styled wrapper, which holds the cells, and its two cells' boxes.
+	const cellRects = ( page, id ) => page.locator( `#pg-${ id }-0 > .panel-row-style` ).evaluate( ( rowEl, layoutId ) => {
 		const box = ( el ) => {
 			const bounds = el.getBoundingClientRect();
 
@@ -228,7 +228,9 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		try {
 			await expect( page.locator( `#pl-${ WIDGET }` ) ).toHaveCount( 1 );
 			await expect( page.locator( `#panels-e2e-sidebar-in-content #pl-${ WIDGET }` ) ).toHaveCount( 1 );
-			expect( await layoutCss( page, WIDGET ) ).toMatch( OVERRIDE );
+			const css = await layoutCss( page, WIDGET );
+			expect( css ).toMatch( OVERRIDE );
+			expect( css ).toMatch( ROW_FLEX );
 			await expectStretchedColumns( page, WIDGET );
 		} finally {
 			await context.close();
