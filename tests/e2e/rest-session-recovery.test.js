@@ -63,16 +63,17 @@ test.afterAll( async () => {
 	await admin.context.dispose();
 } );
 
-// Collect rest()'s warnings; pass on any about a session no test ended, so the CI log keeps them.
+// Collect rest()'s warnings and pass every one on to the log. A warning about a
+// session a test ended on purpose is marked [expected], so counts of real
+// refusals in a CI log can leave it out.
 test.beforeEach( () => {
 	warnings = [];
 	consoleWarn = console.warn;
 	console.warn = ( ...args ) => {
 		const text = args.join( ' ' );
 		warnings.push( text );
-		if ( ! [ ...killed ].some( ( username ) => text.includes( username ) ) ) {
-			consoleWarn( ...args );
-		}
+		const expected = [ ...killed ].some( ( username ) => text.includes( username ) );
+		consoleWarn( ...( expected ? [ '[expected]', ...args ] : args ) );
 	};
 } );
 
@@ -215,6 +216,10 @@ test( 'R7 a refusal that arrives after the new login uses it without logging in 
 
 		expect( late.status, JSON.stringify( late.body ) ).toBe( 200 );
 		expect( counter.calls ).toBe( 1 );
+		expect( warnings ).toHaveLength( 2 );
+		expect( warnings[ 0 ] ).toContain( 'logging in again' );
+		expect( warnings[ 1 ] ).toContain( 'bad_session_token' );
+		expect( warnings[ 1 ] ).toContain( 'sending it again with the new login' );
 	} finally {
 		release();
 		delete author.context.fetch;

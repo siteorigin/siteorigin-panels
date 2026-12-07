@@ -90,7 +90,8 @@ const adminLogin = () => login( process.env.WP_USERNAME, process.env.WP_PASSWORD
  * For a session made by login(), rest() then logs the user in again once, warns
  * with the server's X-Panels-E2E-Auth reason, and sends the request once more.
  * Calls refused together share one new login, and a refusal of a nonce the
- * session has already replaced is sent again with the current nonce.
+ * session has already replaced is sent again with the current nonce, with its
+ * own warning.
  *
  * @return {Promise<{status: number, body: any}>}
  */
@@ -126,9 +127,12 @@ const rest = async ( session, method, route, { data, params } = {} ) => {
 
 	const refused = response.status === 403 && response.body && response.body.code === 'rest_cookie_invalid_nonce';
 	if ( refused && typeof session.relogin === 'function' ) {
-		if ( session.nonce === sentNonce ) {
+		const reason = `rest(): ${ session.username } was refused on ${ method } ${ route } (${ response.headers[ 'x-panels-e2e-auth' ] || 'no reason given' })`;
+		if ( session.nonce !== sentNonce ) {
+			console.warn( `${ reason }; sending it again with the new login.` );
+		} else {
 			if ( ! session.reloginPending ) {
-				console.warn( `rest(): ${ session.username } was refused on ${ method } ${ route } (${ response.headers[ 'x-panels-e2e-auth' ] || 'no reason given' }); logging in again.` );
+				console.warn( `${ reason }; logging in again.` );
 				session.reloginPending = session.relogin().finally( () => {
 					session.reloginPending = null;
 				} );
