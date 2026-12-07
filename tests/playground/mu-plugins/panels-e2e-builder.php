@@ -64,7 +64,8 @@ add_action(
 add_action(
 	'wp_footer',
 	function () {
-		if ( is_active_sidebar( 'panels-e2e-sidebar' ) ) {
+		// panels-e2e-css-container.php prints the widget area inside the content instead.
+		if ( is_active_sidebar( 'panels-e2e-sidebar' ) && ! isset( $_GET['panels_e2e_sidebar_in_content'] ) ) {
 			echo '<div id="panels-e2e-sidebar">';
 			dynamic_sidebar( 'panels-e2e-sidebar' );
 			echo '</div>';

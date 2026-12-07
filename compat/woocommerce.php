@@ -55,7 +55,7 @@ class SiteOrigin_Panels_Compat_WooCommerce {
 	 *
 	 * @return bool
 	 */
-	private static function is_shop_description_context() {
+	public static function is_shop_description_context() {
 		return (
 			class_exists( 'WooCommerce' ) &&
 			doing_action( 'woocommerce_archive_description' ) &&
