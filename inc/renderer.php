@@ -318,6 +318,14 @@ class SiteOrigin_Panels_Renderer {
 				}
 			}
 
+			// A stretched row counts even when it has no cells: render_row() still prints its wrapper.
+			if (
+				! empty( $row['style']['row_stretch'] ) &&
+				in_array( $row['style']['row_stretch'], array( 'full', 'full-width-stretch', 'full-stretched', 'full-stretched-padded' ) )
+			) {
+				$stretched = true;
+			}
+
 			if ( empty( $row['cells'] ) ) {
 				continue;
 			}
@@ -331,13 +339,6 @@ class SiteOrigin_Panels_Renderer {
 			// If the CSS Container Breaker is enabled, and this row is using it,
 			// we need to remove the cell widths on mobile.
 			$css_container_cutoff = $this->container['css_override'] && isset( $row['style']['row_stretch'] ) && $row['style']['row_stretch'] == 'full' ? ':' . ( $panels_mobile_width + 1 ) : 1920;
-
-			if (
-				! empty( $row['style']['row_stretch'] ) &&
-				in_array( $row['style']['row_stretch'], array( 'full', 'full-width-stretch', 'full-stretched', 'full-stretched-padded' ) )
-			) {
-				$stretched = true;
-			}
 
 			// Add the cell sizing
 			foreach ( $row['cells'] as $ci => $cell ) {
