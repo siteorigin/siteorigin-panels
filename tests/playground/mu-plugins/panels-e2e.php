@@ -225,5 +225,78 @@ add_action(
 				},
 			)
 		);
+
+		// Log a user out everywhere, so a session the tests hold stops authenticating.
+		register_rest_route(
+			'panels-e2e/v1',
+			'/sessions/(?P<id>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'permission_callback' => $permission,
+				'callback'            => function ( WP_REST_Request $request ) {
+					WP_Session_Tokens::get_instance( (int) $request['id'] )->destroy_all();
+
+					return array( 'destroyed' => true );
+				},
+			)
+		);
+
+		// Set a cookie on the caller, and report whether a cookie reached the server.
+		register_rest_route(
+			'panels-e2e/v1',
+			'/cookie',
+			array(
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => 'is_user_logged_in',
+					'callback'            => function ( WP_REST_Request $request ) {
+						$response = new WP_REST_Response( array( 'set' => true ) );
+						$response->header( 'Set-Cookie', sanitize_key( $request['name'] ) . '=1; Path=/' );
+
+						return $response;
+					},
+				),
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => 'is_user_logged_in',
+					'callback'            => function ( WP_REST_Request $request ) {
+						return array( 'present' => isset( $_COOKIE[ sanitize_key( $request['name'] ) ] ) );
+					},
+				),
+			)
+		);
+	}
+);
+
+/*
+ * Name the cookie check that refused a REST request, in an X-Panels-E2E-Auth
+ * header on every 403 response: the auth_cookie_* action that fired for the
+ * logged-in cookie, and whether the wp_rest nonce verifies (1 or 2) or fails.
+ */
+$GLOBALS['panels_e2e_auth_check'] = 'none';
+foreach ( array( 'valid', 'bad_session_token', 'bad_hash', 'expired', 'bad_username', 'malformed' ) as $panels_e2e_check ) {
+	add_action(
+		'auth_cookie_' . $panels_e2e_check,
+		function ( $elements = null ) use ( $panels_e2e_check ) {
+			if ( is_array( $elements ) && isset( $elements['scheme'] ) && $elements['scheme'] !== 'logged_in' ) {
+				return;
+			}
+			// An empty cookie reports as malformed: no auth cookie was sent.
+			$GLOBALS['panels_e2e_auth_check'] = $panels_e2e_check === 'malformed' && empty( $elements ) ? 'none' : $panels_e2e_check;
+		}
+	);
+}
+unset( $panels_e2e_check );
+
+add_filter(
+	'rest_post_dispatch',
+	function ( $response ) {
+		if ( $response instanceof WP_REST_Response && $response->get_status() === 403 ) {
+			$nonce  = isset( $_SERVER['HTTP_X_WP_NONCE'] ) ? wp_verify_nonce( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_WP_NONCE'] ) ), 'wp_rest' ) : 'none';
+			$result = $nonce === false ? 'fail' : $nonce;
+			$response->header( 'X-Panels-E2E-Auth', $GLOBALS['panels_e2e_auth_check'] . ' nonce=' . $result );
+		}
+
+		return $response;
 	}
 );
