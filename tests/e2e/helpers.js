@@ -24,16 +24,11 @@ const siteUrl = ( relativePath ) => {
 };
 
 /**
- * Log a user in with a cookie session of its own and fetch a REST nonce.
+ * Log a user in within a request context and fetch a REST nonce for that login.
  *
- * @return {Promise<{context: import('@playwright/test').APIRequestContext, nonce: string, username: string}>}
+ * @return {Promise<string>} The nonce.
  */
-const login = async ( username, password ) => {
-	const context = await request.newContext( {
-		baseURL: siteUrl( '' ),
-		ignoreHTTPSErrors: true,
-	} );
-
+const authenticate = async ( context, username, password ) => {
 	// The login form needs the test cookie set by a first visit.
 	await context.get( 'wp-login.php' );
 	const response = await context.post( 'wp-login.php', {
@@ -50,11 +45,39 @@ const login = async ( username, password ) => {
 	const nonceResponse = await context.get( 'wp-admin/admin-ajax.php?action=rest-nonce' );
 	expect( nonceResponse.ok(), `nonce ${ username }` ).toBe( true );
 
-	return {
+	return ( await nonceResponse.text() ).trim();
+};
+
+/**
+ * Log a user in with a cookie session of its own and fetch a REST nonce.
+ *
+ * The session's relogin() logs the same user in again in the same context and
+ * replaces its nonce; rest() calls it when the login cookie stops authenticating.
+ * It is not enumerable, so the password never prints with the session.
+ *
+ * @return {Promise<{context: import('@playwright/test').APIRequestContext, nonce: string, username: string}>}
+ */
+const login = async ( username, password ) => {
+	const context = await request.newContext( {
+		baseURL: siteUrl( '' ),
+		ignoreHTTPSErrors: true,
+	} );
+
+	const session = {
 		context,
-		nonce: ( await nonceResponse.text() ).trim(),
+		nonce: await authenticate( context, username, password ),
 		username,
 	};
+	Object.defineProperty( session, 'relogin', {
+		value: async () => {
+			session.nonce = await authenticate( session.context, username, password );
+		},
+		enumerable: false,
+		writable: true,
+		configurable: true,
+	} );
+
+	return session;
 };
 
 const adminLogin = () => login( process.env.WP_USERNAME, process.env.WP_PASSWORD );
@@ -62,32 +85,60 @@ const adminLogin = () => login( process.env.WP_USERNAME, process.env.WP_PASSWORD
 /**
  * A REST request as the session's user.
  *
+ * WordPress answers 403 rest_cookie_invalid_nonce when the nonce does not verify
+ * for the cookie's user, for example once the cookie's session token is gone.
+ * For a session made by login(), rest() then logs the user in again once, warns
+ * with the server's X-Panels-E2E-Auth reason, and sends the request once more.
+ * Calls refused together share one new login, and a refusal of a nonce the
+ * session has already replaced is sent again with the current nonce.
+ *
  * @return {Promise<{status: number, body: any}>}
  */
 const rest = async ( session, method, route, { data, params } = {} ) => {
-	const options = {
-		method,
-		headers: {
-			'X-WP-Nonce': session.nonce,
-			Accept: 'application/json',
-		},
-		params,
+	const send = async ( nonce ) => {
+		const options = {
+			method,
+			headers: {
+				'X-WP-Nonce': nonce,
+				Accept: 'application/json',
+			},
+			params,
+		};
+
+		if ( data !== undefined ) {
+			options.headers[ 'Content-Type' ] = 'application/json';
+			options.data = data;
+		}
+
+		const response = await session.context.fetch( siteUrl( `wp-json${ route }` ), options );
+		const text = await response.text();
+		let body = text;
+
+		try {
+			body = JSON.parse( text );
+		} catch ( error ) {}
+
+		return { status: response.status(), body, headers: response.headers() };
 	};
 
-	if ( data !== undefined ) {
-		options.headers[ 'Content-Type' ] = 'application/json';
-		options.data = data;
+	const sentNonce = session.nonce;
+	let response = await send( sentNonce );
+
+	const refused = response.status === 403 && response.body && response.body.code === 'rest_cookie_invalid_nonce';
+	if ( refused && typeof session.relogin === 'function' ) {
+		if ( session.nonce === sentNonce ) {
+			if ( ! session.reloginPending ) {
+				console.warn( `rest(): ${ session.username } was refused on ${ method } ${ route } (${ response.headers[ 'x-panels-e2e-auth' ] || 'no reason given' }); logging in again.` );
+				session.reloginPending = session.relogin().finally( () => {
+					session.reloginPending = null;
+				} );
+			}
+			await session.reloginPending;
+		}
+		response = await send( session.nonce );
 	}
 
-	const response = await session.context.fetch( siteUrl( `wp-json${ route }` ), options );
-	const text = await response.text();
-	let body = text;
-
-	try {
-		body = JSON.parse( text );
-	} catch ( error ) {}
-
-	return { status: response.status(), body };
+	return { status: response.status, body: response.body };
 };
 
 /**
