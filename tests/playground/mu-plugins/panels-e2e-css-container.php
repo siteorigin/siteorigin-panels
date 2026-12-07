@@ -85,6 +85,8 @@ if ( isset( $_GET['panels_e2e_css_container'], $_GET['panels_e2e_render_in_sideb
 			$post_id = absint( $_GET['panels_e2e_render_in_sidebar'] );
 
 			if ( $index === 'panels-e2e-sidebar' && get_post_status( $post_id ) === 'publish' ) {
+				// CSS generated and thrown away first, as a theme or plugin may do, must not count as queued.
+				siteorigin_panels_generate_css( $post_id );
 				echo '<li id="panels-e2e-sidebar-render">' . siteorigin_panels_render( $post_id ) . '</li>';
 			}
 		},

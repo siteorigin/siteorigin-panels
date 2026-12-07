@@ -97,6 +97,17 @@ test.describe( 'CSS container breaker in widget areas', () => {
 	const OVERRIDE = /\.e2e-wrap > \.e2e-container[^{]*\{[^}]*max-width:none/;
 	const ROW_FLEX = /\.so-panels-full-wrapper[^{]*\{[^}]*display:flex/;
 	const saved = {};
+
+	// One layout's own CSS: Page Builder prints each layout's CSS after a /* Layout ID */ comment.
+	const layoutCss = async ( page, id ) => {
+		const html = await page.content();
+		const start = html.indexOf( `/* Layout ${ id } */` );
+		expect( start, `layout ${ id } has its own CSS` ).toBeGreaterThan( -1 );
+		const rest = html.slice( start + 1 );
+		const next = rest.search( /\/\* Layout |<\/style>/ );
+
+		return rest.slice( 0, next === -1 ? undefined : next );
+	};
 	let admin;
 	let resultId;
 
@@ -139,19 +150,27 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		expect( geometry.wrap.width ).toBeGreaterThan( 1000 );
 		expect( geometry.row.left ).toBeLessThanOrEqual( geometry.wrap.left + 1 );
 		expect( geometry.row.right ).toBeGreaterThanOrEqual( geometry.wrap.right - 1 );
-		expectSideBySide( geometry.first, geometry.second );
+		expectSideBySide( geometry.first, geometry.second, geometry.row );
 	};
 
-	const expectSideBySide = ( first, second ) => {
+	// Two cells share a line, and both fit inside their row.
+	const expectSideBySide = ( first, second, row ) => {
 		expect( Math.abs( first.top - second.top ) ).toBeLessThanOrEqual( 1 );
 		expect( second.left ).toBeGreaterThan( first.left + first.width / 2 );
+		expect( first.left ).toBeGreaterThanOrEqual( row.left - 1 );
+		expect( second.right ).toBeLessThanOrEqual( row.right + 1 );
 	};
 
-	const cellRects = ( page, id ) => page.locator( `#pg-${ id }-0` ).evaluate( ( row, layoutId ) => [ 0, 1 ].map( ( cell ) => {
-		const bounds = document.getElementById( `pgc-${ layoutId }-0-${ cell }` ).getBoundingClientRect();
+	// The first row's box and its two cells' boxes.
+	const cellRects = ( page, id ) => page.locator( `#pg-${ id }-0` ).evaluate( ( rowEl, layoutId ) => {
+		const box = ( el ) => {
+			const bounds = el.getBoundingClientRect();
 
-		return { top: bounds.top, left: bounds.left, width: bounds.width };
-	} ), id );
+			return { top: bounds.top, left: bounds.left, right: bounds.right, width: bounds.width };
+		};
+
+		return [ box( rowEl ), ...[ 0, 1 ].map( ( cell ) => box( document.getElementById( `pgc-${ layoutId }-0-${ cell }` ) ) ) ];
+	}, id );
 
 	test.beforeAll( async () => {
 		admin = await adminLogin();
@@ -183,10 +202,10 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		test( `a widget area layout stretches on ${ label }`, async ( { browser } ) => {
 			const { context, page } = await open( browser, path() );
 			try {
-				const html = await page.content();
-				expect( html ).toMatch( OVERRIDE );
-				expect( html ).toMatch( ROW_FLEX );
 				await expect( page.locator( `#${ SIDEBAR } #pl-${ WIDGET }` ) ).toHaveCount( 1 );
+				const css = await layoutCss( page, WIDGET );
+				expect( css ).toMatch( OVERRIDE );
+				expect( css ).toMatch( ROW_FLEX );
 				await expectStretchedColumns( page, WIDGET );
 			} finally {
 				await context.close();
@@ -209,7 +228,7 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		try {
 			await expect( page.locator( `#pl-${ WIDGET }` ) ).toHaveCount( 1 );
 			await expect( page.locator( `#panels-e2e-sidebar-in-content #pl-${ WIDGET }` ) ).toHaveCount( 1 );
-			expect( await page.content() ).toMatch( OVERRIDE );
+			expect( await layoutCss( page, WIDGET ) ).toMatch( OVERRIDE );
 			await expectStretchedColumns( page, WIDGET );
 		} finally {
 			await context.close();
@@ -221,11 +240,10 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		try {
 			await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 1 );
 			await expect( page.locator( `#pl-${ WIDGET }` ) ).toHaveCount( 0 );
-			const html = await page.content();
-			expect( html ).not.toMatch( OVERRIDE );
-			expect( html ).toMatch( ROW_FLEX );
-			const [ first, second ] = await cellRects( page, resultId );
-			expectSideBySide( first, second );
+			expect( await page.content() ).not.toMatch( OVERRIDE );
+			expect( await layoutCss( page, resultId ) ).toMatch( ROW_FLEX );
+			const [ row, first, second ] = await cellRects( page, resultId );
+			expectSideBySide( first, second, row );
 		} finally {
 			await context.close();
 		}
@@ -251,12 +269,11 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		const { context, page } = await open( browser, '?cat=1', { width: 600, height: 800 } );
 		try {
 			await expect( page.locator( `#${ SIDEBAR } #pl-${ WIDGET }` ) ).toHaveCount( 1 );
-			const row = await page.locator( `#pg-${ WIDGET }-0 > .panel-row-style` ).evaluate( ( el ) => el.getBoundingClientRect().width );
-			const [ first, second ] = await cellRects( page, WIDGET );
+			const [ row, first, second ] = await cellRects( page, WIDGET );
 			expect( second.top ).toBeGreaterThan( first.top + 1 );
 			expect( Math.abs( first.left - second.left ) ).toBeLessThanOrEqual( 1 );
-			expect( first.width ).toBeGreaterThan( row * 0.9 );
-			expect( second.width ).toBeGreaterThan( row * 0.9 );
+			expect( first.width ).toBeGreaterThan( row.width * 0.9 );
+			expect( second.width ).toBeGreaterThan( row.width * 0.9 );
 		} finally {
 			await context.close();
 		}
@@ -271,7 +288,7 @@ test.describe( 'CSS container breaker in widget areas', () => {
 			try {
 				await expect( page.locator( `#panels-e2e-sidebar-in-content #panels-e2e-sidebar-render #pl-${ resultId }` ) ).toHaveCount( 1 );
 				await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 2 );
-				expect( await page.content() ).toMatch( OVERRIDE );
+				expect( await layoutCss( page, resultId ) ).toMatch( OVERRIDE );
 			} finally {
 				await context.close();
 			}

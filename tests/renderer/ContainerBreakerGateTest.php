@@ -262,20 +262,4 @@ class ContainerBreakerGateTest extends TestCase {
 		$renderer->enter_widget_area();
 		$this->assertTrue( $this->has_override( $this->layout_css( $renderer, 43 ) ) );
 	}
-
-	public function test_a_result_layout_rendered_again_in_a_widget_area_needs_its_css_refreshed() {
-		$renderer = $this->renderer();
-		$refresh  = new \ReflectionMethod( 'SiteOrigin_Panels_Renderer', 'needs_container_css_refresh' );
-		$refresh->setAccessible( true );
-
-		$this->layout_css( $renderer, 42 );
-		$this->assertFalse( $refresh->invoke( $renderer, 42 ), 'not while it is still a result' );
-
-		$renderer->enter_widget_area();
-		$this->assertTrue( $refresh->invoke( $renderer, 42 ) );
-
-		$this->layout_css( $renderer, 42 );
-		$this->assertFalse( $refresh->invoke( $renderer, 42 ), 'only once' );
-		$this->assertFalse( $refresh->invoke( $renderer, 99 ), 'never for a layout with no CSS yet' );
-	}
 }
