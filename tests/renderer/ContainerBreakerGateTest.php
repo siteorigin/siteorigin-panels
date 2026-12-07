@@ -99,7 +99,7 @@ class ContainerBreakerGateTest extends TestCase {
 	/**
 	 * The CSS the renderer generates for a layout of one row, stretched or not.
 	 */
-	private function layout_css( $renderer, $layout_id, $stretch = 'full' ) {
+	private function layout_css( $renderer, $layout_id, $stretch = 'full', $cells = 1 ) {
 		$panels_data = array(
 			'widgets'    => array(),
 			'grids'      => array( array( 'cells' => 1, 'style' => $stretch ? array( 'row_stretch' => $stretch ) : array() ) ),
@@ -108,7 +108,7 @@ class ContainerBreakerGateTest extends TestCase {
 		$layout_data = array(
 			array(
 				'style' => $panels_data['grids'][0]['style'],
-				'cells' => array( array( 'weight' => 1, 'style' => array(), 'widgets' => array() ) ),
+				'cells' => $cells ? array( array( 'weight' => 1, 'style' => array(), 'widgets' => array() ) ) : array(),
 			),
 		);
 
@@ -119,9 +119,14 @@ class ContainerBreakerGateTest extends TestCase {
 		return strpos( $css, self::SELECTOR . ' { width:auto;max-width:none' ) !== false;
 	}
 
+	/**
+	 * The three row rules, each with its full declarations: rows held at the theme's width,
+	 * the wrapper's flex layout, and full width cells in the wrapper below the mobile width.
+	 */
 	private function has_row_rules( $css ) {
-		return strpos( $css, 'display:flex;flex-wrap:nowrap' ) !== false &&
-			strpos( $css, '.panel-row-style:not([data-stretch-type])' ) !== false;
+		return strpos( $css, '.so-panels-full-wrapper, .panel-grid.panel-no-style, .panel-row-style:not([data-stretch-type]) { max-width:1200px;margin:0 auto }' ) !== false &&
+			strpos( $css, '.so-panels-full-wrapper { display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;width:100% }' ) !== false &&
+			preg_match( '/@media \(max-width:780px\)\{[^@]*\.so-panels-full-wrapper \.panel-grid-cell \{ width:100% \}/', $css ) === 1;
 	}
 
 	public function test_a_widget_area_layout_on_an_archive_gets_the_override_and_the_row_rules() {
@@ -185,6 +190,14 @@ class ContainerBreakerGateTest extends TestCase {
 		foreach ( array( 'full', 'full-width-stretch', 'full-stretched', 'full-stretched-padded' ) as $stretch ) {
 			$this->assertTrue( $this->has_row_rules( $this->layout_css( $this->renderer(), 42, $stretch ) ), $stretch );
 		}
+	}
+
+	public function test_a_stretched_row_with_no_cells_still_gets_the_rules() {
+		Functions\when( 'is_singular' )->justReturn( true );
+		$css = $this->layout_css( $this->renderer(), 42, 'full', 0 );
+
+		$this->assertTrue( $this->has_override( $css ) );
+		$this->assertTrue( $this->has_row_rules( $css ) );
 	}
 
 	public function test_a_layout_with_no_stretched_row_gets_no_rules() {

@@ -116,8 +116,8 @@ test.describe( 'CSS container breaker in widget areas', () => {
 		await uiOption( admin, 'sidebars_widgets', { value: { wp_inactive_widgets: [], [ SIDEBAR ]: [ 'siteorigin-panels-builder-2' ], array_version: 3 } } );
 	};
 
-	const open = async ( browser, path ) => {
-		const context = await browser.newContext( { viewport: { width: 1280, height: 800 } } );
+	const open = async ( browser, path, viewport = { width: 1280, height: 800 } ) => {
+		const context = await browser.newContext( { viewport } );
 		const page = await context.newPage();
 		const separator = path.includes( '?' ) ? '&' : '?';
 		await page.goto( siteUrl( `${ path }${ separator }panels_e2e_css_container=1` ) );
@@ -239,6 +239,39 @@ test.describe( 'CSS container breaker in widget areas', () => {
 				await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 1 );
 				await expect( page.locator( `#pl-${ WIDGET }` ) ).toHaveCount( 1 );
 				expect( await page.content() ).not.toMatch( OVERRIDE );
+			} finally {
+				await context.close();
+			}
+		} finally {
+			await setWidget( twoCells( 'Footer', 'full' ) );
+		}
+	} );
+
+	test( 'a widget area layout stacks its cells full width below the mobile width on an archive', async ( { browser } ) => {
+		const { context, page } = await open( browser, '?cat=1', { width: 600, height: 800 } );
+		try {
+			await expect( page.locator( `#${ SIDEBAR } #pl-${ WIDGET }` ) ).toHaveCount( 1 );
+			const row = await page.locator( `#pg-${ WIDGET }-0 > .panel-row-style` ).evaluate( ( el ) => el.getBoundingClientRect().width );
+			const [ first, second ] = await cellRects( page, WIDGET );
+			expect( second.top ).toBeGreaterThan( first.top + 1 );
+			expect( Math.abs( first.left - second.left ) ).toBeLessThanOrEqual( 1 );
+			expect( first.width ).toBeGreaterThan( row * 0.9 );
+			expect( second.width ).toBeGreaterThan( row * 0.9 );
+		} finally {
+			await context.close();
+		}
+	} );
+
+	// The widget area prints inside the content, so the result's CSS is still queued, not yet printed, when the
+	// widget area renders the same post again.
+	test( 'a result rendered again in a widget area has its CSS generated again with the override', async ( { browser } ) => {
+		await setWidget( twoCells( 'Footer', false ) );
+		try {
+			const { context, page } = await open( browser, `?s=${ encodeURIComponent( RESULT_TITLE ) }&panels_e2e_sidebar_in_content=1&panels_e2e_render_in_sidebar=${ resultId }` );
+			try {
+				await expect( page.locator( `#panels-e2e-sidebar-in-content #panels-e2e-sidebar-render #pl-${ resultId }` ) ).toHaveCount( 1 );
+				await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 2 );
+				expect( await page.content() ).toMatch( OVERRIDE );
 			} finally {
 				await context.close();
 			}

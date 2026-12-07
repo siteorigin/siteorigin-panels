@@ -64,9 +64,30 @@ if ( isset( $_GET['panels_e2e_css_container'], $_GET['panels_e2e_render_result']
 	add_action(
 		'wp_body_open',
 		function () {
-			if ( ! is_singular() ) {
-				echo siteorigin_panels_render( absint( $_GET['panels_e2e_render_result'] ) );
+			$post_id = absint( $_GET['panels_e2e_render_result'] );
+
+			if ( ! is_singular() && get_post_status( $post_id ) === 'publish' ) {
+				echo siteorigin_panels_render( $post_id );
 			}
 		}
+	);
+}
+
+/*
+ * A post rendered again inside a widget area: with ?panels_e2e_render_in_sidebar=ID, that post's
+ * layout prints at the start of the e2e widget area, after the renderer has counted the area.
+ * On a search page that finds the post, its layout renders first as a result, then here.
+ */
+if ( isset( $_GET['panels_e2e_css_container'], $_GET['panels_e2e_render_in_sidebar'] ) ) {
+	add_action(
+		'dynamic_sidebar_before',
+		function ( $index ) {
+			$post_id = absint( $_GET['panels_e2e_render_in_sidebar'] );
+
+			if ( $index === 'panels-e2e-sidebar' && get_post_status( $post_id ) === 'publish' ) {
+				echo '<li id="panels-e2e-sidebar-render">' . siteorigin_panels_render( $post_id ) . '</li>';
+			}
+		},
+		20
 	);
 }
