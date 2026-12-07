@@ -225,5 +225,106 @@ add_action(
 				},
 			)
 		);
+
+		// Log a user out everywhere, so a session the tests hold stops authenticating.
+		register_rest_route(
+			'panels-e2e/v1',
+			'/sessions/(?P<id>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'permission_callback' => $permission,
+				'callback'            => function ( WP_REST_Request $request ) {
+					WP_Session_Tokens::get_instance( (int) $request['id'] )->destroy_all();
+
+					return array( 'destroyed' => true );
+				},
+			)
+		);
+
+		// Set a cookie on the caller, and report whether a cookie reached the server.
+		register_rest_route(
+			'panels-e2e/v1',
+			'/cookie',
+			array(
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => 'is_user_logged_in',
+					'callback'            => function ( WP_REST_Request $request ) {
+						$response = new WP_REST_Response( array( 'set' => true ) );
+						$response->header( 'Set-Cookie', sanitize_key( $request['name'] ) . '=1; Path=/' );
+
+						return $response;
+					},
+				),
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => 'is_user_logged_in',
+					'callback'            => function ( WP_REST_Request $request ) {
+						return array( 'present' => isset( $_COOKIE[ sanitize_key( $request['name'] ) ] ) );
+					},
+				),
+			)
+		);
+	}
+);
+
+/*
+ * Name the cookie check that refused a REST request, in an X-Panels-E2E-Auth
+ * header on every 403 response: the auth_cookie_* action that fired for the
+ * logged-in cookie, whether the wp_rest nonce verifies (1 or 2) or fails, and,
+ * for a bad session token, whether that user's stored session tokens hold the
+ * cookie's token when the response is built. The last is read later in the
+ * request than the cookie check, so it is a clue, not proof of the cause.
+ */
+$GLOBALS['panels_e2e_auth'] = array( 'check' => 'none' );
+foreach ( array( 'valid', 'bad_session_token', 'bad_hash', 'expired', 'bad_username', 'malformed' ) as $panels_e2e_check ) {
+	add_action(
+		'auth_cookie_' . $panels_e2e_check,
+		function ( $elements = null, $second = null ) use ( $panels_e2e_check ) {
+			// auth_cookie_malformed passes the cookie and its scheme; the others pass the cookie's parts.
+			$scheme = is_array( $elements ) ? ( isset( $elements['scheme'] ) ? $elements['scheme'] : '' ) : $second;
+			if ( $scheme && $scheme !== 'logged_in' ) {
+				return;
+			}
+			if ( $panels_e2e_check === 'malformed' && empty( $elements ) ) {
+				// An empty cookie reports as malformed: no logged-in cookie was sent.
+				$GLOBALS['panels_e2e_auth'] = array( 'check' => 'none' );
+				return;
+			}
+			$GLOBALS['panels_e2e_auth'] = array(
+				'check'    => $panels_e2e_check,
+				'username' => is_array( $elements ) && isset( $elements['username'] ) ? $elements['username'] : '',
+				'token'    => is_array( $elements ) && isset( $elements['token'] ) ? $elements['token'] : '',
+			);
+		},
+		10,
+		2
+	);
+}
+unset( $panels_e2e_check );
+
+add_filter(
+	'rest_post_dispatch',
+	function ( $response ) {
+		global $wpdb;
+
+		if ( ! $response instanceof WP_REST_Response || $response->get_status() !== 403 ) {
+			return $response;
+		}
+
+		$auth   = $GLOBALS['panels_e2e_auth'];
+		$nonce  = isset( $_SERVER['HTTP_X_WP_NONCE'] ) ? wp_verify_nonce( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_WP_NONCE'] ) ), 'wp_rest' ) : 'none';
+		$header = $auth['check'] . ' nonce=' . ( $nonce === false ? 'fail' : $nonce );
+
+		$user = $auth['check'] === 'bad_session_token' ? get_user_by( 'login', $auth['username'] ) : false;
+		if ( $user ) {
+			// Read the database directly: no object cache.
+			$stored = maybe_unserialize( $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s", $user->ID, 'session_tokens' ) ) );
+			$header .= ' token=' . ( is_array( $stored ) && isset( $stored[ hash( 'sha256', $auth['token'] ) ] ) ? 'present' : 'absent' );
+		}
+
+		$response->header( 'X-Panels-E2E-Auth', $header );
+
+		return $response;
 	}
 );
