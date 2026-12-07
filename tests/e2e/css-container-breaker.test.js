@@ -90,6 +90,9 @@ test.describe( 'CSS container breaker', () => {
 } );
 
 test.describe( 'CSS container breaker in widget areas', () => {
+	// One worker for the whole group: beforeAll seeds the site's widget areas and afterAll restores them.
+	test.describe.configure( { mode: 'serial' } );
+
 	const SIDEBAR = 'panels-e2e-sidebar';
 	const OPTIONS = [ 'sidebars_widgets', 'widget_siteorigin-panels-builder' ];
 	const RESULT_TITLE = 'Breaker result columns';
