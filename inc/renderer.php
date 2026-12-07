@@ -22,12 +22,20 @@ class SiteOrigin_Panels_Renderer {
 	private $container_override_added = false;
 
 	/**
-	 * The container breaker rules in each layout's generated CSS, by layout ID: 'override'
-	 * when the CSS has the container override, 'rows' when it has only the row rules.
+	 * The container breaker rules in the CSS render() queued for each layout, by layout ID:
+	 * 'override' when it has the container override, 'rows' when it has only the row rules.
 	 *
 	 * @var array
 	 */
 	private $container_css = array();
+
+	/**
+	 * The container breaker rules in the CSS generate_css() returned last: 'override', 'rows'
+	 * or null. render() records them for the layout when it queues that CSS.
+	 *
+	 * @var string|null
+	 */
+	private $generated_container_css = null;
 
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ), 1 );
@@ -637,10 +645,13 @@ class SiteOrigin_Panels_Renderer {
 			), $panels_mobile_width );
 		}
 
-		$this->add_container_css( $css, $layout_id, $stretched );
+		$container_css = $this->add_container_css( $css, $layout_id, $stretched );
 
 		// Let other plugins and components filter the CSS object.
 		$css = apply_filters( 'siteorigin_panels_css_object', $css, $panels_data, $post_id, $layout_data );
+
+		// Set after the filter, which may generate another layout's CSS.
+		$this->generated_container_css = $container_css;
 
 		return $css->get_css();
 	}
@@ -661,17 +672,18 @@ class SiteOrigin_Panels_Renderer {
 	 * @param SiteOrigin_Panels_Css_Builder $css       The layout's CSS.
 	 * @param string|int                    $layout_id The layout ID render() and generate_css() were given.
 	 * @param bool                          $stretched Whether the layout has a stretched row.
+	 *
+	 * @return string|null 'override' when the rules include the container override, 'rows' when
+	 *                     they are only the row rules, null when there are none.
 	 */
 	private function add_container_css( $css, $layout_id, $stretched ) {
-		unset( $this->container_css[ $layout_id ] );
-
 		if ( empty( $this->container['css_override'] ) || ! $stretched ) {
-			return;
+			return null;
 		}
 
 		// A theme that defines this constant before any layout adds the override opts out of these rules.
 		if ( defined( 'siteorigin_css_override' ) && ! $this->container_override_added ) {
-			return;
+			return null;
 		}
 
 		if ( $this->may_override_container( $layout_id ) ) {
@@ -692,13 +704,13 @@ class SiteOrigin_Panels_Renderer {
 			);
 
 			$this->container_override_added = true;
-			$this->container_css[ $layout_id ] = 'override';
+			$added = 'override';
 
 			if ( ! defined( 'siteorigin_css_override' ) ) {
 				define( 'siteorigin_css_override', true );
 			}
 		} else {
-			$this->container_css[ $layout_id ] = 'rows';
+			$added = 'rows';
 		}
 
 		$css->add_css(
@@ -731,6 +743,8 @@ class SiteOrigin_Panels_Renderer {
 			),
 			siteorigin_panels_setting( 'mobile-width' )
 		);
+
+		return $added;
 	}
 
 	/**
@@ -756,14 +770,15 @@ class SiteOrigin_Panels_Renderer {
 	 * Does a layout's queued CSS need generating again to add the container override?
 	 *
 	 * render() generates a layout's CSS once. A layout first rendered as a result, with only the
-	 * row rules, can render again where it owns its container, such as in a Post Content widget.
+	 * row rules, can render again where it owns its container, such as in a Post Content widget,
+	 * while that CSS is still queued. CSS generated and never queued doesn't count.
 	 *
 	 * @param string|int $layout_id The layout ID.
 	 *
 	 * @return bool
 	 */
 	private function needs_container_css_refresh( $layout_id ) {
-		return isset( $this->container_css[ $layout_id ] ) &&
+		return isset( $this->inline_css[ $layout_id ], $this->container_css[ $layout_id ] ) &&
 			$this->container_css[ $layout_id ] === 'rows' &&
 			$this->may_override_container( $layout_id );
 	}
@@ -906,7 +921,9 @@ class SiteOrigin_Panels_Renderer {
 			( ! isset( $this->inline_css[ $post_id ] ) || $this->needs_container_css_refresh( $post_id ) )
 		) {
 			wp_enqueue_style( 'siteorigin-panels-front' );
-			$css_with_layout = $this->add_inline_css( $post_id, $this->generate_css( $post_id, $panels_data, $layout_data ) );
+			$layout_css = $this->generate_css( $post_id, $panels_data, $layout_data );
+			$this->container_css[ $post_id ] = $this->generated_container_css;
+			$css_with_layout = $this->add_inline_css( $post_id, $layout_css );
 		}
 
 		// Reset the current post
