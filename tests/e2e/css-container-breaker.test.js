@@ -3,10 +3,12 @@
  * and Page Builder stretches Full Width rows with CSS instead of the stretch
  * script. The breaker must keep a child combinator in the selector, let a
  * container with a fixed width go full width, and leave search and archive
- * pages alone when they render a layout.
+ * pages alone when they render a layout. A layout in a widget area stretches
+ * on every page type (#1483). This file writes the site's widget areas, so it
+ * runs with the widget area specs (playwright.config.js), and restores them.
  */
 const { expect, test } = require( '@playwright/test' );
-const { adminLogin, createPost, deletePost, seedLayout, siteUrl } = require( './builder-helpers' );
+const { adminLogin, createPost, deletePost, seedLayout, siteUrl, uiOption } = require( './builder-helpers' );
 
 const TITLE = 'Breaker search target';
 const layout = {
@@ -81,6 +83,178 @@ test.describe( 'CSS container breaker', () => {
 			await expect( page.locator( 'body' ) ).toHaveClass( /search/ );
 			await expect( page.locator( `#pl-${ id }` ) ).toHaveCount( 1 );
 			expect( await page.content() ).not.toMatch( /\.e2e-wrap[^{]*\{[^}]*max-width:none/ );
+		} finally {
+			await context.close();
+		}
+	} );
+} );
+
+test.describe( 'CSS container breaker in widget areas', () => {
+	const SIDEBAR = 'panels-e2e-sidebar';
+	const OPTIONS = [ 'sidebars_widgets', 'widget_siteorigin-panels-builder' ];
+	const RESULT_TITLE = 'Breaker result columns';
+	const WIDGET = 'wbreakerwidget';
+	const OVERRIDE = /\.e2e-wrap > \.e2e-container[^{]*\{[^}]*max-width:none/;
+	const ROW_FLEX = /\.so-panels-full-wrapper[^{]*\{[^}]*display:flex/;
+	const saved = {};
+	let admin;
+	let resultId;
+
+	// One row of two text cells, stretched or not.
+	const twoCells = ( text, stretch ) => ( {
+		widgets: [ 0, 1 ].map( ( cell ) => ( {
+			text: `${ text } ${ cell + 1 }`,
+			panels_info: { class: 'Panels_E2E_Text_Widget', grid: 0, cell, id: cell, style: {} },
+		} ) ),
+		grids: [ { cells: 2, style: stretch ? { row_stretch: stretch, background: '#00aa55' } : {} } ],
+		grid_cells: [ { grid: 0, index: 0, weight: 0.5, style: {} }, { grid: 0, index: 1, weight: 0.5, style: {} } ],
+	} );
+
+	// A Layout Builder widget holding a layout, alone in the test widget area.
+	const setWidget = async ( panelsData ) => {
+		await uiOption( admin, 'widget_siteorigin-panels-builder', { value: { 2: { panels_data: panelsData, builder_id: WIDGET.slice( 1 ) }, _multiwidget: 1 } } );
+		await uiOption( admin, 'sidebars_widgets', { value: { wp_inactive_widgets: [], [ SIDEBAR ]: [ 'siteorigin-panels-builder-2' ], array_version: 3 } } );
+	};
+
+	const open = async ( browser, path ) => {
+		const context = await browser.newContext( { viewport: { width: 1280, height: 800 } } );
+		const page = await context.newPage();
+		const separator = path.includes( '?' ) ? '&' : '?';
+		await page.goto( siteUrl( `${ path }${ separator }panels_e2e_css_container=1` ) );
+
+		return { context, page };
+	};
+
+	// The layout's first row fills a full-width wrapper, and its two cells sit side by side.
+	const expectStretchedColumns = async ( page, id ) => {
+		await wrapLayout( page, id );
+		const geometry = await page.locator( `#pl-${ id }` ).evaluate( ( layoutEl, layoutId ) => {
+			const row = layoutEl.querySelector( `#pg-${ layoutId }-0 > .panel-row-style` ).getBoundingClientRect();
+			const wrap = layoutEl.closest( '.e2e-wrap' ).getBoundingClientRect();
+			const first = document.getElementById( `pgc-${ layoutId }-0-0` ).getBoundingClientRect();
+			const second = document.getElementById( `pgc-${ layoutId }-0-1` ).getBoundingClientRect();
+
+			return { row, wrap, first, second };
+		}, id );
+		expect( geometry.wrap.width ).toBeGreaterThan( 1000 );
+		expect( geometry.row.left ).toBeLessThanOrEqual( geometry.wrap.left + 1 );
+		expect( geometry.row.right ).toBeGreaterThanOrEqual( geometry.wrap.right - 1 );
+		expectSideBySide( geometry.first, geometry.second );
+	};
+
+	const expectSideBySide = ( first, second ) => {
+		expect( Math.abs( first.top - second.top ) ).toBeLessThanOrEqual( 1 );
+		expect( second.left ).toBeGreaterThan( first.left + first.width / 2 );
+	};
+
+	const cellRects = ( page, id ) => page.locator( `#pg-${ id }-0` ).evaluate( ( row, layoutId ) => [ 0, 1 ].map( ( cell ) => {
+		const bounds = document.getElementById( `pgc-${ layoutId }-0-${ cell }` ).getBoundingClientRect();
+
+		return { top: bounds.top, left: bounds.left, width: bounds.width };
+	} ), id );
+
+	test.beforeAll( async () => {
+		admin = await adminLogin();
+		for ( const name of OPTIONS ) {
+			saved[ name ] = await uiOption( admin, name );
+		}
+		resultId = await createPost( admin, 'post', { title: RESULT_TITLE, status: 'publish' } );
+		await seedLayout( admin, resultId, twoCells( 'Result', 'full' ) );
+		await setWidget( twoCells( 'Footer', 'full' ) );
+	} );
+
+	test.afterAll( async () => {
+		if ( resultId ) {
+			await deletePost( admin, 'post', resultId );
+		}
+		for ( const name of OPTIONS ) {
+			const old = saved[ name ];
+			await uiOption( admin, name, old.exists ? { value: old.value } : { exists: false } );
+			expect( await uiOption( admin, name ), `${ name } is restored` ).toEqual( old );
+		}
+		await admin.context.dispose();
+	} );
+
+	for ( const [ label, path ] of [
+		[ 'a single post', () => `?p=${ resultId }` ],
+		[ 'a search page', () => `?s=${ encodeURIComponent( RESULT_TITLE ) }` ],
+		[ 'a category archive', () => '?cat=1' ],
+	] ) {
+		test( `a widget area layout stretches on ${ label }`, async ( { browser } ) => {
+			const { context, page } = await open( browser, path() );
+			try {
+				const html = await page.content();
+				expect( html ).toMatch( OVERRIDE );
+				expect( html ).toMatch( ROW_FLEX );
+				await expect( page.locator( `#${ SIDEBAR } #pl-${ WIDGET }` ) ).toHaveCount( 1 );
+				await expectStretchedColumns( page, WIDGET );
+			} finally {
+				await context.close();
+			}
+		} );
+	}
+
+	test( 'a result beside a stretched widget area layout stretches too, as in 2.38.0', async ( { browser } ) => {
+		const { context, page } = await open( browser, `?s=${ encodeURIComponent( RESULT_TITLE ) }` );
+		try {
+			await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 1 );
+			await expectStretchedColumns( page, resultId );
+		} finally {
+			await context.close();
+		}
+	} );
+
+	test( 'a widget area inside the content stretches on a search page', async ( { browser } ) => {
+		const { context, page } = await open( browser, `?s=${ encodeURIComponent( RESULT_TITLE ) }&panels_e2e_sidebar_in_content=1` );
+		try {
+			await expect( page.locator( `#pl-${ WIDGET }` ) ).toHaveCount( 1 );
+			await expect( page.locator( `#panels-e2e-sidebar-in-content #pl-${ WIDGET }` ) ).toHaveCount( 1 );
+			expect( await page.content() ).toMatch( OVERRIDE );
+			await expectStretchedColumns( page, WIDGET );
+		} finally {
+			await context.close();
+		}
+	} );
+
+	test( 'a stretched result alone prints no override, and its columns sit side by side', async ( { browser } ) => {
+		const { context, page } = await open( browser, `?s=${ encodeURIComponent( RESULT_TITLE ) }&panels_e2e_no_widget_area=1` );
+		try {
+			await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 1 );
+			await expect( page.locator( `#pl-${ WIDGET }` ) ).toHaveCount( 0 );
+			const html = await page.content();
+			expect( html ).not.toMatch( OVERRIDE );
+			expect( html ).toMatch( ROW_FLEX );
+			const [ first, second ] = await cellRects( page, resultId );
+			expectSideBySide( first, second );
+		} finally {
+			await context.close();
+		}
+	} );
+
+	test( 'a stretched result does not give an unstretched widget area layout the override', async ( { browser } ) => {
+		await setWidget( twoCells( 'Footer', false ) );
+		try {
+			const { context, page } = await open( browser, `?s=${ encodeURIComponent( RESULT_TITLE ) }` );
+			try {
+				await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 1 );
+				await expect( page.locator( `#pl-${ WIDGET }` ) ).toHaveCount( 1 );
+				expect( await page.content() ).not.toMatch( OVERRIDE );
+			} finally {
+				await context.close();
+			}
+		} finally {
+			await setWidget( twoCells( 'Footer', 'full' ) );
+		}
+	} );
+
+	test( 'a result a theme renders itself prints no override', async ( { browser } ) => {
+		const { context, page } = await open( browser, `?s=no-such-breaker-post&panels_e2e_render_result=${ resultId }&panels_e2e_no_widget_area=1` );
+		try {
+			await expect( page.locator( 'body' ) ).toHaveClass( /search/ );
+			await expect( page.locator( `#pl-${ resultId }` ) ).toHaveCount( 1 );
+			const html = await page.content();
+			expect( html ).not.toMatch( OVERRIDE );
+			expect( html ).toMatch( ROW_FLEX );
 		} finally {
 			await context.close();
 		}
