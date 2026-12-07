@@ -7,9 +7,48 @@ class SiteOrigin_Panels_Renderer {
 	private $container;
 	private $side = array( 'top', 'right', 'bottom', 'left' );
 
+	/**
+	 * How many widget areas are printing now. See enter_widget_area().
+	 *
+	 * @var int
+	 */
+	private $widget_area_depth = 0;
+
+	/**
+	 * Whether a layout's CSS has added the CSS container breaker's override.
+	 *
+	 * @var bool
+	 */
+	private $container_override_added = false;
+
+	/**
+	 * The container breaker rules in each layout's generated CSS, by layout ID: 'override'
+	 * when the CSS has the container override, 'rows' when it has only the row rules.
+	 *
+	 * @var array
+	 */
+	private $container_css = array();
+
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ), 1 );
+		add_action( 'dynamic_sidebar_before', array( $this, 'enter_widget_area' ) );
+		add_action( 'dynamic_sidebar_after', array( $this, 'leave_widget_area' ) );
 		$this->inline_css = null;
+	}
+
+	/**
+	 * A widget area starts printing. A layout in a widget area may use the CSS container
+	 * breaker's override on every page type, so the renderer tracks when one is printing.
+	 */
+	public function enter_widget_area() {
+		++$this->widget_area_depth;
+	}
+
+	/**
+	 * A widget area has finished printing.
+	 */
+	public function leave_widget_area() {
+		$this->widget_area_depth = max( 0, $this->widget_area_depth - 1 );
 	}
 
 	/**
@@ -246,9 +285,13 @@ class SiteOrigin_Panels_Renderer {
 		// layout id). A no-op for safe ids; neutralises a CSS-injecting builder_id.
 		// The data lookups and filters ABOVE deliberately used the original value;
 		// this line changes the value only for an unsafe id, the case being fixed.
+		$layout_id = $post_id;
 		$post_id = $this->canonicalize_layout_id( $post_id );
 
 		$css = new SiteOrigin_Panels_Css_Builder();
+
+		// Does this layout have a stretched row? Each layout answers for itself.
+		$stretched = false;
 
 		$ci = 0;
 
@@ -290,18 +333,10 @@ class SiteOrigin_Panels_Renderer {
 			$css_container_cutoff = $this->container['css_override'] && isset( $row['style']['row_stretch'] ) && $row['style']['row_stretch'] == 'full' ? ':' . ( $panels_mobile_width + 1 ) : 1920;
 
 			if (
-				$this->container['css_override'] &&
-				! $this->container['full_width'] &&
-				! empty( $row['style'] ) &&
 				! empty( $row['style']['row_stretch'] ) &&
-				 (
-				 	$row['style']['row_stretch'] == 'full' ||
-				 	$row['style']['row_stretch'] == 'full-width-stretch' ||
-				 	$row['style']['row_stretch'] == 'full-stretched' ||
-				 	$row['style']['row_stretch'] == 'full-stretched-padded'
-				 )
+				in_array( $row['style']['row_stretch'], array( 'full', 'full-width-stretch', 'full-stretched', 'full-stretched-padded' ) )
 			) {
-				$this->container['full_width'] = true;
+				$stretched = true;
 			}
 
 			// Add the cell sizing
@@ -601,18 +636,44 @@ class SiteOrigin_Panels_Renderer {
 			), $panels_mobile_width );
 		}
 
-		// Do we need to remove the theme container on this page?
-		// Only a singular page, or the legacy home layout, owns the theme container. A search
-		// or archive page can render this layout too, and its container must keep its width.
-		if (
-			$this->container['css_override'] &&
-			$this->container['full_width'] && // Does this layout have full width layouts?
-			( is_singular() || $post_id === 'home' ) &&
-			! defined( 'siteorigin_css_override' )
-		) {
-			// Prevent this CSS from being added again.
-			define( 'siteorigin_css_override', true );
+		$this->add_container_css( $css, $layout_id, $stretched );
 
+		// Let other plugins and components filter the CSS object.
+		$css = apply_filters( 'siteorigin_panels_css_object', $css, $panels_data, $post_id, $layout_data );
+
+		return $css->get_css();
+	}
+
+	/**
+	 * Add the CSS container breaker's rules to a layout's CSS.
+	 *
+	 * A theme turns the breaker on by naming its content container and width. A layout with a
+	 * stretched row then gets the row rules, which hold rows at the theme's width and lay out
+	 * the .so-panels-full-wrapper that render_row() prints. render_row() prints that wrapper on
+	 * every page, so every such layout gets the row rules with its own CSS.
+	 *
+	 * The container override removes the theme container's width so stretched rows reach the
+	 * window's edges. It is one rule for the whole page, so only a layout that owns its container
+	 * adds it: see may_override_container(). Every such layout adds it with its own CSS, so CSS
+	 * that is generated and never printed can't leave a later layout without it.
+	 *
+	 * @param SiteOrigin_Panels_Css_Builder $css       The layout's CSS.
+	 * @param string|int                    $layout_id The layout ID render() and generate_css() were given.
+	 * @param bool                          $stretched Whether the layout has a stretched row.
+	 */
+	private function add_container_css( $css, $layout_id, $stretched ) {
+		unset( $this->container_css[ $layout_id ] );
+
+		if ( empty( $this->container['css_override'] ) || ! $stretched ) {
+			return;
+		}
+
+		// A theme that defines this constant before any layout adds the override opts out of these rules.
+		if ( defined( 'siteorigin_css_override' ) && ! $this->container_override_added ) {
+			return;
+		}
+
+		if ( $this->may_override_container( $layout_id ) ) {
 			$css->add_css(
 				// Keep combinators such as > in the selector. Only tags and braces are unsafe here.
 				str_replace( array( '{', '}' ), '', wp_strip_all_tags( $this->container['selector'] ) ),
@@ -629,42 +690,81 @@ class SiteOrigin_Panels_Renderer {
 				1920
 			);
 
-			$css->add_css(
-				'.so-panels-full-wrapper, .panel-grid.panel-no-style, .panel-row-style:not([data-stretch-type])',
-				array(
-					'max-width' => esc_attr( $this->container['width'] ),
-					'margin' => '0 auto',
-				),
-				1920
-			);
+			$this->container_override_added = true;
+			$this->container_css[ $layout_id ] = 'override';
 
-			// Allow .so-panels-full-wrapper to handle columns correctly.
-			$css->add_css(
-				'.so-panels-full-wrapper',
-				array(
-					'display' => 'flex',
-					'flex-wrap' => 'nowrap',
-					'justify-content' => 'space-between',
-					'align-items' => 'flex-start',
-					'width' => '100%',
-				),
-				1920
-			);
-
-			// Ensure cells inside of .so-panels-full-wrapper are full width when collapsed.
-			$css->add_css(
-				'.so-panels-full-wrapper .panel-grid-cell',
-				array(
-					'width' => '100%',
-				),
-				siteorigin_panels_setting( 'mobile-width' )
-			);
+			if ( ! defined( 'siteorigin_css_override' ) ) {
+				define( 'siteorigin_css_override', true );
+			}
+		} else {
+			$this->container_css[ $layout_id ] = 'rows';
 		}
 
-		// Let other plugins and components filter the CSS object.
-		$css = apply_filters( 'siteorigin_panels_css_object', $css, $panels_data, $post_id, $layout_data );
+		$css->add_css(
+			'.so-panels-full-wrapper, .panel-grid.panel-no-style, .panel-row-style:not([data-stretch-type])',
+			array(
+				'max-width' => esc_attr( $this->container['width'] ),
+				'margin' => '0 auto',
+			),
+			1920
+		);
 
-		return $css->get_css();
+		// Allow .so-panels-full-wrapper to handle columns correctly.
+		$css->add_css(
+			'.so-panels-full-wrapper',
+			array(
+				'display' => 'flex',
+				'flex-wrap' => 'nowrap',
+				'justify-content' => 'space-between',
+				'align-items' => 'flex-start',
+				'width' => '100%',
+			),
+			1920
+		);
+
+		// Ensure cells inside of .so-panels-full-wrapper are full width when collapsed.
+		$css->add_css(
+			'.so-panels-full-wrapper .panel-grid-cell',
+			array(
+				'width' => '100%',
+			),
+			siteorigin_panels_setting( 'mobile-width' )
+		);
+	}
+
+	/**
+	 * May the layout rendering now add the CSS container breaker's page-wide override?
+	 *
+	 * Only a layout that owns its container may: the page's own content on a singular page,
+	 * the legacy home layout, the WooCommerce shop page's own layout, and a layout in a widget
+	 * area, on every page type. A post shown as a search or archive result never does, whether
+	 * its content filter or the theme renders it, so it can't widen the results container (#1443).
+	 *
+	 * @param string|int $layout_id The layout ID.
+	 *
+	 * @return bool
+	 */
+	private function may_override_container( $layout_id ) {
+		return is_singular() ||
+			$layout_id === 'home' ||
+			$this->widget_area_depth > 0 ||
+			SiteOrigin_Panels_Compat_WooCommerce::is_shop_description_context();
+	}
+
+	/**
+	 * Does a layout's queued CSS need generating again to add the container override?
+	 *
+	 * render() generates a layout's CSS once. A layout first rendered as a result, with only the
+	 * row rules, can render again where it owns its container, such as in a Post Content widget.
+	 *
+	 * @param string|int $layout_id The layout ID.
+	 *
+	 * @return bool
+	 */
+	private function needs_container_css_refresh( $layout_id ) {
+		return isset( $this->container_css[ $layout_id ] ) &&
+			$this->container_css[ $layout_id ] === 'rows' &&
+			$this->may_override_container( $layout_id );
 	}
 
 	/**
@@ -800,7 +900,10 @@ class SiteOrigin_Panels_Renderer {
 		$html = ob_get_clean();
 
 		$css_with_layout = false;
-		if ( $enqueue_css && ! isset( $this->inline_css[ $post_id ] ) ) {
+		if (
+			$enqueue_css &&
+			( ! isset( $this->inline_css[ $post_id ] ) || $this->needs_container_css_refresh( $post_id ) )
+		) {
 			wp_enqueue_style( 'siteorigin-panels-front' );
 			$css_with_layout = $this->add_inline_css( $post_id, $this->generate_css( $post_id, $panels_data, $layout_data ) );
 		}
