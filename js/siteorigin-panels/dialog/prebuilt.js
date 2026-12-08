@@ -389,8 +389,9 @@ module.exports = panels.view.dialog.extend( {
 	updatePagination: function() {
 		var $items = this.getItems();
 
+		// A directory tab loads one page at a time from the server, so every loaded item is on the current page.
 		const startIndex = this.isLayoutDirectory() ?
-			this.directoryPage - 1 :
+			0 :
 			( this.directoryPage - 1 ) * this.itemsPer;
 
 		const endIndex = startIndex + this.itemsPer;
