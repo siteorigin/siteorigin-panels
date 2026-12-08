@@ -95,7 +95,8 @@ test( 'searching on the Import/Export tab keeps the import and export controls',
 	await expect( importExport.locator( '.file-browse-button' ) ).toBeVisible();
 	await expect( importExport.locator( '.so-export' ) ).toBeVisible();
 	await expect( dialog().locator( '.so-directory-items' ) ).toHaveCount( 0 );
-	expect( queries.map( ( params ) => params.get( 'type' ) ) ).not.toContain( 'import' );
+	// Opening the tab and searching on it send no layouts query of any type.
+	expect( queries.map( ( params ) => params.get( 'type' ) ) ).toEqual( [] );
 
 	// The layout tabs still search.
 	await dialog().locator( '.so-sidebar-tabs a[href="#directory-siteorigin"]' ).click();
