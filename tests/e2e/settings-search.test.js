@@ -35,6 +35,17 @@ test( 'a query lists the settings that match it', async () => {
 	expectNoPageErrors( session.errors );
 } );
 
+test( 'a query matches keywords and descriptions, not only labels', async () => {
+	// "stretch" is only a keyword of Full Width Container.
+	await search( 'stretch' );
+	await expect( results() ).toHaveText( [ 'Full Width Container' ] );
+
+	// "cumulative" is only in the description of Inline Styles.
+	await search( 'cumulative' );
+	await expect( results() ).toHaveText( [ 'Inline Styles' ] );
+	expectNoPageErrors( session.errors );
+} );
+
 test( 'a setting with no description is found by its label', async () => {
 	await search( 'output location' );
 
