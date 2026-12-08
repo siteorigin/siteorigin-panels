@@ -327,18 +327,19 @@ class SiteOrigin_Panels_Styles_Admin {
 				<select name="<?php echo esc_attr( $field_name ); ?>">
 					<?php foreach ( $sizes as $size_name => $size_config ) { ?>
 						<?php
-						$sizing_label = ! empty( $size_config['width'] ) && is_numeric( $size_config['width'] ) ? ' (' . $size_config['width'] . 'x' . $size_config['height'] . ')' : '';
+						if ( is_string( $size_config ) ) {
+							// A size with its own label, such as Full.
+							$size_label = $size_config;
+						} else {
+							$sizing_label = is_array( $size_config ) && ! empty( $size_config['width'] ) && is_numeric( $size_config['width'] ) ? ' (' . $size_config['width'] . 'x' . $size_config['height'] . ')' : '';
+							$size_label = ucwords( preg_replace( '/[-_]/', ' ', $size_name ) ) . $sizing_label;
+						}
 						?>
 						<option
 							value="<?php echo esc_attr( $size_name ); ?>"
 							<?php selected( $current, $size_name ); ?>
 						>
-							<?php
-							echo esc_html(
-								ucwords( preg_replace( '/[-_]/', ' ', $size_name ) ) .
-								$sizing_label
-							);
-							?>
+							<?php echo esc_html( $size_label ); ?>
 						</option>
 					<?php } ?>
 				</select>
