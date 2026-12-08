@@ -856,6 +856,8 @@ class SiteOrigin_Panels_Admin {
 						'widget_duplicated' => esc_html__( 'Widget duplicated', 'siteorigin-panels' ),
 						// TRANSLATORS: Message displayed in the history when a widget position is changed.
 						'widget_moved'      => esc_html__( 'Widget moved', 'siteorigin-panels' ),
+						// TRANSLATORS: Message displayed in the history when a widget is pasted.
+						'widget_pasted'     => esc_html__( 'Widget pasted', 'siteorigin-panels' ),
 
 						// Rows
 						// TRANSLATORS: Message displayed in the history when a row is deleted.
