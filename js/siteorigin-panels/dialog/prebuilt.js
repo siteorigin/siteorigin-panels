@@ -564,6 +564,11 @@ module.exports = panels.view.dialog.extend( {
 	 * Handle an update to the search
 	 */
 	searchHandler: function ( e ) {
+		// The Import/Export tab has no layouts to search.
+		if ( this.currentTab === 'import' ) {
+			return;
+		}
+
 		if ( e.keyCode === 13 ) {
 			var search = $( e.currentTarget ).val().toLowerCase();
 			this.displayLayoutDirectory( search, 1, this.currentTab );
