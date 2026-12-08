@@ -83,7 +83,7 @@ jQuery( function($){
     var doSettingsSearch = function(){
         var $$ = $(this),
             $r = $('#panels-settings-search .results'),
-            query = $$.val();
+            query = $$.val().toLowerCase();
 
         if( query === '' ) {
             $r.empty().hide();
@@ -95,11 +95,13 @@ jQuery( function($){
         $('#panels-settings-sections .panels-setting').each(function(){
             var $s = $(this);
             var isMatch = 0;
+            // A setting with no description has no .description element.
+            var $d = $s.find('.description');
 
             var indexes = {
                 'title' : $s.find('label').html().toLowerCase().indexOf( query ),
-                'keywords' : $s.find('.description').data('keywords').toLowerCase().indexOf( query ),
-                'description' : $s.find('.description').html().toLowerCase().indexOf( query )
+                'keywords' : String( $d.data('keywords') || '' ).toLowerCase().indexOf( query ),
+                'description' : ( $d.html() || '' ).toLowerCase().indexOf( query )
             };
 
             if( indexes.title === 0 ) isMatch += 10;
