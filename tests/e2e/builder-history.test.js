@@ -250,6 +250,27 @@ test.describe( 'History Original entry', () => {
 		expectNoPageErrors( ctx.errors );
 	} );
 
+	test( 'H6 classic: pasting a widget adds a "Widget pasted" entry', async () => {
+		const { page } = ctx;
+		const pasteId = await createPost( admin, 'page', { title: 'History paste' } );
+		posts.push( [ 'page', pasteId ] );
+		await seedLayout( admin, pasteId, SEED );
+
+		const root = await openClassicBuilder( page, { postId: pasteId } );
+		await expect( root.locator( '.so-widget' ) ).toHaveCount( 2 );
+
+		const widget = root.locator( '.so-widget' ).first();
+		await widget.click( { button: 'right' } );
+		await page.getByText( 'Copy Widget', { exact: true } ).filter( { visible: true } ).first().click();
+		await widget.click( { button: 'right' } );
+		await page.getByText( 'Paste Widget', { exact: true } ).filter( { visible: true } ).first().click();
+		await expect( root.locator( '.so-widget' ) ).toHaveCount( 3 );
+
+		await root.locator( '.so-builder-toolbar .so-history' ).click();
+		await expect( entryTitles( page ) ).toHaveText( [ 'Current', 'Widget pasted', 'Original' ] );
+		expectNoPageErrors( ctx.errors );
+	} );
+
 	test( 'H5 Layout Block: restore Original after a delete brings back the stored layout', async () => {
 		const { page } = ctx;
 		const blockId = await createPost( admin, 'post', { title: 'History block', status: 'publish', content: layoutBlock( SEED ) } );
