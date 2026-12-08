@@ -77,7 +77,7 @@ jQuery( function($){
                 $s.removeClass('highlighted');
             });
 
-        $s.find( 'input, textarea' ).trigger( 'focus' );
+        $s.find( 'input, textarea, select' ).trigger( 'focus' );
     };
 
     var doSettingsSearch = function(){

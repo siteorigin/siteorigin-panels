@@ -74,6 +74,10 @@ test( 'an empty query hides the results, and a result highlights its setting', a
 
 	await search( 'output location' );
 	await results().first().click();
-	await expect( session.page.locator( '.panels-setting.highlighted' ) ).toContainText( 'Page Builder Layout CSS Output Location' );
+	const row = session.page.locator( '.panels-setting.highlighted' );
+	await expect( row ).toContainText( 'Page Builder Layout CSS Output Location' );
+	// A select setting is focused too, which scrolls it into view.
+	await expect( row.locator( 'select' ) ).toBeFocused();
+	await expect( row.locator( 'select' ) ).toBeInViewport();
 	expectNoPageErrors( session.errors );
 } );
