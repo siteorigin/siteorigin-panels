@@ -8,6 +8,8 @@ const { adminLogin, rest, siteUrl } = require( './helpers' );
 const { expectNoPageErrors, newLoggedInPage, openClassicBuilder } = require( './builder-helpers' );
 
 const TEST_THEME = 'panels-e2e-recommended';
+// Exactly the legacy Image widget's title, not Animated Image (PB).
+const IMAGE_PB = /^Image \(PB\)$/;
 
 /**
  * Open the builder on a new page and its Add Widget dialog, once the dialog lists its widgets.
@@ -78,12 +80,12 @@ test.describe( 'Add Widget dialog cache', () => {
 
 		// The first dialog caches the list without the legacy widgets.
 		let dialog = await openAddWidget( page );
-		await expect( widgetTitles( dialog ).filter( { hasText: 'Image (PB)' } ) ).toHaveCount( 0 );
+		await expect( widgetTitles( dialog ).filter( { hasText: IMAGE_PB } ) ).toHaveCount( 0 );
 
 		await saveBundledWidgets( page, true );
 
 		dialog = await openAddWidget( page );
-		await expect( widgetTitles( dialog ).filter( { hasText: 'Image (PB)' } ) ).toHaveCount( 1 );
+		await expect( widgetTitles( dialog ).filter( { hasText: IMAGE_PB } ) ).toHaveCount( 1 );
 		expectNoPageErrors( ctx.errors );
 	} );
 
