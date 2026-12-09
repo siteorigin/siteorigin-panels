@@ -113,9 +113,10 @@ test.describe( 'Dialog dropdowns', () => {
 		await expect( select.locator( 'option[value="panels_e2e_extra_wide_theme_image_size_name"]' ) ).toHaveCount( 1 );
 
 		// The dropdown ends inside its field and inside the sidebar, so its arrow is in view.
+		// Core gives every select a 1px side margin, which moves a full-width one that far past its field.
 		const fit = await select.evaluate( ( el ) => ( {
 			selectRight: Math.round( el.getBoundingClientRect().right ),
-			fieldRight: Math.round( el.closest( '.style-input-wrapper' ).getBoundingClientRect().right ),
+			fieldRight: Math.round( el.closest( '.style-input-wrapper' ).getBoundingClientRect().right + ( parseFloat( getComputedStyle( el ).marginLeft ) || 0 ) ),
 			sidebarRight: Math.round( el.closest( '.so-sidebar' ).getBoundingClientRect().right ),
 		} ) );
 		expect( fit.selectRight, JSON.stringify( fit ) ).toBeLessThanOrEqual( fit.fieldRight );
