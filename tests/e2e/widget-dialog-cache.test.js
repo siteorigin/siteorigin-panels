@@ -2,12 +2,15 @@
  * The Add Widget dialog caches its widget list and its tabs. Saving the Page
  * Builder settings (#1410) and switching themes (#1417) change what the dialog
  * should list, so the next dialog must show the change straight away.
+ *
+ * Other specs run alongside on CI, so nothing here changes how the site looks:
+ * the legacy widgets only add entries to the widget list, and the theme switch
+ * activates the active theme again (tests/playground/mu-plugins/panels-e2e-widget-cache.php).
  */
 const { expect, test } = require( '@playwright/test' );
 const { adminLogin, rest, siteUrl } = require( './helpers' );
 const { expectNoPageErrors, newLoggedInPage, openClassicBuilder } = require( './builder-helpers' );
 
-const TEST_THEME = 'panels-e2e-recommended';
 // Exactly the legacy Image widget's title, not Animated Image (PB).
 const IMAGE_PB = /^Image \(PB\)$/;
 
@@ -39,38 +42,29 @@ const saveBundledWidgets = async ( page, on ) => {
 };
 
 /**
- * Activate a theme from Appearance › Themes.
+ * Switch themes, to one that recommends a widget or one that recommends none.
  */
-const activateTheme = async ( page, stylesheet ) => {
-	await page.goto( siteUrl( 'wp-admin/themes.php' ) );
-	const card = page.locator( `.theme[data-slug="${ stylesheet }"]` );
-	await card.hover();
-	await card.locator( 'a.activate' ).click();
-	await expect( page.locator( `.theme.active[data-slug="${ stylesheet }"]` ) ).toBeVisible();
+const switchTheme = async ( admin, recommend ) => {
+	const response = await rest( admin, 'POST', '/panels-e2e/v1/ui/switch-theme', { data: { recommend } } );
+	expect( response.status, JSON.stringify( response.body ) ).toBe( 200 );
 };
 
 test.describe( 'Add Widget dialog cache', () => {
 	let admin;
 	let ctx;
-	let originalTheme;
 
 	test.beforeAll( async ( { browser } ) => {
 		admin = await adminLogin();
-		const active = await rest( admin, 'GET', '/wp/v2/themes', { params: { status: 'active' } } );
-		originalTheme = active.body[ 0 ].stylesheet;
 		ctx = await newLoggedInPage( browser, process.env.WP_USERNAME, process.env.WP_PASSWORD );
 	} );
 
 	test.afterAll( async () => {
 		if ( ctx ) {
 			await saveBundledWidgets( ctx.page, false );
-			const active = await rest( admin, 'GET', '/wp/v2/themes', { params: { status: 'active' } } );
-			if ( active.body[ 0 ].stylesheet !== originalTheme ) {
-				await activateTheme( ctx.page, originalTheme );
-			}
 			await ctx.context.close();
 		}
 		if ( admin ) {
+			await switchTheme( admin, false );
 			await admin.context.dispose();
 		}
 	} );
@@ -97,7 +91,7 @@ test.describe( 'Add Widget dialog cache', () => {
 		await expect( tabTitles( dialog ).filter( { hasText: 'All Widgets' } ) ).toHaveCount( 1 );
 		await expect( tabTitles( dialog ).filter( { hasText: 'Recommended Widgets' } ) ).toHaveCount( 0 );
 
-		await activateTheme( page, TEST_THEME );
+		await switchTheme( admin, true );
 
 		dialog = await openAddWidget( page );
 		await expect( tabTitles( dialog ).filter( { hasText: 'Recommended Widgets' } ) ).toHaveCount( 1 );
