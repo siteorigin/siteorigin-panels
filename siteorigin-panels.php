@@ -46,6 +46,9 @@ class SiteOrigin_Panels {
 
 		add_action( 'activated_plugin', array( $this, 'activated_plugin' ) );
 		add_action( 'deactivated_plugin', array( $this, 'deactivated_plugin' ) );
+		// The Add Widget dialog's widget list and tabs depend on the settings and the theme.
+		add_action( 'siteorigin_panels_save_settings', array( $this, 'clear_widget_cache' ) );
+		add_action( 'after_switch_theme', array( $this, 'clear_widget_cache' ) );
 
 		add_action( 'admin_init', array( $this, 'activation_do_redirect' ) );
 
@@ -956,6 +959,14 @@ class SiteOrigin_Panels {
 	}
 
 	public function deactivated_plugin( $plugin ) {
+		$this->clear_widget_cache();
+	}
+
+	/**
+	 * Clear the cached widget list and Add Widget dialog tabs, so the next
+	 * dialog builds them again.
+	 */
+	public function clear_widget_cache() {
 		delete_transient( 'siteorigin_panels_widgets' );
 		delete_transient( 'siteorigin_panels_widget_dialog_tabs' );
 	}
