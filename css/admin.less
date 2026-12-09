@@ -1110,6 +1110,16 @@
 			font-size: 13px;
 		}
 
+		// Room for the WordPress arrow, drawn 8px from the right and 16px wide.
+		select {
+			padding-right: 24px;
+		}
+
+		// A multi-select list has no arrow.
+		select[multiple] {
+			padding-right: 8px;
+		}
+
 		input[type="checkbox"] {
 			width: 16px;
 			height: 16px;
@@ -2850,7 +2860,7 @@
 				color: #2c3338;
 				font-size: 14px;
 				line-height: 2;
-				max-width: 25rem;
+				max-width: 100%;
 				min-height: 30px;
 				padding: 0 24px 0 8px;
 			}
