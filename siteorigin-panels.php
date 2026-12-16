@@ -338,8 +338,9 @@ class SiteOrigin_Panels {
 
 			$panel_content = SiteOrigin_Panels::renderer()->render(
 				$post_id,
-				// Add CSS if this is not the main single post, this is handled by add_single_css.
-				$preview || $post_id !== get_queried_object_id()
+				// generate_post_css() adds the CSS for the main post, on singular pages only. An archive
+				// can report the post as its queried object too, as the WooCommerce Shop page does.
+				$preview || ! is_singular() || $post_id !== get_queried_object_id()
 			);
 
 			// Some widgets call wp_reset_postdata() while rendering and can alter global $post.
