@@ -1,10 +1,11 @@
 <?php
 /**
  * Plugin Name: Panels E2E Queried Object
- * Description: Test-only must-use plugin. With ?panels_e2e_queried_object=ID on an archive or search page, prints that post's layout as the archive's description. Never shipped (the release build excludes tests/).
+ * Description: Test-only must-use plugin. With ?panels_e2e_queried_object=ID, prints that post's layout after the page head, as an archive's description. Never shipped (the release build excludes tests/).
  *
  * This is how WooCommerce prints the Shop page. From WooCommerce 11.0.0, the Shop archive also
- * reports the Shop page as its queried object; &panels_e2e_match=1 does the same here.
+ * reports the Shop page as its queried object; &panels_e2e_match=1 does the same here. On the
+ * post's own page, it renders the layout after the head, as a classic theme does.
  */
 if ( isset( $_GET['panels_e2e_queried_object'] ) ) {
 	add_action(
@@ -28,7 +29,7 @@ if ( isset( $_GET['panels_e2e_queried_object'] ) ) {
 
 			$described = get_post( absint( $_GET['panels_e2e_queried_object'] ) );
 
-			if ( is_singular() || ! $described || $described->post_status !== 'publish' ) {
+			if ( ! $described || $described->post_status !== 'publish' ) {
 				return;
 			}
 

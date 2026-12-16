@@ -34,13 +34,15 @@ test.describe( 'Archive layout CSS', () => {
 		await admin.context.dispose();
 	} );
 
-	// Open a page, then check the layout's CSS prints once and sets the column widths.
+	// Open a page, then check the layout's CSS prints once and sets the column widths of the
+	// layout rendered after the page head.
 	const expectLayoutCss = async ( page, path ) => {
 		await page.goto( siteUrl( path ) );
-		await expect( page.locator( `#pl-${ id }` ) ).toHaveCount( 1 );
+		const description = page.locator( '#panels-e2e-description' );
+		await expect( description.locator( `#pl-${ id }` ) ).toHaveCount( 1 );
 		expect( ( await page.content() ).split( `/* Layout ${ id } */` ).length - 1 ).toBe( 1 );
 
-		const widths = await page.locator( `#pg-${ id }-0` ).evaluate( ( row ) => ( {
+		const widths = await description.locator( `#pg-${ id }-0` ).evaluate( ( row ) => ( {
 			row: row.getBoundingClientRect().width,
 			cells: [ ...row.querySelectorAll( '.panel-grid-cell' ) ].map( ( cell ) => cell.getBoundingClientRect().width ),
 		} ) );
@@ -59,7 +61,8 @@ test.describe( 'Archive layout CSS', () => {
 		await expectLayoutCss( page, `?s=e2e&panels_e2e_queried_object=${ id }` );
 	} );
 
+	// The head already printed the CSS, so rendering the layout after it must not print it again.
 	test( 'prints once on the page itself', async ( { page } ) => {
-		await expectLayoutCss( page, `?page_id=${ id }` );
+		await expectLayoutCss( page, `?page_id=${ id }&panels_e2e_queried_object=${ id }` );
 	} );
 } );
