@@ -76,4 +76,12 @@ test.describe( 'Archive layout CSS', () => {
 			await expectLayoutCss( page, `?page_id=${ id }&panels_e2e_queried_object=${ id }${ query }`, own );
 		} );
 	}
+
+	// With Header, a layout first queued inside wp_head prints in the head before priority 12,
+	// where the head CSS prints, and in the footer from priority 12 on.
+	for ( const [ priority, block ] of [ [ 5, 'head' ], [ 12, 'footer' ], [ 13, 'footer' ] ] ) {
+		test( `prints when first queued inside wp_head at priority ${ priority }, CSS location Header`, async ( { page } ) => {
+			await expectLayoutCss( page, `?s=e2e&panels_e2e_queried_object=${ id }&panels_e2e_head_priority=${ priority }&panels_e2e_css_location=header`, block );
+		} );
+	}
 } );
