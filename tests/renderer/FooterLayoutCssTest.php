@@ -34,7 +34,8 @@ class FooterLayoutCssFakeStyles {
 }
 
 /**
- * Layout CSS for layouts first rendered from wp_footer (#1434).
+ * Layout CSS for layouts first rendered from wp_footer (#1434), and for layouts queued after the
+ * head prints with the Layout CSS Output Location set to Header (#1399).
  *
  * Drives the real SiteOrigin_Panels_Renderer. Brain Monkey runs each step inside
  * do_action( 'wp_footer' ), so doing_action() and current_filter() answer as they do in
@@ -57,16 +58,25 @@ class FooterLayoutCssTest extends TestCase {
 	 */
 	private $front = array();
 
+	/**
+	 * The Layout CSS Output Location setting.
+	 *
+	 * @var string
+	 */
+	private $location = 'auto';
+
 	protected function setUp(): void {
 		parent::setUp();
 		Monkey\setUp();
 
-		$this->front = array( 'enqueued' => false, 'done' => false );
-		$front       = &$this->front;
+		$this->front    = array( 'enqueued' => false, 'done' => false );
+		$this->location = 'auto';
+		$front          = &$this->front;
+		$location       = &$this->location;
 
 		Functions\when( 'siteorigin_panels_setting' )->alias(
-			function ( $key = '' ) {
-				return $key === 'output-css-header' ? 'auto' : false;
+			function ( $key = '' ) use ( &$location ) {
+				return $key === 'output-css-header' ? $location : false;
 			}
 		);
 		Functions\when( 'is_admin' )->justReturn( false );
@@ -137,6 +147,61 @@ class FooterLayoutCssTest extends TestCase {
 		preg_match_all( '#<style media="all" id="([^"]+)">(.*?)</style>#s', $output, $matches );
 
 		return array_combine( $matches[1], $matches[2] );
+	}
+
+	/**
+	 * Run a step inside wp_head, and return what it printed.
+	 */
+	private function in_head( $step ) {
+		Actions\expectDone( 'wp_head' )->once()->whenHappen( $step );
+
+		ob_start();
+		do_action( 'wp_head' );
+
+		return ob_get_clean();
+	}
+
+	public function test_header_location_hooks_the_footer_as_well_as_the_head() {
+		$this->location = 'header';
+		$renderer       = $this->renderer();
+		$renderer->add_inline_css( 5, 'a' );
+
+		$this->assertSame( 12, has_action( 'wp_head', array( $renderer, 'print_inline_css' ) ) );
+		$this->assertSame( 10, has_action( 'wp_footer', array( $renderer, 'print_inline_css' ) ) );
+	}
+
+	public function test_header_location_prints_css_queued_after_the_head_in_the_footer() {
+		$this->location = 'header';
+		$renderer       = $this->renderer();
+		$renderer->add_inline_css( 5, 'a' );
+
+		$head = $this->in_head( function () use ( $renderer ) {
+			$renderer->print_inline_css();
+		} );
+		// An archive's layout, queued after the head printed and emptied the queue.
+		$renderer->add_inline_css( 6, 'b' );
+		$footer = $this->in_footer( 10, function () use ( $renderer ) {
+			$renderer->print_inline_css();
+		} );
+
+		$this->assertSame( array( 'siteorigin-panels-layouts-head' => '/* Layout 5 */ a' ), $this->styles( $head ) );
+		$this->assertSame( array( 'siteorigin-panels-layouts-footer' => '/* Layout 6 */ b' ), $this->styles( $footer ) );
+		$this->assertSame( 10, has_action( 'wp_footer', array( $renderer, 'print_inline_css' ) ) );
+	}
+
+	public function test_header_location_prints_nothing_in_the_footer_when_the_head_printed_it_all() {
+		$this->location = 'header';
+		$renderer       = $this->renderer();
+		$renderer->add_inline_css( 5, 'a' );
+
+		$this->in_head( function () use ( $renderer ) {
+			$renderer->print_inline_css();
+		} );
+		$footer = $this->in_footer( 10, function () use ( $renderer ) {
+			$renderer->print_inline_css();
+		} );
+
+		$this->assertSame( '', $footer );
 	}
 
 	public function test_identical_css_after_a_footer_print_is_not_printed_again() {
