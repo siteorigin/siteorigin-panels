@@ -32,6 +32,16 @@ Some upgraded pages contain two separate documents. If WordPress blocks are curr
 
 ## Interaction and styles
 
+To run the [ACF browser check](../tests/editor-integrations.browser.mjs), activate Advanced Custom Fields and the SiteOrigin Button widget on the disposable test site. Give one local ACF group alternative widget locations `text`, `custom_html`, `archives`, `sow-button` and `siteorigin-panels-builder`. Use these field definitions.
+
+| Key | Name | Label | Type and choices |
+| --- | --- | --- | --- |
+| `field_so_guide` | `so_guide` | Trail guide | Text |
+| `field_so_markers` | `so_markers` | Trail markers | Checkbox with `0` for Summit, `blue` for Blue route and `orange` for Orange route |
+| `field_so_landmark` | `so_landmark` | Landmark number | Number |
+
+Run `WP_TEST_ACF=1 node --test tests/editor-integrations.browser.mjs` with the normal local browser test credentials. It creates one draft per editor. After each of two saves, it reopens every widget and checks the text, choices, number and nested layout. It also serializes and parses a Group conversion to verify those fields still belong to the original widget.
+
 | Earlier changes | Behavior retained | Checks |
 | --- | --- | --- |
 | `beda89f3`, `bf0a26fa`, `d8abf973`, `241ed1fd`, `dc2c00c3`, `96d8946d`, `46e60a71` | Initialize ACF only within the newly opened form. A value of zero, multiple choices, array-valued fields and fields inside a surviving repeater row are meaningful. Remove deleted rows and transient field lists. | “Custom widget fields initialize once” covers the scoped append and remove lifecycle, including a jQuery change. [Control tests](../tests/controls.test.mjs) cover ordered lists, deleted rows and inactive siblings. |

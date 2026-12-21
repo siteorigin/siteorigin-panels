@@ -354,6 +354,20 @@ test(
 					opaque: { value: 12 },
 					panels_info: { class: 'Unavailable_Example', id: 3, grid: 0, cell: 1 },
 				},
+				{
+					text: 'Plain AMP content',
+					panels_info: { class: 'AMP_Widget_Text', id: 4, grid: 0, cell: 1 },
+				},
+				{
+					text: 'A field needs its widget.',
+					acf: { field_so_markers: ['0', 'blue'] },
+					panels_info: { class: 'WP_Widget_Text', id: 5, grid: 0, cell: 1 },
+				},
+				{
+					content: '<p>Translated</p>',
+					languages: { de: 'Übersetzt' },
+					panels_info: { class: 'WP_Widget_Custom_HTML', id: 6, grid: 0, cell: 1 },
+				},
 			];
 			const converted = api.asGroup(
 				api.read({ ...fromGroup.attributes.panelsData, widgets }),
@@ -374,6 +388,7 @@ test(
 				fromCustom: fromCustom.attributes.panelsData.widgets[0].content,
 				unknown: convertedBlocks.find((block) => block.name === name)?.attributes.panelsData
 					.widgets[0].opaque,
+				recovered: api.fromBlocks(parse(html)).attributes.panelsData.widgets.slice(-2),
 			};
 		}, blockName);
 		assert.equal(result.valid, true);
@@ -384,7 +399,10 @@ test(
 		assert.match(result.html, /Wind <em>and<\/em> sun/);
 		assert.match(result.html, /Summer &amp; autumn/);
 		assert.match(result.html, /href="\/stories\/"/);
+		assert.match(result.html, /<p>Plain AMP content<\/p>/);
 		assert.deepEqual(result.unknown, { value: 12 });
+		assert.deepEqual(result.recovered[0].acf, { field_so_markers: ['0', 'blue'] });
+		assert.deepEqual(result.recovered[1].languages, { de: 'Übersetzt' });
 		assert.deepEqual(result.names, [
 			'core/group',
 			'core/columns',
@@ -395,6 +413,9 @@ test(
 			'core/html',
 			'core/buttons',
 			'core/button',
+			blockName,
+			'core/paragraph',
+			blockName,
 			blockName,
 		]);
 		const { panelsData } = result.fromGroup;
