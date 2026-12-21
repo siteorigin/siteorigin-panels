@@ -8,6 +8,8 @@ If the HTML contains a saved Page Builder layout, **Use existing content** check
 
 Select a widget to edit its content and styles. **Apply changes** updates the layout. A surrounding dialog can still be canceled, including a parent widget that contains a nested layout. Save the page, template, template part or widget area through its WordPress controls. The optional **Save all changes now** control uses the active editor's save path. Use WordPress’s Publish control when the page is ready for publication.
 
+In a Text widget, **Visual** handles plain text, simple inline formatting and a single plain paragraph. Editing the words keeps the original paragraph tags. **HTML** shows the source and remains available for richer markup, including multiple paragraphs, styles and custom attributes.
+
 Some WordPress widgets validate changes on the server. If you press Ctrl or Command with S during validation, the post or Widgets editor waits for the result. **Stop waiting** cancels the request and keeps the fields open. After a validation error, correct the input and apply the changes again.
 
 Choose **Move row to…**, **Move column…** or **Move to…** on a widget to select a destination and position. When other editable Layout blocks share the same Gutenberg parent, **Layout block** lets you move the item between them. **Keep a copy in this layout** leaves the original in place. One WordPress Undo reverses the whole transfer. Locked sections and separately managed documents such as synced patterns have their own editing boundaries. To reuse content across pages, use Copy and Paste.

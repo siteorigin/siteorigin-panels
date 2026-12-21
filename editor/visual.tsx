@@ -47,6 +47,15 @@ function supported(html: string) {
 	return true;
 }
 
+function visualSource(html: string) {
+	// Classic Text widgets often store one explicit paragraph. RichText
+	// should only see its inline contents. Own the original wrapper here
+	// so switching tabs or editing words cannot normalize its source.
+	const paragraph = /^(\s*<p[ \t]*>)(.*)(<\/p[ \t]*>\s*)$/i.exec(html);
+	const [, before, body, after] = paragraph || ['', '', html, ''];
+	return supported(body) ? { before, body, after } : null;
+}
+
 function format(tag: Mark, href?: string) {
 	// Core format names differ between a classic admin page and Gutenberg.
 	const record = wp.richText.create({
@@ -104,7 +113,7 @@ function focus(element: HTMLElement, { start, end }: Selection) {
 	selection?.addRange(range);
 }
 
-function Visual({ value, change, label }: Props) {
+function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean }) {
 	const root = useRef<HTMLDivElement>(null);
 	const editor = () => root.current?.querySelector<HTMLElement>('.sop-visual-input');
 	const last = useRef<Selection>({ start: 0, end: 0 });
@@ -116,7 +125,7 @@ function Visual({ value, change, label }: Props) {
 	const redo = useRef<Snapshot[]>([]);
 	const rich = wp.richText;
 	const Input = wp.blockEditor.RichText;
-	const breaks = useRef(/<br\b/i.test(value));
+	const breaks = useRef(wrapped || /<br\b/i.test(value));
 	const formatted = value.replace(/\r?\n/g, '<br>');
 	const record = () => ({ ...rich.create({ html: formatted }), ...last.current });
 	const types = useMemo(
@@ -382,8 +391,8 @@ export function TextEditor({
 	label,
 	children,
 }: Props & { children: React.ReactNode }) {
-	const allowed = useMemo(() => supported(value), [value]);
-	const [mode, select] = useState<'visual' | 'html'>(() => (allowed ? 'visual' : 'html'));
+	const source = useMemo(() => visualSource(value), [value]);
+	const [mode, select] = useState<'visual' | 'html'>(() => (source ? 'visual' : 'html'));
 	return (
 		<div className="sop-text-editor">
 			<Switch
@@ -394,12 +403,12 @@ export function TextEditor({
 					{
 						id: 'visual',
 						label: wp.i18n.__('Visual', 'siteorigin-panels'),
-						disabled: !allowed,
+						disabled: !source,
 					},
 					{ id: 'html', label: wp.i18n.__('HTML', 'siteorigin-panels') },
 				]}
 			/>
-			{!allowed && (
+			{!source && (
 				<Message>
 					{wp.i18n.__(
 						'This text includes markup best edited in HTML. Your original formatting is preserved.',
@@ -407,8 +416,13 @@ export function TextEditor({
 					)}
 				</Message>
 			)}
-			{mode === 'visual' && allowed ? (
-				<Visual value={value} change={change} label={label} />
+			{mode === 'visual' && source ? (
+				<Visual
+					value={source.body}
+					change={(body) => change(source.before + body + source.after)}
+					label={label}
+					wrapped={!!source.before}
+				/>
 			) : (
 				children
 			)}

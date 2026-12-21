@@ -7,6 +7,7 @@ import {
 	textbox,
 	apply,
 	layout,
+	addText,
 	classic,
 	draft,
 	saveClassic,
@@ -92,6 +93,48 @@ test(
 		assert.equal((await layout(page)).widgets[0].text, 'New words\nPlain text');
 		await control(board, 'Undo').click();
 		assert.equal((await layout(page)).widgets.length, 0);
+	},
+);
+
+test(
+	'An existing plain paragraph opens visually, preserving its wrapper and richer source markup',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		const initial = '\n<P >Watch <em>the sea</em> &amp; sky.</P>\n';
+		await addText(page, board, 'Coastal path', initial);
+		const card = board.locator('.sop-card-main');
+		const modal = dialog(page);
+		const text = textbox(page, 'Text');
+		await card.click();
+		assert.equal(await text.locator('em').textContent(), 'the sea');
+		await control(modal, 'HTML').click();
+		assert.equal(await text.inputValue(), initial);
+		await apply(page);
+		assert.equal((await layout(page)).widgets[0].text, initial);
+		await card.click();
+		await text.fill('A new trail.');
+		await text.press('End');
+		await text.press('Enter');
+		await page.keyboard.type('A second line.');
+		await apply(page);
+		const result = (await layout(page)).widgets[0].text;
+		assert.match(result, /^\n<P >A new trail\.<br\s*\/?>A second line\.<\/P>\n$/);
+		await card.click();
+		await control(modal, 'HTML').click();
+		assert.equal(await text.inputValue(), result);
+		for (const source of [
+			'<p class="intro">Styled</p>',
+			'<p>One</p><p>Two</p>',
+			'<p>One\nTwo</p>',
+			'<p><span id="caption">Anchor</span></p>',
+		]) {
+			await text.fill(source);
+			assert.equal(await control(modal, 'Visual').isDisabled(), true);
+			assert.equal(await text.inputValue(), source);
+		}
 	},
 );
 
