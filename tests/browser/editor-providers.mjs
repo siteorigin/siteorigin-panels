@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
+import * as previousBundle from './editor-bundle.mjs';
 import {
 	apply,
 	control,
@@ -69,6 +70,40 @@ async function formWorkspace(t, block) {
 
 for (const block of [false, true]) {
 	const mode = block ? 'Gutenberg' : 'Classic';
+
+	if (process.env.WP_TEST_LEGACY_BUNDLE === '1') {
+		if (block)
+			test(
+				'Gutenberg with legacy Widgets Bundle opens its native Layout Slider in the editor canvas',
+				{ skip, timeout: 150000 },
+				previousBundle.nativeSlider,
+			);
+		const examples = [
+			[
+				'switches visual and HTML modes without leaving detached rich editors',
+				previousBundle.richEditors,
+			],
+			['removes all accordion rows and their editors', previousBundle.accordion],
+			['deletes a nested option without altering sibling answers', previousBundle.choices],
+			[
+				'opens independent Layout Slider fields and preserves the surviving slide',
+				previousBundle.slider,
+			],
+		];
+		if (process.env.WP_TEST_LEGACY_BUNDLE_IMAGE)
+			examples.push([
+				'selects a picture from the WordPress media library',
+				previousBundle.picture,
+			]);
+		for (const [description, exercise] of examples)
+			test(
+				mode + ' with legacy Widgets Bundle ' + description,
+				{ skip, timeout: 150000 },
+				async (t) => {
+					await exercise(await formWorkspace(t, block));
+				},
+			);
+	}
 
 	if (process.env.WP_TEST_BUNDLE_VALIDATION === '1')
 		test(

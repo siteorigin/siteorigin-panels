@@ -12,7 +12,7 @@ import {
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
-import { config, textWidget } from './config.ts';
+import { config, inEditorCanvas, textWidget } from './config.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { guardChanges } from './unsaved.ts';
 import { retainPane } from './controls.ts';
@@ -41,7 +41,8 @@ type Options = {
 	supports?: Partial<Supports>;
 };
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
-const selector = '[data-so-builder],.siteorigin-page-builder-widget';
+const bundleField = '.siteorigin-page-builder-field';
+const selector = '[data-so-builder],.siteorigin-page-builder-widget,' + bundleField;
 function sourceField(node: Element) {
 	return node.querySelector<HTMLTextAreaElement | HTMLInputElement>(
 		':scope > textarea,:scope > input.panels-data',
@@ -154,7 +155,8 @@ function initialize(container: HTMLElement, options: Options) {
 				: panePermissions(selected) || { ...readOnly };
 	const initial =
 		options.value !== undefined ? detached(options.value) : source ? source.value : false;
-	const legacy = container.classList.contains('siteorigin-page-builder-widget');
+	const bundle = container.matches(bundleField);
+	const legacy = bundle || container.classList.contains('siteorigin-page-builder-widget');
 	const pane = container.hasAttribute('data-so-nested') || legacy;
 	const blank = pane && emptyPane(initial);
 	const loaded = loadState(blank ? false : initial);
@@ -224,7 +226,8 @@ function initialize(container: HTMLElement, options: Options) {
 		config: {
 			editorType: isPost ? 'tinyMCE' : 'standalone',
 			postId: config.postId,
-			builderType: isPost || home ? config.builderType : 'standalone',
+			builderType:
+				isPost || home ? config.builderType : container.dataset.type || 'standalone',
 			supports,
 		},
 		supports: (feature: Feature) => supportsFeature(supports, feature),
@@ -355,7 +358,7 @@ function initialize(container: HTMLElement, options: Options) {
 		return (
 			<Builder
 				kind={isPost ? 'classic' : home ? 'home' : 'field'}
-				layoutWidget={pane && !isPost && !home}
+				layoutWidget={pane && !bundle && !isPost && !home}
 				layoutOrder={container.dataset.soOrder}
 				supports={supports}
 				commands={commands}
@@ -417,7 +420,13 @@ function discover(node: Element) {
 		field.name.includes('__i__') ||
 		field.name.includes('__number__') ||
 		field.name.includes('{{') ||
-		node.closest('#widgets-left,#available-widgets,.widget-template')
+		// The old Bundle stores a hidden HTML template in each repeater.
+		// Only live rows own a named input and a builder. Never clone a
+		// mounted editor into a new item.
+		(node.matches(bundleField) && !field.name) ||
+		node.closest(
+			'#widgets-left,#available-widgets,.widget-template,.siteorigin-widget-field-repeater-item-html',
+		)
 	)
 		return;
 	mount(node as HTMLElement);
@@ -462,10 +471,12 @@ if (extensions && !extensions.soPanelsSetupBuilderWidget) {
 		});
 	};
 }
-registerBlock();
+if (!inEditorCanvas) registerBlock();
 wp.domReady(() => {
-	installAnalysis();
-	legacyLayoutNotice();
+	if (!inEditorCanvas) {
+		installAnalysis();
+		legacyLayoutNotice();
+	}
 	document.querySelectorAll(selector).forEach(discover);
 	const observe = new MutationObserver((changes) => {
 		for (const mutation of changes) {

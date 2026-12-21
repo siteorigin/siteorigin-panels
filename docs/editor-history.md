@@ -97,8 +97,9 @@ The same suite has two additional switches for dedicated integration sites. Set 
 
 Set `WP_TEST_LIVEMESH=1` on a site with Livemesh SiteOrigin Widgets and its Button enabled. The browser test selects the filtered group, edits a Button, verifies the link on a WordPress draft preview and reopens both editors.
 
-Four more switches exercise the providers' own widgets in each editor.
+The following switches exercise providers' own widgets in each editor.
 
+- `WP_TEST_LEGACY_BUNDLE=1` requires Widgets Bundle 1.77.1 with Editor, Accordion, Contact Form and Layout Slider enabled, plus a user who can use the visual editor. To include the Image widget and media library, enable Image and set `WP_TEST_LEGACY_BUNDLE_IMAGE` to the ID of a local picture that appears on the first screen of the picker.
 - `WP_TEST_BUNDLE_VALIDATION=1` requires Widgets Bundle 1.77.1 or 2.0 with Button enabled. The test registers a validator on the bundle's `sow_validate_widget_data` event, rejects both new and edited proposals, and verifies the corrected text after each save.
 - `WP_TEST_JETPACK_WIDGETS=1` requires Jetpack with Extra Sidebar Widgets enabled. The tests add Social Icons, reorder links by pointer and keyboard, check the links on a draft preview and remove every item. They also exercise Contact Info, RSS Links, Milestone, EU Cookie Law and Timeline fields. Repeat saves check Timeline visibility options, the Facebook title link and the translatable Google Translate title.
 - `WP_TEST_BLACK_STUDIO=1` requires Black Studio TinyMCE Widget and an account with visual editing enabled. The test saves formatted text, cancels another edit, changes the HTML and verifies cleanup of the provider's TinyMCE and Quicktags instances. The unrelated Categories form exercises the same document events.
@@ -129,6 +130,14 @@ Run `node --test tests/editor-integrations.browser.mjs` and `wp eval-file tests/
 | `dd6e8b22`, `ad671fd3`, `0e382936` | Clicking the percentage unit selects its input. Blurring the field commits the number, including when the next click applies the row. Repeated ratio clicks preserve the same distribution. | “Column percentages commit on blur” covers both writing directions, removed and restored columns and a second ratio application. |
 | `92d154bd` | The media picker reopens with the previously chosen image selected. Dismissing it preserves the attachment. | “The WordPress media picker” exercises this branch when a local image is available. |
 | `51e2a5c2`, `843516e5` | Scope local preferences by WordPress user. On multisite the dashboard path also matters. The Recent tab stores only widget class names, while the clipboard remains limited to the current tab. | “Recent widgets follow one account” checks the same account in both editors, a different account, a different site path and a missing account ID. |
+
+### Updating Page Builder first
+
+The [earlier Widgets Bundle checks](../tests/browser/editor-bundle.mjs) exercise the published 1.77.1 form scripts in Classic and Gutenberg. The layout field from `06d66b55`, `caed1b43` and `34951519` has its own Open Builder button. A repeated field mounts exactly once in each real row. The hidden template remains empty. The checks add two slider frames, save a draft, reopen the second layout, remove the first frame and reload the remaining content.
+
+In a native Layout Slider block, Widgets Bundle 1.77.1 copies the Page Builder script into Gutenberg’s canvas but omits its inline post settings. On the same origin the script can read them from its host editor. The document registers blocks, recovery notices and content analysis only once. The native block check inserts a Text widget inside the canvas, saves, checks the preview and reopens the block.
+
+Commit `40d97c1e` established the widget textarea as the submitted value. If the author applies changes before TinyMCE reports a blur, the editor flushes pending visual input to the textarea. HTML mode uses the textarea directly. Removing a row or closing the dialog releases only that form's TinyMCE and Quicktags instances. Repeater tests also remove the final accordion panel and one answer in a nested contact form, then check that removal survives a draft save without changing the neighbouring field.
 
 ## Live preview lifecycle
 

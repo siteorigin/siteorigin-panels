@@ -142,18 +142,38 @@ declare global {
 		tinymce?: { get: (id: string) => any };
 	}
 }
-export const config: Config = window.SiteOriginPanelsConfig || {
-	postId: 0,
-	widgets: {},
-	styles: { row: {}, cell: {}, widget: {} },
-	styleGroups: { row: {}, cell: {}, widget: {} },
-	settings: {},
-	rowColors: {},
-	layouts: {},
-	previewStyles: [],
-	ajaxUrl: '',
-	nonce: '',
-};
+/** Bundle 1.x copies the Page Builder script to Gutenberg's editor iframe,
+ * but omits the inline configuration that precedes it. A canvas already
+ * sharing the host's WordPress APIs should use that post's configuration. */
+function fromEditorCanvas(): Config | undefined {
+	try {
+		if (
+			window.SiteOriginPanelsConfig ||
+			!window.frameElement?.matches('iframe[name="editor-canvas"]') ||
+			!window.parent.SiteOriginPanels?.mount
+		)
+			return;
+		return window.parent.SiteOriginPanelsConfig;
+	} catch {
+		// A detached or cross-origin frame cannot share an editor.
+		return;
+	}
+}
+const canvasConfig = fromEditorCanvas();
+export const inEditorCanvas = !!canvasConfig;
+export const config: Config = window.SiteOriginPanelsConfig ||
+	canvasConfig || {
+		postId: 0,
+		widgets: {},
+		styles: { row: {}, cell: {}, widget: {} },
+		styleGroups: { row: {}, cell: {}, widget: {} },
+		settings: {},
+		rowColors: {},
+		layouts: {},
+		previewStyles: [],
+		ajaxUrl: '',
+		nonce: '',
+	};
 export function post<T>(path: string, data: Data, signal?: AbortSignal) {
 	return wp.apiFetch<T>({
 		path: endpoint + path,

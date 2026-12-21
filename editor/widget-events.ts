@@ -1,5 +1,6 @@
 import { reportExtensionError } from './hooks.ts';
 import { socialKeys } from './social-keys.ts';
+import { bundleEditors } from './bundle-form.ts';
 
 type EditorPresets = Record<string, Record<string, unknown>>;
 declare global {
@@ -73,6 +74,7 @@ export function widgetEvents(
 	notify: () => void,
 ) {
 	const widget = extensionsOnly ? undefined : widgetIdentity(element, prefix);
+	const rich = widget && bundleEditors(element, notify);
 	const jquery = window.jQuery;
 	const root = jquery?.(element);
 	const editor = element.querySelector<HTMLTextAreaElement>(
@@ -115,9 +117,10 @@ export function widgetEvents(
 				},
 			);
 		},
-		changed: dirtyEditor,
+		changed: () => dirtyEditor() || rich?.dirty(),
 		flush() {
 			if (editor && dirtyEditor()) window.bstw?.(editor.id).update_content();
+			rich?.flush();
 		},
 		updated() {
 			dispatch('widget-updated');
@@ -127,6 +130,7 @@ export function widgetEvents(
 			root?.off('.soPanelsControls');
 			dispatch('panelsdone');
 			dispatch('panelsclose');
+			rich?.close();
 		},
 	};
 }

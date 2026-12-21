@@ -2,6 +2,7 @@ import { mountForm } from './form-markup.ts';
 import { className, config, failure, layoutClass, post, widgetDefinition } from './config.ts';
 import { usePostId } from './context.ts';
 import { listedControls, readForm } from './controls.ts';
+import { bundleLists } from './bundle-form.ts';
 import { useFieldPortals } from './field-portals.tsx';
 import { announce } from './hooks.ts';
 import { detached, type Data } from './layout.ts';
@@ -181,6 +182,7 @@ export function LegacyForm({
 				const idBase = widgetDefinition(widgetClass)?.id_base || '';
 				widgetOptions(element, result.prefix, idBase);
 				const lists = listedControls(element, result.prefix);
+				const prepare = bundleLists(element, result.prefix);
 				const sync = extensionsOnly
 					? undefined
 					: widgetConditions(element, className(widgetClass));
@@ -198,7 +200,7 @@ export function LegacyForm({
 					snapshot: (base) => {
 						events.flush();
 						extra?.flush();
-						return readForm(element, result.prefix, base, idBase, lists);
+						return readForm(element, result.prefix, prepare(base), idBase, lists);
 					},
 					get touched() {
 						return touched || !!events.changed();
