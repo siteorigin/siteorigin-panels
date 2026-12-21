@@ -2,10 +2,10 @@
 namespace SiteOrigin\Panels;
 
 /** Direct old installation links to WordPress's own plugin screens. */
-final class BundleInstaller {
+class BundleInstaller {
 	const PAGE = 'siteorigin_panels_plugin_activation';
 
-	public static function single(): self {
+	public static function single() {
 		static $instance;
 		if ( ! $instance ) {
 			$instance = new self();

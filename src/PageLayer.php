@@ -2,10 +2,10 @@
 namespace SiteOrigin\Panels;
 
 /** PageLayer runs its own template content filter before the main loop. */
-final class PageLayer {
+class PageLayer {
 	public $panelsDisabled = false;
 
-	public static function single(): self {
+	public static function single() {
 		static $manager;
 		if ( ! $manager ) {
 			$manager = new self();

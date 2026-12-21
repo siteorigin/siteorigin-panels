@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 /** Keep the ticker editor and the page editor from controlling each other's forms. */
-final class Ditty {
+class Ditty {
 	public function __construct() {
 		add_filter( 'siteorigin_panels_the_widget_html', array( $this, 'admin_widget_render_compat' ), 10, 3 );
 		add_filter( 'siteorigin_panels_admin_conflict_excluded_screen_matchers', array( $this, 'excluded_screen_matchers' ) );
@@ -11,15 +11,15 @@ final class Ditty {
 		}
 	}
 
-	public function admin_widget_render_compat( $html, $widget, $args ) {
+	public function admin_widget_render_compat( $widget_html, $the_widget, $args ) {
 		$preview = ! empty( $GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] );
 		$copy    = is_admin() && ! empty( $GLOBALS['SITEORIGIN_PANELS_POST_CONTENT_RENDER'] );
-		if ( ( ! $preview && ! $copy ) || ! $widget instanceof \WP_Widget || $html !== '' ) {
-			return $html;
+		if ( ( ! $preview && ! $copy ) || ! $the_widget instanceof \WP_Widget || $widget_html !== '' ) {
+			return $widget_html;
 		}
 		$bases = apply_filters( 'siteorigin_panels_ditty_widget_bases', array( 'ditty-widget', 'mtphr-dnt-widget' ) );
-		if ( ! in_array( $widget->id_base, (array) $bases, true ) ) {
-			return $html;
+		if ( ! in_array( $the_widget->id_base, (array) $bases, true ) ) {
+			return $widget_html;
 		}
 		return '<span class="so-ditty-preview">' . esc_html__( 'View the live page to see this Ditty ticker.', 'siteorigin-panels' ) . '</span>';
 	}

@@ -2,13 +2,13 @@
 namespace SiteOrigin\Panels;
 
 /** Discovery and import of theme presets, editable posts and opt-in directories. */
-final class Library {
+class Library {
 	use LibraryRequests;
 
 	const LAYOUT_URL       = 'https://layouts.siteorigin.com/';
 	const VALID_MIME_TYPES = array( 'application/json', 'text/plain', 'text/html' );
 
-	public static function single(): self {
+	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
 			$instance = new self();
@@ -173,7 +173,8 @@ final class Library {
 		return '';
 	}
 
-	public function get_local_layouts( $layouts = array() ) {
+	public function get_local_layouts() {
+		$layouts = func_get_args()[0] ?? array();
 		$folders = array( get_template_directory() . '/siteorigin-page-builder-layouts' );
 		if ( is_child_theme() ) {
 			$folders[] = get_stylesheet_directory() . '/siteorigin-page-builder-layouts';

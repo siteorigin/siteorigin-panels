@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 /** Notify observers with a detached value after the last change to the payload. */
-final class BeforeWrite {
+class BeforeWrite {
 	public static function run( $panels_data, $post_id, $storage, $block_index ) {
 		$copy     = self::detach( $panels_data );
 		$decision = apply_filters( 'siteorigin_panels_layout_update_pre_write', true, $copy, (int) $post_id, $storage, $block_index );

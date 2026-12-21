@@ -80,7 +80,7 @@ trait StyleValues {
 		return 'rgba(' . implode( ',', $rgb ) . ',' . $alpha . ')';
 	}
 
-	public function style_migration( $style, $post_id = 0, $type = '', $args = array() ) {
+	public function style_migration( $style, $post_id, $type, $args ) {
 		if ( ! is_array( $style ) ) {
 			return $style;
 		}
@@ -112,14 +112,15 @@ trait StyleValues {
 			$panels_data,
 			function ( $owner, $type ) {
 				if ( is_array( $owner['style'] ?? null ) && $owner['style'] ) {
-					$owner['style'] = $this->style_migration( $owner['style'], 0, $type );
+					$owner['style'] = $this->style_migration( $owner['style'], 0, $type, array() );
 				}
 				return $owner;
 			}
 		);
 	}
 
-	public function sanitize_all( $panels_data, $report = null ) {
+	public function sanitize_all( $panels_data ) {
+		$report                  = func_get_args()[1] ?? null;
 		$watch                   = $this->migrationObserver;
 		$this->migrationObserver = null;
 		$migrated                = apply_filters( 'siteorigin_panels_data_migration', $panels_data );

@@ -5,7 +5,7 @@ namespace SiteOrigin\Panels;
  * A Page Builder widget is part of a document. It has no persistent widget
  * number and its ACF values must never overwrite a normal sidebar option.
  */
-final class AdvancedFields {
+class AdvancedFields {
 	private $forms = array();
 
 	public static function available(): bool {
@@ -13,7 +13,7 @@ final class AdvancedFields {
 			( ! defined( 'ACF_VERSION' ) || version_compare( ACF_VERSION, '5.7.10', '>=' ) );
 	}
 
-	public static function single(): self {
+	public static function single() {
 		static $fields;
 		if ( ! $fields ) {
 			$fields = new self();
@@ -50,10 +50,10 @@ final class AdvancedFields {
 		return $fields;
 	}
 
-	public function store_acf_widget_fields_instance( $widget, $input ) {
+	public function store_acf_widget_fields_instance( $the_widget, $instance ) {
 		$this->forms[] = array(
-			'id'     => 'widget_' . $widget->id,
-			'values' => is_array( $input['acf'] ?? null ) ? array_intersect_key( $input['acf'], self::definitions( $widget->id_base ) ) : array(),
+			'id'     => 'widget_' . $the_widget->id,
+			'values' => is_array( $instance['acf'] ?? null ) ? array_intersect_key( $instance['acf'], self::definitions( $the_widget->id_base ) ) : array(),
 		);
 	}
 
@@ -61,12 +61,12 @@ final class AdvancedFields {
 		array_pop( $this->forms );
 	}
 
-	public function load_panels_widget_field_data( $value, $post_id, $field ) {
+	public function load_panels_widget_field_data( $value, $post_id, $widget_field ) {
 		$active = end( $this->forms );
-		if ( ! $active || $active['id'] !== $post_id || ! isset( $field['key'] ) ) {
+		if ( ! $active || $active['id'] !== $post_id || ! isset( $widget_field['key'] ) ) {
 			return $value;
 		}
-		return $active['values'][ $field['key'] ] ?? $value;
+		return $active['values'][ $widget_field['key'] ] ?? $value;
 	}
 
 	/** A repeater has a hidden template. Its index, unlike numeric zero, is never author data. */
@@ -115,11 +115,11 @@ final class AdvancedFields {
 		return array( 'acf' => self::values( $values + $previous ) );
 	}
 
-	public function acf_override_instance( $instance, $input, $previous, $widget ) {
-		if ( ! is_array( $instance ) || ! is_array( $input ) || ! isset( $input['panels_info'] ) ) {
+	public function acf_override_instance( $instance, $widget, $old_widget, $the_widget ) {
+		if ( ! is_array( $instance ) || ! is_array( $widget ) || ! isset( $widget['panels_info'] ) ) {
 			return $instance;
 		}
 		unset( $instance['_acf_fields'] );
-		return self::take( $widget, $input, (array) $previous ) + $instance;
+		return self::take( $the_widget, $widget, (array) $old_widget ) + $instance;
 	}
 }

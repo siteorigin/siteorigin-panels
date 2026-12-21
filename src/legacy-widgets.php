@@ -132,10 +132,10 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 		}
 	}
 
-	public function update( $new_instance, $old_instance ) {
+	public function update( $new, $old ) {
 		// A block may arrive without an old instance, for example when pasted
 		// from the original editor. Keep extension keys on this first save too.
-		$fields = (array) $new_instance;
+		$fields = (array) $new;
 		$extra  = array_diff_key( $fields, $this->form_args, array_flip( WidgetSnapshots::EMULATOR_KEYS ), array( 'panels_info' => true ) );
 		$clean  = Historic::clean( $this->form_args, $fields );
 		if ( $this->origin_id === 'gallery' && ! empty( $clean['ids'] ) && ctype_digit( (string) $clean['ids'] ) ) {
@@ -144,7 +144,7 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 		if ( $this->origin_id === 'video' && isset( $clean['autoplay'] ) ) {
 			$clean['autoplay'] = (int) $clean['autoplay'];
 		}
-		return $clean + Widgets::clean( $extra ) + (array) $old_instance;
+		return $clean + Widgets::clean( $extra ) + (array) $old;
 	}
 
 	public function widget( $args, $instance ) {

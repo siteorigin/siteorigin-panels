@@ -5,7 +5,7 @@ namespace SiteOrigin\Panels;
  * Match saved widgets by content and position, never by a client-supplied ID
  * alone. Duplicate widgets must be unambiguous in both documents.
  */
-final class WidgetSnapshots {
+class WidgetSnapshots {
 	const PLACEMENT_KEYS = array( 'grid', 'cell', 'id' );
 	const POSITION_KEYS  = array( 'grid', 'cell', 'id', 'cell_index' );
 	const EMULATOR_KEYS  = array( 'so_sidebar_emulator_id', 'option_name' );

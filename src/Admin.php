@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 /** WordPress integration and compatibility methods for existing admin extensions. */
-final class Admin {
+class Admin {
 	use EditorRequests;
 	use EditorScreen;
 	use PostList;
@@ -11,7 +11,7 @@ final class Admin {
 	private $observer;
 	private $reverted = array();
 
-	public static function single(): self {
+	public static function single() {
 		static $controller;
 		if ( ! isset( $controller ) ) {
 			$controller = new self();
@@ -39,7 +39,11 @@ final class Admin {
 		add_filter( 'is_protected_meta', array( self::class, 'protectedMeta' ), 10, 3 );
 	}
 
-	public function add_meta_boxes( $type = null, $post = null ) {
+	public function add_meta_boxes() {
+		// Keep the zero-argument extension point while accepting the core action's context.
+		$args = func_get_args();
+		$type = $args[0] ?? null;
+		$post = $args[1] ?? null;
 		foreach ( $type === null ? Settings::single()->types() : array( $type ) as $target ) {
 			Editor::boxes( $target, $post );
 		}
@@ -330,35 +334,35 @@ final class Admin {
 		return $data;
 	}
 
-	public function save_post( $id ) {
-		if ( ! self::submitted( $id ) || ! is_string( $_POST['panels_data'] ) || PostPreview::requested( $id ) ) {
+	public function save_post( $post_id ) {
+		if ( ! self::submitted( $post_id ) || ! is_string( $_POST['panels_data'] ) || PostPreview::requested( $post_id ) ) {
 			return;
 		}
 		$raw    = wp_unslash( $_POST['panels_data'] );
 		$intent = is_string( $_POST['so_panels_intent'] ?? null ) ? sanitize_key( wp_unslash( $_POST['so_panels_intent'] ) ) : '';
 		try {
-			if ( isset( $_POST['so_panels_document_version'] ) && $_POST['so_panels_document_version'] !== Drafts::version( $id ) ) {
+			if ( isset( $_POST['so_panels_document_version'] ) && $_POST['so_panels_document_version'] !== Drafts::version( $post_id ) ) {
 				self::notice( __( 'This layout changed in another editor. The newer layout was kept.', 'siteorigin-panels' ) );
 				return;
 			}
 			if ( trim( $raw ) === 'false' ) {
-				$result = Documents::write( $id, null, $this->reverted[ $id ] ?? null, true );
+				$result = Documents::write( $post_id, null, $this->reverted[ $post_id ] ?? null, true );
 				if ( is_wp_error( $result ) ) {
 					self::notice( $result->get_error_message() );
 				}
 			} else {
-				$result = $this->save( $id, json_decode( $raw, true, 256, JSON_BIGINT_AS_STRING ), $intent );
+				$result = $this->save( $post_id, json_decode( $raw, true, 256, JSON_BIGINT_AS_STRING ), $intent );
 			}
 			if ( ! is_wp_error( $result ) && ! empty( $_POST['so_panels_autosave_token'] ) ) {
-				Drafts::clear( $id, $_POST['so_panels_autosave_token'] );
+				Drafts::clear( $post_id, $_POST['so_panels_autosave_token'] );
 			}
 			if ( ! is_wp_error( $result ) && ( $_POST['so_live_editor'] ?? '' ) === '1' && siteorigin_panels_setting( 'live-editor-quick-link-close-after' ) ) {
-				$this->returnFromEditor( $id );
+				$this->returnFromEditor( $post_id );
 			}
 		} catch ( \InvalidArgumentException $error ) {
 			self::notice( $error->getMessage() );
 		} finally {
-			unset( $this->reverted[ $id ] );
+			unset( $this->reverted[ $post_id ] );
 		}
 	}
 

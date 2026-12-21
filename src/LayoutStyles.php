@@ -40,6 +40,13 @@ trait LayoutStyles {
 	}
 
 	public function enqueue_styles() {
+		if ( ! wp_style_is( 'siteorigin-panels-front', 'registered' ) ) {
+			wp_register_style( 'siteorigin-panels-front', $this->front_css_url(), array(), Editor::version( 'front.css' ) );
+		}
+	}
+
+	public function enqueueAssets() {
+		$this->enqueue_styles();
 		wp_enqueue_style( 'siteorigin-panels-front' );
 		wp_enqueue_script( 'siteorigin-panels-front' );
 	}

@@ -117,8 +117,8 @@ trait PostList {
 		);
 	}
 
-	public function add_panels_post_state( $states, $post ) {
-		return Editor::state( $states, $post );
+	public function add_panels_post_state( $post_states, $post ) {
+		return Editor::state( $post_states, $post );
 	}
 
 	public function plugin_action_links( $links ) {

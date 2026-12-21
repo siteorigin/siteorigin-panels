@@ -1,7 +1,7 @@
 <?php
 namespace SiteOrigin\Panels;
 
-final class WriteAborted extends \RuntimeException {
+class WriteAborted extends \RuntimeException {
 	private $error;
 
 	public function __construct( \WP_Error $error ) {

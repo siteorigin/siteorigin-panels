@@ -2,11 +2,11 @@
 namespace SiteOrigin\Panels;
 
 /** Events Manager owns the event loop, publishing and duplication lifecycle. */
-final class Events {
+class Events {
 	private $queries = array();
 	private $copies  = 0;
 
-	public static function single(): self {
+	public static function single() {
 		static $events;
 		if ( ! $events ) {
 			$events = new self();
@@ -32,7 +32,8 @@ final class Events {
 		return self::event( get_post_type( $post_id ) ) ? 'direct_db' : $method;
 	}
 
-	public function loop_start( $query = null ) {
+	public function loop_start() {
+		$query = func_get_args()[0] ?? null;
 		// At loop_start, WordPress can still have the previous post in $GLOBALS.
 		$post = $query->post ?? null;
 		$type = get_post_type( $post );
@@ -41,7 +42,8 @@ final class Events {
 		}
 	}
 
-	public function loop_end( $query = null ) {
+	public function loop_end() {
+		$query = func_get_args()[0] ?? null;
 		unset( $this->queries[ is_object( $query ) ? spl_object_hash( $query ) : 'main' ] );
 	}
 
@@ -53,25 +55,25 @@ final class Events {
 		++$this->copies;
 	}
 
-	public function filter_duplicate_meta( $meta ) {
-		if ( $this->copies && is_array( $meta ) ) {
+	public function filter_duplicate_meta( $event_meta ) {
+		if ( $this->copies && is_array( $event_meta ) ) {
 			// The bulk event copier cannot round-trip widget arrays. Conversion
 			// snapshots and revision history belong to the source page alone.
-			unset( $meta['panels_data'], $meta[ Documents::BACKUP ], $meta[ Sources::ARCHIVED ] );
+			unset( $event_meta['panels_data'], $event_meta[ Documents::BACKUP ], $event_meta[ Sources::ARCHIVED ] );
 		}
-		return $meta;
+		return $event_meta;
 	}
 
-	public function duplicate_copy_panels_data( $copy, $source ) {
+	public function duplicate_copy_panels_data( $duplicated_event, $source_event ) {
 		$this->copies = max( 0, $this->copies - 1 );
-		$from         = (int) ( $source->post_id ?? 0 );
-		$to           = (int) ( $copy->post_id ?? 0 );
+		$from         = (int) ( $source_event->post_id ?? 0 );
+		$to           = (int) ( $duplicated_event->post_id ?? 0 );
 		if ( $from > 0 && $to > 0 && $from !== $to ) {
 			$layout = Sources::classic( $from );
 			if ( is_array( $layout ) && $layout ) {
 				update_post_meta( $to, 'panels_data', wp_slash( $layout ) );
 			}
 		}
-		return $copy;
+		return $duplicated_event;
 	}
 }

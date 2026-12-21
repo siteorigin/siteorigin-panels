@@ -2,12 +2,12 @@
 namespace SiteOrigin\Panels;
 
 /** Manage the custom home page offered by SiteOrigin themes. */
-final class Home {
+class Home {
 	const PAGE     = 'siteorigin_panels_home_page_id';
 	const HISTORY  = '_so_previous_home';
 	private $saved = false;
 
-	public static function single(): self {
+	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
 			$instance = new self();

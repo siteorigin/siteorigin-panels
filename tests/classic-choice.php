@@ -45,7 +45,7 @@ try {
 	$expect( ! apply_filters( 'use_block_editor_for_post_type', true, 'page' ), 'New page opened in the wrong editor.' );
 	$expect( ! apply_filters( 'gutenberg_can_edit_post_type', true, 'page' ), 'Gutenberg preference ignored.' );
 	$expect( $controller->show_classic_editor_for_panels( true, 'post' ), 'Unconfigured types lost Gutenberg.' );
-	$controller->add_help_tab();
+	$controller->add_help_tab( 'post.php' );
 	$tab = get_current_screen()->get_help_tab( 'panels-help-tab' );
 	$expect( is_callable( $tab['callback'] ) && strpos( Html::capture( $tab['callback'] ), 'https://siteorigin.com/' ) !== false, 'Help tab not accessible.' );
 	add_filter( 'get_user_metadata', $active, 10, 3 );

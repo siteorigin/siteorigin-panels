@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 /** Preserve layout-only changes even when the portable copy has not changed. */
-final class Revisions {
+class Revisions {
 	private static $transformed = array();
 
 	/** Only a matching WordPress restore event may replay the exact stored bytes. */
@@ -12,7 +12,7 @@ final class Revisions {
 		}
 	}
 
-	public static function single(): self {
+	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
 			$instance = new self();
@@ -39,26 +39,26 @@ final class Revisions {
 		}
 	}
 
-	public function revisions_restore( $id, $revision ) {
-		if ( ! current_user_can( 'edit_post', $id ) || (int) wp_is_post_revision( $revision ) !== (int) $id ) {
+	public function revisions_restore( $post_id, $revision_id ) {
+		if ( ! current_user_can( 'edit_post', $post_id ) || (int) wp_is_post_revision( $revision_id ) !== (int) $post_id ) {
 			return;
 		}
-		Admin::restore( $id, $revision );
+		Admin::restore( $post_id, $revision_id );
 		$blog = get_current_blog_id();
-		if ( isset( self::$transformed[ $blog ][ $id ] ) && current_user_can( 'unfiltered_html' ) ) {
-			$pair = self::$transformed[ $blog ][ $id ];
-			unset( self::$transformed[ $blog ][ $id ] );
-			$original = (string) get_post_field( 'post_content', $revision, 'raw' );
-			$stored   = (string) get_post_field( 'post_content', $id, 'raw' );
+		if ( isset( self::$transformed[ $blog ][ $post_id ] ) && current_user_can( 'unfiltered_html' ) ) {
+			$pair = self::$transformed[ $blog ][ $post_id ];
+			unset( self::$transformed[ $blog ][ $post_id ] );
+			$original = (string) get_post_field( 'post_content', $revision_id, 'raw' );
+			$stored   = (string) get_post_field( 'post_content', $post_id, 'raw' );
 			if ( $pair === array( hash( 'sha256', $original ), hash( 'sha256', $stored ) ) ) {
 				Admin::single()->with_save_guard(
-					static function () use ( $id, $original ) {
-						return Blocks::storePrepared( $id, $original );
+					static function () use ( $post_id, $original ) {
+						return Blocks::storePrepared( $post_id, $original );
 					}
 				);
 			}
 		}
-		wp_save_post_revision( $id );
+		wp_save_post_revision( $post_id );
 	}
 
 	public function revisions_fields( $fields ) {

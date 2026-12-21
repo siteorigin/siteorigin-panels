@@ -2,13 +2,13 @@
 namespace SiteOrigin\Panels;
 
 /** Support theme previews opened by existing extensions. Never persist the posted document. */
-final class LiveEditor {
+class LiveEditor {
 	const ISOLATION_ARG    = 'siteorigin_panels_live_editor_isolated';
 	const ISOLATION_POLICY = 'isolate-and-credentialless';
 	private $id            = 0;
 	private $layout;
 
-	public static function single(): self {
+	public static function single() {
 		static $editor;
 		if ( ! $editor ) {
 			$editor = new self();
@@ -72,6 +72,6 @@ final class LiveEditor {
 	}
 
 	public function frontend_scripts() {
-		Plugin::renderer()->enqueue_styles();
+		Plugin::renderer()->enqueueAssets();
 	}
 }

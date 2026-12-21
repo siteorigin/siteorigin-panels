@@ -40,19 +40,19 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 		return $options;
 	}
 
-	public function update( $new_instance, $old_instance ) {
-		if ( ! is_array( $new_instance ) || ! array_key_exists( 'panels_data', $new_instance ) ) {
-			return $old_instance;
+	public function update( $new, $old ) {
+		if ( ! is_array( $new ) || ! array_key_exists( 'panels_data', $new ) ) {
+			return $old;
 		}
 		try {
-			$prior = $old_instance['panels_data'] ?? null;
-			$data  = Widgets::prepare( Layout::nested( $new_instance['panels_data'], $prior ), Layout::decode( $prior ) );
+			$prior = $old['panels_data'] ?? null;
+			$data  = Widgets::prepare( Layout::nested( $new['panels_data'], $prior ), Layout::decode( $prior ) );
 			return array(
 				'panels_data' => StyleFields::forSave( $data ),
-				'builder_id'  => $old_instance['builder_id'] ?? wp_generate_uuid4(),
+				'builder_id'  => $old['builder_id'] ?? wp_generate_uuid4(),
 			);
 		} catch ( InvalidArgumentException $error ) {
-			return $old_instance;
+			return $old;
 		}
 	}
 
@@ -130,8 +130,8 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 		echo $args['before_widget'], wp_kses_post( $body ), $args['after_widget'];
 	}
 
-	public function update( $new_instance, $old_instance ) {
-		$type = sanitize_key( $new_instance['type'] ?? '' );
+	public function update( $new, $old ) {
+		$type = sanitize_key( $new['type'] ?? '' );
 		return array( 'type' => isset( $this->choices()[ $type ] ) ? $type : '' );
 	}
 }
@@ -226,10 +226,10 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 		);
 	}
 
-	public function update( $new_instance, $old_instance ) {
-		$next                  = Widgets::clean( array_replace( (array) $old_instance, (array) $new_instance ) );
-		$next['more']          = ! empty( $new_instance['more'] );
-		$id                    = $old_instance['pagination_id'] ?? $new_instance['pagination_id'] ?? null;
+	public function update( $new, $old ) {
+		$next                  = Widgets::clean( array_replace( (array) $old, (array) $new ) );
+		$next['more']          = ! empty( $new['more'] );
+		$id                    = $old['pagination_id'] ?? $new['pagination_id'] ?? null;
 		$next['pagination_id'] = is_numeric( $id ) && $id > 0 ? absint( $id ) : wp_rand( 1, 2147483647 );
 		// A theme can be temporarily inactive. Keep its old template name and
 		// resolve it only from the active provider list at display time.

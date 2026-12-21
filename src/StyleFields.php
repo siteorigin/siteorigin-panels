@@ -1,11 +1,11 @@
 <?php
 namespace SiteOrigin\Panels;
 
-final class StyleFields {
+class StyleFields {
 	use StyleValues;
 	use StyleForms;
 
-	public static function single(): self {
+	public static function single() {
 		static $fields;
 		if ( ! isset( $fields ) ) {
 			$fields = new self();
@@ -41,13 +41,12 @@ final class StyleFields {
 		return $after;
 	}
 
-	public static function register() {
-		$controls = self::single();
-		add_action( 'wp_ajax_so_panels_style_form', array( $controls, 'action_style_form' ) );
-		add_filter( 'siteorigin_panels_data', array( $controls, 'convert_data' ) );
-		add_filter( 'siteorigin_panels_prebuilt_layout', array( $controls, 'convert_data' ) );
-		add_filter( 'siteorigin_panels_general_current_styles', array( $controls, 'style_migration' ), 10, 4 );
-		add_filter( 'siteorigin_panels_data_migration', array( $controls, 'panels_data_migrations' ) );
+	public function __construct() {
+		add_action( 'wp_ajax_so_panels_style_form', array( $this, 'action_style_form' ) );
+		add_filter( 'siteorigin_panels_data', array( $this, 'convert_data' ) );
+		add_filter( 'siteorigin_panels_prebuilt_layout', array( $this, 'convert_data' ) );
+		add_filter( 'siteorigin_panels_general_current_styles', array( $this, 'style_migration' ), 10, 4 );
+		add_filter( 'siteorigin_panels_data_migration', array( $this, 'panels_data_migrations' ) );
 	}
 
 	public static function groups( string $scope, $id, array $args = array() ): array {

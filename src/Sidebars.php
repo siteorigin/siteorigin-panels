@@ -2,12 +2,12 @@
 namespace SiteOrigin\Panels;
 
 /** Project the current page's registered widgets into the sidebar API at read time. */
-final class Sidebars {
+class Sidebars {
 	private $groups  = array();
 	private $options = array();
 	private $sites   = array();
 
-	public static function single(): self {
+	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
 			$instance = new self();

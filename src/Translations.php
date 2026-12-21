@@ -2,11 +2,11 @@
 namespace SiteOrigin\Panels;
 
 /** A translated page has independent metadata unless its author joined a sync group. */
-final class Translations {
-	public static function single(): self {
+class Translations {
+	public static function single() {
 		static $instance;
 		if ( ! $instance ) {
-			$instance = new self();
+			$instance = new PolylangFilters();
 		}
 		return $instance;
 	}
@@ -16,7 +16,7 @@ final class Translations {
 		add_filter( 'pll_copy_post_metas', array( $this, 'copy_panels_data' ), 22, 5 );
 	}
 
-	public function copy_panels_data( $keys, $sync = false, $from = 0, $to = 0, $lang = '' ) {
+	public function copy_panels_data( $keys, $sync, $from, $to, $lang ) {
 		$out = array();
 		foreach ( (array) $keys as $key => $field ) {
 			if ( ! in_array( $field, array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, '_so_layout_revision' ), true ) ) {

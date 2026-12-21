@@ -2,8 +2,8 @@
 namespace SiteOrigin\Panels;
 
 /** Public groups stay filterable and reflect the widgets registered on the current site. */
-final class WidgetDialog {
-	public static function single(): self {
+class WidgetDialog {
+	public static function single() {
 		static $instance;
 		if ( ! $instance ) {
 			$instance = new self();

@@ -1,10 +1,10 @@
 <?php
 namespace SiteOrigin\Panels;
 
-final class Abilities {
+class Abilities {
 	const CATEGORY = 'siteorigin-panels';
 
-	public static function single(): self {
+	public static function single() {
 		static $api;
 		if ( ! isset( $api ) ) {
 			$api = new self();
@@ -152,26 +152,16 @@ final class Abilities {
 		$previous = get_post_meta( $id, 'panels_data', true );
 		try {
 			if ( $index === null && $previous ) {
-				return $this->meta( $post, $doc, (array) $previous );
+				return $this->update_meta_layout( $id, $doc, $previous );
 			}
-			$entries = Layouts::single()->get_qualifying_block_layouts( $post );
-			if ( $entries ) {
-				if ( $index === null && count( $entries ) === 1 ) {
-					$index = 0;
-				}
-				if ( ! is_int( $index ) || ! isset( $entries[ $index ] ) ) {
-					return $this->decline(
-						$id,
-						__( 'Choose a valid block_index from layout-get.', 'siteorigin-panels' ),
-						count( $entries ) === 1 ? 'block' : 'block-ambiguous'
-					);
-				}
-				return $this->block( $post, $doc, $entries[ $index ] );
+			$count = $this->count_layout_blocks( $post );
+			if ( $count ) {
+				return $this->update_block_layout( $post, $count, $index, $doc );
 			}
 			if ( $index !== null || has_block( Editor::BLOCK, $post->post_content ) ) {
 				return $this->decline( $id, __( 'Select an existing top-level layout.', 'siteorigin-panels' ) );
 			}
-			return $this->meta( $post, $doc, array() );
+			return $this->update_meta_layout( $id, $doc, array() );
 		} catch ( WriteAborted $error ) {
 			return $error->get_error();
 		} catch ( \InvalidArgumentException $error ) {
@@ -179,10 +169,71 @@ final class Abilities {
 		}
 	}
 
-	private function meta( $post, array $next, array $before ) {
-		$id   = (int) $post->ID;
-		$kept = array();
-		$next = LayoutChanges::prepare( $next, $before, $post, 'meta', $kept );
+	protected function qualifying_block_layouts( $post ) {
+		return Layouts::single()->get_qualifying_block_layouts( $post );
+	}
+
+	protected function count_layout_blocks( $post ) {
+		return count( $this->qualifying_block_layouts( $post ) );
+	}
+
+	protected function post_has_layout_block( $post ) {
+		return (bool) $this->count_layout_blocks( $post );
+	}
+
+	/** Object entries have different identity rules when preserving an existing widget. */
+	protected function normalize_widget_entries( $panels_data, &$object_keys = null ) {
+		$object_keys = array();
+		$input       = $panels_data['widgets'] ?? null;
+		if ( ! is_array( $input ) ) {
+			return $panels_data;
+		}
+		$keys = array_keys( $input );
+		$list = $keys === array_keys( $keys );
+		$out  = array();
+		foreach ( $input as $source => $value ) {
+			$key = $list ? count( $out ) : $source;
+			if ( $value instanceof \stdClass ) {
+				$object_keys[] = $key;
+				$value         = (array) $value;
+			}
+			if ( is_array( $value ) ) {
+				$out[ $key ] = $value;
+			}
+		}
+		$panels_data['widgets'] = $out;
+		return $panels_data;
+	}
+
+	private function input( $document, array &$objects, array $before ) {
+		$document   = BeforeWrite::detach( $document );
+		$normalized = $this->normalize_widget_entries( $document, $objects );
+		$requested  = $document['widgets'] ?? array();
+		$readable   = $normalized['widgets'] ?? array();
+		// A malformed entry in a replacement may stand for an existing widget.
+		// Only ignore stray scalars in a new document with other valid entries.
+		if ( ! is_array( $normalized ) || ! is_array( $requested ) || ! is_array( $readable ) ||
+			( count( $requested ) !== count( $readable ) && ( ! $readable || ! empty( $before['widgets'] ) ) ) ) {
+			throw new \InvalidArgumentException( __( 'The submitted widgets could not be read. Your layout was kept.', 'siteorigin-panels' ) );
+		}
+		return $normalized;
+	}
+
+	protected function update_meta_layout( $post_id, $panels_data, $old_panels_data ) {
+		$id      = (int) $post_id;
+		$allowed = $this->layout_update_permission( array( 'post_id' => $id ) );
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
+		$post = get_post( $id );
+		if ( ! $post ) {
+			return $this->decline( $id, __( 'Choose an existing post.', 'siteorigin-panels' ) );
+		}
+		$before  = is_array( $old_panels_data ) ? $old_panels_data : array();
+		$kept    = array();
+		$objects = array();
+		$next    = $this->input( $panels_data, $objects, $before );
+		$next    = LayoutChanges::prepare( $next, $before, $post, 'meta', $kept, null, $objects );
 		BeforeWrite::run( $next, $id, 'meta', null );
 		$empty = ! $next['widgets'] && ! $next['grids'];
 		// A targeted metadata edit on a mixed post must preserve the live block document.
@@ -198,15 +249,51 @@ final class Abilities {
 		);
 	}
 
-	private function block( $post, array $next, array $entry ) {
-		$id             = $post->ID;
-		$index          = $entry['block_index'];
-		$key            = $entry['block_key'];
-		$blocks         = parse_blocks( $post->post_content );
+	protected function update_block_layout( $post, $block_count, $block_index, $panels_data ) {
+		$id    = (int) $post->ID;
+		$one   = 1 === $block_count;
+		$index = $one && $block_index === null ? 0 : $block_index;
+		if ( ! is_int( $index ) || $index < 0 || $index >= $block_count ) {
+			return $this->decline( $id, __( 'Choose a valid block_index from layout-get.', 'siteorigin-panels' ), $one ? 'block' : 'block-ambiguous' );
+		}
+		$result = $this->write_block_layout( $post, $index, $panels_data );
+		if ( is_wp_error( $result ) ) {
+			if ( $result->get_error_code() === 'block_index_not_found' ) {
+				return $this->decline( $id, $result->get_error_message(), 'block-ambiguous' );
+			}
+			if ( $result->get_error_code() === 'block_write_failed' ) {
+				return $this->decline( $id, $result->get_error_message(), 'block' );
+			}
+			return $result;
+		}
+		return array(
+			'post_id'     => $id,
+			'updated'     => true,
+			'source'      => 'block',
+			'block_index' => $result,
+		);
+	}
+
+	protected function write_block_layout( $post, $block_index, $panels_data ) {
+		$id      = $post->ID;
+		$allowed = $this->layout_update_permission( array( 'post_id' => $id ) );
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
+		$index   = $block_index;
+		$entries = $this->qualifying_block_layouts( $post );
+		$key     = is_int( $index ) ? ( $entries[ $index ]['block_key'] ?? null ) : null;
+		$blocks  = parse_blocks( $post->post_content );
+		if ( ! is_int( $key ) || ( $blocks[ $key ]['blockName'] ?? null ) !== Editor::BLOCK ) {
+			return new \WP_Error( 'block_index_not_found', __( 'The selected layout is no longer present.', 'siteorigin-panels' ) );
+		}
 		$before         = $blocks;
 		$attrs          = $blocks[ $key ]['attrs'];
 		$kept           = array();
-		$data           = Blocks::prepareAbility( $next, Layout::decode( $attrs['panelsData'] ) ?: array(), $post, $index, $kept );
+		$objects        = array();
+		$stored         = Layout::decode( $attrs['panelsData'] ) ?: array();
+		$next           = $this->input( $panels_data, $objects, $stored );
+		$data           = Blocks::prepareAbility( $next, $stored, $post, $index, $kept, $objects );
 		$blocks[ $key ] = Blocks::block( $data, $attrs, Audience::document( $id ) );
 		$serialized     = BlockSpans::rewrite( $post->post_content, $before, $blocks );
 		if ( ! current_user_can( 'unfiltered_html' ) ) {
@@ -223,14 +310,6 @@ final class Abilities {
 		}
 		BeforeWrite::run( $data, $id, 'block', $index );
 		$result = Blocks::storePrepared( $id, $serialized );
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-		return array(
-			'post_id'     => (int) $id,
-			'updated'     => true,
-			'source'      => 'block',
-			'block_index' => $index,
-		);
+		return is_wp_error( $result ) ? $result : $index;
 	}
 }

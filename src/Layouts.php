@@ -2,8 +2,12 @@
 namespace SiteOrigin\Panels;
 
 /** Shared read model for the read-only REST route and the WordPress Abilities API. */
-final class Layouts {
-	public static function single(): self {
+class Layouts {
+	public function __construct() {
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+	}
+
+	public static function single() {
 		static $service;
 		if ( ! isset( $service ) ) {
 			$service = new self();

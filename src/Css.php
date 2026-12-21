@@ -114,7 +114,7 @@ class Css {
 		return ( $this->compact ? '@media' : '@media ' ) . implode( ' and ', $query ) . ( $this->compact ? '{' : '{ ' ) . $body . ( $this->compact ? '}' : '} ' );
 	}
 
-	public function get_css(): string {
+	public function get_css() {
 		$screens = array_keys( $this->css );
 		usort(
 			$screens,

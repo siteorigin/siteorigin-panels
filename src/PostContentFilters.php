@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 /** Supply the annotations requested by older callers of the mirror renderer. */
-final class PostContentFilters {
+class PostContentFilters {
 	private static $active     = 0;
 	private static $shortcodes = 0;
 

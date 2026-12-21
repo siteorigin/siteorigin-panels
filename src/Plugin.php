@@ -1,30 +1,30 @@
 <?php
 namespace SiteOrigin\Panels;
 
-final class Plugin {
+class Plugin {
 	use Lifecycle;
 
 	public $container  = array();
 	private $inContent = array();
 
 	/** Support themes that instantiate built-in widgets before widgets_init. */
-	public static function autoloader( $symbol ) {
-		if ( ! is_string( $symbol ) ) {
+	public static function autoloader( $class ) {
+		if ( ! is_string( $class ) ) {
 			return;
 		}
-		if ( strpos( $symbol, 'SiteOrigin\\Panels\\' ) === 0 ) {
-			$name = substr( $symbol, strlen( 'SiteOrigin\\Panels\\' ) );
+		if ( strpos( $class, 'SiteOrigin\\Panels\\' ) === 0 ) {
+			$name = substr( $class, strlen( 'SiteOrigin\\Panels\\' ) );
 			if ( preg_match( '/^[a-zA-Z][a-zA-Z0-9]*\z/', $name ) && is_file( __DIR__ . '/' . $name . '.php' ) ) {
 				require_once __DIR__ . '/' . $name . '.php';
 			}
-		} elseif ( in_array( $symbol, array( 'SiteOrigin_Panels_Widgets_PostContent', 'SiteOrigin_Panels_Widgets_PostLoop', 'SiteOrigin_Panels_Widgets_Layout' ), true ) && class_exists( 'WP_Widget' ) ) {
+		} elseif ( in_array( $class, array( 'SiteOrigin_Panels_Widgets_PostContent', 'SiteOrigin_Panels_Widgets_PostLoop', 'SiteOrigin_Panels_Widgets_Layout' ), true ) && class_exists( 'WP_Widget' ) ) {
 			require_once __DIR__ . '/builtins.php';
-		} elseif ( $symbol === 'SiteOrigin_Panels_Widgets_PostLoop_Helper' && class_exists( 'SiteOrigin_Widget' ) ) {
+		} elseif ( $class === 'SiteOrigin_Panels_Widgets_PostLoop_Helper' && class_exists( 'SiteOrigin_Widget' ) ) {
 			require_once __DIR__ . '/loop-helper.php';
 		}
 	}
 
-	public static function single(): self {
+	public static function single() {
 		static $plugin;
 		if ( ! isset( $plugin ) ) {
 			$plugin = new self();
@@ -35,7 +35,7 @@ final class Plugin {
 	public function __construct() {
 		$this->lifecycle();
 		Styles::single();
-		StyleFields::register();
+		StyleFields::single();
 		Library::single();
 		Shop::single();
 		Compatibility::single();
@@ -44,14 +44,14 @@ final class Plugin {
 		Home::single();
 		Tools::register();
 		WidgetShortcode::init();
-		Blocks::register();
+		Blocks::single();
 		Admin::single();
 		if ( ! is_admin() && ! empty( $_GET['siteorigin_panels_live_editor'] ) ) {
 			LiveEditor::single();
 		}
 		Sidebars::single();
 		Abilities::single();
-		add_action( 'rest_api_init', array( Layouts::single(), 'register_routes' ) );
+		Layouts::single();
 		add_action( 'widgets_init', array( $this, 'widgets_init' ) );
 		add_action( 'after_setup_theme', array( Settings::single(), 'clear_cache' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'generate_post_css' ), 20 );
@@ -64,8 +64,6 @@ final class Plugin {
 		add_action( 'wp_head', array( $output, 'print_inline_css' ), 99 );
 		add_action( 'switch_blog', array( $output, 'switchSite' ), 10, 3 );
 		add_action( 'wp_footer', array( $output, 'print_inline_css' ), 19 );
-		add_action( 'dynamic_sidebar_before', array( $output, 'enter_widget_area' ), 10, 0 );
-		add_action( 'dynamic_sidebar_after', array( $output, 'leave_widget_area' ), 10, 0 );
 		add_filter( 'the_content', array( $this, 'generate_post_content' ), 12 );
 		add_filter( 'get_the_excerpt', array( $this, 'generate_post_excerpt' ), 9, 2 );
 		add_filter( 'body_class', array( $this, 'body_class' ) );
@@ -88,9 +86,9 @@ final class Plugin {
 		return Admin::protect( $caps, $cap, $user_id, $args );
 	}
 
-	public function admin_bar_menu( $bar ) {
-		Tools::toolbar( $bar );
-		return $bar;
+	public function admin_bar_menu( $admin_bar ) {
+		Tools::toolbar( $admin_bar );
+		return $admin_bar;
 	}
 
 	public function live_edit_link_style() {
@@ -182,7 +180,8 @@ final class Plugin {
 		return $data ?: array();
 	}
 
-	public function generate_post_excerpt( $text, $post = null ) {
+	public function generate_post_excerpt( $text ) {
+		$post = func_get_args()[1] ?? null;
 		return Excerpts::forPost( $text, get_post( $post ) );
 	}
 
@@ -229,7 +228,7 @@ final class Plugin {
 			return;
 		}
 		$renderer = self::renderer();
-		$renderer->enqueue_styles();
+		$renderer->enqueueAssets();
 		if ( $layout && ! in_array( siteorigin_panels_setting( 'output-css-header' ), array( 'never', 'footer' ), true ) ) {
 			$renderer->add_inline_css( $post->ID, $renderer->generate_css( $post->ID, $layout ) );
 		}
@@ -289,12 +288,12 @@ final class Plugin {
 		}
 	}
 
-	public function process_panels_data( $data ) {
-		if ( ! is_array( $data ) || ! is_array( $data['widgets'] ?? null ) ) {
-			return $data;
+	public function process_panels_data( $panels_data ) {
+		if ( ! is_array( $panels_data ) || ! is_array( $panels_data['widgets'] ?? null ) ) {
+			return $panels_data;
 		}
 		$counter = array();
-		foreach ( $data['widgets'] as $index => $widget ) {
+		foreach ( $panels_data['widgets'] as $index => $widget ) {
 			if ( ! is_array( $widget ) ) {
 				continue;
 			}
@@ -306,11 +305,11 @@ final class Plugin {
 			$meta['cell_index'] = $counter[ $key ] ?? 0;
 			$counter[ $key ]    = $meta['cell_index'] + 1;
 			if ( ! isset( $widget['panels_info'] ) ) {
-				unset( $data['widgets'][ $index ]['info'] );
+				unset( $panels_data['widgets'][ $index ]['info'] );
 			}
-			$data['widgets'][ $index ]['panels_info'] = $meta;
+			$panels_data['widgets'][ $index ]['panels_info'] = $meta;
 		}
-		return $data;
+		return $panels_data;
 	}
 
 	public static function front_css_url() {

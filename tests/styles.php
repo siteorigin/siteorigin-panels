@@ -82,7 +82,7 @@ $expect( $fields->sanitize_all( $saved ) === $saved && count( $reviewed ) === 1,
 $expect( $saved['grids'][0]['label'] === 'Trail' && $saved['widgets'][0]['panels_info']['label'] === 'Notes', 'Editor labels are plain text' );
 $padded                = $legacy;
 $padded['row_stretch'] = 'full-stretched-padded';
-$expect( $fields->style_migration( $padded )['padding'] === $padded['padding'], 'Padded stretch keeps both sides' );
+$expect( $fields->style_migration( $padded, 0, 'row', array() )['padding'] === $padded['padding'], 'Padded stretch keeps both sides' );
 $expect( Styles::general_style_css( array(), $styles )['padding'] === $styles['padding'], 'Migrated measurements reach the style compiler' );
 $expect( $fields->remove_invalid_styles( 'unrelated' ) === 'unrelated', 'Unrelated values are left alone' );
 

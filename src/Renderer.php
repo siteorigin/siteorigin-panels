@@ -14,6 +14,15 @@ class Renderer {
 	private $preview      = false;
 	public $container     = array();
 
+	public function __construct() {
+		// Both layout engines share one sidebar depth counter.
+		if ( ! $this instanceof LegacyRenderer ) {
+			add_action( 'dynamic_sidebar_before', array( $this, 'enter_widget_area' ), 10, 0 );
+			add_action( 'dynamic_sidebar_after', array( $this, 'leave_widget_area' ), 10, 0 );
+			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ), 1 );
+		}
+	}
+
 	public static function single() {
 		static $renderers = array();
 		$class            = static::class;
@@ -126,7 +135,7 @@ class Renderer {
 			);
 
 			if ( $enqueue_css ) {
-				$this->enqueue_styles();
+				$this->enqueueAssets();
 				$css = $this->generate_css( $id, $data, $layout_data );
 				if ( $this->add_inline_css( $id, $css ) ) {
 					$html = $this->takeStyles( 'footer', true, $id ) . $html;

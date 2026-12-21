@@ -1,7 +1,7 @@
 <?php
 namespace SiteOrigin\Panels;
 
-final class Blocks {
+class Blocks {
 	const BLOCK_NAME           = Editor::BLOCK;
 	private static $depth      = 0;
 	private static $saving     = array();
@@ -38,16 +38,16 @@ final class Blocks {
 		return $instance;
 	}
 
-	public static function register() {
+	public function __construct() {
 		BlockStyles::register();
-		add_action( 'init', array( self::single(), 'register_layout_block' ) );
-		add_action( 'admin_enqueue_scripts', array( self::single(), 'enqueue_layout_block_editor_assets' ) );
-		add_action( 'enqueue_block_editor_assets', array( self::single(), 'enqueue_layout_block_editor_assets' ) );
+		add_action( 'init', array( $this, 'register_layout_block' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_layout_block_editor_assets' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_layout_block_editor_assets' ) );
 		add_filter( 'register_block_type_args', array( Audience::class, 'schema' ), 5 );
 		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5, 3 );
 		add_filter( 'siteorigin_premium_document_visibility_content', array( self::class, 'visibility' ), 10, 3 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 3 );
-		add_filter( 'widget_customizer_setting_args', array( self::single(), 'customizer_widget_block_setting_args' ), 10, 2 );
+		add_filter( 'widget_customizer_setting_args', array( $this, 'customizer_widget_block_setting_args' ), 10, 2 );
 		add_filter( 'pre_update_option_widget_block', array( self::class, 'widgetAreas' ), 30, 2 );
 		add_action( 'rest_api_init', array( self::class, 'rest' ) );
 	}
@@ -159,7 +159,8 @@ final class Blocks {
 		}
 	}
 
-	public function render_layout_block( $attributes, $content = '', $block = null ) {
+	public function render_layout_block( $attributes, $content = null ) {
+		$block = func_get_args()[2] ?? null;
 		return self::render( $attributes, $content, $block );
 	}
 

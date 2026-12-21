@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 /** Keep the existing option names, including read-through for pre-2.0 sites. */
-final class Settings {
+class Settings {
 	const OPTION = 'siteorigin_panels_settings';
 	private $values;
 	public $fields         = array();
@@ -23,7 +23,7 @@ final class Settings {
 		add_action( 'unregistered_post_type', array( $this, 'clear_cache' ) );
 	}
 
-	public static function single(): self {
+	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
 			$instance = new self();
@@ -104,8 +104,8 @@ final class Settings {
 	}
 
 	/** Twenty Sixteen applies sidebar separators to every element matching .widget. */
-	public function add_widget_class( $enabled ) {
-		return get_option( 'stylesheet' ) === 'twentysixteen' ? false : $enabled;
+	public function add_widget_class( $add_class ) {
+		return get_option( 'stylesheet' ) === 'twentysixteen' ? false : $add_class;
 	}
 
 	public function set( $key, $value ) {
@@ -158,8 +158,8 @@ final class Settings {
 		return apply_filters( 'siteorigin_panels_settings_enabled_post_types', $choices );
 	}
 
-	public function settings_fields( $sections ) {
-		return (array) $sections + Preferences::schema( $this->get_post_types() );
+	public function settings_fields( $fields ) {
+		return (array) $fields + Preferences::schema( $this->get_post_types() );
 	}
 
 	public function add_settings_page() {
@@ -176,8 +176,8 @@ final class Settings {
 		}
 	}
 
-	public function admin_scripts( $hook ) {
-		if ( $hook === 'settings_page_siteorigin_panels' ) {
+	public function admin_scripts( $prefix ) {
+		if ( $prefix === 'settings_page_siteorigin_panels' ) {
 			Preferences::assets();
 		}
 	}

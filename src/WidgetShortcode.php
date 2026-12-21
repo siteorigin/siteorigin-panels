@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 /** Read previously published [siteorigin_widget] content without writing shortcodes on new saves. */
-final class WidgetShortcode {
+class WidgetShortcode {
 	public static $text_widgets = array(
 		'WP_Widget_Text',
 		'SiteOrigin_Widget_Editor_Widget',
@@ -28,7 +28,8 @@ final class WidgetShortcode {
 		return $json === false ? '' : '<input type="hidden" value="' . esc_textarea( $json ) . '" />';
 	}
 
-	public static function decode_data( $string, $class = '' ) {
+	public static function decode_data( $string ) {
+		$class = func_get_args()[1] ?? '';
 		if ( ! is_string( $string ) ) {
 			return array();
 		}
@@ -88,7 +89,7 @@ final class WidgetShortcode {
 		);
 	}
 
-	public static function shortcode( $attr, $content = null ) {
+	public static function shortcode( $attr, $content ) {
 		if ( self::$depth >= 8 ) {
 			return '';
 		}

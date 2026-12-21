@@ -21,6 +21,16 @@ $settings = static function ( $options ) {
 	return $options;
 };
 $builder  = SiteOrigin_Panels::single();
+$renderer = SiteOrigin_Panels_Renderer::single();
+$expect( 1 === has_action( 'wp_enqueue_scripts', array( $renderer, 'enqueue_styles' ) ), 'The public frontend style callback moved.' );
+$expect( 10 === has_action( 'dynamic_sidebar_before', array( $renderer, 'enter_widget_area' ) ), 'Missing sidebar start callback.' );
+$expect( 10 === has_action( 'rest_api_init', array( SiteOrigin_Panels_AI_Exposure::single(), 'register_routes' ) ), 'Missing layout route callback.' );
+$expect( 10 === has_action( 'wp_ajax_so_panels_style_form', array( SiteOrigin_Panels_Styles_Admin::single(), 'action_style_form' ) ), 'Missing style form callback.' );
+$expect( 10 === has_action( 'init', array( SiteOrigin_Panels_Compat_Layout_Block::single(), 'register_layout_block' ) ), 'Missing Layout block callback.' );
+if ( PHP_VERSION_ID >= 80000 ) {
+	$expect( 'row-three' === call_user_func_array( array( $renderer, 'canonicalize_layout_id' ), array( 'id' => 'row-three' ) ), 'PHP named renderer argument changed.' );
+	$expect( 'Vendor\\Widget' === call_user_func_array( array( $builder, 'fix_namespace_escaping' ), array( 'class' => 'Vendor\\\\Widget' ) ), 'PHP named class argument changed.' );
+}
 $expect( 100 === has_action( 'admin_bar_menu', array( $builder, 'admin_bar_menu' ) ), 'Toolbar callback changed.' );
 $expect( 10 === has_filter( 'map_meta_cap', array( $builder, 'restrict_panels_data_meta_caps' ) ), 'Missing metadata capability filter.' );
 $expect( 5 === has_filter( 'siteorigin_panels_widget_class', array( $builder, 'fix_namespace_escaping' ) ), 'Widget type filter changed.' );
@@ -104,6 +114,8 @@ try {
 	$expect( $live && $live->meta['class'] === 'live-edit-page' && strpos( $live->href, 'so_live_editor=1' ) !== false, 'Missing Live Editor on classic layout.' );
 	$expect( $bar->get_node( 'edit-home-page' ) && ! $bar->get_node( 'edit' ), 'Custom home editor did not replace Edit.' );
 	$GLOBALS['wp_styles'] = new WP_Styles();
+	$renderer->enqueue_styles();
+	$expect( wp_style_is( 'siteorigin-panels-front', 'registered' ) && ! wp_style_is( 'siteorigin-panels-front' ), 'The enqueue action must register the sheet without loading it on ordinary pages.' );
 	show_admin_bar( true );
 	$builder->live_edit_link_style();
 	$expect( false !== strpos( implode( '', (array) wp_styles()->get_data( 'admin-bar', 'after' ) ), 'live-edit-page' ), 'Live Editor style not attached.' );

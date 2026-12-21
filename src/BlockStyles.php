@@ -77,7 +77,7 @@ final class BlockStyles {
 			return;
 		}
 		$renderer = Plugin::renderer();
-		$renderer->enqueue_styles();
+		$renderer->enqueueAssets();
 		if ( in_array( siteorigin_panels_setting( 'output-css-header' ), array( 'never', 'footer' ), true ) ) {
 			return;
 		}

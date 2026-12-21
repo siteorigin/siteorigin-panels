@@ -5,7 +5,7 @@ namespace SiteOrigin\Panels;
  * Signals when a layout save drops elements or attributes. No field values
  * are included in notifications, including when identity is ambiguous.
  */
-final class Markup {
+class Markup {
 	const ACTION            = 'siteorigin_panels_layout_block_markup_removed';
 	const RAW_TEXT_ELEMENTS = array( 'title', 'textarea', 'script', 'style', 'iframe', 'xmp', 'noembed', 'noframes' );
 	// Public match groups for extensions using the earlier markup inventory API.

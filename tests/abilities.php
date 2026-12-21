@@ -77,6 +77,10 @@ try {
 	$expect( ! is_wp_error( $first ) && $first['updated'] && $first['source'] === 'meta', 'Create a classic layout' );
 	$stored = get_post_meta( $id, 'panels_data', true );
 	$expect( $log === array( array( $stored, $id, 'meta', null ) ), 'One pre-write event for the stored document' );
+	$partial               = $example;
+	$partial['widgets'][1] = 'Unreadable';
+	$declined              = $write->execute( $payload + array( 'panels_data' => $partial ) );
+	$expect( ! $declined['updated'] && get_post_meta( $id, 'panels_data', true ) === $stored && count( $log ) === 1, 'Partial widget list must not erase an existing widget.' );
 	$data                       = $read->execute( $payload )['layouts'][0]['panels_data'];
 	$data['widgets'][1]['text'] = 'A changed second widget';
 	$edit                       = $write->execute( $payload + array( 'panels_data' => $data ) );
@@ -106,6 +110,14 @@ try {
 	delete_post_meta( $id, 'panels_data' );
 	$entries = $read->execute( $payload )['layouts'];
 	$expect( count( $entries ) === 2 && $entries[1]['block_index'] === 1, 'Qualifying block order' );
+	$original = get_post_field( 'post_content', $id, 'raw' );
+	$declined = $write->execute(
+		$payload + array(
+			'panels_data' => $partial,
+			'block_index' => 1,
+		)
+	);
+	$expect( ! $declined['updated'] && get_post_field( 'post_content', $id, 'raw' ) === $original, 'Partial widget list must not replace a layout block.' );
 	$declined = $write->execute( $payload + array( 'panels_data' => $data ) );
 	$expect( $declined['source'] === 'block-ambiguous' && ! $declined['updated'], 'Ambiguity is explicit' );
 	$update = $write->execute(

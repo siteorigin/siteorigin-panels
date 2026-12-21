@@ -5,7 +5,7 @@ namespace SiteOrigin\Panels;
  * The stylesheet owns the layout algorithm. A page emits dimensions, colors and
  * a short track list. Existing theme and add-on selectors continue to work.
  */
-final class Styles {
+class Styles {
 	use Spacing;
 
 	public function __construct() {
@@ -29,7 +29,7 @@ final class Styles {
 		}
 	}
 
-	public static function single(): self {
+	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
 			$instance = new self();
@@ -207,30 +207,30 @@ final class Styles {
 		return $css;
 	}
 
-	public static function generate_box_shadow_css( $key, $style ) {
-		$parts = ! empty( $style[ $key . '_inset' ] ) ? array( 'inset' ) : array();
+	public static function generate_box_shadow_css( $prefix, $style ) {
+		$parts = ! empty( $style[ $prefix . '_inset' ] ) ? array( 'inset' ) : array();
 		foreach ( array(
 			'offset_horizontal' => '0',
 			'offset_vertical'   => '5px',
 			'blur'              => '15px',
 			'spread'            => '0',
 		) as $field => $default ) {
-			$parts[] = self::length( $style[ $key . '_' . $field ] ?? '', $default );
+			$parts[] = self::length( $style[ $prefix . '_' . $field ] ?? '', $default );
 		}
-		$color = self::color( $style[ $key . '_color' ] ?? '' );
-		$alpha = $style[ $key . '_opacity' ] ?? null;
+		$color = self::color( $style[ $prefix . '_color' ] ?? '' );
+		$alpha = $style[ $prefix . '_opacity' ] ?? null;
 		if ( is_numeric( $alpha ) && preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6})\z/i', $color ) ) {
 			$rgb   = Color::hex2rgb( $color );
 			$color = 'rgba(' . implode( ',', $rgb ) . ',' . ( max( 0, min( 100, $alpha ) ) / 100 ) . ')';
 		}
-		$parts[] = $color ?: ( $key === 'box_shadow' ? 'rgba(0,0,0,.15)' : 'rgba(0,0,0,.3)' );
+		$parts[] = $color ?: ( $prefix === 'box_shadow' ? 'rgba(0,0,0,.15)' : 'rgba(0,0,0,.3)' );
 		return array( 'box-shadow' => implode( ' ', $parts ) );
 	}
 
-	public static function general_style_attributes( $attrs, $style ) {
-		$classes = (array) ( $attrs['class'] ?? array() );
+	public static function general_style_attributes( $attributes, $style ) {
+		$classes = (array) ( $attributes['class'] ?? array() );
 		if ( ! empty( $style['id'] ) && is_string( $style['id'] ) ) {
-			$attrs['id'] = Layout::identifier( $style['id'] );
+			$attributes['id'] = Layout::identifier( $style['id'] );
 		}
 		if ( ! empty( $style['class'] ) ) {
 			$classes = array_merge( $classes, (array) $style['class'] );
@@ -241,24 +241,24 @@ final class Styles {
 		if ( self::has_overlay( array( 'style' => $style ) ) ) {
 			$classes[] = 'so-layered';
 		}
-		$attrs['class'] = $classes;
-		return Parallax::attributes( $attrs, $style );
+		$attributes['class'] = $classes;
+		return Parallax::attributes( $attributes, $style );
 	}
 
-	public static function row_style_attributes( $attrs, $style ) {
+	public static function row_style_attributes( $attributes, $style ) {
 		$mode = $style['row_stretch'] ?? '';
 		if ( in_array( $mode, array( 'full-stretched', 'full-stretched-padded' ), true ) ) {
 			$mode = 'full-width-stretch';
 		}
 		if ( in_array( $mode, array( 'full', 'full-width-stretch' ), true ) ) {
-			$attrs['class'][]           = 'siteorigin-panels-stretch';
-			$attrs['data-stretch-type'] = $mode;
-			$attrs['data-so-container'] = apply_filters( 'siteorigin_panels_full_width_container', siteorigin_panels_setting( 'full-width-container' ) );
+			$attributes['class'][]           = 'siteorigin-panels-stretch';
+			$attributes['data-stretch-type'] = $mode;
+			$attributes['data-so-container'] = apply_filters( 'siteorigin_panels_full_width_container', siteorigin_panels_setting( 'full-width-container' ) );
 		}
 		if ( ! empty( $style['full_height'] ) ) {
-			$attrs['class'][] = 'so-full-height';
+			$attributes['class'][] = 'so-full-height';
 		}
-		return $attrs;
+		return $attributes;
 	}
 
 	public static function wrapper( string $section, array $style, string $key ): string {
@@ -433,21 +433,21 @@ final class Styles {
 	}
 
 	/** Compile styles for integrations that supply an already resolved layout. */
-	public static function filter_css_object( $builder, $panels_data, $post_id, $layout ) {
-		if ( ! $builder instanceof Css ) {
-			return $builder;
+	public static function filter_css_object( $css, $panels_data, $post_id, $layout ) {
+		if ( ! $css instanceof Css ) {
+			return $css;
 		}
 		$id = Css::id( $post_id );
 		foreach ( (array) $layout as $row => $group ) {
-			self::add( $builder, '#pg-' . $id . '-' . Css::id( $row ), 'row', (array) ( $group['style'] ?? array() ) );
+			self::add( $css, '#pg-' . $id . '-' . Css::id( $row ), 'row', (array) ( $group['style'] ?? array() ) );
 			foreach ( $group['cells'] ?? array() as $cell => $column ) {
-				self::add( $builder, $builder->element_selector( $id, $row, $cell ), 'cell', (array) ( $column['style'] ?? array() ) );
+				self::add( $css, $css->element_selector( $id, $row, $cell ), 'cell', (array) ( $column['style'] ?? array() ) );
 				foreach ( $column['widgets'] ?? array() as $i => $widget ) {
-					self::add( $builder, $builder->element_selector( $id, $row, $cell, $i ), 'widget', (array) ( Layout::info( (array) $widget )['style'] ?? array() ) );
+					self::add( $css, $css->element_selector( $id, $row, $cell, $i ), 'widget', (array) ( Layout::info( (array) $widget )['style'] ?? array() ) );
 				}
 			}
 		}
-		return $builder;
+		return $css;
 	}
 
 	/** Public subset used by themes defining their own section of the style dialog. */

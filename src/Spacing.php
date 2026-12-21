@@ -29,22 +29,22 @@ trait Spacing {
 		return self::length( $row['style']['mobile_cell_margin'] ?? null, $margin );
 	}
 
-	public static function filter_widget_tablet_margin( $margin, $widget, $wi, $data, $post_id ) {
+	public static function filter_widget_tablet_margin( $margin, $widget, $wi, $panels_data, $post_id ) {
 		$value = self::length( $widget['style']['tablet_margin'] ?? null );
 		return $value === '' ? $margin : $value;
 	}
 
-	public static function filter_widget_mobile_margin( $margin, $widget, $wi, $data, $post_id ) {
+	public static function filter_widget_mobile_margin( $margin, $widget, $wi, $panels_data, $post_id ) {
 		$value = self::length( $widget['style']['mobile_margin'] ?? null );
 		return $value === '' ? $margin : $value;
 	}
 
-	public static function filter_widget_style_css( $rules, $style ) {
-		$space = self::length( $style['margin'] ?? null );
+	public static function filter_widget_style_css( $widget_css, $widget_style_data ) {
+		$space = self::length( $widget_style_data['margin'] ?? null );
 		if ( $space !== '' && ! siteorigin_panels_setting( 'inline-styles' ) ) {
-			$rules['margin'] = $space;
+			$widget_css['margin'] = $space;
 		}
-		return $rules;
+		return $widget_css;
 	}
 
 	/** An explicit zero must reset the desktop value, unlike an empty control. */

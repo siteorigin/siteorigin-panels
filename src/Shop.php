@@ -2,8 +2,8 @@
 namespace SiteOrigin\Panels;
 
 /** WooCommerce formats archive descriptions and ordinary checkout text with the same filter. */
-final class Shop {
-	public static function single(): self {
+class Shop {
+	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
 			$instance = new self();
@@ -30,7 +30,7 @@ final class Shop {
 		return $id > 0 && ( is_post_type_archive( 'product' ) || $id === (int) get_queried_object_id() );
 	}
 
-	public function generate_shop_content( $content, $raw = '' ) {
+	public function generate_shop_content( $content, $_raw_content = '' ) {
 		if ( ! self::is_shop_description_context() || ! function_exists( 'wc_get_page_id' ) ) {
 			return $content;
 		}

@@ -43,15 +43,15 @@ function siteorigin_panels_widget_options_compat_filter( $value ) {
 	return $kept;
 }
 
-function siteorigin_panels_widget_options_compat_panels_data( $data ) {
-	if ( is_array( $data['widgets'] ?? null ) ) {
-		foreach ( $data['widgets'] as $key => $widget ) {
+function siteorigin_panels_widget_options_compat_panels_data( $panels_data ) {
+	if ( is_array( $panels_data['widgets'] ?? null ) ) {
+		foreach ( $panels_data['widgets'] as $key => $widget ) {
 			if ( isset( $widget['extended_widget_opts'] ) ) {
-				$data['widgets'][ $key ]['extended_widget_opts'] = siteorigin_panels_widget_options_compat_filter( $widget['extended_widget_opts'] );
+				$panels_data['widgets'][ $key ]['extended_widget_opts'] = siteorigin_panels_widget_options_compat_filter( $widget['extended_widget_opts'] );
 			}
 		}
 	}
-	return $data;
+	return $panels_data;
 }
 
 function siteorigin_panels_add_amp_text( $widgets ) {
@@ -67,9 +67,9 @@ function siteorigin_panels_lsow_settings_update( $old_value, $value, $option ) {
 	delete_transient( 'siteorigin_panels_widgets' );
 }
 
-function siteorigin_panels_jetpack_copy_post( $source, $target ) {
-	$from = $source instanceof WP_Post ? $source->ID : (int) $source;
-	$to   = $target instanceof WP_Post ? $target->ID : (int) $target;
+function siteorigin_panels_jetpack_copy_post( $source_post, $target_post_id ) {
+	$from = $source_post instanceof WP_Post ? $source_post->ID : (int) $source_post;
+	$to   = $target_post_id instanceof WP_Post ? $target_post_id->ID : (int) $target_post_id;
 	if ( $from <= 0 || $to <= 0 || $from === $to || ! get_post( $to ) || metadata_exists( 'post', $to, 'panels_data' ) ) {
 		return;
 	}
@@ -79,7 +79,7 @@ function siteorigin_panels_jetpack_copy_post( $source, $target ) {
 	}
 }
 
-function siteorigin_panels_photon_exclude_parallax( $skip, $source, $tag ) {
+function siteorigin_panels_photon_exclude_parallax( $skip, $src, $tag ) {
 	return is_string( $tag ) && strpos( $tag, 'data-siteorigin-parallax' ) !== false ? true : $skip;
 }
 
@@ -87,18 +87,18 @@ function siteorigin_panels_photon_exclude_parallax_srcset( $valid, $url, $parsed
 	return false;
 }
 
-function siteorigin_gravity_forms_override_disable_print_scripts( $instance, $widget, $class ) {
-	if ( is_array( $instance ) && ( $widget->id_base ?? '' ) === 'gform_widget' ) {
+function siteorigin_gravity_forms_override_disable_print_scripts( $instance, $the_widget, $widget_class ) {
+	if ( is_array( $instance ) && ( $the_widget->id_base ?? '' ) === 'gform_widget' ) {
 		$instance['disable_scripts'] = true;
 	}
 	return $instance;
 }
 
-function siteorigin_panels_vantage_row_style_attributes( $attrs, $style ) {
-	if ( ( $style['class'] ?? '' ) === 'wide-grey' && is_string( $attrs['style'] ?? null ) ) {
-		$attrs['style'] = preg_replace( '/\bpadding-left:\s*1000px;\s*padding-right:\s*1000px;?/i', '', $attrs['style'] );
+function siteorigin_panels_vantage_row_style_attributes( $attributes, $style ) {
+	if ( ( $style['class'] ?? '' ) === 'wide-grey' && is_string( $attributes['style'] ?? null ) ) {
+		$attributes['style'] = preg_replace( '/\bpadding-left:\s*1000px;\s*padding-right:\s*1000px;?/i', '', $attributes['style'] );
 	}
-	return $attrs;
+	return $attributes;
 }
 
 function siteorigin_panels_vantage_full_width_stretch( $data, $post_id ) {

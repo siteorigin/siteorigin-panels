@@ -2,10 +2,10 @@
 namespace SiteOrigin\Panels;
 
 /** Keep the 2.x dashboard box ID so WordPress retains each user's screen preferences. */
-final class Dashboard {
+class Dashboard {
 	const NEWS = 'so_panels_show_news';
 
-	public static function single(): self {
+	public static function single() {
 		static $dashboard;
 		if ( ! $dashboard ) {
 			$dashboard = new self();
@@ -29,7 +29,7 @@ final class Dashboard {
 		}
 	}
 
-	public function enqueue_admin_styles( $page = '' ) {
+	public function enqueue_admin_styles( $page ) {
 		if ( $page === 'index.php' && self::visible() ) {
 			wp_enqueue_style( 'so-panels-dashboard', siteorigin_panels_url( 'assets/dashboard.css' ), array(), SITEORIGIN_PANELS_VERSION );
 		}

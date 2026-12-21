@@ -2,8 +2,8 @@
 namespace SiteOrigin\Panels;
 
 /** Load optional integrations after their providers have published their APIs. */
-final class Compatibility {
-	public static function single(): self {
+class Compatibility {
+	public static function single() {
 		static $instance;
 		if ( ! $instance ) {
 			$instance = new self();

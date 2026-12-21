@@ -55,7 +55,8 @@ trait Lifecycle {
 		delete_transient( 'siteorigin_panels_widget_dialog_tabs' );
 	}
 
-	public function activated_plugin( $plugin, $network = false ) {
+	public function activated_plugin( $plugin ) {
+		$network = func_get_args()[1] ?? false;
 		$this->clear_widget_cache();
 		if ( $plugin !== plugin_basename( SITEORIGIN_PANELS_BASE_FILE ) || $network || ! is_admin() ||
 			( defined( 'WP_CLI' ) && WP_CLI ) || wp_doing_ajax() || is_network_admin() ||

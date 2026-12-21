@@ -37,7 +37,7 @@ trait EditorScreen {
 		return $link ?: $location;
 	}
 
-	public function add_help_tab( $prefix = '' ) {
+	public function add_help_tab( $prefix ) {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( ! $screen || ( $screen->id !== 'appearance_page_so_panels_home_page' &&
 			( $screen->base !== 'post' || ! in_array( $screen->post_type, Settings::single()->types(), true ) ) ) ) {
@@ -69,8 +69,8 @@ trait EditorScreen {
 		}
 	}
 
-	public function maybe_hide_admin_notice( $enabled ) {
-		return get_user_meta( get_current_user_id(), 'so_panels_hide_post_notice', true ) ? false : $enabled;
+	public function maybe_hide_admin_notice( $status ) {
+		return get_user_meta( get_current_user_id(), 'so_panels_hide_post_notice', true ) ? false : $status;
 	}
 
 	public function admin_notices() {
@@ -99,11 +99,11 @@ trait EditorScreen {
 	}
 
 	/** The post-type filter also runs on lists and inside REST requests. Leave those alone. */
-	public function show_classic_editor_for_panels( $allowed, $post_type ) {
+	public function show_classic_editor_for_panels( $use_block_editor, $post_type ) {
 		$page = $GLOBALS['pagenow'] ?? '';
-		if ( ! $allowed || isset( $_GET['block-editor'] ) || ! in_array( $page, array( 'post.php', 'post-new.php', 'page.php' ), true ) ||
+		if ( ! $use_block_editor || isset( $_GET['block-editor'] ) || ! in_array( $page, array( 'post.php', 'post-new.php', 'page.php' ), true ) ||
 			! in_array( $post_type, Settings::single()->types(), true ) ) {
-			return $allowed;
+			return $use_block_editor;
 		}
 		if ( $page === 'post-new.php' ) {
 			return ! ( isset( $_GET['siteorigin-page-builder'] ) || isset( $_GET['siteorigin_panels'] ) || siteorigin_panels_setting( 'use-classic' ) );
@@ -111,8 +111,8 @@ trait EditorScreen {
 		$post = $GLOBALS['post'] ?? null;
 		if ( ! $post instanceof \WP_Post || $post->post_type !== $post_type ||
 			( isset( $_GET['post'] ) && (int) $_GET['post'] !== $post->ID ) ) {
-			return $allowed;
+			return $use_block_editor;
 		}
-		return Editor::choose( $allowed, $post );
+		return Editor::choose( $use_block_editor, $post );
 	}
 }
