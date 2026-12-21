@@ -1,0 +1,102 @@
+/* Keep specificity low enough for themes to override the geometric defaults. */
+:where(
+	.panel-layout,
+	.panel-layout .panel-grid,
+	.panel-layout .panel-grid-cell,
+	.panel-layout .so-panel,
+	.panel-layout .panel-row-style,
+	.panel-layout .panel-widget-style,
+	.panel-layout .panel-cell-style
+) {
+	box-sizing: border-box;
+	min-inline-size: 0;
+}
+
+:where(.panel-layout) {
+	--so-widget-gap: 30px;
+	overflow-wrap: anywhere;
+}
+
+:where(.panel-layout) .panel-grid {
+	--so-tracks: minmax(0, 1fr);
+	--so-row-gap: 0px;
+	--so-gap: 0px;
+	--so-align: stretch;
+	--so-empty: block;
+}
+
+:where(.panel-layout) :is(.panel-grid.panel-no-style, .panel-grid > .panel-row-style) {
+	display: grid;
+	grid-template-columns: var(--so-tracks);
+	align-items: var(--so-align);
+	gap: var(--so-row-gap) var(--so-gap);
+}
+
+:where(.panel-layout) .panel-grid-cell-empty {
+	display: var(--so-empty);
+}
+:where(.panel-layout) .panel-grid-cell > .panel-cell-style {
+	min-block-size: 100%;
+}
+:where(.panel-layout) .so-panel:not(.panel-last-child) {
+	margin-block-end: var(--so-widget-gap);
+}
+:where(.panel-layout) :is(img, video, iframe) {
+	max-inline-size: 100%;
+}
+:where(.panel-layout) :is(img, video) {
+	block-size: auto;
+}
+:where(.panel-layout) :is(.panel-widget-style, .so-panel, .panel-cell-style)::after {
+	clear: both;
+	content: '';
+	display: table;
+}
+:where(.panel-layout) .so-rounded {
+	overflow: clip;
+}
+:where(.panel-layout) .so-full-height {
+	min-block-size: 100vh;
+	min-block-size: 100svh;
+}
+:where(.panel-layout) .so-layered {
+	position: relative;
+	isolation: isolate;
+}
+:where(.panel-layout) .so-layered::before {
+	position: absolute;
+	inset: 0;
+	content: '';
+	z-index: -1;
+	background-image: var(--so-image);
+	background-size: inherit;
+	background-repeat: inherit;
+	background-position: inherit;
+	border-radius: inherit;
+	opacity: var(--so-opacity, 1);
+	pointer-events: none;
+}
+:where(.panel-layout) .siteorigin-panels-stretch {
+	margin-left: var(--so-offset-left, 0);
+	margin-right: var(--so-offset-right, 0);
+}
+:where(.panel-layout) .siteorigin-panels-stretch[data-stretch-type='full'] {
+	padding-left: calc(var(--so-pad-left, 0px) - var(--so-offset-left, 0px));
+	padding-right: calc(var(--so-pad-right, 0px) - var(--so-offset-right, 0px));
+}
+@media (prefers-reduced-motion: no-preference) {
+	:where(.panel-layout) .so-parallax {
+		background-position: center var(--so-shift, 50%);
+	}
+	:where(.panel-layout) .so-panel :is(.panel-row-style, .panel-widget-style, .panel-cell-style) {
+		transition: box-shadow 0.2s ease;
+	}
+}
+@media print {
+	:where(.panel-layout) .panel-grid {
+		--so-tracks: minmax(0, 1fr) !important;
+	}
+	:where(.panel-layout) .siteorigin-panels-stretch {
+		margin-inline: 0;
+	}
+}
