@@ -8,6 +8,14 @@ final class Editor {
 	private static $configured = false;
 	private static $styled     = false;
 
+	/** Bundle 1 defines the same base file constant but has no shared canvas CSS. */
+	public static function bundleCss(): string {
+		if ( ! defined( 'SOW_BUNDLE_BASE_FILE' ) || ! is_readable( dirname( SOW_BUNDLE_BASE_FILE ) . '/assets/front.css' ) ) {
+			return '';
+		}
+		return plugins_url( 'assets/front.css', SOW_BUNDLE_BASE_FILE );
+	}
+
 	public static function register() {
 		add_action( 'init', array( self::class, 'assets' ), 30 );
 		add_action( 'init', array( Patterns::class, 'register' ), 32 );
@@ -304,7 +312,7 @@ final class Editor {
 					array_filter(
 						apply_filters(
 							'siteorigin_panels_preview_styles',
-							array( get_stylesheet_uri(), siteorigin_panels_url( 'assets/front.css' ), defined( 'SOW_BUNDLE_BASE_FILE' ) ? plugins_url( 'assets/front.css', SOW_BUNDLE_BASE_FILE ) : '' )
+							array( get_stylesheet_uri(), siteorigin_panels_url( 'assets/front.css' ), self::bundleCss() )
 						)
 					)
 				)

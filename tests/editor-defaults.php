@@ -52,6 +52,14 @@ try {
 	Editor::enqueue();
 	remove_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
 	$expect( isset( $settings['previewStyles'] ) && in_array( get_stylesheet_uri(), $settings['previewStyles'], true ), 'Theme CSS missing from preview.' );
+	$expect( ! in_array( '', $settings['previewStyles'], true ), 'Previews must omit empty stylesheet URLs.' );
+	if ( defined( 'SOW_BUNDLE_VERSION' ) && defined( 'SOW_BUNDLE_BASE_FILE' ) ) {
+		$canvas    = plugins_url( 'assets/front.css', SOW_BUNDLE_BASE_FILE );
+		$available = version_compare( SOW_BUNDLE_VERSION, '2.0.0-dev', '>=' );
+		$expect( in_array( $canvas, $settings['previewStyles'], true ) === $available && Editor::bundleCss() === ( $available ? $canvas : '' ), 'Only the newer Bundle ships a shared iframe stylesheet.' );
+	} else {
+		$expect( Editor::bundleCss() === '', 'A standalone editor has no companion stylesheet.' );
+	}
 	$expected = function_exists( 'wp_get_global_stylesheet' ) ? wp_get_global_stylesheet() : '';
 	$expect( isset( $settings['previewThemeCss'] ) && substr( $settings['previewThemeCss'], 0, strlen( $expected ) ) === $expected, 'Global styles missing from the editor frame.' );
 	if ( function_exists( 'wp_print_font_faces' ) ) {

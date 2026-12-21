@@ -130,6 +130,7 @@ This record links older commits on the develop branch to observable behavior in 
 | Widgets Bundle 5b6e4dab, d20615b8 | A widget block can sit inside a Group alongside a Layout and retain its own saved output. Count parsed sibling blocks, keep their markup intact and link to the companion review when available. | `tests/copy-review.php`, `tests/mixed-refresh.php` |
 | 19343390, 8eff7fa1, Widgets Bundle 5b6e4dab | WordPress renders block delimiters containing tabs and line breaks. Keep those layouts discoverable for indexing, conversion and rollback. A nested block must not turn into competing classic metadata when the API only supports top-level writes. | `tests/mixed-refresh.php`, `tests/abilities.php`, `tests/pattern-indexing.php` |
 | 416c1877, ae638531, Widgets Bundle d20615b8 | WordPress revision hooks and other editors can update the same page. During a copy or restore, preserve sibling blocks only for this user and these exact page bytes. Keep the prior undo if a write fails and refuse undo over a later edit. | `tests/mixed-refresh.php`, `tests/revision-compat.php` |
+| Widgets Bundle 578f4b3b, a5b2a1c7 | Bundle 1 used its base file constant for individual assets. Only request the shared canvas stylesheet when the active package ships it. Both the AJAX frame and editor preview use the same check. | `tests/editor-defaults.php` |
 
 ## Reviewing changes
 

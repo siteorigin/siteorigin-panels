@@ -149,8 +149,9 @@ trait EditorRequests {
 			wp_die( esc_html__( 'Choose a valid layout to preview.', 'siteorigin-panels' ), '', array( 'response' => 400 ) );
 		}
 		echo '<link rel="stylesheet" href="', esc_url( Plugin::front_css_url() ), '">';
-		if ( defined( 'SOW_BUNDLE_BASE_FILE' ) ) {
-			echo '<link rel="stylesheet" href="', esc_url( plugins_url( 'assets/front.css', SOW_BUNDLE_BASE_FILE ) ), '">';
+		$bundle = Editor::bundleCss();
+		if ( $bundle !== '' ) {
+			echo '<link rel="stylesheet" href="', esc_url( $bundle ), '">';
 		}
 		if ( strpos( $frame['css'], '<' ) === false ) {
 			echo '<style>', $frame['css'], '</style>';
