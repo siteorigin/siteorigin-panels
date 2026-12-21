@@ -1,0 +1,73 @@
+<?php
+/** Real registry, screen and asset queues as used by earlier extension callbacks. */
+use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Settings;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Use a disposable WordPress site and a local administrator.' );
+}
+$checks      = 0;
+$expect      = static function ( $condition, $name ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $name );
+	}
+	++$checks;
+};
+$theme       = static function () {
+	return 'twentysixteen';
+};
+$options     = static function () {
+	return array( 'add-widget-class' => true );
+};
+$settings    = Settings::single();
+$blocks      = SiteOrigin_Panels_Compat_Layout_Block::single();
+$screen      = get_current_screen();
+$old_styles  = $GLOBALS['wp_styles'] ?? null;
+$old_scripts = $GLOBALS['wp_scripts'] ?? null;
+try {
+	add_filter( 'pre_option_stylesheet', $theme );
+	$expect( ! apply_filters( 'siteorigin_panels_default_add_widget_class', true ), 'Twenty Sixteen inherited a second widget border.' );
+	add_filter( 'pre_option_' . Settings::OPTION, $options );
+	$settings->clear_cache();
+	$expect( $settings->get( 'add-widget-class' ) === true, 'Theme default took priority over a saved setting.' );
+	remove_filter( 'pre_option_' . Settings::OPTION, $options );
+	remove_filter( 'pre_option_stylesheet', $theme );
+	$settings->clear_cache();
+	$expect( ! $settings->add_widget_class( false ), 'False default was ignored.' );
+
+	$registered = WP_Block_Type_Registry::get_instance()->get_registered( Editor::BLOCK );
+	$expect( $registered && is_callable( $registered->render_callback ), 'Layout block not registered.' );
+	$expect( $registered === $blocks->register_layout_block(), 'Repeat registration replaced a live block definition.' );
+	$expect( 10 === has_action( 'init', array( $blocks, 'register_layout_block' ) ), 'Missing layout registration hook.' );
+	$expect( 10 === has_action( 'enqueue_block_editor_assets', array( $blocks, 'enqueue_layout_block_editor_assets' ) ), 'Missing assets callback.' );
+
+	set_current_screen( 'dashboard' );
+	$settings->add_help_tab();
+	$expect( ! get_current_screen()->get_help_tab( 'panels-help-tab' ), 'Settings help appeared outside the plugin.' );
+	$settings->admin_scripts( 'index.php' );
+	$blocks->enqueue_layout_block_editor_assets();
+	$expect( ! wp_script_is( 'so-panels-preferences' ) && ! wp_style_is( 'so-panels-preferences' ) && ! wp_script_is( Editor::SCRIPT ), 'Unrelated admin view enqueued settings or editor assets.' );
+
+	set_current_screen( 'settings_page_siteorigin_panels' );
+	$settings->add_help_tab();
+	$tab = get_current_screen()->get_help_tab( 'panels-help-tab' );
+	$expect( ! empty( $tab['content'] ) && ! empty( $tab['title'] ), 'Page Builder settings help missing.' );
+	$settings->admin_scripts( 'settings_page_siteorigin_panels' );
+	$expect( wp_script_is( 'so-panels-preferences' ) && wp_style_is( 'so-panels-preferences' ), 'Missing settings controls.' );
+
+	set_current_screen( 'page' );
+	get_current_screen()->is_block_editor( true );
+	$blocks->enqueue_layout_block_editor_assets();
+	$expect( wp_script_is( Editor::SCRIPT ) && wp_style_is( Editor::SCRIPT ), 'Editor controls missing in a block context.' );
+	$before = wp_scripts()->get_data( Editor::SCRIPT, 'before' );
+	$blocks->enqueue_layout_block_editor_assets();
+	$expect( $before && $before === wp_scripts()->get_data( Editor::SCRIPT, 'before' ), 'Repeated editor action replaced the shared configuration.' );
+	WP_CLI::success( "$checks admin screen checks passed." );
+} finally {
+	remove_filter( 'pre_option_' . Settings::OPTION, $options );
+	remove_filter( 'pre_option_stylesheet', $theme );
+	$settings->clear_cache();
+	$GLOBALS['current_screen'] = $screen;
+	$GLOBALS['wp_styles']      = $old_styles;
+	$GLOBALS['wp_scripts']     = $old_scripts;
+}

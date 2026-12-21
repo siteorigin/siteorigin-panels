@@ -10,8 +10,10 @@ final class Settings {
 
 	public function __construct() {
 		add_filter( 'siteorigin_panels_settings_defaults', array( $this, 'settings_defaults' ), 5 );
+		add_filter( 'siteorigin_panels_default_add_widget_class', array( $this, 'add_widget_class' ) );
 		add_filter( 'siteorigin_panels_settings_fields', array( $this, 'settings_fields' ), 5 );
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( SITEORIGIN_PANELS_BASE_FILE ), array( Preferences::class, 'links' ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
 			add_action( $hook . self::OPTION, array( $this, 'clear_cache' ) );
@@ -101,6 +103,11 @@ final class Settings {
 		$this->values = null;
 	}
 
+	/** Twenty Sixteen applies sidebar separators to every element matching .widget. */
+	public function add_widget_class( $enabled ) {
+		return get_option( 'stylesheet' ) === 'twentysixteen' ? false : $enabled;
+	}
+
 	public function set( $key, $value ) {
 		$stored         = get_option( self::OPTION, array() );
 		$stored         = is_array( $stored ) ? $stored : array();
@@ -165,7 +172,27 @@ final class Settings {
 		);
 		if ( $hook ) {
 			add_action( 'load-' . $hook, array( $this, 'save_settings' ) );
-			add_action( 'load-' . $hook, array( Preferences::class, 'assets' ) );
+			add_action( 'load-' . $hook, array( $this, 'add_help_tab' ) );
+		}
+	}
+
+	public function admin_scripts( $hook ) {
+		if ( $hook === 'settings_page_siteorigin_panels' ) {
+			Preferences::assets();
+		}
+	}
+
+	public function add_help_tab() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && $screen->id === 'settings_page_siteorigin_panels' ) {
+			$screen->add_help_tab(
+				array(
+					'id'      => 'panels-help-tab',
+					'title'   => __( 'Page Builder Settings', 'siteorigin-panels' ),
+					'content' => '<p>' . esc_html__( 'Choose the post types that offer Page Builder and the preferred editor for new pages. These settings leave saved layouts in their current format.', 'siteorigin-panels' ) . '</p><p>' .
+						esc_html__( 'To convert a specific page, open Tools → Page Builder. Preview the result in a draft before publishing it.', 'siteorigin-panels' ) . '</p>',
+				)
+			);
 		}
 	}
 

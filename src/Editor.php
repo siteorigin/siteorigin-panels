@@ -10,7 +10,6 @@ final class Editor {
 	public static function register() {
 		add_action( 'init', array( self::class, 'assets' ), 30 );
 		add_action( 'init', array( Patterns::class, 'register' ), 32 );
-		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'admin' ) );
 		add_action( 'customize_controls_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_action( 'enqueue_block_assets', array( self::class, 'canvas' ) );
@@ -45,12 +44,6 @@ final class Editor {
 		wp_register_style( self::SCRIPT, siteorigin_panels_url( 'assets/editor.css' ), array( 'wp-components', 'dashicons' ), self::version( 'editor.css' ) );
 		wp_register_style( 'siteorigin-panels-front', siteorigin_panels_url( 'assets/front.css' ), array(), self::version( 'front.css' ) );
 		Styles::register_scripts();
-		register_block_type(
-			dirname( SITEORIGIN_PANELS_BASE_FILE ),
-			array(
-				'render_callback' => array( Blocks::class, 'render' ),
-			)
-		);
 	}
 
 	public static function version( string $file ): string {

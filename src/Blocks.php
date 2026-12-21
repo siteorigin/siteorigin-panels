@@ -40,6 +40,9 @@ final class Blocks {
 
 	public static function register() {
 		BlockStyles::register();
+		add_action( 'init', array( self::single(), 'register_layout_block' ) );
+		add_action( 'admin_enqueue_scripts', array( self::single(), 'enqueue_layout_block_editor_assets' ) );
+		add_action( 'enqueue_block_editor_assets', array( self::single(), 'enqueue_layout_block_editor_assets' ) );
 		add_filter( 'register_block_type_args', array( Audience::class, 'schema' ), 5 );
 		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5, 3 );
 		add_filter( 'siteorigin_premium_document_visibility_content', array( self::class, 'visibility' ), 10, 3 );
@@ -47,6 +50,24 @@ final class Blocks {
 		add_filter( 'widget_customizer_setting_args', array( self::single(), 'customizer_widget_block_setting_args' ), 10, 2 );
 		add_filter( 'pre_update_option_widget_block', array( self::class, 'widgetAreas' ), 30, 2 );
 		add_action( 'rest_api_init', array( self::class, 'rest' ) );
+	}
+
+	/** Never replace a block supplied by a host application or a prior registration. */
+	public function register_layout_block() {
+		$existing = \WP_Block_Type_Registry::get_instance()->get_registered( self::BLOCK_NAME );
+		if ( $existing ) {
+			return $existing;
+		}
+		return register_block_type(
+			dirname( SITEORIGIN_PANELS_BASE_FILE ),
+			array( 'render_callback' => array( $this, 'render_layout_block' ) )
+		);
+	}
+
+	public function enqueue_layout_block_editor_assets() {
+		if ( doing_action( 'enqueue_block_editor_assets' ) || Editor::isBlock() || is_customize_preview() ) {
+			Editor::enqueue();
+		}
 	}
 
 	public static function rest() {
