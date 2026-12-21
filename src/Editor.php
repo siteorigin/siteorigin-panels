@@ -191,7 +191,14 @@ final class Editor {
 				);
 			}
 		}
-		$config = $context + array(
+		$actions = apply_filters(
+			'siteorigin_panels_contextual_menu_actions',
+			array(
+				'row'    => array(),
+				'widget' => array(),
+			)
+		);
+		$config  = $context + array(
 			'postId'            => $id,
 			'documentVersion'   => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
 			'seo'               => Compatibility::seo(),
@@ -199,19 +206,13 @@ final class Editor {
 			'styles'            => $styles,
 			'styleGroups'       => $groups,
 			'rowColors'         => self::colors(),
-			'contextualActions' => apply_filters(
-				'siteorigin_panels_contextual_menu_actions',
-				array(
-					'row'    => array(),
-					'widget' => array(),
-				)
-			),
+			'contextualActions' => $actions,
 			'settings'          => siteorigin_panels_setting(),
 			'layouts'           => (object) $layouts,
 			'layoutSources'     => (object) Library::single()->sources(),
 			'directoryEnabled'  => LayoutDirectory::enabled(),
 			'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
-			'legacyOptions'     => array(
+			'legacyOptions'     => EditorDefaults::options( $actions ) + array(
 				'user'                      => get_current_user_id(),
 				'ajaxurl'                   => add_query_arg( '_panelsnonce', wp_create_nonce( 'panels_action' ), admin_url( 'admin-ajax.php' ) ),
 				'text_widget'               => apply_filters( 'siteorigin_panels_text_widget_class', Widgets::registered( 'SiteOrigin_Widget_Editor_Widget' ) ? 'SiteOrigin_Widget_Editor_Widget' : 'WP_Widget_Text' ),
