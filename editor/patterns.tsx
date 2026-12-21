@@ -1,4 +1,5 @@
 import event from './patterns/event.json';
+import { searchCase } from './locale.ts';
 import feature from './patterns/feature.json';
 import services from './patterns/services.json';
 import profile from './patterns/profile.json';
@@ -65,9 +66,9 @@ export function Starters({
 	onSelect: (layout: Layout) => void;
 	otherResults: boolean;
 }) {
-	const words = query.trim().toLocaleLowerCase().split(/\s+/);
+	const words = searchCase(query.trim()).split(/\s+/);
 	const available = starters.filter((item) => {
-		const text = (item.name + ' ' + item.description).toLocaleLowerCase();
+		const text = searchCase(item.name + ' ' + item.description);
 		return words.every((word) => text.includes(word));
 	});
 	if (!available.length)

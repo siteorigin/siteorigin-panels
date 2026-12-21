@@ -1,4 +1,5 @@
 import { config, legacy, rowColor, rowColorKey } from './config.ts';
+import { composing } from './locale.ts';
 import { columnCounts, configuredPresets, initialRow } from './presets.ts';
 import {
 	fields,
@@ -219,7 +220,7 @@ function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (ro
 					onChange={(event) => draft(event.target.value)}
 					onBlur={commit}
 					onKeyDown={(event) => {
-						if (event.key === 'Enter') {
+						if (event.key === 'Enter' && !composing(event.nativeEvent)) {
 							event.preventDefault();
 							event.currentTarget.blur();
 						}

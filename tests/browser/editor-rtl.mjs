@@ -73,6 +73,7 @@ export async function checkRtl(t) {
 		await page.locator('html').evaluate((el) => getComputedStyle(el).direction),
 		'ltr',
 	);
+	const began = await page.evaluate(() => Date.now());
 	const board = await draft(page);
 	id = Number(await page.locator('#post_ID').inputValue());
 	assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
@@ -90,6 +91,23 @@ export async function checkRtl(t) {
 	assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.54) < 1e-7);
 	await addText(page, board, heading, body);
 	await addText(page, board, inland, 'الصعود من البحيرة إلى القمة.', 1);
+	await control(board, 'History').press('Enter');
+	const times = dialog(page).locator('.sop-history__list small');
+	await times.nth(1).waitFor();
+	const possible = await page.evaluate((start) => {
+		const minute = 60_000;
+		const format = new Intl.DateTimeFormat(document.documentElement.lang, {
+			hour: '2-digit',
+			minute: '2-digit',
+		});
+		const result = [];
+		for (let t = start; t < Date.now() + minute; t += minute) result.push(format.format(t));
+		return result;
+	}, began);
+	for (const time of (await times.allTextContents()).slice(1))
+		assert.ok(possible.includes(time), 'Use the Arabic account’s time format in history');
+	await page.keyboard.press('Escape');
+	await dialog(page).waitFor({ state: 'hidden' });
 	await fits(board);
 	const card = board.locator('.sop-card-main').first();
 	assert.ok(

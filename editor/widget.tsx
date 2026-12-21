@@ -19,6 +19,7 @@ import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { usePostId } from './context.ts';
 import { editorFilter } from './hooks.ts';
+import { composing, editorLocale } from './locale.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
 import {
 	bool,
@@ -120,10 +121,12 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 	const [group, select] = useState('all');
 	const [recent] = useState(recentWidgets);
 	const needle = searchWords(query);
+	const locale = editorLocale();
 	const { entries, categories } = useMemo(() => {
+		const collator = new Intl.Collator(locale);
 		const entries = Object.entries(config.widgets)
 			.filter(([id, item]) => widgetVisible(id, item))
-			.sort(([a], [b]) => label(a).localeCompare(label(b)));
+			.sort(([a], [b]) => collator.compare(label(a), label(b)));
 		const categories = groupWidgets(entries, legacy().widget_dialog_tabs, recent, {
 			all: wp.i18n.__('All widgets', 'siteorigin-panels'),
 			recent: wp.i18n.__('Recent', 'siteorigin-panels'),
@@ -147,7 +150,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 				).join(' '),
 			})),
 		};
-	}, [recent]);
+	}, [recent, locale]);
 	const current = categories.find((item) => item.id === group) || categories[0];
 	const list = entries.filter(
 		({ id, text }) => current.members.has(id) && needle.every((token) => text.includes(token)),
@@ -167,7 +170,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 				onKeyDown={(event) => {
 					if (
 						(event.target as HTMLElement).tagName !== 'INPUT' ||
-						event.nativeEvent.isComposing
+						composing(event.nativeEvent)
 					)
 						return;
 					if (event.key === 'Enter') {
@@ -595,7 +598,11 @@ export function WidgetDialog({
 					className="sop-widget-form"
 					data-so-widget-form={name}
 					onKeyDown={(event) => {
-						if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+						if (
+							(event.ctrlKey || event.metaKey) &&
+							event.key === 'Enter' &&
+							!composing(event.nativeEvent)
+						) {
 							event.preventDefault();
 							event.stopPropagation();
 							submit();

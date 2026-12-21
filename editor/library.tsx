@@ -1,4 +1,5 @@
 import { failure, label, layoutTab } from './config.ts';
+import { editorLocale } from './locale.ts';
 import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
 import {
@@ -503,7 +504,7 @@ export function HistoryDialog({
 								<small>
 									{i === history.cursor && history.entries.length > 1
 										? wp.i18n.__('Current', 'siteorigin-panels')
-										: new Date(item.when).toLocaleTimeString(undefined, {
+										: new Date(item.when).toLocaleTimeString(editorLocale(), {
 												hour: '2-digit',
 												minute: '2-digit',
 											})}

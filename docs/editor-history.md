@@ -51,6 +51,12 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ## Interaction and styles
 
+### Editing language and text input
+
+Earlier changes `ef0fa3bb`, `147a0004` and `f702de7d` established WordPress script translations and localized editor settings. The editor also reads the administration document’s language when matching text, sorting widget names and formatting times. The public page and its preview can use a separate language.
+
+The [editor controls tests](../tests/browser/editor-controls.mjs) use Turkish names with dotted and dotless I in the classic and block editors. They send composition events to confirm that choosing a character cannot submit a partial widget title or dismiss the dialog. The [Arabic account test](../tests/browser/editor-rtl.mjs) checks the time format in History on an English public site.
+
 ### Dialog focus
 
 The original editor work in `230e36ac`, `70a3aa18`, `07d58041`, `ac811cbc` and `701833b5` made the row and widget fields, history and live editor reachable from the keyboard. WordPress records the return target when a modal mounts. Focusing a search field too early can hide that target. Some older block editors also return focus only to the canvas iframe. Page Builder waits for WordPress to record the launcher and restores the control inside the iframe if focus would otherwise be lost.

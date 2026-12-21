@@ -1306,3 +1306,99 @@ test(
 		}
 	},
 );
+
+test(
+	'The admin locale controls Turkish search and sorting while composing text keeps dialogs open',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t, { reducedMotion: 'reduce' });
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await page.evaluate(
+				(lang) => {
+					document.documentElement.lang = lang;
+					const config = window.SiteOriginPanelsConfig;
+					config.layouts = {
+						city: { name: 'İSTANBUL' },
+						island: { name: 'IŞIK ROTALARI' },
+					};
+					const widgets = config.widgets;
+					widgets.WP_Widget_Text.name = 'IŞIK ROTALARI';
+					widgets.WP_Widget_Custom_HTML.name = 'İÇERİK';
+					widgets.WP_Widget_Calendar.name = 'İSTANBUL';
+					window.panelsOptions.instant_open = true;
+				},
+				block ? 'tr_TR' : 'tr-TR',
+			);
+			await control(board, 'Two columns').click();
+			const modal = dialog(page);
+			await menu(board, 'More layout actions', 'Layouts and import');
+			const layoutSearch = modal.getByRole('searchbox', { name: 'Search layouts' });
+			await layoutSearch.fill('ışık');
+			await modal.getByText('IŞIK ROTALARI', { exact: true }).waitFor();
+			assert.equal(await modal.getByText('İSTANBUL', { exact: true }).count(), 0);
+			await control(modal, 'Cancel').click();
+			await modal.waitFor({ state: 'hidden' });
+
+			await board.locator('.sop-add-widget').first().click();
+			const search = modal.getByRole('searchbox', { name: 'Search widgets' });
+			const options = ['WP_Widget_Text', 'WP_Widget_Custom_HTML', 'WP_Widget_Calendar'];
+			for (const [q, expected] of [
+				['', options],
+				['istanbul', [options[2]]],
+				['içerik', [options[1]]],
+				['ışık', [options[0]]],
+			]) {
+				await search.fill(q);
+				const matches = await modal
+					.locator('[data-so-widget]')
+					.evaluateAll(
+						(entries, ids) =>
+							entries
+								.map((item) => item.dataset.soWidget)
+								.filter((id) => ids.includes(id)),
+						options,
+					);
+				assert.deepEqual(matches, expected);
+			}
+			const composing = async (field, key, overrides = {}) => {
+				await field.dispatchEvent('keydown', {
+					bubbles: true,
+					cancelable: true,
+					isComposing: true,
+					key,
+					code: key,
+					...overrides,
+				});
+				await page.evaluate(
+					() => new Promise((resolve) => requestAnimationFrame(() => resolve())),
+				);
+				assert.ok(
+					await field.isVisible(),
+					'A key handled by the input method leaves the field open',
+				);
+			};
+			await composing(search, 'Enter');
+			await search.press('Enter');
+			const title = textbox(page, 'Title');
+			await title.fill('京都の');
+			await composing(title, 'Enter', { ctrlKey: true });
+			await composing(title, 'Enter', { ctrlKey: true, isComposing: false, keyCode: 229 });
+			await composing(title, 'Escape', { keyCode: 27 });
+			assert.equal(await board.locator('.sop-card-main').count(), 0);
+			const name = '京都の案内 · Café';
+			await title.fill(name);
+			await title.press('Control+Enter');
+			await modal.waitFor({ state: 'hidden' });
+			await board.locator('.sop-card-main').waitFor();
+			const result = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			assert.deepEqual(
+				result.widgets.map((item) => item.title),
+				[name],
+			);
+		}
+	},
+);

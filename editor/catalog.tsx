@@ -1,5 +1,6 @@
 import { config, display, endpoint, failure, layoutTab, post } from './config.ts';
 import { usePostId } from './context.ts';
+import { composing, searchCase } from './locale.ts';
 import { record, string } from './layout.ts';
 import { Starters } from './patterns.tsx';
 import { Busy, Button, Icon, Message, Search } from './ui.tsx';
@@ -227,12 +228,10 @@ export function Catalog({ view, change, load, pick }: Input) {
 		'prebuilt',
 		wp.i18n.__('Saved and starter layouts', 'siteorigin-panels'),
 	);
+	const needle = searchCase(view.query.trim());
 	const layouts = Object.entries(config.layouts).filter(
 		([, entry]) =>
-			saved &&
-			(entry.name + ' ' + (entry.description || ''))
-				.toLocaleLowerCase()
-				.includes(view.query.trim().toLocaleLowerCase()),
+			saved && searchCase(entry.name + ' ' + (entry.description || '')).includes(needle),
 	);
 	return (
 		<>
@@ -266,7 +265,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 					<div
 						className="sop-catalog-search"
 						onKeyDown={(event) => {
-							if (event.key === 'Enter') {
+							if (event.key === 'Enter' && !composing(event.nativeEvent)) {
 								event.preventDefault();
 								event.stopPropagation();
 								if (source) search();

@@ -1,4 +1,5 @@
 import { config, endpoint } from './config.ts';
+import { editorLocale } from './locale.ts';
 import { readStored, recoveryLayout, write, type Layout } from './layout.ts';
 import type { Commands } from './builder.tsx';
 import { Recovery, type Receipt, type Copy, type RecoveryView } from './recovery.ts';
@@ -120,7 +121,7 @@ function downloadCopy(copy: Copy) {
 function when(seconds: number) {
 	const date = new Date(seconds * 1000);
 	try {
-		return date.toLocaleString(document.documentElement.lang.replace(/_/g, '-') || undefined, {
+		return date.toLocaleString(editorLocale(), {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		});

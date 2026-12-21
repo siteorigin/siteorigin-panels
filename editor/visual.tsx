@@ -1,4 +1,5 @@
 import { Button, Message, Switch } from './ui.tsx';
+import { composing } from './locale.ts';
 
 const { useEffect, useLayoutEffect, useMemo, useRef, useState } = wp.element;
 
@@ -268,7 +269,7 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 		set(data, { start, end });
 	}
 	function keys(event: React.KeyboardEvent) {
-		if (event.nativeEvent.isComposing || event.altKey) return;
+		if (composing(event.nativeEvent) || event.altKey) return;
 		const key = event.key.toLowerCase();
 		if (key.startsWith('arrow') || ['home', 'end', 'delete', 'backspace'].includes(key))
 			typing.current = null;
@@ -324,7 +325,11 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 						placeholder="https://"
 						onChange={(event) => editLink(event.target.value)}
 						onKeyDown={(event) => {
-							if (event.key !== 'Enter' && event.key !== 'Escape') return;
+							if (
+								composing(event.nativeEvent) ||
+								(event.key !== 'Enter' && event.key !== 'Escape')
+							)
+								return;
 							event.preventDefault();
 							event.stopPropagation();
 							if (event.key === 'Escape') {

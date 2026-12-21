@@ -1,6 +1,7 @@
 import type { WidgetDefinition } from './config.ts';
 import { bool, detached, fields, record, string } from './layout.ts';
 import { editorFilter } from './hooks.ts';
+import { searchCase } from './locale.ts';
 
 type Entry = [string, WidgetDefinition];
 type Group = { id: string; label: string; message?: string; members: Set<string> };
@@ -103,11 +104,12 @@ export function groupWidgets(
 }
 
 export function searchWords(text: string) {
-	return text
+	// Fold dotted and dotless I in the editor language before removing
+	// combining marks, otherwise both capital letters become the same key.
+	return searchCase(text)
 		.normalize('NFKD')
 		.replace(/\p{M}/gu, '')
 		.replace(/[-_/\\]/g, ' ')
-		.toLocaleLowerCase()
 		.trim()
 		.split(/\s+/);
 }

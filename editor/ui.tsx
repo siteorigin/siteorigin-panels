@@ -1,5 +1,6 @@
 import { useDialogEvents, type DialogKind } from './extensions.ts';
 import { useDialogFocus } from './focus.ts';
+import { composing } from './locale.ts';
 import { reportExtensionError } from './hooks.ts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 const { sprintf } = wp.i18n;
@@ -125,6 +126,11 @@ function DialogBody({
 			}
 			data-so-dialog={type}
 			ref={ref}
+			onKeyDown={(event) => {
+				// Older WordPress modals treat an IME's Escape as a request
+				// to dismiss the entire dialog. Keep the native input event.
+				if (composing(event.nativeEvent)) event.stopPropagation();
+			}}
 		>
 			{children}
 		</div>

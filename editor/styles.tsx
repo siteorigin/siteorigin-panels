@@ -1,4 +1,5 @@
 import { bool, detached, record, string, fields, type Data } from './layout.ts';
+import { searchCase } from './locale.ts';
 import {
 	config,
 	display,
@@ -421,25 +422,24 @@ export function Styles({
 	}
 	const groups = { ...config.styleGroups[type] };
 	const remaining = defaultsFor(style, specs);
-	const query = search.trim().toLocaleLowerCase();
+	const query = searchCase(search.trim());
 	const byGroup = new Map<string, [string, StyleField][]>();
 	for (const [id, spec] of ordered<StyleField>(specs)) {
 		if (!spec || spec.type === 'hidden') continue;
 		const group = spec.group || 'theme';
 		if (
 			query &&
-			![
-				id,
-				id.replace(/[_-]+/g, ' '),
-				spec.label,
-				spec.name,
-				group,
-				groups[group]?.name,
-				groups[group]?.label,
-			]
-				.join(' ')
-				.toLocaleLowerCase()
-				.includes(query)
+			!searchCase(
+				[
+					id,
+					id.replace(/[_-]+/g, ' '),
+					spec.label,
+					spec.name,
+					group,
+					groups[group]?.name,
+					groups[group]?.label,
+				].join(' '),
+			).includes(query)
 		)
 			continue;
 		if (!groups[group]) groups[group] = { name: group, priority: 100 };
