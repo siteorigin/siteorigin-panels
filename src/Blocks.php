@@ -7,6 +7,7 @@ class Blocks {
 	private static $saving     = array();
 	private static $prepared   = array();
 	private static $restWrites = array();
+	private $validatedTypes    = array();
 
 	/** Recognize only the exact final document that already passed the ability filters. */
 	public static function storePrepared( int $id, string $body ) {
@@ -43,6 +44,8 @@ class Blocks {
 		add_action( 'init', array( $this, 'register_layout_block' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_layout_block_editor_assets' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_layout_block_editor_assets' ) );
+		add_filter( 'siteorigin_panels_full_width_container', array( $this, 'override_container' ) );
+		add_action( 'init', array( $this, 'registerWrites' ), 99 );
 		add_filter( 'register_block_type_args', array( Audience::class, 'schema' ), 5 );
 		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5, 3 );
 		add_filter( 'siteorigin_premium_document_visibility_content', array( self::class, 'visibility' ), 10, 3 );
@@ -70,9 +73,20 @@ class Blocks {
 		}
 	}
 
+	/** Retain the extension callback for enabled editors and cover late REST post types too. */
+	public function registerWrites() {
+		$types = array_merge( array( 'post', 'page', 'wp_block' ), Settings::single()->types(), get_post_types( array( 'show_in_rest' => true ) ) );
+		foreach ( $types as $type ) {
+			if ( ! isset( $this->validatedTypes[ $type ] ) ) {
+				add_filter( 'rest_pre_insert_' . $type, array( $this, 'server_side_validation' ), 10, 2 );
+				$this->validatedTypes[ $type ] = true;
+			}
+		}
+	}
+
 	public static function rest() {
+		self::single()->registerWrites();
 		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
-			add_filter( 'rest_pre_insert_' . $type, array( self::class, 'check' ), 50, 2 );
 			add_filter( 'rest_prepare_' . $type, array( BlockSpans::class, 'editResponse' ), 90, 3 );
 		}
 	}

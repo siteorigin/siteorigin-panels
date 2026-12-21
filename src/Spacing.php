@@ -10,6 +10,8 @@ trait Spacing {
 		add_filter( 'siteorigin_panels_css_cell_mobile_margin_bottom', array( $this, 'filter_row_cell_bottom_margin' ), 10, 5 );
 		add_filter( 'siteorigin_panels_css_widget_css', array( $this, 'filter_widget_style_css' ), 10, 2 );
 		add_filter( 'siteorigin_panels_css_tablet_mobile_margin', array( $this, 'filter_widget_tablet_margin' ), 10, 5 );
+		// A separate unprefixed hook shipped with the first tablet margin control.
+		add_filter( 'filter_widget_tablet_margin', array( $this, 'filter_widget_tablet_margin' ), 10, 5 );
 		add_filter( 'siteorigin_panels_css_widget_mobile_margin', array( $this, 'filter_widget_mobile_margin' ), 10, 5 );
 	}
 

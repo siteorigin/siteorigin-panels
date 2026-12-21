@@ -42,6 +42,13 @@ try {
 	$expect( 10 === has_action( 'enqueue_block_editor_assets', array( $blocks, 'enqueue_layout_block_editor_assets' ) ), 'Missing assets callback.' );
 
 	set_current_screen( 'dashboard' );
+	$expect( '.shell' === apply_filters( 'siteorigin_panels_full_width_container', '.shell' ), 'A non-editor screen lost its theme container.' );
+	foreach ( array( 'post', 'page', 'wp_block' ) as $type ) {
+		$expect( 10 === has_filter( 'rest_pre_insert_' . $type, array( $blocks, 'server_side_validation' ) ), 'Layout write callback missing for ' . $type );
+	}
+	$widget = array( 'style' => array( 'tablet_margin' => '12px' ) );
+	$expect( '12px' === apply_filters( 'filter_widget_tablet_margin', false, $widget, 0, array(), 7 ), 'The original tablet filter did not receive the widget.' );
+	$expect( '12px' === apply_filters( 'siteorigin_panels_css_tablet_mobile_margin', false, $widget, 0, array(), 7 ), 'Tablet rendering lost the saved margin.' );
 	$settings->add_help_tab();
 	$expect( ! get_current_screen()->get_help_tab( 'panels-help-tab' ), 'Settings help appeared outside the plugin.' );
 	$settings->admin_scripts( 'index.php' );
@@ -57,6 +64,7 @@ try {
 
 	set_current_screen( 'page' );
 	get_current_screen()->is_block_editor( true );
+	$expect( '.editor-styles-wrapper' === apply_filters( 'siteorigin_panels_full_width_container', '.shell' ), 'The block editor must size stretched rows against the canvas.' );
 	$blocks->enqueue_layout_block_editor_assets();
 	$expect( wp_script_is( Editor::SCRIPT ) && wp_style_is( Editor::SCRIPT ), 'Editor controls missing in a block context.' );
 	$before = wp_scripts()->get_data( Editor::SCRIPT, 'before' );
