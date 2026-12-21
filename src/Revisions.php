@@ -24,6 +24,7 @@ class Revisions {
 		add_filter( 'wp_save_post_revision_post_has_changed', array( $this, 'changed' ), 20, 3 );
 		add_filter( '_wp_post_revision_fields', array( $this, 'revisions_fields' ) );
 		add_filter( '_wp_post_revision_field_panels_data_field', array( $this, 'revisions_field' ), 10, 3 );
+		add_action( 'save_post', array( $this, 'save_post' ), 11, 2 );
 		add_action( '_wp_put_post_revision', array( Admin::class, 'snapshot' ), 20, 2 );
 		add_action( 'wp_restore_post_revision', array( $this, 'revisions_restore' ), 20, 2 );
 	}
@@ -34,9 +35,22 @@ class Revisions {
 	}
 
 	public function save_post( $post_id, $post ) {
-		if ( wp_is_post_revision( $post_id ) && ! metadata_exists( 'post', $post_id, 'panels_data' ) ) {
-			Admin::snapshot( $post_id, $post );
+		if ( ! $post instanceof \WP_Post || $post->post_type !== 'revision' || ! $post->post_parent ) {
+			return;
 		}
+		// Importers may insert a revision directly. When core owns this key it
+		// appends metadata after save_post, so let the later hook confirm it.
+		$type = get_post_type( $post->post_parent );
+		if ( ! $type ) {
+			return;
+		}
+		if ( function_exists( 'wp_post_revision_meta_keys' ) ) {
+			$keys = wp_post_revision_meta_keys( $type );
+			if ( in_array( 'panels_data', $keys, true ) || in_array( Sources::ARCHIVED, $keys, true ) ) {
+				return;
+			}
+		}
+		Admin::snapshot( $post_id, $post );
 	}
 
 	public function revisions_restore( $post_id, $revision_id ) {
@@ -76,7 +90,7 @@ class Revisions {
 		if ( ! $parent || ! current_user_can( 'edit_post', $parent ) ) {
 			return $value;
 		}
-		$data = Layout::validate( get_post_meta( $revision->ID, 'panels_data', true ), true );
+		$data = Layout::validate( Layout::decode( get_post_meta( $revision->ID, 'panels_data', true ) ), true );
 		if ( ! $data ) {
 			return $value;
 		}

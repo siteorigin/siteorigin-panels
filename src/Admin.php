@@ -280,33 +280,60 @@ class Admin {
 
 	public static function snapshot( $revision, $post = null ) {
 		$parent = wp_is_post_revision( $revision );
-		if ( ! $parent ) {
+		if ( ! $parent || wp_is_post_autosave( $revision ) || ! empty( $GLOBALS['wp_query']->is_preview ) ||
+			metadata_exists( 'post', $revision, '_so_layout_revision' ) ) {
 			return;
 		}
-		$data = get_post_meta( $parent, 'panels_data', true );
-		if ( is_array( $data ) ) {
+		// An absent value can mean either a plain page or a lost snapshot.
+		// Mark which one to expect before a write can fail. Imported and native
+		// revision data takes precedence over today's parent layout.
+		$present   = metadata_exists( 'post', $revision, 'panels_data' );
+		$hasLayout = $present || metadata_exists( 'post', $parent, 'panels_data' );
+		update_metadata( 'post', $revision, '_so_layout_revision', $hasLayout ? 2 : 1 );
+		if ( $hasLayout && ! $present ) {
+			$data = get_post_meta( $parent, 'panels_data', true );
+			if ( ! is_array( $data ) && ! is_string( $data ) ) {
+				return;
+			}
 			update_metadata( 'post', $revision, 'panels_data', wp_slash( $data ) );
 		}
-		if ( get_post_meta( $parent, Sources::ARCHIVED, true ) ) {
+		if ( $hasLayout && ! metadata_exists( 'post', $revision, Sources::ARCHIVED ) && get_post_meta( $parent, Sources::ARCHIVED, true ) ) {
 			update_metadata( 'post', $revision, Sources::ARCHIVED, 1 );
 		}
-		update_metadata( 'post', $revision, '_so_layout_revision', 1 );
 	}
 
 	public static function restore( $id, $revision ) {
 		if ( ! current_user_can( 'edit_post', $id ) || (int) wp_is_post_revision( $revision ) !== (int) $id ) {
 			return;
 		}
-		$value = get_post_meta( $revision, 'panels_data', true );
-		if ( Layout::validate( $value, true ) ) {
-			update_post_meta( $id, 'panels_data', wp_slash( $value ) );
-			if ( get_post_meta( $revision, Sources::ARCHIVED, true ) ) {
-				update_post_meta( $id, Sources::ARCHIVED, 1 );
-			} else {
-				delete_post_meta( $id, Sources::ARCHIVED );
-			}
-		} elseif ( get_post_meta( $revision, '_so_layout_revision', true ) ) {
+		$marker  = (int) get_post_meta( $revision, '_so_layout_revision', true );
+		$present = metadata_exists( 'post', $revision, 'panels_data' );
+		if ( ! $present && $marker === 1 ) {
 			delete_post_meta( $id, 'panels_data' );
+			if ( ! metadata_exists( 'post', $id, 'panels_data' ) ) {
+				delete_post_meta( $id, Sources::ARCHIVED );
+			} else {
+				self::notice( __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
+			}
+			return;
+		}
+		if ( ! $present && ! $marker ) {
+			return;
+		}
+		$value = get_post_meta( $revision, 'panels_data', true );
+		if ( ! Layout::validate( Layout::decode( $value ), true ) ) {
+			self::notice( __( 'The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout.', 'siteorigin-panels' ) );
+			return;
+		}
+		update_post_meta( $id, 'panels_data', wp_slash( $value ) );
+		if ( get_post_meta( $id, 'panels_data', true ) !== $value ) {
+			self::notice( __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
+			return;
+		}
+		if ( get_post_meta( $revision, Sources::ARCHIVED, true ) ) {
+			update_post_meta( $id, Sources::ARCHIVED, 1 );
+		} else {
+			delete_post_meta( $id, Sources::ARCHIVED );
 		}
 	}
 

@@ -272,6 +272,10 @@ final class Conversion {
 				$meta['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $meta['widgets'], $target );
 			}
 			$body = new Mirror( $meta );
+			if ( $inPlace && $to === 'refresh' ) {
+				// The readable copy can change independently of the source encoding.
+				$meta = $plan['state']['layout'];
+			}
 		} elseif ( $format === 'block' ) {
 			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'], $restricted ) );
 		} else {

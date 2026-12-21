@@ -110,6 +110,8 @@ try {
 	$theirLayout['widgets'][0]['text'] = 'West shore';
 	update_metadata( 'post', $other, 'panels_data', $theirLayout );
 	$expect( PostPreview::layout( $id ) === $theirLayout, 'A previous-generation autosave was ignored.' );
+	update_metadata( 'post', $other, 'panels_data', wp_slash( wp_json_encode( $theirLayout ) ) );
+	$expect( PostPreview::layout( $id ) === $theirLayout, 'A JSON autosave was ignored.' );
 	wp_set_current_user( 0 );
 	$expect( PostPreview::layout( $id ) === $doc, 'Anonymous visitors must see the last saved layout.' );
 	wp_set_current_user( $owner );

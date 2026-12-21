@@ -72,7 +72,7 @@ final class PostPreview {
 			}
 			$revision = self::postId( $id );
 			if ( $revision !== $id ) {
-				$layout = get_post_meta( $revision, 'panels_data', true );
+				$layout = Layout::decode( get_post_meta( $revision, 'panels_data', true ) );
 				if ( Layout::validate( $layout, true ) ) {
 					return $layout;
 				}

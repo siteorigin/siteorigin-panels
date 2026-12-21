@@ -34,7 +34,7 @@ final class Documents {
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {
 			return new \WP_Error( 'so_write_denied', __( 'You cannot change this document.', 'siteorigin-panels' ) );
 		}
-		if ( $layout !== null && ! Layout::validate( $layout, true ) ) {
+		if ( $layout !== null && ! Layout::validate( Layout::decode( $layout ), true ) ) {
 			return new \WP_Error( 'so_write_invalid', __( 'Check the layout before saving.', 'siteorigin-panels' ) );
 		}
 		$mirror = $body instanceof Mirror ? $body : null;
@@ -122,13 +122,20 @@ final class Documents {
 		if ( ! is_array( $before ) || ! is_string( $before['content'] ?? null ) || ! array_key_exists( 'layout', $before ) ) {
 			return new \WP_Error( 'so_restore_missing', __( 'This page has no saved conversion to restore.', 'siteorigin-panels' ) );
 		}
-		$layout = $before['layout'];
-		if ( $layout !== '' && ! Layout::validate( $layout, true ) ) {
+		$layout  = $before['layout'];
+		$decoded = Layout::decode( $layout );
+		if ( $layout !== '' && ! Layout::validate( $decoded, true ) ) {
 			return new \WP_Error( 'so_restore_invalid', __( 'The saved layout is incomplete. The current page was left untouched.', 'siteorigin-panels' ) );
 		}
-		if ( ! current_user_can( 'unfiltered_html' ) &&
-			( wp_kses_post( $before['content'] ) !== $before['content'] || Widgets::clean( $layout ) !== $layout ) ) {
-			return new \WP_Error( 'so_restore_restricted', __( 'An administrator must restore this page to preserve its original markup.', 'siteorigin-panels' ) );
+		if ( ! current_user_can( 'unfiltered_html' ) ) {
+			try {
+				$allowed = wp_kses_post( $before['content'] ) === $before['content'] && Widgets::clean( $decoded ) === $decoded;
+			} catch ( \InvalidArgumentException $error ) {
+				$allowed = false;
+			}
+			if ( ! $allowed ) {
+				return new \WP_Error( 'so_restore_restricted', __( 'An administrator must restore this page to preserve its original markup.', 'siteorigin-panels' ) );
+			}
 		}
 		return self::write( $id, $layout === '' ? null : $layout, $before['content'], true, current_user_can( 'unfiltered_html' ) );
 	}
