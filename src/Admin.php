@@ -4,6 +4,7 @@ namespace SiteOrigin\Panels;
 /** WordPress integration and compatibility methods for existing admin extensions. */
 final class Admin {
 	use EditorRequests;
+	use PostList;
 
 	private static $lock = 0;
 	private $observer;
@@ -19,6 +20,7 @@ final class Admin {
 
 	public function __construct() {
 		$this->registerEditorRequests();
+		$this->registerPostList();
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
 		add_action( 'save_post', array( $this, 'save_post' ), 20 );
 		add_action( 'post_updated', array( Sources::class, 'updated' ), 5, 3 );

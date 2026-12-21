@@ -1,0 +1,6 @@
+@media (min-width: 783px) {
+	.wp-list-table .column-panels {
+		width: clamp(8rem, 10%, 13rem);
+		font-variant-numeric: tabular-nums;
+	}
+}

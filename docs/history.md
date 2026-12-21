@@ -51,6 +51,7 @@ This record links older commits on the develop branch to observable behavior in 
 | `fee49ce5`, `ea3e057e` | A shared filter serves both theme folders and extension-provided layouts. | `library.php` checks optional item and post context for scoped imports while preserving one-argument providers. |
 | `c0dcea2d`, `90d8408e`, `50598a79`, `6e2fb9fc`, `9f40e942`, `a9319254` | Automatic excerpts read text from the first two rows, strip shortcodes, skip widget labels and respect author More markers. | `excerpts.php` checks classic, grouped blocks, unsupported widgets, custom lengths, Vantage links and mixed pages. |
 | `17a61a4f`, `a2161cd2`, `b632d176`, `103a925b`, `f95360cc` | Notify extensions before changing the stored release, expire obsolete catalogs on environment changes, and leave bulk installation alone. | `lifecycle.php` checks cache keys, nested observers, editor preferences and reactivation. |
+| `cb5cd592`, `2465e30b`, `02bdfd6d`, `f716bc85`, `75ba6056` | Post lists include opt-in widget counts that must survive Quick Edit and theme-specific editor defaults. | `post-list.browser.mjs` checks a grouped document, the unchanged page body and both new-page choices. |
 
 ## Reviewing changes
 

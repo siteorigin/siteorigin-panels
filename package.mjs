@@ -39,7 +39,7 @@ for (const path of paths.sort()) {
 	if (path.endsWith('.json')) JSON.parse(contents);
 	files[name + '/' + path] = [contents, { mtime: built }];
 }
-for (const entry of ['editor', 'front', 'preferences']) {
+for (const entry of ['editor', 'front', 'preferences', 'post-list']) {
 	for (const extension of ['js', 'css']) {
 		assert.ok(
 			files[name + '/assets/' + entry + '.' + extension],

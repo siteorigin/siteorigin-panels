@@ -1,0 +1,1 @@
+"use strict";(()=>{var t=document.querySelector(".wrap a.page-title-action");if(t&&typeof soPanelsAddNew<"u"&&!document.querySelector("[data-so-new]")){let e=document.createElement("a");e.className="page-title-action",e.dataset.soNew="",e.textContent=soPanelsAddNew.label,e.href=soPanelsAddNew.url,t.after(" ",e)}})();

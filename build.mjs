@@ -7,6 +7,8 @@ const job = await context({
 		'editor/front.css',
 		'admin/preferences.ts',
 		'admin/preferences.css',
+		'admin/post-list.ts',
+		'admin/post-list.css',
 	],
 	outdir: 'assets',
 	entryNames: '[name]',
