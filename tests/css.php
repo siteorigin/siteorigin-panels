@@ -1,6 +1,7 @@
 <?php
 use SiteOrigin\Panels\Css;
 use SiteOrigin\Panels\Grid;
+use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\Styles;
 
 require_once __DIR__ . '/../src/Layout.php';
@@ -19,6 +20,30 @@ cssCheck( Grid::tracks( array( 0.5, 0.5 ), '15px' ), 'repeat(2,minmax(0,1fr))' )
 cssCheck( Grid::tracks( array( 65, 35 ), '20px' ), 'minmax(0,calc(65% - 20px * 0.35)) minmax(0,calc(35% - 20px * 0.65))' );
 cssCheck( Styles::length( '5% 1rem 0 20' ), '5% 1rem 0 20px' );
 cssCheck( Styles::length( '' ), '' );
+foreach ( array( PHP_INT_MIN, -13, 0, 27, PHP_INT_MAX ) as $number ) {
+	$unit = $number === 0 ? '0' : $number . 'px';
+	cssCheck( Styles::length( $number, '2em' ), $unit );
+	cssCheck( Styles::length( (string) $number, '2em' ), $unit );
+	cssCheck( Layout::identifier( $number ), (string) $number );
+	cssCheck( Css::id( $number ), (string) $number );
+}
+foreach ( array( null, false, true, '', '  ', array(), '1 2 3 4 5' ) as $missing ) {
+	cssCheck( Styles::length( $missing, '2em' ), '2em' );
+}
+cssCheck( Css::id( '008' ), '008' );
+cssCheck( Layout::identifier( '008' ), '008' );
+cssCheck(
+	Css::declarations(
+		array(
+			'padding' => '',
+			'width'   => false,
+			'height'  => null,
+			'left'    => 0,
+			'margin'  => array( false, 0, '', null, '2em' ),
+		)
+	),
+	'left:0;margin:0;margin:2em'
+);
 cssCheck( Styles::color( 'var(--wp--preset--color--base)' ), 'var(--wp--preset--color--base)' );
 $fromTheme = array( 'color' => '#888' );
 cssCheck( Styles::general_style_css( $fromTheme, array() ), $fromTheme );

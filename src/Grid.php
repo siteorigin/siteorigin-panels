@@ -38,18 +38,21 @@ final class Grid {
 		if ( $grid && $options['responsive'] ) {
 			$sheet->add_css( $base, array( '--so-widget-gap' => Styles::length( $options['widget-mobile-margin-bottom'] ) ), Css::maximum( $mobile ) );
 		}
-		$count = count( $rows );
+		$defaultGap = Styles::length( $options['margin-sides'], '30px' );
+		$count      = count( $rows );
 		foreach ( $rows as $ri => $row ) {
 			$last     = --$count === 0;
 			$rowKey   = $id . '-' . Layout::identifier( $ri );
 			$selector = '#pg-' . $rowKey;
 			$style    = (array) ( $row['style'] ?? array() );
 			$cells    = (array) ( $row['cells'] ?? array() );
-			$gap      = apply_filters( 'siteorigin_panels_css_row_gutter', Styles::length( $options['margin-sides'], '30px' ), $row, $ri, $data );
-			$gap      = Styles::length( $gap, '30px' );
-			$gap      = is_numeric( $gap ) ? '0px' : $gap;
-			$space    = Styles::rowMargin( $row, $ri, $data, $id, $last && ! $classic );
-			$weights  = array();
+			$gap      = apply_filters( 'siteorigin_panels_css_row_gutter', $defaultGap, $row, $ri, $data );
+			if ( $gap !== $defaultGap ) {
+				$gap = Styles::length( $gap, '30px' );
+			}
+			$gap     = is_numeric( $gap ) ? '0px' : $gap;
+			$space   = Styles::rowMargin( $row, $ri, $data, $id, $last && ! $classic );
+			$weights = array();
 			foreach ( $cells as $ci => $cell ) {
 				// These two historical CSS callbacks receive the preceding column index.
 				$weight         = apply_filters( 'siteorigin_panels_css_cell_weight', $cell['weight'] ?? 1, $row, $ri, $cell, (int) $ci - 1, $data, $id );
@@ -116,13 +119,13 @@ final class Grid {
 				$sheet->add_css( $selector, $rules, Css::maximum( $break ) );
 			}
 			foreach ( $cells as $ci => $cell ) {
-				$key       = $id . '-' . Layout::identifier( $ri ) . '-' . Layout::identifier( $ci );
+				$key       = $rowKey . '-' . Layout::identifier( $ci );
 				$cellId    = '#pgc-' . $key;
 				$cellStyle = (array) ( $cell['style'] ?? array() );
-				if ( ! $legacy ) {
-					$sheet->add_css( $cellId, array( 'align-self' => self::alignment( $cellStyle['vertical_alignment'] ?? '' ) ) );
-				} else {
+				if ( $legacy ) {
 					LegacyGrid::headings( $sheet, $cellId, 'cell', $cellStyle );
+				} elseif ( isset( $cellStyle['vertical_alignment'] ) ) {
+					$sheet->add_css( $cellId, array( 'align-self' => self::alignment( $cellStyle['vertical_alignment'] ) ) );
 				}
 				if ( $grid && $pairs && $stack && $reverse && count( $cells ) > 2 ) {
 					// Keep the original pairs together if the leading line has one item.
@@ -189,7 +192,7 @@ final class Grid {
 		$spaces  = array();
 		foreach ( $visible as $ci => $cell ) {
 			$value         = apply_filters( 'siteorigin_panels_css_cell_mobile_margin_bottom', $default, $cell, $ci, $row, $ri, $data, $id );
-			$spaces[ $ci ] = Styles::length( $value, $default );
+			$spaces[ $ci ] = $value === $default ? $default : Styles::length( $value, $default );
 		}
 		if ( ! $spaces ) {
 			return '';

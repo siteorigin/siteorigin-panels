@@ -116,6 +116,34 @@ try {
 	foreach ( array( '--so-opacity:0.05', '--so-row-gap:0', '25% - 0px', 'background-attachment:fixed', 'background-attachment:scroll', '(max-width:980px) and (min-width:741px)', '#panel-coast-0-0-0{margin:0}', '#panel-coast-0-0-0{margin:4px}', '#panel-coast-0-0-0{margin:8px}' ) as $item ) {
 		$expect( strpos( $css, $item ) !== false, 'Missing rule ' . $item );
 	}
+	// The same layout may be rendered more than once by a theme with
+	// different spacing filters. Only unchanged defaults are reusable.
+	$plain = $data;
+	unset( $plain['grids'][0]['style'] );
+	$config['margin-sides']       = 19;
+	$config['mobile-cell-margin'] = '1.25rem';
+	$settings->clear_cache();
+	$spacings = array();
+	$gap      = static function ( $value ) use ( &$spacings ) {
+		$spacings[] = $value;
+		return count( $spacings ) === 1 ? 0 : $value;
+	};
+	$mobile   = static function ( $value ) use ( &$spacings ) {
+		$spacings[] = $value;
+		return count( $spacings ) === 2 ? 7 : $value;
+	};
+	add_filter( 'siteorigin_panels_css_row_gutter', $gap, 101 );
+	add_filter( 'siteorigin_panels_css_cell_mobile_margin_bottom', $mobile, 101 );
+	try {
+		$custom = $renderer->generate_css( 'headland', $plain );
+		$normal = $renderer->generate_css( 'headland', $plain );
+		$expect( array( '19px', '1.25rem', '19px', '1.25rem' ) === $spacings, 'Pass normalized defaults to both filters on each render.' );
+		$expect( false !== strpos( $custom, '--so-gap:0px' ) && false !== strpos( $custom, '--so-row-gap:7px' ), 'Resolve both integer and zero overrides.' );
+		$expect( false !== strpos( $normal, '--so-gap:19px' ) && false !== strpos( $normal, '--so-row-gap:1.25rem' ), 'Restore the configured defaults on the next render.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_css_row_gutter', $gap, 101 );
+		remove_filter( 'siteorigin_panels_css_cell_mobile_margin_bottom', $mobile, 101 );
+	}
 	$config['responsive'] = false;
 	$settings->clear_cache();
 	$expect( strpos( $renderer->generate_css( 'coast', $data ), '@media' ) === false, 'Responsive layout disabled.' );

@@ -24,6 +24,9 @@ class Css {
 	public static function declarations( array $properties ): string {
 		$pairs = array();
 		foreach ( $properties as $property => $values ) {
+			if ( $values === '' || $values === null || $values === false ) {
+				continue;
+			}
 			if ( ! preg_match( '/^[-a-zA-Z][a-zA-Z0-9_-]*\z/', (string) $property ) ) {
 				continue;
 			}
@@ -163,7 +166,10 @@ class Css {
 	}
 
 	public static function id( $part ): string {
-		return is_string( $part ) || is_int( $part ) ? (string) self::safe_selector_index( $part ) : '';
+		if ( is_int( $part ) ) {
+			return (string) $part;
+		}
+		return is_string( $part ) ? self::safe_selector_index( $part ) : '';
 	}
 
 	private function scope( $li, $ri, $ci, $wi, $kind, $full ): string {

@@ -148,6 +148,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 49efddfd, a249d926 | Give every widget the filtered theme arguments. Reuse the built-in title markup within one layout only when WordPress accepted it unchanged. Honor updated settings and additional HTML rules between adjacent widgets. | tests/renderer-modes.php |
 | 68518c4c, 7d6f8bd6, 59b6d089 | Tablet and mobile rules can come from a theme on an unstyled widget. Reuse the breakpoint calculation only while all width settings and the style mode match. Run extension filters for every element and preserve each earlier declaration. | tests/css.php, tests/style-hooks.php and tests/preferences.php |
 | 6692962d, a8edce5b, 09d3ae26, a8069dec | Rows, cells and widgets need usable positions. Opening the Classic editor can add a computed cell index. Extension settings can also contain JSON objects with numbered keys or no keys. Keep those types at the editor boundary while preserving the PHP arrays and widget update contract. | tests/classic-maps.php checks saves, recovery points, conversion in both directions, revisions, stale hints and write failures. tests/polylang.php exercises linked and independent translations with the actual copier. |
+| 8df93d7e, 1a95f97e, dc9c4955 | Zero spacing, widget margins and breakpoints must survive repeated rendering. Normalize unchanged defaults once while honoring theme filters on every row and visible gap. | tests/css.php, tests/grid.php and tests/style-hooks.php |
 
 ## Reviewing changes
 

@@ -53,8 +53,11 @@ class Styles {
 	}
 
 	public static function length( $value, $fallback = '' ): string {
-		if ( ! is_scalar( $value ) || is_bool( $value ) ) {
+		if ( $value === '' || ! is_scalar( $value ) || is_bool( $value ) ) {
 			return $fallback;
+		}
+		if ( is_int( $value ) ) {
+			return $value === 0 ? '0' : $value . 'px';
 		}
 		$unit  = '[-+]?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|%|v[wh]|vmin|vmax|[sld]v[wh]|cqw|ch|lh|ex|pt|cm|in|mm|pc)?';
 		$parts = preg_split( '/\s+/', trim( (string) $value ) );
@@ -335,10 +338,10 @@ class Styles {
 			'class' => array(),
 			'style' => '',
 		);
-		if ( $section !== 'row' && self::color( $style['heading_color'] ?? '' ) !== '' ) {
+		if ( $section !== 'row' && isset( $style['heading_color'] ) && self::color( $style['heading_color'] ) !== '' ) {
 			$attrs['class'][] = 'so-heading-color';
 		}
-		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
+		if ( $style && siteorigin_panels_setting( 'inline-styles' ) ) {
 			self::full_width_stretched_legacy_padding( $style, 'padding' );
 			$inline = array(
 				'padding' => $classic && empty( $style['padding'] ) ? '' : self::length( $style['padding'] ?? null ),
@@ -536,6 +539,11 @@ class Styles {
 			$inside = ':where(' . $selector . ') > .panel-' . $scope . '-style :is(h1,h2,h3,h4,h5,h6)';
 			$sheet->add_css( $name . $inside, array( 'color' => 'var(--so-heading-color)' ) );
 			$sheet->add_css( $inside . ' a', array( 'color' => 'inherit' ) );
+		}
+		// Themes can add CSS to an unstyled element. Only skip the local
+		// link and shadow rules after all responsive filters have run.
+		if ( ! $style ) {
+			return;
 		}
 		$classic = CssMode::current() === 'legacy';
 		foreach ( array(

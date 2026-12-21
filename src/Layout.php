@@ -42,7 +42,10 @@ final class Layout {
 	}
 
 	public static function identifier( $value ): string {
-		if ( ! is_string( $value ) && ! is_int( $value ) ) {
+		if ( is_int( $value ) ) {
+			return (string) $value;
+		}
+		if ( ! is_string( $value ) ) {
 			return '';
 		}
 		return preg_replace( '/[^\pL\pN\pM_-]/u', '', (string) $value ) ?? '';
