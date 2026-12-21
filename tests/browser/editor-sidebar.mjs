@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { classicSite, cli } from './editor-cli.mjs';
 import { existsSync, mkdirSync, readlinkSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,15 +19,6 @@ import {
 const id = 'so-panels-test-sidebar';
 const section = 'sidebar-widgets-' + id;
 const option = 'so_panels_test_sidebar';
-const { WP_CLI_PATH, WP_ROOT, WP_BASE_URL, WP_USER } = process.env;
-
-function cli(...args) {
-	return execFileSync(
-		'php',
-		['-d', 'memory_limit=512M', WP_CLI_PATH, '--path=' + WP_ROOT, '--user=' + WP_USER, ...args],
-		{ encoding: 'utf8' },
-	).trim();
-}
 
 function clearSidebar() {
 	const widgets = JSON.parse(cli('widget', 'list', id, '--format=json'));
@@ -38,29 +29,12 @@ function clearSidebar() {
 }
 
 function installFixture(t) {
-	assert.ok(WP_CLI_PATH && WP_ROOT, 'Set WP_CLI_PATH and WP_ROOT on a disposable Vantage site');
-	assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(WP_BASE_URL).hostname));
-	const site = JSON.parse(
-		cli(
-			'eval',
-			`echo wp_json_encode( [
-			'url' => untrailingslashit( site_url() ),
-			'environment' => wp_get_environment_type(),
-			'multisite' => is_multisite(),
-			'theme' => wp_is_block_theme(),
-			'admin' => current_user_can( 'manage_options' ),
-			'dir' => WPMU_PLUGIN_DIR,
-			'option' => get_option( 'so_panels_test_sidebar', null ),
-			'widgets' => get_option( 'sidebars_widgets' )['so-panels-test-sidebar'] ?? [],
-			'registered' => is_registered_sidebar( 'so-panels-test-sidebar' ),
-		] );`,
-		),
-	);
-	assert.equal(site.url, WP_BASE_URL.replace(/\/$/, ''));
-	assert.equal(site.environment, 'local');
-	assert.equal(site.multisite, false);
-	assert.equal(site.theme, false, 'Use a classic theme with widget support');
-	assert.equal(site.admin, true);
+	const site = classicSite(`
+		'dir' => WPMU_PLUGIN_DIR,
+		'option' => get_option( 'so_panels_test_sidebar', null ),
+		'widgets' => get_option( 'sidebars_widgets' )['so-panels-test-sidebar'] ?? [],
+		'registered' => is_registered_sidebar( 'so-panels-test-sidebar' ),
+	`);
 	assert.equal(site.option, null, 'This site already has a sidebar fixture');
 	assert.equal(site.registered, false);
 	assert.deepEqual(site.widgets, [], 'The test sidebar must be empty');

@@ -6,6 +6,14 @@ import { test } from 'node:test';
 import { skip } from './browser/session.mjs';
 import { checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkSiteEditor } from './browser/editor-site.mjs';
+import { checkHome } from './browser/editor-home.mjs';
+
+if (process.env.WP_TEST_HOME_EDITOR === '1')
+	test(
+		'Vantage Home Page saves as draft, publishes, preserves templates and restores the previous front page',
+		{ skip, timeout: 120000 },
+		checkHome,
+	);
 
 if (process.env.WP_TEST_SITE_EDITOR === '1')
 	test(

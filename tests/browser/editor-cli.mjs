@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+const { WP_CLI_PATH, WP_ROOT, WP_BASE_URL, WP_USER } = process.env;
+
+export function cli(...args) {
+	return execFileSync(
+		'php',
+		['-d', 'memory_limit=512M', WP_CLI_PATH, '--path=' + WP_ROOT, '--user=' + WP_USER, ...args],
+		{ encoding: 'utf8' },
+	).trim();
+}
+
+/** Administrative fixture changes must affect exactly the browser's own
+ * disposable, loopback install. Check both the URL and the real WP environment. */
+export function classicSite(extra) {
+	assert.ok(WP_CLI_PATH && WP_ROOT, 'Set WP_CLI_PATH and WP_ROOT on a disposable Vantage site');
+	assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(WP_BASE_URL).hostname));
+	const site = JSON.parse(
+		cli(
+			'eval',
+			`echo wp_json_encode( [
+			'url' => untrailingslashit( site_url() ),
+			'environment' => wp_get_environment_type(),
+			'multisite' => is_multisite(),
+			'theme' => wp_is_block_theme(),
+			'admin' => current_user_can( 'manage_options' ),
+			${extra}
+		] );`,
+		),
+	);
+	assert.equal(site.url, WP_BASE_URL.replace(/\/$/, ''));
+	assert.equal(site.environment, 'local');
+	assert.equal(site.multisite, false);
+	assert.equal(site.theme, false, 'Use a classic theme');
+	assert.equal(site.admin, true);
+	return site;
+}
