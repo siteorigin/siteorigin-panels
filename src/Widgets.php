@@ -165,7 +165,7 @@ final class Widgets {
 	 * Call update only when the instance is new or changed. Older instances may
 	 * contain data a plugin can display but no longer understands how to edit.
 	 */
-	public static function update( $class, array $input, array $previous, bool $limit, &$resolved = null ): array {
+	public static function update( $class, array $input, array $previous, bool $limit, &$resolved = null, bool $stored = false ): array {
 		// The Custom Post Type Builder tracks which instances have diverged from
 		// a shared template. Core widgets discard options they do not own.
 		$edited = self::templateState( $input );
@@ -193,6 +193,7 @@ final class Widgets {
 			return $edited + $input;
 		}
 		$input   = self::coreDefaults( $widget, $input );
+		$input   = WidgetControls::formInput( $widget, $input, $stored );
 		$changed = self::isolated(
 			$widget,
 			static function () use ( $widget, $input, $previous, $options, $translations ) {
@@ -371,7 +372,10 @@ final class Widgets {
 				$values['panels_data'] = $opaque ? $original :
 					StyleFields::forSave( self::prepare( $nested, Layout::decode( $original ), $limit, 1 + $depth, array(), null, $childOrder ), $limit );
 			} elseif ( ! $prior || $values !== $saved || $restrict ) {
-				$values = self::update( $class, $values, $saved, $limit );
+				// The origin flag describes the input shape only. Stored and
+				// raw instances both pass through the widget's update callback.
+				$resolved = null;
+				$values   = self::update( $class, $values, $saved, $limit, $resolved, empty( $meta['raw'] ) );
 			}
 			$values        = $state + $values;
 			$meta['class'] = $class;

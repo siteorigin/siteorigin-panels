@@ -89,4 +89,79 @@ try {
 } finally {
 	remove_filter( $key, $legacy );
 }
+
+/** A validated editor response is also validated on the eventual page
+ * save, duplication, and conversion. No setting should flip on each pass. */
+$checkForm = static function ( $class, $raw ) use ( $expect ) {
+	$instance = Widgets::update( $class, $raw, array(), false );
+	$prepare  = static function ( $values, $origin ) use ( $class, $expect ) {
+		$values['panels_info'] = array(
+			'class' => $class,
+			'grid'  => 0,
+			'cell'  => 0,
+		) + $origin;
+		$doc = Widgets::prepare(
+			array(
+				'grids'      => array( array( 'cells' => 1 ) ),
+				'grid_cells' => array( array( 'grid' => 0, 'weight' => 1 ) ),
+				'widgets'    => array( $values ),
+			)
+		);
+		$prepared = Widgets::values( $doc['widgets'][0] );
+		$public   = SiteOrigin\Panels\Admin::single()->process_raw_widgets( array( $values ) );
+		$expect( $prepared == Widgets::values( $public[0] ), "$class was normalized differently by the compatibility API" );
+		return $prepared;
+	};
+	$expect( $prepare( $raw, array( 'raw' => true ) ) == $instance, "$class accepts original form controls" );
+	$saved = $prepare( $instance, array( 'raw' => false ) );
+	$expect( $saved == $instance, "$class values changed between Apply and Save" );
+	$expect( $prepare( $saved, array() ) == $instance, "$class values changed on duplication" );
+	return $saved;
+};
+if ( Widgets::registered( 'Jetpack_Twitter_Timeline_Widget' ) ) {
+	$timeline = $checkForm(
+		'Jetpack_Twitter_Timeline_Widget',
+		array(
+			'title'         => 'Trail reports',
+			'widget-id'     => 'siteorigin',
+			'width'         => 360,
+			'height'        => 480,
+			'tweet-display' => 'dynamic',
+			'border-color'  => '#abcdef',
+			'theme'         => 'light',
+			'chrome'        => array( 'noheader', 'noscrollbar', 'transparent' ),
+		)
+	);
+	$expect( $timeline['chrome'] === array( 'nofooter', 'noborders', 'transparent' ), 'Timeline checkboxes represent visible sections' );
+}
+if ( Widgets::registered( 'WPCOM_Widget_Facebook_LikeBox' ) ) {
+	$box = $checkForm(
+		'WPCOM_Widget_Facebook_LikeBox',
+		array(
+			'title'      => 'Route photos',
+			'href'       => 'https://www.facebook.com/siteorigin',
+			'show_faces' => 'on',
+		)
+	);
+	$expect( ! $box['link_title'] && $box['like_args']['show_faces'], 'Only the selected Facebook options remain checked' );
+}
+$translate = Widgets::registered( 'Jetpack_Google_Translate_Widget' );
+if ( $translate && isset( $translate->default_title ) ) {
+	$auto = $checkForm( get_class( $translate ), array( 'title' => $translate->default_title ) );
+	$none = $checkForm( get_class( $translate ), array( 'title' => '' ) );
+	$expect( $auto['title'] === false && $none['title'] === '', 'The translatable default title is distinct from an empty one' );
+}
+if ( Widgets::registered( 'EM_Widget_Calendar' ) ) {
+	$calendar = array(
+		'title'                => 'Guided walks',
+		'category'             => '',
+		'scope'                => 'future',
+		'calendar_size'        => 'medium',
+		'calendar_event_style' => 'pill',
+		'event_archetype'      => EM_POST_TYPE_EVENT,
+	);
+	$off = $checkForm( 'EM_Widget_Calendar', $calendar );
+	$on  = $checkForm( 'EM_Widget_Calendar', $calendar + array( 'long_events' => '1' ) );
+	$expect( empty( $off['long_events'] ) && ! empty( $on['long_events'] ), 'Events Manager retains both long-event checkbox states' );
+}
 WP_CLI::success( sprintf( '%d widget form controls verified.', $checks ) );

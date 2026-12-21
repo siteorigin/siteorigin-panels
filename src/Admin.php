@@ -265,7 +265,7 @@ class Admin {
 				// Only the server's explicit read path may skip widget validation.
 				$prior    = Widgets::values( $history->previous( $i, $widget ) );
 				$resolved = $name;
-				$values   = Widgets::update( $name, $values, $prior, ! current_user_can( 'unfiltered_html' ), $resolved );
+				$values   = Widgets::update( $name, $values, $prior, ! current_user_can( 'unfiltered_html' ), $resolved, empty( $meta['raw'] ) );
 			}
 			$name          = Layout::widgetClass( $resolved ) ?: $name;
 			$meta['class'] = $escape_classes ? str_replace( '\\', '\\\\', $name ) : $name;
