@@ -94,7 +94,9 @@ $id        = wp_insert_post(
 	)
 );
 $block_api = Blocks::single();
-$read      = static function ( $body ) {
+$type      = WP_Block_Type_Registry::get_instance()->get_registered( Editor::BLOCK );
+$expect( ( $type->attributes['siteoriginPremium']['type'] ?? '' ) === 'object', 'Premium settings stay registered with and without the add-on.' );
+$read = static function ( $body ) {
 	$nodes  = parse_blocks( $body );
 	$layout = $nodes[0]['blockName'] === Editor::BLOCK ? $nodes[0] : $nodes[0]['innerBlocks'][1];
 	return $layout['attrs']['panelsData']['widgets'][0];
@@ -159,6 +161,34 @@ try {
 	wp_parse_str( $row['posts'], $arguments );
 	$expect( $row['posts'] === $query && ( $arguments['tax_query'] ?? null ) === 'category:forest', 'Core save retains exact query parameter keys' );
 	$expect( $widget->updates === $count + 1, 'One update for a core post write' );
+	wp_set_current_user( $owner );
+	$premium    = array(
+		'animation_type' => 'pulse',
+		'disable_mobile' => true,
+		'custom'         => array(
+			'code'  => 0,
+			'label' => 'Sea & sky',
+		),
+	);
+	$attributes = array(
+		'siteoriginPremium' => $premium,
+		'panelsData'        => $doc,
+		'anchor'            => 'headland',
+	);
+	$source     = get_comment_delimited_block_content( Editor::BLOCK, $attributes, '' );
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $id,
+				'post_content' => $source,
+			)
+		)
+	);
+	$stored = parse_blocks( get_post_field( 'post_content', $id, 'raw' ) )[0];
+	$expect( $stored['attrs']['siteoriginPremium'] === $premium && $stored['attrs']['anchor'] === 'headland', 'An initial layout write retains block settings.' );
+	$stored['attrs']['panelsData']['widgets'][0]['plain'] = 'New headline';
+	$edited = $block_api->sanitize_blocks( $stored );
+	$expect( $edited['attrs']['siteoriginPremium'] === $premium && $edited['attrs']['panelsData']['widgets'][0]['plain'] === 'New headline', 'A later widget edit retains add-on metadata including falsey and nested values.' );
 } finally {
 	wp_set_current_user( $owner );
 	unregister_widget( $widget );

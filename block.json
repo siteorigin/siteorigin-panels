@@ -11,6 +11,7 @@
   "usesContext": ["postId", "postType"],
   "attributes": {
     "panelsData": { "type": ["object", "string"] },
+    "siteoriginPremium": { "type": "object" },
     "builder_id": { "type": "string" },
     "contentPreview": { "type": "string" },
     "soFallback": { "type": "string", "source": "html" },
