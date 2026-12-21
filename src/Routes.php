@@ -102,7 +102,7 @@ final class Routes {
 			return self::error( __( 'Widget unavailable.', 'siteorigin-panels' ) );
 		}
 		$values = Widgets::clean( $request['instance'] );
-		return Widgets::form( $class, $values );
+		return Widgets::form( $class, $values, ( $request['extensionsOnly'] ?? false ) === true );
 	}
 
 	public static function widget( $request ) {

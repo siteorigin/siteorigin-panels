@@ -266,6 +266,7 @@ final class Editor {
 				'groups'      => $widget->widget_options['panels_groups'] ?? array( $bundle || $custom ? 'siteorigin' : 'wordpress' ),
 				'icon'        => $widget->widget_options['panels_icon'] ?? 'dashicons-screenoptions',
 				'isBundle'    => $bundle,
+				'acf'         => (bool) AdvancedFields::groups( $widget->id_base ),
 			);
 		}
 		return (array) apply_filters( 'siteorigin_panels_widgets', $catalog );

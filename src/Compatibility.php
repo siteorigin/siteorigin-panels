@@ -19,6 +19,9 @@ final class Compatibility {
 
 	public function init() {
 		Seo::register();
+		if ( AdvancedFields::available() ) {
+			AdvancedFields::single();
+		}
 		if ( class_exists( 'Polylang' ) ) {
 			Translations::single();
 		}

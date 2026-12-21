@@ -68,7 +68,7 @@ final class Widgets {
 		return $widget;
 	}
 
-	public static function form( $name, array $values ): array {
+	public static function form( $name, array $values, bool $extensionsOnly = false ): array {
 		$widget = self::resolve( $name, $values );
 		if ( ! $widget ) {
 			return array(
@@ -80,15 +80,16 @@ final class Widgets {
 		$prefix = 'widget-' . $widget->id_base . '[' . $number . ']';
 		$html   = self::isolated(
 			$widget,
-			static function () use ( $number, $widget, &$values ) {
+			static function () use ( $number, $widget, &$values, $extensionsOnly ) {
 				$widget->_set( $number );
+				$widget->updated = false;
 				return Html::capture(
-					static function () use ( $widget, &$values ) {
-						do_action( 'siteorigin_panels_before_widget_form', $widget, $values );
+					static function () use ( $widget, &$values, $extensionsOnly ) {
 						try {
+							do_action( 'siteorigin_panels_before_widget_form', $widget, $values );
 							$values = apply_filters( 'widget_form_callback', $values, $widget );
 							if ( $values !== false ) {
-								$status = $widget->form( $values );
+								$status = $extensionsOnly ? null : $widget->form( $values );
 								do_action_ref_array( 'in_widget_form', array( &$widget, &$status, &$values ) );
 							}
 						} finally {
@@ -134,7 +135,8 @@ final class Widgets {
 		// a shared template. Core widgets discard options they do not own.
 		$edited = self::templateState( $input );
 		unset( $input['cpt_widget_edited'], $previous['cpt_widget_edited'] );
-		$widget = self::resolve( $class, $input );
+		$widget  = self::resolve( $class, $input );
+		$edited += AdvancedFields::take( $widget, $input, $previous );
 		if ( $limit ) {
 			$input = self::clean( $input );
 		}
@@ -252,6 +254,7 @@ final class Widgets {
 			$state = self::templateState( $values );
 			unset( $values['cpt_widget_edited'], $saved['cpt_widget_edited'] );
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
+				$state                += AdvancedFields::take( self::registered( $class ), $values, $saved );
 				$nested                = Layout::decode( $values['panels_data'] ?? null );
 				$values['panels_data'] = StyleFields::forSave( self::prepare( $nested, $saved['panels_data'] ?? null, $limit, 1 + $depth ), $limit );
 				if ( empty( $values['builder_id'] ) || ! is_string( $values['builder_id'] ) ) {
