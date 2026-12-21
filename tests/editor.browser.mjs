@@ -2095,3 +2095,78 @@ test(
 		]);
 	},
 );
+
+test(
+	'Classic import keeps untouched source markup and respects edits made in TinyMCE',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const content =
+			'<h2 class="route">The old pass</h2>\n\n' +
+			'<p>Walk <strong>slowly</strong> &amp; pack a picnic.</p>\n\n' +
+			'<aside>Mind the wind.</aside>\n\n[trail_note place="pass"]';
+		const create = async () => {
+			const id = await page.evaluate(
+				async (content) =>
+					(
+						await wp.apiFetch({
+							path: '/wp/v2/pages',
+							method: 'POST',
+							data: { title: 'Trail guide', content, status: 'draft' },
+						})
+					).id,
+				content,
+			);
+			await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+			await control(page, 'Use existing content').waitFor();
+			assert.equal(await form(page).isDisabled(), true);
+			return id;
+		};
+		const importSource = async () => {
+			await control(page, 'Use existing content').click();
+			if (await dialog(page).count()) await control(dialog(page), 'Import content').click();
+			await board.locator('.sop-card-main').waitFor();
+		};
+		const id = await create();
+		await importSource();
+		const candidate = (await layout(page)).widgets[0];
+		assert.equal(
+			candidate.text,
+			content,
+			'The text field is authoritative until a visual edit',
+		);
+		assert.equal(candidate.panels_info.class, 'WP_Widget_Text');
+		assert.equal((await post(page, id)).content.raw, content, 'Import is only a draft edit');
+		await saveClassic(page);
+		assert.equal((await layout(page)).widgets[0].text, content);
+		const saved = (await post(page, id)).content.raw;
+		assert.match(saved, /<strong>slowly<\/strong>/);
+		assert.match(saved, /&#0*91;trail_note/, 'Shortcode is inert in portable output');
+		await menu(board, 'More layout actions', 'Return to classic editor');
+		const download = page.waitForEvent('download');
+		await control(dialog(page), 'Download a backup').click();
+		const copy = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+		assert.equal(copy.widgets[0].text, content);
+		await control(dialog(page), 'Prepare conversion').click();
+		await control(board, 'Cancel conversion').click();
+		assert.equal(await page.locator('input[name="so_panels_intent"]').count(), 0);
+		await menu(board, 'More layout actions', 'Return to classic editor');
+		await control(dialog(page), 'Prepare conversion').click();
+		await saveClassic(page);
+		const after = await post(page, id);
+		assert.equal(after.status, 'draft');
+		assert.equal(after.content.raw, saved);
+		const second = await create();
+		const text = 'A change made in WordPress';
+		await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
+		await page.evaluate((text) => {
+			const editor = window.tinymce.get('content');
+			editor.setContent('<p>' + text + '</p>');
+			editor.setDirty(true);
+		}, text);
+		await importSource();
+		assert.ok((await layout(page)).widgets[0].text.includes(text));
+		assert.equal((await post(page, second)).content.raw, content);
+	},
+);

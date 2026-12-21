@@ -26,8 +26,13 @@ function sourceField(node: Element) {
 
 function sourceContent() {
 	const visual = window.tinymce?.get('content');
-	if (visual && !visual.isHidden()) return String(visual.getContent() || '');
-	return document.querySelector<HTMLTextAreaElement>('#content')?.value || '';
+	const source = document.querySelector<HTMLTextAreaElement>('#content');
+	// A newly initialized visual editor can be blank during startup, then
+	// normalize whitespace, shortcodes and paragraph tags on getContent().
+	// Prefer WordPress's text field unless there are actual visual edits.
+	if (visual && !visual.isHidden() && (!source || visual.isDirty?.() !== false))
+		return String(visual.getContent() || '');
+	return source?.value || '';
 }
 function loadState(value: unknown) {
 	try {
