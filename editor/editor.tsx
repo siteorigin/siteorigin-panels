@@ -29,6 +29,7 @@ import {
 } from './layout.ts';
 import { ExistingContent, mayContainLayout } from './reconstruct.tsx';
 import { classicPage, decodeTransfer, exportStem } from './transfer.ts';
+import { stageTransfer } from './clipboard.ts';
 import { Button, Message } from './ui.tsx';
 
 const { useState, useLayoutEffect } = wp.element;
@@ -429,6 +430,7 @@ export const api = {
 	mount,
 	events: hub,
 	decodeTransfer,
+	stageTransfer,
 	dialog,
 	get: (container: HTMLElement) => mounted.get(container),
 	read,

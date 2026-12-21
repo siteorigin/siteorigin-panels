@@ -159,6 +159,8 @@ The compatibility event interface accepts `on`, `once`, `off` and `trigger` on a
 
 Menu extensions can call `getTransfer()` to read a fresh snapshot of the selected layout, row, column or widget without touching the clipboard. The object has the same `{ siteorigin, version: 1, content }` shape as `SiteOriginPanels.decodeTransfer()`. The `siteorigin` values for builder and cell actions are `layout` and `column`.
 
+On an explicit paste action, an integration can call `SiteOriginPanels.stageTransfer(text)` while the destination editor is closed. Validation happens before replacing the existing copy. The function throws for malformed, empty or oversized transfers. It returns `'tab'` when the copy is available for this account and site in the browser tab, or `'editor'` when it can only be kept in memory. It leaves the device clipboard and all layouts untouched. Open **Paste** in the destination editor to review and insert the copy.
+
 The document-level jQuery events `before_panels_setup` and `panels_setup` supply the classic controller. `add_dialog` and `open_dialog` supply a mounted dialog with `el`, `$el`, `builder`, `closeDialog()` and local event methods. For instance, `dialog instanceof SiteOriginPanels.dialog.widgets` identifies the widget picker.
 
 ### PHP widget forms

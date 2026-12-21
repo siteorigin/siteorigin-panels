@@ -1020,3 +1020,110 @@ test(
 		assert.deepEqual(await layout(page), source);
 	},
 );
+
+test(
+	'Staging a transfer validates first and keeps the device clipboard and destination untouched until review',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		await page.addInitScript(() => {
+			window.clipboardRequests = 0;
+			Object.defineProperty(navigator, 'clipboard', {
+				configurable: true,
+				get() {
+					window.clipboardRequests++;
+					return undefined;
+				},
+			});
+		});
+		const source = await draft(page);
+		const transfer = JSON.stringify({
+			siteorigin: 'widget',
+			version: 1,
+			content: {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						title: 'High route',
+						text: 'Trail notes',
+						extension: { original: true },
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+					},
+				],
+			},
+		});
+		const result = await page.evaluate((text) => {
+			const stage = window.SiteOriginPanels.stageTransfer;
+			const before = window.clipboardRequests;
+			const stored = stage(text);
+			const invalid = [
+				null,
+				{},
+				'{"grids":',
+				'{"grids":[],"grid_cells":[],"widgets":[]}',
+				text.replace('"version":1', '"version":3'),
+			];
+			const rejected = invalid.every((value) => {
+				try {
+					stage(value);
+					return false;
+				} catch {
+					return true;
+				}
+			});
+			return { stored, rejected, requests: window.clipboardRequests - before };
+		}, transfer);
+		assert.deepEqual(result, { stored: 'tab', rejected: true, requests: 0 });
+		assert.equal(await source.locator('.sop-card-main').count(), 0);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'Two columns').click();
+		const read = async () => (await getBlocks(page))[0].attributes.panelsData;
+		const modal = dialog(page);
+		const paste = () => menu(board, 'Row 1, Column 2 actions', 'Paste');
+		const saved = control(modal, 'Use the last item copied in this editor');
+		const user = await page.evaluate(() => {
+			const prev = window.panelsOptions.user;
+			window.panelsOptions.user = Number(prev) + 1;
+			return prev;
+		});
+		await paste();
+		await control(modal, 'Cancel').waitFor();
+		assert.equal(await saved.count(), 0);
+		await control(modal, 'Cancel').click();
+		await page.evaluate((value) => {
+			window.panelsOptions.user = value;
+		}, user);
+		await paste();
+		await saved.click();
+		assert.equal((await read()).widgets.length, 0);
+		await control(modal, 'Cancel').click();
+		await modal.waitFor({ state: 'hidden' });
+		assert.equal((await read()).widgets.length, 0);
+		const fallback = await page.evaluate((text) => {
+			const before = window.clipboardRequests;
+			const original = Storage.prototype.setItem;
+			Storage.prototype.setItem = () => {
+				throw Error('Store unavailable');
+			};
+			try {
+				const stored = window.SiteOriginPanels.stageTransfer(
+					text.replace('High route', 'River path'),
+				);
+				return { stored, requests: window.clipboardRequests - before };
+			} finally {
+				Storage.prototype.setItem = original;
+			}
+		}, transfer);
+		assert.deepEqual(fallback, { stored: 'editor', requests: 0 });
+		await paste();
+		await saved.click();
+		assert.equal((await read()).widgets.length, 0);
+		await apply(page);
+		const [widget] = (await read()).widgets;
+		assert.equal(widget.title, 'River path');
+		assert.equal(widget.panels_info.cell, 1);
+		assert.deepEqual(widget.extension, { original: true });
+	},
+);

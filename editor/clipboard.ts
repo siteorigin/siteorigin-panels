@@ -1,5 +1,6 @@
 import { accountId as user, storageKey } from './config.ts';
-import { encode, MAX_BYTES } from './transfer.ts';
+import { LayoutError } from './layout.ts';
+import { decodeTransfer, encode, MAX_BYTES } from './transfer.ts';
 
 let local: { key: string; until: number; value: string } | undefined;
 const ttl = 60 * 60 * 1000;
@@ -10,27 +11,41 @@ function key() {
 
 /** Keep a bounded copy in this tab for navigation between posts, scoped to
  * the logged-in WordPress account and the current site on a multisite. */
-export async function copy(item: Parameters<typeof encode>[0]) {
-	const value = encode(item);
+function retain(value: string): 'tab' | 'editor' {
 	const until = Date.now() + ttl;
 	local = { key: key(), until, value };
-	let saved = false;
 	try {
 		if (user()) {
 			sessionStorage.removeItem(key());
 			if (value.length <= MAX_BYTES) {
 				sessionStorage.setItem(key(), JSON.stringify({ until, value }));
-				saved = true;
+				return 'tab';
 			}
 		}
 	} catch {
 		/* The in-memory clipboard still works without storage. */
 	}
+	return 'editor';
+}
+
+/** Integrations can stage a transfer while the destination pane is closed.
+ * Leave the existing copy intact if the new item cannot be reviewed. */
+export function stageTransfer(text: string) {
+	if (typeof text !== 'string') throw new LayoutError('clipboard');
+	if (text.length > MAX_BYTES || new Blob([text]).size > MAX_BYTES) throw new LayoutError('size');
+	const { content } = decodeTransfer(text);
+	if (!Object.keys(content.grids).length) throw new LayoutError('clipboard');
+	return retain(text);
+}
+
+export async function copy(item: Parameters<typeof encode>[0]) {
+	const value = encode(item);
+	const scope = retain(value);
 	try {
 		await navigator.clipboard.writeText(value);
 		return 'system';
 	} catch {
-		return saved ? 'tab' : 'editor';
+		return scope;
 	}
 }
 
