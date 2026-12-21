@@ -1,5 +1,5 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
-import { orderForBlock } from './block-order.ts';
+import { entityOrders, orderForBlock } from './block-order.ts';
 import { permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
@@ -75,15 +75,19 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		setAttributes({ panelsData: layout, contentPreview: undefined, soFallback: undefined });
 	}
 	const registry = wp.data.useRegistry();
+	const orders = wp.data.useSelect(
+		(select: (store: string) => any) => entityOrders(select('core/editor'), config),
+		[config.postId, config.layoutOrders],
+	);
 	const layoutOrder = wp.element.useMemo(
 		() =>
 			orderForBlock(
-				config.layoutOrders,
+				orders,
 				registry.select('core/block-editor'),
 				clientId,
 				attributes.builder_id,
 			),
-		[clientId, attributes.builder_id, registry],
+		[clientId, attributes.builder_id, registry, orders],
 	);
 	const controls = registry.dispatch('core/block-editor');
 	const editor = registry.select('core/editor');
@@ -306,7 +310,9 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					layoutOrder={layoutOrder}
 					audience={() => audienceScope(registry.select('core/block-editor'), clientId)}
 					exportName={exportName}
-					otherLayouts={shared ? otherLayouts(registry, clientId, supports) : undefined}
+					otherLayouts={
+						shared ? otherLayouts(registry, clientId, supports, orders) : undefined
+					}
 					toggleSelection={toggleSelection}
 					preview={!editingNow}
 					edit={activate}

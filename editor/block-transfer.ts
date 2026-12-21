@@ -1,5 +1,5 @@
-import { blockName, config, widgetSubtitle, widgetTitle } from './config.ts';
-import { orderForBlock } from './block-order.ts';
+import { blockName, widgetSubtitle, widgetTitle } from './config.ts';
+import { orderForBlock, type LayoutOrders } from './block-order.ts';
 import {
 	changesAudience,
 	exchange,
@@ -121,7 +121,12 @@ function attributes(page: Page) {
 
 /** Capture the displayed choices once, then recheck identity, permissions and
  * both snapshots just before applying the single Gutenberg action. */
-export function otherLayouts(registry: Registry, id: string, supports: Supports): OtherLayouts {
+export function otherLayouts(
+	registry: Registry,
+	id: string,
+	supports: Supports,
+	orders?: LayoutOrders,
+): OtherLayouts {
 	return (source, kind, from) => {
 		const blocks = registry.select(store);
 		const root = blocks.getBlockRootClientId(id);
@@ -140,7 +145,7 @@ export function otherLayouts(registry: Registry, id: string, supports: Supports)
 			try {
 				page = readStored(
 					target.attributes.panelsData ?? false,
-					orderForBlock(config.layoutOrders, blocks, other),
+					orderForBlock(orders, blocks, other),
 				);
 			} catch {
 				return;

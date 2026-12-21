@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { cli, localSite } from './editor-cli.mjs';
 import { session } from './session.mjs';
 import { apply, blockName, control, dialog, gutenberg, open, textbox } from './editor-page.mjs';
 
@@ -278,6 +279,159 @@ export async function checkSiteEditor(t) {
 			previews.every(([, id]) => [0, entry.id, pattern.id].includes(id)),
 			'Never send a template slug as a post ID',
 		);
+	} finally {
+		await fixture.remove();
+	}
+}
+
+/** Automatic JSON property enumeration puts integer-like names first. Seed
+ * the original PHP order independently of all current plugin save filters.
+ * Only the exact records just created by this test can be updated. */
+async function reorderFixture(page, record, order) {
+	const postId = await page.evaluate(async (path) => {
+		const item = await wp.apiFetch({ path: path + '?context=edit' });
+		return item.wp_id ?? item.id;
+	}, record.path);
+	assert.ok(Number.isSafeInteger(postId) && postId > 0);
+	const encoded = Buffer.from(JSON.stringify([record.type, record.title, order])).toString(
+		'base64',
+	);
+	const result = cli(
+		'eval',
+		`
+		list($type,$title,$keys)=json_decode(base64_decode('${encoded}'),true);
+		$post=get_post(${postId});
+		if(!$post || $post->post_type!==$type || $post->post_title!==$title)return;
+		$blocks=parse_blocks($post->post_content);
+		$count=0;
+		foreach($blocks as &$block){
+			if($block['blockName']!=='siteorigin-panels/layout-block')continue;
+			$original=$block['attrs']['panelsData']['widgets'][0];
+			$widgets=array();
+			foreach($keys as $key){
+				$widget=$original;
+				$widget['title'].=' '.$key;
+				$widget['panels_info']['widget_id']='trail-'.$key;
+				$widgets[$key]=$widget;
+			}
+			$block['attrs']['panelsData']['widgets']=$widgets;
+			$count++;
+		}
+		unset($block);
+		if($count===1 && wp_update_post(wp_slash(array('ID'=>$post->ID,'post_content'=>serialize_blocks($blocks)))))echo 'ordered';
+	`,
+		'--skip-plugins',
+	);
+	assert.equal(result, 'ordered');
+}
+
+export async function checkSiteOrder(t) {
+	assert.ok(localSite('').theme, 'Use a local block theme');
+	const page = await session(t, {
+		viewport: { width: 1480, height: 940 },
+		reducedMotion: 'reduce',
+	});
+	await gutenberg(page);
+	await page.addLocatorHandler(
+		page.locator('.components-modal__screen-overlay .components-guide:visible').first(),
+		() => page.keyboard.press('Escape'),
+	);
+	const fixture = fixtures(page);
+	try {
+		const entities = [];
+		async function add(type, title, keys, above = [], below = [], fields = {}) {
+			const item = await fixture.add(
+				type,
+				title,
+				[...above, layout(title), ...below],
+				fields,
+			);
+			await reorderFixture(page, item, keys);
+			const index = above.filter(([name]) =>
+				['core/template-part', 'core/block'].includes(name),
+			).length;
+			entities.push({ item, title, keys, index });
+			return item;
+		}
+		const part = await add('wp_template_part', 'Shore part', ['north', '7', '0'], [], [], {
+			area: 'header',
+		});
+		const pattern = await add('wp_block', 'Shore pattern', ['7', 'north', '0']);
+		const shared = ['core/block', { ref: pattern.id }];
+		const paragraph = ['core/paragraph', { content: 'The coast at dawn.' }];
+		const template = await add(
+			'wp_template',
+			'Shore template',
+			['north', '0', '7'],
+			[
+				['core/template-part', { slug: part.slug, theme: part.theme, area: 'header' }],
+				shared,
+				paragraph,
+			],
+			[shared, ['core/post-content', {}]],
+		);
+		await add(
+			'page',
+			'Shore page',
+			['0', 'north', '7'],
+			[paragraph, shared],
+			[shared, paragraph],
+			{ template: template.slug },
+		);
+		for (const { item, title, keys, index } of entities) {
+			await editSite(page, item);
+			const board = await preview(page, index, title + ' ' + keys[0]);
+			const active = await page.evaluate(
+				() => wp.data.select('core/editor').getCurrentPost()?.siteoriginLayoutOrders,
+			);
+			assert.deepEqual(active, [{ builderId: 'route', order: { widgets: keys } }]);
+			await board.locator('.sop-preview-edit').click();
+			const cards = board.locator('.sop-card-main');
+			await cards.nth(2).waitFor();
+			for (const [i, key] of keys.entries())
+				assert.ok((await cards.nth(i).textContent()).includes(title + ' ' + key));
+			await cards.first().click();
+			const next = 'Updated ' + title;
+			await textbox(page, 'Title').fill(next);
+			await apply(page);
+			await page.keyboard.press(command);
+			await page.waitForFunction(({ type, id }) => {
+				const core = wp.data.select('core');
+				return (
+					!wp.data.select('core/editor').isSavingPost() &&
+					!core.isSavingEntityRecord('postType', type, id) &&
+					!core.hasEditsForEntityRecord('postType', type, id)
+				);
+			}, item);
+			const stored = await page.evaluate(
+				async ({ path, name, keys }) => {
+					const entry = await wp.apiFetch({ path: path + '?context=edit' });
+					const blocks = wp.blocks.parse(entry.content.raw);
+					const widgets = blocks.find((b) => b.name === name).attributes.panelsData
+						.widgets;
+					return {
+						order: entry.siteoriginLayoutOrders?.[0]?.order?.widgets,
+						titles: keys.map((key) => widgets[key]?.title),
+						references: blocks
+							.filter((b) => b.name === 'core/block')
+							.map((b) => b.attributes.ref),
+					};
+				},
+				{ path: item.path, name: blockName, keys },
+			);
+			assert.deepEqual(stored.order, keys);
+			assert.deepEqual(stored.titles, [
+				next,
+				...keys.slice(1).map((key) => title + ' ' + key),
+			]);
+			assert.deepEqual(stored.references, index ? [pattern.id, pattern.id] : []);
+			await editSite(page, item);
+			const reloaded = await preview(page, index, next);
+			await reloaded.locator('.sop-preview-edit').click();
+			assert.ok(
+				(await reloaded.locator('.sop-card-main').first().textContent()).includes(next),
+			);
+		}
 	} finally {
 		await fixture.remove();
 	}

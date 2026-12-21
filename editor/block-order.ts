@@ -2,11 +2,45 @@ import { matchesOrder, type LayoutOrder } from './collections.ts';
 import { decode, record, type Data } from './layout.ts';
 
 export type LayoutOrders = ({ builderId?: string; order: LayoutOrder } | null)[];
+type Owner = {
+	getCurrentPost?: () => { siteoriginLayoutOrders?: LayoutOrders } | undefined;
+	getCurrentPostId?: () => string | number | undefined;
+};
 type Store = {
 	getClientIdsWithDescendants?: () => string[];
+	getBlockParents?: (id: string) => string[];
+	areInnerBlocksControlled?: (id: string) => boolean;
 	getBlockName: (id: string) => string;
 	getBlock: (id: string) => { attributes: Data } | null;
 };
+
+/** The Site Editor can switch between entities without a page load. The
+ * original PHP settings are valid only for the post that supplied them. */
+export function entityOrders(
+	editor: Owner | undefined,
+	initial: { postId: number; layoutOrders?: LayoutOrders },
+) {
+	const orders = editor?.getCurrentPost?.()?.siteoriginLayoutOrders;
+	if (Array.isArray(orders)) return orders;
+	const current = editor?.getCurrentPostId?.();
+	if (current != null && String(current) !== String(initial.postId)) return;
+	return initial.layoutOrders;
+}
+
+/** Descendants of a synced pattern or template part are rendered beside
+ * the page but their source and occurrence numbers belong to another file. */
+export function ownedLayout(
+	store: Pick<Store, 'getBlockParents' | 'getBlockName' | 'areInnerBlocksControlled'>,
+	id: string,
+) {
+	return !(store.getBlockParents?.(id) || []).some(
+		(parent) =>
+			store.areInnerBlocksControlled?.(parent) ||
+			['core/block', 'core/template-part', 'core/post-content', 'core/widget-area'].includes(
+				store.getBlockName(parent),
+			),
+	);
+}
 
 function matches(data: Data, order: LayoutOrder) {
 	for (const part of ['grids', 'grid_cells', 'widgets'] as const) {
@@ -79,11 +113,15 @@ export function orderForBlock(
 	id: string,
 	builder?: unknown,
 ) {
-	if (!entries?.length) return;
+	if (!entries?.length || !ownedLayout(store, id)) return;
 	const attributes = store.getBlock(id)?.attributes;
 	const ids = store.getClientIdsWithDescendants?.() || [];
 	const ordinal = ids
-		.filter((key) => store.getBlockName(key) === 'siteorigin-panels/layout-block')
+		.filter(
+			(key) =>
+				store.getBlockName(key) === 'siteorigin-panels/layout-block' &&
+				ownedLayout(store, key),
+		)
 		.indexOf(id);
 	return orderForRecord(
 		entries,

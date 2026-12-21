@@ -6,7 +6,7 @@ import type { Attachments } from './block-media.ts';
 import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './block-styles.ts';
 import { permissions } from './supports.ts';
 import { blockName, layoutClass, config } from './config.ts';
-import { orderForRecord } from './block-order.ts';
+import { entityOrders, orderForRecord } from './block-order.ts';
 import {
 	createWidget,
 	encodedLike,
@@ -390,7 +390,7 @@ export const transforms = {
 					readStored(
 						attributes.panelsData,
 						orderForRecord(
-							config.layoutOrders,
+							entityOrders(wp.data.select('core/editor'), config),
 							-1,
 							attributes.builder_id,
 							attributes.panelsData,

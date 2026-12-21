@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import { skip } from './browser/session.mjs';
 import { checkSidebars } from './browser/editor-sidebar.mjs';
-import { checkSiteEditor } from './browser/editor-site.mjs';
+import { checkSiteEditor, checkSiteOrder } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
@@ -84,6 +84,13 @@ if (process.env.WP_TEST_SITE_EDITOR === '1')
 		'Site Editor templates, parts, synced patterns and post mode save to their own records',
 		{ skip, timeout: 180000 },
 		checkSiteEditor,
+	);
+
+if (process.env.WP_TEST_SITE_ORDER === '1')
+	test(
+		'Site Editor preserves mixed keys for page, template, part and synced pattern records',
+		{ skip, timeout: 180000 },
+		checkSiteOrder,
 	);
 
 if (process.env.WP_TEST_EDITOR_SIDEBARS === '1')

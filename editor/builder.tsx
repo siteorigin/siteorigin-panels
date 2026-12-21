@@ -272,6 +272,7 @@ export function LayoutField({ value, onChange, supports, layoutOrder, layoutWidg
 }
 
 function HiddenWidgets({ locked }: { locked: boolean }) {
+	const postId = usePostId();
 	return (
 		<Message>
 			{wp.i18n.__(
@@ -283,7 +284,7 @@ function HiddenWidgets({ locked }: { locked: boolean }) {
 					'The structure of this nested layout is locked.',
 					'siteorigin-panels',
 				)}{' '}
-			{config.toolsUrl && (
+			{postId > 0 && postId === config.postId && config.toolsUrl && (
 				<a href={config.toolsUrl} target="_blank" rel="noopener noreferrer">
 					{wp.i18n.__(
 						'Recover hidden widgets in a separate draft under Tools → Page Builder.',
