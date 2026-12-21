@@ -1,6 +1,5 @@
 import { Message, Switch, Tool } from './ui.tsx';
 
-const { __ } = wp.i18n;
 const { useRef, useState } = wp.element;
 
 type Block = {
@@ -172,13 +171,13 @@ function Canvas({ value, change, initial }: { initial: Block[] } & Props) {
 			<div className="sop-actions">
 				<Tool
 					icon="undo"
-					label={__('Undo block change', 'siteorigin-panels')}
+					label={wp.i18n.__('Undo block change', 'siteorigin-panels')}
 					disabled={!undo.current.length}
 					onClick={() => step(true)}
 				/>
 				<Tool
 					icon="redo"
-					label={__('Redo block change', 'siteorigin-panels')}
+					label={wp.i18n.__('Redo block change', 'siteorigin-panels')}
 					disabled={!redo.current.length}
 					onClick={() => step(false)}
 				/>
@@ -192,7 +191,7 @@ function Canvas({ value, change, initial }: { initial: Block[] } & Props) {
 				>
 					{error && (
 						<Message error>
-							{__(
+							{wp.i18n.__(
 								'This block needs the full WordPress editor. Your widget has not changed.',
 								'siteorigin-panels',
 							)}
@@ -221,10 +220,10 @@ export function BlockWidget({ value, change }: Props) {
 		<>
 			{wp.blocks?.getBlockType?.('core/paragraph') && (
 				<Switch
-					label={__('Block editor', 'siteorigin-panels')}
+					label={wp.i18n.__('Block editor', 'siteorigin-panels')}
 					choices={[
-						{ id: 'blocks', label: __('Blocks', 'siteorigin-panels') },
-						{ id: 'markup', label: __('Markup', 'siteorigin-panels') },
+						{ id: 'blocks', label: wp.i18n.__('Blocks', 'siteorigin-panels') },
+						{ id: 'markup', label: wp.i18n.__('Markup', 'siteorigin-panels') },
 					]}
 					value={initial ? 'blocks' : 'markup'}
 					onChange={(next) => {
@@ -247,14 +246,14 @@ export function BlockWidget({ value, change }: Props) {
 				<>
 					{unavailable && (
 						<Message>
-							{__(
+							{wp.i18n.__(
 								'This widget needs the full WordPress editor for visual changes. Edit the original markup here or convert the layout to WordPress blocks.',
 								'siteorigin-panels',
 							)}
 						</Message>
 					)}
 					<label className="sop-field">
-						<span>{__('Block markup', 'siteorigin-panels')}</span>
+						<span>{wp.i18n.__('Block markup', 'siteorigin-panels')}</span>
 						<textarea
 							className="sop-code"
 							rows={12}

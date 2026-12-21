@@ -1,7 +1,5 @@
 import { widgetOptionsName } from './controls.ts';
 
-const { __ } = wp.i18n;
-
 // Some versions use adjacent captions or table cells instead of labels.
 // Use the provider's localized text and leave explicitly labelled fields alone.
 function captions(form: HTMLElement) {
@@ -63,7 +61,8 @@ function connect(nav: HTMLUListElement, labelId: string) {
 		button.setAttribute('role', 'tab');
 		button.setAttribute('aria-controls', panel.id);
 		const name = (link.title || link.textContent || '').trim();
-		button.textContent = !name || name === '+' ? __('More options', 'siteorigin-panels') : name;
+		button.textContent =
+			!name || name === '+' ? wp.i18n.__('More options', 'siteorigin-panels') : name;
 		list.append(button);
 		tabs.push({ button, panel });
 	}
@@ -125,7 +124,7 @@ export function widgetOptions(root: HTMLElement, prefix: string, idBase: string)
 	section.className = 'sop-widget-options';
 	const title = root.ownerDocument.createElement('summary');
 	title.id = 'sop-options-' + prefix.replace(/[^\w-]+/g, '-');
-	title.textContent = __('Widget Options', 'siteorigin-panels');
+	title.textContent = wp.i18n.__('Widget Options', 'siteorigin-panels');
 	form.replaceWith(section);
 	section.append(title, form);
 	form.querySelectorAll<HTMLUListElement>('ul[class*="-tabnav-ul"]').forEach((nav) =>

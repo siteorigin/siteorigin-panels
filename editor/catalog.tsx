@@ -4,7 +4,7 @@ import { record, string } from './layout.ts';
 import { Starters } from './patterns.tsx';
 import { Busy, Button, Icon, Message, Search } from './ui.tsx';
 
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useEffect, useState, useRef } = wp.element;
 
 export type CatalogView = { source: string; page: number; query: string; requested: boolean };
@@ -65,7 +65,9 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 			.then((result) => {
 				if (controller.signal.aborted) return;
 				if (!Array.isArray(result?.items))
-					throw new Error(__('The layout list could not be read.', 'siteorigin-panels'));
+					throw new Error(
+						wp.i18n.__('The layout list could not be read.', 'siteorigin-panels'),
+					);
 				const items = result.items.filter(
 					(item) => record(item) && string(item.id) && string(item.title),
 				);
@@ -85,11 +87,11 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 			<Message error>
 				{error}{' '}
 				<Button onClick={() => refresh((value) => value + 1)}>
-					{__('Retry', 'siteorigin-panels')}
+					{wp.i18n.__('Retry', 'siteorigin-panels')}
 				</Button>
 			</Message>
 		);
-	if (!entries) return <Busy>{__('Finding layouts…', 'siteorigin-panels')}</Busy>;
+	if (!entries) return <Busy>{wp.i18n.__('Finding layouts…', 'siteorigin-panels')}</Busy>;
 	const total = entries.max_num_pages;
 	return (
 		<>
@@ -100,11 +102,11 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 						disabled={page <= 1}
 						onClick={() => change({ ...view, page: page - 1 })}
 					>
-						{__('Previous', 'siteorigin-panels')}
+						{wp.i18n.__('Previous', 'siteorigin-panels')}
 					</Button>
 					<span role="status">
 						{sprintf(
-							__('Page %1$d of %2$d', 'siteorigin-panels'),
+							wp.i18n.__('Page %1$d of %2$d', 'siteorigin-panels'),
 							page,
 							Math.max(total, page),
 						)}
@@ -114,12 +116,12 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 						disabled={page >= total}
 						onClick={() => change({ ...view, page: page + 1 })}
 					>
-						{__('Next', 'siteorigin-panels')}
+						{wp.i18n.__('Next', 'siteorigin-panels')}
 					</Button>
 				</div>
 			)}
 			{!entries.items.length && (
-				<p role="status">{__('No matching layouts found.', 'siteorigin-panels')}</p>
+				<p role="status">{wp.i18n.__('No matching layouts found.', 'siteorigin-panels')}</p>
 			)}
 			<div className="sop-catalog-items">
 				{entries.items.map((item) => {
@@ -169,11 +171,11 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 									target="_blank"
 									referrerPolicy="no-referrer"
 									aria-label={sprintf(
-										__('Preview %s in a new tab', 'siteorigin-panels'),
+										wp.i18n.__('Preview %s in a new tab', 'siteorigin-panels'),
 										title,
 									)}
 								>
-									{__('Preview', 'siteorigin-panels')}
+									{wp.i18n.__('Preview', 'siteorigin-panels')}
 								</a>
 							)}
 						</div>
@@ -209,7 +211,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 			if (controller.signal.aborted) return;
 			if (result?.enabled !== value)
 				throw new Error(
-					__('The directory preference could not be saved.', 'siteorigin-panels'),
+					wp.i18n.__('The directory preference could not be saved.', 'siteorigin-panels'),
 				);
 			config.directoryEnabled = value;
 			setEnabled(value);
@@ -232,7 +234,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 				{!!sources.length && (
 					<label className="sop-field">
 						<span className="sop-sr-only">
-							{__('Browse layouts', 'siteorigin-panels')}
+							{wp.i18n.__('Browse layouts', 'siteorigin-panels')}
 						</span>
 						<select
 							value={view.source}
@@ -244,7 +246,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 							}}
 						>
 							<option value="">
-								{__('Saved and starter layouts', 'siteorigin-panels')}
+								{wp.i18n.__('Saved and starter layouts', 'siteorigin-panels')}
 							</option>
 							{sources.map(([id, item]) => (
 								<option key={id} value={id}>
@@ -266,7 +268,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 						}}
 					>
 						<Search
-							placeholder={__('Search layouts', 'siteorigin-panels')}
+							placeholder={wp.i18n.__('Search layouts', 'siteorigin-panels')}
 							value={source ? draft : view.query}
 							set={(input) => {
 								if (source) setDraft(input);
@@ -276,8 +278,8 @@ export function Catalog({ view, change, load, pick }: Input) {
 						{source && (
 							<Button onClick={search} disabled={waiting}>
 								{external && !view.requested
-									? __('Browse', 'siteorigin-panels')
-									: __('Search', 'siteorigin-panels')}
+									? wp.i18n.__('Browse', 'siteorigin-panels')
+									: wp.i18n.__('Search', 'siteorigin-panels')}
 							</Button>
 						)}
 					</div>
@@ -292,11 +294,11 @@ export function Catalog({ view, change, load, pick }: Input) {
 				<div className="sop-catalog-consent">
 					<p>
 						{enabled
-							? __(
+							? wp.i18n.__(
 									'Online layout searches use the selected directory.',
 									'siteorigin-panels',
 								)
-							: __(
+							: wp.i18n.__(
 									'Allow this site to contact the online layout directory for listings and search results. This preference applies to your account. You can turn it off here.',
 									'siteorigin-panels',
 								)}
@@ -307,8 +309,8 @@ export function Catalog({ view, change, load, pick }: Input) {
 						disabled={waiting}
 					>
 						{enabled
-							? __('Disable online layouts', 'siteorigin-panels')
-							: __('Enable and browse', 'siteorigin-panels')}
+							? wp.i18n.__('Disable online layouts', 'siteorigin-panels')
+							: wp.i18n.__('Enable and browse', 'siteorigin-panels')}
 					</Button>
 				</div>
 			)}

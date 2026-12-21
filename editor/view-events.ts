@@ -12,7 +12,6 @@ import {
 import { editable, type Supports } from './supports.ts';
 
 const { useLayoutEffect, useRef } = wp.element;
-const { __ } = wp.i18n;
 
 function widgetView(scope: Scope, key: string) {
 	function cell() {
@@ -173,7 +172,7 @@ export function useViewEvents(
 				return;
 			apply(
 				widgetEdit(page, address, { ...item, instance, info }),
-				__('Edit widget', 'siteorigin-panels'),
+				wp.i18n.__('Edit widget', 'siteorigin-panels'),
 			);
 		};
 		return () => {
@@ -187,7 +186,7 @@ export function useViewEvents(
 		if (!page) {
 			scope.emit(
 				'load_panels_data_failed',
-				Error(__('This layout could not be read.', 'siteorigin-panels')),
+				Error(wp.i18n.__('This layout could not be read.', 'siteorigin-panels')),
 			);
 			return;
 		}

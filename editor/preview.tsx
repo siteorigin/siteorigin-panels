@@ -5,7 +5,7 @@ import { plainLayout, shell, replaceContents, viewport, type Device } from './pr
 import { editable, permissions, type Supports } from './supports.ts';
 import { Busy, Button, Message, Switch } from './ui.tsx';
 const { useEffect, useRef, useState, useLayoutEffect } = wp.element;
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 
 export type { Device } from './preview-document.ts';
 type Response = { html: string; css: string; contentPreview?: string };
@@ -31,13 +31,17 @@ export function Devices({ device, set }: { device: Device; set: (device: Device)
 	return (
 		<Switch
 			compact
-			label={__('Preview width', 'siteorigin-panels')}
+			label={wp.i18n.__('Preview width', 'siteorigin-panels')}
 			value={device}
 			onChange={set}
 			choices={[
-				{ id: 'desktop', icon: 'desktop', label: __('Desktop', 'siteorigin-panels') },
-				{ id: 'tablet', icon: 'tablet', label: __('Tablet', 'siteorigin-panels') },
-				{ id: 'mobile', icon: 'mobile', label: __('Mobile', 'siteorigin-panels') },
+				{
+					id: 'desktop',
+					icon: 'desktop',
+					label: wp.i18n.__('Desktop', 'siteorigin-panels'),
+				},
+				{ id: 'tablet', icon: 'tablet', label: wp.i18n.__('Tablet', 'siteorigin-panels') },
+				{ id: 'mobile', icon: 'mobile', label: wp.i18n.__('Mobile', 'siteorigin-panels') },
 			]}
 		/>
 	);
@@ -73,7 +77,7 @@ export function Preview({
 		if (live && measured && space.width > 0)
 			measured(
 				sprintf(
-					__('%1$d px · %2$d%%', 'siteorigin-panels'),
+					wp.i18n.__('%1$d px · %2$d%%', 'siteorigin-panels'),
 					pixels,
 					Math.round(scale * 100),
 				),
@@ -102,7 +106,7 @@ export function Preview({
 		const timeout = window.setTimeout(() => {
 			if (!signal.aborted)
 				problem(
-					__(
+					wp.i18n.__(
 						'The preview is taking longer than expected. You can continue editing.',
 						'siteorigin-panels',
 					),
@@ -114,7 +118,10 @@ export function Preview({
 					if (signal.aborted) return;
 					if (!reply || typeof reply.html !== 'string' || typeof reply.css !== 'string')
 						throw new Error(
-							__('The preview returned an unexpected response.', 'siteorigin-panels'),
+							wp.i18n.__(
+								'The preview returned an unexpected response.',
+								'siteorigin-panels',
+							),
 						);
 					if (frame.current?.contentWindow)
 						scroll.current = frame.current.contentWindow.scrollY;
@@ -161,12 +168,12 @@ export function Preview({
 		cleanup.current?.();
 		const doc = frame.current?.contentDocument;
 		if (!doc || !result) return;
-		doc.title = title || __('Layout preview', 'siteorigin-panels');
+		doc.title = title || wp.i18n.__('Layout preview', 'siteorigin-panels');
 		const root = replaceContents(
 			doc,
 			result.response.html,
 			result.response.css,
-			__('Open the WordPress preview to view embedded media.', 'siteorigin-panels'),
+			wp.i18n.__('Open the WordPress preview to view embedded media.', 'siteorigin-panels'),
 		);
 		if (!root) return;
 		const addresses = indexTargets(result.page);
@@ -186,7 +193,7 @@ export function Preview({
 				item.setAttribute(
 					'aria-label',
 					sprintf(
-						__('Edit widget %1$d · %2$s', 'siteorigin-panels'),
+						wp.i18n.__('Edit widget %1$d · %2$s', 'siteorigin-panels'),
 						index + 1,
 						description.slice(0, 96),
 					),
@@ -245,7 +252,7 @@ export function Preview({
 	const stale = pending || !!error || result?.page !== page;
 	const preview = result && (
 		<iframe
-			title={title || __('Layout preview', 'siteorigin-panels')}
+			title={title || wp.i18n.__('Layout preview', 'siteorigin-panels')}
 			className="sop-frame"
 			ref={frame}
 			referrerPolicy="no-referrer"
@@ -271,15 +278,17 @@ export function Preview({
 				<Message error={!!error}>
 					{error || message}{' '}
 					<Button icon="undo" onClick={() => refresh((i) => i + 1)}>
-						{__('Retry', 'siteorigin-panels')}
+						{wp.i18n.__('Retry', 'siteorigin-panels')}
 					</Button>
 				</Message>
 			)}
-			{pending && !result && <Busy>{__('Preparing preview…', 'siteorigin-panels')}</Busy>}
+			{pending && !result && (
+				<Busy>{wp.i18n.__('Preparing preview…', 'siteorigin-panels')}</Busy>
+			)}
 			{pending && result && (
 				<div className="sop-progress" role="status">
 					<span className="sop-sr-only">
-						{__('Updating preview…', 'siteorigin-panels')}
+						{wp.i18n.__('Updating preview…', 'siteorigin-panels')}
 					</span>
 				</div>
 			)}

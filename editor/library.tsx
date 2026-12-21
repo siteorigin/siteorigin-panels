@@ -8,16 +8,16 @@ import { copied, discardCopied, previousCopy } from './clipboard.ts';
 import { download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
 import { Busy, Button, Dialog, Icon, Message, Switch } from './ui.tsx';
 
-const { __, _n, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useEffect, useState, useRef } = wp.element;
 
 function summary(page: Page) {
 	const rows = page.rows.length;
 	const widgets = targets(page).length;
 	return (
-		sprintf(_n('%d row', '%d rows', rows, 'siteorigin-panels'), rows) +
+		sprintf(wp.i18n._n('%d row', '%d rows', rows, 'siteorigin-panels'), rows) +
 		' · ' +
-		sprintf(_n('%d widget', '%d widgets', widgets, 'siteorigin-panels'), widgets)
+		sprintf(wp.i18n._n('%d widget', '%d widgets', widgets, 'siteorigin-panels'), widgets)
 	);
 }
 
@@ -93,7 +93,7 @@ export function LayoutLibrary({
 		} catch {
 			choose(null);
 			fail(
-				__(
+				wp.i18n.__(
 					'This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged.',
 					'siteorigin-panels',
 				),
@@ -124,7 +124,7 @@ export function LayoutLibrary({
 	async function loadFile(value?: File) {
 		if (!value) return;
 		if (value.size > MAX_BYTES) {
-			fail(__('Choose a JSON file smaller than 16 MB.', 'siteorigin-panels'));
+			fail(wp.i18n.__('Choose a JSON file smaller than 16 MB.', 'siteorigin-panels'));
 			return;
 		}
 		await load(() => value.text());
@@ -133,7 +133,11 @@ export function LayoutLibrary({
 	return (
 		<Dialog
 			type="prebuilt"
-			title={paste ? __('Paste', 'siteorigin-panels') : __('Layouts', 'siteorigin-panels')}
+			title={
+				paste
+					? wp.i18n.__('Paste', 'siteorigin-panels')
+					: wp.i18n.__('Layouts', 'siteorigin-panels')
+			}
 			close={close}
 			size="large"
 			aside={
@@ -143,13 +147,13 @@ export function LayoutLibrary({
 					disabled={!page.rows.length}
 					onClick={() => download(page)}
 				>
-					{__('Export layout', 'siteorigin-panels')}
+					{wp.i18n.__('Export layout', 'siteorigin-panels')}
 				</Button>
 			}
 			actions={
 				<>
 					<Button tone="plain" onClick={close}>
-						{__('Cancel', 'siteorigin-panels')}
+						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
 					{selected && (
 						<Button
@@ -159,8 +163,8 @@ export function LayoutLibrary({
 							onClick={() => receive(selected, side, target)}
 						>
 							{replace
-								? __('Replace layout', 'siteorigin-panels')
-								: __('Insert', 'siteorigin-panels')}
+								? wp.i18n.__('Replace layout', 'siteorigin-panels')
+								: wp.i18n.__('Insert', 'siteorigin-panels')}
 						</Button>
 					)}
 				</>
@@ -168,21 +172,21 @@ export function LayoutLibrary({
 		>
 			<div className="sop-tabbar">
 				<Switch<Section>
-					label={__('Layout source', 'siteorigin-panels')}
+					label={wp.i18n.__('Layout source', 'siteorigin-panels')}
 					choices={[
 						{
 							id: 'layouts',
-							label: __('Library', 'siteorigin-panels'),
+							label: wp.i18n.__('Library', 'siteorigin-panels'),
 							icon: 'grid',
 						},
 						{
 							id: 'file',
-							label: __('Import file', 'siteorigin-panels'),
+							label: wp.i18n.__('Import file', 'siteorigin-panels'),
 							icon: 'upload',
 						},
 						{
 							id: 'clipboard',
-							label: __('Clipboard', 'siteorigin-panels'),
+							label: wp.i18n.__('Clipboard', 'siteorigin-panels'),
 							icon: 'paste',
 						},
 					]}
@@ -205,7 +209,7 @@ export function LayoutLibrary({
 					<>
 						<div className="sop-section-head">
 							<Button icon="left" tone="plain" onClick={clear}>
-								{__('Choose another', 'siteorigin-panels')}
+								{wp.i18n.__('Choose another', 'siteorigin-panels')}
 							</Button>
 							<strong>
 								{selected.kind === 'widget'
@@ -218,7 +222,7 @@ export function LayoutLibrary({
 										)
 									: selected.kind === 'column'
 										? sprintf(
-												_n(
+												wp.i18n._n(
 													'Column with %d widget',
 													'Column with %d widgets',
 													targets(selected.page).length,
@@ -242,7 +246,7 @@ export function LayoutLibrary({
 						)}
 						{selected.kind === 'layout' && !!page.rows.length && (
 							<Switch
-								label={__('Insertion position', 'siteorigin-panels')}
+								label={wp.i18n.__('Insertion position', 'siteorigin-panels')}
 								value={side}
 								onChange={(next) => {
 									position(next);
@@ -251,10 +255,16 @@ export function LayoutLibrary({
 								choices={[
 									{
 										id: 'before',
-										label: __('Insert before', 'siteorigin-panels'),
+										label: wp.i18n.__('Insert before', 'siteorigin-panels'),
 									},
-									{ id: 'after', label: __('Insert after', 'siteorigin-panels') },
-									{ id: 'replace', label: __('Replace', 'siteorigin-panels') },
+									{
+										id: 'after',
+										label: wp.i18n.__('Insert after', 'siteorigin-panels'),
+									},
+									{
+										id: 'replace',
+										label: wp.i18n.__('Replace', 'siteorigin-panels'),
+									},
 								]}
 							/>
 						)}
@@ -265,7 +275,7 @@ export function LayoutLibrary({
 									checked={confirmed}
 									onChange={(e) => confirm(e.target.checked)}
 								/>
-								{__(
+								{wp.i18n.__(
 									'Replace the current layout, including all rows and widgets.',
 									'siteorigin-panels',
 								)}
@@ -298,9 +308,11 @@ export function LayoutLibrary({
 						}}
 					>
 						<Icon name="upload" size={30} />
-						<h3>{__('Drop a Page Builder JSON file here', 'siteorigin-panels')}</h3>
+						<h3>
+							{wp.i18n.__('Drop a Page Builder JSON file here', 'siteorigin-panels')}
+						</h3>
 						<Button onClick={() => file.current?.click()}>
-							{__('Choose file', 'siteorigin-panels')}
+							{wp.i18n.__('Choose file', 'siteorigin-panels')}
 						</Button>
 						<input
 							type="file"
@@ -319,7 +331,7 @@ export function LayoutLibrary({
 							{saved && (
 								<>
 									<Button icon="paste" onClick={() => pick(saved)}>
-										{__(
+										{wp.i18n.__(
 											'Use the last item copied in this editor',
 											'siteorigin-panels',
 										)}
@@ -331,13 +343,16 @@ export function LayoutLibrary({
 											savedCopy('');
 										}}
 									>
-										{__('Clear saved copy', 'siteorigin-panels')}
+										{wp.i18n.__('Clear saved copy', 'siteorigin-panels')}
 									</Button>
 								</>
 							)}
 							{old && old !== saved && (
 								<Button icon="history" onClick={() => pick(old)}>
-									{__('Review the Page Builder 2 clipboard', 'siteorigin-panels')}
+									{wp.i18n.__(
+										'Review the Page Builder 2 clipboard',
+										'siteorigin-panels',
+									)}
 								</Button>
 							)}
 							{typeof navigator.clipboard?.readText === 'function' && (
@@ -349,7 +364,7 @@ export function LayoutLibrary({
 												return await navigator.clipboard.readText();
 											} catch {
 												throw Error(
-													__(
+													wp.i18n.__(
 														'Clipboard access is unavailable. Paste the data into the field below.',
 														'siteorigin-panels',
 													),
@@ -358,13 +373,13 @@ export function LayoutLibrary({
 										})
 									}
 								>
-									{__('Read device clipboard', 'siteorigin-panels')}
+									{wp.i18n.__('Read device clipboard', 'siteorigin-panels')}
 								</Button>
 							)}
 						</div>
 						<label className="sop-field">
 							<span>
-								{__(
+								{wp.i18n.__(
 									'Paste a copied row, column, widget or layout',
 									'siteorigin-panels',
 								)}
@@ -379,7 +394,7 @@ export function LayoutLibrary({
 						</label>
 						<div className="sop-actions">
 							<Button disabled={!text.trim()} onClick={() => pick(text)}>
-								{__('Review before inserting', 'siteorigin-panels')}
+								{wp.i18n.__('Review before inserting', 'siteorigin-panels')}
 							</Button>
 						</div>
 					</>
@@ -403,13 +418,13 @@ export function HistoryDialog({
 	return (
 		<Dialog
 			type="history"
-			title={__('History', 'siteorigin-panels')}
+			title={wp.i18n.__('History', 'siteorigin-panels')}
 			size="wide"
 			close={close}
 			actions={
 				<>
 					<Button tone="plain" onClick={close}>
-						{__('Close', 'siteorigin-panels')}
+						{wp.i18n.__('Close', 'siteorigin-panels')}
 					</Button>
 					<Button
 						tone="primary"
@@ -417,7 +432,7 @@ export function HistoryDialog({
 						disabled={index === history.cursor}
 						onClick={() => restore(index)}
 					>
-						{__('Restore', 'siteorigin-panels')}
+						{wp.i18n.__('Restore', 'siteorigin-panels')}
 					</Button>
 				</>
 			}
@@ -430,13 +445,13 @@ export function HistoryDialog({
 								<span>
 									{i === 0
 										? history.entries.length === 1
-											? __('Current', 'siteorigin-panels')
-											: __('Original', 'siteorigin-panels')
+											? wp.i18n.__('Current', 'siteorigin-panels')
+											: wp.i18n.__('Original', 'siteorigin-panels')
 										: item.label}
 								</span>
 								<small>
 									{i === history.cursor && history.entries.length > 1
-										? __('Current', 'siteorigin-panels')
+										? wp.i18n.__('Current', 'siteorigin-panels')
 										: new Date(item.when).toLocaleTimeString(undefined, {
 												hour: '2-digit',
 												minute: '2-digit',
@@ -454,7 +469,7 @@ export function HistoryDialog({
 						<Preview page={selected.page} />
 					) : (
 						<Message>
-							{__('The layout was empty at this point.', 'siteorigin-panels')}
+							{wp.i18n.__('The layout was empty at this point.', 'siteorigin-panels')}
 						</Message>
 					)}
 				</div>

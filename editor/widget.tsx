@@ -47,7 +47,7 @@ import {
 } from './ui.tsx';
 
 const { useEffect, useMemo, useRef, useState } = wp.element;
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 
 const icons: Record<string, string> = {
 	text: 'editor-paragraph',
@@ -116,13 +116,13 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 			.filter(([, item]) => available(item))
 			.sort(([a], [b]) => label(a).localeCompare(label(b)));
 		const categories = groupWidgets(entries, legacy().widget_dialog_tabs, recent, {
-			all: __('All widgets', 'siteorigin-panels'),
-			recent: __('Recent', 'siteorigin-panels'),
+			all: wp.i18n.__('All widgets', 'siteorigin-panels'),
+			recent: wp.i18n.__('Recent', 'siteorigin-panels'),
 			wordpress: 'WordPress',
 			siteorigin: 'SiteOrigin',
-			'so-widgets-bundle': __('Widgets Bundle', 'siteorigin-panels'),
-			panels: __('Page Builder', 'siteorigin-panels'),
-			recommended: __('Recommended', 'siteorigin-panels'),
+			'so-widgets-bundle': wp.i18n.__('Widgets Bundle', 'siteorigin-panels'),
+			panels: wp.i18n.__('Page Builder', 'siteorigin-panels'),
+			recommended: wp.i18n.__('Recommended', 'siteorigin-panels'),
 		});
 		return {
 			categories: categories.map((item) => ({
@@ -149,7 +149,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 	return (
 		<Dialog
 			type="widgets"
-			title={__('Add widget', 'siteorigin-panels')}
+			title={wp.i18n.__('Add widget', 'siteorigin-panels')}
 			size="wide"
 			close={close}
 		>
@@ -174,7 +174,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 			>
 				<div className="sop-library__filter">
 					<Search
-						placeholder={__('Search widgets', 'siteorigin-panels')}
+						placeholder={wp.i18n.__('Search widgets', 'siteorigin-panels')}
 						value={query}
 						set={set}
 					/>
@@ -182,7 +182,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 						{compact ? (
 							<label className="sop-field">
 								<span className="sop-sr-only">
-									{__('Widget group', 'siteorigin-panels')}
+									{wp.i18n.__('Widget group', 'siteorigin-panels')}
 								</span>
 								<select
 									value={group}
@@ -197,7 +197,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 							</label>
 						) : (
 							<Switch
-								label={__('Widget group', 'siteorigin-panels')}
+								label={wp.i18n.__('Widget group', 'siteorigin-panels')}
 								value={group}
 								onChange={select}
 								choices={categories}
@@ -216,7 +216,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 				{!list.length ? (
 					<div className="sop-inset">
 						<Message>
-							{__(
+							{wp.i18n.__(
 								'No matching widgets. Try a different search or group.',
 								'siteorigin-panels',
 							)}
@@ -355,7 +355,7 @@ export function WidgetDialog({
 					!response?.instance ||
 					(!record(response.instance) && !Array.isArray(response.instance))
 				)
-					throw Error(__('Could not validate this widget.', 'siteorigin-panels'));
+					throw Error(wp.i18n.__('Could not validate this widget.', 'siteorigin-panels'));
 				const normalized = fields(response.instance);
 				// Polylang removes its field for “All languages”. Keep the
 				// deliberate clear until the page save can compare it with the
@@ -378,7 +378,10 @@ export function WidgetDialog({
 				) ?? next;
 			if (!accepted?.info?.class || !record(accepted.instance))
 				throw Error(
-					__('The widget could not be saved. Check its settings.', 'siteorigin-panels'),
+					wp.i18n.__(
+						'The widget could not be saved. Check its settings.',
+						'siteorigin-panels',
+					),
 				);
 			if (create) rememberWidget(name);
 			apply(
@@ -445,17 +448,17 @@ export function WidgetDialog({
 			size={isLayout ? 'wide' : 'large'}
 			title={
 				create
-					? sprintf(__('Add %s', 'siteorigin-panels'), wpName)
-					: sprintf(__('Edit %s', 'siteorigin-panels'), wpName)
+					? sprintf(wp.i18n.__('Add %s', 'siteorigin-panels'), wpName)
+					: sprintf(wp.i18n.__('Edit %s', 'siteorigin-panels'), wpName)
 			}
 			actions={
 				<>
 					{readOnly ? (
-						<Button onClick={close}>{__('Close', 'siteorigin-panels')}</Button>
+						<Button onClick={close}>{wp.i18n.__('Close', 'siteorigin-panels')}</Button>
 					) : (
 						<>
 							<Button tone="plain" onClick={softClose} disabled={waiting}>
-								{__('Cancel', 'siteorigin-panels')}
+								{wp.i18n.__('Cancel', 'siteorigin-panels')}
 							</Button>
 							<Button
 								icon={create ? 'add' : 'check'}
@@ -464,12 +467,12 @@ export function WidgetDialog({
 								onClick={submit}
 							>
 								{waiting
-									? __('Applying…', 'siteorigin-panels')
+									? wp.i18n.__('Applying…', 'siteorigin-panels')
 									: savePreference?.checked
-										? __('Apply and save', 'siteorigin-panels')
+										? wp.i18n.__('Apply and save', 'siteorigin-panels')
 										: create
-											? __('Add widget', 'siteorigin-panels')
-											: __('Apply changes', 'siteorigin-panels')}
+											? wp.i18n.__('Add widget', 'siteorigin-panels')
+											: wp.i18n.__('Apply changes', 'siteorigin-panels')}
 							</Button>
 						</>
 					)}
@@ -478,7 +481,7 @@ export function WidgetDialog({
 			aside={
 				back && !dirty ? (
 					<Button icon="left" tone="plain" onClick={back}>
-						{__('Choose another widget', 'siteorigin-panels')}
+						{wp.i18n.__('Choose another widget', 'siteorigin-panels')}
 					</Button>
 				) : null
 			}
@@ -487,7 +490,7 @@ export function WidgetDialog({
 		>
 			<div className="sop-tabbar">
 				<Switch
-					label={__('Widget settings', 'siteorigin-panels')}
+					label={wp.i18n.__('Widget settings', 'siteorigin-panels')}
 					value={tab}
 					onChange={(next) => {
 						if (next === 'preview') setPreview(snapshot());
@@ -496,7 +499,7 @@ export function WidgetDialog({
 					choices={[
 						{
 							id: 'content',
-							label: __('Content', 'siteorigin-panels'),
+							label: wp.i18n.__('Content', 'siteorigin-panels'),
 							icon: 'widget',
 						},
 						...(contentOnly
@@ -504,13 +507,13 @@ export function WidgetDialog({
 							: [
 									{
 										id: 'styles' as const,
-										label: __('Styles', 'siteorigin-panels'),
+										label: wp.i18n.__('Styles', 'siteorigin-panels'),
 										icon: 'style' as const,
 									},
 								]),
 						{
 							id: 'preview',
-							label: __('Preview', 'siteorigin-panels'),
+							label: wp.i18n.__('Preview', 'siteorigin-panels'),
 							icon: 'preview',
 							disabled: !ready,
 						},
@@ -523,7 +526,7 @@ export function WidgetDialog({
 						aria-pressed={showLabel}
 						onClick={() => reveal(!showLabel)}
 					>
-						{__('Label', 'siteorigin-panels')}
+						{wp.i18n.__('Label', 'siteorigin-panels')}
 					</Button>
 				)}
 			</div>
@@ -534,11 +537,13 @@ export function WidgetDialog({
 					</Message>
 				)}
 				{readOnly && (
-					<Message>{__('This widget is read-only.', 'siteorigin-panels')}</Message>
+					<Message>
+						{wp.i18n.__('This widget is read-only.', 'siteorigin-panels')}
+					</Message>
 				)}
 				{!contentOnly && showLabel && (
 					<label className="sop-field">
-						<span>{__('Widget label', 'siteorigin-panels')}</span>
+						<span>{wp.i18n.__('Widget label', 'siteorigin-panels')}</span>
 						<input
 							type="text"
 							value={string(draft.info.label)}
@@ -581,19 +586,22 @@ export function WidgetDialog({
 					/>
 				)}
 				{tab === 'preview' && view && (
-					<Preview page={view} title={__('Widget preview', 'siteorigin-panels')} />
+					<Preview
+						page={view}
+						title={wp.i18n.__('Widget preview', 'siteorigin-panels')}
+					/>
 				)}
 			</div>
 			{confirmExit && (
 				<Confirm
-					title={__('Discard widget changes?', 'siteorigin-panels')}
-					accept={__('Discard changes', 'siteorigin-panels')}
+					title={wp.i18n.__('Discard widget changes?', 'siteorigin-panels')}
+					accept={wp.i18n.__('Discard changes', 'siteorigin-panels')}
 					ok={close}
 					cancel={() => confirm(false)}
 					warning
 				>
 					<p>
-						{__(
+						{wp.i18n.__(
 							'Changes made in this dialog have not been applied yet.',
 							'siteorigin-panels',
 						)}

@@ -10,7 +10,7 @@ import { bool, read, targets, type Data, type Layout } from './layout.ts';
 import { Icon } from './ui.tsx';
 
 const { useRef, useState } = wp.element;
-const { __, _n, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 type Attributes = Data & {
 	panelsData?: Layout | string;
 	builder_id?: string;
@@ -77,7 +77,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 			editor?.isSavingPost?.()
 		) {
 			throw new Error(
-				__(
+				wp.i18n.__(
 					'Use WordPress’s page controls to finish saving this post.',
 					'siteorigin-panels',
 				),
@@ -86,7 +86,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		await registry.dispatch('core/editor').savePost();
 		if (editor?.didPostSaveRequestSucceed?.() === false)
 			throw new Error(
-				__(
+				wp.i18n.__(
 					'WordPress could not save this post. Review the page notices and try again.',
 					'siteorigin-panels',
 				),
@@ -119,43 +119,51 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 								icon={<Icon name={editingNow ? 'preview' : 'edit'} size={20} />}
 								label={
 									editingNow
-										? __('Preview layout', 'siteorigin-panels')
-										: __('Edit layout', 'siteorigin-panels')
+										? wp.i18n.__('Preview layout', 'siteorigin-panels')
+										: wp.i18n.__('Edit layout', 'siteorigin-panels')
 								}
 								disabled={!filled}
 								onClick={toggle}
 							/>
 							<ToolbarButton
 								icon={<Icon name="add" size={20} />}
-								label={__('Add widget', 'siteorigin-panels')}
+								label={wp.i18n.__('Add widget', 'siteorigin-panels')}
 								disabled={!supports.addWidget}
 								onClick={() => api.current?.addWidget()}
 							/>
 							<ToolbarButton
 								icon={<Icon name="row" size={20} />}
-								label={__('Add row', 'siteorigin-panels')}
+								label={wp.i18n.__('Add row', 'siteorigin-panels')}
 								disabled={!supports.addRow}
 								onClick={() => api.current?.addRow()}
 							/>
 							<ToolbarButton
 								icon={<Icon name="expand" size={20} />}
-								label={__('Live editor', 'siteorigin-panels')}
+								label={wp.i18n.__('Live editor', 'siteorigin-panels')}
 								disabled={!filled || !supports.liveEditor}
 								onClick={() => api.current?.openLive()}
 							/>
 						</ToolbarGroup>
 					</BlockControls>
 					<InspectorControls>
-						<PanelBody title={__('SiteOrigin Layout', 'siteorigin-panels')} initialOpen>
+						<PanelBody
+							title={wp.i18n.__('SiteOrigin Layout', 'siteorigin-panels')}
+							initialOpen
+						>
 							<div className="sop sop-stack sop-inspector">
 								<p>
 									{sprintf(
-										_n('%d row', '%d rows', stats.rows, 'siteorigin-panels'),
+										wp.i18n._n(
+											'%d row',
+											'%d rows',
+											stats.rows,
+											'siteorigin-panels',
+										),
 										stats.rows,
 									)}{' '}
 									·{' '}
 									{sprintf(
-										_n(
+										wp.i18n._n(
 											'%d widget',
 											'%d widgets',
 											stats.widgets,
@@ -166,36 +174,36 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 								</p>
 								<Button variant="primary" disabled={!filled} onClick={toggle}>
 									{editingNow
-										? __('Preview layout', 'siteorigin-panels')
-										: __('Edit layout', 'siteorigin-panels')}
+										? wp.i18n.__('Preview layout', 'siteorigin-panels')
+										: wp.i18n.__('Edit layout', 'siteorigin-panels')}
 								</Button>
 								<Button
 									variant="secondary"
 									disabled={!supports.prebuilt}
 									onClick={() => api.current?.showLibrary()}
 								>
-									{__('Layouts and import', 'siteorigin-panels')}
+									{wp.i18n.__('Layouts and import', 'siteorigin-panels')}
 								</Button>
 								<Button
 									variant="secondary"
 									disabled={!supports.history}
 									onClick={() => api.current?.showHistory()}
 								>
-									{__('Layout history', 'siteorigin-panels')}
+									{wp.i18n.__('Layout history', 'siteorigin-panels')}
 								</Button>
 								<Button
 									variant="secondary"
 									disabled={!filled || !supports.liveEditor}
 									onClick={() => api.current?.openLive()}
 								>
-									{__('Open live editor', 'siteorigin-panels')}
+									{wp.i18n.__('Open live editor', 'siteorigin-panels')}
 								</Button>
 								<Button
 									variant="tertiary"
 									disabled={!filled || !canConvert}
 									onClick={() => api.current?.convert()}
 								>
-									{__('Convert to WordPress blocks', 'siteorigin-panels')}
+									{wp.i18n.__('Convert to WordPress blocks', 'siteorigin-panels')}
 								</Button>
 							</div>
 						</PanelBody>
@@ -236,7 +244,7 @@ function QuickAdd() {
 				wp.data.dispatch('core/block-editor').insertBlocks(wp.blocks.createBlock(blockName))
 			}
 		>
-			{__('Add SiteOrigin Layout', 'siteorigin-panels')}
+			{wp.i18n.__('Add SiteOrigin Layout', 'siteorigin-panels')}
 		</Entry>
 	);
 }
@@ -267,7 +275,7 @@ export function legacyLayoutNotice() {
 			.dispatch('core/notices')
 			?.createNotice(
 				'info',
-				__(
+				wp.i18n.__(
 					'This page uses WordPress blocks. You can recover an older Page Builder layout in a separate draft.',
 					'siteorigin-panels',
 				),
@@ -276,7 +284,7 @@ export function legacyLayoutNotice() {
 					isDismissible: true,
 					actions: [
 						{
-							label: __('View recovery options', 'siteorigin-panels'),
+							label: wp.i18n.__('View recovery options', 'siteorigin-panels'),
 							url: target.href,
 						},
 					],
@@ -292,17 +300,17 @@ export function registerBlock() {
 	wp.blocks.registerBlockType(blockName, {
 		apiVersion: 3,
 		usesContext: ['postId', 'postType'],
-		title: __('SiteOrigin Layout', 'siteorigin-panels'),
-		description: __(
+		title: wp.i18n.__('SiteOrigin Layout', 'siteorigin-panels'),
+		description: wp.i18n.__(
 			'Arrange rows, columns and widgets in a responsive layout.',
 			'siteorigin-panels',
 		),
 		category: 'design',
 		icon: <Icon name="logo" size={24} />,
 		keywords: [
-			__('Page Builder', 'siteorigin-panels'),
-			__('Grid', 'siteorigin-panels'),
-			__('Columns', 'siteorigin-panels'),
+			wp.i18n.__('Page Builder', 'siteorigin-panels'),
+			wp.i18n.__('Grid', 'siteorigin-panels'),
+			wp.i18n.__('Columns', 'siteorigin-panels'),
 		],
 		attributes: {
 			panelsData: { type: ['object', 'string'] },

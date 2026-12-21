@@ -3,7 +3,7 @@ import { read, type Page } from './layout.ts';
 import { classicPage } from './transfer.ts';
 import { Busy, Button, Confirm, Icon, Message, rowName } from './ui.tsx';
 
-const { __, _n, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useEffect, useState } = wp.element;
 
 type Props = {
@@ -27,18 +27,22 @@ function Outline({ page }: { page: Page }) {
 		0,
 	);
 	const countRows = sprintf(
-		_n('%d row', '%d rows', page.rows.length, 'siteorigin-panels'),
+		wp.i18n._n('%d row', '%d rows', page.rows.length, 'siteorigin-panels'),
 		page.rows.length,
 	);
 	const countWidgets = sprintf(
-		_n('%d widget', '%d widgets', widgets, 'siteorigin-panels'),
+		wp.i18n._n('%d widget', '%d widgets', widgets, 'siteorigin-panels'),
 		widgets,
 	);
 	return (
 		<details className="sop-section sop-outline">
 			<summary>
 				<Icon name="chevron" />
-				{sprintf(__('Review %1$s and %2$s', 'siteorigin-panels'), countRows, countWidgets)}
+				{sprintf(
+					wp.i18n.__('Review %1$s and %2$s', 'siteorigin-panels'),
+					countRows,
+					countWidgets,
+				)}
 			</summary>
 			<ol>
 				{page.rows.map((row, index) => (
@@ -52,7 +56,9 @@ function Outline({ page }: { page: Page }) {
 											<div key={widget.key}>{widgetTitle(widget)}</div>
 										))
 									) : (
-										<span>{__('Empty column', 'siteorigin-panels')}</span>
+										<span>
+											{wp.i18n.__('Empty column', 'siteorigin-panels')}
+										</span>
 									)}
 								</div>
 							))}
@@ -83,7 +89,9 @@ export function ExistingContent({ content, accept, cancel }: Props) {
 					: [];
 				const page = data.panelsData ? read(data.panelsData, false) : null;
 				if (page && (!page.rows.length || page.rows.some((row) => !row.columns.length)))
-					throw Error(__('The recovered layout is incomplete.', 'siteorigin-panels'));
+					throw Error(
+						wp.i18n.__('The recovered layout is incomplete.', 'siteorigin-panels'),
+					);
 				review({ page, warnings });
 			})
 			.catch((reason) => {
@@ -94,20 +102,20 @@ export function ExistingContent({ content, accept, cancel }: Props) {
 	const page = rebuild ? result?.page : null;
 	return (
 		<Confirm
-			title={__('Use the existing content?', 'siteorigin-panels')}
+			title={wp.i18n.__('Use the existing content?', 'siteorigin-panels')}
 			ok={() => accept(page || classicPage(content, textWidget()))}
 			cancel={cancel}
 			accept={
 				page
-					? __('Import layout', 'siteorigin-panels')
-					: __('Import content', 'siteorigin-panels')
+					? wp.i18n.__('Import layout', 'siteorigin-panels')
+					: wp.i18n.__('Import content', 'siteorigin-panels')
 			}
 		>
 			<div className="sop-stack">
 				{result?.page ? (
 					<fieldset className="sop-field sop-import">
 						<legend>
-							{__('Choose how to import this page.', 'siteorigin-panels')}
+							{wp.i18n.__('Choose how to import this page.', 'siteorigin-panels')}
 						</legend>
 						<label className={'sop-choice' + (!rebuild ? ' is-selected' : '')}>
 							<input
@@ -118,10 +126,13 @@ export function ExistingContent({ content, accept, cancel }: Props) {
 							/>
 							<span>
 								<strong>
-									{__('Keep the original HTML together', 'siteorigin-panels')}
+									{wp.i18n.__(
+										'Keep the original HTML together',
+										'siteorigin-panels',
+									)}
 								</strong>
 								<small>
-									{__(
+									{wp.i18n.__(
 										'Place all the WordPress content in a single widget.',
 										'siteorigin-panels',
 									)}
@@ -137,10 +148,10 @@ export function ExistingContent({ content, accept, cancel }: Props) {
 							/>
 							<span>
 								<strong>
-									{__('Recover rows and widgets', 'siteorigin-panels')}
+									{wp.i18n.__('Recover rows and widgets', 'siteorigin-panels')}
 								</strong>
 								<small>
-									{__(
+									{wp.i18n.__(
 										'Rebuild the layout from the settings found in the HTML. Review it before saving.',
 										'siteorigin-panels',
 									)}
@@ -150,26 +161,28 @@ export function ExistingContent({ content, accept, cancel }: Props) {
 					</fieldset>
 				) : (
 					<p>
-						{__(
+						{wp.i18n.__(
 							'The existing WordPress content will become a single widget. Review it before saving the page.',
 							'siteorigin-panels',
 						)}
 					</p>
 				)}
 				{check && !result && (
-					<Busy>{__('Checking the HTML for a layout…', 'siteorigin-panels')}</Busy>
+					<Busy>
+						{wp.i18n.__('Checking the HTML for a layout…', 'siteorigin-panels')}
+					</Busy>
 				)}
 				{result?.error && (
 					<Message error>
 						{result.error}
 						<Button tone="plain" onClick={() => retry((n) => n + 1)}>
-							{__('Try again', 'siteorigin-panels')}
+							{wp.i18n.__('Try again', 'siteorigin-panels')}
 						</Button>
 					</Message>
 				)}
 				{result && !result.page && !result.error && !result.warnings.length && (
 					<Message>
-						{__(
+						{wp.i18n.__(
 							'No complete layout was found. Keep the HTML together to preserve the page.',
 							'siteorigin-panels',
 						)}

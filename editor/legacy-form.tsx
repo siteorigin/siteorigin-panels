@@ -7,7 +7,6 @@ import { Busy, Button, Message } from './ui.tsx';
 import { widgetOptions } from './widget-options.ts';
 
 const { useEffect, useRef, useState } = wp.element;
-const { __ } = wp.i18n;
 
 type FormResult = { html: string; prefix: string };
 export type FormBridge = { snapshot: (base: Data) => Data; touched: boolean };
@@ -190,7 +189,7 @@ export function LegacyForm({
 				if (abort.signal.aborted) return;
 				if (typeof result?.html !== 'string' || !result.prefix)
 					throw Error(
-						__(
+						wp.i18n.__(
 							'This widget is unavailable. Its saved settings have been kept.',
 							'siteorigin-panels',
 						),
@@ -245,12 +244,12 @@ export function LegacyForm({
 	}, [widgetClass, bridge, retry, postId, extensionsOnly]);
 	return (
 		<>
-			{loading && <Busy>{__('Loading widget settings…', 'siteorigin-panels')}</Busy>}
+			{loading && <Busy>{wp.i18n.__('Loading widget settings…', 'siteorigin-panels')}</Busy>}
 			{problem && (
 				<Message error>
 					{problem}{' '}
 					<Button onClick={() => again((i) => i + 1)}>
-						{__('Retry', 'siteorigin-panels')}
+						{wp.i18n.__('Retry', 'siteorigin-panels')}
 					</Button>
 				</Message>
 			)}

@@ -3,7 +3,6 @@ import { rowMove, sameColumn, widgetAt, widgetMove, type Page, type Target } fro
 import { rowName } from './ui.tsx';
 
 const { useEffect, useRef } = wp.element;
-const { __ } = wp.i18n;
 type Source = { kind: 'row'; index: number } | { kind: 'widget'; from: Target };
 type Slot = { anchor: HTMLElement; side: 'before' | 'after' | 'inside'; commit: () => void };
 
@@ -34,7 +33,10 @@ function slot(
 			anchor,
 			side: after ? 'after' : 'before',
 			commit: () =>
-				change(rowMove(page, source.index, to), __('Move row', 'siteorigin-panels')),
+				change(
+					rowMove(page, source.index, to),
+					wp.i18n.__('Move row', 'siteorigin-panels'),
+				),
 		};
 	}
 	const column = element.closest<HTMLElement>('[data-so-column-index]');
@@ -59,7 +61,10 @@ function slot(
 		anchor,
 		side: before ? 'before' : widgets.length ? 'after' : 'inside',
 		commit: () =>
-			change(widgetMove(page, source.from, final), __('Move widget', 'siteorigin-panels')),
+			change(
+				widgetMove(page, source.from, final),
+				wp.i18n.__('Move widget', 'siteorigin-panels'),
+			),
 	};
 }
 

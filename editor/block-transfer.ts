@@ -3,7 +3,7 @@ import { exchange, locked, type OtherLayout, type OtherLayouts } from './exchang
 import { detached, fields, read, string, write, type Data, type Page } from './layout.ts';
 import { allowedChange, type Supports } from './supports.ts';
 
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const store = 'core/block-editor';
 type Block = {
 	clientId: string;
@@ -88,13 +88,13 @@ export function hasOtherLayouts(blocks: Selectors, id: string, supports: Support
 	);
 }
 function describe(block: Block, page: Page, index: number) {
-	const title = sprintf(__('Layout %d', 'siteorigin-panels'), index + 1);
+	const title = sprintf(wp.i18n.__('Layout %d', 'siteorigin-panels'), index + 1);
 	const widget = page.rows[0]?.columns.find((column) => column.widgets.length)?.widgets[0];
 	const name =
 		string(fields(block.attributes.metadata).name).trim() ||
 		string(page.rows[0]?.fields.label).trim() ||
 		(widget && (widgetSubtitle(widget) || widgetTitle(widget))) ||
-		(!page.rows.length ? __('Empty layout', 'siteorigin-panels') : '');
+		(!page.rows.length ? wp.i18n.__('Empty layout', 'siteorigin-panels') : '');
 	return name ? title + ' · ' + name.slice(0, 72) : title;
 }
 function fingerprint(block: Block | null) {

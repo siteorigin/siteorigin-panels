@@ -21,7 +21,7 @@ import {
 	columnName,
 	type SavePreference,
 } from './ui.tsx';
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useState, useRef } = wp.element;
 type RowInput = {
 	row?: Row;
@@ -47,7 +47,7 @@ export function RatioPicture({ values }: { values: number[] }) {
 export function defaultPresets(count: number) {
 	const options = [
 		{
-			label: __('Equal', 'siteorigin-panels'),
+			label: wp.i18n.__('Equal', 'siteorigin-panels'),
 			values: Array(count).fill(1),
 			ratio: 1,
 			reverse: false,
@@ -103,7 +103,7 @@ export function Divider({
 		<div
 			role="separator"
 			aria-label={sprintf(
-				__('Resize columns %d and %d', 'siteorigin-panels'),
+				wp.i18n.__('Resize columns %d and %d', 'siteorigin-panels'),
 				index + 1,
 				index + 2,
 			)}
@@ -298,13 +298,17 @@ export function RowDialog({
 		<Dialog
 			type="row"
 			savePreference={savePreference}
-			title={row ? __('Edit row', 'siteorigin-panels') : __('Add row', 'siteorigin-panels')}
+			title={
+				row
+					? wp.i18n.__('Edit row', 'siteorigin-panels')
+					: wp.i18n.__('Add row', 'siteorigin-panels')
+			}
 			size="large"
 			close={softClose}
 			actions={
 				<>
 					<Button tone="plain" onClick={softClose}>
-						{__('Cancel', 'siteorigin-panels')}
+						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
 					<Button
 						icon={row ? 'check' : 'add'}
@@ -313,10 +317,10 @@ export function RowDialog({
 						disabled={count === 0 || savePreference?.busy}
 					>
 						{savePreference?.checked
-							? __('Apply and save', 'siteorigin-panels')
+							? wp.i18n.__('Apply and save', 'siteorigin-panels')
 							: row
-								? __('Apply changes', 'siteorigin-panels')
-								: __('Add row', 'siteorigin-panels')}
+								? wp.i18n.__('Apply changes', 'siteorigin-panels')
+								: wp.i18n.__('Add row', 'siteorigin-panels')}
 					</Button>
 				</>
 			}
@@ -325,14 +329,22 @@ export function RowDialog({
 				<Switch
 					value={tab}
 					onChange={setTab}
-					label={__('Row settings', 'siteorigin-panels')}
+					label={wp.i18n.__('Row settings', 'siteorigin-panels')}
 					choices={[
-						{ id: 'layout', icon: 'columns', label: __('Layout', 'siteorigin-panels') },
-						{ id: 'row', icon: 'style', label: __('Row styles', 'siteorigin-panels') },
+						{
+							id: 'layout',
+							icon: 'columns',
+							label: wp.i18n.__('Layout', 'siteorigin-panels'),
+						},
+						{
+							id: 'row',
+							icon: 'style',
+							label: wp.i18n.__('Row styles', 'siteorigin-panels'),
+						},
 						{
 							id: 'column',
 							icon: 'grid',
-							label: __('Column styles', 'siteorigin-panels'),
+							label: wp.i18n.__('Column styles', 'siteorigin-panels'),
 							disabled: !count,
 						},
 					]}
@@ -342,16 +354,19 @@ export function RowDialog({
 				{tab === 'layout' && (
 					<>
 						<div className="sop-section-head">
-							<h3>{__('Columns', 'siteorigin-panels')}</h3>
+							<h3>{wp.i18n.__('Columns', 'siteorigin-panels')}</h3>
 							<div className="sop-actions">
 								<Tool
 									icon="left"
-									label={__('Remove a column', 'siteorigin-panels')}
+									label={wp.i18n.__('Remove a column', 'siteorigin-panels')}
 									disabled={count <= 1}
 									onClick={() => countChange(count - 1)}
 								/>
 								<select
-									aria-label={__('Number of columns', 'siteorigin-panels')}
+									aria-label={wp.i18n.__(
+										'Number of columns',
+										'siteorigin-panels',
+									)}
 									value={count}
 									onChange={(e) => countChange(Number(e.target.value))}
 								>
@@ -366,7 +381,7 @@ export function RowDialog({
 								</select>
 								<Tool
 									icon="add"
-									label={__('Add a column', 'siteorigin-panels')}
+									label={wp.i18n.__('Add a column', 'siteorigin-panels')}
 									disabled={count >= Math.max(32, row?.columns.length || 0)}
 									onClick={() => countChange(count + 1)}
 								/>
@@ -374,7 +389,7 @@ export function RowDialog({
 						</div>
 						{narrowed && (
 							<Message>
-								{__(
+								{wp.i18n.__(
 									'Widgets in removed columns move to the last remaining column. Styles on removed columns will be discarded.',
 									'siteorigin-panels',
 								)}
@@ -393,11 +408,17 @@ export function RowDialog({
 									<button
 										type="button"
 										aria-label={sprintf(
-											__('Edit %1$s styles, %2$s%%', 'siteorigin-panels'),
+											wp.i18n.__(
+												'Edit %1$s styles, %2$s%%',
+												'siteorigin-panels',
+											),
 											columnName(i),
 											percentage(values[i]),
 										)}
-										title={__('Edit column styles', 'siteorigin-panels')}
+										title={wp.i18n.__(
+											'Edit column styles',
+											'siteorigin-panels',
+										)}
 										onClick={() => {
 											select(i);
 											setTab('column');
@@ -419,7 +440,7 @@ export function RowDialog({
 						{count > 1 && (
 							<>
 								<p className="sop-help">
-									{__(
+									{wp.i18n.__(
 										'Drag a divider or use its arrow keys. Select a column to change its styles.',
 										'siteorigin-panels',
 									)}
@@ -451,7 +472,7 @@ export function RowDialog({
 								<details className="sop-section">
 									<summary>
 										<Icon name="chevron" />
-										{__('Exact widths and ratios', 'siteorigin-panels')}
+										{wp.i18n.__('Exact widths and ratios', 'siteorigin-panels')}
 									</summary>
 									<div className="sop-widths">
 										{current.columns.map((col, i) => (
@@ -465,7 +486,7 @@ export function RowDialog({
 									</div>
 									<div className="sop-actions sop-ratios">
 										<label>
-											{__('Ratio', 'siteorigin-panels')}{' '}
+											{wp.i18n.__('Ratio', 'siteorigin-panels')}{' '}
 											<input
 												type="number"
 												value={customRatio}
@@ -477,7 +498,7 @@ export function RowDialog({
 										</label>
 										<Tool
 											icon="convert"
-											label={__('Reverse ratio', 'siteorigin-panels')}
+											label={wp.i18n.__('Reverse ratio', 'siteorigin-panels')}
 											aria-pressed={reverse}
 											onClick={() => flip(!reverse)}
 										/>
@@ -491,7 +512,7 @@ export function RowDialog({
 											}
 											disabled={!validFactor || count > 32}
 										>
-											{__('Apply ratio', 'siteorigin-panels')}
+											{wp.i18n.__('Apply ratio', 'siteorigin-panels')}
 										</Button>
 									</div>
 								</details>
@@ -499,21 +520,23 @@ export function RowDialog({
 						)}
 						<div className="sop-meta">
 							<label className="sop-field">
-								<span>{__('Row label', 'siteorigin-panels')}</span>
+								<span>{wp.i18n.__('Row label', 'siteorigin-panels')}</span>
 								<input
 									type="text"
-									placeholder={__('Optional', 'siteorigin-panels')}
+									placeholder={wp.i18n.__('Optional', 'siteorigin-panels')}
 									value={string(current.fields.label)}
 									onChange={(e) => editMeta({ label: e.target.value })}
 								/>
 							</label>
 							{Object.keys(config.rowColors).length > 0 && (
 								<fieldset className="sop-field">
-									<legend>{__('Label color', 'siteorigin-panels')}</legend>
+									<legend>
+										{wp.i18n.__('Label color', 'siteorigin-panels')}
+									</legend>
 									<div className="sop-actions sop-swatches">
 										<Tool
 											icon="close"
-											label={__('No color', 'siteorigin-panels')}
+											label={wp.i18n.__('No color', 'siteorigin-panels')}
 											aria-pressed={!labelColor}
 											onClick={() => editMeta({ color_label: '' })}
 										/>
@@ -553,7 +576,9 @@ export function RowDialog({
 							<div className="sop-column-tabs">
 								{count > 5 ? (
 									<label className="sop-field">
-										<span>{__('Choose column', 'siteorigin-panels')}</span>
+										<span>
+											{wp.i18n.__('Choose column', 'siteorigin-panels')}
+										</span>
 										<select
 											value={selected}
 											onChange={(e) => select(Number(e.target.value))}
@@ -571,7 +596,7 @@ export function RowDialog({
 											id: String(i),
 											label: columnName(i),
 										}))}
-										label={__('Choose column', 'siteorigin-panels')}
+										label={wp.i18n.__('Choose column', 'siteorigin-panels')}
 										value={String(selected)}
 										onChange={(next) => select(Number(next))}
 									/>
@@ -599,22 +624,22 @@ export function RowDialog({
 			{confirmExit && (
 				<Dialog
 					type="confirm"
-					title={__('Discard changes to this row?', 'siteorigin-panels')}
+					title={wp.i18n.__('Discard changes to this row?', 'siteorigin-panels')}
 					close={() => setExit(false)}
 					size="small"
 					actions={
 						<>
 							<Button onClick={() => setExit(false)}>
-								{__('Keep editing', 'siteorigin-panels')}
+								{wp.i18n.__('Keep editing', 'siteorigin-panels')}
 							</Button>
 							<Button tone="warning" onClick={close}>
-								{__('Discard changes', 'siteorigin-panels')}
+								{wp.i18n.__('Discard changes', 'siteorigin-panels')}
 							</Button>
 						</>
 					}
 				>
 					<p className="sop-inset">
-						{__(
+						{wp.i18n.__(
 							'Changes made in this dialog have not been applied yet.',
 							'siteorigin-panels',
 						)}
@@ -644,12 +669,12 @@ export function ColumnDialog({
 		<Dialog
 			type="cell"
 			savePreference={savePreference}
-			title={sprintf(__('Column %d styles', 'siteorigin-panels'), index + 1)}
+			title={sprintf(wp.i18n.__('Column %d styles', 'siteorigin-panels'), index + 1)}
 			close={close}
 			actions={
 				<>
 					<Button tone="plain" onClick={close}>
-						{__('Cancel', 'siteorigin-panels')}
+						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
 					<Button
 						icon="check"
@@ -667,8 +692,8 @@ export function ColumnDialog({
 						}
 					>
 						{savePreference?.checked
-							? __('Apply and save', 'siteorigin-panels')
-							: __('Apply changes', 'siteorigin-panels')}
+							? wp.i18n.__('Apply and save', 'siteorigin-panels')
+							: wp.i18n.__('Apply changes', 'siteorigin-panels')}
 					</Button>
 				</>
 			}

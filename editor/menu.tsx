@@ -18,7 +18,7 @@ import {
 import { Button, Confirm, Tool, type Mark } from './ui.tsx';
 
 const { useEffect, useLayoutEffect, useRef, useState } = wp.element;
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 
 export type MenuAction = {
 	label: string;
@@ -131,7 +131,7 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 		const below = context === 'widget';
 		if (below)
 			custom.push({
-				label: __('Add widget below…', 'siteorigin-panels'),
+				label: wp.i18n.__('Add widget below…', 'siteorigin-panels'),
 				icon: 'add',
 				priority: 81,
 				run: () => props.add?.(),
@@ -146,8 +146,8 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 			custom.push({
 				label: sprintf(
 					below
-						? __('Add %s below', 'siteorigin-panels')
-						: __('Add %s', 'siteorigin-panels'),
+						? wp.i18n.__('Add %s below', 'siteorigin-panels')
+						: wp.i18n.__('Add %s', 'siteorigin-panels'),
 					widgetLabel(id),
 				),
 				icon: 'widget',
@@ -400,7 +400,7 @@ export function Actions(props: Props) {
 			{pending && (
 				<Confirm
 					title={pending.label}
-					accept={__('Continue', 'siteorigin-panels')}
+					accept={wp.i18n.__('Continue', 'siteorigin-panels')}
 					cancel={() => confirm(null)}
 					ok={() => {
 						confirm(null);
@@ -408,7 +408,12 @@ export function Actions(props: Props) {
 					}}
 					warning={pending.destructive}
 				>
-					<p>{__('Apply this action to the selected content?', 'siteorigin-panels')}</p>
+					<p>
+						{wp.i18n.__(
+							'Apply this action to the selected content?',
+							'siteorigin-panels',
+						)}
+					</p>
 				</Confirm>
 			)}
 		</div>

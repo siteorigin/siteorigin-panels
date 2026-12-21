@@ -1,6 +1,6 @@
 import { useDialogEvents, type DialogKind } from './extensions.ts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useRef } = wp.element;
 
 const marks = {
@@ -165,7 +165,7 @@ export function Dialog({
 							{savePreference && (
 								<label
 									className="sop-check"
-									title={__(
+									title={wp.i18n.__(
 										'Save all changes to this page when you apply.',
 										'siteorigin-panels',
 									)}
@@ -178,7 +178,7 @@ export function Dialog({
 											savePreference.change(event.target.checked)
 										}
 									/>
-									{__('Save all changes now', 'siteorigin-panels')}
+									{wp.i18n.__('Save all changes now', 'siteorigin-panels')}
 								</label>
 							)}
 						</div>
@@ -240,7 +240,11 @@ export function Message({
 			<Icon name={error ? 'alert' : 'info'} />
 			<div>{children}</div>
 			{onClose && (
-				<Tool icon="close" label={__('Dismiss', 'siteorigin-panels')} onClick={onClose} />
+				<Tool
+					icon="close"
+					label={wp.i18n.__('Dismiss', 'siteorigin-panels')}
+					onClick={onClose}
+				/>
 			)}
 		</div>
 	);
@@ -250,7 +254,7 @@ export function Busy({ children }: { children?: ReactNode }) {
 	return (
 		<div className="sop-busy" role="status">
 			<span aria-hidden="true" />
-			{children || __('Loading…', 'siteorigin-panels')}
+			{children || wp.i18n.__('Loading…', 'siteorigin-panels')}
 		</div>
 	);
 }
@@ -302,7 +306,7 @@ export function Confirm({
 			actions={
 				<>
 					<Button tone="plain" onClick={cancel}>
-						{__('Cancel', 'siteorigin-panels')}
+						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
 					<Button tone={warning ? 'warning' : 'primary'} onClick={ok}>
 						{accept}
@@ -318,9 +322,9 @@ export function Confirm({
 export function rowName(index: number, label?: unknown) {
 	return (
 		(typeof label === 'string' && label.trim()) ||
-		sprintf(__('Row %d', 'siteorigin-panels'), index + 1)
+		sprintf(wp.i18n.__('Row %d', 'siteorigin-panels'), index + 1)
 	);
 }
 export function columnName(index: number) {
-	return sprintf(__('Column %d', 'siteorigin-panels'), index + 1);
+	return sprintf(wp.i18n.__('Column %d', 'siteorigin-panels'), index + 1);
 }

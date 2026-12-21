@@ -5,7 +5,7 @@ import { downloadSource } from './transfer.ts';
 import { Button, Confirm, Icon, Message } from './ui.tsx';
 
 const { useEffect, useRef, useState } = wp.element;
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 
 function tokenField(container: HTMLElement, token: string) {
 	let input = container.querySelector<HTMLInputElement>(
@@ -141,23 +141,26 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 		return visible ? (
 			<div className="sop-feedback sop-recovery-status" role="status">
 				<Icon name="check" size={14} />
-				{sprintf(__('Recovery copy saved at %s', 'siteorigin-panels'), when(view.modified))}
+				{sprintf(
+					wp.i18n.__('Recovery copy saved at %s', 'siteorigin-panels'),
+					when(view.modified),
+				)}
 			</div>
 		) : null;
 	if (view.kind === 'error')
 		return (
 			<Message error>
 				{view.conflict
-					? __(
+					? wp.i18n.__(
 							'The page or its recovery copy changed elsewhere. Download your layout before reloading this page.',
 							'siteorigin-panels',
 						)
-					: __(
+					: wp.i18n.__(
 							'Page Builder could not save a recovery copy. Save this page to keep your work.',
 							'siteorigin-panels',
 						)}{' '}
 				<Button tone="plain" onClick={worker.retry}>
-					{__('Check again', 'siteorigin-panels')}
+					{wp.i18n.__('Check again', 'siteorigin-panels')}
 				</Button>
 			</Message>
 		);
@@ -168,15 +171,17 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 			<Message error={failed}>
 				<strong>
 					{sprintf(
-						__('An unsaved layout is available from %s.', 'siteorigin-panels'),
+						wp.i18n.__('An unsaved layout is available from %s.', 'siteorigin-panels'),
 						when(copy.modified),
 					)}
 				</strong>
-				{copy.stale && <> {__('This page has changed since then.', 'siteorigin-panels')}</>}
+				{copy.stale && (
+					<> {wp.i18n.__('This page has changed since then.', 'siteorigin-panels')}</>
+				)}
 				{edited && (
 					<>
 						{' '}
-						{__(
+						{wp.i18n.__(
 							'Recovery is paused until you restore or discard this copy.',
 							'siteorigin-panels',
 						)}
@@ -185,7 +190,7 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 				{failed && (
 					<>
 						{' '}
-						{__(
+						{wp.i18n.__(
 							'The copy could not be discarded. Please try again.',
 							'siteorigin-panels',
 						)}
@@ -197,7 +202,7 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 						disabled={deleting}
 						onClick={() => (warning ? ask('restore') : restore(copy))}
 					>
-						{__('Restore layout', 'siteorigin-panels')}
+						{wp.i18n.__('Restore layout', 'siteorigin-panels')}
 					</Button>
 					<Button
 						disabled={deleting}
@@ -208,17 +213,17 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 							)
 						}
 					>
-						{__('Download copy', 'siteorigin-panels')}
+						{wp.i18n.__('Download copy', 'siteorigin-panels')}
 					</Button>
 					<Button tone="plain" disabled={deleting} onClick={() => ask('discard')}>
-						{__('Discard copy', 'siteorigin-panels')}
+						{wp.i18n.__('Discard copy', 'siteorigin-panels')}
 					</Button>
 				</div>
 			</Message>
 			{confirm === 'restore' && (
 				<Confirm
-					title={__('Replace the current layout?', 'siteorigin-panels')}
-					accept={__('Restore layout', 'siteorigin-panels')}
+					title={wp.i18n.__('Replace the current layout?', 'siteorigin-panels')}
+					accept={wp.i18n.__('Restore layout', 'siteorigin-panels')}
 					warning
 					ok={() => {
 						ask(null);
@@ -227,21 +232,21 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 					cancel={() => ask(null)}
 				>
 					{copy.stale
-						? __(
+						? wp.i18n.__(
 								'The page changed after this copy was saved. Restoring it replaces the layout in the editor and may undo newer edits.',
 								'siteorigin-panels',
 							)
-						: __(
+						: wp.i18n.__(
 								'Restoring this copy replaces the content currently in the editor.',
 								'siteorigin-panels',
 							)}{' '}
-					{__('Review the result before saving the page.', 'siteorigin-panels')}
+					{wp.i18n.__('Review the result before saving the page.', 'siteorigin-panels')}
 				</Confirm>
 			)}
 			{confirm === 'discard' && (
 				<Confirm
-					title={__('Discard the recovery copy?', 'siteorigin-panels')}
-					accept={__('Discard copy', 'siteorigin-panels')}
+					title={wp.i18n.__('Discard the recovery copy?', 'siteorigin-panels')}
+					accept={wp.i18n.__('Discard copy', 'siteorigin-panels')}
 					warning
 					ok={() => {
 						ask(null);
@@ -249,7 +254,7 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 					}}
 					cancel={() => ask(null)}
 				>
-					{__(
+					{wp.i18n.__(
 						'This permanently deletes the recovery copy. The content in the editor stays as it is.',
 						'siteorigin-panels',
 					)}

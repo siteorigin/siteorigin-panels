@@ -1,7 +1,6 @@
 import { string } from './layout.ts';
 import { Button, Tool, Message } from './ui.tsx';
 const { useEffect, useRef, useState } = wp.element;
-const { __ } = wp.i18n;
 export type Attachment = {
 	id: number;
 	url: string;
@@ -41,7 +40,7 @@ export function Picker({ kind = 'image', multiple = false, pick, label, ids = []
 		const picker = wp.media({
 			title: label,
 			library: { type: kind },
-			button: { text: __('Use selection', 'siteorigin-panels') },
+			button: { text: wp.i18n.__('Use selection', 'siteorigin-panels') },
 			multiple,
 		});
 		frame.current = picker;
@@ -67,7 +66,7 @@ export function Picker({ kind = 'image', multiple = false, pick, label, ids = []
 			</Button>
 			{error && (
 				<Message error>
-					{__('The media library could not be opened.', 'siteorigin-panels')}
+					{wp.i18n.__('The media library could not be opened.', 'siteorigin-panels')}
 				</Message>
 			)}
 		</>
@@ -108,8 +107,8 @@ export function ImageField({
 				<Picker
 					label={
 						id
-							? __('Replace image', 'siteorigin-panels')
-							: __('Choose image', 'siteorigin-panels')
+							? wp.i18n.__('Replace image', 'siteorigin-panels')
+							: wp.i18n.__('Choose image', 'siteorigin-panels')
 					}
 					ids={[Number(id)]}
 					pick={([file]) => onChange(file.id, file.url)}
@@ -117,13 +116,13 @@ export function ImageField({
 				{(!!id || value !== '') && (
 					<Tool
 						icon="remove"
-						label={__('Remove image', 'siteorigin-panels')}
+						label={wp.i18n.__('Remove image', 'siteorigin-panels')}
 						onClick={() => onChange('', '')}
 					/>
 				)}
 			</div>
 			<label className="sop-url">
-				<span>{__('Image URL', 'siteorigin-panels')}</span>
+				<span>{wp.i18n.__('Image URL', 'siteorigin-panels')}</span>
 				<input
 					type="url"
 					placeholder="https://"

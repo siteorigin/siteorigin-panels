@@ -40,7 +40,7 @@ import { Button, Icon, Tool, columnName, rowName } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
 import { WidgetIcon } from './widget.tsx';
 const { useState, useLayoutEffect } = wp.element;
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 
 type Props = {
 	container: React.MutableRefObject<HTMLDivElement | null>;
@@ -103,21 +103,21 @@ export function Canvas({
 		if (!supports.addRow)
 			return (
 				<div className="sop-empty">
-					{__('No rows in this template.', 'siteorigin-panels')}
+					{wp.i18n.__('No rows in this template.', 'siteorigin-panels')}
 				</div>
 			);
 		const choices = [
-			{ layout: [1], label: __('One column', 'siteorigin-panels') },
-			{ layout: [1, 1], label: __('Two columns', 'siteorigin-panels') },
-			{ layout: [1, 2], label: __('Narrow left', 'siteorigin-panels') },
-			{ layout: [2, 1], label: __('Narrow right', 'siteorigin-panels') },
-			{ layout: [1, 1, 1], label: __('Three columns', 'siteorigin-panels') },
-			{ layout: [1, 1, 1, 1], label: __('Four columns', 'siteorigin-panels') },
+			{ layout: [1], label: wp.i18n.__('One column', 'siteorigin-panels') },
+			{ layout: [1, 1], label: wp.i18n.__('Two columns', 'siteorigin-panels') },
+			{ layout: [1, 2], label: wp.i18n.__('Narrow left', 'siteorigin-panels') },
+			{ layout: [2, 1], label: wp.i18n.__('Narrow right', 'siteorigin-panels') },
+			{ layout: [1, 1, 1], label: wp.i18n.__('Three columns', 'siteorigin-panels') },
+			{ layout: [1, 1, 1, 1], label: wp.i18n.__('Four columns', 'siteorigin-panels') },
 		];
 		return (
 			<div className="sop-empty">
 				<div className="sop-empty-title">
-					{__('Choose columns for your first row', 'siteorigin-panels')}
+					{wp.i18n.__('Choose columns for your first row', 'siteorigin-panels')}
 				</div>
 				<div className="sop-empty-options">
 					{choices.map(({ layout, label }, i) => (
@@ -127,7 +127,7 @@ export function Canvas({
 							onClick={() =>
 								apply(
 									rowInsert(page, 0, newRow(layout)),
-									__('Add row', 'siteorigin-panels'),
+									wp.i18n.__('Add row', 'siteorigin-panels'),
 								)
 							}
 						>
@@ -137,11 +137,11 @@ export function Canvas({
 				</div>
 				<div className="sop-actions">
 					<Button tone="plain" onClick={() => editRow()}>
-						{__('Custom row', 'siteorigin-panels')}
+						{wp.i18n.__('Custom row', 'siteorigin-panels')}
 					</Button>
 					{fromContent && (
 						<Button tone="plain" icon="convert" onClick={fromContent}>
-							{__('Use existing content', 'siteorigin-panels')}
+							{wp.i18n.__('Use existing content', 'siteorigin-panels')}
 						</Button>
 					)}
 				</div>
@@ -158,25 +158,25 @@ export function Canvas({
 		const name = columnName(addr.column);
 		return [
 			{
-				label: __('Add widget', 'siteorigin-panels'),
+				label: wp.i18n.__('Add widget', 'siteorigin-panels'),
 				hidden: !supports.addWidget,
 				icon: 'add',
 				run: () => addWidget(end),
 			},
 			{
-				label: __('Column styles', 'siteorigin-panels'),
+				label: wp.i18n.__('Column styles', 'siteorigin-panels'),
 				hidden: !supports.editRow,
 				icon: 'style',
 				run: () => editColumn(addr),
 			},
 			{
-				label: __('Move column…', 'siteorigin-panels'),
+				label: wp.i18n.__('Move column…', 'siteorigin-panels'),
 				hidden: !canChange || (populated && !supports.moveWidget),
 				icon: 'row',
 				run: () => moveColumn(addr),
 			},
 			{
-				label: __('Duplicate column', 'siteorigin-panels'),
+				label: wp.i18n.__('Duplicate column', 'siteorigin-panels'),
 				hidden: !canChange || (populated && !supports.addWidget),
 				icon: 'copy',
 				run: () =>
@@ -186,22 +186,22 @@ export function Canvas({
 							{ ...addr, column: addr.column + 1 },
 							cloneColumn(column),
 						),
-						__('Duplicate column', 'siteorigin-panels'),
+						wp.i18n.__('Duplicate column', 'siteorigin-panels'),
 					),
 			},
 			{
-				label: __('Copy column', 'siteorigin-panels'),
+				label: wp.i18n.__('Copy column', 'siteorigin-panels'),
 				icon: 'copy',
 				run: () => copy(column),
 			},
 			{
-				label: __('Paste', 'siteorigin-panels'),
+				label: wp.i18n.__('Paste', 'siteorigin-panels'),
 				hidden: !supports.addWidget,
 				icon: 'paste',
 				run: () => paste(end),
 			},
 			{
-				label: __('Delete column', 'siteorigin-panels'),
+				label: wp.i18n.__('Delete column', 'siteorigin-panels'),
 				hidden:
 					!canChange ||
 					(populated && !supports.deleteWidget) ||
@@ -211,12 +211,15 @@ export function Canvas({
 				run: () =>
 					remove(
 						populated
-							? sprintf(__('%s and all its widgets', 'siteorigin-panels'), name)
+							? sprintf(
+									wp.i18n.__('%s and all its widgets', 'siteorigin-panels'),
+									name,
+								)
 							: name,
 						() =>
 							apply(
 								columnDelete(page, addr),
-								__('Delete column', 'siteorigin-panels'),
+								wp.i18n.__('Delete column', 'siteorigin-panels'),
 							),
 					),
 			},
@@ -230,7 +233,7 @@ export function Canvas({
 		const subtitle = widgetSubtitle(widget);
 		const name = className(widget.info.class);
 		const missing = !widgetDefinition(name) && !window.SiteOriginWidgets?.hasWidget(name);
-		const detail = missing ? __('Widget unavailable', 'siteorigin-panels') : subtitle;
+		const detail = missing ? wp.i18n.__('Widget unavailable', 'siteorigin-panels') : subtitle;
 		const locked = !editable(widget, supports);
 		const movable = supports.moveWidget && !bool(widget.info.read_only);
 		const move = (step: number) => {
@@ -238,7 +241,7 @@ export function Canvas({
 			if (position >= 0 && position < col.widgets.length)
 				apply(
 					widgetMove(page, target, { ...target, position }),
-					__('Move widget', 'siteorigin-panels'),
+					wp.i18n.__('Move widget', 'siteorigin-panels'),
 				);
 		};
 		const after = { ...target, position: target.position + 1 };
@@ -253,7 +256,7 @@ export function Canvas({
 					<Tool
 						icon="drag"
 						className="sop-handle"
-						label={sprintf(__('Move %s', 'siteorigin-panels'), title)}
+						label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), title)}
 						onPointerDown={(event) => reorder(event, { kind: 'widget', from: target })}
 						onKeyDown={(event) => {
 							if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -270,15 +273,15 @@ export function Canvas({
 					disabled={locked}
 					title={
 						locked
-							? __('This widget is read-only.', 'siteorigin-panels')
-							: sprintf(__('Edit %s', 'siteorigin-panels'), title)
+							? wp.i18n.__('This widget is read-only.', 'siteorigin-panels')
+							: sprintf(wp.i18n.__('Edit %s', 'siteorigin-panels'), title)
 					}
 					onClick={() => editWidget(target)}
 				>
 					<span className="sop-sr-only">
 						{locked
-							? __('Read-only widget', 'siteorigin-panels')
-							: __('Edit widget', 'siteorigin-panels')}
+							? wp.i18n.__('Read-only widget', 'siteorigin-panels')
+							: wp.i18n.__('Edit widget', 'siteorigin-panels')}
 					</span>
 					<WidgetIcon name={name} />
 					<span className="sop-card-text">
@@ -292,64 +295,64 @@ export function Canvas({
 					apply={apply}
 					subject={target}
 					add={supports.addWidget ? (id) => addWidget(after, id) : undefined}
-					label={sprintf(__('%s actions', 'siteorigin-panels'), title)}
+					label={sprintf(wp.i18n.__('%s actions', 'siteorigin-panels'), title)}
 					actions={[
 						{
-							label: __('Edit widget', 'siteorigin-panels'),
+							label: wp.i18n.__('Edit widget', 'siteorigin-panels'),
 							hidden: locked,
 							icon: 'edit',
 							run: () => editWidget(target),
 						},
 						{
-							label: __('Widget styles', 'siteorigin-panels'),
+							label: wp.i18n.__('Widget styles', 'siteorigin-panels'),
 							hidden: locked || !supports.addWidget,
 							icon: 'style',
 							disabled: locked,
 							run: () => editWidget(target, true),
 						},
 						{
-							label: __('Move to…', 'siteorigin-panels'),
+							label: wp.i18n.__('Move to…', 'siteorigin-panels'),
 							hidden: !movable,
 							icon: 'row',
 							run: () => moveWidget(target),
 						},
 						{
-							label: __('Move up', 'siteorigin-panels'),
+							label: wp.i18n.__('Move up', 'siteorigin-panels'),
 							hidden: !movable,
 							icon: 'up',
 							disabled: target.position === 0,
 							run: () => move(-1),
 						},
 						{
-							label: __('Move down', 'siteorigin-panels'),
+							label: wp.i18n.__('Move down', 'siteorigin-panels'),
 							hidden: !movable,
 							icon: 'down',
 							disabled: target.position === col.widgets.length - 1,
 							run: () => move(1),
 						},
 						{
-							label: __('Duplicate', 'siteorigin-panels'),
+							label: wp.i18n.__('Duplicate', 'siteorigin-panels'),
 							hidden: !supports.addWidget,
 							icon: 'copy',
 							run: () =>
 								apply(
 									widgetInsert(page, after, cloneWidget(widget)),
-									__('Duplicate widget', 'siteorigin-panels'),
+									wp.i18n.__('Duplicate widget', 'siteorigin-panels'),
 								),
 						},
 						{
-							label: __('Copy', 'siteorigin-panels'),
+							label: wp.i18n.__('Copy', 'siteorigin-panels'),
 							icon: 'copy',
 							run: () => copy(widget),
 						},
 						{
-							label: __('Paste below', 'siteorigin-panels'),
+							label: wp.i18n.__('Paste below', 'siteorigin-panels'),
 							hidden: !supports.addWidget,
 							icon: 'paste',
 							run: () => paste(after),
 						},
 						{
-							label: __('Delete widget', 'siteorigin-panels'),
+							label: wp.i18n.__('Delete widget', 'siteorigin-panels'),
 							hidden: !supports.deleteWidget || bool(widget.info.read_only),
 							icon: 'remove',
 							destructive: true,
@@ -358,7 +361,7 @@ export function Canvas({
 								remove(title, () =>
 									apply(
 										widgetDelete(page, target),
-										__('Delete widget', 'siteorigin-panels'),
+										wp.i18n.__('Delete widget', 'siteorigin-panels'),
 									),
 								),
 						},
@@ -389,7 +392,10 @@ export function Canvas({
 				const menu = () => editRow(ri);
 				const move = (step: number) => {
 					if (ri + step >= 0 && ri + step < page.rows.length)
-						apply(rowMove(page, ri, ri + step), __('Move row', 'siteorigin-panels'));
+						apply(
+							rowMove(page, ri, ri + step),
+							wp.i18n.__('Move row', 'siteorigin-panels'),
+						);
 				};
 				const first = { row: ri, column: 0 };
 				const rowStyle = rowColor(row.fields.color_label);
@@ -409,8 +415,11 @@ export function Canvas({
 									<Tool
 										icon="drag"
 										className="sop-handle so-row-move"
-										label={sprintf(__('Move %s', 'siteorigin-panels'), name)}
-										title={__(
+										label={sprintf(
+											wp.i18n.__('Move %s', 'siteorigin-panels'),
+											name,
+										)}
+										title={wp.i18n.__(
 											'Drag or use the up and down arrow keys',
 											'siteorigin-panels',
 										)}
@@ -445,7 +454,7 @@ export function Canvas({
 										<Tool
 											icon="edit"
 											label={sprintf(
-												__('Edit %s', 'siteorigin-panels'),
+												wp.i18n.__('Edit %s', 'siteorigin-panels'),
 												name,
 											)}
 											onClick={menu}
@@ -453,7 +462,7 @@ export function Canvas({
 										<Tool
 											icon="style"
 											label={sprintf(
-												__('Styles for %s', 'siteorigin-panels'),
+												wp.i18n.__('Styles for %s', 'siteorigin-panels'),
 												name,
 											)}
 											onClick={() => editRow(ri, true)}
@@ -464,46 +473,52 @@ export function Canvas({
 									page={page}
 									apply={apply}
 									subject={ri}
-									label={sprintf(__('%s actions', 'siteorigin-panels'), name)}
+									label={sprintf(
+										wp.i18n.__('%s actions', 'siteorigin-panels'),
+										name,
+									)}
 									actions={[
 										{
-											label: __('Move up', 'siteorigin-panels'),
+											label: wp.i18n.__('Move up', 'siteorigin-panels'),
 											hidden: !supports.moveRow,
 											icon: 'up',
 											disabled: ri === 0,
 											run: () => move(-1),
 										},
 										{
-											label: __('Move down', 'siteorigin-panels'),
+											label: wp.i18n.__('Move down', 'siteorigin-panels'),
 											hidden: !supports.moveRow,
 											icon: 'down',
 											disabled: ri === page.rows.length - 1,
 											run: () => move(1),
 										},
 										{
-											label: __('Move row to…', 'siteorigin-panels'),
+											label: wp.i18n.__('Move row to…', 'siteorigin-panels'),
 											hidden: !supports.moveRow,
 											icon: 'row',
 											disabled: page.rows.length < 2 && !hasOtherLayouts,
 											run: () => moveRow(ri),
 										},
 										{
-											label: __('Duplicate row', 'siteorigin-panels'),
+											label: wp.i18n.__('Duplicate row', 'siteorigin-panels'),
 											hidden: !supports.addRow,
 											icon: 'copy',
 											run: () =>
 												apply(
 													rowInsert(page, ri + 1, cloneRow(row)),
-													__('Duplicate row', 'siteorigin-panels'),
+													wp.i18n.__(
+														'Duplicate row',
+														'siteorigin-panels',
+													),
 												),
 										},
 										{
-											label: __('Copy row', 'siteorigin-panels'),
+											label: wp.i18n.__('Copy row', 'siteorigin-panels'),
 											icon: 'copy',
 											run: () => copy(row),
 										},
 										{
-											label: __('Paste below', 'siteorigin-panels'),
+											label: wp.i18n.__('Paste below', 'siteorigin-panels'),
 											hidden: !supports.addRow,
 											icon: 'paste',
 											run: () =>
@@ -513,7 +528,7 @@ export function Canvas({
 												}),
 										},
 										{
-											label: __('Delete row', 'siteorigin-panels'),
+											label: wp.i18n.__('Delete row', 'siteorigin-panels'),
 											hidden: !supports.deleteRow,
 											icon: 'remove',
 											destructive: true,
@@ -521,7 +536,10 @@ export function Canvas({
 												remove(name, () =>
 													apply(
 														rowDelete(page, ri),
-														__('Delete row', 'siteorigin-panels'),
+														wp.i18n.__(
+															'Delete row',
+															'siteorigin-panels',
+														),
 													),
 												),
 										},
@@ -532,7 +550,7 @@ export function Canvas({
 						{!count ? (
 							supports.editRow && (
 								<Button onClick={menu}>
-									{__('Add columns', 'siteorigin-panels')}
+									{wp.i18n.__('Add columns', 'siteorigin-panels')}
 								</Button>
 							)
 						) : (
@@ -588,7 +606,7 @@ export function Canvas({
 														disabled={!supports.editRow}
 														onClick={() => editColumn(addr)}
 														title={sprintf(
-															__(
+															wp.i18n.__(
 																'Edit %s styles',
 																'siteorigin-panels',
 															),
@@ -597,7 +615,7 @@ export function Canvas({
 													>
 														<span className="sop-sr-only">
 															{sprintf(
-																__(
+																wp.i18n.__(
 																	'Edit %s styles',
 																	'siteorigin-panels',
 																),
@@ -638,7 +656,7 @@ export function Canvas({
 																	: undefined
 															}
 															label={sprintf(
-																__(
+																wp.i18n.__(
 																	'%1$s, %2$s actions',
 																	'siteorigin-panels',
 																),
@@ -666,7 +684,7 @@ export function Canvas({
 															})
 														}
 														label={sprintf(
-															__(
+															wp.i18n.__(
 																'Add widget to %1$s, %2$s',
 																'siteorigin-panels',
 															),
@@ -675,7 +693,10 @@ export function Canvas({
 														)}
 													>
 														<span>
-															{__('Add widget', 'siteorigin-panels')}
+															{wp.i18n.__(
+																'Add widget',
+																'siteorigin-panels',
+															)}
 														</span>
 													</Button>
 												)}
@@ -695,7 +716,7 @@ export function Canvas({
 														onChange={(updated) =>
 															apply(
 																rowEdit(page, ri, updated),
-																__(
+																wp.i18n.__(
 																	'Resize columns',
 																	'siteorigin-panels',
 																),
@@ -714,7 +735,7 @@ export function Canvas({
 			})}
 			{supports.addRow && (
 				<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
-					{__('Add row', 'siteorigin-panels')}
+					{wp.i18n.__('Add row', 'siteorigin-panels')}
 				</Button>
 			)}
 		</div>

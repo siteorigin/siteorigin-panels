@@ -14,7 +14,6 @@ import { classicPage, decodeTransfer } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
 
 const { useState, useLayoutEffect } = wp.element;
-const { __ } = wp.i18n;
 
 type Options = { value?: unknown; onChange?: (next: Layout) => void; live?: boolean };
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
@@ -54,7 +53,7 @@ function saveForm(form: HTMLFormElement, home: boolean, quickLink: boolean) {
 	const button = form.querySelector<HTMLButtonElement>(update ? '#publish' : '#save-post');
 	if (!button || button.disabled)
 		throw Error(
-			__(
+			wp.i18n.__(
 				'Close the live editor and use the page save controls to save your changes.',
 				'siteorigin-panels',
 			),
@@ -254,7 +253,7 @@ function initialize(container: HTMLElement, options: Options) {
 				<div className="sop sop-stack sop-start">
 					{notice}
 					<Message>
-						{__(
+						{wp.i18n.__(
 							'This page has WordPress content. Choose how to start before editing it with Page Builder. The original content will be backed up on save.',
 							'siteorigin-panels',
 						)}
@@ -269,10 +268,10 @@ function initialize(container: HTMLElement, options: Options) {
 								else importPage(classicPage(content, textWidget()));
 							}}
 						>
-							{__('Use existing content', 'siteorigin-panels')}
+							{wp.i18n.__('Use existing content', 'siteorigin-panels')}
 						</Button>
 						<Button onClick={() => activate(true)}>
-							{__('Start with an empty layout', 'siteorigin-panels')}
+							{wp.i18n.__('Start with an empty layout', 'siteorigin-panels')}
 						</Button>
 					</div>
 					{existing !== null && (

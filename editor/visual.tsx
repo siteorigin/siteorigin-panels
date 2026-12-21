@@ -1,6 +1,5 @@
 import { Button, Message, Switch } from './ui.tsx';
 
-const { __ } = wp.i18n;
 const { useEffect, useLayoutEffect, useMemo, useRef, useState } = wp.element;
 
 type Props = { value: string; change: (next: string) => void; label: string };
@@ -8,10 +7,10 @@ type Selection = { start: number; end: number };
 type Mark = 'strong' | 'em' | 'code' | 's' | 'a';
 type Snapshot = Selection & { source: string };
 const commands = [
-	{ tag: 'strong', label: __('Bold', 'siteorigin-panels'), caption: 'B' },
-	{ tag: 'em', label: __('Italic', 'siteorigin-panels'), caption: 'I' },
-	{ tag: 's', label: __('Strikethrough', 'siteorigin-panels'), caption: 'S' },
-	{ tag: 'code', label: __('Inline code', 'siteorigin-panels'), caption: '<>' },
+	{ tag: 'strong', label: wp.i18n.__('Bold', 'siteorigin-panels'), caption: 'B' },
+	{ tag: 'em', label: wp.i18n.__('Italic', 'siteorigin-panels'), caption: 'I' },
+	{ tag: 's', label: wp.i18n.__('Strikethrough', 'siteorigin-panels'), caption: 'S' },
+	{ tag: 'code', label: wp.i18n.__('Inline code', 'siteorigin-panels'), caption: '<>' },
 ] as const;
 
 function urlAllowed(value: string) {
@@ -280,7 +279,7 @@ function Visual({ value, change, label }: Props) {
 			<div
 				className="sop-actions sop-format"
 				role="group"
-				aria-label={__('Text formatting', 'siteorigin-panels')}
+				aria-label={wp.i18n.__('Text formatting', 'siteorigin-panels')}
 			>
 				{commands.map(({ tag: Tag, label, caption }) => (
 					<Button
@@ -298,18 +297,18 @@ function Visual({ value, change, label }: Props) {
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={showLink}
 				>
-					{__('Link', 'siteorigin-panels')}
+					{wp.i18n.__('Link', 'siteorigin-panels')}
 				</Button>
 				{marks.includes('a') && (
 					<Button onMouseDown={(e) => e.preventDefault()} onClick={() => commitLink('')}>
-						{__('Unlink', 'siteorigin-panels')}
+						{wp.i18n.__('Unlink', 'siteorigin-panels')}
 					</Button>
 				)}
 			</div>
 			{link !== null && (
 				<div className="sop-actions sop-visual-link">
 					<input
-						aria-label={__('Link URL', 'siteorigin-panels')}
+						aria-label={wp.i18n.__('Link URL', 'siteorigin-panels')}
 						type="text"
 						value={link}
 						autoFocus
@@ -326,7 +325,7 @@ function Visual({ value, change, label }: Props) {
 						}}
 					/>
 					<Button disabled={!urlAllowed(link)} onClick={() => commitLink(link.trim())}>
-						{__('Apply link', 'siteorigin-panels')}
+						{wp.i18n.__('Apply link', 'siteorigin-panels')}
 					</Button>
 					<Button
 						onClick={() => {
@@ -334,7 +333,7 @@ function Visual({ value, change, label }: Props) {
 							restore(last.current);
 						}}
 					>
-						{__('Cancel', 'siteorigin-panels')}
+						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
 				</div>
 			)}
@@ -388,17 +387,21 @@ export function TextEditor({
 	return (
 		<div className="sop-text-editor">
 			<Switch
-				label={__('Text editor', 'siteorigin-panels')}
+				label={wp.i18n.__('Text editor', 'siteorigin-panels')}
 				value={mode}
 				onChange={select}
 				choices={[
-					{ id: 'visual', label: __('Visual', 'siteorigin-panels'), disabled: !allowed },
-					{ id: 'html', label: __('HTML', 'siteorigin-panels') },
+					{
+						id: 'visual',
+						label: wp.i18n.__('Visual', 'siteorigin-panels'),
+						disabled: !allowed,
+					},
+					{ id: 'html', label: wp.i18n.__('HTML', 'siteorigin-panels') },
 				]}
 			/>
 			{!allowed && (
 				<Message>
-					{__(
+					{wp.i18n.__(
 						'This text includes markup best edited in HTML. Your original formatting is preserved.',
 						'siteorigin-panels',
 					)}

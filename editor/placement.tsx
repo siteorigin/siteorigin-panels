@@ -3,7 +3,7 @@ import { widgetTitle } from './config.ts';
 import { addresses, columnAt, sameColumn, type Page, type Target } from './layout.ts';
 import { Button, Dialog, Message, columnName, rowName } from './ui.tsx';
 
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useState } = wp.element;
 
 type Options = {
@@ -19,12 +19,12 @@ type Options = {
 // positions in the source list must not introduce an off-by-one difference.
 export function Placement({ kind, page, from, allowNewRow, selected, choose }: Options) {
 	const label = (index: number) => rowName(index, page.rows[index]?.fields.label);
-	const first = __('At the start', 'siteorigin-panels');
-	const after = (item: string) => sprintf(__('After %s', 'siteorigin-panels'), item);
+	const first = wp.i18n.__('At the start', 'siteorigin-panels');
+	const after = (item: string) => sprintf(wp.i18n.__('After %s', 'siteorigin-panels'), item);
 	if (kind === 'row')
 		return (
 			<label className="sop-field">
-				<span>{__('Position', 'siteorigin-panels')}</span>
+				<span>{wp.i18n.__('Position', 'siteorigin-panels')}</span>
 				<select
 					value={selected.row}
 					onChange={(event) =>
@@ -85,7 +85,7 @@ export function Placement({ kind, page, from, allowNewRow, selected, choose }: O
 	return (
 		<>
 			<label className="sop-field">
-				<span>{__('Destination', 'siteorigin-panels')}</span>
+				<span>{wp.i18n.__('Destination', 'siteorigin-panels')}</span>
 				<select
 					value={current}
 					onChange={(event) => destination(Number(event.currentTarget.value))}
@@ -93,7 +93,7 @@ export function Placement({ kind, page, from, allowNewRow, selected, choose }: O
 					{locations.map((item, index) => (
 						<option key={index} value={index}>
 							{item.row === page.rows.length
-								? __('New row at the end', 'siteorigin-panels')
+								? wp.i18n.__('New row at the end', 'siteorigin-panels')
 								: kind === 'column'
 									? label(item.row)
 									: label(item.row) + ' · ' + columnName(item.column)}
@@ -102,7 +102,7 @@ export function Placement({ kind, page, from, allowNewRow, selected, choose }: O
 				</select>
 			</label>
 			<label className="sop-field">
-				<span>{__('Position', 'siteorigin-panels')}</span>
+				<span>{wp.i18n.__('Position', 'siteorigin-panels')}</span>
 				<select
 					value={position}
 					disabled={!remaining.length}
@@ -130,7 +130,7 @@ export function Placement({ kind, page, from, allowNewRow, selected, choose }: O
 					<div className="sop-span">
 						<Message>
 							{sprintf(
-								__('%s will keep one empty column.', 'siteorigin-panels'),
+								wp.i18n.__('%s will keep one empty column.', 'siteorigin-panels'),
 								label(from.row),
 							)}
 						</Message>
@@ -191,10 +191,10 @@ export function MoveDialog({
 
 	const title =
 		kind === 'row'
-			? __('Move row', 'siteorigin-panels')
+			? wp.i18n.__('Move row', 'siteorigin-panels')
 			: kind === 'column'
-				? __('Move column', 'siteorigin-panels')
-				: __('Move widget', 'siteorigin-panels');
+				? wp.i18n.__('Move column', 'siteorigin-panels')
+				: wp.i18n.__('Move widget', 'siteorigin-panels');
 	return (
 		<Dialog
 			type="move"
@@ -204,7 +204,7 @@ export function MoveDialog({
 			actions={
 				<>
 					<Button tone="plain" onClick={close}>
-						{__('Cancel', 'siteorigin-panels')}
+						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
 					<Button
 						tone="primary"
@@ -217,7 +217,9 @@ export function MoveDialog({
 						}
 						onClick={confirm}
 					>
-						{copy ? __('Copy', 'siteorigin-panels') : __('Move', 'siteorigin-panels')}
+						{copy
+							? wp.i18n.__('Copy', 'siteorigin-panels')
+							: wp.i18n.__('Move', 'siteorigin-panels')}
 					</Button>
 				</>
 			}
@@ -225,12 +227,14 @@ export function MoveDialog({
 			<div className="sop-inset sop-stack">
 				{options.length > 0 && (
 					<label className="sop-field">
-						<span>{__('Layout block', 'siteorigin-panels')}</span>
+						<span>{wp.i18n.__('Layout block', 'siteorigin-panels')}</span>
 						<select
 							value={id}
 							onChange={(event) => selectLayout(event.currentTarget.value)}
 						>
-							<option value="">{__('This layout', 'siteorigin-panels')}</option>
+							<option value="">
+								{wp.i18n.__('This layout', 'siteorigin-panels')}
+							</option>
 							{options.map((item) => (
 								<option key={item.id} value={item.id}>
 									{item.title}
@@ -255,11 +259,11 @@ export function MoveDialog({
 								checked={copy}
 								onChange={(event) => keep(event.currentTarget.checked)}
 							/>
-							{__('Keep a copy in this layout', 'siteorigin-panels')}
+							{wp.i18n.__('Keep a copy in this layout', 'siteorigin-panels')}
 						</label>
 						{!copy && kind === 'column' && page.rows[from.row].columns.length === 1 && (
 							<Message>
-								{__(
+								{wp.i18n.__(
 									'The original row will keep one empty column.',
 									'siteorigin-panels',
 								)}
@@ -267,7 +271,7 @@ export function MoveDialog({
 						)}
 						{!failed && (
 							<Message>
-								{__(
+								{wp.i18n.__(
 									'Use WordPress Undo to restore both layouts together.',
 									'siteorigin-panels',
 								)}
@@ -277,7 +281,7 @@ export function MoveDialog({
 				)}
 				{failed && (
 					<Message error>
-						{__(
+						{wp.i18n.__(
 							'The layouts could not be updated together. Check both layouts and try again.',
 							'siteorigin-panels',
 						)}

@@ -12,7 +12,6 @@ import {
 	type Layout,
 	type Page,
 } from './layout.ts';
-const { __ } = wp.i18n;
 
 const starters = [feature, services, event, profile].map((document) => ({
 	name: document.name,
@@ -73,11 +72,11 @@ export function Starters({
 	});
 	if (!available.length)
 		return otherResults ? null : (
-			<p role="status">{__('No matching layouts.', 'siteorigin-panels')}</p>
+			<p role="status">{wp.i18n.__('No matching layouts.', 'siteorigin-panels')}</p>
 		);
 	return (
 		<section className="sop-starters">
-			<h3>{__('Starter layouts', 'siteorigin-panels')}</h3>
+			<h3>{wp.i18n.__('Starter layouts', 'siteorigin-panels')}</h3>
 			<div className="sop-starter-grid">
 				{available.map(({ name, description, page }) => (
 					<button

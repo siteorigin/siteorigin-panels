@@ -11,7 +11,7 @@ import { swatches } from './presets.ts';
 import { ImageField } from './media.tsx';
 import { Button, Confirm, Icon, Search, Tool } from './ui.tsx';
 
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useState } = wp.element;
 
 type ControlProps = {
@@ -45,7 +45,7 @@ function Color({
 			<span className="sop-color-input">
 				<input
 					type="color"
-					aria-label={sprintf(__('Pick %s', 'siteorigin-panels'), label)}
+					aria-label={sprintf(wp.i18n.__('Pick %s', 'siteorigin-panels'), label)}
 					value={well}
 					onChange={(e) => set(e.target.value)}
 				/>
@@ -53,12 +53,12 @@ function Color({
 					value={value}
 					onChange={(e) => set(e.target.value)}
 					aria-label={label}
-					placeholder={__('Inherit', 'siteorigin-panels')}
+					placeholder={wp.i18n.__('Inherit', 'siteorigin-panels')}
 				/>
 				{value && (
 					<Tool
 						icon="close"
-						label={sprintf(__('Clear %s', 'siteorigin-panels'), label)}
+						label={sprintf(wp.i18n.__('Clear %s', 'siteorigin-panels'), label)}
 						onClick={() => set('')}
 					/>
 				)}
@@ -67,14 +67,14 @@ function Color({
 				<div
 					className="sop-swatches sop-palette"
 					role="group"
-					aria-label={sprintf(__('Palette for %s', 'siteorigin-panels'), label)}
+					aria-label={sprintf(wp.i18n.__('Palette for %s', 'siteorigin-panels'), label)}
 				>
 					{palette.map(({ color, name }) => (
 						<Button
 							key={color}
 							style={{ backgroundColor: color }}
 							label={sprintf(
-								__('Use %1$s for %2$s', 'siteorigin-panels'),
+								wp.i18n.__('Use %1$s for %2$s', 'siteorigin-panels'),
 								display(name),
 								label,
 							)}
@@ -132,7 +132,7 @@ function Measure({
 			/>
 			<select
 				value={units.includes(suffix) && /[A-Za-z%]$/.test(value.trim()) ? suffix : unit}
-				aria-label={sprintf(__('%s unit', 'siteorigin-panels'), label)}
+				aria-label={sprintf(wp.i18n.__('%s unit', 'siteorigin-panels'), label)}
 				onChange={(e) => {
 					setUnit(e.target.value);
 					changeUnit(e.target.value);
@@ -303,7 +303,7 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 					<select value={value} onChange={(e) => set(e.target.value)}>
 						{!Object.prototype.hasOwnProperty.call(spec.options || {}, value) && (
 							<option value={value}>
-								{value || __('Default', 'siteorigin-panels')}
+								{value || wp.i18n.__('Default', 'siteorigin-panels')}
 							</option>
 						)}
 						{options.map(([id, title]) => (
@@ -443,10 +443,12 @@ export function Styles({
 				<Search
 					value={search}
 					set={setSearch}
-					placeholder={__('Search settings', 'siteorigin-panels')}
+					placeholder={wp.i18n.__('Search settings', 'siteorigin-panels')}
 				/>
 			</div>
-			{!list.length && <p>{__('No settings match your search.', 'siteorigin-panels')}</p>}
+			{!list.length && (
+				<p>{wp.i18n.__('No settings match your search.', 'siteorigin-panels')}</p>
+			)}
 			{list.map(([id, group], index) => {
 				const entries = byGroup.get(id) || [];
 				const count = entries.filter(([key]) =>
@@ -493,13 +495,13 @@ export function Styles({
 			})}
 			{Object.keys(style).length > Object.keys(remaining).length && (
 				<Button tone="plain" icon="undo" onClick={() => confirmReset(true)}>
-					{__('Reset styles', 'siteorigin-panels')}
+					{wp.i18n.__('Reset styles', 'siteorigin-panels')}
 				</Button>
 			)}
 			{reset && (
 				<Confirm
-					title={__('Reset styles?', 'siteorigin-panels')}
-					accept={__('Reset styles', 'siteorigin-panels')}
+					title={wp.i18n.__('Reset styles?', 'siteorigin-panels')}
+					accept={wp.i18n.__('Reset styles', 'siteorigin-panels')}
 					warning
 					ok={() => {
 						confirmReset(false);
@@ -507,7 +509,7 @@ export function Styles({
 					}}
 					cancel={() => confirmReset(false)}
 				>
-					{__(
+					{wp.i18n.__(
 						'Restore the defaults for all editable settings, including tablet and mobile styles? Hidden fields and settings from unavailable extensions will be kept.',
 						'siteorigin-panels',
 					)}

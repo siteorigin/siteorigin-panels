@@ -57,7 +57,7 @@ import { Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
 import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
 
-const { __, sprintf } = wp.i18n;
+const { sprintf } = wp.i18n;
 const { useEffect, useState, useMemo, useRef, useLayoutEffect } = wp.element;
 
 type Modal =
@@ -125,10 +125,10 @@ function InvalidLayout({ value }: { value: unknown }) {
 		<div className="sop sop-protected so-panels-load-failed-notice">
 			<Message error>
 				<strong>
-					{__('This layout could not be opened safely.', 'siteorigin-panels')}
+					{wp.i18n.__('This layout could not be opened safely.', 'siteorigin-panels')}
 				</strong>
 				<p>
-					{__(
+					{wp.i18n.__(
 						'The saved layout is unchanged. Download a copy before repairing any missing rows, columns or widget references.',
 						'siteorigin-panels',
 					)}
@@ -138,7 +138,7 @@ function InvalidLayout({ value }: { value: unknown }) {
 						icon="download"
 						onClick={() => downloadSource(original, 'siteorigin-original')}
 					>
-						{__('Download original data', 'siteorigin-panels')}
+						{wp.i18n.__('Download original data', 'siteorigin-panels')}
 					</Button>
 				)}
 			</Message>
@@ -298,13 +298,21 @@ function Editor({
 	function apply(next: Page, label: string, group?: string, fromDialog = false) {
 		if (!history || hostState.current !== history) {
 			invalid(
-				__('The layout changed. Reopen the settings to continue.', 'siteorigin-panels'),
+				wp.i18n.__(
+					'The layout changed. Reopen the settings to continue.',
+					'siteorigin-panels',
+				),
 			);
 			close();
 			return;
 		}
 		if (!allowedChange(current(history), next, supports)) {
-			invalid(__('This change is restricted by the layout template.', 'siteorigin-panels'));
+			invalid(
+				wp.i18n.__(
+					'This change is restricted by the layout template.',
+					'siteorigin-panels',
+				),
+			);
 			close();
 			return;
 		}
@@ -317,7 +325,9 @@ function Editor({
 		if (!timeline) return;
 		publish(
 			jump(timeline, timeline.cursor + delta),
-			delta > 0 ? __('Redo', 'siteorigin-panels') : __('Undo', 'siteorigin-panels'),
+			delta > 0
+				? wp.i18n.__('Redo', 'siteorigin-panels')
+				: wp.i18n.__('Undo', 'siteorigin-panels'),
 		);
 	}
 	function destination(page: Page): Target {
@@ -377,21 +387,21 @@ function Editor({
 					return;
 				}
 				scope.loading = true;
-				apply(next, __('Change layout', 'siteorigin-panels'));
+				apply(next, wp.i18n.__('Change layout', 'siteorigin-panels'));
 				if (hostState.current === history) scope.loading = false;
 			},
 			restore: (data) => {
 				try {
 					const next = recoveryPage(current(history), read(data, false), supports);
 					if (next && hostState.current === history) {
-						apply(next, __('Restore recovery copy', 'siteorigin-panels'));
+						apply(next, wp.i18n.__('Restore recovery copy', 'siteorigin-panels'));
 						return true;
 					}
 				} catch {
 					// Always keep the original and offer to download unrecognized data.
 				}
 				invalid(
-					__(
+					wp.i18n.__(
 						'The copy does not match this layout. Download it to keep a copy of your work.',
 						'siteorigin-panels',
 					),
@@ -433,8 +443,8 @@ function Editor({
 		apply(
 			widgetInsert(updated, to, widget),
 			pasted
-				? __('Widget pasted', 'siteorigin-panels')
-				: __('Add widget', 'siteorigin-panels'),
+				? wp.i18n.__('Widget pasted', 'siteorigin-panels')
+				: wp.i18n.__('Add widget', 'siteorigin-panels'),
 			undefined,
 			fromDialog,
 		);
@@ -444,13 +454,16 @@ function Editor({
 			const where = await copy(item);
 			say(
 				where === 'system'
-					? __('Copied to the clipboard.', 'siteorigin-panels')
+					? wp.i18n.__('Copied to the clipboard.', 'siteorigin-panels')
 					: where === 'tab'
-						? __(
+						? wp.i18n.__(
 								'Copied for this tab. Choose Paste on another page to use it.',
 								'siteorigin-panels',
 							)
-						: __('Copied in this editor. Choose Paste to use it.', 'siteorigin-panels'),
+						: wp.i18n.__(
+								'Copied in this editor. Choose Paste to use it.',
+								'siteorigin-panels',
+							),
 			);
 		} catch (reason) {
 			fail(failure(reason));
@@ -459,7 +472,7 @@ function Editor({
 	function addExisting() {
 		const content = source?.() || '';
 		if (!content.trim()) {
-			fail(__('The WordPress editor is empty.', 'siteorigin-panels'));
+			fail(wp.i18n.__('The WordPress editor is empty.', 'siteorigin-panels'));
 			return;
 		}
 		open({ kind: 'existing', content });
@@ -479,14 +492,14 @@ function Editor({
 								choose({ row: page.rows.length, column: 0 });
 								apply(
 									rowInsert(page, page.rows.length, row),
-									__('Add row', 'siteorigin-panels'),
+									wp.i18n.__('Add row', 'siteorigin-panels'),
 									undefined,
 									true,
 								);
 							} else
 								apply(
 									rowEdit(page, state.index, row),
-									__('Edit row', 'siteorigin-panels'),
+									wp.i18n.__('Edit row', 'siteorigin-panels'),
 									undefined,
 									true,
 								);
@@ -503,7 +516,7 @@ function Editor({
 						apply={(row) =>
 							apply(
 								rowEdit(page, state.where.row, row),
-								__('Style column', 'siteorigin-panels'),
+								wp.i18n.__('Style column', 'siteorigin-panels'),
 								undefined,
 								true,
 							)
@@ -529,7 +542,7 @@ function Editor({
 								? insertWidget(state.to, widget, true)
 								: apply(
 										widgetEdit(page, state.to, widget),
-										__('Edit widget', 'siteorigin-panels'),
+										wp.i18n.__('Edit widget', 'siteorigin-panels'),
 										undefined,
 										true,
 									)
@@ -550,12 +563,12 @@ function Editor({
 							if (state.piece === 'row')
 								apply(
 									rowMove(page, state.from.row, to.row),
-									__('Move row', 'siteorigin-panels'),
+									wp.i18n.__('Move row', 'siteorigin-panels'),
 								);
 							else if (state.piece === 'column')
 								apply(
 									columnMove(page, state.from, to),
-									__('Move column', 'siteorigin-panels'),
+									wp.i18n.__('Move column', 'siteorigin-panels'),
 								);
 							else {
 								const target =
@@ -564,7 +577,7 @@ function Editor({
 										: page;
 								apply(
 									widgetMove(target, state.from, to),
-									__('Move widget', 'siteorigin-panels'),
+									wp.i18n.__('Move widget', 'siteorigin-panels'),
 								);
 							}
 						}}
@@ -577,8 +590,12 @@ function Editor({
 						close={close}
 						restore={(i) =>
 							publish(
-								restore(timeline, i, __('Restore layout', 'siteorigin-panels')),
-								__('Restored the selected layout.', 'siteorigin-panels'),
+								restore(
+									timeline,
+									i,
+									wp.i18n.__('Restore layout', 'siteorigin-panels'),
+								),
+								wp.i18n.__('Restored the selected layout.', 'siteorigin-panels'),
 							)
 						}
 					/>
@@ -606,7 +623,7 @@ function Editor({
 							else if (item.kind === 'row')
 								apply(
 									rowInsert(page, point.row, cloneRow(item.page.rows[0])),
-									__('Paste row', 'siteorigin-panels'),
+									wp.i18n.__('Paste row', 'siteorigin-panels'),
 								);
 							else if (item.kind === 'column') {
 								choose(point);
@@ -616,12 +633,12 @@ function Editor({
 										point,
 										cloneColumn(item.page.rows[0].columns[0]),
 									),
-									__('Paste column', 'siteorigin-panels'),
+									wp.i18n.__('Paste column', 'siteorigin-panels'),
 								);
 							} else
 								apply(
 									merge(page, item.page, side),
-									__('Import layout', 'siteorigin-panels'),
+									wp.i18n.__('Import layout', 'siteorigin-panels'),
 								);
 						}}
 					/>
@@ -630,13 +647,13 @@ function Editor({
 				return (
 					<Confirm
 						warning
-						title={sprintf(__('Delete %s?', 'siteorigin-panels'), state.label)}
+						title={sprintf(wp.i18n.__('Delete %s?', 'siteorigin-panels'), state.label)}
 						ok={state.action}
 						cancel={close}
-						accept={__('Delete', 'siteorigin-panels')}
+						accept={wp.i18n.__('Delete', 'siteorigin-panels')}
 					>
 						<p>
-							{__(
+							{wp.i18n.__(
 								'Use Undo or History to restore the deleted content.',
 								'siteorigin-panels',
 							)}
@@ -648,7 +665,7 @@ function Editor({
 					<ExistingContent
 						content={state.content}
 						accept={(page) =>
-							apply(page, __('Import existing content', 'siteorigin-panels'))
+							apply(page, wp.i18n.__('Import existing content', 'siteorigin-panels'))
 						}
 						cancel={close}
 					/>
@@ -658,8 +675,8 @@ function Editor({
 					<Confirm
 						title={
 							state.intent === 'block'
-								? __('Convert to a Layout block?', 'siteorigin-panels')
-								: __('Return to the classic editor?', 'siteorigin-panels')
+								? wp.i18n.__('Convert to a Layout block?', 'siteorigin-panels')
+								: wp.i18n.__('Return to the classic editor?', 'siteorigin-panels')
 						}
 						ok={() => {
 							convert?.(state.intent, write(page));
@@ -667,44 +684,44 @@ function Editor({
 							close();
 						}}
 						cancel={close}
-						accept={__('Prepare conversion', 'siteorigin-panels')}
+						accept={wp.i18n.__('Prepare conversion', 'siteorigin-panels')}
 					>
 						<p>
 							{state.intent === 'block'
-								? __(
+								? wp.i18n.__(
 										'Your next page save will move this layout into the WordPress block editor. The original will be backed up.',
 										'siteorigin-panels',
 									)
-								: __(
+								: wp.i18n.__(
 										'Your next page save will replace the layout with a readable HTML copy. Dynamic features and some styles will no longer be editable.',
 										'siteorigin-panels',
 									)}
 						</p>
 						<Button icon="download" tone="plain" onClick={() => download(page)}>
-							{__('Download a backup', 'siteorigin-panels')}
+							{wp.i18n.__('Download a backup', 'siteorigin-panels')}
 						</Button>
 					</Confirm>
 				);
 			case 'core':
 				return (
 					<Confirm
-						title={__('Convert to WordPress blocks?', 'siteorigin-panels')}
+						title={wp.i18n.__('Convert to WordPress blocks?', 'siteorigin-panels')}
 						ok={() => {
 							close();
 							expand(false);
 							toBlocks?.(page);
 						}}
 						cancel={close}
-						accept={__('Convert to blocks', 'siteorigin-panels')}
+						accept={wp.i18n.__('Convert to blocks', 'siteorigin-panels')}
 					>
 						<p>
-							{__(
+							{wp.i18n.__(
 								'Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return.',
 								'siteorigin-panels',
 							)}
 						</p>
 						<Button icon="download" tone="plain" onClick={() => download(page)}>
-							{__('Download a backup', 'siteorigin-panels')}
+							{wp.i18n.__('Download a backup', 'siteorigin-panels')}
 						</Button>
 					</Confirm>
 				);
@@ -712,25 +729,25 @@ function Editor({
 	}
 	const actions: MenuAction[] = [
 		{
-			label: __('Layouts and import', 'siteorigin-panels'),
+			label: wp.i18n.__('Layouts and import', 'siteorigin-panels'),
 			hidden: !supports.prebuilt,
 			icon: 'grid',
 			run: () => open({ kind: 'library' }),
 		},
 		{
-			label: __('Export layout', 'siteorigin-panels'),
+			label: wp.i18n.__('Export layout', 'siteorigin-panels'),
 			icon: 'download',
 			run: () => download(page),
 			disabled: !page.rows.length,
 		},
 		{
-			label: __('Copy layout', 'siteorigin-panels'),
+			label: wp.i18n.__('Copy layout', 'siteorigin-panels'),
 			icon: 'copy',
 			run: () => copyItem(page),
 			disabled: !page.rows.length,
 		},
 		{
-			label: __('Paste', 'siteorigin-panels'),
+			label: wp.i18n.__('Paste', 'siteorigin-panels'),
 			hidden: !supports.addWidget && !supports.addRow && !supports.prebuilt,
 			icon: 'paste',
 			run: () => open({ kind: 'paste' }),
@@ -739,19 +756,19 @@ function Editor({
 	if (convert && supports.revertToEditor && page.rows.length)
 		actions.push(
 			{
-				label: __('Convert to Layout block', 'siteorigin-panels'),
+				label: wp.i18n.__('Convert to Layout block', 'siteorigin-panels'),
 				icon: 'convert',
 				run: () => open({ kind: 'convert', intent: 'block' }),
 			},
 			{
-				label: __('Return to classic editor', 'siteorigin-panels'),
+				label: wp.i18n.__('Return to classic editor', 'siteorigin-panels'),
 				icon: 'left',
 				run: () => open({ kind: 'convert', intent: 'classic' }),
 			},
 		);
 	if (toBlocks && supports.revertToEditor)
 		actions.push({
-			label: __('Convert to WordPress blocks', 'siteorigin-panels'),
+			label: wp.i18n.__('Convert to WordPress blocks', 'siteorigin-panels'),
 			icon: 'convert',
 			run: () => open({ kind: 'core' }),
 			disabled: !count,
@@ -761,17 +778,17 @@ function Editor({
 			<div
 				className="sop-toolbar so-builder-toolbar"
 				role="group"
-				aria-label={__('Layout tools', 'siteorigin-panels')}
+				aria-label={wp.i18n.__('Layout tools', 'siteorigin-panels')}
 			>
 				<div className="sop-actions sop-toolbar__insert">
 					{supports.addWidget && (supports.addRow || !!addresses(page).length) && (
 						<Button tone="primary" icon="add" onClick={() => begin()}>
-							{__('Add widget', 'siteorigin-panels')}
+							{wp.i18n.__('Add widget', 'siteorigin-panels')}
 						</Button>
 					)}
 					{supports.addRow && (
 						<Button icon="row" onClick={() => openRow()}>
-							{__('Add row', 'siteorigin-panels')}
+							{wp.i18n.__('Add row', 'siteorigin-panels')}
 						</Button>
 					)}
 					{supports.prebuilt && !compact && (
@@ -780,7 +797,7 @@ function Editor({
 							className="sop-toolbar__layouts"
 							onClick={() => open({ kind: 'library' })}
 						>
-							{__('Layouts', 'siteorigin-panels')}
+							{wp.i18n.__('Layouts', 'siteorigin-panels')}
 						</Button>
 					)}
 				</div>
@@ -789,19 +806,19 @@ function Editor({
 						<>
 							<Tool
 								icon="undo"
-								label={__('Undo', 'siteorigin-panels')}
+								label={wp.i18n.__('Undo', 'siteorigin-panels')}
 								disabled={timeline.cursor === 0}
 								onClick={() => step(-1)}
 							/>
 							<Tool
 								icon="redo"
-								label={__('Redo', 'siteorigin-panels')}
+								label={wp.i18n.__('Redo', 'siteorigin-panels')}
 								disabled={timeline.cursor === timeline.entries.length - 1}
 								onClick={() => step(1)}
 							/>
 							<Tool
 								icon="history"
-								label={__('History', 'siteorigin-panels')}
+								label={wp.i18n.__('History', 'siteorigin-panels')}
 								onClick={() => open({ kind: 'history' })}
 							/>
 						</>
@@ -809,7 +826,7 @@ function Editor({
 					{supports.liveEditor && !compact && (
 						<Tool
 							icon="preview"
-							label={__('Live editor', 'siteorigin-panels')}
+							label={wp.i18n.__('Live editor', 'siteorigin-panels')}
 							onClick={openLive}
 							disabled={!page.rows.length}
 						/>
@@ -817,7 +834,7 @@ function Editor({
 					<Actions
 						page={page}
 						apply={apply}
-						label={__('More layout actions', 'siteorigin-panels')}
+						label={wp.i18n.__('More layout actions', 'siteorigin-panels')}
 						actions={actions}
 					/>
 				</div>
@@ -864,7 +881,7 @@ function Editor({
 							scope.emit('load_panels_data_recovered');
 						}}
 					>
-						{__(
+						{wp.i18n.__(
 							'This layout could not be read. Your existing layout has not changed.',
 							'siteorigin-panels',
 						)}
@@ -879,8 +896,11 @@ function Editor({
 			{intent && (
 				<Message>
 					{intent === 'block'
-						? __('Save this page to open it in the block editor.', 'siteorigin-panels')
-						: __('Save this page to switch to HTML.', 'siteorigin-panels')}{' '}
+						? wp.i18n.__(
+								'Save this page to open it in the block editor.',
+								'siteorigin-panels',
+							)
+						: wp.i18n.__('Save this page to switch to HTML.', 'siteorigin-panels')}{' '}
 					<Button
 						tone="plain"
 						onClick={() => {
@@ -888,7 +908,7 @@ function Editor({
 							plan(null);
 						}}
 					>
-						{__('Cancel conversion', 'siteorigin-panels')}
+						{wp.i18n.__('Cancel conversion', 'siteorigin-panels')}
 					</Button>
 				</Message>
 			)}
@@ -909,7 +929,7 @@ function Editor({
 			await new Promise<void>((done) => requestAnimationFrame(() => done()));
 			await save();
 			fail('');
-			if (kind === 'block') say(__('Changes saved.', 'siteorigin-panels'));
+			if (kind === 'block') say(wp.i18n.__('Changes saved.', 'siteorigin-panels'));
 		} catch (reason) {
 			fail(failure(reason));
 		} finally {
@@ -949,7 +969,7 @@ function Editor({
 								device={device}
 							/>
 							<Button icon="edit" className="sop-preview-edit" onClick={edit}>
-								{__('Edit layout', 'siteorigin-panels')}
+								{wp.i18n.__('Edit layout', 'siteorigin-panels')}
 							</Button>
 						</div>
 					) : (
@@ -963,20 +983,20 @@ function Editor({
 					<Dialog
 						type="builder"
 						size="fullscreen"
-						title={__('Live editor', 'siteorigin-panels')}
+						title={wp.i18n.__('Live editor', 'siteorigin-panels')}
 						close={() => expand(false)}
 						aside={
 							<>
 								<Tool
 									icon="columns"
-									label={__('Toggle editing panel', 'siteorigin-panels')}
+									label={wp.i18n.__('Toggle editing panel', 'siteorigin-panels')}
 									aria-pressed={!collapsed}
 									onClick={() => collapse(!collapsed)}
 								/>
 								<Devices device={device} set={setDevice} />
 								<Tool
 									icon="fit"
-									label={__('Fit preview to window', 'siteorigin-panels')}
+									label={wp.i18n.__('Fit preview to window', 'siteorigin-panels')}
 									aria-pressed={fit}
 									onClick={() => fitFrame(!fit)}
 								/>
@@ -986,7 +1006,7 @@ function Editor({
 						actions={
 							<>
 								<Button onClick={() => expand(false)}>
-									{__('Close', 'siteorigin-panels')}
+									{wp.i18n.__('Close', 'siteorigin-panels')}
 								</Button>
 								{save && (
 									<Button
@@ -996,8 +1016,8 @@ function Editor({
 										onClick={saveHost}
 									>
 										{saving
-											? __('Saving…', 'siteorigin-panels')
-											: __('Save changes', 'siteorigin-panels')}
+											? wp.i18n.__('Saving…', 'siteorigin-panels')
+											: wp.i18n.__('Save changes', 'siteorigin-panels')}
 									</Button>
 								)}
 							</>
