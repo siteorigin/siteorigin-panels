@@ -79,7 +79,7 @@ final class Editor {
 			return false;
 		}
 		if ( ( $GLOBALS['pagenow'] ?? '' ) === 'post-new.php' && ! isset( $_GET['block-editor'] ) &&
-			siteorigin_panels_setting( 'use-classic' ) && ! has_blocks( $post->post_content ) ) {
+			siteorigin_panels_setting( 'use-classic' ) && ! Sources::hasBlocks( $post->post_content ) ) {
 			return false;
 		}
 		// Existing classic content keeps its source of truth. Conversions require explicit intent.
@@ -357,7 +357,7 @@ final class Editor {
 
 	/** Hints belong to the serialized entity, never to an expanded block tree. */
 	public static function layoutOrders( string $body ): array {
-		if ( ! has_block( self::BLOCK, $body ) ) {
+		if ( ! Sources::hasLayout( $body ) ) {
 			return array();
 		}
 		$orders = array();
@@ -466,7 +466,7 @@ final class Editor {
 
 	public static function state( $states, $post ) {
 		if ( siteorigin_panels_setting( 'admin-post-state' ) &&
-			( Sources::classic( $post->ID ) || has_block( self::BLOCK, $post->post_content ) ) ) {
+			( Sources::classic( $post->ID ) || Sources::hasLayout( $post->post_content ) ) ) {
 			$states['siteorigin-panels'] = __( 'Page Builder', 'siteorigin-panels' );
 		}
 		return $states;

@@ -103,6 +103,10 @@ try {
 	$withLead = $seed( $intro . $ref( $cover ), 'page' );
 	$plain    = $seed( $ref( $seed( $intro ) ), 'page' );
 	$expect( get_the_excerpt( $single ) === 'Follow the steep ridge.', 'No excerpt for a Layout inside two patterns.' );
+	foreach ( array( 'block', 'core/block' ) as $name ) {
+		$reference = "<!--\r\nwp:" . $name . "\t" . wp_json_encode( array( 'ref' => $leaf ) ) . ' /-->';
+		$expect( get_the_excerpt( $seed( $reference, 'page' ) ) === 'Follow the steep ridge.', 'The stored pattern delimiter can include whitespace.' );
+	}
 	$expect( get_the_excerpt( $withLead ) === 'Visitor information.', 'Pattern text took over the native lead.' );
 	$expect( Seo::analysis( 'Already handled', $plain ) === 'Already handled' && Seo::media( 'Other source', $plain ) === 'Other source', 'A native-only pattern replaced the provider result.' );
 

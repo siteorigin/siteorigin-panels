@@ -24,7 +24,7 @@ final class Conversion {
 		if ( $state['layout'] !== '' ) {
 			$source = Sources::secondary( $post, $state['layout'] ) ? 'secondary' : 'builder';
 			$layout = Layout::validate( Layout::decode( $state['layout'] ), true );
-		} elseif ( has_block( Editor::BLOCK, $post->post_content ) ) {
+		} elseif ( Sources::hasLayout( $post->post_content ) ) {
 			$items = array_values(
 				array_filter(
 					parse_blocks( $post->post_content ),
@@ -170,7 +170,7 @@ final class Conversion {
 	}
 
 	private static function wrap( string $body ): array {
-		$widget = has_blocks( $body ) ? 'WP_Widget_Block' : 'WP_Widget_Custom_HTML';
+		$widget = Sources::hasBlocks( $body ) ? 'WP_Widget_Block' : 'WP_Widget_Custom_HTML';
 		return array(
 			'grids'      => array( array( 'cells' => 1 ) ),
 			'grid_cells' => array(

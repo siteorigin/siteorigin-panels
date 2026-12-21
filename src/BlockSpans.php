@@ -115,7 +115,7 @@ final class BlockSpans {
 	/** The core hooked-block pass on REST reads can also coerce objects to lists. */
 	public static function editResponse( $response, $post, $request ) {
 		$body = $response->data['content']['raw'] ?? null;
-		if ( ! is_string( $body ) || ! ( $post instanceof \WP_Post ) || ! has_block( Editor::BLOCK, $body ) ) {
+		if ( ! is_string( $body ) || ! ( $post instanceof \WP_Post ) || ! Sources::hasLayout( $body ) ) {
 			return $response;
 		}
 		// The Site Editor loads synced patterns in view context. Only attach
@@ -139,7 +139,7 @@ final class BlockSpans {
 
 	/** Reconcile core block hooks and KSES reserialization without undoing either. */
 	public static function restoreMaps( string $source, string $body ): string {
-		if ( $body === $source || $source === '' || ! has_block( Editor::BLOCK, $body ) || ! self::hasMaps( $source ) ) {
+		if ( $body === $source || $source === '' || ! Sources::hasLayout( $body ) || ! self::hasMaps( $source ) ) {
 			return $body;
 		}
 		$saved   = self::attributes( $source );

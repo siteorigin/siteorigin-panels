@@ -66,7 +66,7 @@ trait PostList {
 			$data = Sources::classic( $post->ID );
 			if ( $data ) {
 				$count = self::total( $data );
-			} elseif ( has_block( Editor::BLOCK, $post->post_content ) ) {
+			} elseif ( Sources::hasLayout( $post->post_content ) ) {
 				$count = self::blockTotal( parse_blocks( $post->post_content ) );
 			}
 		}

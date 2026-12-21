@@ -9,6 +9,25 @@ namespace SiteOrigin\Panels;
 final class Sources {
 	const ARCHIVED = '_so_archived_layout';
 
+	/**
+	 * Core's quick checks look for a single literal space. Its block parser
+	 * also reads tabs, newlines and runs of whitespace from older exports.
+	 * Use this as a prefilter. Only the parsed blocks can identify a target.
+	 */
+	public static function hasLayout( $content ): bool {
+		if ( ! is_string( $content ) ) {
+			$post    = $content ? get_post( $content ) : null;
+			$content = $post->post_content ?? '';
+		}
+		return strpos( $content, 'wp:' . Editor::BLOCK ) !== false &&
+			( has_block( Editor::BLOCK, $content ) || preg_match( '~<!--\s+wp:' . preg_quote( Editor::BLOCK, '~' ) . '\s~', $content ) );
+	}
+
+	public static function hasBlocks( $content ): bool {
+		return is_string( $content ) && ( has_blocks( $content ) ||
+			( strpos( $content, 'wp:' ) !== false && preg_match( '~<!--\s+wp:[a-z]~', $content ) ) );
+	}
+
 	/** Bundle 1 clears classic data when it sees a widget block. This renderer
 	 * gives blocks priority while keeping the separate layout recoverable. */
 	public static function preserveBundleLayouts() {
@@ -25,7 +44,7 @@ final class Sources {
 	}
 
 	public static function blocks( $content ): bool {
-		if ( ! is_string( $content ) || ! has_blocks( $content ) ) {
+		if ( ! is_string( $content ) || ! self::hasBlocks( $content ) ) {
 			return false;
 		}
 		// Old HTML mirrors can contain a widget with block comments. The root
@@ -69,7 +88,7 @@ final class Sources {
 
 	public static function updated( $id, $after, $before ) {
 		if ( Admin::writing() || $after->post_type === 'revision' || $after->post_content === $before->post_content ||
-			! has_blocks( $before->post_content ) || ! get_post_meta( $id, 'panels_data', true ) ) {
+			! self::hasBlocks( $before->post_content ) || ! get_post_meta( $id, 'panels_data', true ) ) {
 			return;
 		}
 		if ( self::blocks( $before->post_content ) && ! self::blocks( $after->post_content ) ) {

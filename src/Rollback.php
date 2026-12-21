@@ -25,7 +25,7 @@ final class Rollback {
 			$attrs = $block['attrs'] ?? array();
 			if ( ! empty( $block['innerBlocks'] ) || $inner !== ( $attrs['contentPreview'] ?? null ) ||
 				strpos( $inner, '<div class="so-content">' ) !== 0 || substr( $inner, -6 ) !== '</div>' ||
-				! Layout::validate( $attrs['panelsData'] ?? null, true ) ) {
+				! Layout::validate( Layout::decode( $attrs['panelsData'] ?? null ), true ) ) {
 				throw new \InvalidArgumentException( __( 'A Layout block contains unrecognized or edited HTML. Review the page before downgrading.', 'siteorigin-panels' ) );
 			}
 			$flags[] = true;
@@ -34,7 +34,7 @@ final class Rollback {
 
 	public static function prepare( string $content, &$count = 0 ): string {
 		$count = 0;
-		if ( ! has_block( Editor::BLOCK, $content ) ) {
+		if ( ! Sources::hasLayout( $content ) ) {
 			return $content;
 		}
 		$flags = array();

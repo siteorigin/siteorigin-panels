@@ -4,6 +4,11 @@ use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\IndexPatterns;
+use SiteOrigin\Panels\Layouts;
+use SiteOrigin\Panels\Library;
+use SiteOrigin\Panels\Rollback;
+use SiteOrigin\Panels\Sources;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Run as an administrator on a disposable site.' );
@@ -78,6 +83,48 @@ try {
 	$end                          = '</div><!-- /wp:group -->';
 	$tail                         = "\n<!-- wp:heading {\"level\":3} -->\n<h3>Sunrise</h3>\n<!-- /wp:heading -->";
 	$original                     = $top . $public . $group . $private . $end . $encoded . $tail;
+	// An XML export can retain line breaks and tabs within the comment delimiter.
+	foreach ( array( "\n", "\r\n", '  ', "\t", " \t\n" ) as $space ) {
+		$opening = '<!--' . $space . 'wp:' . Editor::BLOCK . $space . serialize_block_attributes( $attrs );
+		$spaced  = $opening . ' /-->';
+		$put( $spaced );
+		$expect( parse_blocks( $spaced )[0]['blockName'] === Editor::BLOCK, 'WordPress must recognize this spelling.' );
+		$expect( Conversion::describe( $id )['source'] === 'block' && Sources::blocks( $spaced ), 'A spaced Layout must never be wrapped in a classic widget.' );
+		$expect( count( Layouts::single()->get_qualifying_block_layouts( get_post( $id ) ) ) === 1 && IndexPatterns::layouts( $spaced ), 'Read the same block through the layout API and indexers.' );
+		$withCopy = Blocks::block( $doc, $attrs );
+		$copy     = '<!--' . $space . 'wp:' . Editor::BLOCK . $space . serialize_block_attributes( $withCopy['attrs'] );
+		$full     = $copy . ' -->' . $withCopy['innerHTML'] . '<!--' . $space . '/wp:' . Editor::BLOCK . ' -->';
+		$expect( Rollback::prepare( $full, $count ) === $copy . ' /-->' && 1 === $count, 'A rollback must preserve the original opening whitespace and JSON.' );
+	}
+	$library = Library::single()->query( 'clone_page', 'Mixed document', 1 );
+	$expect( in_array( $id, array_column( $library['items'], 'id' ), true ), 'The page can be found before the template library paginates results.' );
+	$update = wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $id,
+				'post_content' => $spaced . $tail,
+			)
+		),
+		true
+	);
+	$edited = get_post_field( 'post_content', $id, 'raw' );
+	$expect( $update === $id && $edited === $spaced . $tail, 'A neighboring edit keeps the original Layout delimiter and data.' );
+	$update = wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $id,
+				'post_content' => str_replace( 'fynbos', 'seagrass', $edited ),
+			)
+		),
+		true
+	);
+	$edited = get_post_field( 'post_content', $id, 'raw' );
+	$expect( $update === $id && strpos( $edited, 'class="so-content"' ) !== false && strpos( $edited, 'seagrass' ) !== false && substr( $edited, -strlen( $tail ) ) === $tail, 'Saving a changed Layout with unusual delimiters refreshes only the Layout.' );
+	$put( $top . $group . $spaced . $end );
+	$inside = Conversion::describe( $id );
+	$expect( $inside['source'] === 'mixed' && $inside['copies']->conditional() && ! Layouts::single()->get_qualifying_block_layouts( get_post( $id ) ), 'A nested block can be refreshed but never targeted as a top-level layout.' );
+	$put( '<pre>&lt;!-- wp:' . Editor::BLOCK . ' /--&gt;</pre>' );
+	$expect( Conversion::describe( $id )['source'] === 'content', 'An escaped code example remains prose.' );
 	$put( $original );
 	$plan = Conversion::describe( $id );
 	$expect( $plan['source'] === 'mixed' && array_keys( $plan['choices'] ) === array( 'refresh' ), 'Only a copy refresh can change this mixed page.' );
@@ -94,6 +141,8 @@ try {
 	$expect( substr_count( $body, 'Ranger-only map' ) === 1, 'The restricted text can occur only in its existing layout data.' );
 	$expect( strpos( $body, '"options":{"0":{}}' ) !== false && strpos( $body, '"extra":{}' ) !== false, 'Preserve empty and numerically keyed objects.' );
 	$expect( strpos( $body, '"panelsData":"' ) !== false, 'Keep JSON-encoded panel data in its original representation.' );
+	$collapsed = Rollback::prepare( $body, $count );
+	$expect( $count === 2 && strpos( $collapsed, '"panelsData":"' ) !== false && strpos( $collapsed, 'class="so-content"' ) === false, 'A refreshed historical JSON layout can still be prepared for the older editor.' );
 	$expect( ! metadata_exists( 'post', $draft, 'panels_data' ), 'The draft stays a block document.' );
 
 	$put( $original . "\n" );

@@ -47,7 +47,7 @@ final class Tools {
 			! current_user_can( 'edit_post', $post->ID ) ) {
 			return $actions;
 		}
-		if ( ! has_blocks( $post->post_content ) && ! get_post_meta( $post->ID, 'panels_data', true ) ) {
+		if ( ! Sources::hasBlocks( $post->post_content ) && ! get_post_meta( $post->ID, 'panels_data', true ) ) {
 			$actions['so_builder'] = '<a href="' . esc_url( add_query_arg( 'siteorigin_panels', '1', get_edit_post_link( $post, 'raw' ) ) ) . '">' .
 				esc_html__( 'Edit in Page Builder', 'siteorigin-panels' ) . '</a>';
 		}

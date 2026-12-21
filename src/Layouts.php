@@ -54,7 +54,7 @@ class Layouts {
 
 	public function get_qualifying_block_layouts( $post ) {
 		$list = array();
-		if ( ! $post || ! has_block( Editor::BLOCK, $post->post_content ) ) {
+		if ( ! $post || ! Sources::hasLayout( $post->post_content ) ) {
 			return $list;
 		}
 		foreach ( parse_blocks( $post->post_content ) as $offset => $node ) {

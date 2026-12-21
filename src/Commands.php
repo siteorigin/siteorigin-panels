@@ -143,7 +143,7 @@ final class Commands {
 	private static function candidates( bool $restore ): \Generator {
 		global $wpdb;
 		$after  = 0;
-		$needle = '%' . $wpdb->esc_like( '<!-- wp:' . Editor::BLOCK ) . '%';
+		$needle = '%' . $wpdb->esc_like( 'wp:' . Editor::BLOCK ) . '%';
 		do {
 			$ids = $wpdb->get_col(
 				$wpdb->prepare(

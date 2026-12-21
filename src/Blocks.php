@@ -117,7 +117,7 @@ class Blocks {
 	}
 
 	public static function check( $post, $request ) {
-		if ( is_wp_error( $post ) || ! is_string( $post->post_content ?? null ) || ! has_block( self::BLOCK_NAME, $post->post_content ) ) {
+		if ( is_wp_error( $post ) || ! is_string( $post->post_content ?? null ) || ! Sources::hasLayout( $post->post_content ) ) {
 			return $post;
 		}
 		$id        = (int) ( $post->ID ?? $request['id'] ?? 0 );
@@ -242,7 +242,7 @@ class Blocks {
 		}
 		$content  = wp_unslash( $data['post_content'] );
 		$original = is_string( $unfiltered['post_content'] ?? null ) ? wp_unslash( $unfiltered['post_content'] ) : '';
-		if ( ! has_block( self::BLOCK_NAME, $content ) && ! has_block( self::BLOCK_NAME, $original ) ) {
+		if ( ! Sources::hasLayout( $content ) && ! Sources::hasLayout( $original ) ) {
 			return $data;
 		}
 		$repaired = BlockSpans::restoreMaps( $original, $content );
@@ -266,7 +266,7 @@ class Blocks {
 		self::$saving[ $active ] = true;
 		try {
 			$report->filtered( $original, $content );
-			if ( ! has_block( self::BLOCK_NAME, $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
+			if ( ! Sources::hasLayout( $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
 				return $data;
 			}
 			$normalized = self::sanitizeContent( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $report, Audience::document( $id ), $import );
@@ -294,7 +294,7 @@ class Blocks {
 		}
 		foreach ( $new as $id => $item ) {
 			$content = $item['content'] ?? '';
-			if ( ! is_string( $content ) || ! has_block( self::BLOCK_NAME, $content ) ) {
+			if ( ! is_string( $content ) || ! Sources::hasLayout( $content ) ) {
 				continue;
 			}
 			$before = $old[ $id ]['content'] ?? '';
@@ -315,7 +315,7 @@ class Blocks {
 		if ( ! is_string( $content ) || ! current_user_can( 'edit_post', $id ) ) {
 			return $content;
 		}
-		if ( has_block( self::BLOCK_NAME, $content ) && Sources::blocks( $content ) ) {
+		if ( Sources::hasLayout( $content ) && Sources::blocks( $content ) ) {
 			$blocks = parse_blocks( $content );
 			$next   = self::map( $blocks, new BlockHistory( $blocks, $blocks, ! $restricted ), false, array(), null, false, (bool) $restricted );
 			return BlockSpans::rewrite( $content, $blocks, $next );
@@ -328,7 +328,7 @@ class Blocks {
 	}
 
 	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null, bool $conditional = false, $import = null ): string {
-		$previous = $before && has_block( self::BLOCK_NAME, $before ) ? parse_blocks( $before ) : array();
+		$previous = $before && Sources::hasLayout( $before ) ? parse_blocks( $before ) : array();
 		$blocks   = parse_blocks( $content );
 		$input    = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
 		$history  = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
@@ -416,7 +416,7 @@ class Blocks {
 	}
 
 	public function floor_customizer_widget_block( $value, $setting = null, $core_kses = false ) {
-		if ( ! is_array( $value ) || ! is_string( $value['content'] ?? null ) || ! has_block( self::BLOCK_NAME, $value['content'] ) ||
+		if ( ! is_array( $value ) || ! is_string( $value['content'] ?? null ) || ! Sources::hasLayout( $value['content'] ) ||
 			( current_user_can( 'unfiltered_html' ) && BlockInputs::author( $setting ) ) ) {
 			return $value;
 		}

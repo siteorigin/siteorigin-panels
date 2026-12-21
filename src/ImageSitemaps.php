@@ -9,7 +9,7 @@ final class ImageSitemaps {
 	 * Layout mirrors here so a migrated site does not also list the old URL.
 	 * All surrounding blocks stay byte-for-byte intact. */
 	public static function withoutMirrors( $content ) {
-		if ( ! is_string( $content ) || stripos( $content, '<img' ) === false || ! has_block( Editor::BLOCK, $content ) ) {
+		if ( ! is_string( $content ) || stripos( $content, '<img' ) === false || ! Sources::hasLayout( $content ) ) {
 			return $content;
 		}
 		try {

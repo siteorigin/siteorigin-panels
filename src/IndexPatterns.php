@@ -15,7 +15,7 @@ final class IndexPatterns {
 
 	/** A null result leaves a provider's own reading of an unrelated post intact. */
 	public static function layouts( string $body ) {
-		if ( ! has_block( Editor::BLOCK, $body ) && ! has_block( 'core/block', $body ) ) {
+		if ( ! Sources::hasLayout( $body ) && ! preg_match( '~<!--\s+wp:(?:core/)?block\s~', $body ) ) {
 			return null;
 		}
 		$reader = new self();
@@ -24,7 +24,7 @@ final class IndexPatterns {
 	}
 
 	private function read( string $source, array $path, int $depth ): array {
-		$this->found = $this->found || has_block( Editor::BLOCK, $source );
+		$this->found = $this->found || Sources::hasLayout( $source );
 		return $this->expand( parse_blocks( $source ), $path, $depth );
 	}
 

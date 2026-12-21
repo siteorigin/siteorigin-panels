@@ -82,7 +82,7 @@ final class Audience {
 			if ( strpos( $value, 'toggle_' ) === false && strpos( $value, 'disable_' ) === false ) {
 				return false;
 			}
-			if ( has_blocks( $value ) ) {
+			if ( Sources::hasBlocks( $value ) ) {
 				return self::markup( $value ) !== $value;
 			}
 			$value = Layout::decode( $value );
@@ -104,7 +104,7 @@ final class Audience {
 
 	/** Discard conditional ranges in a core Block widget without rendering dynamic blocks. */
 	public static function markup( string $html ): string {
-		if ( strpos( $html, 'siteoriginPremium' ) === false || ! has_blocks( $html ) ) {
+		if ( strpos( $html, 'siteoriginPremium' ) === false || ! Sources::hasBlocks( $html ) ) {
 			return $html;
 		}
 		$blocks = parse_blocks( $html );

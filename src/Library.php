@@ -298,7 +298,7 @@ class Library {
 			if ( $active !== $query ) {
 				return $where;
 			}
-			$needle = '%' . $wpdb->esc_like( '<!-- wp:' . Editor::BLOCK ) . '%';
+			$needle = '%' . $wpdb->esc_like( 'wp:' . Editor::BLOCK ) . '%';
 			return $where . $wpdb->prepare(
 				" AND ( {$wpdb->posts}.post_content LIKE %s OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} so_layout WHERE so_layout.post_id = {$wpdb->posts}.ID AND so_layout.meta_key = %s ) )",
 				$needle,

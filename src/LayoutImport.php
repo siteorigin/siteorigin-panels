@@ -32,7 +32,7 @@ final class LayoutImport {
 	public static function start( $fields ) {
 		$source = $fields['post_content'] ?? null;
 		$id     = (int) ( $fields['import_id'] ?? 0 );
-		if ( $id > 0 && empty( $fields['ID'] ) && is_string( $source ) && has_block( Editor::BLOCK, $source ) ) {
+		if ( $id > 0 && empty( $fields['ID'] ) && is_string( $source ) && Sources::hasLayout( $source ) ) {
 			$fields[ self::FIELD ] = new self( $id, $source );
 		}
 		return $fields;

@@ -52,7 +52,7 @@ final class BlockReport {
 	}
 
 	public function filtered( string $submitted, string $result ) {
-		if ( ! $this->active || $submitted === $result || ! has_block( Editor::BLOCK, $submitted ) ) {
+		if ( ! $this->active || $submitted === $result || ! Sources::hasLayout( $submitted ) ) {
 			return;
 		}
 		$before = array();

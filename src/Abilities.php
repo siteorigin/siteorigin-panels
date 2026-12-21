@@ -158,7 +158,7 @@ class Abilities {
 			if ( $count ) {
 				return $this->update_block_layout( $post, $count, $index, $doc );
 			}
-			if ( $index !== null || has_block( Editor::BLOCK, $post->post_content ) ) {
+			if ( $index !== null || Sources::hasLayout( $post->post_content ) ) {
 				return $this->decline( $id, __( 'Select an existing top-level layout.', 'siteorigin-panels' ) );
 			}
 			return $this->update_meta_layout( $id, $doc, array() );

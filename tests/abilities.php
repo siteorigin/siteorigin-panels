@@ -132,6 +132,11 @@ try {
 	$expect( $items[1]['panels_data']['widgets'][1]['text'] === 'A changed second widget', 'Block changes persisted' );
 	$expect( strpos( get_post_field( 'post_content', $id, 'raw' ), $between ) !== false, 'Other content retained' );
 	$expect( array_slice( end( $log ), 1 ) === array( $id, 'block', 1 ), 'Block pre-write event' );
+	$nested = '<!-- wp:group --><div class="wp-block-group">' . str_replace( '<!-- wp:', "<!--\n\twp:", $block ) . '</div><!-- /wp:group -->';
+	$expect( Blocks::storePrepared( $id, $nested ) === $id, 'Load a historical nested document.' );
+	$declined = $write->execute( $payload + array( 'panels_data' => $data ) );
+	$expect( ! is_wp_error( $declined ) && ! $declined['updated'] && ! metadata_exists( 'post', $id, 'panels_data' ), 'A spaced nested block cannot create competing metadata.' );
+	$expect( get_post_field( 'post_content', $id, 'raw' ) === $nested, 'The complete nested document must remain unchanged.' );
 	wp_set_current_user( 0 );
 	$expect( rest_do_request( $route )->get_status() === 401, 'Private read restricted' );
 	$expect( is_wp_error( $read->check_permissions( $payload ) ), 'Read requires an editor' );

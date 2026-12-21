@@ -11,7 +11,7 @@ final class MirrorImport {
 	public static function read( string $html ): array {
 		$reader = new self();
 		$layout = null;
-		if ( class_exists( 'DOMDocument' ) && ! has_blocks( $html ) &&
+		if ( class_exists( 'DOMDocument' ) && ! Sources::hasBlocks( $html ) &&
 			( strpos( $html, 'panel-layout' ) !== false || strpos( $html, 'so-content' ) !== false ) ) {
 			try {
 				$layout = $reader->parse( $html );
