@@ -22,6 +22,17 @@ class Events {
 		add_action( 'em_event_duplicate_pre', array( $this, 'duplicate_pre' ) );
 		add_filter( 'em_event_get_event_meta', array( $this, 'filter_duplicate_meta' ) );
 		add_filter( 'em_event_duplicate', array( $this, 'duplicate_copy_panels_data' ), 10, 2 );
+		add_filter( 'em_widget_calendar_get_args', array( $this, 'calendar_args' ), 90 );
+	}
+
+	/** Events Manager flattens each argument into calendar navigation data.
+	 * The widget has already received the layout metadata at this point.
+	 */
+	public function calendar_args( $args ) {
+		if ( is_array( $args ) && is_array( $args['panels_info'] ?? null ) && ( $args['panels_info']['class'] ?? '' ) === 'EM_Widget_Calendar' ) {
+			unset( $args['panels_info'] );
+		}
+		return $args;
 	}
 
 	private static function event( $type ): bool {

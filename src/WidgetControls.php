@@ -30,8 +30,8 @@ final class WidgetControls {
 		} elseif ( $stored && $widget instanceof \Jetpack_Twitter_Timeline_Widget && isset( $values['chrome'] ) && is_array( $values['chrome'] ) ) {
 			// Four controls represent visible sections. The saved list records
 			// hidden sections, plus the positive transparent flag.
-			$display = array( 'noheader', 'nofooter', 'noborders', 'noscrollbar' );
-			$flags   = array_filter( $values['chrome'], 'is_string' );
+			$display          = array( 'noheader', 'nofooter', 'noborders', 'noscrollbar' );
+			$flags            = array_filter( $values['chrome'], 'is_string' );
 			$values['chrome'] = array_values( array_diff( $display, $flags ) );
 			if ( in_array( 'transparent', $flags, true ) ) {
 				$values['chrome'][] = 'transparent';

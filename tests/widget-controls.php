@@ -6,8 +6,8 @@ use SiteOrigin\Panels\WidgetControls;
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local administrator on a disposable site.' );
 }
-$checks = 0;
-$expect = static function ( $ok, $message ) use ( &$checks ) {
+$checks      = 0;
+$expect      = static function ( $ok, $message ) use ( &$checks ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( $message );
 	}
@@ -23,7 +23,7 @@ $config      = array(
 		$name                => array(),
 	),
 );
-$info   = WidgetControls::adminForms( $config );
+$info        = WidgetControls::adminForms( $config );
 $expect( ! $active ? $info === $config : $info['widgetFormAjax']['only'] === array( $name ), 'Only an active Black Studio widget should opt in by default' );
 $expect( WidgetControls::adminForms( array() ) === array(), 'The editor may omit its widget picker' );
 $filter = static function () use ( $counterfeit ) {
@@ -36,7 +36,7 @@ try {
 	$expect( $ajax['only'] === array( 'WP_Widget_Archives' ), 'Opt-in requires a registered and available widget' );
 	$expect( $ajax['url'] === admin_url( 'admin-ajax.php' ), 'Use the WordPress admin form endpoint' );
 	$expect( wp_verify_nonce( $ajax['nonce'], 'siteorigin-widget-input' ), 'The form action requires its nonce' );
-	$all    = $config + array( 'widgetFormAjax' => array( 'url' => admin_url( 'admin-ajax.php' ) ) );
+	$all = $config + array( 'widgetFormAjax' => array( 'url' => admin_url( 'admin-ajax.php' ) ) );
 	$expect( WidgetControls::adminForms( $all ) === $all, 'Preserve Widget Options site-wide selection' );
 } finally {
 	remove_filter( 'siteorigin_panels_admin_widget_forms', $filter );
@@ -94,28 +94,39 @@ try {
  * save, duplication, and conversion. No setting should flip on each pass. */
 $checkForm = static function ( $class, $raw ) use ( $expect ) {
 	$instance = Widgets::update( $class, $raw, array(), false );
-	$prepare  = static function ( $values, $origin ) use ( $class, $expect ) {
+	// Page saves keep the field order chosen by the author. Compare all
+	// keys and value types strictly while retaining the order of every list.
+	ksort( $instance );
+	$prepare = static function ( $values, $origin ) use ( $class, $expect ) {
 		$values['panels_info'] = array(
 			'class' => $class,
 			'grid'  => 0,
 			'cell'  => 0,
 		) + $origin;
-		$doc = Widgets::prepare(
+		$doc                   = Widgets::prepare(
 			array(
 				'grids'      => array( array( 'cells' => 1 ) ),
-				'grid_cells' => array( array( 'grid' => 0, 'weight' => 1 ) ),
+				'grid_cells' => array(
+					array(
+						'grid'   => 0,
+						'weight' => 1,
+					),
+				),
 				'widgets'    => array( $values ),
 			)
 		);
-		$prepared = Widgets::values( $doc['widgets'][0] );
-		$public   = SiteOrigin\Panels\Admin::single()->process_raw_widgets( array( $values ) );
-		$expect( $prepared == Widgets::values( $public[0] ), "$class was normalized differently by the compatibility API" );
+		$prepared              = Widgets::values( $doc['widgets'][0] );
+		$public                = SiteOrigin\Panels\Admin::single()->process_raw_widgets( array( $values ) );
+		$legacy                = Widgets::values( $public[0] );
+		ksort( $legacy );
+		ksort( $prepared );
+		$expect( $prepared === $legacy, "$class was normalized differently by the compatibility API" );
 		return $prepared;
 	};
-	$expect( $prepare( $raw, array( 'raw' => true ) ) == $instance, "$class accepts original form controls" );
+	$expect( $prepare( $raw, array( 'raw' => true ) ) === $instance, "$class accepts original form controls" );
 	$saved = $prepare( $instance, array( 'raw' => false ) );
-	$expect( $saved == $instance, "$class values changed between Apply and Save" );
-	$expect( $prepare( $saved, array() ) == $instance, "$class values changed on duplication" );
+	$expect( $saved === $instance, "$class values changed between Apply and Save" );
+	$expect( $prepare( $saved, array() ) === $instance, "$class values changed on duplication" );
 	return $saved;
 };
 if ( Widgets::registered( 'Jetpack_Twitter_Timeline_Widget' ) ) {
@@ -158,10 +169,20 @@ if ( Widgets::registered( 'EM_Widget_Calendar' ) ) {
 		'scope'                => 'future',
 		'calendar_size'        => 'medium',
 		'calendar_event_style' => 'pill',
+		'limit'                => '3',
 		'event_archetype'      => EM_POST_TYPE_EVENT,
 	);
-	$off = $checkForm( 'EM_Widget_Calendar', $calendar );
-	$on  = $checkForm( 'EM_Widget_Calendar', $calendar + array( 'long_events' => '1' ) );
+	$off      = $checkForm( 'EM_Widget_Calendar', $calendar );
+	$on       = $checkForm( 'EM_Widget_Calendar', $calendar + array( 'long_events' => '1' ) );
 	$expect( empty( $off['long_events'] ) && ! empty( $on['long_events'] ), 'Events Manager retains both long-event checkbox states' );
+	$embedded = $on + array(
+		'panels_info' => array(
+			'class' => 'EM_Widget_Calendar',
+			'style' => array( 'background' => '#abcdef' ),
+		),
+	);
+	$expect( apply_filters( 'em_widget_calendar_get_args', $embedded ) === $on, 'Calendar navigation should not flatten the nested widget metadata' );
+	$embedded['panels_info']['class'] = 'Other_Widget';
+	$expect( apply_filters( 'em_widget_calendar_get_args', $embedded ) === $embedded, 'Leave unrelated calendar arguments alone' );
 }
 WP_CLI::success( sprintf( '%d widget form controls verified.', $checks ) );
