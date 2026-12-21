@@ -86,13 +86,13 @@ final class BlockStyles {
 		return $copy;
 	}
 
-	public static function preload( \WP_Post $post ) {
+	public static function preload( \WP_Post $post, bool $assetsOnly = false ) {
 		if ( is_admin() || post_password_required( $post ) || ! has_block( Editor::BLOCK, $post->post_content ) ) {
 			return;
 		}
 		$renderer = Plugin::renderer();
 		$renderer->enqueueAssets();
-		if ( in_array( siteorigin_panels_setting( 'output-css-header' ), array( 'never', 'footer' ), true ) ) {
+		if ( $assetsOnly || in_array( siteorigin_panels_setting( 'output-css-header' ), array( 'never', 'footer' ), true ) ) {
 			return;
 		}
 		$document = new self();

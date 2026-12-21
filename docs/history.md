@@ -102,6 +102,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 913bfd31, 61d5debc | WordPress renders the first revision diff on the screen and fetches subsequent comparisons over AJAX. Show layout-only changes through both paths without adding synthetic fields to normal post saves. | `tests/revision-screen.browser.mjs` |
 | df057bfb, d050abdf, f96e5865, e08c5eaf, 642ca7ac | Keep an old JSON layout intact when copying a post or switching home pages. Return structured data to editors and the layout API, and preserve provider fields when only the row changes. | `tests/stored-layouts.php`, `tests/home.php`, `tests/integrations.php`, `tests/mirrors.php` |
 | 4cc27a85, f29d48b1, e3232c07, 9ca42461 | Draft conversion must preserve the language without enrolling a second page in a source translation group. Recheck it after WordPress writes the document, and invalidate review on a language change. | `tests/polylang.php`, `tests/draft-language.php` |
+| 39351efe, 1d2c2de8, 40a84efd, 3a5eb555 | Preserve removable Layout block validators and front script registration. Prepare the stylesheet for early printing and run explicit header CSS once at the old callback, using the requested post even when a theme has opened another loop. Process final post content after classic recovery at priority 97 and use the supplied block widget option at 30. | `tests/layout-hooks.php`, `tests/block-styles.php`, `tests/block-writes.php` |
 
 ## Reviewing changes
 

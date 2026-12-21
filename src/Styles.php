@@ -10,6 +10,7 @@ class Styles {
 
 	public function __construct() {
 		$this->registerSpacing();
+		add_action( 'wp_enqueue_scripts', array( $this, 'register_scripts' ), 5 );
 		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
 			$base = "siteorigin_panels_{$scope}_style_";
 			add_filter( $base . 'fields', array( $this, $scope . '_style_fields' ) );

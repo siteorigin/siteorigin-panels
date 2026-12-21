@@ -224,7 +224,10 @@ class Plugin {
 		}
 		$layout = PostPreview::layout( $post->ID );
 		if ( ! $layout ) {
-			BlockStyles::preload( $post );
+			// Register the stylesheet before core prints styles. Explicit header
+			// output uses the independently removable wp_head callback exactly once.
+			$header = doing_action( 'wp_enqueue_scripts' ) && siteorigin_panels_setting( 'output-css-header' ) === 'header';
+			BlockStyles::preload( $post, $header );
 			return;
 		}
 		$renderer = self::renderer();

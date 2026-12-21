@@ -49,9 +49,10 @@ class Blocks {
 		add_filter( 'register_block_type_args', array( Audience::class, 'schema' ), 5 );
 		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5, 3 );
 		add_filter( 'siteorigin_premium_document_visibility_content', array( self::class, 'visibility' ), 10, 3 );
-		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 3 );
+		add_action( 'wp_head', array( $this, 'maybe_generate_layout_block_css' ) );
+		add_filter( 'wp_insert_post_data', array( $this, 'validate_post_data' ), 97, 3 );
 		add_filter( 'widget_customizer_setting_args', array( $this, 'customizer_widget_block_setting_args' ), 10, 2 );
-		add_filter( 'pre_update_option_widget_block', array( self::class, 'widgetAreas' ), 30, 2 );
+		add_filter( 'pre_update_option_widget_block', array( $this, 'validate_widget_block_option' ), 30, 2 );
 		add_action( 'rest_api_init', array( self::class, 'rest' ) );
 	}
 
@@ -179,8 +180,13 @@ class Blocks {
 	}
 
 	public function maybe_generate_layout_block_css() {
-		$post = get_post();
-		if ( $post && siteorigin_panels_setting( 'output-css-header' ) === 'header' ) {
+		if ( siteorigin_panels_setting( 'output-css-header' ) !== 'header' ) {
+			return;
+		}
+		// During wp_head a theme may already have changed the global post to
+		// the first item in a secondary loop. Use the actual requested page.
+		$post = doing_action( 'wp_head' ) ? get_queried_object() : get_post();
+		if ( $post instanceof \WP_Post && ! PostPreview::layout( $post->ID ) ) {
 			BlockStyles::preload( $post );
 		}
 	}
@@ -379,7 +385,9 @@ class Blocks {
 	}
 
 	public function validate_widget_block_option( $value ) {
-		return self::widgetAreas( $value, get_option( 'widget_block', array() ) );
+		// Keep single-argument callers while using core's actual pre-update value.
+		$old = func_num_args() > 1 ? func_get_arg( 1 ) : get_option( 'widget_block', array() );
+		return self::widgetAreas( $value, $old );
 	}
 
 	public function server_side_validation( $prepared_post, $request ) {
