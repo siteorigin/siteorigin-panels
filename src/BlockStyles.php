@@ -44,6 +44,20 @@ final class BlockStyles {
 		return $content;
 	}
 
+	/** Classic and direct renders also need an independent set of nested IDs. */
+	public static function beginLayout( $id ): bool {
+		if ( self::$context ) {
+			return false;
+		}
+		self::open( null );
+		self::$context->used[ $id ] = 1;
+		return true;
+	}
+
+	public static function forWidget( string $key ) {
+		return self::forRender( array( 'builder_id' => 'w' . $key ), array(), null );
+	}
+
 	public static function forRender( array $attributes, array $data, $block ) {
 		if ( ! self::$context ) {
 			self::$context = new self();

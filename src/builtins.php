@@ -4,6 +4,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+use SiteOrigin\Panels\BlockStyles;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Layout;
@@ -62,7 +63,7 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 			return;
 		}
 		$key  = Layout::identifier( $instance['builder_id'] ?? '' ) ?: wp_unique_id( 'layout-' );
-		$body = siteorigin_panels_render( 'w' . $key, true, $layout );
+		$body = siteorigin_panels_render( BlockStyles::forWidget( $key ), true, $layout );
 		if ( $body !== '' ) {
 			echo $args['before_widget'], $body, $args['after_widget'];
 		}

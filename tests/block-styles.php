@@ -108,6 +108,32 @@ try {
 	$expect( $renderer->canonicalize_layout_id( 42 ) === 42 && $renderer->canonicalize_layout_id( '42' ) === '42', 'Integer IDs and numeric strings must keep their type.' );
 	$expect( $renderer->canonicalize_layout_id( 'gb_cold' ) === 'gb_cold', 'A historical prefix was reserved accidentally.' );
 	$expect( strpos( $body, 'Cell contents' ) !== false, 'The nested block did not render.' );
+	$widget          = array(
+		'panels_info' => array(
+			'class' => 'SiteOrigin_Panels_Widgets_Layout',
+			'grid'  => 0,
+			'cell'  => 0,
+		),
+		'builder_id'  => 'coast',
+		'panels_data' => $doc,
+	);
+	$pair            = $doc;
+	$pair['widgets'] = array( $widget, $widget );
+	$pair['widgets'][1]['panels_data']['grids'][0]['style']['background'] = '#123456';
+	$expected = array( 'outer', 'wcoast', 'wcoast-so-2' );
+	foreach ( array( 1, 2 ) as $pass ) {
+		$classic = siteorigin_panels_render( 'outer', true, $pair );
+		$expect( $ids( $classic ) === $expected, 'Direct renders did not isolate repeated inner layout IDs.' );
+	}
+	$pair['widgets'] = array( $widget );
+	$repeated        = serialize_block( Blocks::block( $pair, array( 'builder_id' => 'outing' ) ) );
+	$expected        = array( 'outing', 'wcoast', 'outing-so-2', 'wcoast-so-2' );
+	foreach ( array( 1, 2 ) as $pass ) {
+		$markup = apply_filters( 'the_content', $repeated . $repeated );
+		$expect( $ids( $markup ) === $expected, 'Duplicated blocks generated conflicting nested IDs.' );
+		$expect( strpos( $markup, 'id="panel-wcoast-so-2-0-0-0"' ) !== false, 'Nested widget ID did not match its layout.' );
+	}
+	$expect( strpos( $renderer->pending_css(), '#pl-wcoast-so-2' ) !== false, 'No styles were scoped to the duplicate.' );
 	WP_CLI::success( "$checks block stylesheet checks passed." );
 } finally {
 	$GLOBALS['post'] = $previous;

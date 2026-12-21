@@ -87,6 +87,7 @@ class Renderer {
 		$this->preview                             = $oldPreview || $is_preview;
 		$GLOBALS['siteorigin_panels_current_post'] = $post_id;
 		++self::$depth;
+		$ownIds = false;
 		try {
 			$data = Layout::get( $post_id, $panels_data );
 			if ( ! $data || ! $data['grids'] ) {
@@ -95,7 +96,8 @@ class Renderer {
 			if ( $this->publicOnly() && is_numeric( $post_id ) && Audience::document( (int) $post_id ) ) {
 				return '';
 			}
-			$id = $this->canonicalize_layout_id( $post_id );
+			$id     = $this->canonicalize_layout_id( $post_id );
+			$ownIds = BlockStyles::beginLayout( $id );
 			do_action( 'siteorigin_panels_ai_layout_loaded', $data, $post_id );
 			$layout_data = apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
 			if ( ! is_array( $layout_data ) || ! $layout_data ) {
@@ -143,6 +145,9 @@ class Renderer {
 			}
 			return apply_filters( 'siteorigin_panels_render', $html, $post_id, $GLOBALS['post'] ?? null );
 		} finally {
+			if ( $ownIds ) {
+				BlockStyles::close( null );
+			}
 			--self::$depth;
 			self::$site                                = $priorSite;
 			$this->preview                             = $oldPreview;
