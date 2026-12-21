@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T15:22:32+00:00\n"
+"POT-Creation-Date: 2026-12-21T15:27:20+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -2394,6 +2394,16 @@ msgid "Widget Options"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Move up"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Move down"
+msgstr ""
+
+#: assets/editor.js:1
 msgid "The available layout controls could not be loaded."
 msgstr ""
 
@@ -3285,14 +3295,6 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Move to…"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Move up"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Move down"
 msgstr ""
 
 #: assets/editor.js:5
