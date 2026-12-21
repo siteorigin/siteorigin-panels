@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T15:02:09+00:00\n"
+"POT-Creation-Date: 2026-12-21T15:22:32+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -549,6 +549,75 @@ msgstr ""
 #: src/CopyTable.php:81
 #: src/Tools.php:230
 msgid "Open editor"
+msgstr ""
+
+#: src/CssMode.php:58
+msgid "Classic"
+msgstr ""
+
+#: src/CssMode.php:58
+#: src/Preferences.php:89
+msgid "Modern"
+msgstr ""
+
+#. translators: %s is the name of the default style, Classic or Modern.
+#: src/CssMode.php:64
+#, php-format
+msgid "Automatic (%s)"
+msgstr ""
+
+#: src/CssMode.php:70
+msgid "SiteOrigin styles"
+msgstr ""
+
+#: src/CssMode.php:76
+msgid "Classic keeps the layout and widget styles used before the upgrade. Modern uses CSS Grid. You can switch back here at any time without changing your pages."
+msgstr ""
+
+#: src/CssPreview.php:90
+msgid "Preview Classic"
+msgstr ""
+
+#: src/CssPreview.php:90
+msgid "Preview Modern"
+msgstr ""
+
+#: src/CssPreview.php:93
+msgid "Preview the home page here, or use the toolbar on any page. Only you see the preview."
+msgstr ""
+
+#: src/CssPreview.php:108
+msgid "Preview Modern styles"
+msgstr ""
+
+#: src/CssPreview.php:108
+msgid "Preview Classic styles"
+msgstr ""
+
+#: src/CssPreview.php:122
+msgid "SiteOrigin style preview"
+msgstr ""
+
+#. translators: %s is the name of the style being previewed.
+#: src/CssPreview.php:124
+#, php-format
+msgid "Private preview of %s styles"
+msgstr ""
+
+#: src/CssPreview.php:126
+msgid "Compare Classic"
+msgstr ""
+
+#: src/CssPreview.php:126
+msgid "Compare Modern"
+msgstr ""
+
+#: src/CssPreview.php:128
+msgid "Style settings"
+msgstr ""
+
+#: src/CssPreview.php:129
+msgid "Exit preview"
 msgstr ""
 
 #: src/Dashboard.php:46
@@ -1327,15 +1396,15 @@ msgstr ""
 msgid "Choose a complete layout to export."
 msgstr ""
 
-#: src/Lifecycle.php:85
+#: src/Lifecycle.php:89
 msgid "Page Builder is ready."
 msgstr ""
 
-#: src/Lifecycle.php:86
+#: src/Lifecycle.php:90
 msgid "Add a SiteOrigin Layout block to a page, or open an existing layout in the classic editor."
 msgstr ""
 
-#: src/Lifecycle.php:88
+#: src/Lifecycle.php:92
 msgid "Review settings"
 msgstr ""
 
@@ -1585,6 +1654,10 @@ msgstr ""
 msgid "Legacy layout"
 msgstr ""
 
+#: src/Preferences.php:64
+msgid "Use the original float layout for older browsers. Leave this on automatic for Classic flexbox or Modern CSS Grid."
+msgstr ""
+
 #: src/Preferences.php:66
 msgid "Detect automatically"
 msgstr ""
@@ -1619,10 +1692,6 @@ msgstr ""
 
 #: src/Preferences.php:85
 msgid "Parallax effect"
-msgstr ""
-
-#: src/Preferences.php:89
-msgid "Modern"
 msgstr ""
 
 #: src/Preferences.php:90
@@ -1696,11 +1765,11 @@ msgstr ""
 msgid "Settings sections"
 msgstr ""
 
-#: src/Preferences.php:234
+#: src/Preferences.php:237
 msgid "No matching settings. Try another search."
 msgstr ""
 
-#: src/Preferences.php:236
+#: src/Preferences.php:239
 #: assets/editor.js:5
 msgid "Save changes"
 msgstr ""
@@ -2214,19 +2283,19 @@ msgstr ""
 msgid "Find SiteOrigin Widgets Bundle under Plugins → Add Plugin."
 msgstr ""
 
-#: src/Widgets.php:218
+#: src/Widgets.php:221
 msgid "The widget declined the update."
 msgstr ""
 
-#: src/Widgets.php:221
+#: src/Widgets.php:224
 msgid "The widget did not return any settings."
 msgstr ""
 
-#: src/Widgets.php:302
+#: src/Widgets.php:305
 msgid "An imported WordPress widget contains an invalid field."
 msgstr ""
 
-#: src/Widgets.php:325
+#: src/Widgets.php:328
 msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
