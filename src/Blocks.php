@@ -309,10 +309,10 @@ final class Blocks {
 		return self::map( array( $block ), array(), false, array(), null, true )[0];
 	}
 
-	public static function prepareAbility( array $next, array $old, $post, int $index, array &$kept ): array {
+	public static function prepareAbility( array $next, array $old, $post, int $index, array &$kept, array $objects = array() ): array {
 		$report = new BlockReport();
 		try {
-			return LayoutChanges::prepare( $next, $old, $post, 'block', $kept, $report );
+			return LayoutChanges::prepare( $next, $old, $post, 'block', $kept, $report, $objects );
 		} finally {
 			$report->finish( $post->ID, 'ability', $index );
 		}
@@ -326,7 +326,7 @@ final class Blocks {
 		}
 		$kept = array();
 		$post = get_post( $post_id ) ?: (object) array( 'ID' => (int) $post_id );
-		$data = self::prepareAbility( $input, (array) $stored, $post, (int) $block_index, $kept );
+		$data = self::prepareAbility( $input, (array) $stored, $post, (int) $block_index, $kept, (array) $object_keys );
 		BeforeWrite::run( $data, $post_id, 'block', $block_index );
 		return self::block( $data, $attrs );
 	}

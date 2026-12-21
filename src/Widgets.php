@@ -138,6 +138,9 @@ final class Widgets {
 			return preg_match( '/[<>]|&(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));/i', $value )
 				? wp_kses_post( $value ) : wp_kses_no_null( $value );
 		}
+		if ( is_object( $value ) && get_class( $value ) === 'stdClass' ) {
+			return (object) self::clean( (array) $value, $level + 1 );
+		}
 		return is_scalar( $value ) ? $value : null;
 	}
 
@@ -310,7 +313,7 @@ final class Widgets {
 			$doc = self::clean( $structure ) + array( 'widgets' => $doc['widgets'] );
 		}
 		foreach ( $doc['widgets'] as $i => $widget ) {
-			if ( isset( $unchanged[ $i ] ) && $unchanged[ $i ] === $widget ) {
+			if ( isset( $unchanged[ $i ] ) && ( $unchanged[ $i ] === $widget || WidgetSnapshots::same( $unchanged[ $i ], $widget ) ) ) {
 				continue;
 			}
 			$meta  = Layout::info( $widget );

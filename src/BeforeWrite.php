@@ -7,7 +7,7 @@ final class BeforeWrite {
 		$copy     = self::detach( $panels_data );
 		$decision = apply_filters( 'siteorigin_panels_layout_update_pre_write', true, $copy, (int) $post_id, $storage, $block_index );
 		if ( $decision === false ) {
-			$decision = new \WP_Error( 'siteorigin_panels_layout_update_aborted', __( 'A site extension stopped this layout update.', 'siteorigin-panels' ) );
+			$decision = new \WP_Error( 'siteorigin_panels_layout_update_aborted', __( 'The layout update was stopped before it was saved.', 'siteorigin-panels' ) );
 		}
 		if ( is_wp_error( $decision ) ) {
 			throw new WriteAborted( $decision );
@@ -18,23 +18,7 @@ final class BeforeWrite {
 		self::detach( $panels_data );
 	}
 
-	public static function detach( $value, int $depth = 0 ) {
-		$object = is_object( $value );
-		if ( $depth > 96 || is_resource( $value ) || ( $object && get_class( $value ) !== 'stdClass' ) ) {
-			throw new WriteAborted(
-				new \WP_Error(
-					'siteorigin_panels_layout_update_unsupported_value',
-					__( 'This layout contains a value that cannot be stored.', 'siteorigin-panels' )
-				)
-			);
-		}
-		if ( ! is_array( $value ) && ! $object ) {
-			return $value;
-		}
-		$duplicate = array();
-		foreach ( $value as $key => $member ) {
-			$duplicate[ $key ] = self::detach( $member, $depth + 1 );
-		}
-		return $object ? (object) $duplicate : $duplicate;
+	public static function detach( $value ) {
+		return LayoutValues::copy( $value, false );
 	}
 }

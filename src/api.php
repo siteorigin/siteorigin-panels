@@ -38,6 +38,7 @@ foreach ( array(
 	'SiteOrigin_Panels_Abilities'                    => 'Abilities',
 	'SiteOrigin_Panels_AI_Exposure'                  => 'Layouts',
 	'SiteOrigin_Panels_Layout_Update_Pre_Write'      => 'BeforeWrite',
+	'SiteOrigin_Panels_Layout_Update_Unchanged'      => 'WidgetSnapshots',
 	'SiteOrigin_Panels_Layout_Update_Aborted'        => 'WriteAborted',
 	'SiteOrigin_Panels_Sidebars_Emulator'            => 'Sidebars',
 ) as $alias => $name ) {
