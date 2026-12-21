@@ -110,3 +110,93 @@ for (const mixed of [false, true])
 			}
 		},
 	);
+test(
+	'A saved image that becomes restricted can be reviewed only in a new draft',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const owner = await session(t);
+		await owner.goto(url('wp-admin/post-new.php?post_type=page'), {
+			waitUntil: 'domcontentloaded',
+		});
+		await owner.waitForFunction(() => !!window.wp?.apiFetch);
+		const visit = await owner.context().newPage();
+		const remove = [];
+		const api = (path, data) =>
+			owner.evaluate(
+				({ path, data }) => wp.apiFetch({ path: '/wp/v2/' + path, method: 'POST', data }),
+				{ path, data },
+			);
+		try {
+			const attachment = await owner.evaluate(async (source) => {
+				const file = await fetch(source);
+				if (!file.ok) throw new Error('The test requires a local WordPress image.');
+				const body = new FormData();
+				body.append('file', await file.blob(), 'siteorigin-coastal-marker.png');
+				return wp.apiFetch({ path: '/wp/v2/media', method: 'POST', body });
+			}, url('wp-includes/images/media/default.png'));
+			remove.push('media/' + attachment.id);
+			const doc = {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						panels_info: { class: 'WP_Widget_Media_Image', grid: 0, cell: 0 },
+						attachment_id: attachment.id,
+						alt: 'Coastal marker',
+					},
+					{
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+						text: 'The sandbanks are visible at low tide.',
+					},
+				],
+			};
+			const draft = await api('pages', {
+				title: 'Harbour image review',
+				content:
+					'<!-- wp:' + blockName + ' ' + JSON.stringify({ panelsData: doc }) + ' /-->',
+				status: 'draft',
+			});
+			remove.push('pages/' + draft.id);
+			const original = (await post(owner, draft.id)).content.raw;
+			assert.match(original, /<img\b/);
+			const parent = await api('pages', { title: 'Winter walk', status: 'private' });
+			remove.push('pages/' + parent.id);
+			await api('media/' + attachment.id, { post: parent.id });
+			const report = 'wp-admin/tools.php?page=siteorigin-panels-convert&so_copies=1&after=';
+			await visit.goto(url(report + String(draft.id - 1)));
+			const row = visit
+				.locator('tbody tr')
+				.filter({ hasText: '#' + draft.id + ' Harbour image review' });
+			assert.match(await row.innerText(), /media that is now restricted/);
+			assert.doesNotMatch(await row.innerText(), /coastal-marker|Winter walk/);
+			await Promise.all([
+				visit.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+				row.getByRole('link', { name: 'Review page', exact: true }).click(),
+			]);
+			const control = visit.locator('#so-recover-media');
+			assert.equal(await control.locator('input[name="in_place"]').count(), 0);
+			assert.equal(await visit.locator('option[value="refresh"]').count(), 0);
+			await Promise.all([
+				visit.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+				control.getByRole('button', { name: /media copy in a new draft/ }).click(),
+			]);
+			const id = Number(new URL(visit.url()).searchParams.get('post'));
+			assert.ok(id && id !== draft.id);
+			remove.push('pages/' + id);
+			const copy = await post(owner, id);
+			assert.equal(copy.status, 'draft');
+			assert.match(copy.content.raw, /sandbanks/);
+			assert.doesNotMatch(copy.content.raw, /<img\b|siteorigin-coastal-marker/);
+			assert.ok(copy.content.raw.includes('"attachment_id":' + attachment.id));
+			assert.equal((await post(owner, draft.id)).content.raw, original);
+		} finally {
+			await visit.close();
+			for (const path of remove.reverse())
+				await owner.evaluate(
+					(path) =>
+						wp.apiFetch({ path: '/wp/v2/' + path + '?force=true', method: 'DELETE' }),
+					path,
+				);
+		}
+	},
+);

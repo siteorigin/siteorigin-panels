@@ -86,6 +86,7 @@ final class CopyReview {
 		$classic = get_post_meta( $id, 'panels_data', true );
 		$flags   = array(
 			'invalid'     => 0,
+			'media'       => 0,
 			'missing'     => 0,
 			'other'       => 0,
 			'conditional' => 0,
@@ -114,14 +115,15 @@ final class CopyReview {
 			return array();
 		}
 		return array(
-			'id'            => $id,
-			'type'          => $post->post_type,
-			'source'        => $source,
-			'status'        => $issues[0] ?? 'archived',
-			'layouts'       => array_sum( $flags ),
-			'missing'       => $flags['missing'],
-			'conditional'   => $flags['conditional'],
-			'bundle_blocks' => isset( $blocks ) && strpos( $content, 'wp:sowb/' ) !== false ? self::bundleBlocks( $blocks ) : 0,
+			'id'               => $id,
+			'type'             => $post->post_type,
+			'source'           => $source,
+			'status'           => $issues[0] ?? 'archived',
+			'layouts'          => array_sum( $flags ),
+			'missing'          => $flags['missing'],
+			'restricted_media' => $flags['media'],
+			'conditional'      => $flags['conditional'],
+			'bundle_blocks'    => isset( $blocks ) && strpos( $content, 'wp:sowb/' ) !== false ? self::bundleBlocks( $blocks ) : 0,
 		);
 	}
 
@@ -153,6 +155,8 @@ final class CopyReview {
 		$html   = trim( $html );
 		if ( ! $layout ) {
 			++$flags['invalid'];
+		} elseif ( MediaReview::stale( $layout, $html ) ) {
+			++$flags['media'];
 		} elseif ( $hidden || Audience::contains( $layout ) ) {
 			// An empty or partial copy can be intentional for this layout.
 			++$flags['conditional'];

@@ -236,7 +236,7 @@ final class Tools {
 			}
 			echo '</p>';
 		}
-		foreach ( array( 'nested', 'unplaced', 'references' ) as $review ) {
+		foreach ( array( 'nested', 'unplaced', 'references', 'media' ) as $review ) {
 			if ( ! isset( $plan['choices'][ $review ] ) ) {
 				continue;
 			}

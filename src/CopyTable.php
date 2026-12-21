@@ -59,6 +59,7 @@ final class CopyTable {
 		);
 		$messages = array(
 			'invalid'     => __( 'Review the layout data before making changes.', 'siteorigin-panels' ),
+			'media'       => __( 'Saved HTML contains media that is now restricted. Review the page before disabling plugins.', 'siteorigin-panels' ),
 			'missing'     => __( 'A layout has no readable HTML.', 'siteorigin-panels' ),
 			'other'       => __( 'Compare the existing content before replacing it.', 'siteorigin-panels' ),
 			'conditional' => __( 'Check visibility rules. An empty or partial copy can be intentional.', 'siteorigin-panels' ),
@@ -79,6 +80,9 @@ final class CopyTable {
 				esc_html( $labels[ $item['source'] ] ), '</td><td>', esc_html( $messages[ $item['status'] ] );
 			if ( $item['conditional'] && $item['status'] !== 'conditional' ) {
 				echo ' ', esc_html( $messages['conditional'] );
+			}
+			if ( $item['restricted_media'] && $item['status'] !== 'media' ) {
+				echo ' ', esc_html( $messages['media'] );
 			}
 			if ( $item['bundle_blocks'] ) {
 				echo ' ', esc_html( CopyReview::bundleNotice( $item['bundle_blocks'] ) );

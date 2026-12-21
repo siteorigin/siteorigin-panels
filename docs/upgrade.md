@@ -82,6 +82,7 @@ On a mixed page, Page Builder refreshes only its own Layout blocks. The report a
 
 | Report status | What to check |
 | --- | --- |
+| `media` | Saved HTML still references media with a restricted attachment or parent. Review the page and check its live display before changing plugins. |
 | `missing` | At least one populated layout has no readable HTML. Try **Review page → Refresh the portable copy** on a draft. Dynamic widgets may have no static output. |
 | `other` | The page already contains other HTML or text. Compare it before replacing anything. |
 | `conditional` | Display rules may intentionally omit some or all of the content. Check anonymous and signed-in views. |
@@ -112,6 +113,7 @@ Without `--write` the converter reports what it would do. With `--write` it crea
 | --- | --- |
 | `block` | Create a SiteOrigin Layout block with the widget data and a readable copy. |
 | `builder` | Create a classic layout with Page Builder metadata. |
+| `media` | Regenerate the readable copy in a separate draft for review after media restrictions change. Keep the original page and its editable widget data. |
 | `refresh` | Update saved HTML in the existing format. On mixed pages, refresh the Layout blocks together while retaining their settings and surrounding blocks. |
 | `portable` | Keep only static HTML. Warnings about missing equivalents can block this operation. |
 | `recover` | Open an older secondary layout in a separate draft. |
@@ -130,6 +132,12 @@ On a mixed page, choose **Refresh the portable copies** to try a separate draft.
 A refresh also checks for missing widget output in copies previously saved by Page Builder 3. If the new copy contains fewer widget sections, check that the original widget plugins are active and try again. This check cannot tell whether the text inside each section is complete. Visibility rules take priority and can intentionally remove content. Check the result while signed out before disabling a plugin.
 
 Use the block editor to convert individual Layout blocks. A Gutenberg Group transform may simplify styles and interactive widgets, so review the result before publishing.
+
+### When media visibility changes
+
+If a photo or video becomes restricted after you save a page, **Check saved copies** can flag the previous HTML. The report checks WordPress image classes and compares selected Media Library files and registered sizes with the addresses in the HTML. It reads known widget fields without running widgets, shortcodes or a live query. The command line reports the number of affected layouts in `restricted_media`. Inspect external files, custom widget fields and rewritten CDN addresses separately.
+
+Open **Review page → Review the updated media copy in a new draft**. Check the draft with the plugins switched off on staging. Page Builder keeps the attachment selection in the widget so you can replace it or change its visibility. The public page stays untouched. If even the regenerated HTML contains the restricted media, edit the affected widget directly. Review the live page too, as a static copy cannot control access to the media file.
 
 ### Visibility and deactivation
 

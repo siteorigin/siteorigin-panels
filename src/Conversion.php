@@ -7,7 +7,7 @@ namespace SiteOrigin\Panels;
  */
 final class Conversion {
 	public static function draftOnly( string $target ): bool {
-		return in_array( $target, array( 'recover', 'reconstruct', 'nested', 'unplaced', 'references' ), true );
+		return in_array( $target, array( 'recover', 'reconstruct', 'nested', 'unplaced', 'references', 'media' ), true );
 	}
 
 	public static function describe( int $id ) {
@@ -77,7 +77,7 @@ final class Conversion {
 					}
 				}
 			} catch ( \InvalidArgumentException $error ) {
-				unset( $choices['refresh'] );
+				unset( $choices['refresh'], $choices['portable'] );
 				$warnings['invalid_copy'] = $error->getMessage();
 			}
 		}
@@ -90,6 +90,7 @@ final class Conversion {
 				break;
 			}
 		}
+		$media          = $copies && $copies->media();
 		$backup         = get_post_meta( $id, Documents::BACKUP, true );
 		$reconstruction = null;
 		if ( $source === 'content' && $state['content'] !== '' ) {
@@ -110,13 +111,26 @@ final class Conversion {
 			$warnings[] = __( 'A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts.', 'siteorigin-panels' );
 		} elseif ( $layout ) {
 			self::inspect( $layout, $warnings );
-			if ( $source === 'builder' && ! $conditional && Portable::recognizes( trim( $state['content'] ) ) && ! Audience::contains( $layout ) ) {
-				$notice = Portable::refreshNotice( $state['content'], Portable::layout( $layout ) );
+			if ( $source === 'builder' && Portable::recognizes( trim( $state['content'] ) ) ) {
+				$media  = MediaReview::stale( $layout, $state['content'] );
+				$notice = '';
+				if ( $media && ! $conditional && MediaReview::stale( $layout, Portable::layout( $layout ) ) ) {
+					$notice = MediaReview::manual();
+				} elseif ( ! $media && ! $conditional && ! Audience::contains( $layout ) ) {
+					$notice = Portable::refreshNotice( $state['content'], Portable::layout( $layout ) );
+				}
 				if ( $notice !== '' ) {
-					unset( $choices['refresh'] );
+					unset( $choices['refresh'], $choices['portable'] );
 					$warnings['invalid_copy'] = $notice;
 				}
 			}
+		}
+		if ( $media ) {
+			if ( isset( $choices['refresh'] ) ) {
+				$choices['media'] = __( 'Review the updated media copy in a new draft', 'siteorigin-panels' );
+			}
+			unset( $choices['refresh'], $choices['portable'] );
+			$warnings['media'] = __( 'The saved HTML includes media that is now restricted. Check the copy before disabling plugins. The original page stays unchanged when you create a review draft.', 'siteorigin-panels' );
 		}
 		if ( $source !== 'builder' && strpos( $state['content'], 'wp:sowb/' ) !== false ) {
 			$bundle = CopyReview::bundleBlocks( $items ?? parse_blocks( $state['content'] ) );
@@ -171,7 +185,7 @@ final class Conversion {
 		// Language and visibility can change without updating the post timestamp.
 		$language   = DraftLanguage::read( $post );
 		$visibility = wp_hash( serialize( array( $post->post_status, $post->post_password ) ) );
-		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility, $language ) ) );
+		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility, $language, $media ) ) );
 		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language', 'placement' );
 	}
 
@@ -238,7 +252,7 @@ final class Conversion {
 			return new \WP_Error( 'so_conversion_unsupported', __( 'This conversion is unavailable for the selected page.', 'siteorigin-panels' ) );
 		}
 		if ( self::draftOnly( $to ) && $inPlace ) {
-			return new \WP_Error( 'so_recover_draft', __( 'You can recover an older layout only as a separate draft.', 'siteorigin-panels' ) );
+			return new \WP_Error( 'so_recover_draft', __( 'This action requires a separate draft for review.', 'siteorigin-panels' ) );
 		}
 		if ( $inPlace && function_exists( 'wp_check_post_lock' ) && wp_check_post_lock( $id ) ) {
 			return new \WP_Error( 'so_conversion_locked', __( 'Another user is editing this page.', 'siteorigin-panels' ) );
@@ -255,7 +269,7 @@ final class Conversion {
 			return new \WP_Error( 'so_copy_forbidden', __( 'You cannot create a draft of this post type.', 'siteorigin-panels' ) );
 		}
 		$data   = $to === 'reconstruct' ? $plan['reconstruction'] : $plan['layout'];
-		$copies = $to === 'refresh' ? $plan['copies'] : null;
+		$copies = in_array( $to, array( 'refresh', 'media' ), true ) ? $plan['copies'] : null;
 		if ( 'unplaced' === $to || 'references' === $to ) {
 			$review = $plan['placement']->document();
 			if ( $review instanceof BlockCopies ) {
@@ -281,7 +295,7 @@ final class Conversion {
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
 		}
-		$format = in_array( $to, array( 'refresh', 'nested' ), true ) ? $plan['source'] : $to;
+		$format = in_array( $to, array( 'refresh', 'nested', 'media' ), true ) ? $plan['source'] : $to;
 		if ( in_array( $to, array( 'recover', 'reconstruct', 'unplaced', 'references' ), true ) ) {
 			$format = 'builder';
 		}

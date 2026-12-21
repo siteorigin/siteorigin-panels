@@ -11,6 +11,7 @@ final class BlockCopies {
 	private $recover;
 	private $layouts     = array();
 	private $conditional = false;
+	private $media       = false;
 
 	public static function reviewPositions( string $content, PlacementRecovery $review ): self {
 		return new self( $content, false, false, $review );
@@ -32,6 +33,10 @@ final class BlockCopies {
 
 	public function layouts(): array {
 		return $this->layouts;
+	}
+
+	public function media(): bool {
+		return $this->media;
 	}
 
 	public function conditional(): bool {
@@ -89,7 +94,14 @@ final class BlockCopies {
 			if ( ! $this->recover && ! $placements ) {
 				$next['attrs']['panelsData'] = $attrs['panelsData'];
 			}
-			$notice = $conditional ? '' : Portable::refreshNotice( $inner, $next['innerHTML'] );
+			$stale = MediaReview::stale( $doc, $inner );
+			if ( $stale ) {
+				if ( MediaReview::stale( $doc, $next['innerHTML'] ) ) {
+					throw new \InvalidArgumentException( MediaReview::manual() );
+				}
+				$this->media = true;
+			}
+			$notice = $conditional || $stale ? '' : Portable::refreshNotice( $inner, $next['innerHTML'] );
 			if ( $notice !== '' ) {
 				throw new \InvalidArgumentException( $notice );
 			}
