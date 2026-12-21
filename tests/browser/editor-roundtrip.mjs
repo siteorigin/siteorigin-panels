@@ -11,6 +11,7 @@ import {
 	apply,
 	form,
 	layout,
+	classic,
 	open,
 	draft,
 	saveClassic,
@@ -371,7 +372,8 @@ test(
 	{ skip, timeout: 90000 },
 	async (t) => {
 		const page = await session(t);
-		const board = await draft(page);
+		await open(page, 'post-new.php?post_type=page&siteorigin_panels=1');
+		const board = classic(page);
 		const content =
 			'<h2 class="route">The old pass</h2>\n\n' +
 			'<p>Walk <strong>slowly</strong> &amp; pack a picnic.</p>\n\n' +
@@ -440,6 +442,25 @@ test(
 		await importSource();
 		assert.ok((await layout(page)).widgets[0].text.includes(text));
 		assert.equal((await post(page, second)).content.raw, content);
+		await saveClassic(page);
+		const third = await create();
+		const edited = '<div class="custom"><p>New line.</p><p>Second line.</p></div>';
+		await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
+		await page.locator('#content-html').click();
+		await page.locator('#content').fill(edited);
+		await page.locator('#content-tmce').click();
+		await page.waitForFunction(() => {
+			const editor = window.tinymce?.get('content');
+			return (
+				editor?.initialized &&
+				!editor.isHidden() &&
+				editor.getContent().includes('New line.')
+			);
+		});
+		await page.evaluate(() => window.tinymce.get('content').save());
+		await importSource();
+		assert.equal((await layout(page)).widgets[0].text, edited);
+		assert.equal((await post(page, third)).content.raw, content);
 	},
 );
 
@@ -448,7 +469,8 @@ test(
 	{ skip, timeout: 68000 },
 	async (t) => {
 		const page = await session(t);
-		const board = await draft(page);
+		await open(page, 'post-new.php?post_type=page&siteorigin_panels=1');
+		const board = classic(page);
 		const old =
 			'<div class="panel-layout"><div class="panel-grid" data-label="Bridges • 川" data-style="{&quot;bottom_margin&quot;:&quot;18px&quot;}">' +
 			'<div class="panel-grid-cell" data-weight="0.6"><div class="so-panel" data-label="Footbridge" data-index="1">' +
@@ -501,6 +523,18 @@ test(
 		};
 		await check();
 		assert.equal((await post(page, id)).content.raw, old);
+		// A WordPress autosave flushes a clean visual editor to the hidden
+		// textarea. It must not change the raw import after Undo.
+		await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
+		assert.equal(
+			await page.evaluate(() => {
+				const editor = window.tinymce.get('content');
+				editor.save();
+				const source = document.querySelector('#content');
+				return source.defaultValue !== source.value;
+			}),
+			true,
+		);
 		await control(board, 'Undo').click();
 		await control(board, 'Use existing content').click();
 		await recover.waitFor();

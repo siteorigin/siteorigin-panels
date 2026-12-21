@@ -37,15 +37,37 @@ function sourceField(node: Element) {
 	);
 }
 
-function sourceContent() {
-	const visual = window.tinymce?.get('content');
+function classicContent() {
 	const source = document.querySelector<HTMLTextAreaElement>('#content');
-	// A newly initialized visual editor can be blank during startup, then
-	// normalize whitespace, shortcodes and paragraph tags on getContent().
-	// Prefer WordPress's text field unless there are actual visual edits.
-	if (visual && !visual.isHidden() && (!source || visual.isDirty?.() !== false))
-		return String(visual.getContent() || '');
-	return source?.value || '';
+	let original = source?.defaultValue || '';
+	function remember() {
+		original = source?.value || '';
+	}
+	source?.addEventListener('input', remember);
+	return {
+		read() {
+			const visual = window.tinymce?.get('content');
+			if (visual && !visual.isHidden()) {
+				if (!source || visual.isDirty?.() !== false)
+					return String(visual.getContent() || '');
+				// WordPress periodically flushes an unchanged TinyMCE document
+				// through removep(). That adds newlines and drops explicit tags,
+				// even while hidden behind Page Builder. Use the last exact source
+				// only when the textarea contains that automatic serialization.
+				if (
+					original &&
+					source.value !== original &&
+					visual.initialized &&
+					(!visual.undoManager?.hasUndo?.() ||
+						wp.editor?.removep?.(original) === source.value) &&
+					wp.editor?.removep?.(visual.getContent()) === source.value
+				)
+					return original;
+			}
+			return source?.value || '';
+		},
+		remove: () => source?.removeEventListener('input', remember),
+	};
 }
 function loadState(value: unknown) {
 	try {
@@ -138,6 +160,7 @@ function initialize(container: HTMLElement, options: Options) {
 			? guardChanges(parentForm, initial)
 			: undefined;
 	const events = subscriptions();
+	const content = isPost ? classicContent() : undefined;
 	const classic = isPost ? document.getElementById('postdivrich') : null;
 	const previousHidden = classic?.hidden;
 	const setOriginal = (hidden: boolean) => {
@@ -202,6 +225,7 @@ function initialize(container: HTMLElement, options: Options) {
 		undo: () => run((api) => api.undo()),
 		redo: () => run((api) => api.redo()),
 		remove: () => {
+			content?.remove();
 			unsaved?.remove();
 			release?.();
 			if (alias) source.classList.remove('siteorigin-panels-data-field');
@@ -231,7 +255,7 @@ function initialize(container: HTMLElement, options: Options) {
 				!isPost ||
 				loaded !== 'empty' ||
 				!supports.revertToEditor ||
-				!sourceContent().trim() ||
+				!content?.read().trim() ||
 				bool(config.settings['load-on-attach']),
 		);
 		const [existing, original] = useState<string | null>(null);
@@ -286,9 +310,9 @@ function initialize(container: HTMLElement, options: Options) {
 							tone="primary"
 							icon="convert"
 							onClick={() => {
-								const content = sourceContent();
-								if (mayContainLayout(content)) original(content);
-								else importPage(classicPage(content, textWidget()));
+								const html = content?.read() ?? '';
+								if (mayContainLayout(html)) original(html);
+								else importPage(classicPage(html, textWidget()));
 							}}
 						>
 							{wp.i18n.__('Use existing content', 'siteorigin-panels')}
@@ -320,7 +344,7 @@ function initialize(container: HTMLElement, options: Options) {
 					publish(layout);
 					update(layout);
 				}}
-				source={isPost ? sourceContent : undefined}
+				source={content?.read}
 				exportName={
 					isPost
 						? () =>

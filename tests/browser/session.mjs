@@ -25,11 +25,15 @@ export async function session(t, options = {}) {
 			: route.abort();
 	});
 	page.on('pageerror', (error) => failures.push(error.message));
-	await page.goto(url('wp-login.php'), { waitUntil: 'domcontentloaded' });
+	// Wait for WordPress to finish arranging the password and submit controls.
+	// A late layout change in WebKit can move the button during a pointer click.
+	await page.goto(url('wp-login.php'), { waitUntil: 'load' });
 	await page.locator('#user_login').fill(WP_USER);
 	await page.locator('#user_pass').fill(WP_PASSWORD);
-	await page.locator('#wp-submit').click();
-	await page.waitForURL(/\/wp-admin\//);
+	await Promise.all([
+		page.waitForURL(/\/wp-admin\//, { waitUntil: 'domcontentloaded' }),
+		page.locator('#user_pass').press('Enter'),
+	]);
 	t.after(() => assert.deepEqual(failures, [], 'Uncaught browser errors'));
 	return page;
 }

@@ -745,7 +745,8 @@ test(
 		const second = canvas.locator('[data-so-editor="block"]').nth(1);
 		async function check(run, filename, data) {
 			const [file] = await Promise.all([page.waitForEvent('download'), run()]);
-			assert.equal(file.suggestedFilename(), filename);
+			// WebKit on macOS returns decomposed accents for downloaded files.
+			assert.equal(file.suggestedFilename().normalize('NFC'), filename);
 			assert.deepEqual(JSON.parse(await readFile(await file.path(), 'utf8')), data);
 		}
 		await check(
