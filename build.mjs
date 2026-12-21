@@ -7,6 +7,7 @@ const job = await context({
 		'editor/editor.tsx',
 		'editor/editor.css',
 		'editor/front.ts',
+		'editor/fitvids.ts',
 		'editor/front.css',
 		'admin/preferences.ts',
 		'admin/preferences.css',

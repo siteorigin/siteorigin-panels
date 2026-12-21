@@ -37,6 +37,8 @@ final class Plugin {
 		add_action( 'widgets_init', array( $this, 'widgets_init' ) );
 		add_action( 'after_setup_theme', array( Settings::single(), 'clear_cache' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'generate_post_css' ), 20 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'register_general_scripts' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'register_general_scripts' ) );
 		// Bind once, before theme support or multisite settings choose the rendering mode.
 		$output = Renderer::single();
 		add_action( 'wp_head', array( $output, 'print_inline_css' ), 99 );
@@ -55,6 +57,12 @@ final class Plugin {
 		$mode = siteorigin_panels_setting( 'legacy-layout' );
 		return $mode === 'always' || ( $mode !== 'never' && self::is_legacy_browser() )
 			? LegacyRenderer::single() : Renderer::single();
+	}
+
+	public function register_general_scripts() {
+		if ( ! wp_script_is( 'fitvids', 'registered' ) ) {
+			wp_register_script( 'fitvids', siteorigin_panels_url( 'assets/fitvids.js' ), array( 'jquery' ), Editor::version( 'fitvids.js' ) );
+		}
 	}
 
 	public static function is_legacy_browser() {
