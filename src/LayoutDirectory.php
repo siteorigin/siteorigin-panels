@@ -24,7 +24,7 @@ final class LayoutDirectory {
 		return new \WP_Error( 'siteorigin_panels_directory', $message, array( 'status' => $status ) );
 	}
 
-	private static function fetch( array $source, string $route, array $params, bool $listing ) {
+	private static function fetch( array $source, string $route, array $params, bool $listing, &$bytes = null ) {
 		if ( ! self::enabled() ) {
 			return self::error( __( 'Enable the layouts directory before requesting layouts from it.', 'siteorigin-panels' ), 403 );
 		}
@@ -67,6 +67,9 @@ final class LayoutDirectory {
 		}
 		if ( $cache ) {
 			set_transient( $cache, $data, DAY_IN_SECONDS );
+		}
+		if ( ! $listing ) {
+			$bytes = $body;
 		}
 		return $data;
 	}
@@ -138,7 +141,8 @@ final class LayoutDirectory {
 		return $value !== '' && strlen( $value ) < 250 && $value === Layout::identifier( $value );
 	}
 
-	public static function download( array $source, string $id ) {
+	public static function download( array $source, string $id, &$bytes = null ) {
+		$bytes = null;
 		if ( ! self::slug( $id ) ) {
 			return self::error( __( 'Choose a layout from this directory.', 'siteorigin-panels' ), 400 );
 		}
@@ -146,7 +150,8 @@ final class LayoutDirectory {
 			$source,
 			'layout/' . rawurlencode( $id ) . '/',
 			array( 'action' => 'download' ),
-			false
+			false,
+			$bytes
 		);
 	}
 }

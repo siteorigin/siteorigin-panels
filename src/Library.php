@@ -8,6 +8,9 @@ class Library {
 	const LAYOUT_URL       = 'https://layouts.siteorigin.com/';
 	const VALID_MIME_TYPES = array( 'application/json', 'text/plain', 'text/html' );
 
+	// Scoped to a single lookup. Catalog filters always receive plain PHP arrays.
+	private static $selection;
+
 	public static function single() {
 		static $instance;
 		if ( ! isset( $instance ) ) {
@@ -154,7 +157,7 @@ class Library {
 		return $result;
 	}
 
-	private static function json( $path ) {
+	private static function json( $path, &$bytes = null ) {
 		if ( ! is_string( $path ) || strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) !== 'json' || ! stream_is_local( $path ) ) {
 			return null;
 		}
@@ -162,7 +165,14 @@ class Library {
 		if ( ! $path || ! is_file( $path ) || ! is_readable( $path ) || filesize( $path ) > LayoutDirectory::LIMIT ) {
 			return null;
 		}
-		return Layout::decode( file_get_contents( $path ) );
+		$bytes = file_get_contents( $path );
+		return Layout::decode( $bytes );
+	}
+
+	private static function remember( $id, $bytes ) {
+		if ( self::$selection && self::$selection['id'] === (string) $id ) {
+			self::$selection['bytes'] = $bytes;
+		}
 	}
 
 	private static function screenshot( string $path ): string {
@@ -195,8 +205,8 @@ class Library {
 					continue;
 				}
 				$file = $candidate->getPathname();
-				$item = self::json( $file );
-				if ( ! $item || ! Layout::validate( $item['panels_data'] ?? $item, true ) ) {
+				$item = self::json( $file, $bytes );
+				if ( ! $item || ! Layout::validate( Layout::decode( $item['panels_data'] ?? $item ), true ) ) {
 					continue;
 				}
 				$title = ! empty( $item['name'] ) && is_string( $item['name'] ) ? $item['name'] : pathinfo( $file, PATHINFO_FILENAME );
@@ -208,16 +218,18 @@ class Library {
 				$item['name']       = sanitize_text_field( $title );
 				$item['screenshot'] = is_string( $item['screenshot'] ?? null ) && $item['screenshot'] !== '' ? esc_url_raw( $item['screenshot'] ) : self::screenshot( $file );
 				$layouts[ $id ]     = $item;
+				self::remember( $id, $bytes );
 			}
 		}
 		return $layouts;
 	}
 
 	public function load_layout( $id, $name, $json_file, $screenshot = false ) {
-		$layout = self::json( $json_file );
+		$layout = self::json( $json_file, $bytes );
 		if ( ! $layout ) {
 			return array();
 		}
+		self::remember( $id, $bytes );
 		$layout = apply_filters( 'siteorigin_panels_load_layout_' . $id, $layout );
 		return is_array( $layout ) ? $layout + array(
 			'name'       => sanitize_text_field( $name ),
@@ -355,10 +367,11 @@ class Library {
 			return null;
 		}
 		if ( isset( $layout['filename'] ) ) {
-			$file = self::json( $layout['filename'] );
+			$file = self::json( $layout['filename'], $bytes );
 			if ( ! $file ) {
 				return null;
 			}
+			self::remember( $id, $bytes );
 			$layout = $file + $layout;
 		}
 		return apply_filters( 'siteorigin_panels_prebuilt_layout', $layout, $id );
@@ -412,13 +425,40 @@ class Library {
 		return $this->select( $source, $id, $postId, false );
 	}
 
+	/** Respect filters, widget cleanup and the caller's permissions before restoring object types. */
+	private static function imported( $input, $bytes, bool $restrict, bool $json ) {
+		$clean = self::normalize( $input, true, $restrict );
+		if ( ! $json || ! is_array( $clean ) ) {
+			return $clean;
+		}
+		$payload = $input['panels_data'] ?? $input;
+		$shape   = BlockSpans::layoutObject( is_string( $payload ) ? $payload : $bytes );
+		if ( ! $shape ) {
+			return $clean;
+		}
+		return BlockSpans::restoreContainers( $clean, self::fileShape( $shape->panels_data ?? $shape ) );
+	}
+
 	private function select( string $source, string $id, int $postId, bool $json ) {
 		if ( $source === 'prebuilt' ) {
-			return self::normalize( self::preset( $id, $postId ), true, false );
+			// An extension can request another preset while assembling this one.
+			$previous        = self::$selection;
+			self::$selection = $json ? array( 'id' => $id ) : null;
+			try {
+				$preset = self::preset( $id, $postId );
+				$bytes  = self::$selection['bytes'] ?? null;
+			} finally {
+				self::$selection = $previous;
+			}
+			return self::imported( $preset, $bytes, false, $json );
 		}
 		if ( strpos( $source, 'directory-' ) === 0 ) {
 			$directory = $this->directory( $source );
-			return $directory ? self::normalize( LayoutDirectory::download( $directory, $id ), true, true ) : self::unavailable();
+			if ( ! $directory ) {
+				return self::unavailable();
+			}
+			$input = LayoutDirectory::download( $directory, $id, $bytes );
+			return self::imported( $input, $bytes, true, $json );
 		}
 		$type = substr( $source, 6 );
 		if ( strpos( $source, 'clone_' ) !== 0 || ! in_array( $type, $this->post_types(), true ) || ! preg_match( '/^([1-9][0-9]*)(?::([0-9]+))?\z/', $id, $matches ) ) {

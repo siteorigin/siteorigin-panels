@@ -55,10 +55,10 @@ $dir     = trailingslashit( get_temp_dir() ) . $slug;
 if ( ! wp_mkdir_p( $dir ) ) {
 	throw new RuntimeException( 'Unable to create the temporary fixture folder.' );
 }
-$folder    = static function () use ( $dir ) {
+$folder                           = static function () use ( $dir ) {
 	return array( $dir );
 };
-$source    = static function ( $directories ) use ( $slug ) {
+$source                           = static function ( $directories ) use ( $slug ) {
 	$directories['fixture']      = array(
 		'title' => 'Test directory',
 		'url'   => 'https://directory.invalid/',
@@ -67,15 +67,28 @@ $source    = static function ( $directories ) use ( $slug ) {
 	$directories['Grève + Côte'] = $directories['fixture'];
 	return $directories;
 };
-$activity  = array();
-$transport = static function ( $response, $options, $url ) use ( &$activity, $doc ) {
+$typed                            = $doc;
+$typed['widgets'][0]['languages'] = array(
+	'en' => (object) array(),
+	'fr' => (object) array( 'Plage' ),
+	'ar' => array(),
+);
+$typed['widgets'][0]['retired']   = (object) array( 'old' );
+$typed['vendor']['options']       = (object) array();
+$wire                             = static function ( $value, $location ) use ( $expect ) {
+	$widget = $value['widgets'][0];
+	$expect( wp_json_encode( $widget['languages'] ) === '{"en":{},"fr":{"0":"Plage"},"ar":[]}', 'Widget maps became lists in ' . $location );
+	$expect( $value['vendor']['options'] instanceof stdClass && ! isset( $widget['_sow_form_id'] ), 'Metadata or form state was wrong in ' . $location );
+};
+$activity                         = array();
+$transport                        = static function ( $response, $options, $url ) use ( &$activity, $typed ) {
 	if ( wp_parse_url( $url, PHP_URL_HOST ) !== 'directory.invalid' ) {
 		return new WP_Error( 'local_only', 'Network access is disabled for this test.' );
 	}
 	parse_str( wp_parse_url( $url, PHP_URL_QUERY ), $args );
 	$activity[] = array( $args, $options['reject_unsafe_urls'] ?? false );
 	if ( ( $args['action'] ?? '' ) === 'download' ) {
-		$body = wp_json_encode( wp_json_encode( $doc ) );
+		$body = wp_json_encode( wp_json_encode( $typed ) );
 	} elseif ( ( $args['search'] ?? '' ) === 'offline' ) {
 		return new WP_Error( 'offline', 'No connection' );
 	} elseif ( ( $args['search'] ?? '' ) === 'invalid' ) {
@@ -110,9 +123,9 @@ $transport = static function ( $response, $options, $url ) use ( &$activity, $do
 		'cookies'  => array(),
 	);
 };
-$ids       = array();
-$path      = $dir . '/trail.json';
-$broken    = $dir . '/broken.json';
+$ids                              = array();
+$path                             = $dir . '/trail.json';
+$broken                           = $dir . '/broken.json';
 add_filter( 'siteorigin_panels_local_layouts_directories', $folder );
 add_filter( 'siteorigin_panels_external_layout_directories', $source );
 add_filter( 'pre_http_request', $transport, 999, 3 );
@@ -145,6 +158,100 @@ try {
 	)->get_data()['panelsData'];
 	$expect( ! isset( $item['filename'], $item['name'] ) && $item['vendor']['version'] === 3, 'Only catalog metadata is omitted on import' );
 	$expect( $item['widgets'][0]['subgroup']['so_field_container_state'] === 'closed' && ! isset( $item['widgets'][0]['_sow_form_id'] ), 'Reset containers and form state' );
+	$pick   = static function ( $id ) use ( $api ) {
+		$result = $api(
+			'/item',
+			array(
+				'source' => 'prebuilt',
+				'id'     => $id,
+			)
+		);
+		return $result->get_data()['panelsData'] ?? null;
+	};
+	$packed = wp_json_encode( $typed );
+	file_put_contents(
+		$path,
+		wp_json_encode(
+			wp_json_encode(
+				array(
+					'id'          => 'dunes',
+					'panels_data' => $typed,
+				)
+			)
+		)
+	);
+	$provider = static function ( $items ) use ( $library, $path, $packed ) {
+		$items['coast']   = array( 'filename' => $path );
+		$items['beach']   = $library->load_layout( 'beach', 'Beach', $path );
+		$items['harbour'] = array( 'panels_data' => $packed );
+		return $items;
+	};
+	$amend    = static function ( $item, $id ) use ( $pick ) {
+		if ( $id === 'dunes' ) {
+			$other = $pick( 'harbour' );
+			unset( $item['panels_data']['widgets'][0]['retired'] );
+			$item['panels_data']['widgets'][0]['text'] = $other['widgets'][0]['text'] . ' at noon';
+		}
+		return $item;
+	};
+	add_filter( 'siteorigin_panels_prebuilt_layouts', $provider, 20 );
+	add_filter( 'siteorigin_panels_prebuilt_layout', $amend, 20, 2 );
+	try {
+		$fromTheme = $pick( 'dunes' );
+		$wire( $fromTheme, 'the theme directory' );
+		$expect( $fromTheme['widgets'][0]['text'] === 'Next Thursday at noon' && ! isset( $fromTheme['widgets'][0]['retired'] ), 'An extension edit was undone by restoring types.' );
+		foreach ( array( 'coast', 'beach', 'harbour' ) as $id ) {
+			$wire( $pick( $id ), 'provider ' . $id );
+		}
+		$legacy = $library->item( 'prebuilt', 'beach' );
+		$expect( is_array( $legacy['widgets'][0]['languages']['en'] ), 'Legacy PHP callers must keep receiving arrays.' );
+		// Capture the JSON that old editors receive. Intercept only the normal
+		// AJAX exit so the same WordPress process can clean up these fixtures.
+		$request  = $_REQUEST;
+		$sent     = new RuntimeException( 'Response complete' );
+		$finish   = static function () use ( $sent ) {
+			return static function () use ( $sent ) {
+				throw $sent;
+			};
+		};
+		$_REQUEST = array(
+			'type'         => 'prebuilt',
+			'lid'          => 'dunes',
+			'_panelsnonce' => wp_create_nonce( 'panels_action' ),
+		);
+		add_filter( 'wp_doing_ajax', '__return_true', 100 );
+		add_filter( 'wp_die_ajax_handler', $finish, 100 );
+		ob_start();
+		try {
+			$library->action_get_prebuilt_layout();
+			$expect( false, 'No response for the AJAX client.' );
+		} catch ( RuntimeException $stop ) {
+			if ( $stop !== $sent ) {
+				throw $stop;
+			}
+			$ajax = json_decode( ob_get_contents() );
+			$expect( $ajax->success && wp_json_encode( $ajax->data ) === wp_json_encode( $fromTheme ), 'Classic AJAX and REST returned different preset data.' );
+		} finally {
+			ob_end_clean();
+			remove_filter( 'wp_die_ajax_handler', $finish, 100 );
+			remove_filter( 'wp_doing_ajax', '__return_true', 100 );
+			$_REQUEST = $request;
+		}
+		file_put_contents(
+			$path,
+			wp_json_encode(
+				array(
+					'name'        => 'Cliff',
+					'panels_data' => $packed,
+				)
+			)
+		);
+		$wire( $pick( 'cliff' ), 'a string inside a theme file' );
+	} finally {
+		remove_filter( 'siteorigin_panels_prebuilt_layout', $amend, 20 );
+		remove_filter( 'siteorigin_panels_prebuilt_layouts', $provider, 20 );
+		file_put_contents( $path, wp_json_encode( $json ) );
+	}
 	$expect(
 		$api(
 			'/item',
@@ -302,6 +409,7 @@ try {
 	$expect( $api( '', $external + array( 'search' => 'invalid' ) )->get_status() === 502, 'A broken directory response does not look like an empty result' );
 	$remote = $api( '/item', $download )->get_data()['panelsData'];
 	$expect( $remote['widgets'][0]['text'] === 'Next Thursday', 'Decode historical directory downloads' );
+	$wire( $remote, 'a directory download' );
 	foreach ( array( 'Grève + Côte', urlencode( 'Grève + Côte' ) ) as $alias ) {
 		$source_id = array( 'source' => 'directory-' . $alias );
 		$expect( $api( '', $source_id + $external )->get_status() === 200, 'Directory names survive REST and legacy menu encoding.' );
