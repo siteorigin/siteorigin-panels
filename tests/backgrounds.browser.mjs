@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { engine } from './browser/engine.mjs';
 
 const { WP_ROOT, WP_CLI_PATH, WP_USER, WP_ALLOW_WRITES, WP_BASE_URL, WP_TEST_LAZY_LOAD } =
 	process.env;
@@ -41,7 +41,7 @@ test(
 		t.after(() => {
 			cli('post', 'delete', String(fixture.id), '--force');
 		});
-		const browser = await chromium.launch();
+		const browser = await engine.launch();
 		t.after(() => browser.close());
 		for (const javaScriptEnabled of [true, false]) {
 			const page = await browser.newPage({ javaScriptEnabled });
@@ -59,16 +59,21 @@ test(
 			const first = rows.nth(0);
 			assert.equal(await first.getAttribute('data-bg'), fixture.image);
 			await first.scrollIntoViewIfNeeded();
-			await page.waitForFunction(
-				(url) =>
-					getComputedStyle(
-						document.querySelector('.panel-row-style.rocket-lazyload'),
-					).backgroundImage.includes(url),
-				fixture.image,
-				{ timeout: 10000 },
-			);
-			if (javaScriptEnabled)
+			if (javaScriptEnabled) {
+				await page.waitForFunction(
+					(url) =>
+						getComputedStyle(
+							document.querySelector('.panel-row-style.rocket-lazyload'),
+						).backgroundImage.includes(url),
+					fixture.image,
+					{ timeout: 10000 },
+				);
 				assert.ok((await first.getAttribute('style'))?.includes(fixture.image));
+			}
+			assert.equal(
+				await first.evaluate((el) => getComputedStyle(el).backgroundImage),
+				'url("' + fixture.image + '")',
+			);
 			const second = rows.nth(1);
 			assert.equal(await second.getAttribute('data-bg'), null);
 			assert.deepEqual(
@@ -79,15 +84,19 @@ test(
 				]),
 				['none', '0.45', 'url("' + fixture.image + '")'],
 			);
-			assert.equal(await rows.nth(2).getAttribute('data-bg'), null);
-			assert.ok(
-				await rows
-					.nth(2)
-					.evaluate(
-						(el, url) => getComputedStyle(el).backgroundImage.includes(url),
-						fixture.image,
-					),
+			const third = rows.nth(2);
+			assert.equal(await third.getAttribute('data-bg'), null);
+			const photo = third.locator('.so-parallax-layer img[data-siteorigin-parallax]');
+			assert.equal(await photo.count(), fixture.legacy ? 0 : 1);
+			assert.equal(
+				await third.evaluate((el) => getComputedStyle(el).backgroundImage),
+				fixture.legacy ? 'url("' + fixture.image + '")' : 'none',
 			);
+			if (!fixture.legacy) {
+				assert.equal(await photo.getAttribute('src'), fixture.image);
+				assert.equal(await photo.isVisible(), true);
+				assert.ok(await photo.evaluate((el) => el.complete && el.naturalWidth > 0));
+			}
 			assert.deepEqual(errors, []);
 			await page.close();
 		}

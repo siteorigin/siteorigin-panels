@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { chromium } from 'playwright';
+import { engine } from './browser/engine.mjs';
 
 const { WP_CLI_PATH, WP_ROOT, WP_USER } = process.env;
 const skip =
@@ -63,7 +63,7 @@ test(
 	'Motion, mobile opt-out and static fallbacks for both parallax engines',
 	{ skip, timeout: 90000 },
 	async (t) => {
-		const browser = await chromium.launch();
+		const browser = await engine.launch();
 		t.after(() => browser.close());
 		for (const mode of [
 			'modern',

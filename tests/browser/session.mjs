@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after } from 'node:test';
-import { chromium, firefox, webkit } from 'playwright';
+import { engine } from './engine.mjs';
 
 const { WP_BASE_URL, WP_USER, WP_PASSWORD, WP_ALLOW_WRITES } = process.env;
 export const skip =
@@ -14,10 +14,6 @@ export const url = (path) => new URL(path, WP_BASE_URL.replace(/\/?$/, '/')).hre
 let launched;
 function browserForFile() {
 	if (launched) return launched;
-	const engine = [chromium, firefox, webkit].find(
-		(candidate) => candidate.name() === (process.env.WP_BROWSER || 'chromium'),
-	);
-	assert.ok(engine, 'WP_BROWSER must be chromium, firefox or webkit');
 	const reset = () => {
 		launched = undefined;
 	};

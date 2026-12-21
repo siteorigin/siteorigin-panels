@@ -100,6 +100,11 @@ async function browserTests({ work, run, values, env }, { site, origin, cli, ext
 				'tests/post-list.browser.mjs',
 				'tests/preferences.browser.mjs',
 				'tests/css-preview.browser.mjs',
+				'tests/containers.browser.mjs',
+				'tests/embeds.browser.mjs',
+				'tests/grid.browser.mjs',
+				'tests/parallax.browser.mjs',
+				'tests/widget-sizing.browser.mjs',
 			],
 			{
 				extra: {
@@ -248,6 +253,14 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser }) {
 		console.log(count + ' WordPress scripts passed for ' + profile + '.');
 		checkDebugLog(folder);
 		if (browser) {
+			// A real local attachment exercises image loading and both motion engines.
+			wp([
+				'--user=builder',
+				'media',
+				'import',
+				join(site, 'wp-includes/images/media/default.png'),
+				'--porcelain',
+			]);
 			await browserTests(ctx, { site, origin, cli, extra, password });
 			checkDebugLog(folder);
 		}

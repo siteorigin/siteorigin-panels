@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { engine } from './browser/engine.mjs';
 import { PNG } from 'pngjs';
 
 const { WP_CLI_PATH, WP_ROOT, WP_USER } = process.env;
@@ -32,7 +32,7 @@ test(
 				{ encoding: 'utf8', env: { ...process.env, SO_TEST_WIDTH: 'browser' } },
 			),
 		);
-		const browser = await chromium.launch();
+		const browser = await engine.launch();
 		t.after(() => browser.close());
 		await t.test(
 			'Classic fills reach both edges with scripting off and no horizontal scroll',

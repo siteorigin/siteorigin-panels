@@ -48,4 +48,11 @@ npx playwright install chromium
 npm run ci -- --fixtures=/path/to/fixtures --browser
 ```
 
-These checks use the last selected profile on `wordpress.zip` and the default PHP binary. They start a short-lived server bound to the loopback address and exercise drafts, the classic editor, Gutenberg, rendering, conversion, post lists and settings. The server runs only inside the disposable site. Use a new server process when comparing two archives extracted with preserved timestamps, since an existing PHP opcode cache can retain an earlier build.
+These checks use the last selected profile on `wordpress.zip` and the default PHP binary. A temporary server listens on the loopback address. The browser exercises drafts, the classic editor, Gutenberg, rendering, conversion, post lists and settings. It also checks container edges with scripting disabled, the responsive grid, embedded video, widget sizing and both parallax engines. The runner imports a WordPress media icon into the disposable site for these checks.
+
+Set `WP_BROWSER` to `chromium`, `firefox` or `webkit` when running a browser test directly. Each suite uses this setting. Restart the server between plugin archives if you extract files with preserved timestamps, since an existing PHP opcode cache can retain an earlier build.
+
+Two suites need separate disposable loopback sites with `WP_ALLOW_WRITES=1`, `WP_ROOT`, `WP_CLI_PATH`, `WP_BASE_URL` and an administrator login name in `WP_USER`. Run them one at a time.
+
+* `WP_TOGGLE_PLUGINS=1 node --test tests/portability.browser.mjs` starts with Page Builder and Widgets Bundle active, switches through all four activation states and reactivates both plugins.
+* `WP_TEST_LAZY_LOAD=1 node --test tests/backgrounds.browser.mjs` requires Lazy Load by WP Rocket with images enabled and a local image in the media library. Run it with each parallax setting. It checks ordinary, transparent and parallax backgrounds with scripting enabled and disabled.

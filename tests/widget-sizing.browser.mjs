@@ -1,10 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { engine } from './browser/engine.mjs';
 
 test('Widgets retain readable flex children and responsive media at phone widths', async (t) => {
-	const browser = await chromium.launch();
+	const browser = await engine.launch();
 	t.after(() => browser.close());
 	const page = await browser.newPage();
 	await page.setContent(

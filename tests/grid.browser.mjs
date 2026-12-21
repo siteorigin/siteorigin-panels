@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { chromium } from 'playwright';
+import { engine } from './browser/engine.mjs';
 
 const { WP_CLI_PATH, WP_ROOT, WP_USER } = process.env;
 const skip =
@@ -66,7 +66,7 @@ test(
 	'Responsive grid, spacing and background extension hooks preserve outer and inner boxes',
 	{ skip, timeout: 120000 },
 	async (t) => {
-		const browser = await chromium.launch();
+		const browser = await engine.launch();
 		t.after(() => browser.close());
 		const page = await browser.newPage();
 		await page.route('**/*', (route) =>

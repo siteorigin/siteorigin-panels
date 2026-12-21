@@ -54,8 +54,9 @@ foreach ( array( array(), array( 'background_image_opacity' => 45 ), array( 'bac
 update_post_meta( $page, 'panels_data', wp_slash( $data ) );
 echo wp_json_encode(
 	array(
-		'id'    => $page,
-		'page'  => get_permalink( $page ),
-		'image' => wp_get_attachment_image_url( $image, 'medium' ),
+		'id'     => $page,
+		'page'   => get_permalink( $page ),
+		'image'  => wp_get_attachment_image_url( $image, 'medium' ),
+		'legacy' => siteorigin_panels_setting( 'parallax-type' ) === 'legacy',
 	)
 );

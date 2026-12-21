@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { chromium } from 'playwright';
+import { engine } from './browser/engine.mjs';
 
 const { WP_CLI_PATH, WP_ROOT, WP_BASE_URL, WP_USER, WP_TOGGLE_PLUGINS, WP_ALLOW_WRITES } =
 	process.env;
@@ -85,7 +85,7 @@ test(
 			setActive(1, true);
 			for (const { id } of pages) cli('post', 'delete', String(id), '--force');
 		});
-		const browser = await chromium.launch();
+		const browser = await engine.launch();
 		t.after(() => browser.close());
 		const tab = await browser.newPage({ viewport: { width: 390, height: 840 } });
 		await tab.route('**/*', (route) =>

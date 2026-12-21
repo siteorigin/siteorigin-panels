@@ -2,13 +2,10 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { chromium, firefox, webkit } from 'playwright';
+import { engine } from './browser/engine.mjs';
 
-const { WP_CLI_PATH, WP_ROOT, WP_USER, WP_BROWSER } = process.env;
+const { WP_CLI_PATH, WP_ROOT, WP_USER } = process.env;
 const skip = WP_CLI_PATH && WP_ROOT && WP_USER ? false : 'Requires a local WordPress site.';
-const engine = [chromium, firefox, webkit].find(
-	(item) => item.name() === (WP_BROWSER || 'chromium'),
-);
 test(
 	'Older Premium embeds scale without wrapping ignored media or overriding another FitVids provider',
 	{ skip, timeout: 45000 },
