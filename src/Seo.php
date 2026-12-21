@@ -16,6 +16,7 @@ final class Seo {
 		}
 		require_once __DIR__ . '/seo-compat.php';
 		if ( $providers['yoast'] ) {
+			add_filter( 'wpseo_sitemap_content_before_parse_html_images', array( ImageSitemaps::class, 'withoutMirrors' ) );
 			add_filter( 'wpseo_sitemap_urlimages', 'siteorigin_yoast_sitemap_images_compat', 10, 2 );
 			if ( is_callable( array( 'WPSEO_Options', 'get' ) ) && \WPSEO_Options::get( 'opengraph' ) ) {
 				add_filter( 'the_content', 'siteorigin_yoast_opengraph_panels_disable', 1 );
@@ -25,11 +26,16 @@ final class Seo {
 			add_filter( 'wpseo_video_index_content', 'siteorigin_yoast_video_render_page_builder', 10, 3 );
 		}
 		if ( $providers['rankMath'] ) {
+			add_filter( 'rank_math/sitemap/urlimages', array( ImageSitemaps::class, 'rankImages' ), 10, 2 );
 			add_filter( 'rank_math/sitemap/content_before_parse_html_images', 'siteorigin_rank_math_sitemap', 10, 2 );
 		}
 		if ( $providers['seopress'] ) {
 			add_filter( 'seopress_dom_analysis_get_post_content', 'siteorigin_panels_seopress_compat', 15, 2 );
 			add_filter( 'seopress_content_analysis_word_count_content', 'siteorigin_panels_seopress_compat', 15, 2 );
+			add_filter( 'seopress_sitemaps_single_img', array( ImageSitemaps::class, 'xmlImages' ), 10, 2 );
+		}
+		if ( $providers['aioseo'] ) {
+			add_filter( 'aioseo_sitemap_images', array( ImageSitemaps::class, 'classicImages' ), 10, 2 );
 		}
 	}
 
@@ -150,65 +156,7 @@ final class Seo {
 		return wp_kses( $html, $tags );
 	}
 
-	private static function sources( string $html ): \Generator {
-		if ( class_exists( 'WP_HTML_Tag_Processor' ) ) {
-			$tags = new \WP_HTML_Tag_Processor( $html );
-			while ( $tags->next_tag( 'IMG' ) ) {
-				yield $tags->get_attribute( 'data-src' ) ?: $tags->get_attribute( 'src' );
-			}
-		} elseif ( $html !== '' && class_exists( 'DOMDocument' ) ) {
-			$doc = new \DOMDocument();
-			$doc->loadHTML( '<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
-			foreach ( $doc->getElementsByTagName( 'img' ) as $tag ) {
-				yield $tag->getAttribute( 'data-src' ) ?: $tag->getAttribute( 'src' );
-			}
-		}
-	}
-
-	private static function url( $candidate ): string {
-		if ( ! is_string( $candidate ) || $candidate === '' ) {
-			return '';
-		}
-		if ( strpos( $candidate, '//' ) === 0 ) {
-			$candidate = set_url_scheme( $candidate );
-		} elseif ( strpos( $candidate, '/' ) === 0 ) {
-			$candidate = home_url( $candidate );
-		}
-		$url = esc_url_raw( $candidate, array( 'http', 'https' ) );
-		return wp_parse_url( $url, PHP_URL_HOST ) ? $url : '';
-	}
-
 	public static function images( $list, $id ) {
-		$post = $id ? get_post( $id ) : null;
-		$html = self::document( $post, false );
-		if ( ! $html || ! is_array( $list ) ) {
-			return $list;
-		}
-		// Widgets Bundle 2 resolves native widget blocks at a later priority
-		// with their parent visibility and current settings. The serialized
-		// fallback beside a Layout may still describe an older image.
-		if ( is_callable( array( \SiteOrigin\Widgets\Indexing::class, 'withoutWidgets' ) ) ) {
-			$html = \SiteOrigin\Widgets\Indexing::withoutWidgets( $html );
-		}
-		$seen = array();
-		foreach ( $list as $item ) {
-			$seen[ self::url( $item['src'] ?? null ) ] = true;
-		}
-		foreach ( self::sources( $html ) as $raw ) {
-			$url = self::url( $raw );
-			if ( ! $url || isset( $seen[ $url ] ) ) {
-				continue;
-			}
-			$seen[ $url ] = true;
-			$source       = apply_filters( 'wpseo_xml_sitemap_img_src', $url, $post );
-			$item         = apply_filters( 'wpseo_xml_sitemap_img', array( 'src' => $source ), $post );
-			$final        = is_array( $item ) ? self::url( $item['src'] ?? null ) : '';
-			if ( is_array( $item ) && $final && ( $final === $url || ! isset( $seen[ $final ] ) ) ) {
-				$item['src']    = $final;
-				$list[]         = $item;
-				$seen[ $final ] = true;
-			}
-		}
-		return $list;
+		return ImageSitemaps::yoast( $list, $id );
 	}
 }

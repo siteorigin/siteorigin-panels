@@ -1,6 +1,7 @@
 <?php
 /** Historical hook names that third-party code can remove or invoke. */
 use SiteOrigin\Panels\Compatibility;
+use SiteOrigin\Panels\ImageSitemaps;
 use SiteOrigin\Panels\Seo;
 
 defined( 'ABSPATH' ) || exit;
@@ -22,7 +23,7 @@ function siteorigin_yoast_video_render_page_builder( $content, $vid, $post ) {
 }
 
 function siteorigin_rank_math_sitemap( $content, $post_id ) {
-	return Seo::media( $content, $post_id );
+	return ImageSitemaps::rankContent( $content, $post_id );
 }
 
 function siteorigin_panels_seopress_compat( $content, $context = null ) {
