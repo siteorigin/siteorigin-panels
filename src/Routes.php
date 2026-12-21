@@ -61,13 +61,14 @@ final class Routes {
 		if ( ! is_array( $batch ) || count( $batch ) > 20 ) {
 			return self::error( __( 'Provide up to 20 layouts at a time.', 'siteorigin-panels' ) );
 		}
-		$items = array();
+		$items      = array();
+		$restricted = Audience::document( (int) ( $request['postId'] ?? 0 ) );
 		foreach ( $batch as $index => $item ) {
 			$layout = Layout::validate( $item, true );
 			if ( $index !== count( $items ) || ! $layout ) {
 				return self::error( __( 'Check the layouts before analyzing this page.', 'siteorigin-panels' ) );
 			}
-			$items[] = Portable::layout( $layout );
+			$items[] = $restricted ? '' : Portable::layout( $layout );
 		}
 		$response = rest_ensure_response( array( 'items' => $items ) );
 		$response->header( 'Cache-Control', 'private, no-store' );
@@ -97,7 +98,7 @@ final class Routes {
 			return array(
 				'html'           => $html,
 				'css'            => $css,
-				'contentPreview' => Portable::layout( $data ),
+				'contentPreview' => Audience::document( $id ) ? '' : Portable::layout( $data ),
 			);
 		} catch ( \InvalidArgumentException $error ) {
 			return self::error( $error->getMessage() );

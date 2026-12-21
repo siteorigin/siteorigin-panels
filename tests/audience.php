@@ -10,6 +10,7 @@ use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\Mirror;
 use SiteOrigin\Panels\Plugin;
 use SiteOrigin\Panels\Portable;
+use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Seo;
 use SiteOrigin\Panels\Settings;
 
@@ -205,8 +206,9 @@ try {
 	$expect( strpos( Seo::analysis( '', $saved ), 'public footpath' ) === false && strpos( Seo::analysis( '', $saved ), 'core sibling' ) !== false, 'SEO lost an ordinary sibling or exposed hidden data.' );
 	$expect( Excerpts::forPost( '', $saved ) === '', 'Excerpt extracted conditional content from a Group.' );
 	wp_set_current_user( 0 );
-	$view = do_blocks( $saved->post_content );
+	$view = do_blocks( $saved->post_content . '<!-- wp:paragraph --><p>Outside the group</p><!-- /wp:paragraph -->' );
 	$expect( strpos( $view, 'public footpath' ) === false, 'A logged-out reader saw the conditional layout.' );
+	$expect( strpos( $view, 'Outside the group' ) !== false, 'The rule affected a sibling outside its Group.' );
 	if ( ! has_filter( 'siteorigin_premium_block_visible' ) ) {
 		$expect( strpos( $view, 'core sibling' ) !== false, 'A dormant provider hid unrelated core content.' );
 		$expect( strpos( do_blocks( $old ), 'public footpath' ) !== false, 'Ancestor state crossed renders.' );
@@ -236,6 +238,20 @@ try {
 	$result = Documents::write( $id, $basic, new Mirror( $basic ) );
 	$expect( $result === $id && get_post( $id )->post_content === '' && get_post_meta( $id, 'panels_data', true ) === $basic, 'Classic document rule altered the source or left a portable copy.' );
 	$expect( Seo::media( 'Previous value', $id ) === '' && Excerpts::forPost( '', get_post( $id ) ) === '', 'Document-level policy ignored by an indexer.' );
+	$analysis = Routes::analysis(
+		array(
+			'postId'  => $id,
+			'layouts' => array( $basic, $basic ),
+		)
+	);
+	$preview  = Routes::preview(
+		array(
+			'postId'     => $id,
+			'panelsData' => $basic,
+		)
+	);
+	$expect( $analysis->get_data()['items'] === array( '', '' ), 'SEO analysis did not withhold both restricted layouts.' );
+	$expect( $preview['contentPreview'] === '' && strpos( $preview['html'], 'public footpath' ) !== false, 'An editor needs the document preview while the HTML copy stays empty.' );
 	$expect( Blocks::visibility( 'Written by the author', $id, true ) === 'Written by the author', 'Unrecognized source content was overwritten.' );
 	$expect( Blocks::visibility( Portable::layout( $basic ), $id, true ) === '', 'Existing mirror survived an independent visibility edit.' );
 	$draft = Conversion::run( $id, 'block' );

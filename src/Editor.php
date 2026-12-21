@@ -122,7 +122,7 @@ final class Editor {
 		self::mount( 'panels_data', $document, 'data-so-post' );
 		do_action( 'siteorigin_panels_metabox_end' );
 		// Keep classic analysis in sync with the editor without running forms or queries.
-		if ( apply_filters( 'siteorigin_panels_add_preview_content', true ) && is_array( $document ) && ! empty( $document['grids'] ) ) {
+		if ( apply_filters( 'siteorigin_panels_add_preview_content', true ) && is_array( $document ) && ! empty( $document['grids'] ) && ! Audience::document( (int) $post->ID ) ) {
 			$preview = Portable::layout( $document );
 			if ( $preview !== '' ) {
 				echo '<textarea class="siteorigin-panels-preview-content" hidden disabled>', esc_textarea( $preview ), '</textarea>';
