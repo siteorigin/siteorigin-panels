@@ -41,12 +41,15 @@ export async function draft(page) {
 export async function classicSaveReady(page) {
 	// Leaving a new title schedules a core autosave. Its CSS-only disabled
 	// state can begin between Playwright finding Save Draft and clicking it.
+	// A late TinyMCE initialization can also make that title part of core's
+	// initial snapshot. In that case core skips the save and keeps auto_draft.
 	await page.waitForFunction(() => {
 		const button = document.getElementById('save-post');
 		if (!button || button.matches(':disabled, .disabled, [aria-disabled="true"]')) return false;
 		const title = document.getElementById('title');
 		return (
 			!window.wp?.autosave?.server ||
+			window.wp.autosave.server.postChanged?.() === false ||
 			!title?.value ||
 			title === document.activeElement ||
 			!document.getElementById('auto_draft')?.value ||
