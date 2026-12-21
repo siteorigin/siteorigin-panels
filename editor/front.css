@@ -289,6 +289,21 @@
 	padding-left: calc(0px - var(--so-offset-left, 0px)) !important;
 	padding-right: calc(0px - var(--so-offset-right, 0px)) !important;
 }
+/* Paint just the two side strips. A translucent fill must not be drawn
+ * twice behind the children. Ink outside the border does not affect scrolling. */
+@media screen {
+	.panel-layout:not(.so-panels-css-width)
+		> .panel-grid
+		> .siteorigin-panels-stretch.so-stretch-color:not([data-so-measured]) {
+		border-image: linear-gradient(var(--so-stretch-color), var(--so-stretch-color)) 0 1 / 0
+			100vw / 0 100vw;
+	}
+	.panel-layout[data-so-layout='classic']:not(.so-panels-css-width)
+		> .panel-grid
+		> .siteorigin-panels-stretch:not([data-so-measured]) {
+		padding-inline: 0 !important;
+	}
+}
 @media (prefers-reduced-motion: no-preference) {
 	.so-parallax-layer [data-so-motion='image'],
 	.sow-slider-image-parallax [data-so-motion='image'] {

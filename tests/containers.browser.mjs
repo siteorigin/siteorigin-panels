@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
 
 const { WP_CLI_PATH, WP_ROOT, WP_USER } = process.env;
 const skip =
@@ -32,6 +34,50 @@ test(
 		);
 		const browser = await chromium.launch();
 		t.after(() => browser.close());
+		await t.test(
+			'Classic fills reach both edges with scripting off and no horizontal scroll',
+			async () => {
+				const page = await browser.newPage({ javaScriptEnabled: false });
+				await page.route('**/*', (route) => route.abort());
+				await page.setContent(
+					'<!doctype html><style>body{margin:0;background:white;padding:14px 20% 0 32px}p{margin:0}' +
+						readFileSync(relative('../assets/front.css'), 'utf8') +
+						fixture.fills +
+						'</style>' +
+						fixture.painted,
+				);
+				assert.equal(await page.locator('.so-stretch-color').count(), 2);
+				for (const width of [1240, 780, 390, 320]) {
+					await page.setViewportSize({ width, height: 800 });
+					const state = await page.evaluate(() => ({
+						scroll: document.documentElement.scrollWidth,
+						rows: [...document.querySelectorAll('.so-stretch-color')].map((row) => ({
+							y: Math.round(row.getBoundingClientRect().top) + 2,
+							left: row.querySelector('.panel-grid-cell').getBoundingClientRect()
+								.left,
+							right: row.getBoundingClientRect().right,
+						})),
+					}));
+					assert.equal(state.scroll, width);
+					const { data } = PNG.sync.read(await page.screenshot());
+					for (const [index, row] of state.rows.entries()) {
+						assert.equal(row.left, 32);
+						assert.equal(row.right, width * 0.8);
+						const expected = index ? [228, 128, 102] : [223, 248, 250];
+						// Side strips and the translucent center must be painted exactly once.
+						for (const x of [2, 37, width - 3]) {
+							const pos = (row.y * width + x) * 4;
+							for (const [channel, value] of expected.entries())
+								assert.ok(
+									Math.abs(data[pos + channel] - value) <= 1,
+									'Unexpected fill at ' + [width, index, x, channel],
+								);
+						}
+					}
+				}
+				await page.close();
+			},
+		);
 		for (const [name, rules] of [
 			['theme', 'css'],
 			['standard', 'sheet'],

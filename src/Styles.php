@@ -256,11 +256,24 @@ class Styles {
 			$attributes['class'][]           = 'siteorigin-panels-stretch';
 			$attributes['data-stretch-type'] = $mode;
 			$attributes['data-so-container'] = apply_filters( 'siteorigin_panels_full_width_container', siteorigin_panels_setting( 'full-width-container' ) );
+			if ( self::stretchColor( $style ) !== '' ) {
+				$attributes['class'][] = 'so-stretch-color';
+			}
 		}
 		if ( ! empty( $style['full_height'] ) ) {
 			$attributes['class'][] = 'so-full-height';
 		}
 		return $attributes;
+	}
+
+	/** A plain fill can extend past the content without enlarging the document. */
+	private static function stretchColor( $style ): string {
+		foreach ( array( 'border_color', 'border_radius', 'background_image_attachment', 'background_image_attachment_fallback', 'row_css' ) as $field ) {
+			if ( ! empty( $style[ $field ] ) ) {
+				return '';
+			}
+		}
+		return self::color( $style['background'] ?? null );
 	}
 
 	public static function wrapper( string $section, array $style, string $key ): string {
@@ -422,6 +435,9 @@ class Styles {
 			$props = self::properties( $scope, $prefix, $style );
 			if ( $prefix === '' ) {
 				$heading = ! empty( $props['--so-heading-color'] );
+				if ( $scope === 'row' && ! empty( $style['row_stretch'] ) && self::stretchColor( $style ) !== '' ) {
+					$props['--so-stretch-color'] = self::color( $props['background-color'] ?? null );
+				}
 			}
 			$sheet->add_css( $target, $props, $width );
 		}

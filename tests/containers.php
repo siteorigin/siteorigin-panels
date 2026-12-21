@@ -120,12 +120,38 @@ try {
 	$expect( strpos( $render->generate_css( 21, $doc ), '--so-theme-width' ) === false, 'Inactive theme kept its CSS.' );
 	$expect( ! Shop::is_shop_description_context() && Shop::single()->generate_shop_content( 'Terms' ) === 'Terms', 'Ordinary formatted content was replaced.' );
 	if ( getenv( 'SO_TEST_WIDTH' ) === 'browser' ) {
+		$paint                       = $doc;
+		$paint['grids'][0]['style'] += array(
+			'background' => '#dff8fa',
+			'padding'    => '8px 16px',
+		);
+		$paint['grids'][1]['style'] += array(
+			'background' => 'rgba(210,42,0,0.6)',
+			'padding'    => '6px 9px',
+		);
+		$paint['grids'][3]['style'] += array(
+			'row_stretch'  => 'full',
+			'border_color' => '#144543',
+			'background'   => '#b5d4c2',
+		);
+		$classic                     = static function () {
+			return 'legacy';
+		};
+		add_filter( 'siteorigin_css_mode', $classic );
+		try {
+			$painted = $render->render( 27, false, $paint );
+			$fills   = $render->generate_css( 27, $paint );
+		} finally {
+			remove_filter( 'siteorigin_css_mode', $classic );
+		}
 		echo wp_json_encode(
 			array(
 				'theme'    => $frame,
 				'css'      => $theme,
 				'standard' => $render->render( 25, false, $doc ),
 				'sheet'    => $render->generate_css( 25, $doc ),
+				'painted'  => $painted,
+				'fills'    => $fills,
 			)
 		);
 	} else {
