@@ -87,9 +87,13 @@ final class LayoutChanges {
 					$kept[ $key ] = $data['widgets'][ $key ];
 				}
 			}
+		}
+		$data = StyleFields::forSave( $data, true );
+		if ( $storage === 'meta' ) {
 			$filtered = BeforeWrite::detach( apply_filters( 'siteorigin_panels_data_pre_save', $data, $post, $post->ID ) );
 			if ( $filtered !== $data ) {
-				$data = Widgets::prepare( $filtered, $data, true, 0, $kept );
+				$filtered = StyleFields::single()->remove_invalid_styles( $filtered );
+				$data     = Widgets::prepare( $filtered, $data, true, 0, $kept );
 			}
 		}
 		if ( ! Layout::validate( $data, true ) ) {

@@ -14,6 +14,20 @@ final class Styles {
 		return $instance;
 	}
 
+	/** The old unpadded stretch mode only applied top and bottom padding. */
+	public static function full_width_stretched_legacy_padding( &$style, $field ) {
+		if ( ( $style['row_stretch'] ?? '' ) !== 'full-stretched' || ! is_string( $style[ $field ] ?? null ) ) {
+			return;
+		}
+		$clean = self::length( $style[ $field ] );
+		if ( $clean === '' ) {
+			return;
+		}
+		$box             = explode( ' ', $clean );
+		$zero            = preg_match( '/[a-z%]+$/i', $box[0], $unit ) ? '0' . $unit[0] : '0';
+		$style[ $field ] = implode( ' ', array( $box[0], $zero, $box[2] ?? $box[0], $zero ) );
+	}
+
 	public static function length( $value, $fallback = '' ): string {
 		if ( ! is_scalar( $value ) || is_bool( $value ) ) {
 			return $fallback;
@@ -250,6 +264,11 @@ final class Styles {
 	}
 
 	public static function add( Css $sheet, string $selector, string $scope, array $style ) {
+		if ( $scope === 'row' && ( $style['row_stretch'] ?? '' ) === 'full-stretched' ) {
+			foreach ( array( 'padding', 'tablet_padding', 'mobile_padding' ) as $field ) {
+				self::full_width_stretched_legacy_padding( $style, $field );
+			}
+		}
 		$target  = $selector . '>.panel-' . $scope . '-style';
 		$devices = array( '' => 1920 );
 		if ( siteorigin_panels_setting( 'tablet-layout' ) ) {

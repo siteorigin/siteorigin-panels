@@ -206,7 +206,7 @@ final class Blocks {
 				}
 				$filtered         = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
 				$next             = $filtered === $input ? Widgets::prepare( $input, $prior ) : Widgets::prepare( $filtered, $prior, true );
-				$blocks[ $index ] = self::block( $next, $attrs );
+				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $filtered !== $input ), $attrs );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
 				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $verify, $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array() );
 			}

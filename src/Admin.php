@@ -120,7 +120,7 @@ final class Admin {
 
 	public function get_current_admin_panels_data() {
 		$id = get_the_ID();
-		return $id ? get_post_meta( $id, 'panels_data', true ) : array();
+		return $id ? Editor::document( $id ) : array();
 	}
 
 	public function home_page_saved() {
@@ -278,17 +278,20 @@ final class Admin {
 		if ( ! Layout::forWrite( $input, $stored ) ) {
 			throw new \InvalidArgumentException( __( 'The saved layout was kept because the submitted layout was incomplete.', 'siteorigin-panels' ) );
 		}
-		$prepared = Widgets::prepare( $input, $stored );
-		$filtered = apply_filters( 'siteorigin_panels_ai_layout_pre_save', $prepared, $post, $id );
-		if ( $filtered !== $prepared ) {
+		$prepared  = Widgets::prepare( $input, $stored );
+		$filtered  = apply_filters( 'siteorigin_panels_ai_layout_pre_save', $prepared, $post, $id );
+		$generated = $filtered !== $prepared;
+		if ( $generated ) {
 			$prepared = Widgets::fromFilter( $filtered, $prepared );
 		}
 		if ( $intent !== 'block' && siteorigin_panels_setting( 'sidebars-emulator' ) ) {
 			$prepared['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $prepared['widgets'], $id );
 		}
-		$data = apply_filters( 'siteorigin_panels_data_pre_save', $prepared, $post, $id );
+		$prepared = StyleFields::forSave( $prepared, $generated );
+		$data     = apply_filters( 'siteorigin_panels_data_pre_save', $prepared, $post, $id );
 		if ( $prepared !== $data ) {
-			$data = Widgets::prepare( $data, $prepared );
+			$data = StyleFields::single()->remove_invalid_styles( $data );
+			$data = $generated ? Widgets::fromFilter( $data, $prepared ) : Widgets::prepare( $data, $prepared );
 		}
 		do_action( 'siteorigin_panels_ai_layout_saved_pre', $data, $post, $id );
 		$convert = in_array( $intent, array( 'block', 'classic' ), true );

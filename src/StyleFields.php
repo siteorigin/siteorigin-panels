@@ -2,6 +2,9 @@
 namespace SiteOrigin\Panels;
 
 final class StyleFields {
+	use StyleValues;
+	use StyleForms;
+
 	public static function single(): self {
 		static $fields;
 		if ( ! isset( $fields ) ) {
@@ -10,7 +13,38 @@ final class StyleFields {
 		return $fields;
 	}
 
+	/** Apply the extension migration once at the document boundary, never on a preview. */
+	public static function forSave( array $document, bool $restrict = false ): array {
+		$normalized = self::single()->sanitize_all( $document );
+		$valid      = Layout::forWrite( $normalized, $document );
+		if ( ! $valid ) {
+			throw new \InvalidArgumentException( __( 'A style extension returned an incomplete layout. The saved document was kept.', 'siteorigin-panels' ) );
+		}
+		if ( $valid !== $document && ( $restrict || ! current_user_can( 'unfiltered_html' ) ) ) {
+			$valid = self::cleanChanges( $document, $valid );
+		}
+		return $valid;
+	}
+
+	private static function cleanChanges( $before, $after, int $depth = 0 ) {
+		if ( ! is_array( $after ) || ! is_array( $before ) || $depth > 64 ) {
+			return Widgets::clean( $after );
+		}
+		foreach ( $after as $key => $value ) {
+			if ( $value !== ( $before[ $key ] ?? null ) ) {
+				$after[ $key ] = self::cleanChanges( $before[ $key ] ?? null, $value, $depth + 1 );
+			}
+		}
+		return $after;
+	}
+
 	public static function register() {
+		$controls = self::single();
+		add_action( 'wp_ajax_so_panels_style_form', array( $controls, 'action_style_form' ) );
+		add_filter( 'siteorigin_panels_data', array( $controls, 'convert_data' ) );
+		add_filter( 'siteorigin_panels_prebuilt_layout', array( $controls, 'convert_data' ) );
+		add_filter( 'siteorigin_panels_general_current_styles', array( $controls, 'style_migration' ), 10, 4 );
+		add_filter( 'siteorigin_panels_data_migration', array( $controls, 'panels_data_migrations' ) );
 		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
 			add_filter(
 				"siteorigin_panels_{$scope}_style_fields",
@@ -154,8 +188,7 @@ final class StyleFields {
 		}
 		$put( 'background_image_attachment', __( 'Background image', 'siteorigin-panels' ), 'design', 'image' );
 		$put( 'background_image_alt', __( 'Image description', 'siteorigin-panels' ), 'design', 'text' );
-		$sizes = array_unique( array_merge( array( 'full' ), get_intermediate_image_sizes() ) );
-		$put( 'background_image_size', __( 'Image size', 'siteorigin-panels' ), 'design', 'select', array( 'options' => array( 'full' => __( 'Full', 'siteorigin-panels' ) ) + array_combine( $sizes, $sizes ) ) );
+		$put( 'background_image_size', __( 'Image size', 'siteorigin-panels' ), 'design', 'image_size', array( 'options' => self::sizeLabels() ) );
 		$put(
 			'background_display',
 			__( 'Image position', 'siteorigin-panels' ),

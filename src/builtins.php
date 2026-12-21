@@ -7,6 +7,7 @@ defined( 'ABSPATH' ) || exit;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\StyleFields;
 use SiteOrigin\Panels\Widgets;
 
 class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
@@ -32,7 +33,7 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 		try {
 			$data = Widgets::prepare( Layout::decode( $new_instance['panels_data'] ), $old_instance['panels_data'] ?? null );
 			return array(
-				'panels_data' => $data,
+				'panels_data' => StyleFields::forSave( $data ),
 				'builder_id'  => $old_instance['builder_id'] ?? wp_generate_uuid4(),
 			);
 		} catch ( InvalidArgumentException $error ) {

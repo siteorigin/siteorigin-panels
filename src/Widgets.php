@@ -46,10 +46,10 @@ final class Widgets {
 	}
 
 	public static function values( array $widget ): array {
-		unset( $widget['panels_info'] );
-		if ( isset( $widget['info']['class'], $widget['info']['grid'], $widget['info']['cell'] ) ) {
+		if ( ! isset( $widget['panels_info'] ) && isset( $widget['info']['class'], $widget['info']['grid'], $widget['info']['cell'] ) ) {
 			unset( $widget['info'] );
 		}
+		unset( $widget['panels_info'] );
 		return $widget;
 	}
 
@@ -176,7 +176,7 @@ final class Widgets {
 			}
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
 				$nested                = Layout::decode( $values['panels_data'] ?? null );
-				$values['panels_data'] = self::prepare( $nested, $saved['panels_data'] ?? null, $limit, 1 + $depth );
+				$values['panels_data'] = StyleFields::forSave( self::prepare( $nested, $saved['panels_data'] ?? null, $limit, 1 + $depth ), $limit );
 				if ( empty( $values['builder_id'] ) || ! is_string( $values['builder_id'] ) ) {
 					$values['builder_id'] = wp_unique_id( 'layout-' ) . '-' . wp_rand();
 				}
@@ -189,7 +189,9 @@ final class Widgets {
 			$meta['class'] = $class;
 			unset( $meta['raw'] );
 			$values['panels_info'] = $limit ? self::clean( $meta ) : $meta;
-			$doc['widgets'][ $i ]  = $values;
+			// Preserve the original order of surviving options. An order change
+			// alone can mark an imported block dirty every time it is opened.
+			$doc['widgets'][ $i ] = array_replace( array_intersect_key( $widget, $values ), $values );
 		}
 		return $doc;
 	}

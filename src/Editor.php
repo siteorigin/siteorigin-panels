@@ -88,10 +88,21 @@ final class Editor {
 		);
 	}
 
+	/** A template provider may attach rows to a new instance before the first save. */
+	public static function document( $id ) {
+		$stored = get_post_meta( $id, 'panels_data', true );
+		$doc    = $stored === '' ? array() : Layout::decode( $stored );
+		if ( $doc === null ) {
+			// Pass through unreadable source so the editor can offer recovery.
+			return $stored;
+		}
+		$filtered = apply_filters( 'siteorigin_panels_data', $doc, $id );
+		return $filtered ?: ( $doc ?: Layout::emptyLayout() );
+	}
+
 	public static function box( $post ) {
-		$stored = get_post_meta( $post->ID, 'panels_data', true );
 		wp_nonce_field( 'so-panels-' . $post->ID, '_sopanels_nonce', false );
-		self::mount( 'panels_data', $stored === '' ? Layout::emptyLayout() : $stored, 'data-so-post' );
+		self::mount( 'panels_data', self::document( $post->ID ), 'data-so-post' );
 	}
 
 	public static function mount( string $name, $data, string $context = '' ) {
@@ -147,9 +158,14 @@ final class Editor {
 		$styles  = array();
 		$groups  = array();
 		$layouts = array();
+		$doc     = $id ? self::document( $id ) : Layout::emptyLayout();
+		$context = array(
+			'builderType'     => $id ? apply_filters( 'siteorigin_panels_post_builder_type', 'editor_attached', $post, $doc ) : 'editor_attached',
+			'builderSupports' => $id ? (object) apply_filters( 'siteorigin_panels_builder_supports', array(), $post, $doc ) : (object) array(),
+		);
 		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
-			$styles[ $scope ] = StyleFields::fields( $scope, $id );
-			$groups[ $scope ] = StyleFields::groups( $scope, $id );
+			$styles[ $scope ] = StyleFields::fields( $scope, $id, $context );
+			$groups[ $scope ] = StyleFields::groups( $scope, $id, $context );
 		}
 		foreach ( (array) apply_filters( 'siteorigin_panels_prebuilt_layouts', array() ) as $key => $layout ) {
 			if ( is_array( $layout ) ) {
@@ -159,12 +175,8 @@ final class Editor {
 				);
 			}
 		}
-		$source = $id ? Layout::decode( get_post_meta( $id, 'panels_data', true ) ) : null;
-		$doc    = $source ?: Layout::emptyLayout();
-		$config = array(
+		$config = $context + array(
 			'postId'            => $id,
-			'builderType'       => $id ? apply_filters( 'siteorigin_panels_post_builder_type', 'editor_attached', $post, $doc ) : 'editor_attached',
-			'builderSupports'   => $id ? (object) apply_filters( 'siteorigin_panels_builder_supports', array(), $post, $doc ) : (object) array(),
 			'widgets'           => self::widgets(),
 			'styles'            => $styles,
 			'styleGroups'       => $groups,
