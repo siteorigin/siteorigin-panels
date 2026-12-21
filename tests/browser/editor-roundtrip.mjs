@@ -766,3 +766,72 @@ test(
 		}
 	},
 );
+
+test(
+	'REST edits preserve empty translation objects, keyed numeric entries and empty lists inside a Layout block',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		const block = await gutenberg(page);
+		const languages = { fr: {}, en: { 0: 'English' }, ar: [], de: [{}, [], { 0: 'Deutsch' }] };
+		const panelsData = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Coast',
+					text: 'A guide to the coastline.',
+					languages,
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+				},
+				{
+					title: 'Inland',
+					content: '<p>The other route.</p>',
+					languages,
+					panels_info: { class: 'WP_Widget_Custom_HTML', grid: 0, cell: 0, id: 1 },
+				},
+			],
+		};
+		await insert(page, { panelsData });
+		await block.waitFor();
+		const id = await saveBlock(page);
+		const check = async (expected) => {
+			const saved = await post(page, id);
+			assert.equal(saved.status, 'draft');
+			const fromRest = await page.evaluate(
+				(raw) => wp.blocks.parse(raw)[0].attributes.panelsData,
+				saved.content.raw,
+			);
+			assert.deepEqual(
+				fromRest.widgets.map((item) => item.languages),
+				[languages, languages],
+			);
+			assert.deepEqual(
+				fromRest.widgets.map((item) => item.title),
+				expected,
+			);
+			await gutenberg(page, id);
+			await block.waitFor();
+			const [reloaded] = await getBlocks(page);
+			assert.equal(reloaded.isValid, true);
+			assert.deepEqual(
+				reloaded.attributes.panelsData.widgets.map((item) => item.languages),
+				[languages, languages],
+			);
+			if (await block.locator('.sop-preview-edit').count())
+				await block.locator('.sop-preview-edit').click();
+			await block.locator('.sop-card-main').nth(1).waitFor();
+		};
+		const titles = ['Coast', 'Inland'];
+		for (const [index, title] of ['Côte', 'الطريق الداخلي'].entries()) {
+			await check(titles);
+			await block.locator('.sop-card-main').nth(index).click();
+			await textbox(page, 'Title').fill(title);
+			await apply(page);
+			await dialog(page).waitFor({ state: 'hidden' });
+			assert.equal(await saveBlock(page), id);
+			titles[index] = title;
+		}
+		await check(titles);
+	},
+);
