@@ -118,9 +118,15 @@ test(
 		assert.equal(await page.locator('.sop-modal').count(), 0);
 		assert.equal(await page.locator('[data-so-post] .sop-toolbar').count(), 0);
 		await classicEditorReady(page);
-		const downloaded = page.waitForEvent('download');
-		await control(page, 'Download original data').click();
-		assert.equal(await readFile(await (await downloaded).path(), 'utf8'), raw);
+		const [downloaded] = await Promise.all([
+			page.waitForEvent('download'),
+			control(page, 'Download original data').click(),
+		]);
+		assert.match(
+			downloaded.suggestedFilename(),
+			/^siteorigin-original-\d{4}-\d{2}-\d{2}\.json$/,
+		);
+		assert.equal(await readFile(await downloaded.path(), 'utf8'), raw);
 	},
 );
 

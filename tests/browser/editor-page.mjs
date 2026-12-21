@@ -21,12 +21,18 @@ export async function open(page, path) {
 }
 
 export async function classicEditorReady(page) {
-	// TinyMCE can finish initialization one frame before its iframe takes
-	// up space. Wait for that change before clicking underneath the editor.
+	// WebKit can report an initialized 78px iframe before WordPress's
+	// autoresize plugin expands it. A click underneath can otherwise land
+	// in the iframe between pointer down and pointer up.
 	await page.waitForLoadState('load');
 	await page.waitForFunction(() => {
 		if (!window.tinymce || !document.querySelector('#wp-content-wrap.tmce-active')) return true;
-		return document.getElementById('content_ifr')?.getBoundingClientRect().height > 0;
+		const editor = window.tinymce.get('content');
+		if (!editor?.initialized) return false;
+		const minimum = editor.plugins?.wpautoresize
+			? Number(editor.settings?.autoresize_min_height) || 1
+			: 1;
+		return document.getElementById('content_ifr')?.getBoundingClientRect().height >= minimum;
 	});
 }
 
