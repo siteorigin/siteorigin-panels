@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { allowedChange, editable, permissions } from '../editor/supports.ts';
+import { allowedChange, editable, permissions, recoveryPage } from '../editor/supports.ts';
 import assert from 'node:assert/strict';
 import * as graph from '../editor/layout.ts';
 import * as replay from '../editor/history.ts';
@@ -286,6 +286,16 @@ test('Template locks allow instance updates but preserve structure, widget ident
 	])
 		assert.equal(allowedChange(page, blocked, options), false);
 	assert.equal(allowedChange(page, edit, { ...options, editWidget: false }), false);
+	const changed = seed();
+	changed.grids[0].label = 'Another template';
+	changed.widgets[0].text = 'My local edit';
+	changed.widgets[1].text = 'Edited after copying';
+	const recovered = recoveryPage(page, graph.read(changed), options);
+	assert.equal(graph.widgetAt(recovered, first).instance.text, 'My local edit');
+	assert.equal(graph.widgetAt(recovered, second), locked);
+	assert.equal(recovered.rows[0].fields, page.rows[0].fields);
+	changed.widgets[0].panels_info.widget_id = 'new';
+	assert.equal(recoveryPage(page, graph.read(changed), options), null);
 });
 
 test('Independent reorder locks allow insertion and deletion without changing relative order', () => {

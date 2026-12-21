@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Recovery } from '../editor/recovery.ts';
+
+const initial = { grids: [], grid_cells: [], widgets: [] };
+const first = { ...initial, version: 1 };
+const second = { ...initial, version: 2 };
+const previous = { panelsData: first, token: 'prior', modified: 123, stale: false };
+const conflict = { data: { status: 409 } };
+
+function fixture(t, io = {}) {
+	const calls = [];
+	t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+	const history = [];
+	let token = '';
+	const store = {
+		load: async () => null,
+		save: async (data, key) => {
+			calls.push(['save', data, key]);
+			return { token: 'copy-' + calls.length, modified: Date.now() / 1000, stale: false };
+		},
+		remove: async (key) => {
+			calls.push(['remove', key]);
+		},
+		update: (state) => history.push(state),
+		setToken: (value) => {
+			token = value;
+		},
+		...io,
+	};
+	const client = new Recovery(store, initial);
+	const tick = async (ms) => {
+		t.mock.timers.tick(ms);
+		await Promise.resolve();
+	};
+	return { calls, client, tick, store, view: () => history.at(-1), token: () => token };
+}
+
+test('Classic recovery waits for a real change, debounces writes and caps delay during continuous editing', async (t) => {
+	const { client, calls, tick, token, view } = fixture(t);
+	await client.load();
+	await tick(100000);
+	client.change(first);
+	await tick(4700);
+	client.change(second);
+	await tick(4999);
+	assert.deepEqual(calls, []);
+	await tick(1);
+	assert.deepEqual(calls, [['save', second, '']]);
+	assert.equal(token(), 'copy-1');
+	assert.equal(view().kind, 'saved');
+	for (let version = 3; version < 13; version++) {
+		client.change({ ...initial, version });
+		await tick(3000);
+	}
+	assert.equal(calls.length, 2);
+	assert.equal(calls[1][1].version, 12);
+	assert.equal(calls[1][2], 'copy-1');
+	client.change(initial);
+	await tick(5000);
+	assert.deepEqual(calls[2], ['remove', 'copy-2']);
+	assert.equal(token(), '');
+	client.change(first);
+	client.change(initial);
+	await tick(5000);
+	assert.equal(calls.length, 3);
+});
+
+test('A delayed recovery response cannot overwrite newer edits or mutate an unmounted form', async (t) => {
+	const delayed = Promise.withResolvers();
+	const { client, tick, calls, token, store } = fixture(t);
+	await client.load();
+	const save = store.save;
+	store.save = (data) => {
+		calls.push(['pending', data]);
+		return delayed.promise;
+	};
+	client.change(first);
+	await tick(5000);
+	client.change(second);
+	await tick(50000);
+	assert.deepEqual(calls, [['pending', first]]);
+	store.save = save;
+	delayed.resolve(previous);
+	await Promise.resolve();
+	await tick(1);
+	assert.deepEqual(calls[1], ['save', second, previous.token]);
+	assert.equal(token(), 'copy-2');
+	const next = Promise.withResolvers();
+	store.save = () => next.promise;
+	client.change(first);
+	await tick(5000);
+	client.stop();
+	next.resolve(previous);
+	await tick(2000);
+	assert.equal(token(), 'copy-2');
+});
+
+test('An existing recovery copy pauses writes until it is accepted or explicitly discarded', async (t) => {
+	const delayed = Promise.withResolvers();
+	const { client, tick, calls, token, view } = fixture(t, { load: () => delayed.promise });
+	const loading = client.load();
+	client.change(second);
+	await tick(12000);
+	delayed.resolve(previous);
+	await loading;
+	assert.equal(view().kind, 'offer');
+	assert.equal(view().edited, true);
+	assert.equal(view().deleting, false);
+	assert.equal(token(), '');
+	await tick(100000);
+	assert.equal(calls.length, 0);
+	assert.equal(
+		client.accept(previous, () => false),
+		false,
+	);
+	assert.equal(view().kind, 'offer');
+	await client.discard(previous);
+	await tick(1);
+	assert.deepEqual(calls, [
+		['remove', previous.token],
+		['save', second, ''],
+	]);
+	assert.equal(token(), 'copy-2');
+});
+
+test('Explicit recovery is undoable without posting the older version automatically', async (t) => {
+	const copy = { ...previous, stale: true };
+	const { client, tick, calls, token, view } = fixture(t, { load: async () => copy });
+	await client.load();
+	assert.equal(view().copy.stale, true);
+	assert.equal(
+		client.accept(copy, (data) => {
+			client.change(data);
+			return true;
+		}),
+		true,
+	);
+	await tick(9000);
+	assert.equal(calls.length, 0);
+	assert.equal(token(), copy.token);
+	client.change(initial);
+	await tick(5000);
+	assert.deepEqual(calls, [['remove', copy.token]]);
+});
+
+test('Conflict detection preserves a newer draft and waits for a deliberate retry after a failed request', async (t) => {
+	const { client, tick, calls, view, store } = fixture(t);
+	await client.load();
+	store.save = async () => {
+		throw conflict;
+	};
+	client.change(first);
+	await tick(5000);
+	assert.deepEqual(view(), { kind: 'error', conflict: true });
+	client.change(second);
+	store.load = async () => previous;
+	await client.load();
+	assert.equal(view().kind, 'offer');
+	store.remove = async () => {
+		throw conflict;
+	};
+	await client.discard(previous);
+	assert.deepEqual(view(), { kind: 'error', conflict: true });
+	await tick(40000);
+	assert.equal(calls.length, 0);
+	store.load = async () => {
+		throw new Error('offline');
+	};
+	await client.load();
+	assert.deepEqual(view(), { kind: 'error', conflict: false });
+});

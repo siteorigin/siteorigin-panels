@@ -1,0 +1,260 @@
+import { config, endpoint } from './config.ts';
+import { read, write, type Layout } from './layout.ts';
+import { Recovery, type Receipt, type Copy, type RecoveryView } from './recovery.ts';
+import { downloadSource } from './transfer.ts';
+import { Button, Confirm, Icon, Message } from './ui.tsx';
+
+const { useEffect, useRef, useState } = wp.element;
+const { __, sprintf } = wp.i18n;
+
+function tokenField(container: HTMLElement, token: string) {
+	let input = container.querySelector<HTMLInputElement>(
+		':scope > input[name="so_panels_autosave_token"]',
+	);
+	if (!token) {
+		input?.remove();
+		return;
+	}
+	if (!input) {
+		input = document.createElement('input');
+		input.type = 'hidden';
+		input.name = 'so_panels_autosave_token';
+		container.append(input);
+	}
+	input.value = token;
+}
+
+/** Do not install recovery in an embedded layout, on block editors, or on
+ * the theme home page. Those surfaces have separate save lifecycles. */
+export function useRecovery(container: HTMLElement, enabled: boolean, original: unknown) {
+	const [view, update] = useState<RecoveryView>({ kind: 'idle' });
+	const session = useRef<Recovery | null>(null);
+	useEffect(() => {
+		const form = container.closest('form');
+		const { postId, documentVersion: base } = config;
+		if (!enabled || !form || !postId || !base) return;
+		let request: AbortController | undefined;
+		async function send<T extends Receipt | null>(
+			method: 'GET' | 'DELETE' | 'POST',
+			data?: object,
+		): Promise<T> {
+			const controller = new AbortController();
+			request = controller;
+			const timeout = window.setTimeout(() => controller.abort(), 20000);
+			try {
+				const result = await wp.apiFetch<{ draft: T }>({
+					path: endpoint + 'autosave' + (method === 'GET' ? '?postId=' + postId : ''),
+					method,
+					data: data ? { postId, ...data } : undefined,
+					signal: controller.signal,
+				});
+				if (
+					result?.draft !== null &&
+					(!result?.draft?.token || !Number.isFinite(result.draft.modified))
+				)
+					throw Error('Invalid recovery response');
+				return result.draft;
+			} finally {
+				window.clearTimeout(timeout);
+				request = undefined;
+			}
+		}
+		const worker = new Recovery(
+			{
+				load: () => send<Copy | null>('GET'),
+				save: async (panelsData, token) => {
+					const receipt = await send<Receipt>('POST', { base, panelsData, token });
+					if (!receipt) throw Error('Missing recovery token');
+					return receipt;
+				},
+				remove: async (token) => {
+					await send<null>('DELETE', { token });
+				},
+				update,
+				setToken: (token) => tokenField(container, token),
+			},
+			write(read(original)),
+		);
+		session.current = worker;
+		void worker.load();
+		function stop() {
+			worker.stop();
+			request?.abort();
+		}
+		function submit(event: SubmitEvent) {
+			// A native preview posts to a second window. Keep this document active.
+			if (form?.target && form.target !== '_self') return;
+			if (form?.querySelector<HTMLInputElement>('#wp-preview')?.value === 'dopreview') return;
+			queueMicrotask(() => {
+				if (!event.defaultPrevented) stop();
+			});
+		}
+		form.addEventListener('submit', submit);
+		return () => {
+			stop();
+			form.removeEventListener('submit', submit);
+			tokenField(container, '');
+			session.current = null;
+		};
+	}, []);
+	return {
+		view,
+		change: (value: Layout) => session.current?.change(value),
+		use: (copy: Copy, restore: (value: Layout) => boolean) =>
+			session.current?.accept(copy, restore),
+		discard: (copy: Copy) => session.current?.discard(copy),
+		retry: () => session.current?.load(),
+	};
+}
+
+function when(seconds: number) {
+	const date = new Date(seconds * 1000);
+	try {
+		return date.toLocaleString(document.documentElement.lang.replace(/_/g, '-') || undefined, {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+		});
+	} catch {
+		// A custom language slug may not be an Intl locale identifier.
+		return date.toLocaleString();
+	}
+}
+
+type NoticeProps = {
+	worker: ReturnType<typeof useRecovery>;
+	starting?: boolean;
+	restore: (copy: Copy) => void;
+};
+
+export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
+	const { view } = worker;
+	const [confirm, ask] = useState<'restore' | 'discard' | null>(null);
+	const [visible, show] = useState(true);
+	useEffect(() => {
+		show(true);
+		if (view.kind !== 'saved') return;
+		const timer = window.setTimeout(() => show(false), 3500);
+		return () => window.clearTimeout(timer);
+	}, [view]);
+	if (view.kind === 'idle') return null;
+	if (view.kind === 'saved')
+		return visible ? (
+			<div className="sop-feedback sop-recovery-status" role="status">
+				<Icon name="check" size={14} />
+				{sprintf(__('Recovery copy saved at %s', 'siteorigin-panels'), when(view.modified))}
+			</div>
+		) : null;
+	if (view.kind === 'error')
+		return (
+			<Message error>
+				{view.conflict
+					? __(
+							'The page or its recovery copy changed elsewhere. Download your layout before reloading this page.',
+							'siteorigin-panels',
+						)
+					: __(
+							'Page Builder could not save a recovery copy. Save this page to keep your work.',
+							'siteorigin-panels',
+						)}{' '}
+				<Button tone="plain" onClick={worker.retry}>
+					{__('Check again', 'siteorigin-panels')}
+				</Button>
+			</Message>
+		);
+	const { copy, edited, deleting, failed } = view;
+	const warning = copy.stale || edited || starting;
+	return (
+		<div className="sop-recovery" aria-busy={deleting}>
+			<Message error={failed}>
+				<strong>
+					{sprintf(
+						__('An unsaved layout is available from %s.', 'siteorigin-panels'),
+						when(copy.modified),
+					)}
+				</strong>
+				{copy.stale && <> {__('This page has changed since then.', 'siteorigin-panels')}</>}
+				{edited && (
+					<>
+						{' '}
+						{__(
+							'Recovery is paused until you restore or discard this copy.',
+							'siteorigin-panels',
+						)}
+					</>
+				)}
+				{failed && (
+					<>
+						{' '}
+						{__(
+							'The copy could not be discarded. Please try again.',
+							'siteorigin-panels',
+						)}
+					</>
+				)}
+				<div className="sop-actions">
+					<Button
+						tone="primary"
+						disabled={deleting}
+						onClick={() => (warning ? ask('restore') : restore(copy))}
+					>
+						{__('Restore layout', 'siteorigin-panels')}
+					</Button>
+					<Button
+						disabled={deleting}
+						onClick={() =>
+							downloadSource(
+								JSON.stringify(copy.panelsData, null, 2),
+								'siteorigin-recovery',
+							)
+						}
+					>
+						{__('Download copy', 'siteorigin-panels')}
+					</Button>
+					<Button tone="plain" disabled={deleting} onClick={() => ask('discard')}>
+						{__('Discard copy', 'siteorigin-panels')}
+					</Button>
+				</div>
+			</Message>
+			{confirm === 'restore' && (
+				<Confirm
+					title={__('Replace the current layout?', 'siteorigin-panels')}
+					accept={__('Restore layout', 'siteorigin-panels')}
+					warning
+					ok={() => {
+						ask(null);
+						restore(copy);
+					}}
+					cancel={() => ask(null)}
+				>
+					{copy.stale
+						? __(
+								'The page changed after this copy was saved. Restoring it replaces the layout in the editor and may undo newer edits.',
+								'siteorigin-panels',
+							)
+						: __(
+								'Restoring this copy replaces the content currently in the editor.',
+								'siteorigin-panels',
+							)}{' '}
+					{__('Review the result before saving the page.', 'siteorigin-panels')}
+				</Confirm>
+			)}
+			{confirm === 'discard' && (
+				<Confirm
+					title={__('Discard the recovery copy?', 'siteorigin-panels')}
+					accept={__('Discard copy', 'siteorigin-panels')}
+					warning
+					ok={() => {
+						ask(null);
+						void worker.discard(copy);
+					}}
+					cancel={() => ask(null)}
+				>
+					{__(
+						'This permanently deletes the recovery copy. The content in the editor stays as it is.',
+						'siteorigin-panels',
+					)}
+				</Confirm>
+			)}
+		</div>
+	);
+}

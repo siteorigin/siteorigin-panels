@@ -1,4 +1,4 @@
-import { permissions, allowedChange, editable } from './supports.ts';
+import { permissions, allowedChange, editable, recoveryPage } from './supports.ts';
 import { Canvas } from './canvas.tsx';
 import { config, failure, type BuilderInput, type LayoutInput } from './config.ts';
 import { commit, current, jump, restore, start, type History } from './history.ts';
@@ -54,6 +54,7 @@ type Modal =
 export type Commands = {
 	getData: () => Layout;
 	setData: (value: unknown) => void;
+	restore: (value: Layout) => boolean;
 	addRow: () => void;
 	addWidget: () => void;
 	showHistory: () => void;
@@ -65,6 +66,7 @@ export type Commands = {
 	redo: () => void;
 };
 type Host = {
+	recovery?: React.ReactNode;
 	kind?: 'classic' | 'block' | 'field' | 'home';
 	commands?: React.MutableRefObject<Commands | null>;
 	preview?: boolean;
@@ -158,6 +160,7 @@ export function LayoutField({ value, onChange }: LayoutInput) {
 
 function Editor({
 	value,
+	recovery,
 	onChange,
 	commands,
 	kind = 'field',
@@ -299,6 +302,24 @@ function Editor({
 		commands.current = {
 			getData: () => write(current(hostState.current || history)),
 			setData: (data) => apply(read(data), __('Change layout', 'siteorigin-panels')),
+			restore: (data) => {
+				try {
+					const next = recoveryPage(current(history), read(data, false), supports);
+					if (next && hostState.current === history) {
+						apply(next, __('Restore recovery copy', 'siteorigin-panels'));
+						return true;
+					}
+				} catch {
+					// Always keep the original and offer to download unrecognized data.
+				}
+				invalid(
+					__(
+						'The copy does not match this layout. Download it to keep a copy of your work.',
+						'siteorigin-panels',
+					),
+				);
+				return false;
+			},
 			addRow: () => openRow(),
 			addWidget: () => begin(),
 			showHistory: () => supports.history && open({ kind: 'history' }),
@@ -730,6 +751,7 @@ function Editor({
 
 	const notifications = (
 		<>
+			{recovery}
 			{error && (
 				<Message error onClose={() => fail('')}>
 					{error}

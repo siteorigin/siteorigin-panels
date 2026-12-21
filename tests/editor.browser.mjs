@@ -1679,3 +1679,124 @@ test(
 		}
 	},
 );
+
+const recoveryRoute = '/siteorigin-panels/v3/autosave';
+const recoveryToken = (page) => page.locator('input[name="so_panels_autosave_token"]');
+const recoveryCopy = (page, id) =>
+	page.evaluate(
+		async ({ route, id }) => (await wp.apiFetch({ path: route + '?postId=' + id })).draft,
+		{ route: recoveryRoute, id },
+	);
+
+test(
+	'Classic recovery restores an unsaved layout only on request and saves a draft without publishing',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		await page.clock.install();
+		const requests = [];
+		page.on('request', (request) => {
+			if (decodeURIComponent(request.url()).includes(recoveryRoute))
+				requests.push(request.method());
+		});
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Clouds', 'Things to watch for.');
+		const id = await saveClassic(page);
+		await board.getByText('Clouds', { exact: true }).waitFor();
+		await page.clock.fastForward(6100);
+		assert.ok(
+			!requests.includes('POST'),
+			'Loading and saving immediately does not create extra recovery points',
+		);
+		await board.locator('.sop-card-main').click();
+		await textbox(page, 'Title').fill('Changing tides');
+		await apply(page);
+		await page.clock.fastForward(5200);
+		await recoveryToken(page).waitFor({ state: 'attached' });
+		const copy = await recoveryCopy(page, id);
+		assert.equal(copy.panelsData.widgets[0].title, 'Changing tides');
+		assert.equal(copy.token, await recoveryToken(page).inputValue());
+		assert.equal(copy.stale, false);
+		const original = await post(page, id);
+		assert.equal(original.status, 'draft');
+		assert.ok(!original.content.raw.includes('Changing tides'));
+		await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+		await control(board, 'Restore layout').waitFor();
+		assert.equal(await recoveryToken(page).count(), 0);
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal((await layout(page)).widgets[0].title, 'Clouds');
+		await control(board, 'Restore layout').click();
+		await board.getByText('Changing tides', { exact: true }).waitFor();
+		assert.equal(await recoveryToken(page).inputValue(), copy.token);
+		assert.equal(await form(page).isEnabled(), true);
+		await control(board, 'Undo').click();
+		assert.equal((await layout(page)).widgets[0].title, 'Clouds');
+		await control(board, 'Redo').click();
+		assert.equal((await layout(page)).widgets[0].title, 'Changing tides');
+		await saveClassic(page);
+		await board.getByText('Changing tides', { exact: true }).waitFor();
+		assert.equal(await recoveryCopy(page, id), null);
+		assert.equal((await post(page, id)).status, 'draft');
+		assert.ok((await post(page, id)).content.raw.includes('Changing tides'));
+		const before = requests.length;
+		const block = await gutenberg(page);
+		await insert(page);
+		await control(block, 'One column').click();
+		await page.clock.fastForward(6500);
+		assert.equal(requests.length, before, 'The block editor owns its own autosaves');
+	},
+);
+
+test(
+	'Classic recovery warns about stale data, respects cancel and deletes only the chosen copy',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Original', 'Save the weather report.');
+		const id = await saveClassic(page);
+		await board.getByText('Original', { exact: true }).waitFor();
+		const remote = await layout(page);
+		remote.widgets[0].title = 'Earlier edit';
+		// Simulate another tab saving a recovery point after the first one loaded.
+		await page.evaluate(
+			async ({ path, id, remote }) => {
+				await wp.apiFetch({
+					path,
+					method: 'POST',
+					data: {
+						postId: id,
+						panelsData: remote,
+						base: SiteOriginPanelsConfig.documentVersion,
+					},
+				});
+			},
+			{ path: recoveryRoute, id, remote },
+		);
+		await board.locator('.sop-card-main').click();
+		await textbox(page, 'Title').fill('Later edition');
+		await apply(page);
+		await saveClassic(page);
+		const banner = board.locator('.sop-recovery');
+		await banner.getByText(/page has changed since then/).waitFor();
+		assert.equal((await recoveryCopy(page, id)).stale, true);
+		await control(banner, 'Restore layout').click();
+		await dialog(page)
+			.getByText(/may undo newer edits/)
+			.waitFor();
+		await control(dialog(page), 'Cancel').click();
+		assert.equal((await layout(page)).widgets[0].title, 'Later edition');
+		await control(banner, 'Discard copy').click();
+		await control(dialog(page), 'Cancel').click();
+		assert.equal((await recoveryCopy(page, id)).panelsData.widgets[0].title, 'Earlier edit');
+		await control(banner, 'Discard copy').click();
+		await control(dialog(page), 'Discard copy').click();
+		await banner.waitFor({ state: 'detached' });
+		assert.equal(await recoveryCopy(page, id), null);
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal((await layout(page)).widgets[0].title, 'Later edition');
+		assert.equal((await post(page, id)).status, 'draft');
+	},
+);

@@ -107,3 +107,45 @@ export function allowedChange(before: Page, after: Page, supports: Supports): bo
 	if (!supports.addWidget) for (const key of next.keys()) if (!old.has(key)) return false;
 	return true;
 }
+
+/**
+ * A saved template's internal keys are session-local. For a locked template,
+ * the only recoverable data is the editable instance in each matching slot.
+ * Never substitute a new layout skeleton, widget ID or read-only instance.
+ */
+export function recoveryPage(before: Page, copy: Page, supports: Supports): Page | null {
+	if (allowedChange(before, copy, supports)) return copy;
+	if (supports.addWidget || supports.addRow || before.rows.length !== copy.rows.length)
+		return null;
+	let matches = true;
+	const rows = before.rows.map((row, i) => {
+		const next = copy.rows[i];
+		if (row.id !== next.id || row.columns.length !== next.columns.length) {
+			matches = false;
+			return row;
+		}
+		const columns = row.columns.map((column, j) => {
+			const target = next.columns[j];
+			if (column.widgets.length !== target.widgets.length) {
+				matches = false;
+				return column;
+			}
+			const items = column.widgets.map((widget, k) => {
+				const other = target.widgets[k];
+				if (
+					widget.info.class !== other.info.class ||
+					widget.info.widget_id !== other.info.widget_id
+				) {
+					matches = false;
+					return widget;
+				}
+				if (!editable(widget, supports)) return widget;
+				return { ...widget, instance: other.instance, info: { ...widget.info, raw: true } };
+			});
+			return { ...column, widgets: items };
+		});
+		return { ...row, columns };
+	});
+	const restored = { ...before, rows };
+	return matches && allowedChange(before, restored, supports) ? restored : null;
+}

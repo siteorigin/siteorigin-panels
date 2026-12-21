@@ -34,6 +34,7 @@ export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
 export type BuilderInput = { value: unknown; onChange: (layout: Layout) => void };
 export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) => void };
 export type Config = {
+	documentVersion?: string;
 	layoutSources?: Record<string, { title: string; external: boolean }>;
 	directoryEnabled?: boolean;
 	builderType?: string;

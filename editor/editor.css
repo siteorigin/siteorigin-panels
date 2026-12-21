@@ -254,6 +254,9 @@
 .sop .sop-message .sop-icon.sop-btn {
 	margin-block: -5px;
 }
+.sop .sop-recovery .sop-actions {
+	margin-block-start: 8px;
+}
 .sop .sop-message--error {
 	background: #fcf1ee;
 	color: #8e2929;

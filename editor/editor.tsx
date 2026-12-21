@@ -3,6 +3,7 @@ import { registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config } from './config.ts';
+import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { fieldPortal } from './field-portals.tsx';
 import { bool, read, write, type Layout } from './layout.ts';
 import { classicPage } from './transfer.ts';
@@ -213,6 +214,21 @@ function initialize(container: HTMLElement, options: Options) {
 				bool(config.settings['load-on-attach']),
 		);
 		const [existing, original] = useState(false);
+		const recovery = useRecovery(
+			container,
+			isPost && loaded !== 'locked' && !home && !pane,
+			initial,
+		);
+		const notice = isPost ? (
+			<RecoveryNotice
+				worker={recovery}
+				starting={!active}
+				restore={(copy) => {
+					activate(true);
+					run((api) => recovery.use(copy, api.restore));
+				}}
+			/>
+		) : null;
 		useLayoutEffect(() => {
 			setOriginal(active && loaded !== 'locked');
 			if (active && commands.current) {
@@ -231,6 +247,7 @@ function initialize(container: HTMLElement, options: Options) {
 		if (!active)
 			return (
 				<div className="sop sop-stack sop-start">
+					{notice}
 					<Message>
 						{__(
 							'This page has WordPress content. Choose how to start before editing it with Page Builder. The original content will be backed up on save.',
@@ -261,7 +278,9 @@ function initialize(container: HTMLElement, options: Options) {
 					commands={commands}
 					value={value}
 					live={!!live}
+					recovery={notice}
 					onChange={(layout) => {
+						recovery.change(layout);
 						publish(layout);
 						update(layout);
 					}}
