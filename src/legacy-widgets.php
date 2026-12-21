@@ -19,15 +19,16 @@ require_once __DIR__ . '/legacy-color.php';
 abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	protected $origin_id;
 	public $form_args;
-	public $sub_widgets = array();
+	public $sub_widgets;
 	protected $demo;
 
 	public function __construct( $name = '', $widget_options = array(), $control_options = array(), $form = array(), $demo = array() ) {
-		$key             = get_class( $this );
-		$slug            = Historic::WIDGETS[ $key ] ?? sanitize_key( str_replace( '_', '-', preg_replace( '/^SiteOrigin_Panels_Widget_/', '', $key ) ) );
-		$this->origin_id = $slug;
-		$this->form_args = $form ?: Historic::fields( $slug );
-		$this->demo      = $demo;
+		$key               = get_class( $this );
+		$slug              = Historic::WIDGETS[ $key ] ?? sanitize_key( str_replace( '_', '-', preg_replace( '/^SiteOrigin_Panels_Widget_/', '', $key ) ) );
+		$this->origin_id   = $slug;
+		$this->form_args   = $form ?: Historic::fields( $slug );
+		$this->sub_widgets = $this->sub_widgets ?? array();
+		$this->demo        = $demo;
 		if ( isset( $this->form_args['origin_style_button'] ) ) {
 			$this->add_sub_widget( 'button', __( 'Button', 'siteorigin-panels' ), 'SiteOrigin_Panels_Widget_Button' );
 		}

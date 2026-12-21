@@ -7,7 +7,7 @@ namespace SiteOrigin\Panels;
  */
 class Markup {
 	const ACTION            = 'siteorigin_panels_layout_block_markup_removed';
-	const RAW_TEXT_ELEMENTS = array( 'title', 'textarea', 'script', 'style', 'iframe', 'xmp', 'noembed', 'noframes' );
+	const RAW_TEXT_ELEMENTS = array( 'script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes' );
 	// Public match groups for extensions using the earlier markup inventory API.
 	const TAG_PATTERN       = '~\G<([a-z][^\s/>]*)((?:"[^"]*"|\'[^\']*\'|[^\'">]++)*)>~i';
 	const ATTRIBUTE_PATTERN = '~([^<>\s/"\'=\x60]+)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+))?~';

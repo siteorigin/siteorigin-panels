@@ -6,12 +6,13 @@ namespace SiteOrigin\Panels;
  * renderer also records rule positions so theme overrides retain their order.
  */
 class Css {
-	public $css    = array();
+	public $css;
 	private $order = array();
 	private $compact;
 	private $classic;
 
 	public function __construct( bool $compact = false, bool $classic = false ) {
+		$this->css     = $this->css ?? array();
 		$this->compact = $compact;
 		$this->classic = $classic;
 	}

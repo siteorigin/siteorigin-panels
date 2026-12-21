@@ -8,7 +8,8 @@ $base = dirname( SITEORIGIN_PANELS_BASE_FILE );
 foreach ( array( 'seo-compat', 'background-compat', 'rocket' ) as $provider ) {
 	require_once $base . '/src/' . $provider . '.php';
 }
-// This fixture contains names, required/optional status and types only.
+// The fixture describes the public API, including the values seen by callers
+// who omit optional arguments. The two regexes are tested by their captures.
 // A question mark after a name marks an optional argument.
 $fixtures = getenv( 'SITEORIGIN_TEST_FIXTURES' ) ?: $base . '/tests/fixtures';
 $api      = json_decode( file_get_contents( $fixtures . '/2.39-api.json' ), true );
@@ -44,6 +45,13 @@ foreach ( $api as $name => $contract ) {
 		foreach ( $contract['constants'] ?? array() as $constant ) {
 			$expect( defined( $name . '::' . $constant ), $name . '::' . $constant );
 		}
+		foreach ( $contract['values'] ?? array() as $constant => $value ) {
+			$expect( $class->getConstant( $constant ) === $value, $name . '::' . $constant . ' value' );
+		}
+		$defaults = $class->getDefaultProperties();
+		foreach ( $contract['initial'] ?? array() as $key => $value ) {
+			$expect( array_key_exists( $key, $defaults ) && $defaults[ $key ] === $value, $name . '::$' . $key . ' initial value' );
+		}
 		foreach ( $contract['fields'] ?? array() as $declaration ) {
 			$parts    = explode( ' ', $declaration );
 			$property = $class->getProperty( end( $parts ) );
@@ -78,7 +86,14 @@ foreach ( $api as $name => $contract ) {
 			$actual   = ( $param->hasType() ? (string) $param->getType() . ' ' : '' ) . ( $param->isPassedByReference() ? '&' : '' ) . $param->getName();
 			$expect( rtrim( $entry, '?' ) === $actual, $label . ' ' . $entry );
 			$expect( $optional === $param->isOptional() || ( ! $override && ! $optional ), $label . ' ' . $entry . ' optional' );
+			if ( $optional ) {
+				$key = $method . ' $' . $param->getName();
+				$expect( array_key_exists( $key, $contract['defaults'] ) && $param->isDefaultValueAvailable() && $param->getDefaultValue() === $contract['defaults'][ $key ], $label . ' ' . $entry . ' default' );
+			}
 		}
 	}
 }
+$element = '<Section lang="en" data-note="clouds > rain" hidden>';
+$expect( preg_match( SiteOrigin_Panels_Markup_Removal::TAG_PATTERN, $element, $parts ) && $parts[1] === 'Section' && $parts[2] === ' lang="en" data-note="clouds > rain" hidden', 'Element captures' );
+$expect( preg_match_all( SiteOrigin_Panels_Markup_Removal::ATTRIBUTE_PATTERN, $parts[2], $attrs ) === 3 && $attrs[1] === array( 'lang', 'data-note', 'hidden' ), 'Attribute captures' );
 WP_CLI::success( "$checked PHP declaration checks passed for $classes classes and $functions functions and methods." );

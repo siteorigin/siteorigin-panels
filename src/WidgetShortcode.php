@@ -4,10 +4,10 @@ namespace SiteOrigin\Panels;
 /** Read previously published [siteorigin_widget] content without writing shortcodes on new saves. */
 class WidgetShortcode {
 	public static $text_widgets = array(
-		'WP_Widget_Text',
 		'SiteOrigin_Widget_Editor_Widget',
-		'WP_Widget_Black_Studio_TinyMCE',
 		'SiteOrigin_Panels_Widgets_Layout',
+		'WP_Widget_Black_Studio_TinyMCE',
+		'WP_Widget_Text',
 	);
 	private static $depth       = 0;
 

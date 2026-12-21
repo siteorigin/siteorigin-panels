@@ -46,6 +46,23 @@
       "siteorigin_yoast_opengraph_panels_disable": "content",
       "siteorigin_yoast_sitemap_images_compat": "images, post_id",
       "siteorigin_yoast_video_render_page_builder": "content, vid, post"
+    },
+    "defaults": {
+      "origin_widgets_generate_css $version": null,
+      "origin_widgets_less_lum_change $type": "darken",
+      "siteorigin_panels_generate_css $panels_data": false,
+      "siteorigin_panels_is_panel $can_edit": false,
+      "siteorigin_panels_load_aioseo_widgets $sidebars": [],
+      "siteorigin_panels_plugin_activation_install_url $source": false,
+      "siteorigin_panels_process_raw_widgets $escape_classes": false,
+      "siteorigin_panels_process_raw_widgets $old_widgets": false,
+      "siteorigin_panels_render $enqueue_css": true,
+      "siteorigin_panels_render $panels_data": false,
+      "siteorigin_panels_render $post_id": false,
+      "siteorigin_panels_setting $key": "",
+      "siteorigin_panels_the_widget $post_id": false,
+      "siteorigin_panels_the_widget $style_wrapper": "",
+      "siteorigin_panels_url $path": ""
     }
   },
   "SiteOrigin_Panels": {
@@ -90,6 +107,13 @@
       "strip_before_js_without_front_styles": "",
       "version_check": "",
       "widgets_init": ""
+    },
+    "defaults": {
+      "is_panel $can_edit": false,
+      "premium_url $featured_addon": false
+    },
+    "initial": {
+      "container": []
     }
   },
   "SiteOrigin_Panels_AI_Exposure": {
@@ -121,6 +145,9 @@
       "protected update_block_layout": "post, block_count, block_index, panels_data",
       "protected update_meta_layout": "post_id, panels_data, old_panels_data",
       "protected write_block_layout": "post, block_index, panels_data"
+    },
+    "defaults": {
+      "normalize_widget_entries $object_keys": null
     }
   },
   "SiteOrigin_Panels_Admin": {
@@ -176,6 +203,24 @@
       "static validate_layout_structure": "layout",
       "widgets_sorter": "a, b",
       "with_save_guard": "callback"
+    },
+    "defaults": {
+      "enqueue_admin_scripts $force": false,
+      "enqueue_admin_scripts $prefix": "",
+      "enqueue_admin_styles $force": false,
+      "enqueue_admin_styles $prefix": "",
+      "process_raw_widgets $escape_classes": false,
+      "process_raw_widgets $force": false,
+      "process_raw_widgets $old_widgets": [],
+      "process_raw_widgets $structural_only": false,
+      "render_and_restore_post_globals $enqueue_css": true,
+      "render_and_restore_post_globals $is_preview": false,
+      "render_and_restore_post_globals $layout_data": [],
+      "render_and_restore_post_globals $panels_data": false,
+      "render_and_restore_post_globals $post_id": false,
+      "render_form $instance": [],
+      "render_form $raw": false,
+      "render_form $widget_number": "{$id}"
     }
   },
   "SiteOrigin_Panels_Admin_Dashboard": {
@@ -206,6 +251,18 @@
       "load_layout": "id, name, json_file, screenshot?",
       "post_types": "",
       "static single": ""
+    },
+    "defaults": {
+      "decode_panels_data $file": null,
+      "load_layout $screenshot": false
+    },
+    "values": {
+      "LAYOUT_URL": "https://layouts.siteorigin.com/",
+      "VALID_MIME_TYPES": [
+        "application/json",
+        "text/plain",
+        "text/html"
+      ]
     }
   },
   "SiteOrigin_Panels_Admin_Widget_Dialog": {
@@ -223,6 +280,9 @@
       "static install_url": "plugin, plugin_name, source?",
       "render_page": "",
       "static single": ""
+    },
+    "defaults": {
+      "install_url $source": false
     }
   },
   "SiteOrigin_Panels_Compat_ACF_Widgets": {
@@ -243,6 +303,12 @@
       "__construct": "",
       "dequeue_conflicting_assets": "hook_suffix",
       "static single": ""
+    },
+    "initial": {
+      "removed": {
+        "styles": [],
+        "scripts": []
+      }
     }
   },
   "SiteOrigin_Panels_Compat_Ditty": {
@@ -288,6 +354,18 @@
       "static single": "",
       "validate_post_data": "data, postarr?, unsanitized_postarr?",
       "validate_widget_block_option": "value"
+    },
+    "defaults": {
+      "floor_customizer_widget_block $core_kses": false,
+      "floor_customizer_widget_block $setting": null,
+      "render_layout_block $content": null,
+      "sanitize_block_for_layout_update $object_keys": [],
+      "sanitize_block_for_layout_update $stored": null,
+      "validate_post_data $postarr": [],
+      "validate_post_data $unsanitized_postarr": []
+    },
+    "values": {
+      "BLOCK_NAME": "siteorigin-panels/layout-block"
     }
   },
   "SiteOrigin_Panels_Compat_Pagelayer": {
@@ -299,6 +377,9 @@
       "enable_panels_in_content": "query",
       "static single": "",
       "template_detection": ""
+    },
+    "initial": {
+      "panelsDisabled": false
     }
   },
   "SiteOrigin_Panels_Compat_Polylang": {
@@ -315,6 +396,9 @@
       "static is_shop_description_context": "",
       "static should_use_shop_page_id": "",
       "static single": ""
+    },
+    "defaults": {
+      "generate_shop_content $_raw_content": ""
     }
   },
   "SiteOrigin_Panels_Compatibility": {
@@ -338,6 +422,31 @@
       "add_widget_css": "li, ri?, ci?, wi?, sub_selector?, attributes?, resolution?, specify_layout?",
       "element_selector": "li, ri, ci, wi?",
       "get_css": ""
+    },
+    "defaults": {
+      "add_cell_css $attributes": [],
+      "add_cell_css $ci": false,
+      "add_cell_css $resolution": 1920,
+      "add_cell_css $ri": false,
+      "add_cell_css $specify_layout": false,
+      "add_cell_css $sub_selector": "",
+      "add_css $resolution": 1920,
+      "add_row_css $attributes": [],
+      "add_row_css $resolution": 1920,
+      "add_row_css $ri": false,
+      "add_row_css $specify_layout": false,
+      "add_row_css $sub_selector": "",
+      "add_widget_css $attributes": [],
+      "add_widget_css $ci": false,
+      "add_widget_css $resolution": 1920,
+      "add_widget_css $ri": false,
+      "add_widget_css $specify_layout": false,
+      "add_widget_css $sub_selector": "",
+      "add_widget_css $wi": false,
+      "element_selector $wi": false
+    },
+    "initial": {
+      "css": null
     }
   },
   "SiteOrigin_Panels_Home": {
@@ -378,6 +487,28 @@
       "static restore": "array incoming, array stored, array matches",
       "static same": "a, b",
       "static walkable": "value"
+    },
+    "defaults": {
+      "floor $emulator": [],
+      "floor $kept": null,
+      "match $member_only": []
+    },
+    "values": {
+      "EMULATOR_KEYS": [
+        "so_sidebar_emulator_id",
+        "option_name"
+      ],
+      "PLACEMENT_KEYS": [
+        "grid",
+        "cell",
+        "id"
+      ],
+      "POSITION_KEYS": [
+        "grid",
+        "cell",
+        "id",
+        "cell_index"
+      ]
     }
   },
   "SiteOrigin_Panels_Live_Editor": {
@@ -392,6 +523,10 @@
       "post_metadata": "value, post_id, meta_key",
       "static single": "",
       "xss_headers": ""
+    },
+    "values": {
+      "ISOLATION_ARG": "siteorigin_panels_live_editor_isolated",
+      "ISOLATION_POLICY": "isolate-and-credentialless"
     }
   },
   "SiteOrigin_Panels_Markup_Removal": {
@@ -406,6 +541,24 @@
       "static fire": "post_id, context, widgets",
       "static inventory": "value, counts?",
       "static losses": "before, after"
+    },
+    "defaults": {
+      "attribute $block_index": null,
+      "attribute $block_ordinals": [],
+      "inventory $counts": []
+    },
+    "values": {
+      "ACTION": "siteorigin_panels_layout_block_markup_removed",
+      "RAW_TEXT_ELEMENTS": [
+        "script",
+        "style",
+        "textarea",
+        "title",
+        "xmp",
+        "iframe",
+        "noembed",
+        "noframes"
+      ]
     }
   },
   "SiteOrigin_Panels_Post_Content_Filters": {
@@ -415,6 +568,10 @@
       "static remove_filters": "is_block_editor?",
       "static row_attributes": "attributes, row",
       "static widget_attributes": "attributes, widget"
+    },
+    "defaults": {
+      "add_filters $is_block_editor": false,
+      "remove_filters $is_block_editor": false
     }
   },
   "SiteOrigin_Panels_Renderer": {
@@ -433,6 +590,19 @@
       "sanitize_attribute_key": "attr?",
       "static single": "",
       "the_widget": "widget_info, instance, grid_index, cell_index, widget_index, is_first, is_last, post_id?, style_wrapper?"
+    },
+    "defaults": {
+      "generate_css $layout_data": false,
+      "generate_css $panels_data": false,
+      "print_inline_css $return_css": false,
+      "render $enqueue_css": true,
+      "render $is_preview": false,
+      "render $layout_data": [],
+      "render $panels_data": false,
+      "render $post_id": false,
+      "sanitize_attribute_key $attr": null,
+      "the_widget $post_id": false,
+      "the_widget $style_wrapper": ""
     }
   },
   "SiteOrigin_Panels_Renderer_Legacy": {
@@ -442,6 +612,10 @@
       "generate_css": "post_id, panels_data?, layout_data?",
       "protected modify_row_cells": "cells, row",
       "static single": ""
+    },
+    "defaults": {
+      "generate_css $layout_data": false,
+      "generate_css $panels_data": false
     }
   },
   "SiteOrigin_Panels_Revisions": {
@@ -471,6 +645,9 @@
       "settings_defaults": "defaults",
       "settings_fields": "fields",
       "static single": ""
+    },
+    "defaults": {
+      "get $key": ""
     }
   },
   "SiteOrigin_Panels_Sidebars_Emulator": {
@@ -481,6 +658,9 @@
       "generate_sidebar_widget_ids": "widgets, post_id, start?",
       "register_widgets": "",
       "static single": ""
+    },
+    "defaults": {
+      "generate_sidebar_widget_ids $start": 1
     }
   },
   "SiteOrigin_Panels_Styles": {
@@ -515,6 +695,11 @@
       "static row_style_fields": "fields",
       "static single": "",
       "static widget_style_fields": "fields"
+    },
+    "defaults": {
+      "generate_background_style $css": [],
+      "generate_background_style $general_css": false,
+      "get_attachment_image_src $size": "full"
     }
   },
   "SiteOrigin_Panels_Styles_Admin": {
@@ -535,6 +720,14 @@
       "static single": "",
       "static sort_fields": "a, b",
       "style_migration": "style, post_id, type, args"
+    },
+    "defaults": {
+      "render_styles_fields $after": "",
+      "render_styles_fields $args": [],
+      "render_styles_fields $before": "",
+      "render_styles_fields $current": [],
+      "render_styles_fields $post_id": 0,
+      "sanitize_style_fields $sub_field": []
     }
   },
   "SiteOrigin_Panels_Widget": {
@@ -563,6 +756,19 @@
       "sub_widget": "id, instance",
       "update": "new, old",
       "widget": "args, instance"
+    },
+    "defaults": {
+      "__construct $control_options": [],
+      "__construct $demo": [],
+      "__construct $form": [],
+      "__construct $widget_options": [],
+      "render_demo $args": []
+    },
+    "initial": {
+      "demo": null,
+      "form_args": null,
+      "origin_id": null,
+      "sub_widgets": null
     }
   },
   "SiteOrigin_Panels_Widget_Animated_Image": {
@@ -612,6 +818,14 @@
       "static remove_filters": "",
       "static shortcode": "attr, content",
       "static widget_html": "html, widget, args, instance"
+    },
+    "initial": {
+      "text_widgets": [
+        "SiteOrigin_Widget_Editor_Widget",
+        "SiteOrigin_Panels_Widgets_Layout",
+        "WP_Widget_Black_Studio_TinyMCE",
+        "WP_Widget_Text"
+      ]
     }
   },
   "SiteOrigin_Panels_Widget_Testimonial": {
@@ -687,6 +901,16 @@
       "validate_template_file": "filename",
       "static viewer_can_read": "post",
       "widget": "args, instance"
+    },
+    "defaults": {
+      "locate_template $load": false,
+      "locate_template $require_once": true
+    },
+    "initial": {
+      "current_loop_instance": null,
+      "current_loop_template": null,
+      "current_pagination_id": null,
+      "rendering_loop": null
     }
   },
   "SiteOrigin_Panels_Widgets_PostLoop_Helper": {

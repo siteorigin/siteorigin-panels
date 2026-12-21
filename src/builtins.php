@@ -140,7 +140,8 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 
 class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	/** Theme templates can read the active loop directly or through its getters. */
-	public static $rendering_loop = false;
+	// Extensions can distinguish the first query from a completed loop.
+	public static $rendering_loop;
 	public static $current_loop_template;
 	public static $current_loop_instance;
 	public static $current_pagination_id;
