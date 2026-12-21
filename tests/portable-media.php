@@ -186,6 +186,10 @@ try {
 		$expect( false !== strpos( $local, 'poster="/coast/poster.jpg"' ), 'The saved poster disappeared.' );
 		$hosted = $player( $movie, 'external' );
 		$expect( false !== strpos( $hosted, 'href="https://vimeo.com/125"' ) && false === strpos( $hosted, 'shoreline.mp4' ) && false === strpos( $hosted, '<iframe' ), 'A hosted film needs its own link.' );
+		$movie['external_video'] = '/films/tide.mp4?quality=high&season=winter';
+		$stream                  = $player( $movie, 'external' );
+		$expect( strpos( $stream, '<video' ) !== false && strpos( $stream, '/films/tide.mp4?' ) !== false && strpos( $stream, 'shoreline.mp4' ) === false, 'The external picker overrides the previous movie.' );
+		$expect( strpos( $stream, 'poster="/coast/poster.jpg"' ) !== false, 'A direct external file keeps its selected cover.' );
 		$expect( false !== strpos( $player( array( 'self_video_fallback' => 'https://vimeo.com/126' ) ), 'href="https://vimeo.com/126"' ), 'An old hosted URL in the local picker needs a link.' );
 		$expect( false !== strpos( $player( array( 'self_video' => 'https://example.org/movies/dawn.mp4' ) ), 'dawn.mp4' ), 'A direct video address was lost.' );
 		$expect(
@@ -232,6 +236,15 @@ try {
 	);
 	$view = Portable::widget( 'WP_Widget_Media_Gallery', $gallery );
 	$expect( false === strpos( $view, 'lagoon' ) && false !== strpos( $view, 'Alt beach' ), 'Skip a restricted image without losing a public neighbor.' );
+	$stream = $player(
+		array(
+			'external_video'       => '/films/tide.mp4',
+			'self_poster'          => $two,
+			'self_poster_fallback' => '/coast/poster.jpg',
+		),
+		'external'
+	);
+	$expect( strpos( $stream, 'tide.mp4' ) !== false && strpos( $stream, 'poster=' ) === false, 'A restricted cover and its previous address must stay out of the player.' );
 	$custom['attachment_id'] = $two;
 	$custom['url']           = wp_get_attachment_url( $two );
 	$expect( '' === Portable::widget( 'WP_Widget_Media_Image', $custom ), 'Do not fall back to a cached address for a restricted attachment.' );

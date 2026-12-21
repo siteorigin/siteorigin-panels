@@ -223,7 +223,14 @@ final class PortableMedia {
 		if ( $host === 'external' || ( $host === '' && ! $self ) ) {
 			foreach ( array( 'external_video', 'video_url', 'oembed' ) as $key ) {
 				if ( ! empty( $video[ $key ] ) && is_string( $video[ $key ] ) ) {
-					return self::player( 'video', null, array( 'url' => $video[ $key ] ) );
+					return self::player(
+						'video',
+						null,
+						array(
+							'url'    => $video[ $key ],
+							'poster' => self::file( $video, 'self_poster', 'image' ),
+						)
+					);
 				}
 			}
 			return '';
