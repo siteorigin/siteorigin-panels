@@ -46,6 +46,29 @@ type Props = {
 	title?: string;
 };
 
+// The preview measures its document and then updates its parent frame.
+// Writing those dimensions inside a ResizeObserver callback can prevent
+// WebKit from delivering a sibling's resize during the same layout pass.
+function watchSize(node: Element, update: () => void, viewport?: Window | null) {
+	let pending: number | undefined;
+	function request() {
+		if (pending !== undefined) return;
+		pending = requestAnimationFrame(() => {
+			pending = undefined;
+			update();
+		});
+	}
+	const observer = new ResizeObserver(request);
+	observer.observe(node);
+	viewport?.addEventListener('resize', request);
+	update();
+	return () => {
+		observer.disconnect();
+		viewport?.removeEventListener('resize', request);
+		if (pending !== undefined) cancelAnimationFrame(pending);
+	};
+}
+
 export function Devices({ device, set }: { device: Device; set: (device: Device) => void }) {
 	return (
 		<Switch
@@ -126,14 +149,7 @@ export function Preview({
 					: { width, height, canvas },
 			);
 		}
-		const observer = new ResizeObserver(sync);
-		observer.observe(node);
-		if (inline) host?.addEventListener('resize', sync);
-		sync();
-		return () => {
-			observer.disconnect();
-			host?.removeEventListener('resize', sync);
-		};
+		return watchSize(node, sync, inline ? host : undefined);
 	}, [live, inline]);
 	useLayoutEffect(() => {
 		if (!inline) return;
@@ -392,10 +408,7 @@ export function Preview({
 				);
 			}
 		}
-		const resize = !live ? new ResizeObserver(measure) : undefined;
-		resize?.observe(root);
-		if (!live) host?.addEventListener('resize', measure);
-		measure();
+		const resize = live ? undefined : watchSize(root, measure, host);
 		const cancelScroll = restorePosition(root, scroll.current);
 		const unlink =
 			live && frame.current
@@ -405,8 +418,7 @@ export function Preview({
 		cleanup.current = () => {
 			unlink?.();
 			cancelScroll?.();
-			resize?.disconnect();
-			host?.removeEventListener('resize', measure);
+			resize?.();
 			doc.removeEventListener('focusin', follow, true);
 			doc.removeEventListener('click', activate, true);
 			doc.removeEventListener('keydown', activate, true);

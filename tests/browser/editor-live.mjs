@@ -84,6 +84,83 @@ test(
 );
 
 test(
+	'Sibling Gutenberg previews resize independently when late content changes during a reflow',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		const source = await page.evaluate((name) => {
+			window.SiteOriginPanelsConfig.settings['layout-block-default-mode'] = 'preview';
+			const create = wp.blocks.createBlock;
+			const items = ['North', 'East', 'South'].map((title) =>
+				create(name, {
+					panelsData: {
+						grids: [{ cells: 1 }],
+						grid_cells: [{ grid: 0, weight: 1 }],
+						widgets: [
+							{
+								title,
+								text: 'Trail',
+								panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+							},
+						],
+					},
+				}),
+			);
+			wp.data.dispatch('core/block-editor').insertBlocks(create('core/group', {}, items));
+			return wp.data.select('core/block-editor').getBlocks();
+		}, blockName);
+		await page.waitForFunction(() => {
+			const canvas =
+				document.querySelector('iframe[name="editor-canvas"]')?.contentDocument || document;
+			const frames = [...canvas.querySelectorAll('iframe.sop-frame')];
+			return (
+				frames.length === 3 &&
+				frames.every((el) =>
+					el.contentDocument?.querySelector('main[data-so-preview] .so-panel'),
+				)
+			);
+		});
+		const sizes = await page.evaluate(async () => {
+			const canvas =
+				document.querySelector('iframe[name="editor-canvas"]')?.contentDocument || document;
+			const frames = [...canvas.querySelectorAll('iframe.sop-frame')];
+			const values = [];
+			for (const heights of [
+				[290, 220, 340],
+				[170, 300, 240],
+				[370, 190, 275],
+			]) {
+				frames.forEach((frame, i) => {
+					// Late image dimensions and responsive sidebars can change
+					// the preview and its container in the same animation frame.
+					const root = frame.contentDocument.querySelector('main[data-so-preview]');
+					root.style.boxSizing = 'border-box';
+					root.style.minHeight = heights[i] + 'px';
+					frame.closest('.sop-builder').style.width = heights[i] + 120 + 'px';
+				});
+				const read = () => frames.map((frame) => frame.parentElement.clientHeight);
+				for (let i = 0; i < 90; i++) {
+					await new Promise((resolve) => requestAnimationFrame(resolve));
+					if (read().every((height, j) => height === heights[j] + 4)) break;
+				}
+				values.push(read());
+			}
+			return values;
+		});
+		assert.deepEqual(sizes, [
+			[294, 224, 344],
+			[174, 304, 244],
+			[374, 194, 279],
+		]);
+		assert.deepEqual(
+			await page.evaluate(() => wp.data.select('core/block-editor').getBlocks()),
+			source,
+		);
+	},
+);
+
+test(
 	'Live previews reuse only plain documents, preserve scroll and replace every CSS rule',
 	{ skip, timeout: 70000 },
 	async (t) => {
