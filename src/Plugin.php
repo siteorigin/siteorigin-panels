@@ -14,6 +14,7 @@ final class Plugin {
 		StyleFields::register();
 		Editor::register();
 		Home::single();
+		Tools::register();
 		Blocks::register();
 		Admin::single();
 		Sidebars::single();
