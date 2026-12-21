@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T21:26:49+00:00\n"
+"POT-Creation-Date: 2026-12-21T21:38:58+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -774,7 +774,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:106
-#: src/Editor.php:497
+#: src/Editor.php:508
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -795,27 +795,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:422
+#: src/Editor.php:426
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:464
+#: src/Editor.php:475
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:468
+#: src/Editor.php:479
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:472
+#: src/Editor.php:483
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:476
+#: src/Editor.php:487
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:480
+#: src/Editor.php:491
 msgid "Gold"
 msgstr ""
 
@@ -889,7 +889,7 @@ msgstr ""
 msgid "Dismiss this notice"
 msgstr ""
 
-#: src/Excerpts.php:109
+#: src/Excerpts.php:110
 msgid "Read More"
 msgstr ""
 
@@ -1090,7 +1090,7 @@ msgid "Attachment Page"
 msgstr ""
 
 #: src/Historic.php:294
-#: src/MissingWidget.php:146
+#: src/MissingWidget.php:186
 #: src/PortableMedia.php:149
 msgid "Watch video"
 msgstr ""
@@ -2387,19 +2387,19 @@ msgstr ""
 msgid "Find SiteOrigin Widgets Bundle under Plugins → Add Plugin."
 msgstr ""
 
-#: src/Widgets.php:223
+#: src/Widgets.php:238
 msgid "The widget declined the update."
 msgstr ""
 
-#: src/Widgets.php:226
+#: src/Widgets.php:241
 msgid "The widget did not return any settings."
 msgstr ""
 
-#: src/Widgets.php:307
+#: src/Widgets.php:322
 msgid "An imported WordPress widget contains an invalid field."
 msgstr ""
 
-#: src/Widgets.php:330
+#: src/Widgets.php:345
 msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
