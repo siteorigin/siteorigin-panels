@@ -24,6 +24,7 @@ final class Admin {
 		Dashboard::single();
 		$this->registerEditorRequests();
 		$this->registerPostList();
+		add_action( 'add_meta_boxes', array( $this, 'add_meta_boxes' ), 10, 2 );
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
 		add_action( 'save_post', array( $this, 'save_post' ), 20 );
 		add_action( 'post_updated', array( Sources::class, 'updated' ), 5, 3 );
@@ -34,6 +35,16 @@ final class Admin {
 		add_action( 'admin_notices', array( self::class, 'notices' ) );
 		add_filter( 'map_meta_cap', array( self::class, 'protect' ), 15, 4 );
 		add_filter( 'is_protected_meta', array( self::class, 'protectedMeta' ), 10, 3 );
+	}
+
+	public function add_meta_boxes( $type = null, $post = null ) {
+		foreach ( $type === null ? Settings::single()->types() : array( $type ) as $target ) {
+			Editor::boxes( $target, $post );
+		}
+	}
+
+	public function render_meta_boxes( $post ) {
+		Editor::box( $post );
 	}
 
 	private static function reserved( $name ): bool {

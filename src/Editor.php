@@ -14,7 +14,6 @@ final class Editor {
 		add_action( 'admin_enqueue_scripts', array( self::class, 'admin' ) );
 		add_action( 'customize_controls_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_action( 'enqueue_block_assets', array( self::class, 'canvas' ) );
-		add_action( 'add_meta_boxes', array( self::class, 'boxes' ), 10, 2 );
 		add_filter( 'use_block_editor_for_post', array( self::class, 'choose' ), 20, 2 );
 		add_filter( 'display_post_states', array( self::class, 'state' ), 10, 2 );
 	}
@@ -83,14 +82,14 @@ final class Editor {
 		return $allowed;
 	}
 
-	public static function boxes( $type, $post ) {
-		if ( ! $post || ! in_array( $type, Settings::single()->types(), true ) || self::isBlock() ) {
+	public static function boxes( $type, $post = null ) {
+		if ( ! in_array( $type, Settings::single()->types(), true ) || self::isBlock() ) {
 			return;
 		}
 		add_meta_box(
 			'siteorigin-panels-metabox',
 			__( 'Page Builder', 'siteorigin-panels' ),
-			array( self::class, 'box' ),
+			array( Admin::single(), 'render_meta_boxes' ),
 			$type,
 			'normal',
 			'high',
@@ -116,19 +115,30 @@ final class Editor {
 				' <a href="', esc_url( Tools::link( $post->ID ) ), '">', esc_html__( 'Review recovery options', 'siteorigin-panels' ), '</a></p>';
 			return;
 		}
+		$document = self::document( $post->ID );
+		do_action( 'siteorigin_panels_before_interface' );
 		wp_nonce_field( 'so-panels-' . $post->ID, '_sopanels_nonce', false );
 		printf( '<input type="hidden" name="so_panels_document_version" value="%s">', esc_attr( Drafts::version( (int) $post->ID ) ) );
-		self::mount( 'panels_data', self::document( $post->ID ), 'data-so-post' );
+		self::mount( 'panels_data', $document, 'data-so-post' );
+		do_action( 'siteorigin_panels_metabox_end' );
+		// Keep classic analysis in sync with the editor without running forms or queries.
+		if ( apply_filters( 'siteorigin_panels_add_preview_content', true ) && is_array( $document ) && ! empty( $document['grids'] ) ) {
+			$preview = Portable::layout( $document );
+			if ( $preview !== '' ) {
+				echo '<textarea class="siteorigin-panels-preview-content" hidden disabled>', esc_textarea( $preview ), '</textarea>';
+			}
+		}
 	}
 
-	public static function mount( string $name, $data, string $context = '' ) {
+	public static function mount( string $name, $data, string $context = '', $supports = null ) {
 		$encoded = is_string( $data ) ? $data : wp_json_encode( $data );
 		if ( $encoded === false ) {
 			$encoded = 'null';
 		}
 		printf(
-			'<div data-so-builder %s><textarea hidden disabled name="%s">%s</textarea></div>',
+			'<div data-so-builder %s%s><textarea hidden disabled name="%s">%s</textarea></div>',
 			in_array( $context, array( 'data-so-post', 'data-so-home', 'data-so-nested' ), true ) ? $context : '',
+			$supports === null ? '' : Html::attributes( array( 'data-builder-supports' => wp_json_encode( $supports, JSON_HEX_AMP | JSON_HEX_TAG ) ) ),
 			esc_attr( $name ),
 			esc_textarea( $encoded )
 		);
@@ -137,6 +147,16 @@ final class Editor {
 	public static function isBlock(): bool {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		return $screen && $screen->is_block_editor();
+	}
+
+	/** The shortcut is scoped to enabled post types. It does not control block availability. */
+	public static function settings( $post ): array {
+		$options                           = siteorigin_panels_setting();
+		$screen                            = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$type                              = $screen->id ?? ( $post->post_type ?? '' );
+		$enabled                           = in_array( $type, Settings::single()->types(), true ) && ! empty( $options['layout-block-quick-add'] );
+		$options['layout-block-quick-add'] = (bool) apply_filters( 'siteorigin_layout_block_show_add_button', $enabled );
+		return $options;
 	}
 
 	public static function admin( $hook ) {
@@ -211,21 +231,22 @@ final class Editor {
 			)
 		);
 		$config  = $context + array(
-			'postId'            => $id,
-			'documentVersion'   => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
-			'seo'               => Compatibility::seo(),
-			'widgets'           => self::widgets(),
-			'postLoop'          => LoopQuery::presets(),
-			'styles'            => $styles,
-			'styleGroups'       => $groups,
-			'rowColors'         => self::colors(),
-			'contextualActions' => $actions,
-			'settings'          => siteorigin_panels_setting(),
-			'layouts'           => (object) $layouts,
-			'layoutSources'     => (object) Library::single()->sources(),
-			'directoryEnabled'  => LayoutDirectory::enabled(),
-			'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
-			'legacyOptions'     => EditorDefaults::options( $actions ) + array(
+			'postId'                => $id,
+			'documentVersion'       => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
+			'seo'                   => Compatibility::seo(),
+			'widgets'               => self::widgets(),
+			'postLoop'              => LoopQuery::presets(),
+			'styles'                => $styles,
+			'styleGroups'           => $groups,
+			'rowColors'             => self::colors(),
+			'contextualActions'     => $actions,
+			'settings'              => self::settings( $post ),
+			'layoutBuilderSupports' => has_filter( 'siteorigin_panels_layout_builder_supports' ),
+			'layouts'               => (object) $layouts,
+			'layoutSources'         => (object) Library::single()->sources(),
+			'directoryEnabled'      => LayoutDirectory::enabled(),
+			'ajaxUrl'               => admin_url( 'admin-ajax.php' ),
+			'legacyOptions'         => EditorDefaults::options( $actions ) + array(
 				'user'                      => get_current_user_id(),
 				'ajaxurl'                   => add_query_arg( '_panelsnonce', wp_create_nonce( 'panels_action' ), admin_url( 'admin-ajax.php' ) ),
 				'text_widget'               => apply_filters( 'siteorigin_panels_text_widget_class', Widgets::registered( 'SiteOrigin_Widget_Editor_Widget' ) ? 'SiteOrigin_Widget_Editor_Widget' : 'WP_Widget_Text' ),
@@ -239,9 +260,9 @@ final class Editor {
 				'previewUrl'                => add_query_arg( '_panelsnonce', wp_create_nonce( 'layout-block-preview' ), admin_url( 'admin-ajax.php' ) ),
 				'cache'                     => (object) array(),
 			),
-			'nonce'             => wp_create_nonce( 'so-panels-admin' ),
-			'previewThemeCss'   => self::themeCss(),
-			'previewStyles'     => array_values(
+			'nonce'                 => wp_create_nonce( 'so-panels-admin' ),
+			'previewThemeCss'       => self::themeCss(),
+			'previewStyles'         => array_values(
 				array_unique(
 					array_filter(
 						apply_filters(

@@ -25,7 +25,19 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 	}
 
 	public function form( $instance ) {
-		Editor::mount( $this->get_field_name( 'panels_data' ), $instance['panels_data'] ?? Layout::emptyLayout(), 'data-so-nested' );
+		$this->layout_form( $instance );
+	}
+
+	/** Both WordPress and the embedded editor need permissions for this child only. */
+	public function layout_form( $instance, $extensions_only = false ) {
+		$data    = $instance['panels_data'] ?? Layout::emptyLayout();
+		$json    = is_string( $data ) ? $data : wp_json_encode( $data );
+		$rules   = apply_filters( 'siteorigin_panels_layout_builder_supports', array(), $json === false ? 'null' : $json );
+		$options = is_array( $rules ) || is_object( $rules ) ? (object) $rules : (object) array();
+		if ( ! $extensions_only ) {
+			Editor::mount( $this->get_field_name( 'panels_data' ), $data, 'data-so-nested', $options );
+		}
+		return $options;
 	}
 
 	public function update( $new_instance, $old_instance ) {

@@ -118,7 +118,8 @@ final class Home {
 			Admin::notice( __( 'The home page layout is incomplete. No changes were saved.', 'siteorigin-panels' ) );
 			return;
 		}
-		if ( ! $id ) {
+		$created = ! $id;
+		if ( $created ) {
 			$id = wp_insert_post(
 				array(
 					'post_type'   => 'page',
@@ -181,6 +182,9 @@ final class Home {
 		}
 		update_option( self::PAGE, $id );
 		$this->template();
+		if ( $created ) {
+			do_action( 'siteorigin_panels_create_home_page', $id );
+		}
 		$this->saved = true;
 	}
 

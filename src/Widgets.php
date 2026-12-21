@@ -93,18 +93,24 @@ final class Widgets {
 		}
 		$number = wp_rand( 10000, 9999999 );
 		$prefix = 'widget-' . $widget->id_base . '[' . $number . ']';
+		$extra  = array();
 		$html   = self::isolated(
 			$widget,
-			static function () use ( $number, $widget, &$values, $extensionsOnly ) {
+			static function () use ( $number, $widget, &$values, $extensionsOnly, &$extra ) {
 				$widget->_set( $number );
 				$widget->updated = false;
 				return Html::capture(
-					static function () use ( $widget, &$values, $extensionsOnly ) {
+					static function () use ( $widget, &$values, $extensionsOnly, &$extra ) {
 						try {
 							do_action( 'siteorigin_panels_before_widget_form', $widget, $values );
 							$values = apply_filters( 'widget_form_callback', $values, $widget );
 							if ( $values !== false ) {
-								$status = $extensionsOnly ? null : $widget->form( $values );
+								if ( get_class( $widget ) === 'SiteOrigin_Panels_Widgets_Layout' ) {
+									$extra['builderSupports'] = $widget->layout_form( $values, $extensionsOnly );
+									$status                   = null;
+								} else {
+									$status = $extensionsOnly ? null : $widget->form( $values );
+								}
 								Compatibility::extendForm( $widget, $status, $values );
 							}
 						} finally {
@@ -115,7 +121,7 @@ final class Widgets {
 			}
 		);
 		$html   = apply_filters( 'siteorigin_panels_widget_form', $html, $name, $values );
-		return array(
+		return $extra + array(
 			'html'   => $html,
 			'prefix' => $prefix,
 		);

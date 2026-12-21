@@ -19,10 +19,15 @@ $options = array();
 foreach ( array( Home::PAGE, Home::HISTORY, 'page_on_front', 'show_on_front', Settings::OPTION ) as $name ) {
 	$options[ $name ] = get_option( $name, null );
 }
-$input   = $_POST;
-$owner   = get_current_user_id();
-$created = array();
-$admin   = Admin::single();
+$input     = $_POST;
+$owner     = get_current_user_id();
+$created   = array();
+$admin     = Admin::single();
+$announced = array();
+$observe   = static function ( $page ) use ( &$announced ) {
+	$announced[] = array( (int) $page, (int) get_option( Home::PAGE ), (int) get_option( 'page_on_front' ), get_post_status( $page ) );
+};
+add_action( 'siteorigin_panels_create_home_page', $observe );
 try {
 	Settings::single()->set( 'home-page', true );
 	Settings::single()->set( 'copy-content', true );
@@ -74,6 +79,7 @@ try {
 		$created[] = $id;
 	}
 	$expect( $admin->home_page_saved() && $id && $id !== $front, 'New home page id' );
+	$expect( $announced === array( array( $id, $id, $id, 'publish' ) ), 'Create action runs once after the page and options have been saved.' );
 	$expect( (int) get_option( 'page_on_front' ) === $id && get_post_status( $id ) === 'publish', 'New home page active' );
 	$expect( strpos( get_post_field( 'post_content', $id ), 'Coastal walks' ) !== false, 'Portable copy saved' );
 	$expect( get_post_field( 'post_content', $front ) === 'Original front page' && get_post_status( $front ) === 'publish', 'Previous front page untouched' );
@@ -98,7 +104,9 @@ try {
 	$_POST['panels_data'] = wp_slash( wp_json_encode( Layout::emptyLayout() ) );
 	$admin->save_home_page();
 	$expect( $admin->home_page_saved() && get_post_meta( $id, 'panels_data', true ) === Layout::emptyLayout(), 'Explicit empty home layout' );
+	$expect( count( $announced ) === 1, 'Update and validation retries must not trigger another create action.' );
 } finally {
+	remove_action( 'siteorigin_panels_create_home_page', $observe );
 	$_POST = $input;
 	wp_set_current_user( $owner );
 	foreach ( $options as $name => $old ) {
