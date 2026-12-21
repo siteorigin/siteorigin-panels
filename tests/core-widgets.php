@@ -91,7 +91,8 @@ $events   = array();
 $hook     = static function ( $widget, $values ) use ( &$events ) {
 	$events[] = array( current_filter(), $widget->id_base, $values['title'] );
 };
-$override = static function () {
+$override = static function ( $output, $widget, $args, $instance ) use ( $expect, $class ) {
+	$expect( ( $instance['panels_info']['class'] ?? '' ) === $class, 'The single widget renderer supplies placement to extensions.' );
 	return '<strong>Waterfront</strong>';
 };
 add_action( 'siteorigin_panels_before_widget_form', $hook, 10, 2 );
@@ -110,7 +111,7 @@ try {
 	} catch ( RuntimeException $exception ) {
 		$expect( $exception->getMessage() === 'Stop rendering' && $before === get_object_vars( $object ), 'A widget exception leaked registry state.' );
 	}
-	add_filter( 'siteorigin_panels_the_widget_html', $override );
+	add_filter( 'siteorigin_panels_the_widget_html', $override, 10, 4 );
 	$html = Html::capture( $show );
 	$expect( strpos( $html, 'id="panel-fixed-0-0-1"' ) !== false && strpos( $html, '<strong>Waterfront</strong></div>' ) !== false, 'Plugin-provided content must stay inside its widget wrapper.' );
 	WP_CLI::success( "$checks widget registry and sparse import checks passed." );

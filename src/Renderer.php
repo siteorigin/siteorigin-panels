@@ -214,9 +214,6 @@ class Renderer {
 			}
 			$position = Layout::info( $widget );
 			$decor    = Styles::wrapper( 'widget', (array) ( $position['style'] ?? array() ), $key . '-' . Layout::identifier( $index ) );
-			// Widget render hooks, including Premium's video background, read
-			// panels_info from the instance as well as the position argument.
-			$widget['panels_info'] = $position;
 			$this->the_widget( $position, $widget, $row, $column, $index, $first, $offset === $count, $id, $decor );
 		}
 		echo apply_filters( 'siteorigin_panels_inside_cell_after', '', $cell );
@@ -225,9 +222,13 @@ class Renderer {
 	}
 
 	public function the_widget( $widget_info, $instance, $grid_index, $cell_index, $widget_index, $is_first, $is_last, $post_id = false, $style_wrapper = '' ) {
-		$class    = Layout::widgetClass( $widget_info['class'] ?? '' );
-		$object   = Widgets::resolve( $class, (array) $instance, $class );
-		$instance = apply_filters( 'siteorigin_panels_widget_instance', $instance, $object, $class );
+		// Direct callers can supply the position separately. Render hooks,
+		// including Premium's video background, expect it in both arguments.
+		$instance                = (array) $instance;
+		$instance['panels_info'] = (array) $widget_info;
+		$class                   = Layout::widgetClass( $widget_info['class'] ?? '' );
+		$object                  = Widgets::resolve( $class, $instance, $class );
+		$instance                = apply_filters( 'siteorigin_panels_widget_instance', $instance, $object, $class );
 		if ( ! is_array( $instance ) ) {
 			return;
 		}
