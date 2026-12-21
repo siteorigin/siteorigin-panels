@@ -103,7 +103,7 @@ export function Divider({
 		<div
 			role="separator"
 			aria-label={sprintf(
-				wp.i18n.__('Resize columns %d and %d', 'siteorigin-panels'),
+				wp.i18n.__('Resize columns %1$d and %2$d', 'siteorigin-panels'),
 				index + 1,
 				index + 2,
 			)}

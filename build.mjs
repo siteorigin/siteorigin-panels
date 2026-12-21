@@ -1,4 +1,7 @@
 import { context } from 'esbuild';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import { withTranslatorNotes } from './tools/editor-notes.mjs';
 const job = await context({
 	entryPoints: [
 		'editor/editor.tsx',
@@ -12,6 +15,25 @@ const job = await context({
 		'admin/dashboard.css',
 	],
 	outdir: 'assets',
+	write: false,
+	plugins: [
+		{
+			name: 'wordpress-messages',
+			setup(build) {
+				build.onEnd(({ errors, outputFiles }) => {
+					if (errors.length) return;
+					mkdirSync('assets', { recursive: true });
+					for (const file of outputFiles) {
+						const editor = basename(file.path) === 'editor.js';
+						writeFileSync(
+							file.path,
+							editor ? withTranslatorNotes(file.text) : file.contents,
+						);
+					}
+				});
+			},
+		},
+	],
 	entryNames: '[name]',
 	target: ['firefox109', 'chrome110', 'safari16'],
 	bundle: true,
