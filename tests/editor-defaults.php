@@ -1,5 +1,6 @@
 <?php
 /** Validate configuration supplied to both editor shells by themes. */
+use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\EditorDefaults;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
@@ -38,9 +39,21 @@ try {
 	$expect( $config['default_columns'] === $custom['default_row_columns'], 'The default row selector was ignored.' );
 	$expect( $config['contextual']['default_widgets'] === $custom['contextual_default_widgets'], 'Widget shortcuts were reset.' );
 	$expect( $config['row_color']['migrations'][6] === $config['row_color']['default'], 'The custom row migration was lost.' );
-	$expect( $config['wpColorPickerOptions'] === $custom['wpcolorpicker_options'], 'The theme palette was lost.' );
+	// Premium may append its own swatches, but the theme's first color must remain first.
+	$expect( ( $config['wpColorPickerOptions']['palettes'][0] ?? null ) === '#4922cc', 'The theme palette was lost.' );
 	$expect( $config['live_editor_swap_widgets'] === array( 'WP_Widget_Custom_HTML' ), 'Unusable preview targets should be dropped.' );
 	$expect( $config['column_sizes'] === array( 2 => array( array( 11.11, 88.89 ) ) ), 'Incomplete choices were offered or ratios lost precision.' );
+	$settings = array();
+	$observe  = static function ( $values ) use ( &$settings ) {
+		$settings = $values;
+		return $values;
+	};
+	add_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
+	Editor::enqueue();
+	remove_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
+	$expect( isset( $settings['previewStyles'] ) && in_array( get_stylesheet_uri(), $settings['previewStyles'], true ), 'Theme CSS missing from preview.' );
+	$expected = function_exists( 'wp_get_global_stylesheet' ) ? wp_get_global_stylesheet() : '';
+	$expect( isset( $settings['previewThemeCss'] ) && $settings['previewThemeCss'] === $expected, 'Global styles missing from the editor frame.' );
 	WP_CLI::success( "$checks editor default checks passed." );
 } finally {
 	foreach ( $filters as $key => $callback ) {

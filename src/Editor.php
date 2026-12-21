@@ -228,6 +228,7 @@ final class Editor {
 				'cache'                     => (object) array(),
 			),
 			'nonce'             => wp_create_nonce( 'so-panels-admin' ),
+			'previewThemeCss'   => function_exists( 'wp_get_global_stylesheet' ) ? (string) wp_get_global_stylesheet() : '',
 			'previewStyles'     => array_values(
 				array_unique(
 					array_filter(
