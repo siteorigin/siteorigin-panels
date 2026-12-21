@@ -101,16 +101,6 @@ type Props = {
 };
 
 type BoardCommands = React.RefObject<Props & { reorder: ReturnType<typeof useReorder> }>;
-type MenuOwner = Pick<Props, 'page' | 'apply'> & { isCurrent: () => boolean };
-const CurrentPage = wp.element.createContext<MenuOwner | null>(null);
-
-// Context menu hooks need the latest full document, even when the row
-// containing a menu did not change. An open menu also closes on a new page.
-function RowActions(props: Omit<React.ComponentProps<typeof Actions>, keyof MenuOwner>) {
-	const owner = wp.element.useContext(CurrentPage)!;
-	return <Actions {...props} {...owner} />;
-}
-
 // Gutenberg's writing flow listens for native bubbling arrow keys. Capture
 // them on our handles so the next arrow moves the same item again.
 function moveKey(event: React.KeyboardEvent, move: (direction: number) => void) {
@@ -166,23 +156,6 @@ export function Canvas(props: Props) {
 	useLayoutEffect(() => {
 		commands.current = { ...props, reorder };
 	});
-	const activeMenu = wp.element.useRef<MenuOwner | null>(null);
-	const owner: MenuOwner = wp.element.useMemo<MenuOwner>(
-		() => ({
-			page,
-			isCurrent: () => activeMenu.current === owner,
-			apply: (...args) => {
-				if (activeMenu.current === owner) commands.current.apply(...args);
-			},
-		}),
-		[page, supports],
-	);
-	useLayoutEffect(() => {
-		activeMenu.current = owner;
-		return () => {
-			activeMenu.current = null;
-		};
-	}, [owner]);
 	const [draft, setDraft] = useState<Row | null>(null);
 	const [description] = useState(() => 'sop-rules-' + ++boardSequence + '-');
 	const [width, updateWidth] = useState(0);
@@ -279,35 +252,33 @@ export function Canvas(props: Props) {
 	}
 
 	return (
-		<CurrentPage.Provider value={owner}>
-			<div data-so-grid="" ref={container} className="sop-grid">
-				{page.rows.map((source, ri) => (
-					<CanvasRow
-						key={source.key}
-						source={source}
-						row={draft?.key === source.key ? draft : source}
-						ri={ri}
-						rowCount={page.rows.length}
-						activeColumn={active?.row === ri ? active.column : undefined}
-						resizing={resizing === source.key}
-						host={commands}
-						hasOtherLayouts={hasOtherLayouts}
-						supports={supports}
-						width={width}
-						description={description}
-						keepDivider={keepDivider}
-						setDraft={setDraft}
-						providers={providerRevision}
-						sizes={sizes}
-					/>
-				))}
-				{supports.addRow && (
-					<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
-						{wp.i18n.__('Add row', 'siteorigin-panels')}
-					</Button>
-				)}
-			</div>
-		</CurrentPage.Provider>
+		<div data-so-grid="" ref={container} className="sop-grid">
+			{page.rows.map((source, ri) => (
+				<CanvasRow
+					key={source.key}
+					source={source}
+					row={draft?.key === source.key ? draft : source}
+					ri={ri}
+					rowCount={page.rows.length}
+					activeColumn={active?.row === ri ? active.column : undefined}
+					resizing={resizing === source.key}
+					host={commands}
+					hasOtherLayouts={hasOtherLayouts}
+					supports={supports}
+					width={width}
+					description={description}
+					keepDivider={keepDivider}
+					setDraft={setDraft}
+					providers={providerRevision}
+					sizes={sizes}
+				/>
+			))}
+			{supports.addRow && (
+				<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
+					{wp.i18n.__('Add row', 'siteorigin-panels')}
+				</Button>
+			)}
+		</div>
 	);
 }
 
@@ -522,7 +493,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 						onClick={duplicate}
 					/>
 				)}
-				<RowActions
+				<Actions
 					subject={target}
 					add={supports.addWidget ? (id) => host.current.addWidget(after, id) : undefined}
 					label={sprintf(wp.i18n.__('%s actions', 'siteorigin-panels'), title)}
@@ -698,7 +669,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 							onClick={duplicate}
 						/>
 					)}
-					<RowActions
+					<Actions
 						subject={ri}
 						label={sprintf(wp.i18n.__('%s actions', 'siteorigin-panels'), name)}
 						actions={[
@@ -830,7 +801,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 												))}
 										</Button>
 										{(supports.addWidget || supports.editRow) && (
-											<RowActions
+											<Actions
 												subject={addr}
 												add={
 													supports.addWidget

@@ -1,3 +1,4 @@
+import type { Supports } from './supports.ts';
 import { names, widgetVisible } from './widget-catalog.ts';
 import { className, config, display, label as widgetLabel, legacy } from './config.ts';
 import {
@@ -37,13 +38,49 @@ type Apply = (page: Page, label: string) => void;
 type Point = { x: number; y: number; top?: number; align?: 'start' | 'end' };
 type Props = {
 	label: string;
-	page: Page;
-	apply: Apply;
 	subject?: Subject;
 	actions: MenuAction[];
 	add?: (name?: string) => void;
-	isCurrent?: () => boolean;
 };
+
+type Owner = { page: Page; apply: Apply; signal: AbortSignal };
+const MenuDocument = wp.element.createContext<React.RefObject<Owner | null> | null>(null);
+
+// Read the current document when a menu opens. Most of the menus on a large
+// page are closed, so only the open one needs notice of a new document.
+export function MenuProvider({
+	page,
+	apply,
+	supports,
+	children,
+}: {
+	page: Page;
+	apply: Apply;
+	supports: Supports;
+	children: React.ReactNode;
+}) {
+	const owner = useRef<Owner | null>(null);
+	const command = useRef(apply);
+	useLayoutEffect(() => {
+		command.current = apply;
+	});
+	useLayoutEffect(() => {
+		const controller = new AbortController();
+		const { signal } = controller;
+		owner.current = {
+			page,
+			signal,
+			apply: (next, label) => {
+				if (!signal.aborted) command.current(next, label);
+			},
+		};
+		return () => {
+			owner.current = null;
+			controller.abort();
+		};
+	}, [page, supports]);
+	return <MenuDocument.Provider value={owner}>{children}</MenuDocument.Provider>;
+}
 
 function kind(subject: Subject) {
 	return subject === undefined
@@ -153,8 +190,9 @@ function details(
 		getTransfer: transferFor(page, subject),
 	};
 }
-function choices(props: Props, scope: HTMLElement): MenuAction[] {
-	const { page, apply, subject, actions, isCurrent } = props;
+function choices(props: Props, scope: HTMLElement, owner: Owner): MenuAction[] {
+	const { page, apply, signal } = owner;
+	const { subject, actions } = props;
 	const context = kind(subject);
 	const options = legacy().contextual;
 	const registered = { ...config.contextualActions?.[context], ...options?.actions?.[context] };
@@ -212,16 +250,12 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 	}
 	// An extension can hold a built-in command until its own async dialog
 	// finishes. Its captured coordinates belong to this version of the page.
-	const entries = [...standard, ...custom].map((item) =>
-		isCurrent
-			? {
-					...item,
-					run: () => {
-						if (isCurrent()) item.run();
-					},
-				}
-			: item,
-	);
+	const entries = [...standard, ...custom].map((item) => ({
+		...item,
+		run: () => {
+			if (!signal.aborted) item.run();
+		},
+	}));
 	const filtered = editorFilter(
 		'menuActions',
 		entries.map((item) => ({ ...item })),
@@ -279,12 +313,18 @@ function anchor(source: HTMLElement, pointer?: MouseEvent): Point {
 export function Actions(props: Props) {
 	const root = useRef<HTMLDivElement>(null);
 	const popup = useRef<HTMLDivElement>(null);
-	const [menu, open] = useState<{ point: Point; items: MenuAction[]; host: HTMLElement } | null>(
-		null,
-	);
-	const [pending, confirm] = useState<MenuAction | null>(null);
+	const source = wp.element.useContext(MenuDocument);
+	const [menu, open] = useState<{
+		point: Point;
+		items: MenuAction[];
+		host: HTMLElement;
+		signal: AbortSignal;
+	} | null>(null);
+	const [pending, confirm] = useState<(MenuAction & { signal: AbortSignal }) | null>(null);
 	const latest = useRef(props);
-	latest.current = props;
+	useLayoutEffect(() => {
+		latest.current = props;
+	});
 	const button = () => root.current?.querySelector<HTMLButtonElement>('button');
 	const enabled = () =>
 		Array.from(
@@ -293,11 +333,12 @@ export function Actions(props: Props) {
 	function show(event?: MouseEvent) {
 		const trigger = button();
 		const scope = root.current?.closest<HTMLElement>('[data-so-menu]');
-		if (!trigger || !scope) return;
-		const items = choices(latest.current, scope);
+		const owner = source?.current;
+		if (!trigger || !scope || !owner) return;
+		const items = choices(latest.current, scope, owner);
 		const host =
 			scope.closest<HTMLElement>('.components-modal__screen-overlay') || document.body;
-		open({ items, point: anchor(trigger, event), host });
+		open({ items, point: anchor(trigger, event), host, signal: owner.signal });
 	}
 	function close() {
 		open(null);
@@ -335,10 +376,17 @@ export function Actions(props: Props) {
 			scope.removeEventListener('keydown', keys);
 		};
 	}, []);
-	useEffect(() => {
-		open(null);
-		confirm(null);
-	}, [props.page]);
+	const signal = menu?.signal ?? pending?.signal;
+	useLayoutEffect(() => {
+		if (!signal) return;
+		const dismiss = () => {
+			open(null);
+			confirm(null);
+		};
+		if (signal.aborted) return dismiss();
+		signal.addEventListener('abort', dismiss);
+		return () => signal.removeEventListener('abort', dismiss);
+	}, [signal]);
 	useLayoutEffect(() => {
 		const box = popup.current;
 		const trigger = button();
@@ -457,7 +505,7 @@ export function Actions(props: Props) {
 									disabled={item.disabled}
 									onClick={() => {
 										close();
-										if (item.confirm) confirm(item);
+										if (item.confirm) confirm({ ...item, signal: menu.signal });
 										else item.run();
 									}}
 								>

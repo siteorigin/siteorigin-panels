@@ -1956,3 +1956,90 @@ test(
 		assert.deepEqual(await data(), preceding);
 	},
 );
+
+test(
+	'A replaced layout dismisses contextual confirmations and invalidates delayed toolbar actions',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t, { reducedMotion: 'reduce' });
+		const board = await draft(page);
+		const install = async (title) => {
+			await page.evaluate(
+				(title) =>
+					window.soPanelsBuilderView.setData({
+						grids: [{ cells: 1 }],
+						grid_cells: [{ grid: 0, weight: 1 }],
+						widgets: [
+							{
+								title,
+								text: 'Visit ' + title,
+								panels_info: {
+									class: 'WP_Widget_Text',
+									label: title,
+									grid: 0,
+									cell: 0,
+								},
+							},
+						],
+					}),
+				title,
+			);
+			await control(board, title + ' actions').waitFor();
+		};
+		await install('North');
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.contextualActions = {
+				builder: { prepare: { title: 'Prepare layout', priority: 1 } },
+				widget: { review: { title: 'Review text', priority: 1, confirm: true } },
+			};
+			window.observed = [];
+			window.SiteOriginPanels.events.on('contextual_menu_action', ({ action, builder }) => {
+				const value = builder.getData();
+				window.observed.push([action, value.widgets[0].title]);
+				if (action === 'prepare') window.finishLayout = () => builder.setData(value);
+			});
+			wp.hooks.addFilter(
+				'siteorigin.panels.menuActions',
+				'test/later-toolbar',
+				(items, { context }) => {
+					if (context === 'builder')
+						window.runLater = items.find((item) => item.label === 'Prepare layout').run;
+					return items;
+				},
+			);
+		});
+		const trigger = 'More layout actions';
+		await menu(board, trigger, 'Prepare layout');
+		await menu(board, 'North actions', 'Review text');
+		const confirmation = control(dialog(page), 'Continue');
+		await confirmation.waitFor();
+		await install('East');
+		await confirmation.waitFor({ state: 'hidden' });
+		await control(board, 'East actions').click();
+		const popup = page.locator('.sop-menu-host [role="menu"]');
+		await popup.waitFor();
+		await install('West');
+		await popup.waitFor({ state: 'hidden' });
+		await board.locator('.sop-card-main').click();
+		const field = textbox(page, 'Title');
+		await field.fill('Current edit');
+		await page.evaluate(() => {
+			window.runLater();
+			window.finishLayout();
+		});
+		const runs = () => page.evaluate(() => window.observed);
+		assert.deepEqual(await runs(), [['prepare', 'North']]);
+		assert.equal(await field.inputValue(), 'Current edit');
+		await apply(page);
+		assert.equal((await layout(page)).widgets[0].title, 'Current edit');
+		const label = await board
+			.locator('.sop-card .sop-actions-menu button')
+			.getAttribute('aria-label');
+		await menu(board, label, 'Review text');
+		await confirmation.click();
+		assert.deepEqual(await runs(), [
+			['prepare', 'North'],
+			['review', 'Current edit'],
+		]);
+	},
+);

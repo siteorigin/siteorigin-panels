@@ -85,7 +85,7 @@ import { attachmentIds, loadAttachments, type Attachments } from './block-media.
 import { copy } from './clipboard.ts';
 import { download, downloadSource } from './transfer.ts';
 import { Busy, Button, Confirm, ConfirmAudience, Dialog, Icon, Message, Tool } from './ui.tsx';
-import { Actions, type MenuAction } from './menu.tsx';
+import { Actions, MenuProvider, type MenuAction } from './menu.tsx';
 import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
 import type { ValidationHost } from './validation.ts';
 
@@ -1165,8 +1165,6 @@ function Editor({
 						/>
 					)}
 					<Actions
-						page={page}
-						apply={apply}
 						label={wp.i18n.__('More layout actions', 'siteorigin-panels')}
 						actions={actions}
 					/>
@@ -1355,9 +1353,11 @@ function Editor({
 						</div>
 					) : (
 						<div className="sop-board" data-so-menu="builder">
-							{tools(history)}
-							{notifications}
-							{canvas}
+							<MenuProvider page={page} apply={apply} supports={supports}>
+								{tools(history)}
+								{notifications}
+								{canvas}
+							</MenuProvider>
 						</div>
 					))}
 				{live && (
@@ -1410,9 +1410,11 @@ function Editor({
 									className="sop-live-editor sop-builder"
 									data-so-menu="builder"
 								>
-									{tools(history, true)}
-									{notifications}
-									{canvas}
+									<MenuProvider page={page} apply={apply} supports={supports}>
+										{tools(history, true)}
+										{notifications}
+										{canvas}
+									</MenuProvider>
 								</aside>
 							)}
 							<div className="sop-live-preview">
