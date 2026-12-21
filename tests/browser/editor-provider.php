@@ -34,3 +34,40 @@ add_action(
 		$GLOBALS['wp_widget_factory']->widgets['FerryGuideSidebar'] = new Ferry_Guide();
 	}
 );
+
+// Provide extra controls with the unindexed field names used before 3.0.
+add_action(
+	'in_widget_form',
+	static function ( $widget, $result, $instance ) {
+		if ( ! $widget instanceof Ferry_Guide || ! isset( $instance['sailings'] ) ) {
+			return;
+		}
+		$choices = array(
+			'0' => 'First',
+			'1' => 'Middle',
+			'2' => 'Last',
+		);
+		echo '<label>Sailings <select multiple name="', esc_attr( $widget->get_field_name( 'sailings' ) ), '">';
+		foreach ( $choices as $index => $label ) {
+			$selected = in_array( (string) $index, (array) $instance['sailings'], true );
+			echo '<option value="', esc_attr( $index ), '" ', selected( $selected, true, false ), '>', esc_html( $label ), '</option>';
+		}
+		echo '</select></label>';
+		echo '<label><input type="checkbox" value="" name="', esc_attr( $widget->get_field_name( 'return' ) ), '" ', checked( ! empty( $instance['return'] ), true, false ), '> Return ticket</label>';
+		echo '<label><input type="checkbox" data-panels-filter="json_parse" value="true" name="', esc_attr( $widget->get_field_name( 'alerts' ) ), '" ', checked( ! empty( $instance['alerts'] ), true, false ), '> Alerts</label>';
+	},
+	10,
+	3
+);
+
+add_filter(
+	'widget_update_callback',
+	static function ( $updated, $input, $previous, $widget ) {
+		if ( $widget instanceof Ferry_Guide && is_array( $updated ) ) {
+			unset( $updated['retired'] );
+		}
+		return $updated;
+	},
+	10,
+	4
+);

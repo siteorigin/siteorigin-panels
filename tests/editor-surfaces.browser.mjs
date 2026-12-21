@@ -14,7 +14,7 @@ import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
 import { checkMediaWidgets } from './browser/editor-media.mjs';
 import { checkWidgetCatalog } from './browser/editor-catalog.mjs';
-import { checkRestoredProvider } from './browser/editor-missing.mjs';
+import { checkProviderFields, checkRestoredProvider } from './browser/editor-missing.mjs';
 import {
 	checkClonedOrder,
 	checkDelayedOrder,
@@ -49,6 +49,11 @@ if (process.env.WP_TEST_EDITOR_CATALOG === '1') {
 		'Unavailable widget settings survive disabling, restoring and retrying an aliased provider',
 		{ skip, timeout: 180000 },
 		checkRestoredProvider,
+	);
+	test(
+		'Filtered widget controls keep all selected choices through both form transports',
+		{ skip, timeout: 120000 },
+		checkProviderFields,
 	);
 }
 

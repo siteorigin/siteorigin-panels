@@ -150,12 +150,27 @@ export function readForm(
 			return;
 		if (element.tagName === 'SELECT' && (element as HTMLSelectElement).multiple) {
 			const selected = (element as HTMLSelectElement).selectedOptions;
+			// Older providers can use a plain field name. In that case Page
+			// Builder 2 submitted a scalar for one choice or a list for many.
 			if (!selected.length) values.push({ name });
-			for (const option of selected) values.push({ name, value: option.value });
+			else if (selected.length > 1 && !name.endsWith('[]'))
+				values.push({ name, value: Array.from(selected, (option) => option.value) });
+			else for (const option of selected) values.push({ name, value: option.value });
 			return;
 		}
 		if (['file', 'button', 'submit', 'image', 'reset'].includes(element.type)) return;
+		if (
+			['radio', 'checkbox'].includes(element.type) &&
+			!(element as HTMLInputElement).checked
+		) {
+			values.push({ name });
+			return;
+		}
 		const value = frozen ?? element.value;
+		if (element.type === 'checkbox' && value === '') {
+			values.push({ name, value: true });
+			return;
+		}
 		if (element.dataset.panelsFilter === 'json_parse') {
 			try {
 				values.push({ name, value: JSON.parse(value) });
@@ -165,9 +180,7 @@ export function readForm(
 			}
 			return;
 		}
-		if (['radio', 'checkbox'].includes(element.type) && !(element as HTMLInputElement).checked)
-			values.push({ name });
-		else values.push({ name, value });
+		values.push({ name, value });
 	});
 	for (const name of missing.values()) values.push({ name });
 	return collect(initial, prefix, values);

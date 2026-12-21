@@ -163,3 +163,54 @@ test('An explicit empty repeater starts a fresh list while keeping hidden parts 
 	});
 	assert.ok(original.acf.field_tours['row-1']);
 });
+
+test('Legacy multiple selectors without [] keep every selected option, including zero', () => {
+	const select = (path, ...choices) => ({
+		tagName: 'SELECT',
+		name: prefix + path,
+		multiple: true,
+		selectedOptions: choices.map((value) => ({ value })),
+		matches: () => false,
+	});
+	const original = { tides: ['other'], services: ['early'], hidden: 0 };
+	const read = (...fields) => readForm({ querySelectorAll: () => fields }, prefix, original);
+	assert.deepEqual(
+		read(select('[tides]', '0', 'high'), select('[services][]', 'early', 'late')),
+		{ tides: ['0', 'high'], services: ['early', 'late'], hidden: 0 },
+	);
+	assert.deepEqual(read(select('[tides]', 'low'), select('[services][]', 'late')), {
+		tides: 'low',
+		services: ['late'],
+		hidden: 0,
+	});
+	assert.deepEqual(read(select('[tides]'), select('[services][]')), {
+		services: [],
+		hidden: 0,
+	});
+});
+
+test('Empty checked values and filtered checkbox and radio groups respect selection', () => {
+	const choice = (type, path, checked, value, filter) => ({
+		tagName: 'INPUT',
+		name: prefix + path,
+		dataset: { panelsFilter: filter },
+		type,
+		value,
+		checked,
+		matches: () => false,
+	});
+	const fields = [
+		choice('checkbox', '[return]', true, ''),
+		choice('checkbox', '[fare]', true, '0'),
+		choice('checkbox', '[alerts]', false, 'true', 'json_parse'),
+		choice('radio', '[route]', true, '{"number":0}', 'json_parse'),
+		choice('radio', '[route]', false, '{"number":4}', 'json_parse'),
+		choice('radio', '[seat]', true, ''),
+	];
+	assert.deepEqual(readForm({ querySelectorAll: () => fields }, prefix, { alerts: true }), {
+		return: true,
+		fare: '0',
+		route: { number: 0 },
+		seat: '',
+	});
+});

@@ -207,3 +207,52 @@ export async function checkRestoredProvider(t) {
 		await control(modal, 'Cancel').click();
 	}
 }
+
+export async function checkProviderFields(t) {
+	mountFixture(t, 'so-panels-test-ferry.php', new URL('./editor-provider.php', import.meta.url));
+	mountFixture(
+		t,
+		'so-panels-test-guide.php',
+		new URL('./editor-provider-guide.php', import.meta.url),
+	);
+	const page = await session(t);
+	const original = {
+		grids: [{ cells: 1 }],
+		grid_cells: [{ grid: 0, weight: 1 }],
+		widgets: [{ ...payload, sailings: ['1'], retired: { option: 'deleted by filter' } }],
+	};
+	const modal = dialog(page);
+	for (const block of [false, true]) {
+		const board = block ? await gutenberg(page) : await draft(page);
+		if (block) await insert(page, { panelsData: original });
+		else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), original);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').click();
+		assert.equal(
+			await page.evaluate(() => !!window.SiteOriginPanelsConfig.widgetFormAjax),
+			block,
+		);
+		await modal.getByRole('listbox', { name: 'Sailings' }).selectOption(['0', '2']);
+		await modal.getByRole('checkbox', { name: 'Return ticket' }).check();
+		assert.equal(await modal.getByRole('checkbox', { name: 'Alerts' }).isChecked(), false);
+		await apply(page);
+		await modal.waitFor({ state: 'hidden' });
+		const verify = async () => {
+			const data = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			const [guide] = data.widgets;
+			assert.deepEqual(guide.sailings, ['0', '2']);
+			assert.equal(guide.return, true);
+			assert.equal(guide.alerts, undefined);
+			assert.equal(guide.retired, undefined);
+			assert.deepEqual(guide.regions, payload.regions);
+		};
+		await verify();
+		if (block) await gutenberg(page, await saveBlock(page));
+		else await saveClassic(page);
+		await verify();
+	}
+}
