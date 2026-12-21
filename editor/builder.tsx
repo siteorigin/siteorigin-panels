@@ -1,3 +1,4 @@
+import { permissions, allowedChange, editable } from './supports.ts';
 import { Canvas } from './canvas.tsx';
 import { config, failure, type BuilderInput, type LayoutInput } from './config.ts';
 import { commit, current, jump, restore, start, type History } from './history.ts';
@@ -169,10 +170,11 @@ function Editor({
 	toggleSelection,
 	live: initialLive = false,
 }: BuilderProps) {
+	const supports = permissions(kind === 'field' ? undefined : config.builderSupports);
 	const [history, render] = useState<History | null>(() => input(value));
 	const [modal, open] = useState<Modal | null>(null);
 	const [active, choose] = useState<Address | undefined>(undefined);
-	const [live, expand] = useState(initialLive);
+	const [live, expand] = useState(initialLive && supports.liveEditor);
 	const [device, setDevice] = useState<Device>('desktop');
 	const [info, say] = useState('');
 	const [error, fail] = useState('');
@@ -242,9 +244,15 @@ function Editor({
 			close();
 			return;
 		}
+		if (!allowedChange(current(history), next, supports)) {
+			invalid(__('This change is restricted by the layout template.', 'siteorigin-panels'));
+			close();
+			return;
+		}
 		publish(commit(history, next, label, group), label);
 	}
 	function step(delta: number) {
+		if (!supports.history) return;
 		const timeline = hostState.current;
 		if (!timeline) return;
 		publish(
@@ -259,18 +267,23 @@ function Editor({
 		return { ...address, position: columnAt(page, address).widgets.length };
 	}
 	function openRow(index?: number, styles = false) {
+		if (!(index === undefined ? supports.addRow : supports.editRow)) return;
 		edit?.();
 		open({ kind: 'row', index, styles });
 	}
 	function begin(target?: Target) {
+		if (!supports.addWidget) return;
 		edit?.();
 		if (history) open({ kind: 'pick', to: target || destination(current(history)) });
 	}
 	function editWidget(to: Target, styles = false) {
 		if (!history) return;
-		open({ kind: 'widget', to, widget: widgetAt(current(history), to), create: false, styles });
+		const widget = widgetAt(current(history), to);
+		if (!editable(widget, supports)) return;
+		open({ kind: 'widget', to, widget, create: false, styles: styles && supports.addWidget });
 	}
 	function openLive() {
+		if (!supports.liveEditor) return;
 		collapse(false);
 		expand(true);
 	}
@@ -281,11 +294,11 @@ function Editor({
 			setData: (data) => apply(read(data), __('Change layout', 'siteorigin-panels')),
 			addRow: () => openRow(),
 			addWidget: () => begin(),
-			showHistory: () => open({ kind: 'history' }),
-			showLibrary: () => open({ kind: 'library' }),
+			showHistory: () => supports.history && open({ kind: 'history' }),
+			showLibrary: () => supports.prebuilt && open({ kind: 'library' }),
 			openEditor: () => edit?.(),
 			openLive,
-			convert: () => open({ kind: 'core' }),
+			convert: () => supports.revertToEditor && open({ kind: 'core' }),
 			undo: () => step(-1),
 			redo: () => step(1),
 		};
@@ -384,6 +397,7 @@ function Editor({
 					<WidgetDialog
 						key={state.widget.key}
 						Nested={LayoutField}
+						contentOnly={!supports.addWidget}
 						widget={state.widget}
 						create={state.create}
 						close={close}
@@ -560,6 +574,7 @@ function Editor({
 	const actions: MenuAction[] = [
 		{
 			label: __('Layouts and import', 'siteorigin-panels'),
+			hidden: !supports.prebuilt,
 			icon: 'grid',
 			run: () => open({ kind: 'library' }),
 		},
@@ -577,11 +592,12 @@ function Editor({
 		},
 		{
 			label: __('Paste', 'siteorigin-panels'),
+			hidden: !supports.addWidget && !supports.addRow && !supports.prebuilt,
 			icon: 'paste',
 			run: () => open({ kind: 'paste' }),
 		},
 	];
-	if (convert && page.rows.length)
+	if (convert && supports.revertToEditor && page.rows.length)
 		actions.push(
 			{
 				label: __('Convert to Layout block', 'siteorigin-panels'),
@@ -594,7 +610,7 @@ function Editor({
 				run: () => open({ kind: 'convert', intent: 'classic' }),
 			},
 		);
-	if (toBlocks)
+	if (toBlocks && supports.revertToEditor)
 		actions.push({
 			label: __('Convert to WordPress blocks', 'siteorigin-panels'),
 			icon: 'convert',
@@ -609,13 +625,17 @@ function Editor({
 				aria-label={__('Layout tools', 'siteorigin-panels')}
 			>
 				<div className="sop-actions sop-toolbar__insert">
-					<Button tone="primary" icon="add" onClick={() => begin()}>
-						{__('Add widget', 'siteorigin-panels')}
-					</Button>
-					<Button icon="row" onClick={() => openRow()}>
-						{__('Add row', 'siteorigin-panels')}
-					</Button>
-					{!compact && (
+					{supports.addWidget && (supports.addRow || !!addresses(page).length) && (
+						<Button tone="primary" icon="add" onClick={() => begin()}>
+							{__('Add widget', 'siteorigin-panels')}
+						</Button>
+					)}
+					{supports.addRow && (
+						<Button icon="row" onClick={() => openRow()}>
+							{__('Add row', 'siteorigin-panels')}
+						</Button>
+					)}
+					{supports.prebuilt && !compact && (
 						<Button
 							icon="grid"
 							className="sop-toolbar__layouts"
@@ -626,24 +646,28 @@ function Editor({
 					)}
 				</div>
 				<div className="sop-actions sop-toolbar__edit">
-					<Tool
-						icon="undo"
-						label={__('Undo', 'siteorigin-panels')}
-						disabled={timeline.cursor === 0}
-						onClick={() => step(-1)}
-					/>
-					<Tool
-						icon="redo"
-						label={__('Redo', 'siteorigin-panels')}
-						disabled={timeline.cursor === timeline.entries.length - 1}
-						onClick={() => step(1)}
-					/>
-					<Tool
-						icon="history"
-						label={__('History', 'siteorigin-panels')}
-						onClick={() => open({ kind: 'history' })}
-					/>
-					{!compact && (
+					{supports.history && (
+						<>
+							<Tool
+								icon="undo"
+								label={__('Undo', 'siteorigin-panels')}
+								disabled={timeline.cursor === 0}
+								onClick={() => step(-1)}
+							/>
+							<Tool
+								icon="redo"
+								label={__('Redo', 'siteorigin-panels')}
+								disabled={timeline.cursor === timeline.entries.length - 1}
+								onClick={() => step(1)}
+							/>
+							<Tool
+								icon="history"
+								label={__('History', 'siteorigin-panels')}
+								onClick={() => open({ kind: 'history' })}
+							/>
+						</>
+					)}
+					{supports.liveEditor && !compact && (
 						<Tool
 							icon="preview"
 							label={__('Live editor', 'siteorigin-panels')}
@@ -663,6 +687,7 @@ function Editor({
 	}
 	const canvas = (
 		<Canvas
+			supports={supports}
 			page={page}
 			apply={apply}
 			editRow={openRow}
@@ -676,7 +701,7 @@ function Editor({
 			active={active}
 			choose={choose}
 			toggleSelection={live ? undefined : toggleSelection}
-			fromContent={source ? addExisting : undefined}
+			fromContent={source && supports.addRow && supports.addWidget ? addExisting : undefined}
 		/>
 	);
 
@@ -731,6 +756,7 @@ function Editor({
 			onKeyDown={(event) => {
 				if (
 					modal ||
+					!supports.history ||
 					kind === 'block' ||
 					!(event.metaKey || event.ctrlKey) ||
 					event.key.toLowerCase() !== 'z' ||

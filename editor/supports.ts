@@ -1,0 +1,109 @@
+import { bool, fields, type Page, type Widget } from './layout.ts';
+
+const features = [
+	'addRow',
+	'editRow',
+	'moveRow',
+	'deleteRow',
+	'addWidget',
+	'editWidget',
+	'moveWidget',
+	'deleteWidget',
+	'prebuilt',
+	'history',
+	'liveEditor',
+	'revertToEditor',
+] as const;
+
+export type Supports = Record<(typeof features)[number], boolean>;
+
+/** A missing setting keeps its historical default of true. */
+export function permissions(value?: unknown): Supports {
+	const options = fields(value);
+	return Object.fromEntries(
+		features.map((key) => [key, !(key in options) || bool(options[key])]),
+	) as Supports;
+}
+
+export function editable(widget: Widget, supports: Supports): boolean {
+	return supports.editWidget && !bool(widget.info.read_only);
+}
+
+// Keep relative order when inserts or deletions alone are permitted.
+function order(before: { key: string }[], after: { key: string }[]): boolean {
+	const offsets = new Map(before.map(({ key }, i) => [key, i]));
+	let last = -1;
+	for (const item of after) {
+		const index = offsets.get(item.key);
+		if (index === undefined) continue;
+		if (index <= last) return false;
+		last = index;
+	}
+	return true;
+}
+
+function widgets(page: Page) {
+	const table = new Map<string, { widget: Widget; column: string }>();
+	for (const row of page.rows)
+		for (const column of row.columns)
+			for (const widget of column.widgets)
+				table.set(widget.key, { widget, column: column.key });
+	return table;
+}
+
+/** Extensions, clipboard operations and command calls can skip the toolbar.
+ * Check those mutations against the same rules. PHP enforces the template
+ * independently when saving a post. */
+export function allowedChange(before: Page, after: Page, supports: Supports): boolean {
+	const original = new Map(before.rows.map((row) => [row.key, row]));
+	const proposed = new Map(after.rows.map((row) => [row.key, row]));
+	if (!supports.moveRow && !order(before.rows, after.rows)) return false;
+	if (!supports.deleteRow && before.rows.some((row) => !proposed.has(row.key))) return false;
+	for (const row of after.rows) {
+		const previous = original.get(row.key);
+		if (!previous) {
+			if (!supports.addRow) return false;
+			continue;
+		}
+		if (
+			!supports.editRow &&
+			(previous.fields !== row.fields ||
+				previous.columns.length !== row.columns.length ||
+				row.columns.some((column, index) => {
+					const old = previous.columns[index];
+					return column.key !== old.key || column.fields !== old.fields;
+				}))
+		)
+			return false;
+		if (!supports.moveWidget) {
+			const columns = new Map(previous.columns.map((column) => [column.key, column]));
+			for (const column of row.columns) {
+				const old = columns.get(column.key);
+				if (old && !order(old.widgets, column.widgets)) return false;
+			}
+		}
+	}
+
+	const old = widgets(before);
+	const next = widgets(after);
+	for (const [key, { widget, column }] of old) {
+		const updated = next.get(key);
+		const locked = bool(widget.info.read_only);
+		if (!updated) {
+			if (!supports.deleteWidget || locked) return false;
+			continue;
+		}
+		if (updated.column !== column && (!supports.moveWidget || locked)) return false;
+		if (updated.widget === widget) continue;
+		if (!editable(widget, supports)) return false;
+		// CPT template settings own names, styling and placement. An instance
+		// edit can still update the raw flag used during widget validation.
+		if (!supports.addWidget) {
+			const { raw: _before, ...from } = widget.info;
+			const { raw: _after, ...to } = updated.widget.info;
+			if (JSON.stringify(from) !== JSON.stringify(to)) return false;
+		}
+	}
+	if (!supports.addWidget) for (const key of next.keys()) if (!old.has(key)) return false;
+	return true;
+}

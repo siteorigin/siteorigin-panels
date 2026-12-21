@@ -1,3 +1,4 @@
+import { permissions } from './supports.ts';
 import { asGroup, transforms } from './blocks.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config } from './config.ts';
@@ -29,6 +30,7 @@ function describe(value: unknown) {
 }
 
 function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, context }: Edit) {
+	const supports = permissions(config.builderSupports);
 	const { BlockControls, InspectorControls, useBlockProps } = wp.blockEditor;
 	const { Button, ToolbarButton, ToolbarGroup, PanelBody } = wp.components;
 	const props = useBlockProps({
@@ -62,11 +64,12 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 			const blocks = select('core/block-editor');
 			const root = blocks.getBlockRootClientId?.(clientId);
 			return (
+				supports.revertToEditor &&
 				blocks.canRemoveBlock?.(clientId) !== false &&
 				blocks.canInsertBlockType?.('core/group', root) !== false
 			);
 		},
-		[clientId],
+		[clientId, supports.revertToEditor],
 	);
 	return (
 		<div {...props}>
@@ -87,17 +90,19 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 							<ToolbarButton
 								icon={<Icon name="add" size={20} />}
 								label={__('Add widget', 'siteorigin-panels')}
+								disabled={!supports.addWidget}
 								onClick={() => api.current?.addWidget()}
 							/>
 							<ToolbarButton
 								icon={<Icon name="row" size={20} />}
 								label={__('Add row', 'siteorigin-panels')}
+								disabled={!supports.addRow}
 								onClick={() => api.current?.addRow()}
 							/>
 							<ToolbarButton
 								icon={<Icon name="expand" size={20} />}
 								label={__('Live editor', 'siteorigin-panels')}
-								disabled={!filled}
+								disabled={!filled || !supports.liveEditor}
 								onClick={() => api.current?.openLive()}
 							/>
 						</ToolbarGroup>
@@ -128,19 +133,21 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 								</Button>
 								<Button
 									variant="secondary"
+									disabled={!supports.prebuilt}
 									onClick={() => api.current?.showLibrary()}
 								>
 									{__('Layouts and import', 'siteorigin-panels')}
 								</Button>
 								<Button
 									variant="secondary"
+									disabled={!supports.history}
 									onClick={() => api.current?.showHistory()}
 								>
 									{__('Layout history', 'siteorigin-panels')}
 								</Button>
 								<Button
 									variant="secondary"
-									disabled={!filled}
+									disabled={!filled || !supports.liveEditor}
 									onClick={() => api.current?.openLive()}
 								>
 									{__('Open live editor', 'siteorigin-panels')}

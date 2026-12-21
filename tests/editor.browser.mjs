@@ -818,3 +818,82 @@ test(
 		assert.match(saved.attributes.soFallback, /café/);
 	},
 );
+
+test(
+	'Template controls lock layout structure and metadata while allowing editable widget settings',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.builderSupports = {
+				addRow: false,
+				editRow: false,
+				deleteRow: false,
+				moveRow: false,
+				addWidget: false,
+				moveWidget: false,
+				deleteWidget: false,
+				editWidget: true,
+				history: true,
+				liveEditor: true,
+				prebuilt: false,
+				revertToEditor: false,
+			};
+		});
+		const data = {
+			grids: [{ cells: 2 }],
+			grid_cells: [
+				{ grid: 0, weight: 0.45 },
+				{ grid: 0, weight: 0.55 },
+			],
+			widgets: [0, 1].map((i) => ({
+				title: i === 0 ? 'Permanent title' : 'Editable title',
+				text: 'Body text',
+				panels_info: {
+					class: 'WP_Widget_Text',
+					grid: 0,
+					cell: i,
+					id: i,
+					read_only: i === 0,
+					label: 'Heading ' + (i + 1),
+					style: { padding: '2px' },
+				},
+			})),
+		};
+		await insert(page, { panelsData: data });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		assert.equal(
+			await board
+				.locator('.sop-handle,.sop-add-widget,.sop-insert-row,[role="separator"]')
+				.count(),
+			0,
+		);
+		assert.equal(await control(board, 'Add widget').count(), 0);
+		assert.equal(await control(board, 'Layouts').count(), 0);
+		const widgets = board.locator('.sop-card-main');
+		assert.equal(await widgets.first().isDisabled(), true);
+		await widgets.last().click();
+		assert.equal(await control(dialog(page), 'Styles').count(), 0);
+		assert.equal(await control(dialog(page), 'Label').count(), 0);
+		await textbox(page, 'Title').fill('A new title');
+		await apply(page);
+		const result = (await getBlocks(page))[0].attributes.panelsData;
+		assert.deepEqual(result.grids, data.grids);
+		assert.deepEqual(result.grid_cells, data.grid_cells);
+		assert.deepEqual(result.widgets[0], data.widgets[0]);
+		assert.equal(result.widgets[1].title, 'A new title');
+		assert.equal(result.widgets[1].panels_info.label, data.widgets[1].panels_info.label);
+		assert.deepEqual(result.widgets[1].panels_info.style, data.widgets[1].panels_info.style);
+		await control(board, 'Undo').click();
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, data);
+		await control(board, 'Live editor').click();
+		const preview = page.frameLocator('iframe.sop-frame');
+		await preview.getByText('Permanent title').click();
+		assert.equal(await page.locator('.sop-modal').count(), 1);
+		await preview.getByText('Editable title').click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Editable title');
+	},
+);

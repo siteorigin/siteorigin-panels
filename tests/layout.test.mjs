@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { allowedChange, editable, permissions } from '../editor/supports.ts';
 import assert from 'node:assert/strict';
 import * as graph from '../editor/layout.ts';
 import * as replay from '../editor/history.ts';
@@ -118,12 +119,23 @@ test('legacy references and keyed rows survive a field edit', () => {
 	assert.equal(graph.read(merged).rows[1].fields.label, 'Notes');
 });
 
-test('visual order can differ from storage order until the next change', () => {
+test('widget edits preserve storage order until the user also changes the layout', () => {
 	const data = seed();
 	data.widgets.unshift(data.widgets.pop());
 	const page = graph.read(data);
 	assert.deepEqual(graph.targetForIndex(page, 0), last);
 	assert.deepEqual(graph.write(page), data);
+	const widget = graph.widgetAt(page, first);
+	const edited = graph.widgetEdit(page, first, {
+		...widget,
+		instance: { ...widget.instance, text: 'Updated' },
+	});
+	assert.deepEqual(graph.write(edited), {
+		...data,
+		widgets: data.widgets.map((item, i) => (i === 1 ? { ...item, text: 'Updated' } : item)),
+	});
+	assert.deepEqual(graph.targetForIndex(edited, 0), last);
+	assert.deepEqual(graph.targetForIndex(edited, 1), first);
 	const update = graph.rowEdit(page, 0, {
 		...page.rows[0],
 		fields: { ...page.rows[0].fields, label: 'New' },
@@ -227,4 +239,65 @@ test('5,000 deterministic drag and resize transactions retain each widget exactl
 		}
 		noDrop(page);
 	}
+});
+
+test('Template locks allow instance updates but preserve structure, widget identities and labels', () => {
+	const options = permissions({
+		addWidget: false,
+		deleteWidget: false,
+		moveWidget: false,
+		addRow: '0',
+		editRow: false,
+		deleteRow: false,
+		moveRow: false,
+		prebuilt: false,
+		revertToEditor: false,
+	});
+	assert.equal(options.liveEditor, true);
+	assert.equal(options.history, true);
+	const original = seed();
+	original.widgets[1].panels_info.read_only = true;
+	const page = graph.read(original);
+	const second = { ...first, position: 1 };
+	const text = graph.widgetAt(page, first);
+	const locked = graph.widgetAt(page, second);
+	assert.equal(editable(text, options), true);
+	assert.equal(editable(locked, options), false);
+	const edit = graph.widgetEdit(page, first, {
+		...text,
+		instance: { ...text.instance, text: 'Hello' },
+		info: { ...text.info, raw: true },
+	});
+	assert.equal(allowedChange(page, edit, options), true);
+	for (const blocked of [
+		graph.widgetEdit(page, second, { ...locked, instance: { text: 'Changed' } }),
+		graph.widgetEdit(page, first, { ...text, info: { ...text.info, label: 'New' } }),
+		graph.widgetEdit(page, first, { ...text, info: { ...text.info, style: { color: 'red' } } }),
+		graph.widgetInsert(page, first, graph.cloneWidget(text)),
+		graph.widgetDelete(page, first),
+		graph.widgetMove(page, first, second),
+		graph.widgetMove(page, first, last),
+		graph.rowEdit(page, 0, graph.resizeRow(page.rows[0], [1])),
+		graph.rowEdit(page, 0, { ...page.rows[0], fields: { style: { color: 'red' } } }),
+		graph.rowInsert(page, 0, graph.newRow()),
+		graph.rowDelete(page, 1),
+		graph.rowMove(page, 0, 1),
+		graph.read(seed()),
+	])
+		assert.equal(allowedChange(page, blocked, options), false);
+	assert.equal(allowedChange(page, edit, { ...options, editWidget: false }), false);
+});
+
+test('Independent reorder locks allow insertion and deletion without changing relative order', () => {
+	const options = permissions({ moveRow: false, moveWidget: false });
+	const page = graph.read(seed());
+	assert.equal(allowedChange(page, graph.rowInsert(page, 0, graph.newRow()), options), true);
+	assert.equal(allowedChange(page, graph.rowDelete(page, 0), options), true);
+	assert.equal(
+		allowedChange(page, graph.widgetInsert(page, first, graph.createWidget('Test')), options),
+		true,
+	);
+	assert.equal(allowedChange(page, graph.widgetDelete(page, first), options), true);
+	assert.equal(allowedChange(page, graph.widgetMove(page, first, last), options), false);
+	assert.equal(allowedChange(page, graph.rowMove(page, 0, 1), options), false);
 });

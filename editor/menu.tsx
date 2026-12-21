@@ -24,6 +24,7 @@ export type MenuAction = {
 	run: () => void;
 	priority?: number;
 	confirm?: boolean;
+	hidden?: boolean;
 	disabled?: boolean;
 	destructive?: boolean;
 };
@@ -110,10 +111,12 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 	const { page, apply, subject, actions } = props;
 	const context = kind(subject);
 	const registered = config.contextualActions?.[context] || {};
-	const standard = actions.map((item, i) => ({
-		...item,
-		priority: item.priority ?? (item.destructive ? 100 : 10 + i * 10),
-	}));
+	const standard = actions
+		.filter((item) => !item.hidden)
+		.map((item, i) => ({
+			...item,
+			priority: item.priority ?? (item.destructive ? 100 : 10 + i * 10),
+		}));
 	const custom: MenuAction[] = [];
 	for (const [action, spec] of Object.entries(registered)) {
 		if (!spec || typeof spec.title !== 'string' || !spec.title.trim()) continue;

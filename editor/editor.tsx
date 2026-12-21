@@ -1,3 +1,4 @@
+import { permissions, type Supports } from './supports.ts';
 import { registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
@@ -103,6 +104,7 @@ function initialize(container: HTMLElement, options: Options) {
 	const source = sourceField(container);
 	const isPost = container.hasAttribute('data-so-post');
 	const home = container.hasAttribute('data-so-home');
+	const supports = permissions(isPost || home ? config.builderSupports : undefined);
 	const initial = options.value !== undefined ? options.value : source ? source.value : false;
 	const legacy = container.classList.contains('siteorigin-page-builder-widget');
 	const pane = container.hasAttribute('data-so-nested') || legacy;
@@ -161,7 +163,18 @@ function initialize(container: HTMLElement, options: Options) {
 		...events,
 		el: element,
 		$el: window.jQuery?.(element),
-		config: { editorType: isPost ? 'tinyMCE' : 'standalone', postId: config.postId },
+		config: {
+			editorType: isPost ? 'tinyMCE' : 'standalone',
+			postId: config.postId,
+			builderType: isPost || home ? config.builderType : 'standalone',
+			supports,
+		},
+		supports: (feature: keyof Supports | 'rowAction' | 'widgetAction') =>
+			feature === 'rowAction'
+				? supports.addRow || supports.editRow || supports.deleteRow
+				: feature === 'widgetAction'
+					? supports.addWidget || supports.editWidget || supports.deleteWidget
+					: supports[feature],
 		getData: () => commands.current?.getData() ?? write(read(blank ? false : initial)),
 		setData: (value: unknown) => run((api) => api.setData(value)),
 		displayAddRowDialog: () => run((api) => api.addRow()),
@@ -195,6 +208,7 @@ function initialize(container: HTMLElement, options: Options) {
 			() =>
 				!isPost ||
 				loaded !== 'empty' ||
+				!supports.revertToEditor ||
 				!sourceContent().trim() ||
 				bool(config.settings['load-on-attach']),
 		);

@@ -203,6 +203,7 @@ type WidgetInput = {
 	close: () => void;
 	Nested: React.ComponentType<LayoutInput>;
 	initialStyles?: boolean;
+	contentOnly?: boolean;
 	back?: () => void;
 };
 export function WidgetDialog({
@@ -212,6 +213,7 @@ export function WidgetDialog({
 	close,
 	Nested,
 	initialStyles = false,
+	contentOnly = false,
 	back,
 }: WidgetInput) {
 	const name = className(widget.info.class);
@@ -316,7 +318,15 @@ export function WidgetDialog({
 					__('The widget could not be saved. Check its settings.', 'siteorigin-panels'),
 				);
 			if (create) remember(name);
-			apply(accepted);
+			apply(
+				contentOnly
+					? {
+							...widget,
+							instance: accepted.instance,
+							info: { ...widget.info, raw: accepted.info.raw },
+						}
+					: accepted,
+			);
 		} catch (reason) {
 			if (!controller.signal.aborted) failed(failure(reason));
 		} finally {
@@ -418,7 +428,15 @@ export function WidgetDialog({
 							label: __('Content', 'siteorigin-panels'),
 							icon: 'widget',
 						},
-						{ id: 'styles', label: __('Styles', 'siteorigin-panels'), icon: 'style' },
+						...(contentOnly
+							? []
+							: [
+									{
+										id: 'styles' as const,
+										label: __('Styles', 'siteorigin-panels'),
+										icon: 'style' as const,
+									},
+								]),
 						{
 							id: 'preview',
 							label: __('Preview', 'siteorigin-panels'),
@@ -427,14 +445,16 @@ export function WidgetDialog({
 						},
 					]}
 				/>
-				<Button
-					tone="plain"
-					icon="edit"
-					aria-pressed={showLabel}
-					onClick={() => reveal(!showLabel)}
-				>
-					{__('Label', 'siteorigin-panels')}
-				</Button>
+				{!contentOnly && (
+					<Button
+						tone="plain"
+						icon="edit"
+						aria-pressed={showLabel}
+						onClick={() => reveal(!showLabel)}
+					>
+						{__('Label', 'siteorigin-panels')}
+					</Button>
+				)}
 			</div>
 			<div className="sop-inset sop-stack">
 				{error && (
@@ -445,7 +465,7 @@ export function WidgetDialog({
 				{readOnly && (
 					<Message>{__('This widget is read-only.', 'siteorigin-panels')}</Message>
 				)}
-				{showLabel && (
+				{!contentOnly && showLabel && (
 					<label className="sop-field">
 						<span>{__('Widget label', 'siteorigin-panels')}</span>
 						<input
@@ -471,7 +491,7 @@ export function WidgetDialog({
 				>
 					{form()}
 				</div>
-				{tab === 'styles' && (
+				{!contentOnly && tab === 'styles' && (
 					<Styles
 						type="widget"
 						style={fields(draft.info.style)}

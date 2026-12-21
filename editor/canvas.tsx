@@ -1,3 +1,4 @@
+import { editable, type Supports } from './supports.ts';
 import { className, config, label, rowColor, widgetSubtitle, widgetTitle } from './config.ts';
 import { useReorder } from './drag.ts';
 import {
@@ -31,6 +32,7 @@ const { useState } = wp.element;
 const { __, sprintf } = wp.i18n;
 
 type Props = {
+	supports: Supports;
 	page: Page;
 	apply: (page: Page, label: string, group?: string) => void;
 	editRow: (index?: number, styles?: boolean) => void;
@@ -48,6 +50,7 @@ type Props = {
 };
 
 export function Canvas({
+	supports,
 	page,
 	apply,
 	editRow,
@@ -66,6 +69,12 @@ export function Canvas({
 	const reorder = useReorder(page, apply, toggleSelection);
 	const [draft, setDraft] = useState<Row | null>(null);
 	if (!page.rows.length) {
+		if (!supports.addRow)
+			return (
+				<div className="sop-empty">
+					{__('No rows in this template.', 'siteorigin-panels')}
+				</div>
+			);
 		const choices = [
 			{ layout: [1], label: __('One column', 'siteorigin-panels') },
 			{ layout: [1, 1], label: __('Two columns', 'siteorigin-panels') },
@@ -117,7 +126,8 @@ export function Canvas({
 		const name = className(widget.info.class);
 		const missing = !config.widgets[name] && !window.SiteOriginWidgets?.hasWidget(name);
 		const detail = missing ? __('Widget unavailable', 'siteorigin-panels') : subtitle;
-		const locked = bool(widget.info.read_only);
+		const locked = !editable(widget, supports);
+		const movable = supports.moveWidget && !bool(widget.info.read_only);
 		const move = (step: number) => {
 			const position = target.position + step;
 			if (position >= 0 && position < col.widgets.length)
@@ -134,26 +144,37 @@ export function Canvas({
 				data-so-widget-index={target.position}
 				data-so-menu="widget"
 			>
-				<Tool
-					icon="drag"
-					className="sop-handle"
-					label={sprintf(__('Move %s', 'siteorigin-panels'), title)}
-					onPointerDown={(event) => reorder(event, { kind: 'widget', from: target })}
-					onKeyDown={(event) => {
-						if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-						event.preventDefault();
-						event.stopPropagation();
-						move(event.key === 'ArrowUp' ? -1 : 1);
-					}}
-					onClick={() => moveWidget(target)}
-				/>
+				{movable && (
+					<Tool
+						icon="drag"
+						className="sop-handle"
+						label={sprintf(__('Move %s', 'siteorigin-panels'), title)}
+						onPointerDown={(event) => reorder(event, { kind: 'widget', from: target })}
+						onKeyDown={(event) => {
+							if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+							event.preventDefault();
+							event.stopPropagation();
+							move(event.key === 'ArrowUp' ? -1 : 1);
+						}}
+						onClick={() => moveWidget(target)}
+					/>
+				)}
 				<button
 					type="button"
 					className="sop-card-main"
-					title={sprintf(__('Edit %s', 'siteorigin-panels'), title)}
+					disabled={locked}
+					title={
+						locked
+							? __('This widget is read-only.', 'siteorigin-panels')
+							: sprintf(__('Edit %s', 'siteorigin-panels'), title)
+					}
 					onClick={() => editWidget(target)}
 				>
-					<span className="sop-sr-only">{__('Edit widget', 'siteorigin-panels')}</span>
+					<span className="sop-sr-only">
+						{locked
+							? __('Read-only widget', 'siteorigin-panels')
+							: __('Edit widget', 'siteorigin-panels')}
+					</span>
 					<WidgetIcon name={name} />
 					<span className="sop-card-text">
 						<strong>{title}</strong>
@@ -169,34 +190,40 @@ export function Canvas({
 					actions={[
 						{
 							label: __('Edit widget', 'siteorigin-panels'),
+							hidden: locked,
 							icon: 'edit',
 							run: () => editWidget(target),
 						},
 						{
 							label: __('Widget styles', 'siteorigin-panels'),
+							hidden: locked || !supports.addWidget,
 							icon: 'style',
 							disabled: locked,
 							run: () => editWidget(target, true),
 						},
 						{
 							label: __('Move to…', 'siteorigin-panels'),
+							hidden: !movable,
 							icon: 'row',
 							run: () => moveWidget(target),
 						},
 						{
 							label: __('Move up', 'siteorigin-panels'),
+							hidden: !movable,
 							icon: 'up',
 							disabled: target.position === 0,
 							run: () => move(-1),
 						},
 						{
 							label: __('Move down', 'siteorigin-panels'),
+							hidden: !movable,
 							icon: 'down',
 							disabled: target.position === col.widgets.length - 1,
 							run: () => move(1),
 						},
 						{
 							label: __('Duplicate', 'siteorigin-panels'),
+							hidden: !supports.addWidget,
 							icon: 'copy',
 							run: () =>
 								apply(
@@ -211,11 +238,13 @@ export function Canvas({
 						},
 						{
 							label: __('Paste below', 'siteorigin-panels'),
+							hidden: !supports.addWidget,
 							icon: 'paste',
 							run: () => paste(after),
 						},
 						{
 							label: __('Delete widget', 'siteorigin-panels'),
+							hidden: !supports.deleteWidget || bool(widget.info.read_only),
 							icon: 'remove',
 							destructive: true,
 							disabled: locked,
@@ -261,41 +290,61 @@ export function Canvas({
 					>
 						<div className="sop-row-heading">
 							<div className="sop-row-name">
-								<Tool
-									icon="drag"
-									className="sop-handle so-row-move"
-									label={sprintf(__('Move %s', 'siteorigin-panels'), name)}
-									title={__(
-										'Drag or use the up and down arrow keys',
-										'siteorigin-panels',
-									)}
-									disabled={page.rows.length === 1}
-									onPointerDown={(event) =>
-										reorder(event, { kind: 'row', index: ri })
-									}
-									onKeyDown={(event) => {
-										if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
-											return;
-										event.preventDefault();
-										event.stopPropagation();
-										move(event.key === 'ArrowUp' ? -1 : 1);
-									}}
-								/>
-								<Button tone="plain" className="sop-row-label" onClick={menu}>
+								{supports.moveRow && (
+									<Tool
+										icon="drag"
+										className="sop-handle so-row-move"
+										label={sprintf(__('Move %s', 'siteorigin-panels'), name)}
+										title={__(
+											'Drag or use the up and down arrow keys',
+											'siteorigin-panels',
+										)}
+										disabled={page.rows.length === 1}
+										onPointerDown={(event) =>
+											reorder(event, { kind: 'row', index: ri })
+										}
+										onKeyDown={(event) => {
+											if (
+												event.key !== 'ArrowUp' &&
+												event.key !== 'ArrowDown'
+											)
+												return;
+											event.preventDefault();
+											event.stopPropagation();
+											move(event.key === 'ArrowUp' ? -1 : 1);
+										}}
+									/>
+								)}
+								<Button
+									disabled={!supports.editRow}
+									tone="plain"
+									className="sop-row-label"
+									onClick={menu}
+								>
 									{name}
 								</Button>
 							</div>
 							<div className="sop-actions">
-								<Tool
-									icon="edit"
-									label={sprintf(__('Edit %s', 'siteorigin-panels'), name)}
-									onClick={menu}
-								/>
-								<Tool
-									icon="style"
-									label={sprintf(__('Styles for %s', 'siteorigin-panels'), name)}
-									onClick={() => editRow(ri, true)}
-								/>
+								{supports.editRow && (
+									<>
+										<Tool
+											icon="edit"
+											label={sprintf(
+												__('Edit %s', 'siteorigin-panels'),
+												name,
+											)}
+											onClick={menu}
+										/>
+										<Tool
+											icon="style"
+											label={sprintf(
+												__('Styles for %s', 'siteorigin-panels'),
+												name,
+											)}
+											onClick={() => editRow(ri, true)}
+										/>
+									</>
+								)}
 								<Actions
 									page={page}
 									apply={apply}
@@ -304,18 +353,21 @@ export function Canvas({
 									actions={[
 										{
 											label: __('Move up', 'siteorigin-panels'),
+											hidden: !supports.moveRow,
 											icon: 'up',
 											disabled: ri === 0,
 											run: () => move(-1),
 										},
 										{
 											label: __('Move down', 'siteorigin-panels'),
+											hidden: !supports.moveRow,
 											icon: 'down',
 											disabled: ri === page.rows.length - 1,
 											run: () => move(1),
 										},
 										{
 											label: __('Duplicate row', 'siteorigin-panels'),
+											hidden: !supports.addRow,
 											icon: 'copy',
 											run: () =>
 												apply(
@@ -330,6 +382,7 @@ export function Canvas({
 										},
 										{
 											label: __('Paste below', 'siteorigin-panels'),
+											hidden: !supports.addRow,
 											icon: 'paste',
 											run: () =>
 												paste({
@@ -339,6 +392,7 @@ export function Canvas({
 										},
 										{
 											label: __('Delete row', 'siteorigin-panels'),
+											hidden: !supports.deleteRow,
 											icon: 'remove',
 											destructive: true,
 											run: () =>
@@ -354,7 +408,11 @@ export function Canvas({
 							</div>
 						</div>
 						{!count ? (
-							<Button onClick={menu}>{__('Add columns', 'siteorigin-panels')}</Button>
+							supports.editRow && (
+								<Button onClick={menu}>
+									{__('Add columns', 'siteorigin-panels')}
+								</Button>
+							)
 						) : (
 							<div
 								className="sop-columns so-cells"
@@ -384,6 +442,7 @@ export function Canvas({
 												<div className="sop-column-head">
 													<Button
 														tone="plain"
+														disabled={!supports.editRow}
 														onClick={() => editColumn(addr)}
 														title={sprintf(
 															__(
@@ -403,104 +462,121 @@ export function Canvas({
 															)}
 														</span>
 														<span>{percentage(widths[ci])}%</span>
-														<Icon name="style" size={14} />
-													</Button>
-													<Actions
-														page={page}
-														apply={apply}
-														subject={addr}
-														label={sprintf(
-															__(
-																'%1$s, %2$s actions',
-																'siteorigin-panels',
-															),
-															name,
-															columnName(ci),
+														{supports.editRow && (
+															<Icon name="style" size={14} />
 														)}
-														actions={[
-															{
-																label: __(
-																	'Add widget',
+													</Button>
+													{(supports.addWidget || supports.editRow) && (
+														<Actions
+															page={page}
+															apply={apply}
+															subject={addr}
+															label={sprintf(
+																__(
+																	'%1$s, %2$s actions',
 																	'siteorigin-panels',
 																),
-																icon: 'add',
-																run: () =>
-																	addWidget({
-																		...addr,
-																		position:
-																			column.widgets.length,
-																	}),
-															},
-															{
-																label: __(
-																	'Column styles',
-																	'siteorigin-panels',
-																),
-																icon: 'style',
-																run: () => editColumn(addr),
-															},
-															{
-																label: __(
-																	'Paste',
-																	'siteorigin-panels',
-																),
-																icon: 'paste',
-																run: () =>
-																	paste({
-																		...addr,
-																		position:
-																			column.widgets.length,
-																	}),
-															},
-														]}
-													/>
+																name,
+																columnName(ci),
+															)}
+															actions={[
+																{
+																	label: __(
+																		'Add widget',
+																		'siteorigin-panels',
+																	),
+																	hidden: !supports.addWidget,
+																	icon: 'add',
+																	run: () =>
+																		addWidget({
+																			...addr,
+																			position:
+																				column.widgets
+																					.length,
+																		}),
+																},
+																{
+																	label: __(
+																		'Column styles',
+																		'siteorigin-panels',
+																	),
+																	hidden: !supports.editRow,
+																	icon: 'style',
+																	run: () => editColumn(addr),
+																},
+																{
+																	label: __(
+																		'Paste',
+																		'siteorigin-panels',
+																	),
+																	hidden: !supports.addWidget,
+																	icon: 'paste',
+																	run: () =>
+																		paste({
+																			...addr,
+																			position:
+																				column.widgets
+																					.length,
+																		}),
+																},
+															]}
+														/>
+													)}
 												</div>
 												<div className="sop-widget-list">
 													{column.widgets.map((_, position) =>
 														widgetCard({ ...addr, position }),
 													)}
 												</div>
-												<Button
-													tone="subtle"
-													className="sop-add-widget"
-													icon="add"
-													onClick={() =>
-														addWidget({
-															...addr,
-															position: column.widgets.length,
-														})
-													}
-													label={sprintf(
-														__(
-															'Add widget to %1$s, %2$s',
-															'siteorigin-panels',
-														),
-														name,
-														columnName(ci),
-													)}
-												>
-													<span>
-														{__('Add widget', 'siteorigin-panels')}
-													</span>
-												</Button>
-											</div>
-											{ci < count - 1 && (
-												<Divider
-													row={row}
-													index={ci}
-													onDraft={setDraft}
-													onChange={(updated) =>
-														apply(
-															rowEdit(page, ri, updated),
+												{supports.addWidget && (
+													<Button
+														tone="subtle"
+														className="sop-add-widget"
+														icon="add"
+														onClick={() =>
+															addWidget({
+																...addr,
+																position: column.widgets.length,
+															})
+														}
+														label={sprintf(
 															__(
-																'Resize columns',
+																'Add widget to %1$s, %2$s',
 																'siteorigin-panels',
 															),
-															'resize-' + row.key + '-' + ci,
-														)
-													}
-												/>
-											)}
+															name,
+															columnName(ci),
+														)}
+													>
+														<span>
+															{__('Add widget', 'siteorigin-panels')}
+														</span>
+													</Button>
+												)}
+											</div>
+											{ci < count - 1 &&
+												(!supports.editRow ? (
+													<span
+														aria-hidden="true"
+														className="sop-divider"
+													/>
+												) : (
+													<Divider
+														row={row}
+														index={ci}
+														onDraft={setDraft}
+														onChange={(updated) =>
+															apply(
+																rowEdit(page, ri, updated),
+																__(
+																	'Resize columns',
+																	'siteorigin-panels',
+																),
+																'resize-' + row.key + '-' + ci,
+															)
+														}
+													/>
+												))}
 										</wp.element.Fragment>
 									);
 								})}
@@ -509,9 +585,11 @@ export function Canvas({
 					</div>
 				);
 			})}
-			<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
-				{__('Add row', 'siteorigin-panels')}
-			</Button>
+			{supports.addRow && (
+				<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
+					{__('Add row', 'siteorigin-panels')}
+				</Button>
+			)}
 		</div>
 	);
 }

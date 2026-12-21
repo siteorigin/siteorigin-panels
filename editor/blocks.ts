@@ -1,4 +1,5 @@
-import { blockName, className, layoutClass } from './config.ts';
+import { permissions } from './supports.ts';
+import { blockName, className, layoutClass, config } from './config.ts';
 import {
 	bool,
 	createWidget,
@@ -447,7 +448,10 @@ export const transforms = {
 			blocks: ['core/group'],
 			isMatch: (attributes: Data) => {
 				try {
-					return !!read(attributes.panelsData).rows.length;
+					return (
+						permissions(config.builderSupports).revertToEditor &&
+						!!read(attributes.panelsData).rows.length
+					);
 				} catch {
 					return false;
 				}

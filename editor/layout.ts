@@ -148,8 +148,59 @@ function sameIndex(value: unknown, next: string | number): string | number {
 	return typeof value === 'string' && value === String(next) ? value : next;
 }
 
+// Some integrations omit optional coordinate fields or save widgets in a
+// different order from the rows they appear in. An instance edit must not
+// rewrite that template, even when the data has no explicit widget IDs.
+function originalStructure(page: Page): boolean {
+	const { original, initial, rows } = page;
+	if (!original || !initial || rows.length !== initial.length) return false;
+	if (rows === initial) return true;
+	return rows.every((row, ri) => {
+		const old = initial[ri];
+		if (row === old) return true;
+		if (
+			old.key !== row.key ||
+			old.id !== row.id ||
+			old.fields !== row.fields ||
+			old.columns.length !== row.columns.length
+		)
+			return false;
+		return row.columns.every((column, ci) => {
+			const prior = old.columns[ci];
+			if (column === prior) return true;
+			if (
+				prior.key !== column.key ||
+				prior.fields !== column.fields ||
+				prior.widgets.length !== column.widgets.length
+			)
+				return false;
+			return column.widgets.every((widget, i) => {
+				const previous = prior.widgets[i];
+				return (
+					widget === previous ||
+					(previous.key === widget.key &&
+						previous.originalIndex === widget.originalIndex &&
+						previous.info.grid === widget.info.grid &&
+						previous.info.cell === widget.info.cell)
+				);
+			});
+		});
+	});
+}
+
 export function write(page: Page): Layout {
-	if (page.rows === page.initial && page.original) return page.original;
+	if (page.original && originalStructure(page)) {
+		if (page.rows === page.initial) return page.original;
+		const widgets = page.original.widgets.slice();
+		for (const target of targets(page)) {
+			const widget = widgetAt(page, target);
+			widgets[widget.originalIndex!] = {
+				...widget.instance,
+				[widget.placement]: widget.info,
+			};
+		}
+		return { ...page.original, ...page.extra, widgets };
+	}
 	const keyed = page.rows.some((row) => !!row.id);
 	const cells: Data[] = [];
 	const widgets: Data[] = [];
@@ -369,11 +420,16 @@ export function widgetMove(page: Page, from: Target, to: Target): Page {
 	return widgetInsert(widgetDelete(page, from), to, widgetAt(page, from));
 }
 
-export function targetForIndex(page: Page, index: number): Target | undefined {
+export function indexTargets(page: Page): Target[] {
 	const list = targets(page);
-	return page.initial === page.rows
-		? list.find((target) => widgetAt(page, target).originalIndex === index)
-		: list[index];
+	if (!originalStructure(page)) return list;
+	const ordered: Target[] = [];
+	for (const target of list) ordered[widgetAt(page, target).originalIndex!] = target;
+	return ordered;
+}
+
+export function targetForIndex(page: Page, index: number): Target | undefined {
+	return indexTargets(page)[index];
 }
 export function addresses(page: Page): Address[] {
 	return page.rows.flatMap((r, row) => r.columns.map((_, column) => ({ row, column })));
