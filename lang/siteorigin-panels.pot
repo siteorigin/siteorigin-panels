@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T14:20:50+00:00\n"
+"POT-Creation-Date: 2026-12-21T14:31:25+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -179,7 +179,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:331
+#: src/Blocks.php:334
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
