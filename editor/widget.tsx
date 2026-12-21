@@ -14,6 +14,7 @@ import { usePostId } from './context.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
 import {
 	bool,
+	detached,
 	emptyPage,
 	fields,
 	newRow,
@@ -232,7 +233,7 @@ export function WidgetDialog({
 	const [tab, select] = useState<'content' | 'styles' | 'preview'>(
 		initialStyles ? 'styles' : 'content',
 	);
-	const [draft, setDraft] = useState(widget);
+	const [draft, setDraft] = useState(() => detached(widget));
 	const [error, failed] = useState('');
 	const [waiting, busy] = useState(false);
 	const [dirty, touched] = useState(false);
@@ -323,7 +324,7 @@ export function WidgetDialog({
 				wp.hooks?.applyFilters(
 					'siteorigin.panels.beforeApplyWidget',
 					next,
-					widget,
+					detached(widget),
 					create,
 				) ?? next;
 			if (!accepted?.info?.class || !record(accepted.instance))

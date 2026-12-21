@@ -8,6 +8,7 @@ import {
 	cloneWidget,
 	columnAt,
 	createWidget,
+	detached,
 	emptyPage,
 	merge,
 	newRow,
@@ -237,13 +238,19 @@ function Editor({
 		if (!hostState.current || hostState.current === next) return;
 		const data = write(current(next));
 		changed.current = downloadable(data);
-		onChange(data);
 		hostState.current = next;
 		render(next);
 		say(label);
 		fail('');
 		close();
-		wp.hooks?.doAction('siteorigin.panels.changed', data, { kind, label });
+		// A widget or old event listener may edit the object it receives in
+		// place. Changes must only enter the timeline through a real command.
+		onChange(JSON.parse(changed.current));
+		if (wp.hooks?.hasAction?.('siteorigin.panels.changed') !== false)
+			wp.hooks?.doAction('siteorigin.panels.changed', JSON.parse(changed.current), {
+				kind,
+				label,
+			});
 	}
 	function apply(next: Page, label: string, group?: string, fromDialog = false) {
 		if (!history || hostState.current !== history) {
@@ -300,8 +307,9 @@ function Editor({
 	useLayoutEffect(() => {
 		if (!commands || !history) return;
 		commands.current = {
-			getData: () => write(current(hostState.current || history)),
-			setData: (data) => apply(read(data), __('Change layout', 'siteorigin-panels')),
+			getData: () => detached(write(current(hostState.current || history))),
+			setData: (data) =>
+				apply(read(detached(data)), __('Change layout', 'siteorigin-panels')),
 			restore: (data) => {
 				try {
 					const next = recoveryPage(current(history), read(data, false), supports);

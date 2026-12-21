@@ -4,6 +4,7 @@ import { current, type History } from './history.ts';
 import {
 	addresses,
 	columnAt,
+	detached,
 	sameColumn,
 	targets,
 	widgetAt,
@@ -39,7 +40,7 @@ type Section = 'layouts' | 'file' | 'clipboard';
 export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 	const [view, changeView] = useState(localView);
 	const libraryActions = wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
-		layout: write(page),
+		layout: detached(write(page)),
 		onImport: pick,
 	}) as React.ReactNode;
 	const [section, setSection] = useState<Section>(paste ? 'clipboard' : 'layouts');

@@ -2,7 +2,7 @@ import { className, failure, post } from './config.ts';
 import { usePostId } from './context.ts';
 import { readForm } from './controls.ts';
 import { useFieldPortals } from './field-portals.tsx';
-import { type Data } from './layout.ts';
+import { detached, type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
 
 const { useEffect, useRef, useState } = wp.element;
@@ -197,7 +197,7 @@ export function LegacyForm({
 					'siteorigin.panels.widgetMounted',
 					element,
 					widgetClass,
-					initial.current,
+					detached(initial.current),
 				);
 				callbacks.current.status(true);
 			})

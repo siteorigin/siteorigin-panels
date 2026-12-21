@@ -57,6 +57,11 @@ export function bool(value: unknown): boolean {
 	return value !== '0' && value !== 'false' && !!value;
 }
 
+/** Detach JSON crossing an extension boundary from shared undo snapshots. */
+export function detached<T>(value: T): T {
+	return value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value;
+}
+
 function dictionary(value: unknown): Data {
 	// PHP's empty associative array becomes [] in JSON.
 	if (Array.isArray(value) && !value.length) return {};

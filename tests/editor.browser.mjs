@@ -54,6 +54,7 @@ async function menu(board, label, item) {
 	await control(board, label).click();
 	await board.page().getByRole('menuitem', { name: item, exact: true }).click();
 }
+const guided = new WeakSet();
 async function dismissNotices(page) {
 	await page.waitForFunction(() => wp.data.select('core/editor')?.getCurrentPostId?.());
 	// WordPress shows its welcome guide and page-pattern chooser on a fresh install.
@@ -65,9 +66,18 @@ async function dismissNotices(page) {
 				prefs.set(context, key, false);
 		}
 	});
+	// The starter dialog may open after the editor canvas is already ready.
+	// Close it on demand without intercepting Page Builder or media dialogs.
+	if (!guided.has(page)) {
+		const starter = page
+			.locator('.editor-start-page-options__modal .components-modal__header button')
+			.first();
+		await page.addLocatorHandler(starter, (button) => button.click());
+		guided.add(page);
+	}
 	const close = page
 		.locator(
-			'.components-modal__screen-overlay:not(:has(.sop-modal)) .components-modal__header button',
+			'.components-modal__screen-overlay:not(:has(.sop-modal, .editor-start-page-options__modal)) .components-modal__header button',
 		)
 		.first();
 	if (await close.isVisible()) await close.click();
@@ -685,20 +695,43 @@ test(
 		await page.evaluate(() => {
 			window.builderChanges = [];
 			const host = document.querySelector('[data-so-post]');
-			window.SiteOriginPanels.get(host).on('content_change', (layout) =>
-				window.builderChanges.push(layout.widgets.length),
-			);
+			const view = window.SiteOriginPanels.get(host);
+			const borrowed = view.getData();
+			borrowed.widgets[0].title = 'External scratch value';
+			borrowed.grids[0].style = { color: 'violet' };
+			view.on('content_change', (layout) => {
+				window.builderChanges.push(view.model.getPanelsData().widgets[0].panels_info.cell);
+				layout.widgets[0].panels_info.cell = 15;
+				layout.widgets[0].title = 'Edited by a listener';
+			});
+			wp.hooks.addAction('siteorigin.panels.changed', 'siteorigin-test/history', (data) => {
+				data.widgets[0].text = 'Third-party display label';
+			});
 		});
+		const snapshot = () => page.evaluate(() => window.soPanelsBuilderView.getData());
+		assert.deepEqual(await snapshot(), initial);
 		await board
 			.locator('.sop-card .sop-handle')
 			.first()
 			.dragTo(board.locator('.sop-column').last());
 		assert.deepEqual(await page.evaluate(() => window.builderChanges), [1]);
 		assert.equal((await layout(page)).widgets[0].panels_info.cell, 1);
+		assert.deepEqual(await snapshot(), await layout(page));
 		await control(board, 'History').click();
 		await dialog(page).getByText('Original', { exact: true }).click();
 		await apply(page);
 		assert.deepEqual(await layout(page), initial);
+		assert.deepEqual(await snapshot(), initial);
+		await page.evaluate(() => {
+			const view = window.soPanelsBuilderView;
+			const updated = view.getData();
+			updated.widgets[0].title = 'Deliberate command';
+			view.setData(updated);
+			updated.widgets[0].title = 'Later edit outside the builder';
+		});
+		assert.equal((await snapshot()).widgets[0].title, 'Deliberate command');
+		await control(board, 'Undo').click();
+		assert.deepEqual(await snapshot(), initial);
 	},
 );
 

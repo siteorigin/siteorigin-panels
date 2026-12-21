@@ -2,6 +2,7 @@ import { config, display } from './config.ts';
 import {
 	columnAt,
 	columnEdit,
+	detached,
 	read,
 	record,
 	rowEdit,
@@ -54,9 +55,8 @@ function details(
 	label: string,
 ) {
 	const context = kind(subject);
-	const copy = (value: Data) => JSON.parse(JSON.stringify(value)) as Data;
-	const getData = () => copy(write(page));
-	const setData = (next: unknown) => apply(read(next), label);
+	const getData = () => detached(write(page));
+	const setData = (next: unknown) => apply(read(detached(next)), label);
 	const builder = {
 		getData,
 		setData,
@@ -91,18 +91,18 @@ function details(
 		data = column.fields;
 		change = (value) => apply(columnEdit(page, subject, { ...column, fields: value }), label);
 	}
-	const draft = copy(data);
+	const draft = detached(data);
 	const model = {
 		attributes: draft,
 		get: (key: string) => draft[key],
-		toJSON: () => copy(draft),
+		toJSON: () => detached(draft),
 		set(key: string | Data, value?: unknown) {
-			change({ ...draft, ...(typeof key === 'string' ? { [key]: value } : key) });
+			change(detached({ ...draft, ...(typeof key === 'string' ? { [key]: value } : key) }));
 		},
 	};
 	const cell =
 		subject && typeof subject === 'object'
-			? { ...subject, fields: copy(columnAt(page, subject).fields) }
+			? { ...subject, fields: detached(columnAt(page, subject).fields) }
 			: undefined;
 	const view = { el: element, $el: window.jQuery?.(element), model, cell, builder };
 	return { context, action, view, model, cell, builder, subject };

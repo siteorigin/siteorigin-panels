@@ -7,7 +7,7 @@ import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config } from './config.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { fieldPortal } from './field-portals.tsx';
-import { bool, read, write, type Layout } from './layout.ts';
+import { bool, detached, read, write, type Layout } from './layout.ts';
 import { classicPage } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
 
@@ -84,7 +84,8 @@ function initialize(container: HTMLElement, options: Options) {
 	const isPost = container.hasAttribute('data-so-post');
 	const home = container.hasAttribute('data-so-home');
 	const supports = permissions(isPost || home ? config.builderSupports : undefined);
-	const initial = options.value !== undefined ? options.value : source ? source.value : false;
+	const initial =
+		options.value !== undefined ? detached(options.value) : source ? source.value : false;
 	const legacy = container.classList.contains('siteorigin-page-builder-widget');
 	const pane = container.hasAttribute('data-so-nested') || legacy;
 	const blank = pane && (initial === '' || initial === '""');
@@ -116,17 +117,19 @@ function initialize(container: HTMLElement, options: Options) {
 				query.get('siteorigin_panels_live_editor') === '1'));
 
 	function publish(layout: Layout) {
+		const serialized = JSON.stringify(layout);
 		if (source) {
-			source.value = JSON.stringify(layout);
+			source.value = serialized;
 			source.disabled = false;
 			source.dispatchEvent(new Event('input', { bubbles: true }));
 			source.dispatchEvent(new Event('change', { bubbles: true }));
 		}
-		options.onChange?.(layout);
-		events.trigger('content_change', layout);
-		events.trigger('change:data', layout);
-		hub.trigger('content_change', layout);
-		wp.hooks?.doAction('siteorigin.panels.fieldChanged', container, layout);
+		const published = JSON.parse(serialized);
+		options.onChange?.(published);
+		events.trigger('content_change', published);
+		events.trigger('change:data', published);
+		hub.trigger('content_change', published);
+		wp.hooks?.doAction('siteorigin.panels.fieldChanged', container, published);
 	}
 	function run(fn: (api: Commands) => void) {
 		if (commands.current) fn(commands.current);
@@ -156,8 +159,12 @@ function initialize(container: HTMLElement, options: Options) {
 				: feature === 'widgetAction'
 					? supports.addWidget || supports.editWidget || supports.deleteWidget
 					: supports[feature],
-		getData: () => commands.current?.getData() ?? write(read(blank ? false : initial)),
-		setData: (value: unknown) => run((api) => api.setData(value)),
+		getData: () =>
+			commands.current?.getData() ?? detached(write(read(blank ? false : initial))),
+		setData: (value: unknown) => {
+			const input = commands.current ? value : detached(value);
+			run((api) => api.setData(input));
+		},
 		displayAddRowDialog: () => run((api) => api.addRow()),
 		displayAddWidgetDialog: () => run((api) => api.addWidget()),
 		displayAddPrebuiltDialog: () => run((api) => api.showLibrary()),
