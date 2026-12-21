@@ -2,7 +2,15 @@ import { announce } from './hooks.ts';
 import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
 import { useViewEvents } from './view-events.ts';
 import type { LayoutOrder } from './collections.ts';
-import { permissions, allowedChange, editable, recoveryPage, type Supports } from './supports.ts';
+import {
+	permissions,
+	allowedChange,
+	editable,
+	recoveryPage,
+	readOnly,
+	type Supports,
+} from './supports.ts';
+import { asChild, hiddenInRow, nestedView } from './nested.ts';
 import { usePostId } from './context.ts';
 import { fieldControls } from './legacy-form.tsx';
 import { Canvas } from './canvas.tsx';
@@ -20,6 +28,7 @@ import {
 import { commit, current, jump, restore, start, type History } from './history.ts';
 import {
 	addresses,
+	encodedLike,
 	bool,
 	cloneRow,
 	cloneColumn,
@@ -99,6 +108,7 @@ export type Commands = {
 	redo: () => void;
 };
 type Host = {
+	layoutWidget?: boolean;
 	owner?: Controller;
 	recovery?: React.ReactNode;
 	kind?: 'classic' | 'block' | 'field' | 'home';
@@ -182,7 +192,7 @@ export function Builder(props: BuilderProps) {
 	);
 }
 
-function FilteredField({ value, onChange, layoutOrder }: LayoutInput) {
+function FilteredField({ value, onChange, layoutOrder, layoutWidget }: LayoutInput) {
 	const postId = usePostId();
 	const fingerprint = downloadable(value);
 	const [result, resolved] = useState<{
@@ -216,6 +226,7 @@ function FilteredField({ value, onChange, layoutOrder }: LayoutInput) {
 		return (
 			<LayoutField
 				value={value}
+				layoutWidget={layoutWidget}
 				layoutOrder={layoutOrder}
 				supports={result.controls}
 				onChange={(next) => {
@@ -236,27 +247,58 @@ function FilteredField({ value, onChange, layoutOrder }: LayoutInput) {
 	return <Busy>{wp.i18n.__('Loading widget settings…', 'siteorigin-panels')}</Busy>;
 }
 
-export function LayoutField({ value, onChange, supports, layoutOrder }: LayoutInput) {
+export function LayoutField({ value, onChange, supports, layoutOrder, layoutWidget }: LayoutInput) {
 	if (config.layoutBuilderSupports && !supports)
-		return <FilteredField value={value} onChange={onChange} layoutOrder={layoutOrder} />;
+		return (
+			<FilteredField
+				value={value}
+				onChange={onChange}
+				layoutOrder={layoutOrder}
+				layoutWidget={layoutWidget}
+			/>
+		);
 	// Empty strings represent a new, unconfigured *nested* field only.
 	const empty = emptyPane(value);
 	return (
 		<Builder
 			kind="field"
+			layoutWidget={layoutWidget}
 			layoutOrder={layoutOrder}
 			supports={supports}
 			value={empty ? false : value}
-			onChange={(layout) =>
-				onChange(typeof value === 'string' ? JSON.stringify(layout) : layout)
-			}
+			onChange={(layout) => onChange(encodedLike(value, layout))}
 		/>
 	);
 }
 
+function HiddenWidgets({ locked }: { locked: boolean }) {
+	return (
+		<Message>
+			{wp.i18n.__(
+				'This layout includes nested widgets that were hidden in older versions. Their data is preserved.',
+				'siteorigin-panels',
+			)}{' '}
+			{locked &&
+				wp.i18n.__(
+					'The structure of this nested layout is locked.',
+					'siteorigin-panels',
+				)}{' '}
+			{config.toolsUrl && (
+				<a href={config.toolsUrl} target="_blank" rel="noopener noreferrer">
+					{wp.i18n.__(
+						'Recover hidden widgets in a separate draft under Tools → Page Builder.',
+						'siteorigin-panels',
+					)}
+				</a>
+			)}
+		</Message>
+	);
+}
+
 function Editor({
-	value,
-	layoutOrder,
+	value: supplied,
+	layoutOrder: order,
+	layoutWidget = false,
 	recovery,
 	onChange,
 	commands: suppliedCommands,
@@ -276,17 +318,30 @@ function Editor({
 	toggleSelection,
 	live: initialLive = false,
 }: BuilderProps) {
+	const preserved = useMemo(
+		() => (layoutWidget ? nestedView(supplied, order) : undefined),
+		[layoutWidget, supplied, order],
+	);
+	const value = preserved?.value ?? supplied;
+	const layoutOrder = preserved?.order ?? order;
+	const locked = !!preserved;
 	const localCommands = useRef<Commands | null>(null);
 	const commands = suppliedCommands ?? localCommands;
-	const supports = useMemo(
-		() => permissions(kind === 'field' ? controls : config.builderSupports),
-		[kind, controls, config.builderSupports],
-	);
+	const supports = useMemo(() => {
+		const settings = permissions(kind === 'field' ? controls : config.builderSupports);
+		if (!locked) return settings;
+		const { editWidget, history, liveEditor } = settings;
+		return { ...readOnly, editWidget, history, liveEditor };
+	}, [kind, controls, config.builderSupports, locked]);
 	const scope = useMemo(
 		() => extensionScope(owner ?? editorView('', commands, supports)),
 		[owner, commands, supports],
 	);
 	const [history, render] = useState<History | null>(() => input(value, layoutOrder));
+	const hasHiddenWidgets = useMemo(
+		() => locked || (!!history && current(history).rows.some(hiddenInRow)),
+		[locked, history],
+	);
 	const [modal, open] = useState<Modal | null>(null);
 	const [active, choose] = useState<Address | undefined>(undefined);
 	const [live, expand] = useState(initialLive && supports.liveEditor);
@@ -348,9 +403,13 @@ function Editor({
 		return () => window.clearTimeout(timer);
 	}, [info, live]);
 
+	function documentData(page: Page) {
+		const data = write(page);
+		return layoutWidget && !preserved ? asChild(data) : data;
+	}
 	function publish(next: History, label: string) {
 		if (!hostState.current || hostState.current === next) return;
-		const data = write(current(next));
+		const data = documentData(current(next));
 		changed.current = downloadable(data);
 		hostState.current = next;
 		render(next);
@@ -360,7 +419,7 @@ function Editor({
 		close();
 		// A widget or old event listener may edit the object it receives in
 		// place. Changes must only enter the timeline through a real command.
-		const serialized = changed.current;
+		const serialized = preserved ? downloadable(preserved.restore(data)) : changed.current;
 		onChange(JSON.parse(serialized));
 		if (scope.interested('content_change'))
 			scope.emit('content_change', JSON.parse(serialized));
@@ -457,7 +516,10 @@ function Editor({
 	useLayoutEffect(() => {
 		if (!commands || !history) return;
 		commands.current = {
-			getData: () => detached(write(current(hostState.current || history))),
+			getData: () => {
+				const data = documentData(current(hostState.current || history));
+				return detached(preserved ? preserved.restore(data) : data);
+			},
 			setData: (data) => {
 				let next: Page;
 				try {
@@ -999,6 +1061,7 @@ function Editor({
 	const notifications = (
 		<>
 			{recovery}
+			{hasHiddenWidgets && <HiddenWidgets locked={locked} />}
 			{rejected && (
 				<div className="so-panels-load-failed-notice">
 					<Message

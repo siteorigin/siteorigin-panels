@@ -354,6 +354,7 @@ function initialize(container: HTMLElement, options: Options) {
 		return (
 			<Builder
 				kind={isPost ? 'classic' : home ? 'home' : 'field'}
+				layoutWidget={pane && !isPost && !home}
 				layoutOrder={container.dataset.soOrder}
 				supports={supports}
 				commands={commands}

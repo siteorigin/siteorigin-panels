@@ -51,6 +51,7 @@ export type BuilderInput = {
 export type LayoutInput = {
 	value: unknown;
 	layoutOrder?: unknown;
+	layoutWidget?: boolean;
 	onChange: (layout: Layout | string) => void;
 	supports?: Partial<Supports>;
 };
@@ -68,6 +69,7 @@ export type LegacyOptions = {
 	text_widget?: string;
 };
 export type Config = {
+	toolsUrl?: string;
 	layoutOrders?: import('./block-order.ts').LayoutOrders;
 	postLoop?: {
 		templates: Record<string, string>;

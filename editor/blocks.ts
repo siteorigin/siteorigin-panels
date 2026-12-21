@@ -1,5 +1,6 @@
 import { carriesWrapper, make, only, wrapperFields, type Block } from './block-data.ts';
 import { inheritedAudience, restrictedLayout } from './audience.ts';
+import { asChild, hiddenInRow } from './nested.ts';
 import { standalone, convertWidget } from './block-widgets.ts';
 import type { Attachments } from './block-media.ts';
 import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './block-styles.ts';
@@ -8,6 +9,7 @@ import { blockName, layoutClass, config } from './config.ts';
 import { orderForRecord } from './block-order.ts';
 import {
 	createWidget,
+	encodedLike,
 	detached,
 	emptyPage,
 	fields,
@@ -86,6 +88,7 @@ function convertRows(
 		const metadata = rowMetadata(row.fields);
 		if (
 			!row.columns.length ||
+			hiddenInRow(row) ||
 			(metadata && !wp.blocks.getBlockType('core/columns')?.attributes?.metadata) ||
 			!only(row.fields, 'cells', 'style', 'label', ...rowOptions) ||
 			!portableStyle(row.fields.style, 'row') ||
@@ -235,7 +238,13 @@ function fromBlock(block: Block): Widget {
 				!hasLayoutSettings(page)
 			)
 				return column.widgets[0];
-			return createWidget(layoutClass, { panels_data: attrs.panelsData });
+			const child = page.original && asChild(page.original);
+			return createWidget(layoutClass, {
+				panels_data:
+					child && child !== page.original
+						? encodedLike(attrs.panelsData, child)
+						: attrs.panelsData,
+			});
 		} catch {
 			/* Keep unrecognized block data intact below. */
 		}

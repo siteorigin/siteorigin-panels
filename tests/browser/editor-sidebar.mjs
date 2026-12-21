@@ -291,6 +291,7 @@ export async function checkSidebars(t) {
 	});
 	await classic(page, 'Headland & reef');
 	await customize(page, 'classic', 'Headland & reef', 'Cliffs & sea');
+	await hiddenSidebarWidget(page);
 	clearSidebar();
 	cli('option', 'update', option, 'blocks');
 	await blocks(page, 'Fog & rock');
@@ -300,6 +301,56 @@ export async function checkSidebars(t) {
 	assert.ok(previews.length > 0);
 	assert.deepEqual([...new Set(previews)], [0], 'Sidebars must not edit the previewed post');
 	await nestedControls(page);
+}
+
+async function hiddenSidebarWidget(page) {
+	const restored = cli(
+		'eval',
+		`
+			$ids=wp_get_sidebars_widgets()['${id}']??array();
+			if(count($ids)!==1 || !preg_match('/^siteorigin-panels-builder-([0-9]+)$/',$ids[0],$match))return;
+			$saved=get_option('widget_siteorigin-panels-builder');
+			$slot=(int)$match[1];
+			if(($saved[$slot]['panels_data']['widgets'][0]['marker']??'')!=='Cliffs & sea')return;
+			$saved[$slot]['panels_data']['widgets'][]=array(
+				'title'=>'Historic sidebar item','text'=>'Below the dunes',
+				'info'=>array('class'=>'WP_Widget_Text','grid'=>0,'cell'=>0,'widget_id'=>'archived'),
+			);
+			if(update_option('widget_siteorigin-panels-builder',$saved))echo 'inserted';
+		`,
+	);
+	assert.equal(restored, 'inserted');
+	const { board, card, field } = await classicBoard(page, false);
+	await board.getByText(/structure of this nested layout is locked/).waitFor();
+	assert.equal(await board.getByRole('link', { name: /Recover hidden widgets/ }).count(), 0);
+	assert.equal(await board.locator('.sop-card-main').count(), 1);
+	assert.ok(!(await board.textContent()).includes('Historic sidebar item'));
+	await board.locator('.sop-card-main').click();
+	await textbox(page, 'Route marker').fill('Outer bay');
+	await apply(page);
+	await dialog(page).waitFor({ state: 'hidden' });
+	const data = JSON.parse(await field.inputValue());
+	assert.equal(data.widgets[0].marker, 'Outer bay');
+	assert.equal(data.widgets[1].info.widget_id, 'archived');
+	assert.equal(data.widgets[1].panels_info, undefined);
+	const [saved] = await Promise.all([
+		page.waitForResponse(
+			(response) =>
+				response.url().includes('admin-ajax.php') &&
+				response.request().postData()?.includes('action=save-widget'),
+		),
+		card.locator('.widget-control-save').click(),
+	]);
+	assert.ok(saved.ok());
+	await publicMarker(page, 'Outer bay');
+	assert.ok(
+		!(await page.locator('[data-test-sidebar]').textContent()).includes('Below the dunes'),
+	);
+	const reopened = await classicBoard(page, false);
+	const sibling = JSON.parse(await reopened.field.inputValue()).widgets[1];
+	assert.equal(sibling.info.widget_id, 'archived');
+	assert.equal(sibling.panels_info, undefined);
+	assert.equal(sibling.text, 'Below the dunes');
 }
 
 async function nestedControls(page) {

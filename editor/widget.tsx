@@ -450,6 +450,7 @@ export function WidgetDialog({
 		if (isLayout)
 			return (
 				<Nested
+					layoutWidget
 					supports={controls}
 					layoutOrder={widget.nestedOrder}
 					value={

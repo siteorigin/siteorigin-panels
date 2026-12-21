@@ -1,4 +1,5 @@
 import { className, layoutClass } from './config.ts';
+import { hiddenInRow } from './nested.ts';
 import { fields, readStored, string, targets, widgetAt, type Data, type Page } from './layout.ts';
 
 export type Attachments = ReadonlyMap<number, Data>;
@@ -9,7 +10,9 @@ export type Attachments = ReadonlyMap<number, Data>;
 export function attachmentIds(page: Page) {
 	const ids = new Set<number>();
 	function visit(page: Page, depth: number) {
+		const preserved = page.rows.map(hiddenInRow);
 		for (const target of targets(page)) {
+			if (preserved[target.row]) continue;
 			const widget = widgetAt(page, target);
 			const name = className(widget.info.class);
 			if (name === 'WP_Widget_Media_Image') {

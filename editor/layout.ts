@@ -357,19 +357,30 @@ function denseLayout(layout: Layout, order?: LayoutOrder, depth = 0): Layout {
 		: layout;
 }
 
+/** Preserve the encoding of nested JSON supplied by older widget forms. */
+export function encodedLike(value: unknown, layout: Layout) {
+	let result: Layout | string = layout;
+	for (let i = 0; i < 3 && typeof value === 'string'; i++) {
+		result = JSON.stringify(result);
+		// A normal JSON object needs exactly one layer. Avoid parsing the
+		// entire previous document a second time on every widget edit.
+		if (value === '""' || !/^\s*"/.test(value)) break;
+		try {
+			value = JSON.parse(value.replace(/^\uFEFF/, ''));
+		} catch {
+			break;
+		}
+	}
+	return result;
+}
+
 function childLayout(raw: unknown, order: LayoutOrder | undefined, depth: number) {
 	if (depth >= 32 || emptyPane(raw)) return raw;
 	try {
 		const child = readStored(raw, order, false);
 		const layout = child.original!;
 		const dense = denseLayout(layout, child.order, depth + 1);
-		if (dense === layout) return raw;
-		let output: Layout | string = dense;
-		for (let i = 0; i < 3 && typeof raw === 'string'; i++) {
-			raw = JSON.parse(raw.replace(/^\uFEFF/, ''));
-			output = JSON.stringify(output);
-		}
-		return output;
+		return dense === layout ? raw : encodedLike(raw, dense);
 	} catch {
 		// Other plugins can store unrelated or unreadable data under this
 		// name. Their original bytes must survive an import or a move.

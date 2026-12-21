@@ -10,6 +10,7 @@ import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
+import { checkHidden } from './browser/editor-nested.mjs';
 import {
 	checkClonedOrder,
 	checkDuplicateOrder,
@@ -26,6 +27,13 @@ if (process.env.WP_TEST_CLASSIC_FLEX === '1')
 	);
 
 if (process.env.WP_TEST_EDITOR_ORDER === '1') {
+	for (const block of [false, true])
+		test(
+			(block ? 'Gutenberg' : 'Classic') +
+				' keeps old hidden nested widgets hidden when editing, copying and converting',
+			{ skip, timeout: 120000 },
+			(t) => checkHidden(t, block),
+		);
 	for (const block of [false, true])
 		test(
 			(block ? 'Gutenberg' : 'Classic') +
