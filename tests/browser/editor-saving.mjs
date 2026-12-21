@@ -15,6 +15,8 @@ import {
 	gutenberg,
 	post,
 	insert,
+	saveBlock,
+	whileValidating,
 } from './editor-page.mjs';
 
 const saveMode = (page) => dialog(page).getByRole('checkbox', { name: 'Save all changes now' });
@@ -233,5 +235,51 @@ test(
 		assert.equal(await form(page).isDisabled(), true);
 		assert.equal((await layout(page)).widgets[0].title, 'Later edition');
 		assert.equal((await post(page, id)).status, 'draft');
+	},
+);
+
+test(
+	'Gutenberg waits for widget validation before saving, releases failed and cancelled requests and keeps the local form',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'One column').click();
+		const id = await saveBlock(page);
+		const before = (await post(page, id)).content.raw;
+		await board.locator('.sop-add-widget').first().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
+		const title = textbox(page, 'Title:');
+		await title.fill('Several hiking routes');
+		const locked = () =>
+			page.evaluate(() => wp.data.select('core/editor').isPostSavingLocked());
+		const held = async () => {
+			assert.equal(await locked(), true);
+			assert.equal(
+				await page.evaluate(() => wp.data.select('core/editor').isSavingPost()),
+				false,
+			);
+			assert.equal((await post(page, id)).content.raw, before);
+		};
+		await whileValidating(page, held, true);
+		await dialog(page).getByText('Check the route title.').waitFor();
+		assert.equal(await locked(), false);
+		assert.equal(await title.inputValue(), 'Several hiking routes');
+		await title.fill('A better route');
+		await whileValidating(page, async () => {
+			await held();
+			await control(dialog(page), 'Stop waiting').click();
+		});
+		assert.equal(await locked(), false);
+		assert.equal(await title.inputValue(), 'A better route');
+		await title.fill('Coastal routes');
+		await whileValidating(page, held);
+		await persisted(page, 'Coastal routes');
+		assert.equal(await locked(), false);
+		const saved = await post(page, id);
+		assert.equal(saved.status, 'draft');
+		assert.match(saved.content.raw, /Coastal routes/);
+		assert.doesNotMatch(saved.content.raw, /Several hiking routes|A better route/);
 	},
 );

@@ -142,6 +142,12 @@ export function Dialog({
 }: ModalProps) {
 	const Modal = wp.components.Modal;
 	const pending = useRef(busy);
+	const body = useRef<HTMLDivElement>(null);
+	wp.element.useLayoutEffect(() => {
+		// Keep edits made after a validation request from being replaced by
+		// its earlier snapshot. The cancel action stays outside this region.
+		body.current?.toggleAttribute('inert', busy);
+	}, [busy]);
 	pending.current = busy;
 	const dismiss = () => {
 		if (!pending.current) close();
@@ -155,7 +161,7 @@ export function Dialog({
 			onRequestClose={dismiss}
 		>
 			<DialogBody type={type} title={title} close={dismiss}>
-				<div className="sop-dialog__body" aria-busy={busy}>
+				<div ref={body} className="sop-dialog__body" aria-busy={busy}>
 					{children}
 				</div>
 				{(actions || aside) && (

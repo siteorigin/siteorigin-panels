@@ -56,6 +56,7 @@ import { download, downloadSource } from './transfer.ts';
 import { Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
 import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
+import type { ValidationHost } from './validation.ts';
 
 const { sprintf } = wp.i18n;
 const { useEffect, useState, useMemo, useRef, useLayoutEffect } = wp.element;
@@ -99,6 +100,7 @@ type Host = {
 	toBlocks?: (layout: Page) => void;
 	otherLayouts?: OtherLayouts;
 	save?: () => void | Promise<void>;
+	validationHost?: ValidationHost;
 	toggleSelection?: (enabled: boolean) => void;
 	live?: boolean;
 };
@@ -196,6 +198,7 @@ function Editor({
 	toBlocks,
 	otherLayouts,
 	save,
+	validationHost,
 	toggleSelection,
 	live: initialLive = false,
 }: BuilderProps) {
@@ -318,6 +321,7 @@ function Editor({
 		}
 		publish(commit(history, next, label, group), label);
 		if (fromDialog && save && saveNow) void saveHost();
+		return true;
 	}
 	function step(delta: number) {
 		if (!supports.history) return;
@@ -440,7 +444,7 @@ function Editor({
 		let updated = page;
 		if (to.row === page.rows.length) updated = rowInsert(page, page.rows.length, newRow());
 		choose({ row: to.row, column: to.column });
-		apply(
+		return apply(
 			widgetInsert(updated, to, widget),
 			pasted
 				? wp.i18n.__('Widget pasted', 'siteorigin-panels')
@@ -528,6 +532,7 @@ function Editor({
 			case 'widget':
 				return (
 					<WidgetDialog
+						validationHost={validationHost}
 						savePreference={savePreference}
 						key={state.widget.key}
 						Nested={LayoutField}
@@ -537,16 +542,26 @@ function Editor({
 						close={close}
 						initialStyles={state.styles}
 						back={state.create ? () => begin(state.to) : undefined}
-						apply={(widget) =>
-							state.create
+						apply={(widget, requested) => {
+							const accepted = state.create
 								? insertWidget(state.to, widget, true)
 								: apply(
 										widgetEdit(page, state.to, widget),
 										wp.i18n.__('Edit widget', 'siteorigin-panels'),
 										undefined,
 										true,
-									)
-						}
+									);
+							if (requested && accepted && !(save && saveNow)) {
+								if (validationHost?.save) void saveHost(validationHost.save);
+								else
+									say(
+										wp.i18n.__(
+											'Widget applied. Use WordPress to finish saving.',
+											'siteorigin-panels',
+										),
+									);
+							}
+						}}
 					/>
 				);
 			case 'move':
@@ -920,16 +935,17 @@ function Editor({
 			)}
 		</>
 	);
-	async function saveHost() {
-		if (!save || liveLock.current) return;
+	async function saveHost(store = save) {
+		if (!store || liveLock.current) return;
 		liveLock.current = true;
 		busy(true);
 		try {
 			// Let WordPress finish propagating the newly applied attributes.
 			await new Promise<void>((done) => requestAnimationFrame(() => done()));
-			await save();
+			await store();
 			fail('');
-			if (kind === 'block') say(wp.i18n.__('Changes saved.', 'siteorigin-panels'));
+			if (kind === 'block' && store === save)
+				say(wp.i18n.__('Changes saved.', 'siteorigin-panels'));
 		} catch (reason) {
 			fail(failure(reason));
 		} finally {
@@ -1014,7 +1030,7 @@ function Editor({
 										icon="save"
 										tone="primary"
 										disabled={saving}
-										onClick={saveHost}
+										onClick={() => void saveHost()}
 									>
 										{saving
 											? wp.i18n.__('Saving…', 'siteorigin-panels')

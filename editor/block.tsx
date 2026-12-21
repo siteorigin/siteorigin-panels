@@ -8,6 +8,7 @@ import { blockName, config } from './config.ts';
 import { PostContext, postNumber } from './context.ts';
 import { bool, read, targets, type Data, type Layout } from './layout.ts';
 import { Icon } from './ui.tsx';
+import type { ValidationHost } from './validation.ts';
 
 const { useRef, useState } = wp.element;
 const { sprintf } = wp.i18n;
@@ -63,8 +64,37 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	const editor = registry.select('core/editor');
 	const editorId = postNumber(editor?.getCurrentPostId?.());
 	const postId = postNumber(context?.postId ?? (editorId || config.postId));
-	const canSave =
-		!!editorId && editorId === postId && !!registry.dispatch('core/editor')?.savePost;
+	const actions = registry.dispatch('core/editor');
+	const canSave = !!editorId && editorId === postId && !!actions?.savePost;
+	const widgets =
+		(window as Window & { pagenow?: string }).pagenow === 'widgets'
+			? registry.dispatch('core/edit-widgets')
+			: undefined;
+	const validationHost: ValidationHost = widgets?.saveEditedWidgetAreas
+		? {
+				lock: widgets.lockWidgetSaving,
+				unlock: widgets.unlockWidgetSaving,
+				save: async () => {
+					const areas = registry.select('core/edit-widgets');
+					if (
+						!registry.select('core/block-editor').getBlock(clientId) ||
+						areas.isWidgetSavingLocked?.() ||
+						areas.isSavingWidgetAreas?.()
+					)
+						throw new Error(
+							wp.i18n.__(
+								'Use WordPress’s Update button to finish saving widgets.',
+								'siteorigin-panels',
+							),
+						);
+					await widgets.saveEditedWidgetAreas();
+				},
+			}
+		: {
+				lock: actions?.lockPostSaving,
+				unlock: actions?.unlockPostSaving,
+				save: canSave ? savePost : undefined,
+			};
 	async function savePost() {
 		const post = editor?.getCurrentPost?.();
 		const status = editor?.getEditedPostAttribute?.('status');
@@ -72,6 +102,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 			post?.status !== status && ['publish', 'future', 'private'].includes(status);
 		if (
 			publicTransition ||
+			!registry.select('core/block-editor').getBlock(clientId) ||
 			postNumber(editor?.getCurrentPostId?.()) !== postId ||
 			editor?.isPostSavingLocked?.() ||
 			editor?.isSavingPost?.()
@@ -222,6 +253,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					preview={!editingNow}
 					edit={activate}
 					save={canSave ? savePost : undefined}
+					validationHost={validationHost}
 					toBlocks={
 						canConvert
 							? (page) =>

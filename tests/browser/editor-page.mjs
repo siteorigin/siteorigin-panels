@@ -129,3 +129,41 @@ export async function saveBlock(page) {
 	assert.equal((await post(page, postId)).status, 'draft');
 	return postId;
 }
+
+/** Hold a custom WP_Widget response while using the real WordPress save
+ * shortcut. Release it even if the test fails or the user cancels. */
+export async function whileValidating(page, check, reject = false) {
+	const path = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)widget\b/i;
+	let resume;
+	const wait = new Promise((done) => (resume = done));
+	await page.route(
+		path,
+		async (route) => {
+			const response = await route.fetch();
+			await wait;
+			if (reject)
+				await route.fulfill({
+					status: 422,
+					json: { code: 'invalid_route', message: 'Check the route title.' },
+				});
+			else await route.fulfill({ response });
+		},
+		{ times: 1 },
+	);
+	try {
+		await Promise.all([page.waitForRequest(path), apply(page)]);
+		await control(dialog(page), 'Stop waiting').waitFor();
+		assert.equal(
+			await dialog(page)
+				.locator('.sop-dialog__body')
+				.evaluate((el) => el.inert),
+			true,
+		);
+		const shortcut = process.platform === 'darwin' ? 'Meta+s' : 'Control+s';
+		await page.keyboard.press(shortcut);
+		await page.keyboard.press(shortcut);
+		await check();
+	} finally {
+		resume();
+	}
+}

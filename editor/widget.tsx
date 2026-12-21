@@ -12,6 +12,7 @@ import {
 	type LayoutInput,
 } from './config.ts';
 import { available, groupWidgets, plainLabel, searchWords } from './widget-catalog.ts';
+import { holdSave, type ValidationHost } from './validation.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { usePostId } from './context.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
@@ -251,7 +252,8 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 type WidgetInput = {
 	widget: Widget;
 	create: boolean;
-	apply: (item: Widget) => void;
+	apply: (item: Widget, saveRequested: boolean) => void;
+	validationHost?: ValidationHost;
 	close: () => void;
 	Nested: React.ComponentType<LayoutInput>;
 	initialStyles?: boolean;
@@ -263,6 +265,7 @@ export function WidgetDialog({
 	widget,
 	create,
 	apply,
+	validationHost,
 	close,
 	Nested,
 	initialStyles = false,
@@ -328,6 +331,10 @@ export function WidgetDialog({
 		if (!dirty) close();
 		else confirm(true);
 	}
+	function cancelValidation() {
+		request.current?.abort();
+		busy(false);
+	}
 	async function submit() {
 		if (waiting || !ready || readOnly || savePreference?.busy) return;
 		busy(true);
@@ -336,6 +343,7 @@ export function WidgetDialog({
 		request.current = controller;
 		try {
 			let next = snapshot();
+			let saveRequested = false;
 			if (isLayout) {
 				const inner = next.instance.panels_data;
 				if (emptyPane(inner))
@@ -346,11 +354,17 @@ export function WidgetDialog({
 				else read(inner);
 			}
 			if (isCustom && (create || bridge.current?.touched)) {
-				const response = await post<{ instance: Data }>(
-					'widget',
-					{ postId, widgetClass: name, instance: next.instance },
-					controller.signal,
-				);
+				const release = holdSave(controller.signal, validationHost);
+				let response;
+				try {
+					response = await post<{ instance: Data }>(
+						'widget',
+						{ postId, widgetClass: name, instance: next.instance },
+						controller.signal,
+					);
+				} finally {
+					saveRequested = release();
+				}
 				if (
 					!response?.instance ||
 					(!record(response.instance) && !Array.isArray(response.instance))
@@ -392,6 +406,7 @@ export function WidgetDialog({
 							info: { ...widget.info, raw: accepted.info.raw },
 						}
 					: accepted,
+				saveRequested,
 			);
 		} catch (reason) {
 			if (!controller.signal.aborted) failed(failure(reason));
@@ -457,8 +472,10 @@ export function WidgetDialog({
 						<Button onClick={close}>{wp.i18n.__('Close', 'siteorigin-panels')}</Button>
 					) : (
 						<>
-							<Button tone="plain" onClick={softClose} disabled={waiting}>
-								{wp.i18n.__('Cancel', 'siteorigin-panels')}
+							<Button tone="plain" onClick={waiting ? cancelValidation : softClose}>
+								{waiting
+									? wp.i18n.__('Stop waiting', 'siteorigin-panels')
+									: wp.i18n.__('Cancel', 'siteorigin-panels')}
 							</Button>
 							<Button
 								icon={create ? 'add' : 'check'}
@@ -479,7 +496,7 @@ export function WidgetDialog({
 				</>
 			}
 			aside={
-				back && !dirty ? (
+				back && !dirty && !waiting ? (
 					<Button icon="left" tone="plain" onClick={back}>
 						{wp.i18n.__('Choose another widget', 'siteorigin-panels')}
 					</Button>
