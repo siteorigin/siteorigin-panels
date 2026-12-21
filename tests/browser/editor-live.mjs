@@ -168,10 +168,15 @@ test(
 		await control(board, 'Two columns').click();
 		await addText(page, board, 'Ocean trails', 'Leave early and follow the coast.');
 		await addText(page, board, 'Mountain path', 'Look back over the bay.', 1);
-		await page.evaluate(() => {
+		const theme = url('wp-content/pb-preview-theme.css');
+		await page.route(theme, (route) =>
+			route.fulfill({ contentType: 'text/css', body: 'img{max-width:170px;height:37px}' }),
+		);
+		await page.evaluate((theme) => {
 			document.documentElement.dir = 'rtl';
 			document.body.classList.add('rtl');
-		});
+			window.SiteOriginPanelsConfig.previewStyles.push(theme);
+		}, theme);
 		let embeds = 0;
 		await page.route(url('wp-content/pb-embed-demo/'), async (route) => {
 			embeds++;
@@ -183,6 +188,7 @@ test(
 			// The page has a right-to-left locale independent of the admin.
 			data.previewDir = 'rtl';
 			data.previewLang = 'ar';
+			data.html = '<img alt="" data-theme-size width="94" height="76">' + data.html;
 			data.html = data.html.replace(
 				'Look back over the bay.',
 				'Look back over the bay.<iframe width="600" height="320" title="Coast map" src="' +
@@ -201,6 +207,11 @@ test(
 		assert.equal(await frame.locator('iframe').count(), 0);
 		assert.equal(await frame.locator('html').getAttribute('dir'), 'rtl');
 		assert.ok(await frame.locator('html').getAttribute('lang'));
+		const sizing = await frame.locator('[data-theme-size]').evaluate((image) => {
+			const style = getComputedStyle(image);
+			return [style.maxWidth, style.height];
+		});
+		assert.deepEqual(sizing, ['170px', '37px']);
 		const measure = async (width) => {
 			await page.waitForFunction((width) => {
 				const frame = document.querySelector('iframe.sop-frame');

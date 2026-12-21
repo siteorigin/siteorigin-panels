@@ -71,8 +71,11 @@ export function shell(
 		'<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' +
 		policy +
 		'">' +
+		// Preserve the theme's own sizing even when it uses only an
+		// element selector. A preview fallback must lose that cascade.
+		'<style>:where(img){max-width:100%;height:auto}</style>' +
 		links +
-		'<style>html,body{margin:0!important;padding:0!important}:where(body){font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%}img{max-width:100%;height:auto}[data-so-embed]{display:grid;place-items:center;text-align:center;overflow-wrap:anywhere;background:#e9eff5;color:#43566a;border:1px solid #ccdae7;padding:12px;box-sizing:border-box;max-width:100%;min-height:64px;max-height:75vh;font:500 15px/1.5 system-ui,sans-serif}</style>' +
+		'<style>html,body{margin:0!important;padding:0!important}:where(body){font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%}[data-so-embed]{display:grid;place-items:center;text-align:center;overflow-wrap:anywhere;background:#e9eff5;color:#43566a;border:1px solid #ccdae7;padding:12px;box-sizing:border-box;max-width:100%;min-height:64px;max-height:75vh;font:500 15px/1.5 system-ui,sans-serif}</style>' +
 		'<style data-so-theme></style><style data-so-managed></style>' +
 		(interactive
 			? '<style>[data-so-edit]{cursor:pointer}[data-so-edit]:is(:hover,:focus-visible,[data-so-highlight]){outline:2px solid #1574b9!important;outline-offset:-2px;box-shadow:0 0 0 3px #fff8}[data-so-edit] :is(a,button,input,textarea,select){pointer-events:none!important}</style>'
