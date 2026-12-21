@@ -108,6 +108,10 @@ final class Tools {
 		if ( $id && current_user_can( 'edit_post', $id ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>', esc_html__( 'Conversion saved. Review the page before publishing.', 'siteorigin-panels' ),
 				' <a href="', esc_url( self::link( $id ) ), '">', esc_html__( 'Conversion tools', 'siteorigin-panels' ), '</a></p></div>';
+			$source = (int) get_post_meta( $id, '_so_converted_from', true );
+			if ( $source && current_user_can( 'edit_post', $source ) && get_post_status( $source ) === 'private' && get_post_status( $id ) === 'draft' ) {
+				echo '<div class="notice notice-warning"><p>', esc_html__( 'The original is private. Choose Private in WordPress if you publish this draft.', 'siteorigin-panels' ), '</p></div>';
+			}
 		}
 	}
 

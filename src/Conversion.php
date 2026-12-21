@@ -112,8 +112,19 @@ final class Conversion {
 			unset( $choices['portable'] );
 			$warnings[] = __( 'The static copy omits conditional content. Keep the layout to preserve all visibility settings.', 'siteorigin-panels' );
 		}
-		$token = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule ) ) );
-		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets' );
+		$incomplete = ! empty( $warnings );
+		if ( $post->post_status === 'private' ) {
+			$warnings[] = __( 'This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy.', 'siteorigin-panels' );
+		}
+		// Changing visibility, even inside one timestamp tick, needs a new review.
+		$visibility = wp_hash( serialize( array( $post->post_status, $post->post_password ) ) );
+		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility ) ) );
+		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete' );
+	}
+
+	private static function draftMatches( int $id, \WP_Post $source ): bool {
+		$copy = get_post( $id );
+		return $copy && $copy->post_status === 'draft' && $copy->post_password === $source->post_password;
 	}
 
 	private static function wrap( string $body ): array {
@@ -180,7 +191,7 @@ final class Conversion {
 		if ( $to === 'restore' ) {
 			return $inPlace ? Documents::restore( $id ) : new \WP_Error( 'so_conversion_restore', __( 'Restore must be applied to the original page.', 'siteorigin-panels' ) );
 		}
-		if ( $to === 'portable' && $plan['warnings'] ) {
+		if ( $to === 'portable' && $plan['incomplete'] ) {
 			return new \WP_Error( 'so_conversion_incomplete', __( 'This document has widgets without a static equivalent. Keep them in a layout instead.', 'siteorigin-panels' ) );
 		}
 		$post = $plan['post'];
@@ -214,19 +225,24 @@ final class Conversion {
 			$target = wp_insert_post(
 				wp_slash(
 					array(
-						'post_type'    => $post->post_type,
+						'post_type'     => $post->post_type,
 						/* translators: %s is the original post title. */
-						'post_title'   => sprintf( __( '%s (conversion draft)', 'siteorigin-panels' ), $post->post_title ),
-						'post_status'  => 'draft',
-						'post_author'  => get_current_user_id(),
-						'post_parent'  => $post->post_parent,
-						'post_excerpt' => $post->post_excerpt,
+						'post_title'    => sprintf( __( '%s (conversion draft)', 'siteorigin-panels' ), $post->post_title ),
+						'post_status'   => 'draft',
+						'post_password' => $post->post_password,
+						'post_author'   => get_current_user_id(),
+						'post_parent'   => $post->post_parent,
+						'post_excerpt'  => $post->post_excerpt,
 					)
 				),
 				true
 			);
 			if ( is_wp_error( $target ) ) {
 				return $target;
+			}
+			if ( ! self::draftMatches( $target, $post ) ) {
+				wp_delete_post( $target, true );
+				return new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
 			}
 			$template = get_page_template_slug( $id );
 			if ( $template && ! validate_file( $template ) ) {
@@ -262,6 +278,9 @@ final class Conversion {
 			$body = $portable;
 		}
 		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block' );
+		if ( ! $inPlace && ! is_wp_error( $result ) && ! self::draftMatches( $target, $post ) ) {
+			$result = new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
+		}
 		if ( is_wp_error( $result ) && ! $inPlace ) {
 			wp_delete_post( $target, true );
 		} elseif ( ! is_wp_error( $result ) ) {
