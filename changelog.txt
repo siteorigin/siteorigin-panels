@@ -1,5 +1,12 @@
 == Changelog ==
 
+= 3.0.0 – Development build =
+* Editor — Introduced a WordPress React editor for classic layouts and SiteOrigin Layout blocks, with nested editing, keyboard controls and preview.
+* Content — Added reversible draft conversions, HTML recovery, revision handling and readable fallback content.
+* Front end — Rebuilt responsive rows with CSS Grid and separate styles for nested layouts.
+* Integrations — Reworked widget extensions, multilingual fields and content analysis for search plugins.
+* Tooling — Added a TypeScript build, WordPress PHP formatting, a WP-CLI conversion command and automated browser tests.
+
 = 2.39.0 – 30 November 2026 =
 * Styles: Added a Heading Color setting to the column and widget Design settings. It colors the headings inside the column or widget, including links in those headings.
 * Live Editor: Adding and removing rows and widgets, and editing row, column and widget styles, now update the preview without a full reload.

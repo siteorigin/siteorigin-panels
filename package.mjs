@@ -1,27 +1,64 @@
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
-import { zipSync } from 'fflate';
+import { strict as assert } from 'node:assert';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { unzipSync, zipSync } from 'fflate';
+
 const { name, version } = JSON.parse(readFileSync('package.json'));
-const files = {};
-function collect(path) {
-	const file = readFileSync(path);
-	files[name + '/' + path] = [file, { mtime: new Date(2026, 0, 1) }];
+assert.equal(name, 'siteorigin-panels');
+const main = name + '.php';
+const header = readFileSync(main, 'utf8');
+const readme = readFileSync('readme.txt', 'utf8');
+assert.equal(header.match(/^\s*\* Version: (.+)$/m)?.[1], version);
+assert.equal(header.match(/define\( 'SITEORIGIN_PANELS_VERSION', '([^']+)'/u)?.[1], version);
+assert.equal(readme.match(/^Stable tag: (.+)$/m)?.[1], version);
+for (const field of ['Requires PHP', 'Requires at least']) {
+	const value = header.split('* ' + field + ': ')[1].split('\n')[0];
+	assert.ok(readme.split('\n').includes(field + ': ' + value));
 }
-for (const folder of ['assets', 'src', 'editor/patterns']) {
-	for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-		if (entry.isFile() && !entry.name.startsWith('.'))
-			collect(entry.parentPath + '/' + entry.name);
+
+const paths = [main, 'readme.txt', 'changelog.txt', 'license.txt', 'wpml-config.xml', 'block.json'];
+for (const [base, pattern] of [
+	['assets', /\.(?:css|js)$/],
+	['src', /\.php$/],
+	['editor/patterns', /\.json$/],
+]) {
+	for (const file of readdirSync(base, { recursive: true, withFileTypes: true })) {
+		if (file.isDirectory() || file.name.startsWith('.')) continue;
+		const path = (file.parentPath + '/' + file.name).replaceAll('\\', '/');
+		assert.ok(file.isFile() && pattern.test(path), 'Unexpected runtime file ' + path);
+		paths.push(path);
 	}
 }
-for (const file of [
-	name + '.php',
-	'readme.txt',
-	'changelog.txt',
-	'license.txt',
-	'wpml-config.xml',
-	'block.json',
-])
-	collect(file);
-if (!readFileSync(name + '.php', 'utf8').includes('Version: ' + version + '\n'))
-	throw Error('Inconsistent version');
+
+const files = {};
+const built = new Date(2026, 0, 1, 0, 0, 0);
+for (const path of paths.sort()) {
+	assert.ok(!path.split('/').some((part) => part.startsWith('.')), path);
+	const contents = readFileSync(path);
+	assert.ok(contents.length > 0, 'Empty runtime file ' + path);
+	if (path.endsWith('.json')) JSON.parse(contents);
+	files[name + '/' + path] = [contents, { mtime: built }];
+}
+for (const entry of ['editor', 'front', 'preferences']) {
+	for (const extension of ['js', 'css']) {
+		assert.ok(
+			files[name + '/assets/' + entry + '.' + extension],
+			'Missing build output ' + entry,
+		);
+	}
+}
+for (const path of paths.filter((path) => path.startsWith('editor/patterns/'))) {
+	assert.ok(files[name + '/' + path.replace('editor/', 'src/').replace('.json', '.php')], path);
+}
+const bytes = zipSync(files, { level: 9 });
+const extracted = unzipSync(bytes);
+assert.equal(Object.keys(extracted).length, paths.length);
+for (const [path, [input]] of Object.entries(files)) {
+	assert.ok(input.equals(extracted[path]), 'Archive mismatch for ' + path);
+}
 mkdirSync('dist', { recursive: true });
-writeFileSync('dist/' + name + '-' + version + '.zip', zipSync(files, { level: 9 }));
+const archive = name + '-' + version + '.zip';
+const checksum = createHash('sha256').update(bytes).digest('hex') + '  ' + archive + '\n';
+writeFileSync('dist/' + archive, bytes);
+writeFileSync('dist/' + archive + '.sha256', checksum);
+console.log(paths.length + ' files packaged and checked. ' + checksum.trim());
