@@ -379,3 +379,67 @@ test(
 		);
 	},
 );
+
+test(
+	'Row names, color labels and ratio presets survive native conversion, reload and a return to Page Builder',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const options = { color_label: '3', ratio: 1.5, ratio_direction: 'right' };
+		const label = 'Trail map';
+		const data = {
+			grids: [{ cells: 2, label, ...options }],
+			grid_cells: [
+				{ grid: 0, weight: 0.4 },
+				{ grid: 0, weight: 0.6 },
+			],
+			widgets: [{ text: 'Follow the coast.', panels_info: info(text, 0) }],
+		};
+		await insert(page, { panelsData: data });
+		await review(board);
+		await apply(page);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		const { supported, row, restored, unknown } = await page.evaluate(() => {
+			const api = window.SiteOriginPanels;
+			const blocks = wp.data.select('core/block-editor').getBlocks();
+			const row = blocks[0].innerBlocks[0];
+			const restored = api.fromBlocks(blocks).attributes.panelsData;
+			const supported = !!wp.blocks.getBlockType('core/columns')?.attributes.metadata;
+			let unknown;
+			if (supported) {
+				// Preserve future options inside the original block if this
+				// editor cannot represent them in a Page Builder row.
+				const copy = wp.blocks.parse(wp.blocks.serialize(blocks));
+				const attrs = copy[0].innerBlocks[0].attributes;
+				attrs.metadata = {
+					...attrs.metadata,
+					siteoriginPanelsRow: {
+						...attrs.metadata?.siteoriginPanelsRow,
+						extension: 'future-field',
+					},
+				};
+				unknown = api.fromBlocks(copy).attributes.panelsData.widgets[0];
+			}
+			return { supported, row, restored, unknown };
+		});
+		assert.ok(row.isValid);
+		if (supported) {
+			assert.equal(row.name, 'core/columns');
+			assert.equal(row.attributes.metadata.name, label);
+			assert.deepEqual(row.attributes.metadata.siteoriginPanelsRow, options);
+			assert.equal(unknown.panels_info.class, 'WP_Widget_Block');
+			assert.match(unknown.content, /future-field/);
+		} else {
+			assert.equal(row.name, blockName);
+			assert.equal(row.attributes.panelsData.widgets[0].text, 'Follow the coast.');
+		}
+		for (const [key, value] of Object.entries(data.grids[0]))
+			assert.equal(restored.grids[0][key], value, key);
+		assert.deepEqual(
+			restored.grid_cells.map((cell) => cell.weight),
+			[0.4, 0.6],
+		);
+	},
+);

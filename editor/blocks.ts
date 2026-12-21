@@ -14,6 +14,7 @@ import {
 	hasLayoutSettings,
 	newRow,
 	readStored,
+	record,
 	portable,
 	string,
 	weights,
@@ -58,6 +59,20 @@ export function conversionSupport(store = wp.data?.select?.('core/block-editor')
 	};
 }
 
+// A Columns block can display the row label in List View. Its editor
+// metadata also carries the palette choice and the original ratio preset
+// independently of the widths, which Gutenberg rounds for display.
+const rowOptions = ['color_label', 'ratio', 'ratio_direction'];
+function rowMetadata(source: Data) {
+	const metadata: Data = {};
+	if (source.label) metadata.name = source.label;
+	const options: Data = {};
+	for (const key of rowOptions)
+		if (source[key] !== undefined) options[key] = detached(source[key]);
+	if (Object.keys(options).length) metadata.siteoriginPanelsRow = options;
+	return Object.keys(metadata).length ? metadata : undefined;
+}
+
 function convertRows(
 	page: Page,
 	depth: number,
@@ -68,17 +83,11 @@ function convertRows(
 	// complete widget, including its builder ID and the original instance.
 	if (depth && hasLayoutSettings(page)) return [];
 	return page.rows.map((row) => {
+		const metadata = rowMetadata(row.fields);
 		if (
 			!row.columns.length ||
-			!only(
-				row.fields,
-				'cells',
-				'style',
-				'label',
-				'color_label',
-				'ratio',
-				'ratio_direction',
-			) ||
+			(metadata && !wp.blocks.getBlockType('core/columns')?.attributes?.metadata) ||
+			!only(row.fields, 'cells', 'style', 'label', ...rowOptions) ||
 			!portableStyle(row.fields.style, 'row') ||
 			row.columns.some(
 				(column) =>
@@ -125,7 +134,7 @@ function convertRows(
 			return make('core/column', attrs, children);
 		});
 		const attrs = nativeStyles(style);
-		if (row.fields.label) attrs.metadata = { name: row.fields.label };
+		if (metadata) attrs.metadata = metadata;
 		if (style.row_stretch === 'full-width-stretch') attrs.align = 'full';
 		if (style.collapse_behaviour === 'no_collapse') attrs.isStackedOnMobile = false;
 		const align = alignment(style.cell_alignment);
@@ -240,6 +249,8 @@ function fromColumns(block: Block): Row | undefined {
 	const attrs = block.attributes;
 	if (block.name !== 'core/columns' || !block.innerBlocks.length || block.innerBlocks.length > 32)
 		return;
+	const metadata = fields(attrs.metadata);
+	const options = metadata.siteoriginPanelsRow;
 	if (
 		!only(
 			attrs,
@@ -250,7 +261,8 @@ function fromColumns(block: Block): Row | undefined {
 			'anchor',
 			'align',
 		) ||
-		!only(fields(attrs.metadata), 'name') ||
+		!only(metadata, 'name', 'siteoriginPanelsRow') ||
+		(options !== undefined && (!record(options) || !only(options, ...rowOptions))) ||
 		(attrs.align !== undefined && attrs.align !== 'full') ||
 		(attrs.verticalAlignment && !inheritedAlignment(attrs.verticalAlignment))
 	)
@@ -284,10 +296,10 @@ function fromColumns(block: Block): Row | undefined {
 	if (attrs.align === 'full') style.row_stretch = 'full-width-stretch';
 	if (attrs.isStackedOnMobile === false) style.collapse_behaviour = 'no_collapse';
 	if (attrs.verticalAlignment) style.cell_alignment = inheritedAlignment(attrs.verticalAlignment);
-	const label = string(fields(attrs.metadata).name);
+	const label = string(metadata.name);
 	return {
 		...row,
-		fields: { ...(label ? { label } : {}), style },
+		fields: { ...fields(options), ...(label ? { label } : {}), style },
 		columns: row.columns.map((item, i) => {
 			const child = block.innerBlocks[i];
 			const cell = child.attributes;

@@ -57,6 +57,8 @@ Conversion uses the block types available in the current editor. It needs Group,
 
 Conversion keeps the layout’s anchor, alignment, CSS class and supported block metadata. A document with extra settings from an extension stays in its Layout block. This also applies when the destination cannot represent an attribute named by a block binding. An affected nested layout stays editable inside its Layout Builder widget.
 
+Gutenberg shows the row label as the Columns block name in List View. The block’s metadata also carries the row color label and ratio preset so Page Builder can restore them on a return trip. On versions of WordPress that lack Columns metadata, these rows stay editable as Layout blocks.
+
 If a Premium rule limits readers by account, role or date, Page Builder keeps the layout dynamic. The conversion command is unavailable for a restricted Layout, a child of a restricted Group or a layout containing restricted widgets. WordPress may still let you wrap the existing Layout in a Group. Device visibility and animation settings alone allow conversion.
 
 Moving content out of a restricted row, column or Layout can change who sees it. Page Builder asks before a move or a copy to another Layout removes an inherited rule. This also applies to dragging a widget and to merging columns. Cancel to review the destination or keep the original placement. Equivalent rules in the destination do not require confirmation. When using the clipboard or JSON files, check the destination yourself because those copies can come from another site.
