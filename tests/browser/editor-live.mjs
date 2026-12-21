@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
 import './editor-preview-position.mjs';
 import {
+	blockName,
 	control,
 	dialog,
 	textbox,
@@ -16,6 +17,71 @@ import {
 } from './editor-page.mjs';
 
 const previewRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i;
+
+test(
+	'Undo cancels all sibling previews after the block editor update and Redo loads them again',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await page.evaluate((name) => {
+			const { createBlock } = wp.blocks;
+			const children = ['South', 'West', 'East'].map((title) =>
+				createBlock(name, {
+					panelsData: {
+						grids: [{ cells: 1 }],
+						grid_cells: [{ grid: 0, weight: 1 }],
+						widgets: [
+							{
+								title,
+								text: 'Map',
+								panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+							},
+						],
+					},
+				}),
+			);
+			const api = wp.apiFetch;
+			const pending = (window.siblingPreviews = {
+				signals: [],
+				undoing: false,
+				interrupted: [],
+				release: () => (wp.apiFetch = api),
+			});
+			wp.apiFetch = Object.assign((options) => {
+				if (!options.path?.endsWith('/preview')) return api(options);
+				const { signal } = options;
+				pending.signals.push(signal);
+				return new Promise((resolve, reject) => {
+					signal.addEventListener('abort', () => {
+						if (pending.undoing) pending.interrupted.push('abort');
+						reject(new DOMException('Closed', 'AbortError'));
+					});
+				});
+			}, api);
+			wp.data
+				.dispatch('core/block-editor')
+				.insertBlocks(createBlock('core/group', {}, children));
+		}, blockName);
+		await page.waitForFunction(
+			() => window.siblingPreviews.signals.filter((signal) => !signal.aborted).length === 3,
+		);
+		await page.evaluate(() => {
+			const pending = window.siblingPreviews;
+			pending.release();
+			pending.undoing = true;
+			wp.data.dispatch('core/editor').undo();
+			pending.undoing = false;
+		});
+		await board.waitFor({ state: 'hidden' });
+		await page.waitForFunction(() =>
+			window.siblingPreviews.signals.every((signal) => signal.aborted),
+		);
+		assert.deepEqual(await page.evaluate(() => window.siblingPreviews.interrupted), []);
+		await page.evaluate(() => wp.data.dispatch('core/editor').redo());
+		await board.frameLocator('.sop-frame').getByText('South', { exact: true }).waitFor();
+	},
+);
 
 test(
 	'Live previews reuse only plain documents, preserve scroll and replace every CSS rule',

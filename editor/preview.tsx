@@ -171,11 +171,12 @@ export function Preview({
 	useEffect(() => {
 		const controller = new AbortController();
 		const { signal } = controller;
+		let active = true;
 		set(true);
 		problem('');
 		failed('');
 		const timeout = window.setTimeout(() => {
-			if (!signal.aborted)
+			if (active)
 				problem(
 					wp.i18n.__(
 						'The preview is taking longer than expected. You can continue editing.',
@@ -194,7 +195,7 @@ export function Preview({
 				: new Map(Object.keys(panelsData.widgets).map((key, i) => [key, i]));
 			post<Response>('preview', { postId, panelsData, previewLanguage }, signal)
 				.then((reply) => {
-					if (signal.aborted) return;
+					if (!active) return;
 					if (!reply || typeof reply.html !== 'string' || typeof reply.css !== 'string')
 						throw new Error(
 							wp.i18n.__(
@@ -217,20 +218,24 @@ export function Preview({
 					display({ response: reply, page, widgetKeys, frameKey, source });
 				})
 				.catch((reason) => {
-					if (!signal.aborted) failed(failure(reason));
+					if (active) failed(failure(reason));
 				})
 				.finally(() => {
 					window.clearTimeout(timeout);
-					if (!signal.aborted) {
+					if (active) {
 						set(false);
 						problem('');
 					}
 				});
 		}, delay);
 		return () => {
-			controller.abort();
+			// Ignore late replies now. Undo can unmount several Layout blocks
+			// in one WordPress store update. Let it finish before notifying
+			// REST listeners, which run synchronously during abort().
+			active = false;
 			window.clearTimeout(request);
 			window.clearTimeout(timeout);
+			queueMicrotask(() => controller.abort());
 		};
 	}, [page, session, postId, previewLanguage, interactive]);
 	// A static update reuses the document and swaps its managed content.
