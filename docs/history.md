@@ -53,6 +53,7 @@ This record links older commits on the develop branch to observable behavior in 
 | `17a61a4f`, `a2161cd2`, `b632d176`, `103a925b`, `f95360cc` | Notify extensions before changing the stored release, expire obsolete catalogs on environment changes, and leave bulk installation alone. | `lifecycle.php` checks cache keys, nested observers, editor preferences and reactivation. |
 | `cb5cd592`, `2465e30b`, `02bdfd6d`, `f716bc85`, `75ba6056` | Post lists include opt-in widget counts that must survive Quick Edit and theme-specific editor defaults. | `post-list.browser.mjs` checks a grouped document, the unchanged page body and both new-page choices. |
 | `215f0eff`, `32992379`, `e4671f2f` | Previously open classic clients can send a deliberate inline save through WordPress Heartbeat. Layout blocks use the block editor’s own save. | `heartbeat.php` and `requests.browser.mjs` exercise both nonce generations, matching pages, conflicts and the real AJAX handler. |
+| 15ee22d4, 5dd36e5b, 4e4ab5d0, cb523f7c, 7b78c9ef | Preserve the Dashboard box ID and Screen Options. Respect Premium support and promotion preferences, use WordPress installation screens and keep extension groups even with older single-string filters. Reading the external feed is a per-user choice. | tests/dashboard.php simulates the feed locally and covers roles, support links and installation URLs. tests/dashboard.browser.mjs toggles visibility and visits every local management link at phone width. |
 
 ## Reviewing changes
 

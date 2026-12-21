@@ -19,6 +19,9 @@ final class Admin {
 	}
 
 	public function __construct() {
+		WidgetDialog::single();
+		BundleInstaller::single();
+		Dashboard::single();
 		$this->registerEditorRequests();
 		$this->registerPostList();
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );

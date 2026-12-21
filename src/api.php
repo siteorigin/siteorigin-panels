@@ -26,6 +26,9 @@ foreach ( array(
 	'SiteOrigin_Panels_Styles_Admin'                 => 'StyleFields',
 	'SiteOrigin_Panels_Admin'                        => 'Admin',
 	'SiteOrigin_Panels_Admin_Layouts'                => 'Library',
+	'SiteOrigin_Panels_Admin_Widget_Dialog'          => 'WidgetDialog',
+	'SiteOrigin_Panels_Admin_Dashboard'              => 'Dashboard',
+	'SiteOrigin_Panels_Admin_Widgets_Bundle'         => 'BundleInstaller',
 	'SiteOrigin_Panels_Markup_Removal'               => 'Markup',
 	'SiteOrigin_Panels_Compat_Layout_Block'          => 'Blocks',
 	'SiteOrigin_Panels_Compat_WooCommerce'           => 'Shop',
@@ -87,25 +90,5 @@ function siteorigin_panels_activate() {
 }
 
 function siteorigin_panels_plugin_activation_install_url( $plugin, $plugin_name, $source = false ) {
-	$slug = sanitize_key( basename( dirname( $plugin ) ) );
-	if ( current_user_can( 'activate_plugins' ) && file_exists( WP_PLUGIN_DIR . '/' . $slug . '/' . $slug . '.php' ) ) {
-		$path = $slug . '/' . $slug . '.php';
-		return wp_nonce_url(
-			add_query_arg(
-				array(
-					'action' => 'activate',
-					'plugin' => $path,
-				),
-				admin_url( 'plugins.php' )
-			),
-			'activate-plugin_' . $path
-		);
-	}
-	return add_query_arg(
-		array(
-			's'   => $slug,
-			'tab' => 'search',
-		),
-		admin_url( 'plugin-install.php' )
-	);
+	return SiteOrigin\Panels\BundleInstaller::install_url( $plugin, $plugin_name, $source );
 }

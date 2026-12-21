@@ -178,12 +178,20 @@ final class Preferences {
 	}
 
 	public static function links( $links ) {
+		if ( ! is_array( $links ) ) {
+			return $links;
+		}
+		unset( $links['edit'] );
 		if ( current_user_can( 'manage_options' ) ) {
 			array_unshift(
 				$links,
 				'<a href="' . esc_url( admin_url( 'options-general.php?page=siteorigin_panels' ) ) . '">' .
 				esc_html__( 'Settings', 'siteorigin-panels' ) . '</a>'
 			);
+		}
+		$links[] = '<a href="https://siteorigin.com/thread/">' . esc_html__( 'Support', 'siteorigin-panels' ) . '</a>';
+		if ( Plugin::display_premium_teaser() ) {
+			$links[] = '<a href="' . esc_url( Plugin::premium_url() ) . '">' . esc_html__( 'Premium add-ons', 'siteorigin-panels' ) . '</a>';
 		}
 		return $links;
 	}
