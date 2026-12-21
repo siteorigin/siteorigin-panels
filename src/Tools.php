@@ -6,137 +6,164 @@ final class Tools {
 	const SLUG = 'siteorigin-panels-convert';
 
 	public static function register() {
-		add_action('admin_menu', [self::class, 'menu']);
-		add_action('admin_bar_menu', [self::class, 'toolbar'], 95);
-		foreach (['post_row_actions', 'page_row_actions'] as $filter) {
-			add_filter($filter, [self::class, 'links'], 15, 2);
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_bar_menu', array( self::class, 'toolbar' ), 95 );
+		foreach ( array( 'post_row_actions', 'page_row_actions' ) as $filter ) {
+			add_filter( $filter, array( self::class, 'links' ), 15, 2 );
 		}
-		add_action('admin_post_so_panels_convert', [self::class, 'submit']);
-		add_action('admin_notices', [self::class, 'result']);
-		if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
-			\WP_CLI::add_command('siteorigin-panels', Commands::class);
+		add_action( 'admin_post_so_panels_convert', array( self::class, 'submit' ) );
+		add_action( 'admin_notices', array( self::class, 'result' ) );
+		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
+			\WP_CLI::add_command( 'siteorigin-panels', Commands::class );
 		}
 	}
 
 	public static function menu() {
-		$title = __('Page Builder conversions', 'siteorigin-panels');
-		$hook = add_management_page($title, __('Page Builder', 'siteorigin-panels'),
-			current_user_can('edit_pages') ? 'edit_pages' : 'edit_posts', self::SLUG, [self::class, 'screen']);
-		if ($hook) {
-			add_action('load-' . $hook, [Preferences::class, 'assets']);
+		$title = __( 'Page Builder conversions', 'siteorigin-panels' );
+		$hook  = add_management_page(
+			$title,
+			__( 'Page Builder', 'siteorigin-panels' ),
+			current_user_can( 'edit_pages' ) ? 'edit_pages' : 'edit_posts',
+			self::SLUG,
+			array( self::class, 'screen' )
+		);
+		if ( $hook ) {
+			add_action( 'load-' . $hook, array( Preferences::class, 'assets' ) );
 		}
 	}
 
-	private static function link(int $id): string {
-		return add_query_arg(['page'=>self::SLUG, 'post'=>$id], admin_url('tools.php'));
+	private static function link( int $id ): string {
+		return add_query_arg(
+			array(
+				'page' => self::SLUG,
+				'post' => $id,
+			),
+			admin_url( 'tools.php' )
+		);
 	}
 
-	public static function links($actions, $post) {
-		if (!in_array($post->post_type, Settings::single()->types(), true) || $post->post_status === 'trash' ||
-			!current_user_can('edit_post', $post->ID)) {
+	public static function links( $actions, $post ) {
+		if ( ! in_array( $post->post_type, Settings::single()->types(), true ) || $post->post_status === 'trash' ||
+			! current_user_can( 'edit_post', $post->ID ) ) {
 			return $actions;
 		}
-		if (!has_blocks($post->post_content) && !get_post_meta($post->ID, 'panels_data', true)) {
-			$actions['so_builder'] = '<a href="' . esc_url(add_query_arg('siteorigin_panels', '1', get_edit_post_link($post, 'raw'))) . '">' .
-				esc_html__('Edit in Page Builder', 'siteorigin-panels') . '</a>';
+		if ( ! has_blocks( $post->post_content ) && ! get_post_meta( $post->ID, 'panels_data', true ) ) {
+			$actions['so_builder'] = '<a href="' . esc_url( add_query_arg( 'siteorigin_panels', '1', get_edit_post_link( $post, 'raw' ) ) ) . '">' .
+				esc_html__( 'Edit in Page Builder', 'siteorigin-panels' ) . '</a>';
 		}
-		$actions['so_convert'] = '<a href="' . esc_url(self::link($post->ID)) . '">' . esc_html__('Convert layout', 'siteorigin-panels') . '</a>';
+		$actions['so_convert'] = '<a href="' . esc_url( self::link( $post->ID ) ) . '">' . esc_html__( 'Convert layout', 'siteorigin-panels' ) . '</a>';
 		return $actions;
 	}
 
-	public static function toolbar($bar) {
-		if (is_admin() || !is_singular()) {
+	public static function toolbar( $bar ) {
+		if ( is_admin() || ! is_singular() ) {
 			return;
 		}
 		$id = get_queried_object_id();
-		if (!$id || !current_user_can('edit_post', $id)) {
+		if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
 			return;
 		}
-		if (get_post_meta($id, 'panels_data', true) && siteorigin_panels_setting('live-editor-quick-link')) {
-			$bar->add_node([
-				'id'=>'siteorigin-panels-live-editor', 'title'=>__('Live Editor', 'siteorigin-panels'),
-				'href'=>add_query_arg(['siteorigin_panels'=>1, 'so_live_editor'=>1], get_edit_post_link($id, 'raw')),
-			]);
+		if ( get_post_meta( $id, 'panels_data', true ) && siteorigin_panels_setting( 'live-editor-quick-link' ) ) {
+			$bar->add_node(
+				array(
+					'id'    => 'siteorigin-panels-live-editor',
+					'title' => __( 'Live Editor', 'siteorigin-panels' ),
+					'href'  => add_query_arg(
+						array(
+							'siteorigin_panels' => 1,
+							'so_live_editor'    => 1,
+						),
+						get_edit_post_link( $id, 'raw' )
+					),
+				)
+			);
 		}
-		if (is_front_page() && siteorigin_panels_setting('home-page') && current_user_can('edit_theme_options')) {
-			$bar->add_node([
-				'id'=>'siteorigin-panels-home', 'title'=>__('Edit home page', 'siteorigin-panels'),
-				'href'=>admin_url('themes.php?page=so_panels_home_page'),
-			]);
+		if ( is_front_page() && siteorigin_panels_setting( 'home-page' ) && current_user_can( 'edit_theme_options' ) ) {
+			$bar->add_node(
+				array(
+					'id'    => 'siteorigin-panels-home',
+					'title' => __( 'Edit home page', 'siteorigin-panels' ),
+					'href'  => admin_url( 'themes.php?page=so_panels_home_page' ),
+				)
+			);
 		}
 	}
 
 	public static function result() {
-		if (empty($_GET['so_converted']) || empty($_GET['post'])) {
+		if ( empty( $_GET['so_converted'] ) || empty( $_GET['post'] ) ) {
 			return;
 		}
-		$id = absint($_GET['post']);
-		if ($id && current_user_can('edit_post', $id)) {
-			echo '<div class="notice notice-success is-dismissible"><p>', esc_html__('Conversion saved. Review the page before publishing.', 'siteorigin-panels'),
-				' <a href="', esc_url(self::link($id)), '">', esc_html__('Conversion tools', 'siteorigin-panels'), '</a></p></div>';
+		$id = absint( $_GET['post'] );
+		if ( $id && current_user_can( 'edit_post', $id ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>', esc_html__( 'Conversion saved. Review the page before publishing.', 'siteorigin-panels' ),
+				' <a href="', esc_url( self::link( $id ) ), '">', esc_html__( 'Conversion tools', 'siteorigin-panels' ), '</a></p></div>';
 		}
 	}
 
 	public static function submit() {
-		$id = is_scalar($_POST['source'] ?? null) ? absint($_POST['source']) : 0;
-		check_admin_referer('so-panels-convert-' . $id);
-		$target = is_string($_POST['target'] ?? null) ? sanitize_key(wp_unslash($_POST['target'])) : '';
-		$token = is_string($_POST['version'] ?? null) ? sanitize_text_field(wp_unslash($_POST['version'])) : '';
-		if (!$id || !$token || !current_user_can('edit_post', $id)) {
-			wp_die(esc_html__('Select a page you can edit.', 'siteorigin-panels'), '', ['response'=>403]);
+		$id = is_scalar( $_POST['source'] ?? null ) ? absint( $_POST['source'] ) : 0;
+		check_admin_referer( 'so-panels-convert-' . $id );
+		$target = is_string( $_POST['target'] ?? null ) ? sanitize_key( wp_unslash( $_POST['target'] ) ) : '';
+		$token  = is_string( $_POST['version'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['version'] ) ) : '';
+		if ( ! $id || ! $token || ! current_user_can( 'edit_post', $id ) ) {
+			wp_die( esc_html__( 'Select a page you can edit.', 'siteorigin-panels' ), '', array( 'response' => 403 ) );
 		}
-		$result = Conversion::run($id, $target, ($_POST['in_place'] ?? '') === '1', $token);
-		if (is_wp_error($result)) {
-			Admin::notice($result->get_error_message());
-			$url = self::link($id);
+		$result = Conversion::run( $id, $target, ( $_POST['in_place'] ?? '' ) === '1', $token );
+		if ( is_wp_error( $result ) ) {
+			Admin::notice( $result->get_error_message() );
+			$url = self::link( $id );
 		} else {
-			$url = add_query_arg('so_converted', '1', get_edit_post_link($result, 'raw'));
+			$url = add_query_arg( 'so_converted', '1', get_edit_post_link( $result, 'raw' ) );
 		}
-		wp_safe_redirect($url, 303);
+		wp_safe_redirect( $url, 303 );
 		exit;
 	}
 
 	public static function screen() {
-		$id = is_scalar($_GET['post'] ?? null) ? absint($_GET['post']) : 0;
+		$id = is_scalar( $_GET['post'] ?? null ) ? absint( $_GET['post'] ) : 0;
 		echo '<div class="wrap so-preferences"><header class="so-pref-heading"><h1 class="wp-heading-inline">',
-			esc_html__('Page Builder conversions', 'siteorigin-panels'), '</h1></header><hr class="wp-header-end">';
-		echo '<form method="get" class="so-home-options"><input type="hidden" name="page" value="', esc_attr(self::SLUG), '"><label>',
-			esc_html__('Page or post ID', 'siteorigin-panels'), ' <input type="number" name="post" min="1" required value="',
-			$id ?: '', '"></label><button class="button">', esc_html__('Review page', 'siteorigin-panels'), '</button></form>';
-		if (!$id) {
-			echo '<p>', esc_html__('Choose Convert layout from any page or post in the WordPress list, or enter its ID here.', 'siteorigin-panels'), '</p></div>';
+			esc_html__( 'Page Builder conversions', 'siteorigin-panels' ), '</h1></header><hr class="wp-header-end">';
+		echo '<form method="get" class="so-home-options"><input type="hidden" name="page" value="', esc_attr( self::SLUG ), '"><label>',
+			esc_html__( 'Page or post ID', 'siteorigin-panels' ), ' <input type="number" name="post" min="1" required value="',
+			$id ?: '', '"></label><button class="button">', esc_html__( 'Review page', 'siteorigin-panels' ), '</button></form>';
+		if ( ! $id ) {
+			echo '<p>', esc_html__( 'Choose Convert layout from any page or post in the WordPress list, or enter its ID here.', 'siteorigin-panels' ), '</p></div>';
 			return;
 		}
-		$plan = Conversion::describe($id);
-		if (is_wp_error($plan)) {
-			echo '<p>', esc_html($plan->get_error_message()), '</p></div>';
+		$plan = Conversion::describe( $id );
+		if ( is_wp_error( $plan ) ) {
+			echo '<p>', esc_html( $plan->get_error_message() ), '</p></div>';
 			return;
 		}
-		$labels = [
-			'builder'=>__('Classic Page Builder', 'siteorigin-panels'), 'block'=>__('SiteOrigin Layout block', 'siteorigin-panels'),
-			'mixed'=>__('Mixed block page', 'siteorigin-panels'), 'content'=>__('WordPress content', 'siteorigin-panels'),
-		];
-		echo '<h2>', esc_html(get_the_title($id)), '</h2><p>', esc_html($labels[$plan['source']]), ' · ',
-			esc_html(sprintf(_n('%d row', '%d rows', count($plan['layout']['grids'] ?? []), 'siteorigin-panels'), count($plan['layout']['grids'] ?? []))),
-			' · ', esc_html(sprintf(_n('%d widget', '%d widgets', count($plan['layout']['widgets'] ?? []), 'siteorigin-panels'), count($plan['layout']['widgets'] ?? []))),
-			' · <a href="', esc_url(get_edit_post_link($id)), '">', esc_html__('Open editor', 'siteorigin-panels'), '</a></p>';
-		foreach ($plan['warnings'] as $warning) {
-			echo '<p class="notice notice-warning inline">', esc_html($warning), '</p>';
+		$labels = array(
+			'builder' => __( 'Classic Page Builder', 'siteorigin-panels' ),
+			'block'   => __( 'SiteOrigin Layout block', 'siteorigin-panels' ),
+			'mixed'   => __( 'Mixed block page', 'siteorigin-panels' ),
+			'content' => __( 'WordPress content', 'siteorigin-panels' ),
+		);
+		echo '<h2>', esc_html( get_the_title( $id ) ), '</h2><p>', esc_html( $labels[ $plan['source'] ] ), ' · ',
+			/* translators: %d is the number of layout rows. */
+			esc_html( sprintf( _n( '%d row', '%d rows', count( $plan['layout']['grids'] ?? array() ), 'siteorigin-panels' ), count( $plan['layout']['grids'] ?? array() ) ) ),
+			/* translators: %d is the number of widgets. */
+			' · ', esc_html( sprintf( _n( '%d widget', '%d widgets', count( $plan['layout']['widgets'] ?? array() ), 'siteorigin-panels' ), count( $plan['layout']['widgets'] ?? array() ) ) ),
+			' · <a href="', esc_url( get_edit_post_link( $id ) ), '">', esc_html__( 'Open editor', 'siteorigin-panels' ), '</a></p>';
+		foreach ( $plan['warnings'] as $warning ) {
+			echo '<p class="notice notice-warning inline">', esc_html( $warning ), '</p>';
 		}
-		if ($plan['choices']) {
-			echo '<form method="post" action="', esc_url(admin_url('admin-post.php')), '" id="so-convert">';
-			wp_nonce_field('so-panels-convert-' . $id);
+		if ( $plan['choices'] ) {
+			echo '<form method="post" action="', esc_url( admin_url( 'admin-post.php' ) ), '" id="so-convert">';
+			wp_nonce_field( 'so-panels-convert-' . $id );
 			echo '<input type="hidden" name="action" value="so_panels_convert"><input type="hidden" name="source" value="', $id,
-				'"><input type="hidden" name="version" value="', esc_attr($plan['token']), '"><div class="so-home-options"><label>',
-				esc_html__('Conversion', 'siteorigin-panels'), ' <select name="target">';
-			foreach ($plan['choices'] as $to => $label) {
-				echo '<option value="', esc_attr($to), '">', esc_html($label), '</option>';
+				'"><input type="hidden" name="version" value="', esc_attr( $plan['token'] ), '"><div class="so-home-options"><label>',
+				esc_html__( 'Conversion', 'siteorigin-panels' ), ' <select name="target">';
+			foreach ( $plan['choices'] as $to => $label ) {
+				echo '<option value="', esc_attr( $to ), '">', esc_html( $label ), '</option>';
 			}
 			echo '</select></label><label><input type="checkbox" name="in_place" value="1"> ',
-				esc_html__('Update the original page', 'siteorigin-panels'), '</label></div><p>',
-				esc_html__('By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original.', 'siteorigin-panels'),
-				'</p><p>', esc_html__('Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor.', 'siteorigin-panels'), '</p>';
-			submit_button(__('Apply conversion', 'siteorigin-panels'));
+				esc_html__( 'Update the original page', 'siteorigin-panels' ), '</label></div><p>',
+				esc_html__( 'By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original.', 'siteorigin-panels' ),
+				'</p><p>', esc_html__( 'Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor.', 'siteorigin-panels' ), '</p>';
+			submit_button( __( 'Apply conversion', 'siteorigin-panels' ) );
 			echo '</form>';
 		}
 		echo '</div>';

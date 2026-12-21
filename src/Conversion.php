@@ -6,166 +6,195 @@ namespace SiteOrigin\Panels;
  * surrounding blocks, edit the individual layout in Gutenberg instead.
  */
 final class Conversion {
-	public static function describe(int $id) {
-		$post = $id > 0 ? get_post($id) : null;
-		if (!$post || !current_user_can('edit_post', $id) || wp_is_post_revision($id) ||
-			in_array($post->post_status, ['auto-draft', 'trash'], true) ||
-			!in_array($post->post_type, Settings::single()->types(), true)) {
-			return new \WP_Error('so_conversion_denied', __('Select an editable page or post.', 'siteorigin-panels'));
+	public static function describe( int $id ) {
+		$post = $id > 0 ? get_post( $id ) : null;
+		if ( ! $post || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ||
+			in_array( $post->post_status, array( 'auto-draft', 'trash' ), true ) ||
+			! in_array( $post->post_type, Settings::single()->types(), true ) ) {
+			return new \WP_Error( 'so_conversion_denied', __( 'Select an editable page or post.', 'siteorigin-panels' ) );
 		}
-		$state = Documents::read($id);
+		$state  = Documents::read( $id );
 		$source = 'content';
 		$layout = null;
-		$attrs = [];
-		if ($state['layout'] !== '') {
+		$attrs  = array();
+		if ( $state['layout'] !== '' ) {
 			$source = 'builder';
-			$layout = Layout::validate(Layout::decode($state['layout']), true);
-		} elseif (has_block(Editor::BLOCK, $post->post_content)) {
-			$items = array_values(array_filter(parse_blocks($post->post_content), static function ($block) {
-				return !empty($block['blockName']) || trim((string) $block['innerHTML']) !== '';
-			}));
-			if (count($items) === 1 && $items[0]['blockName'] === Editor::BLOCK) {
+			$layout = Layout::validate( Layout::decode( $state['layout'] ), true );
+		} elseif ( has_block( Editor::BLOCK, $post->post_content ) ) {
+			$items = array_values(
+				array_filter(
+					parse_blocks( $post->post_content ),
+					static function ( $block ) {
+						return ! empty( $block['blockName'] ) || trim( (string) $block['innerHTML'] ) !== '';
+					}
+				)
+			);
+			if ( count( $items ) === 1 && $items[0]['blockName'] === Editor::BLOCK ) {
 				$source = 'block';
-				$attrs = $items[0]['attrs'] ?? [];
-				$layout = Layout::validate($attrs['panelsData'] ?? null, true);
+				$attrs  = $items[0]['attrs'] ?? array();
+				$layout = Layout::validate( $attrs['panelsData'] ?? null, true );
 			} else {
 				$source = 'mixed';
 			}
-		} elseif ($state['content'] !== '') {
-			$layout = self::wrap($state['content']);
+		} elseif ( $state['content'] !== '' ) {
+			$layout = self::wrap( $state['content'] );
 		} else {
 			$layout = Layout::emptyLayout();
 		}
-		$choices = [];
-		if ($layout) {
-			if ($source !== 'block') {
-				$choices['block'] = __('SiteOrigin Layout block', 'siteorigin-panels');
+		$choices = array();
+		if ( $layout ) {
+			if ( $source !== 'block' ) {
+				$choices['block'] = __( 'SiteOrigin Layout block', 'siteorigin-panels' );
 			}
-			if ($source !== 'builder') {
-				$choices['builder'] = __('Classic Page Builder layout', 'siteorigin-panels');
+			if ( $source !== 'builder' ) {
+				$choices['builder'] = __( 'Classic Page Builder layout', 'siteorigin-panels' );
 			}
-			if ($source !== 'content') {
-				$choices['refresh'] = __('Refresh the portable copy', 'siteorigin-panels');
-				$choices['portable'] = __('Static HTML only', 'siteorigin-panels');
+			if ( $source !== 'content' ) {
+				$choices['refresh']  = __( 'Refresh the portable copy', 'siteorigin-panels' );
+				$choices['portable'] = __( 'Static HTML only', 'siteorigin-panels' );
 			}
 		}
-		$backup = get_post_meta($id, Documents::BACKUP, true);
-		if (is_array($backup) && isset($backup['content'])) {
-			$choices['restore'] = __('Restore the previous conversion', 'siteorigin-panels');
+		$backup = get_post_meta( $id, Documents::BACKUP, true );
+		if ( is_array( $backup ) && isset( $backup['content'] ) ) {
+			$choices['restore'] = __( 'Restore the previous conversion', 'siteorigin-panels' );
 		}
-		$warnings = [];
-		if ($source === 'mixed') {
-			$warnings[] = __('This page mixes a layout with other blocks. Open it in the block editor to convert individual layouts.', 'siteorigin-panels');
-		} elseif (!$layout) {
-			$warnings[] = __('This layout is incomplete. Recover a previous version before converting.', 'siteorigin-panels');
+		$warnings = array();
+		if ( $source === 'mixed' ) {
+			$warnings[] = __( 'This page mixes a layout with other blocks. Open it in the block editor to convert individual layouts.', 'siteorigin-panels' );
+		} elseif ( ! $layout ) {
+			$warnings[] = __( 'This layout is incomplete. Recover a previous version before converting.', 'siteorigin-panels' );
 		} else {
-			self::inspect($layout, $warnings);
+			self::inspect( $layout, $warnings );
 		}
-		$token = hash('sha256', serialize([$state, $backup, $post->post_modified_gmt]));
-		return compact('post','source','state','layout','attrs','choices','warnings','token');
+		$token = hash( 'sha256', serialize( array( $state, $backup, $post->post_modified_gmt ) ) );
+		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token' );
 	}
 
-	private static function wrap(string $body): array {
-		$widget = has_blocks($body) ? 'WP_Widget_Block' : 'WP_Widget_Custom_HTML';
-		return [
-			'grids'=>[['cells'=>1]], 'grid_cells'=>[['grid'=>0, 'weight'=>1]],
-			'widgets'=>[['content'=>$body, 'panels_info'=>[
-				'class'=>$widget, 'grid'=>0, 'cell'=>0, 'widget_id'=>wp_generate_uuid4(),
-			]]],
-		];
+	private static function wrap( string $body ): array {
+		$widget = has_blocks( $body ) ? 'WP_Widget_Block' : 'WP_Widget_Custom_HTML';
+		return array(
+			'grids'      => array( array( 'cells' => 1 ) ),
+			'grid_cells' => array(
+				array(
+					'grid'   => 0,
+					'weight' => 1,
+				),
+			),
+			'widgets'    => array(
+				array(
+					'content'     => $body,
+					'panels_info' => array(
+						'class'     => $widget,
+						'grid'      => 0,
+						'cell'      => 0,
+						'widget_id' => wp_generate_uuid4(),
+					),
+				),
+			),
+		);
 	}
 
-	private static function inspect(array $doc, array &$warnings, int $depth = 0) {
-		foreach ($doc['widgets'] as $widget) {
-			$class = Layout::widgetClass(Layout::info($widget)['class']);
-			if ($class === 'SiteOrigin_Panels_Widgets_Layout') {
-				$nested = Layout::validate(Layout::decode($widget['panels_data'] ?? null), true);
-				if ($nested && $depth < Layout::MAX_DEPTH) {
-					self::inspect($nested, $warnings, $depth + 1);
+	private static function inspect( array $doc, array &$warnings, int $depth = 0 ) {
+		foreach ( $doc['widgets'] as $widget ) {
+			$class = Layout::widgetClass( Layout::info( $widget )['class'] );
+			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
+				$nested = Layout::validate( Layout::decode( $widget['panels_data'] ?? null ), true );
+				if ( $nested && $depth < Layout::MAX_DEPTH ) {
+					self::inspect( $nested, $warnings, $depth + 1 );
 				} else {
-					$warnings[$class] = __('One of the nested layouts needs to be recovered.', 'siteorigin-panels');
+					$warnings[ $class ] = __( 'One of the nested layouts needs to be recovered.', 'siteorigin-panels' );
 				}
-			} elseif (!Widgets::resolve($class, $widget)) {
-				$warnings[$class] = sprintf(__('The widget %s is unavailable. Its settings will be kept in layout formats.', 'siteorigin-panels'), $class);
-			} elseif (Portable::widget($class, Widgets::values($widget)) === '') {
-				$warnings[$class] = sprintf(__('The widget %s has no static content. Its live output requires the widget plugin.', 'siteorigin-panels'), $class);
+			} elseif ( ! Widgets::resolve( $class, $widget ) ) {
+				/* translators: %s is a WordPress widget class name. */
+				$warnings[ $class ] = sprintf( __( 'The widget %s is unavailable. Its settings will be kept in layout formats.', 'siteorigin-panels' ), $class );
+			} elseif ( Portable::widget( $class, Widgets::values( $widget ) ) === '' ) {
+				/* translators: %s is a WordPress widget class name. */
+				$warnings[ $class ] = sprintf( __( 'The widget %s has no static content. Its live output requires the widget plugin.', 'siteorigin-panels' ), $class );
 			}
 		}
 	}
 
-	public static function run(int $id, string $to, bool $inPlace = false, string $expected = '') {
-		$plan = self::describe($id);
-		if (is_wp_error($plan)) {
+	public static function run( int $id, string $to, bool $inPlace = false, string $expected = '' ) {
+		$plan = self::describe( $id );
+		if ( is_wp_error( $plan ) ) {
 			return $plan;
 		}
-		if ($expected !== '' && !hash_equals($plan['token'], $expected)) {
-			return new \WP_Error('so_conversion_stale', __('The page has changed since you reviewed it. Review the latest version first.', 'siteorigin-panels'));
+		if ( $expected !== '' && ! hash_equals( $plan['token'], $expected ) ) {
+			return new \WP_Error( 'so_conversion_stale', __( 'The page has changed since you reviewed it. Review the latest version first.', 'siteorigin-panels' ) );
 		}
-		if (!isset($plan['choices'][$to])) {
-			return new \WP_Error('so_conversion_unsupported', __('This conversion is unavailable for the selected page.', 'siteorigin-panels'));
+		if ( ! isset( $plan['choices'][ $to ] ) ) {
+			return new \WP_Error( 'so_conversion_unsupported', __( 'This conversion is unavailable for the selected page.', 'siteorigin-panels' ) );
 		}
-		if ($inPlace && function_exists('wp_check_post_lock') && wp_check_post_lock($id)) {
-			return new \WP_Error('so_conversion_locked', __('Another user is editing this page.', 'siteorigin-panels'));
+		if ( $inPlace && function_exists( 'wp_check_post_lock' ) && wp_check_post_lock( $id ) ) {
+			return new \WP_Error( 'so_conversion_locked', __( 'Another user is editing this page.', 'siteorigin-panels' ) );
 		}
-		if ($to === 'restore') {
-			return $inPlace ? Documents::restore($id) : new \WP_Error('so_conversion_restore', __('Restore must be applied to the original page.', 'siteorigin-panels'));
+		if ( $to === 'restore' ) {
+			return $inPlace ? Documents::restore( $id ) : new \WP_Error( 'so_conversion_restore', __( 'Restore must be applied to the original page.', 'siteorigin-panels' ) );
 		}
-		if ($to === 'portable' && $plan['warnings']) {
-			return new \WP_Error('so_conversion_incomplete', __('This document has widgets without a static equivalent. Keep them in a layout instead.', 'siteorigin-panels'));
+		if ( $to === 'portable' && $plan['warnings'] ) {
+			return new \WP_Error( 'so_conversion_incomplete', __( 'This document has widgets without a static equivalent. Keep them in a layout instead.', 'siteorigin-panels' ) );
 		}
 		$post = $plan['post'];
-		$type = get_post_type_object($post->post_type);
-		if (!$inPlace && (!$type || !current_user_can($type->cap->create_posts))) {
-			return new \WP_Error('so_copy_forbidden', __('You cannot create a draft of this post type.', 'siteorigin-panels'));
+		$type = get_post_type_object( $post->post_type );
+		if ( ! $inPlace && ( ! $type || ! current_user_can( $type->cap->create_posts ) ) ) {
+			return new \WP_Error( 'so_copy_forbidden', __( 'You cannot create a draft of this post type.', 'siteorigin-panels' ) );
 		}
 		$data = $plan['layout'];
 		try {
 			$original = $plan['source'] === 'content' ? null : $data;
 			// Clones and A-to-B conversions must not grant new markup privileges.
-			$prepared = Widgets::prepare($data, $original, !current_user_can('unfiltered_html'));
-		} catch (\InvalidArgumentException $error) {
-			return new \WP_Error('so_conversion_invalid', $error->getMessage());
+			$prepared = Widgets::prepare( $data, $original, ! current_user_can( 'unfiltered_html' ) );
+		} catch ( \InvalidArgumentException $error ) {
+			return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
 		}
-		$format = $to === 'refresh' ? $plan['source'] : $to;
-		$portable = Portable::layout($prepared);
-		if ($to === 'portable' && trim($portable) === '') {
-			return new \WP_Error('so_conversion_empty', __('There is no readable static content to save.', 'siteorigin-panels'));
+		$format   = $to === 'refresh' ? $plan['source'] : $to;
+		$portable = Portable::layout( $prepared );
+		if ( $to === 'portable' && trim( $portable ) === '' ) {
+			return new \WP_Error( 'so_conversion_empty', __( 'There is no readable static content to save.', 'siteorigin-panels' ) );
 		}
 		$target = $id;
-		if (!$inPlace) {
-			$target = wp_insert_post(wp_slash([
-				'post_type'=>$post->post_type,
-				'post_title'=>sprintf(__('%s (conversion draft)', 'siteorigin-panels'), $post->post_title),
-				'post_status'=>'draft', 'post_author'=>get_current_user_id(),
-				'post_parent'=>$post->post_parent, 'post_excerpt'=>$post->post_excerpt,
-			]), true);
-			if (is_wp_error($target)) {
+		if ( ! $inPlace ) {
+			$target = wp_insert_post(
+				wp_slash(
+					array(
+						'post_type'    => $post->post_type,
+						/* translators: %s is the original post title. */
+						'post_title'   => sprintf( __( '%s (conversion draft)', 'siteorigin-panels' ), $post->post_title ),
+						'post_status'  => 'draft',
+						'post_author'  => get_current_user_id(),
+						'post_parent'  => $post->post_parent,
+						'post_excerpt' => $post->post_excerpt,
+					)
+				),
+				true
+			);
+			if ( is_wp_error( $target ) ) {
 				return $target;
 			}
-			$template = get_page_template_slug($id);
-			if ($template && !validate_file($template)) {
-				update_post_meta($target, '_wp_page_template', $template);
+			$template = get_page_template_slug( $id );
+			if ( $template && ! validate_file( $template ) ) {
+				update_post_meta( $target, '_wp_page_template', $template );
 			}
-			if (has_post_thumbnail($id)) {
-				set_post_thumbnail($target, get_post_thumbnail_id($id));
+			if ( has_post_thumbnail( $id ) ) {
+				set_post_thumbnail( $target, get_post_thumbnail_id( $id ) );
 			}
-			update_post_meta($target, '_so_converted_from', $id);
+			update_post_meta( $target, '_so_converted_from', $id );
 		}
 		$meta = null;
 		$body = $portable;
-		if ($format === 'builder') {
+		if ( $format === 'builder' ) {
 			$meta = $prepared;
-			if (siteorigin_panels_setting('sidebars-emulator') && ($to !== 'refresh' || !$inPlace)) {
-				$meta['widgets'] = Sidebars::single()->generate_sidebar_widget_ids($meta['widgets'], $target);
+			if ( siteorigin_panels_setting( 'sidebars-emulator' ) && ( $to !== 'refresh' || ! $inPlace ) ) {
+				$meta['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $meta['widgets'], $target );
 			}
-		} elseif ($format === 'block') {
-			$body = serialize_block(Blocks::block($prepared, $plan['attrs']));
+		} elseif ( $format === 'block' ) {
+			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'] ) );
 		}
-		$result = Documents::write($target, $meta, $body, $inPlace, $format === 'block');
-		if (is_wp_error($result) && !$inPlace) {
-			wp_delete_post($target, true);
-		} elseif (!is_wp_error($result)) {
-			do_action('siteorigin_panels_converted', $target, $id, $to);
+		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block' );
+		if ( is_wp_error( $result ) && ! $inPlace ) {
+			wp_delete_post( $target, true );
+		} elseif ( ! is_wp_error( $result ) ) {
+			do_action( 'siteorigin_panels_converted', $target, $id, $to );
 		}
 		return $result;
 	}

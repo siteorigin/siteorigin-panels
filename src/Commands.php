@@ -14,27 +14,29 @@ final class Commands {
 	 * [--format=<format>]
 	 * : Output format, such as table or json.
 	 */
-	public function inspect($args, $flags) {
-		$rows = [];
-		foreach ($args as $raw) {
-			$id = self::id($raw);
-			$plan = Conversion::describe($id);
-			if (is_wp_error($plan)) {
-				\WP_CLI::error($plan->get_error_message());
+	public function inspect( $args, $flags ) {
+		$rows = array();
+		foreach ( $args as $raw ) {
+			$id   = self::id( $raw );
+			$plan = Conversion::describe( $id );
+			if ( is_wp_error( $plan ) ) {
+				\WP_CLI::error( $plan->get_error_message() );
 			}
-			$rows[] = [
-				'id'=>$id, 'source'=>$plan['source'], 'rows'=>count($plan['layout']['grids'] ?? []),
-				'widgets'=>count($plan['layout']['widgets'] ?? []),
-				'targets'=>implode(',', array_keys($plan['choices'])),
-				'warnings'=>implode(' ', $plan['warnings']),
-			];
+			$rows[] = array(
+				'id'       => $id,
+				'source'   => $plan['source'],
+				'rows'     => count( $plan['layout']['grids'] ?? array() ),
+				'widgets'  => count( $plan['layout']['widgets'] ?? array() ),
+				'targets'  => implode( ',', array_keys( $plan['choices'] ) ),
+				'warnings' => implode( ' ', $plan['warnings'] ),
+			);
 		}
-		\WP_CLI\Utils\format_items($flags['format'] ?? 'table', $rows, array_keys($rows[0]));
+		\WP_CLI\Utils\format_items( $flags['format'] ?? 'table', $rows, array_keys( $rows[0] ) );
 	}
 
-	private static function id($raw): int {
-		if (!preg_match('/^[1-9][0-9]*\z/', (string) $raw)) {
-			\WP_CLI::error('Use a positive post ID.');
+	private static function id( $raw ): int {
+		if ( ! preg_match( '/^[1-9][0-9]*\z/', (string) $raw ) ) {
+			\WP_CLI::error( 'Use a positive post ID.' );
 		}
 		return (int) $raw;
 	}
@@ -56,38 +58,38 @@ final class Commands {
 	 * [--in-place]
 	 * : Update the original and retain a reversible snapshot. Required to restore.
 	 */
-	public function convert($args, $flags) {
-		$to = $flags['to'];
-		$overwrite = isset($flags['in-place']);
-		if ($to === 'restore' && !$overwrite) {
-			\WP_CLI::error('Use --in-place to restore a saved conversion.');
+	public function convert( $args, $flags ) {
+		$to        = $flags['to'];
+		$overwrite = isset( $flags['in-place'] );
+		if ( $to === 'restore' && ! $overwrite ) {
+			\WP_CLI::error( 'Use --in-place to restore a saved conversion.' );
 		}
-		$tokens = [];
-		foreach (array_unique($args) as $raw) {
-			$id = self::id($raw);
-			$plan = Conversion::describe($id);
-			if (is_wp_error($plan)) {
-				\WP_CLI::error($plan->get_error_message());
+		$tokens = array();
+		foreach ( array_unique( $args ) as $raw ) {
+			$id   = self::id( $raw );
+			$plan = Conversion::describe( $id );
+			if ( is_wp_error( $plan ) ) {
+				\WP_CLI::error( $plan->get_error_message() );
 			}
-			if (!isset($plan['choices'][$to])) {
-				\WP_CLI::error("Cannot convert post $id to $to. Run siteorigin-panels inspect first.");
+			if ( ! isset( $plan['choices'][ $to ] ) ) {
+				\WP_CLI::error( "Cannot convert post $id to $to. Run siteorigin-panels inspect first." );
 			}
-			foreach ($plan['warnings'] as $message) {
-				\WP_CLI::warning($message);
+			foreach ( $plan['warnings'] as $message ) {
+				\WP_CLI::warning( $message );
 			}
-			$tokens[$id] = $plan['token'];
-			\WP_CLI::log(sprintf('#%d %s → %s (%s)', $id, $plan['source'], $to, $overwrite ? 'original' : 'draft copy'));
+			$tokens[ $id ] = $plan['token'];
+			\WP_CLI::log( sprintf( '#%d %s → %s (%s)', $id, $plan['source'], $to, $overwrite ? 'original' : 'draft copy' ) );
 		}
-		if (empty($flags['write'])) {
-			\WP_CLI::success('Dry run. No pages changed.');
+		if ( empty( $flags['write'] ) ) {
+			\WP_CLI::success( 'Dry run. No pages changed.' );
 			return;
 		}
-		foreach ($tokens as $id => $token) {
-			$result = Conversion::run($id, $to, $overwrite, $token);
-			if (is_wp_error($result)) {
-				\WP_CLI::error("#$id " . $result->get_error_message());
+		foreach ( $tokens as $id => $token ) {
+			$result = Conversion::run( $id, $to, $overwrite, $token );
+			if ( is_wp_error( $result ) ) {
+				\WP_CLI::error( "#$id " . $result->get_error_message() );
 			}
-			\WP_CLI::success("Saved post $result.");
+			\WP_CLI::success( "Saved post $result." );
 		}
 	}
 }

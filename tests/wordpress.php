@@ -7,79 +7,146 @@ use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Widgets;
 
-if (!defined('WP_CLI') || !WP_CLI || !in_array(wp_get_environment_type(), ['local', 'development'], true) || !current_user_can('manage_options')) {
-	throw new RuntimeException('Run these integration checks as an administrator on a disposable local install.');
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Run these integration checks as an administrator on a disposable local install.' );
 }
 
 $checks = 0;
-$check = static function ($value, $reason) use (&$checks) {
-	if (!$value) {
-		throw new RuntimeException($reason);
+$check  = static function ( $value, $reason ) use ( &$checks ) {
+	if ( ! $value ) {
+		throw new RuntimeException( $reason );
 	}
 	++$checks;
 };
 
-$doc = [
-	'grids' => [['cells' => 2, 'style' => ['gutter' => '16px']]],
-	'grid_cells' => [['grid' => 0, 'weight' => 0.6], ['grid' => 0, 'weight' => 0.4]],
-	'widgets' => [
-		['text' => '<p>Rock &amp; tide</p>', 'title' => 'A notebook', 'panels_info' => ['class' => 'WP_Widget_Text', 'grid' => 0, 'cell' => 0, 'widget_id' => 'a']],
-		['text' => 'Second column', 'panels_info' => ['class' => 'WP_Widget_Text', 'grid' => '0', 'cell' => '1', 'widget_id' => 'b']],
-	],
-	'extension' => ['flag' => false, 'key' => 'preserved'],
-];
-$nested = $doc;
-$nested['widgets'][] = ['panels_data' => $doc, 'panels_info' => ['class' => 'SiteOrigin_Panels_Widgets_Layout', 'grid' => 0, 'cell' => 1]];
-$id = wp_insert_post(['post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'Page Builder test', 'post_content' => 'Original text'], true);
-$check(!is_wp_error($id), 'Could not create test post');
-$owner = get_current_user_id();
+$doc                 = array(
+	'grids'      => array(
+		array(
+			'cells' => 2,
+			'style' => array( 'gutter' => '16px' ),
+		),
+	),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 0.6,
+		),
+		array(
+			'grid'   => 0,
+			'weight' => 0.4,
+		),
+	),
+	'widgets'    => array(
+		array(
+			'text'        => '<p>Rock &amp; tide</p>',
+			'title'       => 'A notebook',
+			'panels_info' => array(
+				'class'     => 'WP_Widget_Text',
+				'grid'      => 0,
+				'cell'      => 0,
+				'widget_id' => 'a',
+			),
+		),
+		array(
+			'text'        => 'Second column',
+			'panels_info' => array(
+				'class'     => 'WP_Widget_Text',
+				'grid'      => '0',
+				'cell'      => '1',
+				'widget_id' => 'b',
+			),
+		),
+	),
+	'extension'  => array(
+		'flag' => false,
+		'key'  => 'preserved',
+	),
+);
+$nested              = $doc;
+$nested['widgets'][] = array(
+	'panels_data' => $doc,
+	'panels_info' => array(
+		'class' => 'SiteOrigin_Panels_Widgets_Layout',
+		'grid'  => 0,
+		'cell'  => 1,
+	),
+);
+$id                  = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_status'  => 'draft',
+		'post_title'   => 'Page Builder test',
+		'post_content' => 'Original text',
+	),
+	true
+);
+$check( ! is_wp_error( $id ), 'Could not create test post' );
+$owner    = get_current_user_id();
 $registry = WP_Block_Type_Registry::get_instance();
 try {
-	$check($registry->is_registered(Editor::BLOCK), 'Layout Block registration');
-	$check(Widgets::registered('SiteOrigin_Panels_Widgets_Layout') instanceof WP_Widget, 'Builder widget registration');
-	$request = new WP_REST_Request('POST', '/' . Routes::API . '/preview');
-	$request->set_body_params(['postId' => $id, 'panelsData' => $nested]);
-	$preview = rest_do_request($request);
-	$check($preview->get_status() === 200, 'Preview status');
-	$check(substr_count($preview->get_data()['html'], 'class="panel-layout"') === 2, 'Nested preview');
-	$check(strpos($preview->get_data()['css'], '--so-tracks') !== false, 'Preview stylesheet');
-	wp_set_current_user(0);
-	$check(rest_do_request($request)->get_status() === 401, 'Preview requires editing rights');
-	wp_set_current_user($owner);
-	$form = new WP_REST_Request('POST', '/' . Routes::API . '/form');
-	$form->set_body_params(['postId' => $id, 'widgetClass' => 'WP_Widget_Archives', 'instance' => []]);
-	$fields = rest_do_request($form)->get_data();
-	$check(strpos($fields['html'], $fields['prefix'] . '[title]') !== false, 'Native widget field prefix');
-	$classic = Admin::single()->save($id, $nested);
-	$check(get_post_meta($id, 'panels_data', true) === $classic, 'Classic save and read');
-	$check($classic['extension'] === $nested['extension'], 'Extension fields survive a save');
-	$check(strpos(get_post_field('post_content', $id, 'raw'), 'A notebook') !== false, 'Classic portable content');
-	$broken = $classic;
-	$broken['grid_cells'] = [];
+	$check( $registry->is_registered( Editor::BLOCK ), 'Layout Block registration' );
+	$check( Widgets::registered( 'SiteOrigin_Panels_Widgets_Layout' ) instanceof WP_Widget, 'Builder widget registration' );
+	$request = new WP_REST_Request( 'POST', '/' . Routes::API . '/preview' );
+	$request->set_body_params(
+		array(
+			'postId'     => $id,
+			'panelsData' => $nested,
+		)
+	);
+	$preview = rest_do_request( $request );
+	$check( $preview->get_status() === 200, 'Preview status' );
+	$check( substr_count( $preview->get_data()['html'], 'class="panel-layout"' ) === 2, 'Nested preview' );
+	$check( strpos( $preview->get_data()['css'], '--so-tracks' ) !== false, 'Preview stylesheet' );
+	wp_set_current_user( 0 );
+	$check( rest_do_request( $request )->get_status() === 401, 'Preview requires editing rights' );
+	wp_set_current_user( $owner );
+	$form = new WP_REST_Request( 'POST', '/' . Routes::API . '/form' );
+	$form->set_body_params(
+		array(
+			'postId'      => $id,
+			'widgetClass' => 'WP_Widget_Archives',
+			'instance'    => array(),
+		)
+	);
+	$fields = rest_do_request( $form )->get_data();
+	$check( strpos( $fields['html'], $fields['prefix'] . '[title]' ) !== false, 'Native widget field prefix' );
+	$classic = Admin::single()->save( $id, $nested );
+	$check( get_post_meta( $id, 'panels_data', true ) === $classic, 'Classic save and read' );
+	$check( $classic['extension'] === $nested['extension'], 'Extension fields survive a save' );
+	$check( strpos( get_post_field( 'post_content', $id, 'raw' ), 'A notebook' ) !== false, 'Classic portable content' );
+	$broken               = $classic;
+	$broken['grid_cells'] = array();
 	try {
-		Admin::single()->save($id, $broken);
-		$check(false, 'Cannot accept an orphaned widget');
-	} catch (InvalidArgumentException $error) {
-		$check(get_post_meta($id, 'panels_data', true) === $classic, 'Last complete layout preserved');
+		Admin::single()->save( $id, $broken );
+		$check( false, 'Cannot accept an orphaned widget' );
+	} catch ( InvalidArgumentException $error ) {
+		$check( get_post_meta( $id, 'panels_data', true ) === $classic, 'Last complete layout preserved' );
 	}
-	Admin::single()->save($id, $classic, 'block');
-	$markup = get_post_field('post_content', $id, 'raw');
-	$check(!get_post_meta($id, 'panels_data', true) && has_block(Editor::BLOCK, $markup), 'Classic to block conversion');
-	$check(get_post_meta($id, '_so_before_conversion', true)['layout'] === $classic, 'Reversible conversion');
-	$check(strpos(do_blocks($markup), 'panel-grid') !== false, 'WordPress renders the layout');
-	$block = $registry->unregister(Editor::BLOCK);
+	Admin::single()->save( $id, $classic, 'block' );
+	$markup = get_post_field( 'post_content', $id, 'raw' );
+	$check( ! get_post_meta( $id, 'panels_data', true ) && has_block( Editor::BLOCK, $markup ), 'Classic to block conversion' );
+	$check( get_post_meta( $id, '_so_before_conversion', true )['layout'] === $classic, 'Reversible conversion' );
+	$check( strpos( do_blocks( $markup ), 'panel-grid' ) !== false, 'WordPress renders the layout' );
+	$block = $registry->unregister( Editor::BLOCK );
 	try {
-		$html = do_blocks($markup);
-		$check(strpos($html, 'A notebook') !== false && strpos($html, 'Second column') !== false, 'Unregistered block preserves text');
-		$check(strpos($html, 'panel-grid') === false, 'Portable content is independent of the renderer');
+		$html = do_blocks( $markup );
+		$check( strpos( $html, 'A notebook' ) !== false && strpos( $html, 'Second column' ) !== false, 'Unregistered block preserves text' );
+		$check( strpos( $html, 'panel-grid' ) === false, 'Portable content is independent of the renderer' );
 	} finally {
-		$registry->register($block);
+		$registry->register( $block );
 	}
-	wp_update_post(wp_slash(['ID' => $id, 'post_content' => $markup]));
-	$check(get_post_field('post_content', $id, 'raw') === $markup, 'No-op save maintains serialized markup');
-	$check(strpos(serialize_block(Blocks::block($doc)), 'wp:siteorigin-panels/layout-block') !== false, 'WordPress block serialization');
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $id,
+				'post_content' => $markup,
+			)
+		)
+	);
+	$check( get_post_field( 'post_content', $id, 'raw' ) === $markup, 'No-op save maintains serialized markup' );
+	$check( strpos( serialize_block( Blocks::block( $doc ) ), 'wp:siteorigin-panels/layout-block' ) !== false, 'WordPress block serialization' );
 } finally {
-	wp_set_current_user($owner);
-	wp_delete_post($id, true);
+	wp_set_current_user( $owner );
+	wp_delete_post( $id, true );
 }
-WP_CLI::success($checks . ' WordPress checks passed.');
+WP_CLI::success( $checks . ' WordPress checks passed.' );

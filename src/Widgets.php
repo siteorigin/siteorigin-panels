@@ -3,163 +3,183 @@ namespace SiteOrigin\Panels;
 
 /** Isolate mutable WP_Widget state between editor requests and sibling instances. */
 final class Widgets {
-	public static function registered($key) {
+	/** WordPress has used three identity formats for registrations by object. */
+	public static function catalogKey( $key, $widget ) {
+		if ( $key === spl_object_hash( $widget ) ) {
+			return get_class( $widget );
+		}
+		if ( function_exists( 'spl_object_id' ) ) {
+			$id = spl_object_id( $widget ); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.spl_object_idFound -- The function_exists guard handles PHP 7.0 and 7.1.
+			if ( $key === $id || $key === 'spl_object_id:' . $id ) {
+				return get_class( $widget );
+			}
+		}
+		return $key;
+	}
+
+	public static function registered( $key ) {
 		global $wp_widget_factory;
-		if (!is_string($key) || $key === '') {
+		if ( ( ! is_string( $key ) && ! is_int( $key ) ) || $key === '' ) {
 			return null;
 		}
-		$instances = $wp_widget_factory->widgets ?? [];
-		if (isset($instances[$key]) && $instances[$key] instanceof \WP_Widget) {
-			return $instances[$key];
+		$instances = $wp_widget_factory->widgets ?? array();
+		if ( isset( $instances[ $key ] ) && $instances[ $key ] instanceof \WP_Widget ) {
+			return $instances[ $key ];
 		}
-		foreach ($instances as $instance) {
-			if ($instance instanceof \WP_Widget && strcasecmp($key, get_class($instance)) === 0) {
+		foreach ( $instances as $instance ) {
+			if ( $instance instanceof \WP_Widget && strcasecmp( $key, get_class( $instance ) ) === 0 ) {
 				return $instance;
 			}
 		}
 		return null;
 	}
 
-	public static function resolve($name, array $input = []) {
-		$class = apply_filters('siteorigin_panels_widget_class', Layout::widgetClass($name));
-		if (!is_string($class) || $class === '') {
+	public static function resolve( $name, array $input = array() ) {
+		$class = apply_filters( 'siteorigin_panels_widget_class', Layout::widgetClass( $name ) );
+		if ( ! is_string( $class ) || $class === '' ) {
 			return null;
 		}
-		$widget = apply_filters('siteorigin_panels_widget_object', self::registered($class), $class, $input);
+		$widget = apply_filters( 'siteorigin_panels_widget_object', self::registered( $class ), $class, $input );
 		return $widget instanceof \WP_Widget ? $widget : null;
 	}
 
-	public static function values(array $widget): array {
-		unset($widget['panels_info']);
-		if (isset($widget['info']['class'], $widget['info']['grid'], $widget['info']['cell'])) {
-			unset($widget['info']);
+	public static function values( array $widget ): array {
+		unset( $widget['panels_info'] );
+		if ( isset( $widget['info']['class'], $widget['info']['grid'], $widget['info']['cell'] ) ) {
+			unset( $widget['info'] );
 		}
 		return $widget;
 	}
 
-	public static function form($name, array $values): array {
-		$widget = self::resolve($name, $values);
-		if (!$widget) {
-			return ['html' => apply_filters('siteorigin_panels_missing_widget_form', '', $name, $values), 'prefix' => ''];
+	public static function form( $name, array $values ): array {
+		$widget = self::resolve( $name, $values );
+		if ( ! $widget ) {
+			return array(
+				'html'   => apply_filters( 'siteorigin_panels_missing_widget_form', '', $name, $values ),
+				'prefix' => '',
+			);
 		}
 		$previous = $widget->number;
-		$number = wp_rand(10000, 9999999);
-		$widget->_set($number);
+		$number   = wp_rand( 10000, 9999999 );
+		$widget->_set( $number );
 		$prefix = 'widget-' . $widget->id_base . '[' . $number . ']';
-		$level = ob_get_level();
+		$level  = ob_get_level();
 		ob_start();
 		try {
-			$values = apply_filters('widget_form_callback', $values, $widget);
-			if ($values !== false) {
-				$status = $widget->form($values);
-				do_action_ref_array('in_widget_form', [&$widget, &$status, &$values]);
+			$values = apply_filters( 'widget_form_callback', $values, $widget );
+			if ( $values !== false ) {
+				$status = $widget->form( $values );
+				do_action_ref_array( 'in_widget_form', array( &$widget, &$status, &$values ) );
 			}
 			$html = ob_get_contents();
 		} finally {
-			while (ob_get_level() > $level) {
+			while ( ob_get_level() > $level ) {
 				ob_end_clean();
 			}
-			$widget->_set($previous);
+			$widget->_set( $previous );
 		}
-		$html = apply_filters('siteorigin_panels_widget_form', $html, $name, $values);
-		return ['html' => $html, 'prefix' => $prefix];
+		$html = apply_filters( 'siteorigin_panels_widget_form', $html, $name, $values );
+		return array(
+			'html'   => $html,
+			'prefix' => $prefix,
+		);
 	}
 
 	/** Recurse through structured input without converting scalar flags to strings. */
-	public static function clean($value, int $level = 0) {
-		if ($level > 96) {
-			throw new \InvalidArgumentException('Maximum field depth exceeded.');
+	public static function clean( $value, int $level = 0 ) {
+		if ( $level > 96 ) {
+			throw new \InvalidArgumentException( 'Maximum field depth exceeded.' );
 		}
-		if (is_array($value)) {
-			foreach ($value as $field => $child) {
-				$value[$field] = self::clean($child, $level + 1);
+		if ( is_array( $value ) ) {
+			foreach ( $value as $field => $child ) {
+				$value[ $field ] = self::clean( $child, $level + 1 );
 			}
 			return $value;
 		}
-		if (is_string($value)) {
-			return wp_kses_post($value);
+		if ( is_string( $value ) ) {
+			return wp_kses_post( $value );
 		}
-		return is_scalar($value) ? $value : null;
+		return is_scalar( $value ) ? $value : null;
 	}
 
 	/**
 	 * Call update only when the instance is new or changed. Older instances may
 	 * contain data a plugin can display but no longer understands how to edit.
 	 */
-	public static function update($class, array $input, array $previous, bool $limit): array {
-		$widget = self::resolve($class, $input);
-		if ($limit) {
-			$input = self::clean($input);
+	public static function update( $class, array $input, array $previous, bool $limit ): array {
+		$widget = self::resolve( $class, $input );
+		if ( $limit ) {
+			$input = self::clean( $input );
 		}
-		if (!$widget) {
+		if ( ! $widget ) {
 			return $input;
 		}
-		$changed = $widget->update($input, $previous);
-		$changed = apply_filters('widget_update_callback', $changed, $input, $previous, $widget);
-		if ($changed === false) {
-			throw new \InvalidArgumentException(__('The widget declined the update.', 'siteorigin-panels'));
+		$changed = $widget->update( $input, $previous );
+		$changed = apply_filters( 'widget_update_callback', $changed, $input, $previous, $widget );
+		if ( $changed === false ) {
+			throw new \InvalidArgumentException( __( 'The widget declined the update.', 'siteorigin-panels' ) );
 		}
-		if (!is_array($changed)) {
-			throw new \InvalidArgumentException(__('The widget did not return any settings.', 'siteorigin-panels'));
+		if ( ! is_array( $changed ) ) {
+			throw new \InvalidArgumentException( __( 'The widget did not return any settings.', 'siteorigin-panels' ) );
 		}
-		return $limit ? self::clean($changed) : $changed;
+		return $limit ? self::clean( $changed ) : $changed;
 	}
 
-	public static function prepare($data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = []): array {
-		$doc = Layout::validate($data, true);
-		if ($doc === null || $depth > Layout::MAX_DEPTH) {
-			throw new \InvalidArgumentException(__('This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels'));
+	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array() ): array {
+		$doc = Layout::validate( $data, true );
+		if ( $doc === null || $depth > Layout::MAX_DEPTH ) {
+			throw new \InvalidArgumentException( __( 'This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels' ) );
 		}
-		$limit = $restrict || !current_user_can('unfiltered_html');
-		$before = is_array($old) ? ($old['widgets'] ?? []) : [];
-		$byId = [];
-		foreach ((array) $before as $previous) {
-			if (!is_array($previous)) {
+		$limit  = $restrict || ! current_user_can( 'unfiltered_html' );
+		$before = is_array( $old ) ? ( $old['widgets'] ?? array() ) : array();
+		$byId   = array();
+		foreach ( (array) $before as $previous ) {
+			if ( ! is_array( $previous ) ) {
 				continue;
 			}
-			$key = Layout::info($previous)['widget_id'] ?? null;
-			if (is_string($key) && $key !== '') {
-				$byId[$key] = $previous;
+			$key = Layout::info( $previous )['widget_id'] ?? null;
+			if ( is_string( $key ) && $key !== '' ) {
+				$byId[ $key ] = $previous;
 			}
 		}
-		if ($limit) {
+		if ( $limit ) {
 			// Layout and style fields also belong to extensions.
 			$structure = $doc;
-			unset($structure['widgets']);
-			$doc = self::clean($structure) + ['widgets' => $doc['widgets']];
+			unset( $structure['widgets'] );
+			$doc = self::clean( $structure ) + array( 'widgets' => $doc['widgets'] );
 		}
-		foreach ($doc['widgets'] as $i => $widget) {
-			if (isset($unchanged[$i]) && $unchanged[$i] === $widget) {
+		foreach ( $doc['widgets'] as $i => $widget ) {
+			if ( isset( $unchanged[ $i ] ) && $unchanged[ $i ] === $widget ) {
 				continue;
 			}
-			$meta = Layout::info($widget);
-			$class = Layout::widgetClass($meta['class']);
-			$ref = $meta['widget_id'] ?? null;
-			$prior = is_string($ref) && $ref !== '' ? ($byId[$ref] ?? []) : ($before[$i] ?? []);
-			if (!is_array($prior) || Layout::widgetClass(Layout::info($prior)['class'] ?? null) !== $class) {
-				$prior = [];
+			$meta  = Layout::info( $widget );
+			$class = Layout::widgetClass( $meta['class'] );
+			$ref   = $meta['widget_id'] ?? null;
+			$prior = is_string( $ref ) && $ref !== '' ? ( $byId[ $ref ] ?? array() ) : ( $before[ $i ] ?? array() );
+			if ( ! is_array( $prior ) || Layout::widgetClass( Layout::info( $prior )['class'] ?? null ) !== $class ) {
+				$prior = array();
 			}
-			$values = self::values($widget);
-			$saved = self::values($prior);
-			if ($prior && $prior === $widget && !$restrict) {
+			$values = self::values( $widget );
+			$saved  = self::values( $prior );
+			if ( $prior && $prior === $widget && ! $restrict ) {
 				continue;
 			}
-			if ($class === 'SiteOrigin_Panels_Widgets_Layout') {
-				$nested = Layout::decode($values['panels_data'] ?? null);
-				$values['panels_data'] = self::prepare($nested, $saved['panels_data'] ?? null, $limit, 1 + $depth);
-				if (empty($values['builder_id']) || !is_string($values['builder_id'])) {
-					$values['builder_id'] = wp_unique_id('layout-') . '-' . wp_rand();
+			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
+				$nested                = Layout::decode( $values['panels_data'] ?? null );
+				$values['panels_data'] = self::prepare( $nested, $saved['panels_data'] ?? null, $limit, 1 + $depth );
+				if ( empty( $values['builder_id'] ) || ! is_string( $values['builder_id'] ) ) {
+					$values['builder_id'] = wp_unique_id( 'layout-' ) . '-' . wp_rand();
 				}
-				if ($limit) {
-					$values = self::clean($values);
+				if ( $limit ) {
+					$values = self::clean( $values );
 				}
-			} elseif (!$prior || $values !== $saved || $restrict) {
-				$values = self::update($class, $values, $saved, $limit);
+			} elseif ( ! $prior || $values !== $saved || $restrict ) {
+				$values = self::update( $class, $values, $saved, $limit );
 			}
 			$meta['class'] = $class;
-			unset($meta['raw']);
-			$values['panels_info'] = $limit ? self::clean($meta) : $meta;
-			$doc['widgets'][$i] = $values;
+			unset( $meta['raw'] );
+			$values['panels_info'] = $limit ? self::clean( $meta ) : $meta;
+			$doc['widgets'][ $i ]  = $values;
 		}
 		return $doc;
 	}

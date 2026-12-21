@@ -8,57 +8,60 @@ final class Admin {
 
 	public static function single(): self {
 		static $controller;
-		return $controller ?? ($controller = new self());
+		if ( ! isset( $controller ) ) {
+			$controller = new self();
+		}
+		return $controller;
 	}
 
 	public function __construct() {
-		add_action('rest_api_init', [Routes::class, 'register']);
-		add_action('save_post', [$this,'save_post'], 20);
+		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
+		add_action( 'save_post', array( $this, 'save_post' ), 20 );
 		Revisions::single();
-		add_filter('wp_insert_post_data', [$this, 'preserveSource'], 96, 2);
-		add_action('admin_notices', [self::class, 'notices']);
-		add_filter('map_meta_cap', [self::class, 'protect'], 15, 4);
-		add_filter('is_protected_meta', [self::class, 'protectedMeta'], 10, 3);
+		add_filter( 'wp_insert_post_data', array( $this, 'preserveSource' ), 96, 2 );
+		add_action( 'admin_notices', array( self::class, 'notices' ) );
+		add_filter( 'map_meta_cap', array( self::class, 'protect' ), 15, 4 );
+		add_filter( 'is_protected_meta', array( self::class, 'protectedMeta' ), 10, 3 );
 	}
 
-	private static function reserved($name): bool {
-		if (!is_string($name)) {
+	private static function reserved( $name ): bool {
+		if ( ! is_string( $name ) ) {
 			return false;
 		}
-		$normalized = strtolower(trim(remove_accents(wp_unslash($name))));
-		return in_array(sanitize_key($normalized), ['panels_data', Documents::BACKUP, '_so_layout_revision'], true);
+		$normalized = strtolower( trim( remove_accents( wp_unslash( $name ) ) ) );
+		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, '_so_layout_revision' ), true );
 	}
 
-	public static function protectedMeta($protected, $key, $type) {
-		return $protected || ($type === 'post' && self::reserved($key));
+	public static function protectedMeta( $protected, $key, $type ) {
+		return $protected || ( $type === 'post' && self::reserved( $key ) );
 	}
 
-	public static function protect($caps, $cap, $user, $args) {
-		if (in_array($cap, ['add_post_meta','edit_post_meta','delete_post_meta'], true) && self::reserved($args[1] ?? null)) {
+	public static function protect( $caps, $cap, $user, $args ) {
+		if ( in_array( $cap, array( 'add_post_meta', 'edit_post_meta', 'delete_post_meta' ), true ) && self::reserved( $args[1] ?? null ) ) {
 			// Only the validated builder save path is available to authors.
-			if (!user_can($user, 'unfiltered_html')) {
-				return ['do_not_allow'];
+			if ( ! user_can( $user, 'unfiltered_html' ) ) {
+				return array( 'do_not_allow' );
 			}
 		}
 		return $caps;
 	}
 
-	public static function notice($reason) {
-		if (get_current_user_id()) {
-			set_transient('so_panels_message_' . get_current_user_id(), (string) $reason, 90);
+	public static function notice( $reason ) {
+		if ( get_current_user_id() ) {
+			set_transient( 'so_panels_message_' . get_current_user_id(), (string) $reason, 90 );
 		}
 	}
 
 	public static function notices() {
-		$key = 'so_panels_message_' . get_current_user_id();
-		$message = get_transient($key);
-		if ($message) {
-			delete_transient($key);
-			echo '<div role="alert" class="notice notice-error"><p>', esc_html($message), '</p></div>';
+		$key     = 'so_panels_message_' . get_current_user_id();
+		$message = get_transient( $key );
+		if ( $message ) {
+			delete_transient( $key );
+			echo '<div role="alert" class="notice notice-error"><p>', esc_html( $message ), '</p></div>';
 		}
 	}
 
-	public function with_save_guard($callback) {
+	public function with_save_guard( $callback ) {
 		++self::$lock;
 		try {
 			return $callback();
@@ -67,20 +70,20 @@ final class Admin {
 		}
 	}
 
-	public static function decode_panels_data($json) {
-		return Layout::decode($json);
+	public static function decode_panels_data( $json ) {
+		return Layout::decode( $json );
 	}
 
-	public static function validate_layout_structure($layout) {
-		return Layout::validate($layout);
+	public static function validate_layout_structure( $layout ) {
+		return Layout::validate( $layout );
 	}
 
-	public static function kses_deep($value) {
-		return Widgets::clean($value);
+	public static function kses_deep( $value ) {
+		return Widgets::clean( $value );
 	}
 
-	public static function double_slash_string($value) {
-		return is_string($value) ? wp_slash($value) : $value;
+	public static function double_slash_string( $value ) {
+		return is_string( $value ) ? wp_slash( $value ) : $value;
 	}
 
 	public static function is_admin() {
@@ -91,11 +94,11 @@ final class Admin {
 		return Editor::isBlock();
 	}
 
-	public function enqueue_admin_scripts($prefix = '', $force = false) {
+	public function enqueue_admin_scripts( $prefix = '', $force = false ) {
 		Editor::enqueue();
 	}
 
-	public function enqueue_admin_styles($prefix = '', $force = false) {
+	public function enqueue_admin_styles( $prefix = '', $force = false ) {
 		Editor::enqueue();
 	}
 
@@ -109,7 +112,7 @@ final class Admin {
 
 	public function get_current_admin_panels_data() {
 		$id = get_the_ID();
-		return $id ? get_post_meta($id, 'panels_data', true) : [];
+		return $id ? get_post_meta( $id, 'panels_data', true ) : array();
 	}
 
 	public function home_page_saved() {
@@ -124,152 +127,169 @@ final class Admin {
 		Home::single()->template();
 	}
 
-	public function render_form($widget_class, $instance = [], $raw = false, $widget_number = '{$id}') {
-		$form = Widgets::form($widget_class, (array) $instance);
+	public function render_form( $widget_class, $instance = array(), $raw = false, $widget_number = '{$id}' ) {
+		$form = Widgets::form( $widget_class, (array) $instance );
 		return $form['html'];
 	}
 
-	public function generate_panels_preview($post_id, $panels_data) {
-		return self::render_and_restore_post_globals($post_id, false, $panels_data, $tree, true);
+	public function generate_panels_preview( $post_id, $panels_data ) {
+		return self::render_and_restore_post_globals( $post_id, false, $panels_data, $tree, true );
 	}
 
-	public static function render_and_restore_post_globals($post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = [], $is_preview = false) {
-		return Html::capture(function () use ($post_id, $enqueue_css, $panels_data, &$layout_data, $is_preview) {
-			echo Renderer::single()->render($post_id, $enqueue_css, $panels_data, $layout_data, $is_preview);
-		});
+	public static function render_and_restore_post_globals( $post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = array(), $is_preview = false ) {
+		return Html::capture(
+			function () use ( $post_id, $enqueue_css, $panels_data, &$layout_data, $is_preview ) {
+				echo Renderer::single()->render( $post_id, $enqueue_css, $panels_data, $layout_data, $is_preview );
+			}
+		);
 	}
 
-	public function observe_next_process_raw_widgets($observer) {
+	public function observe_next_process_raw_widgets( $observer ) {
 		$this->observer = $observer;
 	}
 
-	public function process_raw_widgets($widgets, $old_widgets = [], $escape_classes = false, $force = false, $structural_only = false) {
-		$callback = $this->observer;
+	public function process_raw_widgets( $widgets, $old_widgets = array(), $escape_classes = false, $force = false, $structural_only = false ) {
+		$callback       = $this->observer;
 		$this->observer = null;
-		$out = [];
-		foreach ((array) $widgets as $i => $widget) {
-			if (!is_array($widget)) {
+		$out            = array();
+		foreach ( (array) $widgets as $i => $widget ) {
+			if ( ! is_array( $widget ) ) {
 				continue;
 			}
-			$meta = Layout::info($widget);
-			$name = Layout::widgetClass($meta['class'] ?? '');
-			if (!$name) {
+			$meta = Layout::info( $widget );
+			$name = Layout::widgetClass( $meta['class'] ?? '' );
+			if ( ! $name ) {
 				continue;
 			}
-			$values = Widgets::values($widget);
-			$prior = is_array($old_widgets[$i] ?? null) ? Widgets::values($old_widgets[$i]) : [];
-			if (!$structural_only && ($force || !empty($meta['raw']))) {
-				$values = Widgets::update($name, $values, $prior, !current_user_can('unfiltered_html'));
+			$values = Widgets::values( $widget );
+			$prior  = is_array( $old_widgets[ $i ] ?? null ) ? Widgets::values( $old_widgets[ $i ] ) : array();
+			if ( ! $structural_only && ( $force || ! empty( $meta['raw'] ) ) ) {
+				$values = Widgets::update( $name, $values, $prior, ! current_user_can( 'unfiltered_html' ) );
 			}
-			$meta['class'] = $escape_classes ? str_replace('\\', '&#92;', $name) : $name;
-			unset($meta['raw']);
+			$meta['class'] = $escape_classes ? str_replace( '\\', '&#92;', $name ) : $name;
+			unset( $meta['raw'] );
 			$values['panels_info'] = $meta;
-			if (is_callable($callback)) {
-				$callback($i, $values);
+			if ( is_callable( $callback ) ) {
+				$callback( $i, $values );
 			}
-			$out[$i] = $values;
+			$out[ $i ] = $values;
 		}
 		return $out;
 	}
 
-	public static function snapshot($revision, $post = null) {
-		$parent = wp_is_post_revision($revision);
-		if (!$parent) {
+	public static function snapshot( $revision, $post = null ) {
+		$parent = wp_is_post_revision( $revision );
+		if ( ! $parent ) {
 			return;
 		}
-		$data = get_post_meta($parent, 'panels_data', true);
-		if (is_array($data)) {
-			update_metadata('post', $revision, 'panels_data', wp_slash($data));
+		$data = get_post_meta( $parent, 'panels_data', true );
+		if ( is_array( $data ) ) {
+			update_metadata( 'post', $revision, 'panels_data', wp_slash( $data ) );
 		}
-		update_metadata('post', $revision, '_so_layout_revision', 1);
+		update_metadata( 'post', $revision, '_so_layout_revision', 1 );
 	}
 
-	public static function restore($id, $revision) {
-		if (!current_user_can('edit_post', $id) || (int) wp_is_post_revision($revision) !== (int) $id) {
+	public static function restore( $id, $revision ) {
+		if ( ! current_user_can( 'edit_post', $id ) || (int) wp_is_post_revision( $revision ) !== (int) $id ) {
 			return;
 		}
-		$value = get_post_meta($revision, 'panels_data', true);
-		if (Layout::validate($value, true)) {
-			update_post_meta($id, 'panels_data', wp_slash($value));
-		} elseif (get_post_meta($revision, '_so_layout_revision', true)) {
-			delete_post_meta($id, 'panels_data');
+		$value = get_post_meta( $revision, 'panels_data', true );
+		if ( Layout::validate( $value, true ) ) {
+			update_post_meta( $id, 'panels_data', wp_slash( $value ) );
+		} elseif ( get_post_meta( $revision, '_so_layout_revision', true ) ) {
+			delete_post_meta( $id, 'panels_data' );
 		}
 	}
 
 	/** The classic editor also submits a hidden, possibly stale, content field. */
-	public function preserveSource($data, $postarr) {
-		$id = (int) ($postarr['ID'] ?? 0);
-		if (self::$lock || !$id || !isset($_POST['panels_data']) || !is_string($_POST['_sopanels_nonce'] ?? null) ||
-			!wp_verify_nonce(wp_unslash($_POST['_sopanels_nonce']), 'so-panels-' . $id) ||
-			!current_user_can('edit_post', $id) || wp_is_post_revision($id)) {
+	public function preserveSource( $data, $postarr ) {
+		$id = (int) ( $postarr['ID'] ?? 0 );
+		if ( self::$lock || ! $id || ! isset( $_POST['panels_data'] ) || ! is_string( $_POST['_sopanels_nonce'] ?? null ) ||
+			! wp_verify_nonce( wp_unslash( $_POST['_sopanels_nonce'] ), 'so-panels-' . $id ) ||
+			! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {
 			return $data;
 		}
-		$data['post_content'] = wp_slash(get_post_field('post_content', $id, 'raw'));
+		$data['post_content'] = wp_slash( get_post_field( 'post_content', $id, 'raw' ) );
 		return $data;
 	}
 
-	public function save_post($id) {
-		if (self::$lock || !isset($_POST['panels_data'], $_POST['_sopanels_nonce']) || !is_string($_POST['_sopanels_nonce']) ||
-			wp_is_post_autosave($id) || wp_is_post_revision($id) || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) ||
-			!wp_verify_nonce(wp_unslash($_POST['_sopanels_nonce']), 'so-panels-' . $id) || !current_user_can('edit_post', $id)) {
+	public function save_post( $id ) {
+		if ( self::$lock || ! isset( $_POST['panels_data'], $_POST['_sopanels_nonce'] ) || ! is_string( $_POST['_sopanels_nonce'] ) ||
+			wp_is_post_autosave( $id ) || wp_is_post_revision( $id ) || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) ||
+			! wp_verify_nonce( wp_unslash( $_POST['_sopanels_nonce'] ), 'so-panels-' . $id ) || ! current_user_can( 'edit_post', $id ) ) {
 			return;
 		}
-		$raw = wp_unslash($_POST['panels_data']);
-		$intent = is_string($_POST['so_panels_intent'] ?? null) ? sanitize_key(wp_unslash($_POST['so_panels_intent'])) : '';
+		$raw    = wp_unslash( $_POST['panels_data'] );
+		$intent = is_string( $_POST['so_panels_intent'] ?? null ) ? sanitize_key( wp_unslash( $_POST['so_panels_intent'] ) ) : '';
 		try {
-			$result = $this->save($id, Layout::decode($raw), $intent);
-			if (!is_wp_error($result) && ($_POST['so_live_editor'] ?? '') === '1' && siteorigin_panels_setting('live-editor-quick-link-close-after')) {
-				add_filter('redirect_post_location', static function ($location, $postId) use ($id) {
-					if ((int) $id === (int) $postId) {
-						$location = get_post_status($id) === 'publish' ? get_permalink($id) : get_preview_post_link($id);
-					}
-					return $location;
-				}, 20, 2);
+			$result = $this->save( $id, Layout::decode( $raw ), $intent );
+			if ( ! is_wp_error( $result ) && ( $_POST['so_live_editor'] ?? '' ) === '1' && siteorigin_panels_setting( 'live-editor-quick-link-close-after' ) ) {
+				add_filter(
+					'redirect_post_location',
+					static function ( $location, $postId ) use ( $id ) {
+						if ( (int) $id === (int) $postId ) {
+							$location = get_post_status( $id ) === 'publish' ? get_permalink( $id ) : get_preview_post_link( $id );
+						}
+						return $location;
+					},
+					20,
+					2
+				);
 			}
-		} catch (\InvalidArgumentException $error) {
-			self::notice($error->getMessage());
+		} catch ( \InvalidArgumentException $error ) {
+			self::notice( $error->getMessage() );
 		}
 	}
 
-	public function save($id, $input, string $intent = '') {
-		$post = get_post($id);
-		if (!$post || !current_user_can('edit_post', $id)) {
-			return new \WP_Error('cannot_edit', __('You cannot edit this post.', 'siteorigin-panels'));
+	public function save( $id, $input, string $intent = '' ) {
+		$post = get_post( $id );
+		if ( ! $post || ! current_user_can( 'edit_post', $id ) ) {
+			return new \WP_Error( 'cannot_edit', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
 		}
-		$stored = get_post_meta($id, 'panels_data', true);
-		if (!Layout::validate($input, true)) {
-			throw new \InvalidArgumentException(__('The saved layout was kept because the submitted layout was incomplete.', 'siteorigin-panels'));
+		$stored = get_post_meta( $id, 'panels_data', true );
+		if ( ! Layout::validate( $input, true ) ) {
+			throw new \InvalidArgumentException( __( 'The saved layout was kept because the submitted layout was incomplete.', 'siteorigin-panels' ) );
 		}
-		$input = apply_filters('siteorigin_panels_ai_layout_pre_save', $input, $post, $id);
-		$prepared = Widgets::prepare($input, $stored);
-		if ($intent !== 'block' && siteorigin_panels_setting('sidebars-emulator')) {
-			$prepared['widgets'] = Sidebars::single()->generate_sidebar_widget_ids($prepared['widgets'], $id);
+		$input    = apply_filters( 'siteorigin_panels_ai_layout_pre_save', $input, $post, $id );
+		$prepared = Widgets::prepare( $input, $stored );
+		if ( $intent !== 'block' && siteorigin_panels_setting( 'sidebars-emulator' ) ) {
+			$prepared['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $prepared['widgets'], $id );
 		}
-		$data = apply_filters('siteorigin_panels_data_pre_save', $prepared, $post, $id);
-		if ($prepared !== $data) {
-			$data = Widgets::prepare($data, $prepared);
+		$data = apply_filters( 'siteorigin_panels_data_pre_save', $prepared, $post, $id );
+		if ( $prepared !== $data ) {
+			$data = Widgets::prepare( $data, $prepared );
 		}
-		$convert = in_array($intent, ['block','classic'], true);
+		$convert = in_array( $intent, array( 'block', 'classic' ), true );
 		$content = null;
-		if ($intent === 'block') {
-			$content = serialize_block(Blocks::block($data));
-		} elseif ($intent === 'classic' || siteorigin_panels_setting('copy-content')) {
-			$content = Portable::layout($data);
+		if ( $intent === 'block' ) {
+			$content = serialize_block( Blocks::block( $data ) );
+		} elseif ( $intent === 'classic' || siteorigin_panels_setting( 'copy-content' ) ) {
+			$content = Portable::layout( $data );
 		}
-		$saved = Documents::write($id, $convert ? null : $data, $content, $convert || (!$stored && $post->post_content !== ''), $intent === 'block');
-		if (is_wp_error($saved)) {
-			throw new \InvalidArgumentException($saved->get_error_message());
+		$saved = Documents::write( $id, $convert ? null : $data, $content, $convert || ( ! $stored && $post->post_content !== '' ), $intent === 'block' );
+		if ( is_wp_error( $saved ) ) {
+			throw new \InvalidArgumentException( $saved->get_error_message() );
 		}
-		do_action('siteorigin_panels_save_post', $id, $data);
+		do_action( 'siteorigin_panels_save_post', $id, $data );
 		return $data;
 	}
 
-	public function copy_content_to_post($post, $post_id, $panels_data) {
-		if (!Layout::validate($panels_data, true) || !current_user_can('edit_post', $post_id)) {
+	public function copy_content_to_post( $post, $post_id, $panels_data ) {
+		if ( ! Layout::validate( $panels_data, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return false;
 		}
-		return $this->with_save_guard(function () use ($post_id, $panels_data) {
-			return wp_update_post(wp_slash(['ID' => $post_id, 'post_content' => Portable::layout($panels_data)]), true);
-		});
+		return $this->with_save_guard(
+			function () use ( $post_id, $panels_data ) {
+				return wp_update_post(
+					wp_slash(
+						array(
+							'ID'           => $post_id,
+							'post_content' => Portable::layout( $panels_data ),
+						)
+					),
+					true
+				);
+			}
+		);
 	}
 }

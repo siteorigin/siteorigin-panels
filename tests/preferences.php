@@ -4,81 +4,110 @@ use SiteOrigin\Panels\Settings;
 use SiteOrigin\Panels\Preferences;
 use SiteOrigin\Panels\Editor;
 
-if (!defined('WP_CLI') || !WP_CLI || !in_array(wp_get_environment_type(), ['local','development'], true) || !current_user_can('manage_options')) {
-	throw new RuntimeException('Run on a disposable site as an administrator.');
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Run on a disposable site as an administrator.' );
 }
 
-$checks = 0;
-$expect = static function ($ok, $name) use (&$checks) {
-	if (!$ok) {
-		throw new RuntimeException($name);
+$checks   = 0;
+$expect   = static function ( $ok, $name ) use ( &$checks ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $name );
 	}
 	++$checks;
 };
 $settings = Settings::single();
-$save = get_option(Settings::OPTION, null);
-$first = get_option('siteorigin_panels_initial_version', null);
-$theme = get_theme_support('siteorigin-panels');
-$owner = get_current_user_id();
-$globals = [$_POST, $_GET, $GLOBALS['pagenow']];
+$save     = get_option( Settings::OPTION, null );
+$first    = get_option( 'siteorigin_panels_initial_version', null );
+$theme    = get_theme_support( 'siteorigin-panels' );
+$owner    = get_current_user_id();
+$globals  = array( $_POST, $_GET, $GLOBALS['pagenow'] );
 try {
-	delete_option(Settings::OPTION);
-	add_theme_support('siteorigin-panels');
+	delete_option( Settings::OPTION );
+	add_theme_support( 'siteorigin-panels' );
 	$settings->clear_cache();
-	$expect(is_array($settings->get()), 'Boolean theme support');
-	add_theme_support('siteorigin-panels', ['margin-bottom' => 42]);
+	$expect( is_array( $settings->get() ), 'Boolean theme support' );
+	add_theme_support( 'siteorigin-panels', array( 'margin-bottom' => 42 ) );
 	$settings->clear_cache();
-	$expect($settings->get('margin-bottom') === 42, 'Theme defaults');
-	$settings->set('margin-bottom', 24);
-	$expect($settings->get('margin-bottom') === 24 && get_option(Settings::OPTION)['margin-bottom'] === 24, 'Saved user preference');
-	$expect($settings->get('mobile-cell-margin') === 24, 'Existing mobile gap');
-	update_option('siteorigin_panels_initial_version', '2.39.0');
-	update_option(Settings::OPTION, ['parallax-delay'=>0.5,'extension-data'=>[42]]);
-	$expect($settings->get('parallax-type') === 'legacy', 'Previous parallax mode');
-	$expect($settings->get('use-classic') === true, 'Classic upgrade preference');
-	$groups = apply_filters('siteorigin_panels_settings_fields', []);
-	$clean = Preferences::clean([
-		'post-types' => ['page'=>'1', 'post'=>'0', 'unknown'=>'1'],
-		'layout-block-default-mode' => 'anything',
-		'copy-content' => '0',
-		'mobile-width' => '180',
-		'parallax-delay' => '0.25',
-		'unregistered' => 'ignore',
-	], $groups, ['layout-block-default-mode'=>'edit', 'extension-data'=>[42]]);
-	$expect($clean['post-types'] === ['page'], 'Registered post types only');
-	$expect($clean['layout-block-default-mode'] === 'edit' && !isset($clean['unregistered']), 'Only recognized choices');
-	$expect($clean['copy-content'] === false && $clean['parallax-delay'] === 0.25 && $clean['mobile-width'] === 320, 'Typed settings');
-	$expect($clean['extension-data'] === [42], 'Stored extension settings survive');
-	$_POST = ['panels_setting'=>['mobile-width'=>'905']];
+	$expect( $settings->get( 'margin-bottom' ) === 42, 'Theme defaults' );
+	$settings->set( 'margin-bottom', 24 );
+	$expect( $settings->get( 'margin-bottom' ) === 24 && get_option( Settings::OPTION )['margin-bottom'] === 24, 'Saved user preference' );
+	$expect( $settings->get( 'mobile-cell-margin' ) === 24, 'Existing mobile gap' );
+	update_option( 'siteorigin_panels_initial_version', '2.39.0' );
+	update_option(
+		Settings::OPTION,
+		array(
+			'parallax-delay' => 0.5,
+			'extension-data' => array( 42 ),
+		)
+	);
+	$expect( $settings->get( 'parallax-type' ) === 'legacy', 'Previous parallax mode' );
+	$expect( $settings->get( 'use-classic' ) === true, 'Classic upgrade preference' );
+	$groups = apply_filters( 'siteorigin_panels_settings_fields', array() );
+	$clean  = Preferences::clean(
+		array(
+			'post-types'                => array(
+				'page'    => '1',
+				'post'    => '0',
+				'unknown' => '1',
+			),
+			'layout-block-default-mode' => 'anything',
+			'copy-content'              => '0',
+			'mobile-width'              => '180',
+			'parallax-delay'            => '0.25',
+			'unregistered'              => 'ignore',
+		),
+		$groups,
+		array(
+			'layout-block-default-mode' => 'edit',
+			'extension-data'            => array( 42 ),
+		)
+	);
+	$expect( $clean['post-types'] === array( 'page' ), 'Registered post types only' );
+	$expect( $clean['layout-block-default-mode'] === 'edit' && ! isset( $clean['unregistered'] ), 'Only recognized choices' );
+	$expect( $clean['copy-content'] === false && $clean['parallax-delay'] === 0.25 && $clean['mobile-width'] === 320, 'Typed settings' );
+	$expect( $clean['extension-data'] === array( 42 ), 'Stored extension settings survive' );
+	$_POST = array( 'panels_setting' => array( 'mobile-width' => '905' ) );
 	$settings->save_settings();
-	$expect($settings->get('mobile-width') !== 905, 'Nonce required');
-	$_POST['_wpnonce'] = wp_create_nonce('panels-settings');
+	$expect( $settings->get( 'mobile-width' ) !== 905, 'Nonce required' );
+	$_POST['_wpnonce'] = wp_create_nonce( 'panels-settings' );
 	$settings->save_settings();
-	$expect($settings->get('mobile-width') === 905, 'Administrator update');
-	wp_set_current_user(0);
-	$_POST = ['_wpnonce'=>wp_create_nonce('panels-settings'), 'panels_setting'=>['mobile-width'=>'810']];
+	$expect( $settings->get( 'mobile-width' ) === 905, 'Administrator update' );
+	wp_set_current_user( 0 );
+	$_POST = array(
+		'_wpnonce'       => wp_create_nonce( 'panels-settings' ),
+		'panels_setting' => array( 'mobile-width' => '810' ),
+	);
 	$settings->save_settings();
-	$expect($settings->get('mobile-width') === 905, 'Anonymous change declined');
-	wp_set_current_user($owner);
-	$settings->set('use-classic', false);
-	$post = new WP_Post((object)['ID'=>0, 'post_type'=>'page','post_content'=>'']);
+	$expect( $settings->get( 'mobile-width' ) === 905, 'Anonymous change declined' );
+	wp_set_current_user( $owner );
+	$settings->set( 'use-classic', false );
+	$post               = new WP_Post(
+		(object) array(
+			'ID'           => 0,
+			'post_type'    => 'page',
+			'post_content' => '',
+		)
+	);
 	$GLOBALS['pagenow'] = 'post-new.php';
-	$_GET = [];
-	$expect(Editor::choose(true, $post), 'Gutenberg for new posts');
-	$settings->set('use-classic', true);
-	$expect(!Editor::choose(true, $post), 'Honor the stored classic preference');
+	$_GET               = array();
+	$expect( Editor::choose( true, $post ), 'Gutenberg for new posts' );
+	$settings->set( 'use-classic', true );
+	$expect( ! Editor::choose( true, $post ), 'Honor the stored classic preference' );
 	$_GET['block-editor'] = '1';
-	$expect(Editor::choose(true, $post), 'Explicit choice of editor');
+	$expect( Editor::choose( true, $post ), 'Explicit choice of editor' );
 } finally {
-	wp_set_current_user($owner);
+	wp_set_current_user( $owner );
 	list($_POST, $_GET, $GLOBALS['pagenow']) = $globals;
-	foreach ([Settings::OPTION=>$save,'siteorigin_panels_initial_version'=>$first] as $name=>$value) {
-		$value === null ? delete_option($name) : update_option($name, $value);
+	foreach ( array(
+		Settings::OPTION                    => $save,
+		'siteorigin_panels_initial_version' => $first,
+	) as $name => $value ) {
+		$value === null ? delete_option( $name ) : update_option( $name, $value );
 	}
-	remove_theme_support('siteorigin-panels');
-	if ($theme) {
-		add_theme_support('siteorigin-panels', $theme === true ? [] : $theme[0]);
+	remove_theme_support( 'siteorigin-panels' );
+	if ( $theme ) {
+		add_theme_support( 'siteorigin-panels', $theme === true ? array() : $theme[0] );
 	}
 	$settings->clear_cache();
 }
-WP_CLI::success("$checks preference checks passed.");
+WP_CLI::success( "$checks preference checks passed." );

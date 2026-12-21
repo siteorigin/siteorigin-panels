@@ -8,262 +8,292 @@ namespace SiteOrigin\Panels;
 final class Styles {
 	public static function single(): self {
 		static $instance;
-		return $instance ?? ($instance = new self());
+		if ( ! isset( $instance ) ) {
+			$instance = new self();
+		}
+		return $instance;
 	}
 
-	public static function length($value, $fallback = ''): string {
-		if (!is_scalar($value) || is_bool($value)) {
+	public static function length( $value, $fallback = '' ): string {
+		if ( ! is_scalar( $value ) || is_bool( $value ) ) {
 			return $fallback;
 		}
-		$unit = '[-+]?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|%|v[wh]|vmin|vmax|[sld]v[wh]|cqw|ch|lh|ex|pt|cm|in|mm|pc)?';
-		$parts = preg_split('/\s+/', trim((string) $value));
-		if (count($parts) > 4) {
+		$unit  = '[-+]?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|%|v[wh]|vmin|vmax|[sld]v[wh]|cqw|ch|lh|ex|pt|cm|in|mm|pc)?';
+		$parts = preg_split( '/\s+/', trim( (string) $value ) );
+		if ( count( $parts ) > 4 ) {
 			return $fallback;
 		}
-		foreach ($parts as &$part) {
-			if ($part === 'auto' || preg_match('/^var\(--[a-z0-9_-]+\)\z/i', $part)) {
+		foreach ( $parts as &$part ) {
+			if ( $part === 'auto' || preg_match( '/^var\(--[a-z0-9_-]+\)\z/i', $part ) ) {
 				continue;
 			}
-			if (!preg_match('/^' . $unit . '\z/i', $part)) {
+			if ( ! preg_match( '/^' . $unit . '\z/i', $part ) ) {
 				return $fallback;
 			}
-			if (is_numeric($part) && (float) $part !== 0.0) {
+			if ( is_numeric( $part ) && (float) $part !== 0.0 ) {
 				$part .= 'px';
 			}
 		}
-		return implode(' ', $parts);
+		return implode( ' ', $parts );
 	}
 
-	public static function color($value): string {
-		if (!is_string($value)) {
+	public static function color( $value ): string {
+		if ( ! is_string( $value ) ) {
 			return '';
 		}
-		$value = trim($value);
-		return preg_match('/^(?:#[a-f0-9]{3,4}|#[a-f0-9]{6}|#[a-f0-9]{8}|[a-z]+|var\(--[a-z0-9_-]+\)|(?:rgba?|hsla?|oklch|oklab|hwb)\([\d.%+, \/-]+\))\z/i', $value) ? $value : '';
+		$value = trim( $value );
+		return preg_match( '/^(?:#[a-f0-9]{3,4}|#[a-f0-9]{6}|#[a-f0-9]{8}|[a-z]+|var\(--[a-z0-9_-]+\)|(?:rgba?|hsla?|oklch|oklab|hwb)\([\d.%+, \/-]+\))\z/i', $value ) ? $value : '';
 	}
 
-	private static function custom($text): array {
-		$rules = [];
-		if (!is_string($text) || $text === '') {
+	private static function custom( $text ): array {
+		$rules = array();
+		if ( ! is_string( $text ) || $text === '' ) {
 			return $rules;
 		}
-		$allowed = safecss_filter_attr(str_replace(["\r", "\n"], ';', $text));
-		foreach (explode(';', $allowed) as $pair) {
-			if (strpos($pair, ':') !== false) {
-				list($key, $value) = explode(':', $pair, 2);
-				$rules[trim($key)] = trim($value);
+		$allowed = safecss_filter_attr( str_replace( array( "\r", "\n" ), ';', $text ) );
+		foreach ( explode( ';', $allowed ) as $pair ) {
+			if ( strpos( $pair, ':' ) !== false ) {
+				list($key, $value)     = explode( ':', $pair, 2 );
+				$rules[ trim( $key ) ] = trim( $value );
 			}
 		}
 		return $rules;
 	}
 
-	public static function get_attachment_image_src($image, $size = 'full') {
-		return is_numeric($image) ? wp_get_attachment_image_src((int) $image, is_string($size) ? $size : 'full') : false;
+	public static function get_attachment_image_src( $image, $size = 'full' ) {
+		return is_numeric( $image ) ? wp_get_attachment_image_src( (int) $image, is_string( $size ) ? $size : 'full' ) : false;
 	}
 
-	public static function is_background_parallax($type) {
-		return in_array($type, ['parallax', 'parallax-original'], true);
+	public static function is_background_parallax( $type ) {
+		return in_array( $type, array( 'parallax', 'parallax-original' ), true );
 	}
 
-	public static function has_overlay($context) {
-		$style = $context['style'] ?? [];
-		return isset($style['background_image_opacity']) && is_numeric($style['background_image_opacity']) &&
+	public static function has_overlay( $context ) {
+		$style = $context['style'] ?? array();
+		return isset( $style['background_image_opacity'] ) && is_numeric( $style['background_image_opacity'] ) &&
 			(float) $style['background_image_opacity'] < 100 &&
-			(!empty($style['background_image_attachment']) || !empty($style['background_image_attachment_fallback']));
+			( ! empty( $style['background_image_attachment'] ) || ! empty( $style['background_image_attachment_fallback'] ) );
 	}
 
-	public static function generate_background_style($style, &$css = [], $general_css = false) {
-		$color = self::color($style['background'] ?? '');
-		if ($color !== '') {
+	public static function generate_background_style( $style, &$css = array(), $general_css = false ) {
+		$color = self::color( $style['background'] ?? '' );
+		if ( $color !== '' ) {
 			$css['background-color'] = $color;
 		}
-		$asset = self::get_attachment_image_src($style['background_image_attachment'] ?? 0, $style['background_image_size'] ?? 'full');
-		$source = $asset[0] ?? ($style['background_image_attachment_fallback'] ?? '');
-		if (is_string($source) && $source !== '') {
-			$url = esc_url_raw($source, ['http', 'https']);
-			if (!$url || preg_match('/[(){}<>"\'\\\\;]/', $url)) {
+		$asset  = self::get_attachment_image_src( $style['background_image_attachment'] ?? 0, $style['background_image_size'] ?? 'full' );
+		$source = $asset[0] ?? ( $style['background_image_attachment_fallback'] ?? '' );
+		if ( is_string( $source ) && $source !== '' ) {
+			$url = esc_url_raw( $source, array( 'http', 'https' ) );
+			if ( ! $url || preg_match( '/[(){}<>"\'\\\\;]/', $url ) ) {
 				return $css;
 			}
-			$mode = $style['background_display'] ?? 'tile';
+			$mode  = $style['background_display'] ?? 'tile';
 			$image = 'url("' . $url . '")';
-			if (self::has_overlay(['style' => $style])) {
-				$css['--so-image'] = $image;
-				$css['--so-opacity'] = max(0, (float) $style['background_image_opacity']) / 100;
+			if ( self::has_overlay( array( 'style' => $style ) ) ) {
+				$css['--so-image']   = $image;
+				$css['--so-opacity'] = max( 0, (float) $style['background_image_opacity'] ) / 100;
 			} else {
 				$css['background-image'] = $image;
 			}
-			if ($mode !== 'tile') {
-				$css['background-repeat'] = 'no-repeat';
+			if ( $mode !== 'tile' ) {
+				$css['background-repeat']   = 'no-repeat';
 				$css['background-position'] = 'center';
-				if ($mode !== 'center') {
+				if ( $mode !== 'center' ) {
 					$css['background-size'] = $mode === 'contain' ? 'contain' : 'cover';
 				}
 			}
-			if ($mode === 'fixed') {
+			if ( $mode === 'fixed' ) {
 				$css['background-attachment'] = 'fixed';
 			}
 		}
 		return $css;
 	}
 
-	public static function generate_box_shadow_css($key, $style) {
-		$parts = !empty($style[$key . '_inset']) ? ['inset'] : [];
-		foreach (['offset_horizontal' => '0', 'offset_vertical' => '5px', 'blur' => '15px', 'spread' => '0'] as $field => $default) {
-			$parts[] = self::length($style[$key . '_' . $field] ?? '', $default);
+	public static function generate_box_shadow_css( $key, $style ) {
+		$parts = ! empty( $style[ $key . '_inset' ] ) ? array( 'inset' ) : array();
+		foreach ( array(
+			'offset_horizontal' => '0',
+			'offset_vertical'   => '5px',
+			'blur'              => '15px',
+			'spread'            => '0',
+		) as $field => $default ) {
+			$parts[] = self::length( $style[ $key . '_' . $field ] ?? '', $default );
 		}
-		$color = self::color($style[$key . '_color'] ?? '');
-		$alpha = $style[$key . '_opacity'] ?? null;
-		if (is_numeric($alpha) && preg_match('/^#([0-9a-f]{6})$/i', $color)) {
-			$rgb = sscanf($color, '#%02x%02x%02x');
-			$color = 'rgba(' . implode(',', $rgb) . ',' . (max(0, min(100, $alpha)) / 100) . ')';
+		$color = self::color( $style[ $key . '_color' ] ?? '' );
+		$alpha = $style[ $key . '_opacity' ] ?? null;
+		if ( is_numeric( $alpha ) && preg_match( '/^#([0-9a-f]{6})$/i', $color ) ) {
+			$rgb   = sscanf( $color, '#%02x%02x%02x' );
+			$color = 'rgba(' . implode( ',', $rgb ) . ',' . ( max( 0, min( 100, $alpha ) ) / 100 ) . ')';
 		}
-		$parts[] = $color ?: ($key === 'box_shadow' ? 'rgba(0,0,0,.15)' : 'rgba(0,0,0,.3)');
-		return implode(' ', $parts);
+		$parts[] = $color ?: ( $key === 'box_shadow' ? 'rgba(0,0,0,.15)' : 'rgba(0,0,0,.3)' );
+		return implode( ' ', $parts );
 	}
 
-	public static function general_style_attributes($attrs, $style) {
-		$classes = (array) ($attrs['class'] ?? []);
-		if (!empty($style['id']) && is_string($style['id'])) {
-			$attrs['id'] = Layout::identifier($style['id']);
+	public static function general_style_attributes( $attrs, $style ) {
+		$classes = (array) ( $attrs['class'] ?? array() );
+		if ( ! empty( $style['id'] ) && is_string( $style['id'] ) ) {
+			$attrs['id'] = Layout::identifier( $style['id'] );
 		}
-		if (!empty($style['class'])) {
-			$classes = array_merge($classes, (array) $style['class']);
+		if ( ! empty( $style['class'] ) ) {
+			$classes = array_merge( $classes, (array) $style['class'] );
 		}
-		if (!empty($style['border_radius'])) {
+		if ( ! empty( $style['border_radius'] ) ) {
 			$classes[] = 'so-rounded';
 		}
-		if (self::has_overlay(['style' => $style])) {
+		if ( self::has_overlay( array( 'style' => $style ) ) ) {
 			$classes[] = 'so-layered';
 		}
-		if (self::is_background_parallax($style['background_display'] ?? '')) {
+		if ( self::is_background_parallax( $style['background_display'] ?? '' ) ) {
 			$classes[] = 'so-parallax';
 		}
-		if (!empty($style['background_image_alt']) && is_string($style['background_image_alt'])) {
+		if ( ! empty( $style['background_image_alt'] ) && is_string( $style['background_image_alt'] ) ) {
 			$attrs['aria-label'] = $style['background_image_alt'];
 		}
 		$attrs['class'] = $classes;
 		return $attrs;
 	}
 
-	public static function row_style_attributes($attrs, $style) {
+	public static function row_style_attributes( $attrs, $style ) {
 		$mode = $style['row_stretch'] ?? '';
-		if (in_array($mode, ['full-stretched','full-stretched-padded'], true)) {
+		if ( in_array( $mode, array( 'full-stretched', 'full-stretched-padded' ), true ) ) {
 			$mode = 'full-width-stretch';
 		}
-		if (in_array($mode, ['full', 'full-width-stretch'], true)) {
-			$attrs['class'][] = 'siteorigin-panels-stretch';
+		if ( in_array( $mode, array( 'full', 'full-width-stretch' ), true ) ) {
+			$attrs['class'][]           = 'siteorigin-panels-stretch';
 			$attrs['data-stretch-type'] = $mode;
-			$attrs['data-so-container'] = apply_filters('siteorigin_panels_full_width_container', siteorigin_panels_setting('full-width-container'));
+			$attrs['data-so-container'] = apply_filters( 'siteorigin_panels_full_width_container', siteorigin_panels_setting( 'full-width-container' ) );
 		}
-		if (!empty($style['full_height'])) {
+		if ( ! empty( $style['full_height'] ) ) {
 			$attrs['class'][] = 'so-full-height';
 		}
 		return $attrs;
 	}
 
-	public static function wrapper(string $section, array $style, string $key): string {
-		$attrs = self::general_style_attributes(['class' => []], $style);
-		if ($section === 'row') {
-			$attrs = self::row_style_attributes($attrs, $style);
+	public static function wrapper( string $section, array $style, string $key ): string {
+		$attrs = self::general_style_attributes( array( 'class' => array() ), $style );
+		if ( $section === 'row' ) {
+			$attrs = self::row_style_attributes( $attrs, $style );
 		}
-		$attrs = (array) apply_filters("siteorigin_panels_{$section}_style_attributes", $attrs, $style);
-		$attrs = (array) apply_filters('siteorigin_panels_general_style_attributes', $attrs, $style);
-		$decoration = array_diff_key($style, array_flip([
-			'cell_class','cell_alignment','collapse_order','collapse_behaviour','bottom_margin','gutter',
-			'mobile_bottom_margin','mobile_cell_margin','tablet_bottom_margin','vertical_alignment',
-		]));
-		if (!array_filter($attrs) && !array_filter($decoration, function ($v) {
-			return $v !== '' && $v !== false && $v !== null && $v !== [];
-		})) {
+		$attrs      = (array) apply_filters( "siteorigin_panels_{$section}_style_attributes", $attrs, $style );
+		$attrs      = (array) apply_filters( 'siteorigin_panels_general_style_attributes', $attrs, $style );
+		$decoration = array_diff_key(
+			$style,
+			array_flip(
+				array(
+					'cell_class',
+					'cell_alignment',
+					'collapse_order',
+					'collapse_behaviour',
+					'bottom_margin',
+					'gutter',
+					'mobile_bottom_margin',
+					'mobile_cell_margin',
+					'tablet_bottom_margin',
+					'vertical_alignment',
+				)
+			)
+		);
+		if ( ! array_filter( $attrs ) && ! array_filter(
+			$decoration,
+			function ( $v ) {
+				return $v !== '' && $v !== false && $v !== null && $v !== array();
+			}
+		) ) {
 			return '';
 		}
-		if (siteorigin_panels_setting('inline-styles')) {
-			$inline = self::general_style_css([], $style);
-			$attrs['style'] = Css::declarations($inline) . ';' . ($attrs['style'] ?? '');
+		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
+			$inline         = self::general_style_css( array(), $style );
+			$attrs['style'] = Css::declarations( $inline ) . ';' . ( $attrs['style'] ?? '' );
 		}
-		$classes = array_merge((array) ($attrs['class'] ?? []), ["panel-$section-style", "panel-$section-style-for-$key"]);
-		$attrs['class'] = apply_filters("siteorigin_panels_{$section}_style_classes", $classes, $attrs, $style);
-		return Html::div($attrs);
+		$classes        = array_merge( (array) ( $attrs['class'] ?? array() ), array( "panel-$section-style", "panel-$section-style-for-$key" ) );
+		$attrs['class'] = apply_filters( "siteorigin_panels_{$section}_style_classes", $classes, $attrs, $style );
+		return Html::div( $attrs );
 	}
 
-	public static function general_style_css($css, $style) {
-		self::generate_background_style($style, $css);
-		if ($border = self::color($style['border_color'] ?? '')) {
+	public static function general_style_css( $css, $style ) {
+		self::generate_background_style( $style, $css );
+		$border = self::color( $style['border_color'] ?? '' );
+		if ( $border ) {
 			$css['border-color'] = $border;
-			$css['border-width'] = self::length($style['border_thickness'] ?? '', '1px');
+			$css['border-width'] = self::length( $style['border_thickness'] ?? '', '1px' );
 			$css['border-style'] = 'solid';
 		}
-		if ($text = self::color($style['font_color'] ?? '')) {
+		$text = self::color( $style['font_color'] ?? '' );
+		if ( $text ) {
 			$css['color'] = $text;
 		}
-		if (!empty($style['box_shadow'])) {
-			$css['box-shadow'] = self::generate_box_shadow_css('box_shadow', $style);
+		if ( ! empty( $style['box_shadow'] ) ) {
+			$css['box-shadow'] = self::generate_box_shadow_css( 'box_shadow', $style );
 		}
-		if (isset($style['border_radius'])) {
-			$css['border-radius'] = self::length($style['border_radius']);
+		if ( isset( $style['border_radius'] ) ) {
+			$css['border-radius'] = self::length( $style['border_radius'] );
 		}
-		return self::spacing($css, $style, '');
+		return self::spacing( $css, $style, '' );
 	}
 
-	private static function spacing(array $css, array $style, string $prefix): array {
-		foreach (['padding', 'margin'] as $key) {
-			$value = self::length($style[$prefix . $key] ?? '');
-			if ($value !== '') {
-				$css[$key] = $value;
+	private static function spacing( array $css, array $style, string $prefix ): array {
+		foreach ( array( 'padding', 'margin' ) as $key ) {
+			$value = self::length( $style[ $prefix . $key ] ?? '' );
+			if ( $value !== '' ) {
+				$css[ $key ] = $value;
 			}
 		}
 		return $css;
 	}
 
-	public static function general_style_mobile_css($css, $style) {
-		return self::spacing($css, $style, 'mobile_');
+	public static function general_style_mobile_css( $css, $style ) {
+		return self::spacing( $css, $style, 'mobile_' );
 	}
 
-	public static function general_style_tablet_css($css, $style) {
-		return self::spacing($css, $style, 'tablet_');
+	public static function general_style_tablet_css( $css, $style ) {
+		return self::spacing( $css, $style, 'tablet_' );
 	}
 
-	public static function add(Css $sheet, string $selector, string $scope, array $style) {
-		$target = $selector . '>.panel-' . $scope . '-style';
-		$devices = ['' => 1920];
-		if (siteorigin_panels_setting('tablet-layout')) {
-			$devices['tablet_'] = Settings::width('tablet');
+	public static function add( Css $sheet, string $selector, string $scope, array $style ) {
+		$target  = $selector . '>.panel-' . $scope . '-style';
+		$devices = array( '' => 1920 );
+		if ( siteorigin_panels_setting( 'tablet-layout' ) ) {
+			$devices['tablet_'] = Settings::width( 'tablet' );
 		}
-		if (siteorigin_panels_setting('responsive')) {
-			$devices['mobile_'] = Settings::width('mobile');
+		if ( siteorigin_panels_setting( 'responsive' ) ) {
+			$devices['mobile_'] = Settings::width( 'mobile' );
 		}
-		foreach ($devices as $prefix => $width) {
+		foreach ( $devices as $prefix => $width ) {
 			$method = 'general_style_' . $prefix . 'css';
-			$props = self::$method([], $style);
-			$custom = self::custom($style[$prefix ? $prefix . 'css' : $scope . '_css'] ?? '');
-			$props = apply_filters("siteorigin_panels_{$scope}_style_{$prefix}css", $custom + $props, $style);
-			$props = apply_filters('siteorigin_panels_' . $method, $props, $style);
-			$sheet->add_css($target, $props, $width);
+			$props  = self::$method( array(), $style );
+			$custom = self::custom( $style[ $prefix ? $prefix . 'css' : $scope . '_css' ] ?? '' );
+			$props  = apply_filters( "siteorigin_panels_{$scope}_style_{$prefix}css", $custom + $props, $style );
+			$props  = apply_filters( 'siteorigin_panels_' . $method, $props, $style );
+			$sheet->add_css( $target, $props, $width );
 		}
-		foreach (['heading_color' => ' :is(h1,h2,h3,h4,h5,h6)', 'link_color' => ' a', 'link_color_hover' => ' a:hover'] as $field => $suffix) {
-			$color = self::color($style[$field] ?? '');
-			if ($color !== '') {
+		foreach ( array(
+			'heading_color'    => ' :is(h1,h2,h3,h4,h5,h6)',
+			'link_color'       => ' a',
+			'link_color_hover' => ' a:hover',
+		) as $field => $suffix ) {
+			$color = self::color( $style[ $field ] ?? '' );
+			if ( $color !== '' ) {
 				$rule = $target . $suffix;
-				if ($field === 'heading_color' && empty($style['link_color'])) {
+				if ( $field === 'heading_color' && empty( $style['link_color'] ) ) {
 					$rule .= ',' . $rule . ' a';
 				}
-				$sheet->add_css($rule, ['color' => $color]);
+				$sheet->add_css( $rule, array( 'color' => $color ) );
 			}
 		}
-		if (!empty($style['box_shadow_hover'])) {
-			$sheet->add_css($target . ':hover', ['box-shadow' => self::generate_box_shadow_css('box_shadow_hover', $style)]);
+		if ( ! empty( $style['box_shadow_hover'] ) ) {
+			$sheet->add_css( $target . ':hover', array( 'box-shadow' => self::generate_box_shadow_css( 'box_shadow_hover', $style ) ) );
 		}
 	}
 
-	public static function row_style_fields($fields) {
-		return $fields + StyleFields::definitions('row');
+	public static function row_style_fields( $fields ) {
+		return $fields + StyleFields::definitions( 'row' );
 	}
 
-	public static function cell_style_fields($fields) {
-		return $fields + StyleFields::definitions('cell');
+	public static function cell_style_fields( $fields ) {
+		return $fields + StyleFields::definitions( 'cell' );
 	}
 
-	public static function widget_style_fields($fields) {
-		return $fields + StyleFields::definitions('widget');
+	public static function widget_style_fields( $fields ) {
+		return $fields + StyleFields::definitions( 'widget' );
 	}
 }

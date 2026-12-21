@@ -5,81 +5,108 @@ use SiteOrigin\Panels\Home;
 use SiteOrigin\Panels\Settings;
 use SiteOrigin\Panels\Layout;
 
-if (!defined('WP_CLI') || !WP_CLI || !in_array(wp_get_environment_type(), ['local','development'], true) || !current_user_can('manage_options')) {
-	throw new RuntimeException('Use a disposable test site and an administrator account.');
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Use a disposable test site and an administrator account.' );
 }
-$checks = 0;
-$expect = static function ($ok, $name) use (&$checks) {
-	if (!$ok) {
-		throw new RuntimeException($name);
+$checks  = 0;
+$expect  = static function ( $ok, $name ) use ( &$checks ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $name );
 	}
 	++$checks;
 };
-$options = [];
-foreach ([Home::PAGE, Home::HISTORY, 'page_on_front', 'show_on_front', Settings::OPTION] as $name) {
-	$options[$name] = get_option($name, null);
+$options = array();
+foreach ( array( Home::PAGE, Home::HISTORY, 'page_on_front', 'show_on_front', Settings::OPTION ) as $name ) {
+	$options[ $name ] = get_option( $name, null );
 }
-$input = $_POST;
-$owner = get_current_user_id();
-$created = [];
-$admin = Admin::single();
+$input   = $_POST;
+$owner   = get_current_user_id();
+$created = array();
+$admin   = Admin::single();
 try {
-	Settings::single()->set('home-page', true);
-	Settings::single()->set('copy-content', true);
-	delete_option(Home::PAGE);
-	delete_option(Home::HISTORY);
-	$front = wp_insert_post(['post_type'=>'page', 'post_status'=>'publish', 'post_title'=>'Previous home', 'post_content'=>'Original front page']);
+	Settings::single()->set( 'home-page', true );
+	Settings::single()->set( 'copy-content', true );
+	delete_option( Home::PAGE );
+	delete_option( Home::HISTORY );
+	$front     = wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Previous home',
+			'post_content' => 'Original front page',
+		)
+	);
 	$created[] = $front;
-	update_option('page_on_front', $front);
-	update_option('show_on_front', 'page');
-	$expect(!Home::single()->target(), 'An existing non-builder home page is not adopted');
-	$_POST = ['_sopanels_home_nonce'=>wp_create_nonce('save'), 'panels_data'=>'{}', 'siteorigin_panels_home_enabled'=>'1'];
+	update_option( 'page_on_front', $front );
+	update_option( 'show_on_front', 'page' );
+	$expect( ! Home::single()->target(), 'An existing non-builder home page is not adopted' );
+	$_POST = array(
+		'_sopanels_home_nonce'           => wp_create_nonce( 'save' ),
+		'panels_data'                    => '{}',
+		'siteorigin_panels_home_enabled' => '1',
+	);
 	$admin->save_home_page();
-	$expect(!$admin->home_page_saved() && !get_option(Home::PAGE) && (int) get_option('page_on_front') === $front, 'Invalid home layout leaves all settings alone');
-	$doc = [
-		'grids'=>[['cells'=>1]],'grid_cells'=>[['grid'=>0,'weight'=>1]],
-		'widgets'=>[['panels_info'=>['class'=>'WP_Widget_Text','grid'=>0,'cell'=>0], 'title'=>'Welcome','text'=>'Coastal walks']],
-	];
-	$_POST['panels_data'] = wp_slash(wp_json_encode($doc));
+	$expect( ! $admin->home_page_saved() && ! get_option( Home::PAGE ) && (int) get_option( 'page_on_front' ) === $front, 'Invalid home layout leaves all settings alone' );
+	$doc                  = array(
+		'grids'      => array( array( 'cells' => 1 ) ),
+		'grid_cells' => array(
+			array(
+				'grid'   => 0,
+				'weight' => 1,
+			),
+		),
+		'widgets'    => array(
+			array(
+				'panels_info' => array(
+					'class' => 'WP_Widget_Text',
+					'grid'  => 0,
+					'cell'  => 0,
+				),
+				'title'       => 'Welcome',
+				'text'        => 'Coastal walks',
+			),
+		),
+	);
+	$_POST['panels_data'] = wp_slash( wp_json_encode( $doc ) );
 	$admin->save_home_page();
-	$id = (int) get_option(Home::PAGE);
-	if ($id && $id !== $front) {
+	$id = (int) get_option( Home::PAGE );
+	if ( $id && $id !== $front ) {
 		$created[] = $id;
 	}
-	$expect($admin->home_page_saved() && $id && $id !== $front, 'New home page id');
-	$expect((int) get_option('page_on_front') === $id && get_post_status($id) === 'publish', 'New home page active');
-	$expect(strpos(get_post_field('post_content', $id), 'Coastal walks') !== false, 'Portable copy saved');
-	$expect(get_post_field('post_content', $front) === 'Original front page' && get_post_status($front) === 'publish', 'Previous front page untouched');
+	$expect( $admin->home_page_saved() && $id && $id !== $front, 'New home page id' );
+	$expect( (int) get_option( 'page_on_front' ) === $id && get_post_status( $id ) === 'publish', 'New home page active' );
+	$expect( strpos( get_post_field( 'post_content', $id ), 'Coastal walks' ) !== false, 'Portable copy saved' );
+	$expect( get_post_field( 'post_content', $front ) === 'Original front page' && get_post_status( $front ) === 'publish', 'Previous front page untouched' );
 	$_POST['panels_data'] = 'null';
 	$admin->save_home_page();
-	$expect(!$admin->home_page_saved(), 'A later invalid submission resets the saved flag');
-	unset($_POST['siteorigin_panels_home_enabled'], $_POST['panels_data']);
+	$expect( ! $admin->home_page_saved(), 'A later invalid submission resets the saved flag' );
+	unset( $_POST['siteorigin_panels_home_enabled'], $_POST['panels_data'] );
 	$_POST['so_home_id'] = '0';
 	$admin->save_home_page();
-	$expect(!$admin->home_page_saved() && get_post_status($id) === 'publish', 'Stale home screen fails safely');
+	$expect( ! $admin->home_page_saved() && get_post_status( $id ) === 'publish', 'Stale home screen fails safely' );
 	$_POST['so_home_id'] = (string) $id;
-	wp_set_current_user(0);
-	$_POST['_sopanels_home_nonce'] = wp_create_nonce('save');
+	wp_set_current_user( 0 );
+	$_POST['_sopanels_home_nonce'] = wp_create_nonce( 'save' );
 	$admin->save_home_page();
-	$expect(!$admin->home_page_saved() && get_post_status($id) === 'publish', 'Editing privileges required');
-	wp_set_current_user($owner);
-	$_POST['_sopanels_home_nonce'] = wp_create_nonce('save');
+	$expect( ! $admin->home_page_saved() && get_post_status( $id ) === 'publish', 'Editing privileges required' );
+	wp_set_current_user( $owner );
+	$_POST['_sopanels_home_nonce'] = wp_create_nonce( 'save' );
 	$admin->save_home_page();
-	$expect($admin->home_page_saved() && get_post_status($id) === 'draft', 'Disabled builder page returned to draft');
-	$expect((int) get_option('page_on_front') === $front && get_option('show_on_front') === 'page', 'Previous front page restored');
-	$expect(Home::single()->target() === $id, 'Disabled layout remains available');
-	$_POST['panels_data'] = wp_slash(wp_json_encode(Layout::emptyLayout()));
+	$expect( $admin->home_page_saved() && get_post_status( $id ) === 'draft', 'Disabled builder page returned to draft' );
+	$expect( (int) get_option( 'page_on_front' ) === $front && get_option( 'show_on_front' ) === 'page', 'Previous front page restored' );
+	$expect( Home::single()->target() === $id, 'Disabled layout remains available' );
+	$_POST['panels_data'] = wp_slash( wp_json_encode( Layout::emptyLayout() ) );
 	$admin->save_home_page();
-	$expect($admin->home_page_saved() && get_post_meta($id, 'panels_data', true) === Layout::emptyLayout(), 'Explicit empty home layout');
+	$expect( $admin->home_page_saved() && get_post_meta( $id, 'panels_data', true ) === Layout::emptyLayout(), 'Explicit empty home layout' );
 } finally {
 	$_POST = $input;
-	wp_set_current_user($owner);
-	foreach ($options as $name=>$old) {
-		$old === null ? delete_option($name) : update_option($name, $old);
+	wp_set_current_user( $owner );
+	foreach ( $options as $name => $old ) {
+		$old === null ? delete_option( $name ) : update_option( $name, $old );
 	}
-	foreach ($created as $id) {
-		wp_delete_post($id, true);
+	foreach ( $created as $id ) {
+		wp_delete_post( $id, true );
 	}
-	delete_transient('so_panels_message_' . $owner);
+	delete_transient( 'so_panels_message_' . $owner );
 }
-WP_CLI::success("$checks home page checks passed.");
+WP_CLI::success( "$checks home page checks passed." );

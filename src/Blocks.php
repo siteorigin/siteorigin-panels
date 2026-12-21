@@ -2,20 +2,28 @@
 namespace SiteOrigin\Panels;
 
 final class Blocks {
-	const BLOCK_NAME = Editor::BLOCK;
-	private static $depth = 0;
-	private static $saving = false;
-	private static $prepared = [];
+	const BLOCK_NAME         = Editor::BLOCK;
+	private static $depth    = 0;
+	private static $saving   = false;
+	private static $prepared = array();
 
 	/** Recognize only the exact final document that already passed the ability filters. */
-	public static function storePrepared(int $id, string $body) {
-		if (!current_user_can('edit_post', $id)) {
-			return new \WP_Error('siteorigin_panels_cannot_update_layout', __('You cannot edit this post.', 'siteorigin-panels'));
+	public static function storePrepared( int $id, string $body ) {
+		if ( ! current_user_can( 'edit_post', $id ) ) {
+			return new \WP_Error( 'siteorigin_panels_cannot_update_layout', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
 		}
-		$previous = self::$prepared;
-		self::$prepared = [$id => $body];
+		$previous       = self::$prepared;
+		self::$prepared = array( $id => $body );
 		try {
-			return wp_update_post(wp_slash(['ID' => $id, 'post_content' => $body]), true);
+			return wp_update_post(
+				wp_slash(
+					array(
+						'ID'           => $id,
+						'post_content' => $body,
+					)
+				),
+				true
+			);
 		} finally {
 			self::$prepared = $previous;
 		}
@@ -23,155 +31,161 @@ final class Blocks {
 
 	public static function single() {
 		static $instance;
-		return $instance ?? ($instance = new self());
+		if ( ! isset( $instance ) ) {
+			$instance = new self();
+		}
+		return $instance;
 	}
 
 	public static function register() {
-		add_filter('wp_insert_post_data', [self::class, 'post'], 97, 2);
-		add_filter('pre_update_option_widget_block', [self::class, 'widgetAreas'], 30, 2);
-		add_action('rest_api_init', [self::class, 'rest']);
+		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 2 );
+		add_filter( 'pre_update_option_widget_block', array( self::class, 'widgetAreas' ), 30, 2 );
+		add_action( 'rest_api_init', array( self::class, 'rest' ) );
 	}
 
 	public static function rest() {
-		foreach (get_post_types(['show_in_rest' => true]) as $type) {
-			add_filter('rest_pre_insert_' . $type, [self::class, 'check'], 50, 2);
+		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
+			add_filter( 'rest_pre_insert_' . $type, array( self::class, 'check' ), 50, 2 );
 		}
 	}
 
-	public static function check($post, $request) {
-		if (is_wp_error($post) || !isset($post->post_content) || !has_block(self::BLOCK_NAME, $post->post_content)) {
+	public static function check( $post, $request ) {
+		if ( is_wp_error( $post ) || ! isset( $post->post_content ) || ! has_block( self::BLOCK_NAME, $post->post_content ) ) {
 			return $post;
 		}
 		try {
-			self::map(parse_blocks($post->post_content), true, []);
-		} catch (\InvalidArgumentException $error) {
-			return new \WP_Error('invalid_panels_layout', $error->getMessage(), ['status' => 400]);
+			self::map( parse_blocks( $post->post_content ), true, array() );
+		} catch ( \InvalidArgumentException $error ) {
+			return new \WP_Error( 'invalid_panels_layout', $error->getMessage(), array( 'status' => 400 ) );
 		}
 		return $post;
 	}
 
-	public static function render($attributes, $content = '', $block = null) {
-		$data = Layout::validate($attributes['panelsData'] ?? null, true);
-		if (!$data || !$data['grids'] || self::$depth >= Layout::MAX_DEPTH) {
-			return Portable::safe((string) $content);
+	public static function render( $attributes, $content = '', $block = null ) {
+		$data = Layout::validate( $attributes['panelsData'] ?? null, true );
+		if ( ! $data || ! $data['grids'] || self::$depth >= Layout::MAX_DEPTH ) {
+			return Portable::safe( (string) $content );
 		}
 		++self::$depth;
 		try {
-			$key = $attributes['builder_id'] ?? wp_unique_id('gb' . get_the_ID() . '-');
-			$id = Renderer::single()->canonicalize_layout_id($key);
-			$html = Renderer::single()->render($id, true, $data);
-			if (!$html) {
-				return Portable::safe((string) $content);
+			$key  = $attributes['builder_id'] ?? wp_unique_id( 'gb' . get_the_ID() . '-' );
+			$id   = Renderer::single()->canonicalize_layout_id( $key );
+			$html = Renderer::single()->render( $id, true, $data );
+			if ( ! $html ) {
+				return Portable::safe( (string) $content );
 			}
-			$attrs = [];
-			$classes = is_string($attributes['className'] ?? null) ? $attributes['className'] : '';
-			if (in_array($attributes['align'] ?? '', ['wide','full'], true)) {
+			$attrs   = array();
+			$classes = is_string( $attributes['className'] ?? null ) ? $attributes['className'] : '';
+			if ( in_array( $attributes['align'] ?? '', array( 'wide', 'full' ), true ) ) {
 				$classes .= ' align' . $attributes['align'];
 			}
-			if (trim($classes) !== '') {
-				$attrs['class'] = trim($classes);
+			if ( trim( $classes ) !== '' ) {
+				$attrs['class'] = trim( $classes );
 			}
-			if (!empty($attributes['anchor'])) {
-				$attrs['id'] = Layout::identifier($attributes['anchor']);
+			if ( ! empty( $attributes['anchor'] ) ) {
+				$attrs['id'] = Layout::identifier( $attributes['anchor'] );
 			}
-			return $attrs ? Html::div($attrs) . $html . '</div>' : $html;
+			return $attrs ? Html::div( $attrs ) . $html . '</div>' : $html;
 		} finally {
 			--self::$depth;
 		}
 	}
 
-	public function render_layout_block($attributes, $content = '', $block = null) {
-		return self::render($attributes, $content, $block);
+	public function render_layout_block( $attributes, $content = '', $block = null ) {
+		return self::render( $attributes, $content, $block );
 	}
 
-	public static function block(array $doc, array $attrs = []): array {
-		$portable = Portable::layout($doc);
-		$attrs['panelsData'] = $doc;
+	public static function block( array $doc, array $attrs = array() ): array {
+		$portable                = Portable::layout( $doc );
+		$attrs['panelsData']     = $doc;
 		$attrs['contentPreview'] = $portable;
-		unset($attrs['soFallback']);
-		return [
-			'blockName' => self::BLOCK_NAME, 'attrs' => $attrs, 'innerBlocks' => [],
-			'innerHTML' => $portable, 'innerContent' => [$portable],
-		];
+		unset( $attrs['soFallback'] );
+		return array(
+			'blockName'    => self::BLOCK_NAME,
+			'attrs'        => $attrs,
+			'innerBlocks'  => array(),
+			'innerHTML'    => $portable,
+			'innerContent' => array( $portable ),
+		);
 	}
 
-	public static function post($data, $postarr) {
-		if (self::$saving || empty($data['post_content']) || ($data['post_type'] ?? '') === 'revision') {
+	public static function post( $data, $postarr ) {
+		if ( self::$saving || empty( $data['post_content'] ) || ( $data['post_type'] ?? '' ) === 'revision' ) {
 			return $data;
 		}
-		$content = wp_unslash($data['post_content']);
-		if (!has_block(self::BLOCK_NAME, $content)) {
+		$content = wp_unslash( $data['post_content'] );
+		if ( ! has_block( self::BLOCK_NAME, $content ) ) {
 			return $data;
 		}
-		$id = (int) ($postarr['ID'] ?? 0);
-		$old = $id ? (string) get_post_field('post_content', $id, 'raw') : '';
-		if ($content === $old || (self::$prepared[$id] ?? null) === $content) {
+		$id  = (int) ( $postarr['ID'] ?? 0 );
+		$old = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
+		if ( $content === $old || ( self::$prepared[ $id ] ?? null ) === $content ) {
 			return $data;
 		}
 		self::$saving = true;
 		try {
-			$normalized = self::sanitizeContent($content, $old);
-			Revisions::note($id, $content, $normalized);
-			$data['post_content'] = wp_slash($normalized);
-		} catch (\InvalidArgumentException $error) {
-			$data['post_content'] = wp_slash($old);
-			Admin::notice($error->getMessage());
+			$normalized = self::sanitizeContent( $content, $old );
+			Revisions::note( $id, $content, $normalized );
+			$data['post_content'] = wp_slash( $normalized );
+		} catch ( \InvalidArgumentException $error ) {
+			$data['post_content'] = wp_slash( $old );
+			Admin::notice( $error->getMessage() );
 		} finally {
 			self::$saving = false;
 		}
 		return $data;
 	}
 
-	public static function widgetAreas($new, $old) {
-		if (!is_array($new)) {
+	public static function widgetAreas( $new, $old ) {
+		if ( ! is_array( $new ) ) {
 			return $old;
 		}
-		foreach ($new as $id => $item) {
+		foreach ( $new as $id => $item ) {
 			$content = $item['content'] ?? '';
-			if (!is_string($content) || !has_block(self::BLOCK_NAME, $content)) {
+			if ( ! is_string( $content ) || ! has_block( self::BLOCK_NAME, $content ) ) {
 				continue;
 			}
-			$before = $old[$id]['content'] ?? '';
-			if ($content === $before) {
+			$before = $old[ $id ]['content'] ?? '';
+			if ( $content === $before ) {
 				continue;
 			}
 			try {
-				$new[$id]['content'] = self::sanitizeContent($content, $before);
-			} catch (\InvalidArgumentException $error) {
+				$new[ $id ]['content'] = self::sanitizeContent( $content, $before );
+			} catch ( \InvalidArgumentException $error ) {
 				return $old;
 			}
 		}
 		return $new;
 	}
 
-	public static function sanitizeContent(string $content, string $before = ''): string {
-		$previous = $before && has_block(self::BLOCK_NAME, $before) ? parse_blocks($before) : [];
-		$blocks = parse_blocks($content);
-		$next = self::map($blocks, false, $previous);
-		return $blocks === $next ? $content : serialize_blocks($next);
+	public static function sanitizeContent( string $content, string $before = '' ): string {
+		$previous = $before && has_block( self::BLOCK_NAME, $before ) ? parse_blocks( $before ) : array();
+		$blocks   = parse_blocks( $content );
+		$next     = self::map( $blocks, false, $previous );
+		return $blocks === $next ? $content : serialize_blocks( $next );
 	}
 
-	private static function map(array $blocks, bool $verify, array $previous): array {
-		foreach ($blocks as $index => $node) {
-			$old = $previous[$index] ?? [];
-			if (($node['blockName'] ?? '') === self::BLOCK_NAME) {
+	private static function map( array $blocks, bool $verify, array $previous ): array {
+		foreach ( $blocks as $index => $node ) {
+			$old = $previous[ $index ] ?? array();
+			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
 				$attrs = (array) $node['attrs'];
-				if (!isset($attrs['panelsData']) || $attrs['panelsData'] === []) {
+				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() ) {
 					continue;
 				}
-				$input = Layout::validate($attrs['panelsData'], true);
-				if (!$input) {
-					throw new \InvalidArgumentException(__('The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels'));
+				$input = Layout::validate( $attrs['panelsData'], true );
+				if ( ! $input ) {
+					throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
 				}
-				if ($verify) {
+				if ( $verify ) {
 					continue;
 				}
-				$prior = ($old['blockName'] ?? '') === self::BLOCK_NAME ? ($old['attrs']['panelsData'] ?? null) : null;
-				$input = apply_filters('siteorigin_panels_ai_block_layout_pre_save', $input);
-				$next = Widgets::prepare($input, $prior);
-				$blocks[$index] = self::block($next, $attrs);
-			} elseif (!empty($node['innerBlocks'])) {
-				$blocks[$index]['innerBlocks'] = self::map($node['innerBlocks'], $verify, $old['innerBlocks'] ?? []);
+				$prior            = ( $old['blockName'] ?? '' ) === self::BLOCK_NAME ? ( $old['attrs']['panelsData'] ?? null ) : null;
+				$input            = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
+				$next             = Widgets::prepare( $input, $prior );
+				$blocks[ $index ] = self::block( $next, $attrs );
+			} elseif ( ! empty( $node['innerBlocks'] ) ) {
+				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $verify, $old['innerBlocks'] ?? array() );
 			}
 		}
 		return $blocks;
