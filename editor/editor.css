@@ -318,6 +318,7 @@
 
 /* WordPress owns focus containment, the portal and the surrounding overlay. */
 .components-modal__frame.sop-modal {
+	margin: auto;
 	box-sizing: border-box;
 	width: min(790px, calc(100vw - 64px));
 	height: auto;
@@ -349,6 +350,9 @@
 	margin: 0;
 	padding: 0;
 }
+/* Core 6.6 wraps modal children in an unclassed div. It must take the
+ * remaining height even if its only content is a fitted preview frame. */
+.sop-modal .components-modal__content > div:not([class]),
 .sop-modal .components-modal__children-container {
 	display: flex;
 	flex-direction: column;
@@ -359,6 +363,7 @@
 	display: none;
 }
 .sop-modal .components-modal__header {
+	gap: 12px;
 	position: relative;
 	flex: none;
 	inset: auto;
@@ -369,6 +374,12 @@
 	padding: 12px 24px;
 	border-bottom: 1px solid var(--sop-border);
 	background: white;
+}
+.sop-modal .components-modal__header .components-button {
+	inset-inline: auto;
+}
+.sop-modal .components-modal__header-heading-container {
+	justify-content: flex-start;
 }
 .sop-modal .components-modal__header-heading {
 	font-size: 17px;
@@ -968,9 +979,40 @@
 	overflow-wrap: anywhere;
 	text-align: start;
 }
-.sop .sop-preview--live .sop-frame {
-	min-height: 0;
+.sop .sop-viewport {
+	position: relative;
+	width: 100%;
 	flex: 1 1 100%;
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.sop .sop-viewport--fit {
+	overflow: hidden;
+	overflow: clip;
+}
+.sop .sop-viewport .sop-frame {
+	max-width: none;
+	transition: none;
+}
+.sop .sop-viewport--fit .sop-frame {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	transform-origin: center top;
+}
+.sop .sop-dimensions {
+	direction: ltr;
+	unicode-bidi: isolate;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	color: var(--sop-muted);
+	white-space: nowrap;
+}
+@media (max-width: 740px) {
+	.sop .sop-dimensions {
+		display: none;
+	}
 }
 .sop .sop-progress {
 	position: absolute;
@@ -1165,7 +1207,8 @@
 .sop .sop-column-head .sop-btn {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-start;
+	gap: 4px;
 	flex: 1;
 	font-size: 11px;
 	min-height: 24px;
@@ -1174,6 +1217,9 @@
 	color: var(--sop-muted);
 	padding: 2px 3px;
 	font-variant-numeric: tabular-nums;
+}
+.sop .sop-column-head .sop-btn.sop-plain > .sop-icon {
+	margin-inline-start: auto;
 }
 .sop .sop-column-head .sop-btn.sop-icon {
 	min-width: 24px;
@@ -1432,11 +1478,12 @@
 .sop .sop-live-editor {
 	position: relative;
 }
-.sop .sop-live-editor .sop-feedback {
+.sop .sop-live .sop-feedback {
 	top: auto;
 	bottom: 8px;
 }
 .sop .sop-live-preview {
+	position: relative;
 	background: #d7e0e8;
 	min-width: 0;
 	min-height: 0;

@@ -3224,3 +3224,101 @@ test(
 		);
 	},
 );
+
+test(
+	'Live editor keeps real CSS breakpoints on narrow RTL screens, including keyboard and passive embed controls',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'Ocean trails', 'Leave early and follow the coast.');
+		await addText(page, board, 'Mountain path', 'Look back over the bay.', 1);
+		await page.evaluate(() => {
+			document.documentElement.dir = 'rtl';
+			document.body.classList.add('rtl');
+		});
+		let embeds = 0;
+		await page.route(url('wp-content/pb-embed-demo/'), async (route) => {
+			embeds++;
+			await route.abort();
+		});
+		await page.route(previewRequest, async (route) => {
+			const response = await route.fetch();
+			const data = await response.json();
+			data.html = data.html.replace(
+				'Look back over the bay.',
+				'Look back over the bay.<iframe width="600" height="320" title="Coast map" src="' +
+					url('wp-content/pb-embed-demo/') +
+					'"></iframe>',
+			);
+			await route.fulfill({ response, json: data });
+		});
+		await control(board, 'Live editor').click();
+		const modal = dialog(page);
+		const frame = page.frameLocator('iframe.sop-frame');
+		const element = modal.locator('iframe.sop-frame');
+		const embed = frame.locator('[data-so-embed]');
+		await embed.waitFor();
+		assert.match(await embed.innerText(), /Coast map/);
+		assert.equal(await frame.locator('iframe').count(), 0);
+		assert.equal(await frame.locator('html').getAttribute('dir'), 'rtl');
+		assert.ok(await frame.locator('html').getAttribute('lang'));
+		const measure = async (width) => {
+			await page.waitForFunction((width) => {
+				const frame = document.querySelector('iframe.sop-frame');
+				const holder = frame?.parentElement;
+				return (
+					frame?.contentWindow?.innerWidth === width &&
+					frame.getBoundingClientRect().height > 30 &&
+					Math.abs(
+						frame.getBoundingClientRect().width - Math.min(width, holder.clientWidth),
+					) <= 1
+				);
+			}, width);
+			const sized = await element.evaluate((frame) => {
+				const boxes = Array.from(
+					frame.contentDocument.querySelectorAll('.panel-grid-cell'),
+					(el) => el.getBoundingClientRect(),
+				);
+				const host = frame.closest('.sop-dialog');
+				return {
+					stacked: boxes[0].top < boxes[1].top,
+					overflow: host.scrollWidth - host.clientWidth,
+				};
+			});
+			assert.ok(sized.overflow <= 1);
+			return sized;
+		};
+		assert.equal((await measure(1280)).stacked, false);
+		await page.setViewportSize({ width: 320, height: 560 });
+		assert.equal((await measure(1280)).stacked, false);
+		await control(modal, 'Mobile').click();
+		assert.equal((await measure(390)).stacked, true);
+		await control(modal, 'Tablet').click();
+		await measure(820);
+		const fit = control(modal, 'Fit preview to window');
+		await fit.click();
+		assert.equal(await element.evaluate((el) => el.getBoundingClientRect().width), 820);
+		assert.equal(
+			await element.evaluate(
+				(el) => el.parentElement.scrollWidth > el.parentElement.clientWidth,
+			),
+			true,
+		);
+		await fit.click();
+		await control(modal, 'Mobile').click();
+		await control(modal, 'Toggle editing panel').click();
+		await measure(390);
+		await embed.click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Mountain path');
+		await control(dialog(page), 'Cancel').click();
+		await frame.getByRole('button', { name: /Edit widget 1/ }).press('Space');
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Ocean trails');
+		await control(dialog(page), 'Cancel').click();
+		await frame.getByRole('button', { name: /Edit widget 1/ }).press('Escape');
+		await board.waitFor();
+		assert.equal(await element.count(), 0);
+		assert.equal(embeds, 0);
+	},
+);

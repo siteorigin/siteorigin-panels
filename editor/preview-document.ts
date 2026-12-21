@@ -41,7 +41,15 @@ export function plainLayout(
 
 // This shell contains only policy, registered stylesheet links and managed
 // elements. No post content or generated CSS goes through the HTML parser here.
-export function shell(styles: string[], interactive: boolean, direction: string): string {
+export function shell(
+	styles: string[],
+	interactive: boolean,
+	direction: string,
+	language: string,
+): string {
+	const lang = /^[A-Za-z][A-Za-z0-9_-]{1,34}$/.test(language)
+		? language.replace(/_/g, '-')
+		: 'en';
 	const policy =
 		"default-src 'none'; script-src 'none'; style-src 'unsafe-inline' https: http:; img-src data: https: http:; font-src data: https: http:; form-action 'none'; base-uri 'none';";
 	const links = styles
@@ -54,14 +62,16 @@ export function shell(styles: string[], interactive: boolean, direction: string)
 		})
 		.join('');
 	return (
-		'<!doctype html><html dir="' +
+		'<!doctype html><html lang="' +
+		lang +
+		'" dir="' +
 		(direction === 'rtl' ? 'rtl' : 'ltr') +
 		'"><head><meta charset="utf-8">' +
 		'<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' +
 		policy +
 		'">' +
 		links +
-		'<style>html,body{margin:0;padding:0}body{font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%}img{max-width:100%;height:auto}</style>' +
+		'<style>html,body{margin:0;padding:0}body{font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%}img{max-width:100%;height:auto}[data-so-embed]{display:grid;place-items:center;text-align:center;overflow-wrap:anywhere;background:#e9eff5;color:#43566a;border:1px solid #ccdae7;padding:12px;box-sizing:border-box;max-width:100%;min-height:64px;max-height:75vh;font:500 15px/1.5 system-ui,sans-serif}</style>' +
 		'<style data-so-managed></style>' +
 		(interactive
 			? '<style>[data-so-edit]{cursor:pointer}[data-so-edit]:is(:hover,:focus-visible){outline:2px solid #1574b9!important;outline-offset:-2px;box-shadow:0 0 0 3px #fff8}[data-so-edit] :is(a,button,input,textarea,select){pointer-events:none!important}</style>'
@@ -70,16 +80,34 @@ export function shell(styles: string[], interactive: boolean, direction: string)
 	);
 }
 
-export function replaceContents(doc: Document, html: string, css: string) {
+export function replaceContents(doc: Document, html: string, css: string, embed: string) {
 	const root = doc.querySelector<HTMLElement>('main[data-so-preview]');
 	const managed = doc.head?.querySelector<HTMLStyleElement>('style[data-so-managed]');
 	if (!root || !managed) return;
 	const inert = doc.createElement('template');
 	inert.innerHTML = html;
 	inert.content
-		.querySelectorAll('script,noscript,link,base,meta,object,embed,iframe,template')
+		.querySelectorAll('script,noscript,link,base,meta,template')
 		.forEach((node) => node.remove());
 	for (const node of inert.content.querySelectorAll<HTMLElement>('*')) {
+		if (node.matches('iframe,object,embed')) {
+			// Keep embedded widgets visible and clickable without connecting to
+			// the provider. Hidden and zero-size embeds must stay invisible.
+			const w = parseFloat(node.getAttribute('width') || '');
+			const h = parseFloat(node.getAttribute('height') || '');
+			if (node.hidden || node.style?.display === 'none' || w === 0 || h === 0) {
+				node.remove();
+				continue;
+			}
+			const placeholder = doc.createElement('div');
+			placeholder.setAttribute('data-so-embed', '');
+			placeholder.style.aspectRatio =
+				w > 0 && h > 0 && Number.isFinite(w / h) ? String(w / h) : '16/9';
+			const title = node.getAttribute('title')?.trim().slice(0, 100);
+			placeholder.textContent = title ? title + ' · ' + embed : embed;
+			node.replaceWith(placeholder);
+			continue;
+		}
 		for (const name of node.getAttributeNames()) {
 			if (
 				/^on/i.test(name) ||
@@ -89,6 +117,7 @@ export function replaceContents(doc: Document, html: string, css: string) {
 					'data-so-edit',
 					'data-so-managed',
 					'data-so-preview',
+					'data-so-embed',
 					'formaction',
 					'ping',
 					'target',
@@ -106,4 +135,30 @@ export function replaceContents(doc: Document, html: string, css: string) {
 	managed.textContent = css;
 	root.replaceChildren(inert.content);
 	return root;
+}
+
+export type Device = 'desktop' | 'tablet' | 'mobile';
+
+/** A narrow editor pane must not silently turn the desktop view into a
+ * mobile page. Size the CSS viewport first, then scale the rendered frame. */
+export function viewport(
+	device: Device,
+	available: number,
+	fit: boolean,
+	settings: Record<string, unknown>,
+) {
+	function width(key: string, fallback: number) {
+		const value = parseInt(String(settings[key]), 10);
+		return Number.isFinite(value) && value >= 200 ? Math.min(value, 4095) : fallback;
+	}
+	const mobile = width('mobile-width', 780);
+	const tablet = width('tablet-width', 1024);
+	const pixels =
+		device === 'mobile'
+			? Math.min(390, mobile)
+			: device === 'tablet'
+				? Math.max(mobile + 1, Math.min(820, tablet))
+				: Math.max(1280, mobile + 1, tablet + 1, Math.floor(available));
+	const scale = available > 0 && fit ? Math.min(1, available / pixels) : 1;
+	return { pixels, scale };
 }

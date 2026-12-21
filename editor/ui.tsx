@@ -31,6 +31,7 @@ const marks = {
 	paste: 'M8 5H4v16h16V5h-4m-8-2h8v4H8zM8 12h8M8 16h5',
 	remove: 'M4 6h16M9 3h6M6 6l1 15h10l1-15M10 10v7M14 10v7',
 	check: 'M4 12l5 5L20 6',
+	fit: 'M3 5h18v14H3zM8 10l-2 2 2 2m8-4 2 2-2 2M6 12h12',
 	expand: 'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',
 	desktop: 'M3 4h18v13H3zM8 21h8M12 17v4',
 	tablet: 'M5 3h14v18H5zM11 18h2',

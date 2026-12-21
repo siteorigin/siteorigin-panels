@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from '../editor/layout.ts';
-import { plainLayout } from '../editor/preview-document.ts';
+import { viewport, plainLayout } from '../editor/preview-document.ts';
 
 function layout(widgetClass, text) {
 	return read({
@@ -59,4 +59,24 @@ test('The configured static list covers all instance values without overriding d
 	}
 	nested.settings = { caption: 'Visit https://example.com/ for the schedule.' };
 	assert.equal(plainLayout(plain, markup, allow), true);
+});
+
+test('Preview viewports honor site breakpoints before fitting a narrow editing panel', () => {
+	for (const [device, pixels] of [
+		['desktop', 1280],
+		['tablet', 820],
+		['mobile', 390],
+	]) {
+		assert.deepEqual(viewport(device, 312, true, {}), { pixels, scale: 312 / pixels });
+		assert.deepEqual(viewport(device, 312, false, {}), { pixels, scale: 1 });
+	}
+	const wide = { 'mobile-width': '1000px', 'tablet-width': 1500 };
+	assert.equal(viewport('desktop', 500, true, wide).pixels, 1501);
+	assert.equal(viewport('tablet', 500, true, wide).pixels, 1001);
+	assert.equal(viewport('mobile', 500, true, { 'mobile-width': 320 }).pixels, 320);
+	assert.equal(viewport('desktop', 1700, true, {}).pixels, 1700);
+	assert.equal(
+		viewport('tablet', 880, true, { 'mobile-width': null, 'tablet-width': -50 }).pixels,
+		820,
+	);
 });

@@ -210,6 +210,8 @@ function Editor({
 	const [active, choose] = useState<Address | undefined>(undefined);
 	const [live, expand] = useState(initialLive && supports.liveEditor);
 	const [device, setDevice] = useState<Device>('desktop');
+	const [fit, fitFrame] = useState(true);
+	const [dimensions, measure] = useState('');
 	const [info, say] = useState('');
 	const [error, fail] = useState('');
 	const [saving, busy] = useState(false);
@@ -260,9 +262,9 @@ function Editor({
 
 	useEffect(() => {
 		if (!info) return;
-		const timer = window.setTimeout(() => say(''), 4500);
+		const timer = window.setTimeout(() => say(''), live ? 2300 : 4500);
 		return () => window.clearTimeout(timer);
-	}, [info]);
+	}, [info, live]);
 
 	function publish(next: History, label: string) {
 		if (!hostState.current || hostState.current === next) return;
@@ -354,6 +356,7 @@ function Editor({
 	}
 	function openLive() {
 		if (!supports.liveEditor) return;
+		say('');
 		collapse(false);
 		expand(true);
 	}
@@ -887,6 +890,7 @@ function Editor({
 			await new Promise<void>((done) => requestAnimationFrame(() => done()));
 			await save();
 			fail('');
+			if (kind === 'block') say(__('Changes saved.', 'siteorigin-panels'));
 		} catch (reason) {
 			fail(failure(reason));
 		} finally {
@@ -951,6 +955,13 @@ function Editor({
 									onClick={() => collapse(!collapsed)}
 								/>
 								<Devices device={device} set={setDevice} />
+								<Tool
+									icon="fit"
+									label={__('Fit preview to window', 'siteorigin-panels')}
+									aria-pressed={fit}
+									onClick={() => fitFrame(!fit)}
+								/>
+								<output className="sop-dimensions">{dimensions}</output>
 							</>
 						}
 						actions={
@@ -965,7 +976,9 @@ function Editor({
 										disabled={saving}
 										onClick={saveHost}
 									>
-										{__('Save changes', 'siteorigin-panels')}
+										{saving
+											? __('Saving…', 'siteorigin-panels')
+											: __('Save changes', 'siteorigin-panels')}
 									</Button>
 								)}
 							</>
@@ -988,6 +1001,9 @@ function Editor({
 									supports={supports}
 									page={page}
 									device={device}
+									fit={fit}
+									measured={measure}
+									dismiss={() => expand(false)}
 									live
 									edit={editWidget}
 								/>

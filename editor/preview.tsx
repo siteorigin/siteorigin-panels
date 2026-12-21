@@ -1,13 +1,13 @@
-import { config, failure, legacy, post } from './config.ts';
+import { config, failure, legacy, post, widgetTitle, widgetSubtitle } from './config.ts';
 import { usePostId } from './context.ts';
 import { indexTargets, widgetAt, write, type Page, type Target } from './layout.ts';
-import { plainLayout, shell, replaceContents } from './preview-document.ts';
+import { plainLayout, shell, replaceContents, viewport, type Device } from './preview-document.ts';
 import { editable, permissions, type Supports } from './supports.ts';
 import { Busy, Button, Message, Switch } from './ui.tsx';
 const { useEffect, useRef, useState, useLayoutEffect } = wp.element;
 const { __, sprintf } = wp.i18n;
 
-export type Device = 'desktop' | 'tablet' | 'mobile';
+export type { Device } from './preview-document.ts';
 type Response = { html: string; css: string; contentPreview?: string };
 type Snapshot = {
 	page: Page;
@@ -21,6 +21,9 @@ type Props = {
 	edit?: (target: Target) => void;
 	device?: Device;
 	live?: boolean;
+	fit?: boolean;
+	measured?: (size: string) => void;
+	dismiss?: () => void;
 	title?: string;
 };
 
@@ -40,9 +43,44 @@ export function Devices({ device, set }: { device: Device; set: (device: Device)
 	);
 }
 
-export function Preview({ page, edit, device = 'desktop', live = false, title, supports }: Props) {
+export function Preview({
+	page,
+	edit,
+	device = 'desktop',
+	live = false,
+	fit = true,
+	measured,
+	dismiss,
+	title,
+	supports,
+}: Props) {
 	const postId = usePostId();
 	const frame = useRef<HTMLIFrameElement>(null);
+	const holder = useRef<HTMLDivElement>(null);
+	const [space, resize] = useState({ width: 0, height: 0 });
+	const { pixels, scale } = viewport(device, space.width, fit, config.settings);
+	useLayoutEffect(() => {
+		const node = holder.current;
+		if (!node || !live) return;
+		const observer = new ResizeObserver(([entry]) => {
+			const { width, height } = entry.contentRect;
+			resize({ width: Math.floor(width), height: Math.floor(height) });
+		});
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, [live]);
+	useEffect(() => {
+		if (live && measured && space.width > 0)
+			measured(
+				sprintf(
+					__('%1$d px · %2$d%%', 'siteorigin-panels'),
+					pixels,
+					Math.round(scale * 100),
+				),
+			);
+	}, [live, measured, pixels, scale, space.width]);
+	const escape = useRef(dismiss);
+	escape.current = dismiss;
 	const cleanup = useRef<(() => void) | null>(null);
 	const scroll = useRef(0);
 	const callback = useRef(edit);
@@ -84,6 +122,7 @@ export function Preview({ page, edit, device = 'desktop', live = false, title, s
 						config.previewStyles || [],
 						interactive,
 						document.documentElement.dir,
+						document.documentElement.lang,
 					);
 					const reuse = plainLayout(page, reply.html, legacy().live_editor_swap_widgets);
 					const frameKey = [postId, source, reuse ? 'static' : ++generation.current].join(
@@ -122,7 +161,13 @@ export function Preview({ page, edit, device = 'desktop', live = false, title, s
 		cleanup.current?.();
 		const doc = frame.current?.contentDocument;
 		if (!doc || !result) return;
-		const root = replaceContents(doc, result.response.html, result.response.css);
+		doc.title = title || __('Layout preview', 'siteorigin-panels');
+		const root = replaceContents(
+			doc,
+			result.response.html,
+			result.response.css,
+			__('Open the WordPress preview to view embedded media.', 'siteorigin-panels'),
+		);
 		if (!root) return;
 		const addresses = indexTargets(result.page);
 		const layout = root.querySelector('.panel-layout');
@@ -133,20 +178,37 @@ export function Preview({ page, edit, device = 'desktop', live = false, title, s
 				const index = Number(item.dataset.index);
 				const target = addresses[index];
 				if (!target || !editable(widgetAt(result.page, target), allowed)) return;
+				const widget = widgetAt(result.page, target);
+				const description = widgetSubtitle(widget) || widgetTitle(widget);
 				item.tabIndex = 0;
 				item.setAttribute('data-so-edit', String(index));
 				item.setAttribute('role', 'button');
 				item.setAttribute(
 					'aria-label',
-					sprintf(__('Edit widget %d', 'siteorigin-panels'), index + 1),
+					sprintf(
+						__('Edit widget %1$d · %2$s', 'siteorigin-panels'),
+						index + 1,
+						description.slice(0, 96),
+					),
 				);
 			});
 		}
 		function activate(event: Event) {
+			if (
+				event.type === 'keydown' &&
+				(event as KeyboardEvent).key === 'Escape' &&
+				escape.current
+			) {
+				event.preventDefault();
+				event.stopPropagation();
+				escape.current();
+				return;
+			}
 			if (event.type === 'keydown' && !['Enter', ' '].includes((event as KeyboardEvent).key))
 				return;
 			event.preventDefault();
 			event.stopPropagation();
+			if (event.type === 'auxclick') return;
 			const target = (event.target as Element)?.closest?.('[data-so-edit]');
 			if (
 				!target ||
@@ -181,6 +243,28 @@ export function Preview({ page, edit, device = 'desktop', live = false, title, s
 		};
 	}
 	const stale = pending || !!error || result?.page !== page;
+	const preview = result && (
+		<iframe
+			title={title || __('Layout preview', 'siteorigin-panels')}
+			className="sop-frame"
+			ref={frame}
+			referrerPolicy="no-referrer"
+			sandbox="allow-same-origin"
+			key={result.frameKey}
+			srcDoc={result.source}
+			aria-busy={stale}
+			onLoad={ready}
+			style={{
+				height: live
+					? fit && space.height
+						? Math.ceil(space.height / scale)
+						: '100%'
+					: height,
+				width: live ? pixels : '100%',
+				transform: live && fit ? 'translateX(-50%) scale(' + scale + ')' : undefined,
+			}}
+		/>
+	);
 	return (
 		<div className={'sop-preview sop-preview--' + device + (live ? ' sop-preview--live' : '')}>
 			{(message || error) && (
@@ -199,22 +283,12 @@ export function Preview({ page, edit, device = 'desktop', live = false, title, s
 					</span>
 				</div>
 			)}
-			{result && (
-				<iframe
-					title={title || __('Layout preview', 'siteorigin-panels')}
-					className="sop-frame"
-					ref={frame}
-					referrerPolicy="no-referrer"
-					sandbox="allow-same-origin"
-					key={result.frameKey}
-					srcDoc={result.source}
-					aria-busy={stale}
-					onLoad={ready}
-					style={{
-						height: live ? '100%' : height,
-						width: device === 'desktop' ? '100%' : device === 'tablet' ? 820 : 390,
-					}}
-				/>
+			{live ? (
+				<div ref={holder} className={'sop-viewport' + (fit ? ' sop-viewport--fit' : '')}>
+					{preview}
+				</div>
+			) : (
+				preview
 			)}
 		</div>
 	);
