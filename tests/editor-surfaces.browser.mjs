@@ -7,6 +7,14 @@ import { skip } from './browser/session.mjs';
 import { checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkSiteEditor } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
+import { checkPremium } from './browser/editor-premium.mjs';
+
+if (process.env.WP_TEST_EDITOR_PREMIUM === '1')
+	test(
+		'Premium block settings survive a draft edit and portable refresh while Premium is disabled',
+		{ skip, timeout: 120000 },
+		checkPremium,
+	);
 
 if (process.env.WP_TEST_HOME_EDITOR === '1')
 	test(

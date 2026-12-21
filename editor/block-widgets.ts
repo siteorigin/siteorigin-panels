@@ -1,0 +1,344 @@
+import { hex, portableStyle } from './block-styles.ts';
+import { make, only, type Block } from './block-data.ts';
+import { blockName, className, layoutClass, display } from './config.ts';
+import {
+	bool,
+	detached,
+	emptyPage,
+	fields,
+	newRow,
+	rowInsert,
+	string,
+	widgetInsert,
+	write,
+	type Data,
+	type Widget,
+} from './layout.ts';
+
+// Newer WordPress versions hold Custom HTML in innerContent. Older ones use
+// attributes.content and ignore the fourth argument. Supply the same source
+// to both to avoid a valid but empty block after serialization.
+function htmlBlock(content: string): Block {
+	return wp.blocks.createBlock('core/html', { content }, [], [content]);
+}
+
+function encoded(text: string) {
+	return display(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function safeLink(value: unknown) {
+	const url = string(value).trim();
+	return /^(?:https?:\/\/|mailto:|tel:|\/|#|\?)/i.test(url) ? url : '';
+}
+export function standalone(widget: Widget): Block {
+	const page = widgetInsert(
+		rowInsert(emptyPage(), 0, newRow()),
+		{ row: 0, column: 0, position: 0 },
+		widget,
+	);
+	return make(blockName, { panelsData: detached(write(page)) });
+}
+function registeredWidget(widget: Widget): Block {
+	const id = className(widget.info.class);
+	const registered =
+		window.SiteOriginWidgets?.widgets[id]?.blockName || id.toLowerCase().replace(/[_\\]/g, '-');
+	const name = registered.startsWith('sowb/') ? registered : 'sowb/' + registered;
+	const schema = wp.blocks.getBlockType(name)?.attributes;
+	if (schema?.widgetData?.type !== 'object' || !schema.widgetClass) return standalone(widget);
+	return make(name, {
+		widgetClass: id,
+		widgetData: detached(widget.instance),
+		...(schema.sowVersion ? { sowVersion: 2 } : {}),
+	});
+}
+function textBlocks(content: string): Block[] {
+	if (!content) return [];
+	if (!/[<>]/.test(content))
+		return content
+			.split(/\n\s*\n/)
+			.map((text) =>
+				make('core/paragraph', { content: encoded(text).replace(/\n/g, '<br>') }),
+			);
+	// Only lift inline text and simple paragraphs. Custom markup, classes and
+	// data attributes need the original HTML to remain editable.
+	if (
+		!/<(?!\/?(?:p|em|strong|b|i|u|s|sub|sup|code|mark|br|a)(?:\s|\/?>))/i.test(content) &&
+		!/<p\s|(?:style|class|title|download|target|rel|id|(?:data|aria)-[\w-]+)\s*=/i.test(content)
+	) {
+		const source = /<p>/i.test(content) ? content : '<p>' + content + '</p>';
+		const blocks = wp.blocks.rawHandler({ HTML: source }) as Block[];
+		if (
+			blocks.length &&
+			blocks.every((item) => item.name === 'core/paragraph' && item.attributes.content)
+		)
+			return blocks;
+	}
+	return [htmlBlock(content)];
+}
+
+// Only widgets whose data has a native mapping can be unwrapped.
+// Site-specific fields on those widgets keep the original Layout instead.
+const textFields = ['title', 'text', 'filter', 'visual'];
+const knownFields = new Map<string, string[]>([
+	['WP_Widget_Text', textFields],
+	['AMP_Widget_Text', textFields],
+	['WP_Widget_Custom_HTML', ['title', 'content']],
+	['WP_Widget_Block', ['content']],
+	[layoutClass, ['panels_data', 'builder_id']],
+	['SiteOrigin_Widget_Editor_Widget', ['text', 'title', 'autop']],
+	[
+		'SiteOrigin_Widget_Button_Widget',
+		['text', 'url', 'new_window', 'download', 'button_icon', 'attributes', 'design'],
+	],
+	[
+		'SiteOrigin_Widget_Headline_Widget',
+		['headline', 'sub_headline', 'order', 'divider', 'fittext', 'fittext_compressor'],
+	],
+	[
+		'WP_Widget_Media_Image',
+		[
+			'title',
+			'url',
+			'attachment_id',
+			'alt',
+			'caption',
+			'image_title',
+			'width',
+			'height',
+			'size',
+			'image_classes',
+			'link_type',
+			'link_url',
+			'link_classes',
+			'link_rel',
+			'link_target_blank',
+		],
+	],
+	[
+		'SiteOrigin_Widget_Image_Widget',
+		[
+			'image',
+			'image_fallback',
+			'alt',
+			'caption',
+			'title',
+			'title_position',
+			'title_align',
+			'link_title',
+			'align',
+			'url',
+			'new_window',
+			'rel',
+			'bound',
+			'full_width',
+			'image_shape',
+			'size',
+			'size_external',
+			'size_width',
+			'size_height',
+			'size_enforce',
+			'size_external_width',
+			'size_external_height',
+			'size_external_enforce',
+		],
+	],
+]);
+
+function extensionData(id: string, widget: Widget) {
+	const data = widget.instance;
+	const keys = knownFields.get(id);
+	// Sidebar emulation regenerates its ID and option name at render time.
+	return (
+		!only(
+			widget.info,
+			'class',
+			'grid',
+			'cell',
+			'id',
+			'widget_id',
+			'widget_index',
+			'cell_index',
+			'style',
+			'label',
+			'raw',
+			'read_only',
+		) ||
+		data.acf !== undefined ||
+		data.extended_widget_opts !== undefined ||
+		data.languages !== undefined ||
+		bool(data.pll_lang) ||
+		(keys && !only(data, 'so_sidebar_emulator_id', 'option_name', 'pll_lang', ...keys))
+	);
+}
+
+export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[]): Block[] {
+	const id = className(widget.info.class);
+	const data = widget.instance;
+	if (!portableStyle(widget.info.style, 'widget') || bool(widget.info.read_only))
+		return [standalone(widget)];
+	const custom = wp.hooks?.applyFilters(
+		'siteorigin.panels.convertWidget',
+		null,
+		id,
+		detached(data),
+		detached(widget.info),
+	);
+	if (Array.isArray(custom) && custom.length) return custom;
+	if (extensionData(id, widget)) return [standalone(widget)];
+	if (id === layoutClass && nested) {
+		try {
+			return nested(data.panels_data);
+		} catch {
+			return [standalone(widget)];
+		}
+	}
+	if (id === 'WP_Widget_Block') {
+		const result = wp.blocks.parse(string(data.content)) as Block[];
+		if (result.length && result.every((block) => block.isValid !== false)) return result;
+		return [standalone(widget)];
+	}
+	const title = string(data.title);
+	const heading = () =>
+		title ? [make('core/heading', { level: 3, content: encoded(title) })] : [];
+	if (
+		id === 'WP_Widget_Custom_HTML' ||
+		id === 'WP_Widget_Text' ||
+		id === 'AMP_Widget_Text' ||
+		id === 'SiteOrigin_Widget_Editor_Widget'
+	) {
+		const body = string(id === 'WP_Widget_Custom_HTML' ? data.content : data.text);
+		if (
+			/<[^>]+>|\[.+?\]/.test(title) ||
+			/<!--\s*\/?wp:|<(?:script|style|form|iframe|object|embed)\b|\[.+?\]/i.test(body)
+		)
+			return [standalone(widget)];
+		const raw =
+			id === 'WP_Widget_Custom_HTML' ||
+			('autop' in data && !bool(data.autop)) ||
+			('filter' in data && !bool(data.filter) && !bool(data.visual));
+		return [...heading(), ...(raw ? [htmlBlock(body)] : textBlocks(body))];
+	}
+	if (id === 'WP_Widget_Media_Image' || id === 'SiteOrigin_Widget_Image_Widget') {
+		const core = id === 'WP_Widget_Media_Image';
+		const image = nativeImage(data, core);
+		if (!image) return [core ? standalone(widget) : registeredWidget(widget)];
+		// A Bundle image title is an image attribute unless the widget
+		// explicitly displays it. It must never appear as an extra heading.
+		return core ? [...heading(), image] : [image];
+	}
+	if (id === 'SiteOrigin_Widget_Button_Widget')
+		return [nativeButton(data) ?? registeredWidget(widget)];
+	if (id === 'SiteOrigin_Widget_Headline_Widget')
+		return nativeHeadline(data) ?? [registeredWidget(widget)];
+	return [registeredWidget(widget)];
+}
+
+function nativeButton(data: Data) {
+	const design = fields(data.design);
+	const attributes = fields(data.attributes);
+	const url = safeLink(data.url);
+	const text = string(data.text);
+	// Icon, script, download and dynamic destination settings need the
+	// original renderer, even if the visible button also has plain text.
+	if (
+		!text ||
+		/<[^>]+>|\[.+?\]/.test(text) ||
+		!url ||
+		bool(data.download) ||
+		!only(fields(data.button_icon)) ||
+		!only(design, 'button_color', 'text_color') ||
+		!only(attributes, 'title', 'rel')
+	)
+		return;
+	const button: Data = { text: encoded(text), url };
+	if (attributes.title) button.title = string(attributes.title);
+	linkAttributes(button, attributes.rel, data.new_window);
+	const color: Data = {};
+	if (design.button_color) {
+		if (!hex(design.button_color)) return;
+		color.background = design.button_color;
+	}
+	if (design.text_color) {
+		if (!hex(design.text_color)) return;
+		color.text = design.text_color;
+	}
+	if (Object.keys(color).length) button.style = { color };
+	return make('core/buttons', {}, [make('core/button', button)]);
+}
+function nativeHeadline(data: Data) {
+	const ordinary = ['headline', 'divider', 'sub_headline'];
+	if (
+		bool(data.fittext) ||
+		!only(fields(data.divider)) ||
+		(data.order && JSON.stringify(data.order) !== JSON.stringify(ordinary))
+	)
+		return;
+	const result: Block[] = [];
+	for (const key of ['headline', 'sub_headline']) {
+		const item = fields(data[key]);
+		const text = string(item.text);
+		if (!text) continue;
+		const tag = string(item.tag);
+		if (
+			!only(item, 'text', 'tag') ||
+			/<[^>]+>|\[.+?\]/.test(text) ||
+			(tag && !/^h[1-6]$/.test(tag))
+		)
+			return;
+		const level = tag ? Number(tag.slice(1)) : key === 'headline' ? 2 : 3;
+		result.push(make('core/heading', { content: encoded(text), level }));
+	}
+	if (result.length) return result;
+}
+
+function linkAttributes(attrs: Data, value: unknown, newTab: unknown) {
+	const rel = new Set(string(value).trim().split(/\s+/).filter(Boolean));
+	if (bool(newTab)) {
+		attrs.linkTarget = '_blank';
+		rel.add('noopener');
+	}
+	if (rel.size) attrs.rel = [...rel].join(' ');
+}
+function nativeImage(data: Data, core: boolean) {
+	const url = safeLink(core ? data.url : data.image_fallback);
+	const title = string(core ? data.image_title : data.title);
+	const caption = string(data.caption);
+	const size = string(data.size);
+	if (
+		!url ||
+		/<[^>]+>|\[.+?\]/.test(title + caption) ||
+		data.image_classes ||
+		(data.size && (!size || size === 'custom_size' || size === 'custom')) ||
+		(data.title_position && data.title_position !== 'hidden') ||
+		(data.size_external && data.size_external !== 'full') ||
+		bool(fields(data.image_shape).enable) ||
+		bool(data.full_width) ||
+		('bound' in data && !bool(data.bound))
+	)
+		return;
+	const attrs: Data = { url, alt: string(data.alt), caption: encoded(caption) };
+	if (title) attrs.title = title;
+	if (size) attrs.sizeSlug = size;
+	if (data.align && data.align !== 'default') {
+		if (!['left', 'right', 'center'].includes(string(data.align))) return;
+		attrs.align = data.align;
+	}
+	const image = Number(core ? data.attachment_id : data.image);
+	if (Number.isSafeInteger(image) && image > 0) attrs.id = image;
+	const mode = core ? string(data.link_type) : '';
+	if (!['', 'none', 'file', 'custom'].includes(mode)) return;
+	const destination =
+		mode === 'file' ? url : mode === 'none' ? '' : core ? data.link_url : data.url;
+	if (destination) {
+		const link = safeLink(destination);
+		if (!link) return;
+		attrs.href = link;
+		attrs.linkDestination = mode === 'file' ? 'media' : 'custom';
+		if (data.link_classes) attrs.linkClass = string(data.link_classes);
+		linkAttributes(
+			attrs,
+			core ? data.link_rel : data.rel,
+			core ? data.link_target_blank : data.new_window,
+		);
+	}
+	return make('core/image', attrs);
+}

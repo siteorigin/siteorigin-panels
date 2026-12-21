@@ -565,3 +565,170 @@ test(
 		assert.equal(item.content, '<p>Archive view</p>');
 	},
 );
+
+test(
+	'Native conversion keeps link behavior, hidden titles, structured widget data and extension settings',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		const logo = '/wp-includes/images/w-logo-blue.png';
+		const button = 'SiteOrigin_Widget_Button_Widget';
+		const headline = 'SiteOrigin_Widget_Headline_Widget';
+		const image = 'SiteOrigin_Widget_Image_Widget';
+		const plain = 'WP_Widget_Text';
+		const otherButton = {
+			text: 'Map',
+			url: '/nearby',
+			button_icon: { icon_selected: 'fontawesome-map' },
+			attributes: { title: 'Map title' },
+		};
+		const linkedTitle = {
+			headline: {
+				tag: 'h2',
+				text: 'Trail guide',
+				destination_url: '/coastal-path/',
+				new_window: true,
+			},
+		};
+		const widgets = [
+			[plain, { title: 'A &amp; B', text: 'Wind &amp; water' }],
+			[plain, { text: '<a href="/walk" aria-label="Read the map" rel="nofollow">See</a>' }],
+			[
+				button,
+				{
+					text: 'Ticket',
+					url: '/story',
+					new_window: true,
+					attributes: { title: 'Ticket title', rel: 'sponsored nofollow' },
+				},
+			],
+			[button, otherButton],
+			[headline, linkedTitle],
+			[
+				image,
+				{
+					image_fallback: logo,
+					title: 'Private tooltip',
+					title_position: 'hidden',
+					url: '/learn',
+					new_window: true,
+					rel: 'sponsored',
+					alt: 'Blue emblem',
+				},
+			],
+			['SiteOrigin_Widget_Editor_Widget', { text: 'Bare<br>text', autop: false }],
+			[
+				'WP_Widget_Media_Image',
+				{
+					url: logo,
+					size: 'full',
+					link_type: 'custom',
+					link_url: '/gallery/',
+					link_rel: 'nofollow',
+					link_target_blank: true,
+					image_title: 'Photo title',
+					caption: 'Photo caption',
+					alt: 'Photo alternative',
+				},
+			],
+			[plain, { text: 'Place A' }, { extension: { key: 'page-only' } }],
+			[plain, { text: 'Place B', languages: { fr: 'Lieu B' } }],
+			[plain, { text: 'Place C' }, { style: { audience: 0 } }],
+			[plain, { text: '', title: '' }],
+		].map(([widgetClass, values, info], id) => ({
+			...values,
+			panels_info: { class: widgetClass, id, grid: 0, cell: 0, ...info },
+		}));
+		const data = { grids: [{ cells: 1 }], grid_cells: [{ grid: 0, weight: 1 }], widgets };
+		const available = await page.evaluate((data) => {
+			const api = window.SiteOriginPanels;
+			const source = api.read(data);
+			wp.hooks.addFilter(
+				'siteorigin.panels.convertWidget',
+				'test/conversion',
+				(result, name, values, info) => {
+					values.local = 'test';
+					info.local = 'test';
+					return result;
+				},
+			);
+			const group = api.asGroup(source, { anchor: 'trails' });
+			wp.hooks.removeFilter('siteorigin.panels.convertWidget', 'test/conversion');
+			wp.data.dispatch('core/editor').editPost({ title: 'Native map conversion' });
+			wp.data.dispatch('core/block-editor').resetBlocks([group]);
+			return {
+				source: api.write(source),
+				names: wp.blocks.getBlockTypes().map((block) => block.name),
+			};
+		}, data);
+		assert.deepEqual(available.source, data);
+		const id = await saveBlock(page);
+		const saved = await post(page, id);
+		assert.match(saved.content.raw, /aria-label="Read the map"/);
+		assert.match(saved.content.raw, /Bare<br\/?>text/);
+		assert.doesNotMatch(saved.content.raw, /&amp;amp;/);
+		await gutenberg(page, id);
+		const blocks = await getBlocks(page);
+		const flatten = (items) => items.flatMap((item) => [item, ...flatten(item.innerBlocks)]);
+		const items = flatten(blocks);
+		assert.ok(items.every((block) => block.isValid));
+		const attrs = (name) =>
+			items.filter((block) => block.name === name).map((block) => block.attributes);
+		assert.equal(attrs('core/group')[0].anchor, 'trails');
+		assert.equal(
+			attrs('core/heading').length,
+			1,
+			'A hidden image title must not become a heading',
+		);
+		assert.equal(attrs('core/heading')[0].content, 'A &amp; B');
+		assert.equal(attrs('core/paragraph')[0].content, 'Wind &amp; water');
+		const [ticket] = attrs('core/button');
+		assert.equal(ticket.rel, 'sponsored nofollow noopener');
+		assert.equal(ticket.linkTarget, '_blank');
+		assert.equal(ticket.title, 'Ticket title');
+		const [emblem, photo] = attrs('core/image');
+		assert.equal(emblem.href, '/learn');
+		assert.equal(emblem.title, 'Private tooltip');
+		assert.equal(emblem.alt, 'Blue emblem');
+		assert.equal(emblem.linkTarget, '_blank');
+		assert.equal(emblem.rel, 'sponsored noopener');
+		assert.equal(photo.href, '/gallery/');
+		assert.equal(photo.rel, 'nofollow noopener');
+		assert.equal(photo.title, 'Photo title');
+		const retained = attrs(blockName).map((entry) => entry.panelsData.widgets[0]);
+		assert.deepEqual(retained.find((item) => item.text === 'Place A').panels_info.extension, {
+			key: 'page-only',
+		});
+		assert.deepEqual(retained.find((item) => item.text === 'Place B').languages, {
+			fr: 'Lieu B',
+		});
+		assert.equal(
+			retained.find((item) => item.text === 'Place C').panels_info.style.audience,
+			0,
+		);
+		assert.ok(retained.some((item) => item.text === '' && item.panels_info.class === plain));
+		for (const [name, expected] of [
+			[button, otherButton],
+			[headline, linkedTitle],
+		]) {
+			const type = 'sowb/' + name.toLowerCase().replaceAll('_', '-');
+			if (available.names.includes(type)) {
+				assert.deepEqual(attrs(type)[0].widgetData, expected);
+				const restored = await page.evaluate((type) => {
+					const blocks = wp.data.select('core/block-editor').getBlocks();
+					const flatten = (items) =>
+						items.flatMap((item) => [item, ...flatten(item.innerBlocks)]);
+					const widget = flatten(blocks).find((item) => item.name === type);
+					return window.SiteOriginPanels.fromBlocks([widget]).attributes.panelsData
+						.widgets[0];
+				}, type);
+				assert.equal(restored.panels_info.class, name);
+			} else {
+				const instance = retained.find((item) => item.panels_info.class === name);
+				for (const [key, value] of Object.entries(expected))
+					assert.deepEqual(instance[key], value);
+			}
+		}
+	},
+);

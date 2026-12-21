@@ -13,8 +13,8 @@ export function cli(...args) {
 
 /** Administrative fixture changes must affect exactly the browser's own
  * disposable, loopback install. Check both the URL and the real WP environment. */
-export function classicSite(extra) {
-	assert.ok(WP_CLI_PATH && WP_ROOT, 'Set WP_CLI_PATH and WP_ROOT on a disposable Vantage site');
+export function localSite(extra) {
+	assert.ok(WP_CLI_PATH && WP_ROOT, 'Set WP_CLI_PATH and WP_ROOT on a disposable WordPress site');
 	assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(WP_BASE_URL).hostname));
 	const site = JSON.parse(
 		cli(
@@ -32,7 +32,12 @@ export function classicSite(extra) {
 	assert.equal(site.url, WP_BASE_URL.replace(/\/$/, ''));
 	assert.equal(site.environment, 'local');
 	assert.equal(site.multisite, false);
-	assert.equal(site.theme, false, 'Use a classic theme');
 	assert.equal(site.admin, true);
+	return site;
+}
+
+export function classicSite(extra) {
+	const site = localSite(extra);
+	assert.equal(site.theme, false, 'Use a classic theme');
 	return site;
 }

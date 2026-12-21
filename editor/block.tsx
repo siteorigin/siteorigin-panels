@@ -374,6 +374,7 @@ export function registerBlock() {
 		attributes: {
 			panelsData: { type: ['object', 'string'] },
 			builder_id: { type: 'string' },
+			siteoriginPremium: { type: 'object' },
 			contentPreview: { type: 'string' },
 			soFallback: { type: 'string', source: 'html' },
 			anchor: { type: 'string' },

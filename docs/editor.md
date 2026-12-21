@@ -39,6 +39,8 @@ Use **Copy** on a widget, column or row and **Paste** in the destination editor.
 
 If current WordPress blocks coexist with an older classic layout, use **View recovery options** to recover the older layout in a separate draft. Opening that link leaves the current document alone.
 
+Core blocks can preserve a simple button’s link settings and an image’s alternative text and tooltip. A linked headline, a button with an icon, responsive styles and custom widget fields may need a Widgets Bundle or Layout block. When a Premium condition on a Group or Layout limits the audience, the generated public HTML omits that layout. Its settings and editable content remain in the block data. Use WordPress access controls for confidential content.
+
 The classic post editor saves a private recovery copy after applied changes. It waits for five quiet seconds and schedules a save at least every 30 seconds during continuous editing. A copy can expire after 24 hours or earlier if the host clears temporary data. The editor offers restore, download and discard controls, and warns about a newer saved page. It never silently restores or publishes a copy. Gutenberg, the Customizer, sidebars and nested fields use their host’s save mechanisms. If the layout cannot be read safely, download the original data before trying to repair it.
 
 ## Embed a layout
