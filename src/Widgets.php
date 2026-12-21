@@ -7,7 +7,9 @@ final class Widgets {
 
 	/** WordPress has used three identity formats for registrations by object. */
 	public static function catalogKey( $key, $widget ) {
-		if ( $key === spl_object_hash( $widget ) ) {
+		// The old factory also received prefixed and regenerated object
+		// hashes. Their keys can change on every load, even for one widget.
+		if ( is_string( $key ) && strlen( $key ) >= 32 && preg_match( '/[a-f0-9]{32}/', $key ) ) {
 			return get_class( $widget );
 		}
 		if ( function_exists( 'spl_object_id' ) ) {

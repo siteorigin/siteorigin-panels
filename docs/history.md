@@ -4,7 +4,7 @@ This record links older commits on the develop branch to observable behavior in 
 
 | Earlier change | What the original site needs | Where to check |
 | --- | --- | --- |
-| 238113bd | The Widgets API has used object hashes, integer IDs and prefixed IDs. Only an exact identity match can be replaced by a class. Two named instances of the same class must remain distinct. | tests/legacy.php exercises all three registration forms and named aliases. |
+| 238113bd, 9633bfa8, 0a657ec3 | The Widgets API has used object hashes, integer IDs and prefixed IDs. A historical hash could sit inside a longer key. Integer and prefixed IDs need an exact identity match. Keep independent named instances and support metadata-only objects in the PHP catalog. | tests/legacy.php exercises the different registration forms, named aliases and picker behavior. |
 | 103a925b | Theme changes and settings saves can change which widgets are available. A stale catalogue can list widgets that can no longer load. | Editor::widgets builds the catalogue from the current WordPress registry. It has no persistent catalogue cache. |
 | d90ea2a7, 06eb7a57, 0209cc58 | An incomplete form must not empty a page or leave a widget pointing to a nonexistent cell. Both generations of placement metadata are valid. | tests/layout.php, tests/wordpress.php, tests/home.php and tests/revisions.php. |
 | 6692962d, 1d2c2de8 | Forms must submit complete, ordered collections. Preserve keyed collections already present in older documents. Updating a widget twice can change a field twice. | tests/editor-saves.php submits the original form, a partial list, a JSON-valued imported block and an explicit revert. It uses a widget that modifies its text on every save. |

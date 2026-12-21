@@ -395,11 +395,14 @@ final class Editor {
 		}
 	}
 
-	public static function widgets(): array {
+	public static function widgets( bool $includeDescriptors = false ): array {
 		global $wp_widget_factory;
 		$catalog = array();
 		foreach ( $wp_widget_factory->widgets as $key => $widget ) {
-			if ( ! $widget instanceof \WP_Widget || ! $widget->id_base ) {
+			// Older catalog integrations may supply name/options objects.
+			// Only real widget instances are usable by the editor.
+			$live = $widget instanceof \WP_Widget && ! empty( $widget->id_base );
+			if ( ! $live && ( ! $includeDescriptors || ! is_object( $widget ) || ! is_string( $widget->name ?? null ) ) ) {
 				continue;
 			}
 			$bundle         = is_a( $widget, 'SiteOrigin_Widget' );
@@ -411,12 +414,12 @@ final class Editor {
 				'name'           => $title,
 				'title'          => $title,
 				'installed'      => true,
-				'id_base'        => $widget->id_base,
+				'id_base'        => $live ? $widget->id_base : '',
 				'description'    => wp_strip_all_tags( (string) ( $widget->widget_options['description'] ?? '' ) ),
 				'groups'         => $widget->widget_options['panels_groups'] ?? array( $bundle || $custom ? 'siteorigin' : 'wordpress' ),
 				'icon'           => $widget->widget_options['panels_icon'] ?? 'dashicons-screenoptions',
 				'isBundle'       => $bundle,
-				'acf'            => (bool) AdvancedFields::groups( $widget->id_base ),
+				'acf'            => $live && AdvancedFields::groups( $widget->id_base ),
 				'formExtensions' => Compatibility::optionFields(),
 			);
 			foreach ( array( 'panels_title', 'panels_title_check_sub_fields' ) as $option ) {

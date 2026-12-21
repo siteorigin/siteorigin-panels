@@ -2,6 +2,7 @@
 /** Run with wp eval-file tests/legacy.php --user=<administrator>. */
 
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Historic;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Portable;
@@ -234,16 +235,27 @@ try {
 	} finally {
 		remove_filter( 'siteorigin_panels_widgets', $rename, 90 );
 	}
-	$keys = array( spl_object_hash( $one ) );
+	$keys = array( spl_object_hash( $one ), spl_object_hash( $two ), 'Plugin_' . spl_object_hash( $one ) . '_Widget' );
 	if ( function_exists( 'spl_object_id' ) ) {
-		$keys[] = spl_object_id( $one );
-		$keys[] = 'spl_object_id:' . spl_object_id( $one );
+		$objectId = spl_object_id( $one ); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.spl_object_idFound -- Guarded above for PHP 7.0 and 7.1.
+		$keys[]   = $objectId;
+		$keys[]   = 'spl_object_id:' . $objectId;
 	}
 	foreach ( $keys as $key ) {
 		$factory->widgets = array( $key => $one );
 		$expect( isset( Editor::widgets()['WP_Widget_Text'] ), 'Object-based registry key resolution' );
 	}
 	$expect( Widgets::catalogKey( 'spl_object_id:custom', $one ) === 'spl_object_id:custom', 'Unrelated factory alias retained' );
+	$short = str_repeat( 'a', 31 );
+	$expect( Widgets::catalogKey( $short, $one ) === $short, 'Short named aliases stay intact.' );
+	$descriptor       = (object) array(
+		'name'           => 'A catalog entry',
+		'widget_options' => array( 'panels_title' => 'caption' ),
+	);
+	$factory->widgets = array( 'Descriptor' => $descriptor );
+	$legacy           = Admin::single()->get_widgets();
+	$expect( isset( $legacy['Descriptor'] ) && $legacy['Descriptor']['title'] === 'A catalog entry' && $legacy['Descriptor']['panels_title'] === 'caption', 'The PHP widget catalog keeps descriptors.' );
+	$expect( ! isset( Editor::widgets()['Descriptor'] ) && ! Widgets::registered( 'Descriptor' ), 'A descriptor cannot be rendered or offered as a live widget.' );
 } finally {
 	$factory->widgets = $prior;
 }

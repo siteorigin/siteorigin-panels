@@ -161,7 +161,7 @@ class Admin {
 	}
 
 	public function get_widgets() {
-		return Editor::widgets();
+		return Editor::widgets( true );
 	}
 
 	public function widgets_sorter( $a, $b ) {
