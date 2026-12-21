@@ -10,6 +10,8 @@ use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\Layouts;
 use SiteOrigin\Panels\Routes;
+use SiteOrigin\Panels\Settings;
+use SiteOrigin\Panels\Widgets;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'This test requires an administrator on a local WordPress site.' );
@@ -138,6 +140,37 @@ try {
 	$reverted = Documents::read( $id );
 	$expect( $reverted['layout'] === '' && $reverted['content'] === '<p>Handmade</p>', 'Revert returns to the authored body' );
 	$expect( ! is_wp_error( Documents::restore( $id ) ) && Documents::read( $id ) === $stored, 'Revert keeps a complete recovery snapshot' );
+
+	$mark = static function ( $doc ) {
+		$doc['widgets'][0]['cpt_widget_edited'] = true;
+		return $doc;
+	};
+	add_filter( 'siteorigin_panels_data_pre_save', $mark );
+	$edited = $admin->save( $id, $stored['layout'] );
+	remove_filter( 'siteorigin_panels_data_pre_save', $mark );
+	$expect( $edited['widgets'][0]['cpt_widget_edited'] === true && $widget->calls === 1, 'Flagging a template edit preserves already validated options' );
+	$text    = array(
+		'title'             => 'Notes',
+		'text'              => 'New value',
+		'filter'            => true,
+		'cpt_widget_edited' => false,
+	);
+	$updated = Widgets::update( 'WP_Widget_Text', $text, array(), false );
+	$expect( $updated['cpt_widget_edited'] === false && $updated['text'] === $text['text'], 'Core text update keeps the template marker even when it is false' );
+	$map = static function ( $options ) {
+		if ( post_type_exists( 'so_trail_test' ) ) {
+			$options['post-types'][] = 'so_trail_test';
+		}
+		return $options;
+	};
+	add_filter( 'siteorigin_panels_settings', $map );
+	$settings = Settings::single();
+	$settings->get();
+	register_post_type( 'so_trail_test', array( 'show_ui' => true ) );
+	$expect( in_array( 'so_trail_test', $settings->types(), true ), 'Late post type registration refreshes the post type list' );
+	unregister_post_type( 'so_trail_test' );
+	$expect( ! in_array( 'so_trail_test', $settings->get( 'post-types' ), true ), 'Unregistration clears cached post types' );
+	remove_filter( 'siteorigin_panels_settings', $map );
 
 	delete_post_meta( $id, 'panels_data' );
 	$encoded = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => wp_json_encode( $doc ) ), '' );

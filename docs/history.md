@@ -17,6 +17,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 3fbefc5d, cd2a7ec0 | Full-width rows must respect theme containers and work inside sidebars. Themes may have old stretching styles, so the browser must measure the local container before applying offsets. | editor/front.ts and editor/front.css. Compare the same layout with Vantage at the mobile breakpoint and on a desktop. |
 | e16b66c6, dab8bd7f, f21f2416 | Extensions can modify the public CSS declaration map and reference specific row IDs. String IDs differ from integer positions. Repeated declarations must still respect the order of theme overrides on generated pages. | tests/css.php exercises public and compact output, media ranges, string IDs and extension changes. |
 | 688368a7, 0a051414, 43f0965c | A heading inherits the nearest column or widget color. A widget's own heading style still takes priority. The wrapper defines a property so the result is independent of the order in which the page prints its styles. | Styles::heading_color_css, editor/front.css and the heading tests from the original suite. |
+| Premium 0378204a | The post type builder uses a boolean to decide whether to inherit a template change or retain a user's edit. A core widget discards settings it does not own, so the flag must stay separate from those settings. | tests/editor-saves.php checks both boolean values and late type registration. |
 
 ## Reviewing changes
 

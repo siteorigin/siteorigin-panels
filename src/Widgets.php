@@ -112,12 +112,16 @@ final class Widgets {
 	 * contain data a plugin can display but no longer understands how to edit.
 	 */
 	public static function update( $class, array $input, array $previous, bool $limit ): array {
+		// The Custom Post Type Builder tracks which instances have diverged from
+		// a shared template. Core widgets discard options they do not own.
+		$edited = self::templateState( $input );
+		unset( $input['cpt_widget_edited'], $previous['cpt_widget_edited'] );
 		$widget = self::resolve( $class, $input );
 		if ( $limit ) {
 			$input = self::clean( $input );
 		}
 		if ( ! $widget ) {
-			return $input;
+			return $edited + $input;
 		}
 		$changed = $widget->update( $input, $previous );
 		$changed = apply_filters( 'widget_update_callback', $changed, $input, $previous, $widget );
@@ -127,7 +131,14 @@ final class Widgets {
 		if ( ! is_array( $changed ) ) {
 			throw new \InvalidArgumentException( __( 'The widget did not return any settings.', 'siteorigin-panels' ) );
 		}
-		return $limit ? self::clean( $changed ) : $changed;
+		return $edited + ( $limit ? self::clean( $changed ) : $changed );
+	}
+
+	private static function templateState( array $settings ): array {
+		if ( ! array_key_exists( 'cpt_widget_edited', $settings ) ) {
+			return array();
+		}
+		return array( 'cpt_widget_edited' => in_array( $settings['cpt_widget_edited'], array( true, 1, '1', 'true' ), true ) );
 	}
 
 	/** An extension may supply a full replacement. Only update changed instances. */
@@ -174,6 +185,8 @@ final class Widgets {
 			if ( $prior && $prior === $widget && ! $restrict ) {
 				continue;
 			}
+			$state = self::templateState( $values );
+			unset( $values['cpt_widget_edited'], $saved['cpt_widget_edited'] );
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
 				$nested                = Layout::decode( $values['panels_data'] ?? null );
 				$values['panels_data'] = StyleFields::forSave( self::prepare( $nested, $saved['panels_data'] ?? null, $limit, 1 + $depth ), $limit );
@@ -186,6 +199,7 @@ final class Widgets {
 			} elseif ( ! $prior || $values !== $saved || $restrict ) {
 				$values = self::update( $class, $values, $saved, $limit );
 			}
+			$values        = $state + $values;
 			$meta['class'] = $class;
 			unset( $meta['raw'] );
 			$values['panels_info'] = $limit ? self::clean( $meta ) : $meta;

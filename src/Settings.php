@@ -17,6 +17,8 @@ final class Settings {
 			add_action( $hook . self::OPTION, array( $this, 'clear_cache' ) );
 		}
 		add_action( 'switch_blog', array( $this, 'clear_cache' ) );
+		add_action( 'registered_post_type', array( $this, 'clear_cache' ) );
+		add_action( 'unregistered_post_type', array( $this, 'clear_cache' ) );
 	}
 
 	public static function single(): self {
