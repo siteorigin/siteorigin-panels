@@ -46,8 +46,11 @@ class Css {
 	}
 
 	public function add_css( $selector, $attributes, $resolution = 1920 ) {
+		if ( $attributes === array() ) {
+			return;
+		}
 		$body = self::declarations( (array) $attributes );
-		if ( ! self::selector( $selector ) || $body === '' ) {
+		if ( $body === '' || ! self::selector( $selector ) ) {
 			return;
 		}
 		$screen = (string) $resolution;

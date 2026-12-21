@@ -76,7 +76,7 @@ class Styles {
 	}
 
 	public static function color( $value ): string {
-		if ( ! is_string( $value ) ) {
+		if ( ! is_string( $value ) || $value === '' ) {
 			return '';
 		}
 		$value = trim( $value );
@@ -383,6 +383,9 @@ class Styles {
 	}
 
 	public static function general_style_css( $css, $style ) {
+		if ( ! $style ) {
+			return $css;
+		}
 		self::generate_background_style( $style, $css );
 		$border = self::color( $style['border_color'] ?? '' );
 		if ( $border && ! siteorigin_panels_setting( 'inline-styles' ) ) {
@@ -395,7 +398,7 @@ class Styles {
 			$css['color'] = $text;
 		}
 		$classic = CssMode::current() === 'legacy';
-		if ( ! siteorigin_panels_setting( 'inline-styles' ) && isset( $style['padding'] ) && ( ! $classic || ! empty( $style['padding'] ) ) ) {
+		if ( isset( $style['padding'] ) && ( ! $classic || ! empty( $style['padding'] ) ) && ! siteorigin_panels_setting( 'inline-styles' ) ) {
 			self::full_width_stretched_legacy_padding( $style, 'padding' );
 			$css['padding'] = self::length( $style['padding'] );
 		}
@@ -446,6 +449,9 @@ class Styles {
 	}
 
 	public static function general_style_mobile_css( $css, $style ) {
+		if ( ! $style ) {
+			return $css;
+		}
 		$css = self::spacing( $css, $style, 'mobile_' );
 		if ( ! empty( $style['mobile_css'] ) && CssMode::current() === 'legacy' ) {
 			return self::custom( $style['mobile_css'] ) + $css;
@@ -454,29 +460,48 @@ class Styles {
 	}
 
 	public static function general_style_tablet_css( $css, $style ) {
-		return self::spacing( $css, $style, 'tablet_' );
+		return $style ? self::spacing( $css, $style, 'tablet_' ) : $css;
 	}
 
 	private static function devices(): array {
+		// Rows, cells and widgets use the same numeric breakpoints. Keep only
+		// the last calculation, never declarations returned by extension filters.
+		static $previous, $devices;
+		$settings = siteorigin_panels_setting();
+		$classic  = CssMode::current() === 'legacy';
+		$mobile   = $settings['mobile-width'] ?? null;
+		$tablet   = $settings['tablet-width'] ?? null;
+		$current  = array(
+			$classic,
+			! empty( $settings['responsive'] ),
+			! empty( $settings['tablet-layout'] ),
+			is_numeric( $mobile ) ? $mobile : null,
+			is_numeric( $tablet ) ? $tablet : null,
+		);
+		if ( $previous === $current ) {
+			return $devices;
+		}
 		$devices = array( '' => 1920 );
-		$classic = CssMode::current() === 'legacy';
 		// Turning off column stacking used to leave responsive padding active.
-		if ( $classic || siteorigin_panels_setting( 'responsive' ) ) {
+		if ( $classic || ! empty( $settings['responsive'] ) ) {
 			$mobile = Settings::width( 'mobile' );
 			$tablet = Settings::width( 'tablet' );
-			if ( siteorigin_panels_setting( 'tablet-layout' ) && $tablet > $mobile ) {
+			if ( ! empty( $settings['tablet-layout'] ) && $tablet > $mobile ) {
 				$devices['tablet_'] = $tablet . ':' . ( $classic ? $mobile : $mobile + 1 );
 			}
 			$devices['mobile_'] = Css::maximum( $mobile );
 		}
+		$previous = $current;
 		return $devices;
 	}
 
 	private static function properties( string $scope, string $prefix, array $style ): array {
 		$props = (array) apply_filters( "siteorigin_panels_{$scope}_style_{$prefix}css", array(), $style );
-		$field = $prefix ? $prefix . 'css' : $scope . '_css';
-		if ( ! empty( $style[ $field ] ) && CssMode::current() !== 'legacy' ) {
-			$props = self::custom( $style[ $field ] ) + $props;
+		if ( $style ) {
+			$field = $prefix ? $prefix . 'css' : $scope . '_css';
+			if ( ! empty( $style[ $field ] ) && CssMode::current() !== 'legacy' ) {
+				$props = self::custom( $style[ $field ] ) + $props;
+			}
 		}
 		return (array) apply_filters( "siteorigin_panels_general_style_{$prefix}css", $props, $style );
 	}
@@ -484,7 +509,8 @@ class Styles {
 	/** Even an empty layout can acquire a theme rule through a CSS-only filter. */
 	private static function filteredWrapper( string $scope, array $style ): bool {
 		foreach ( self::devices() as $prefix => $width ) {
-			if ( Css::declarations( self::properties( $scope, $prefix, $style ) ) !== '' ) {
+			$properties = self::properties( $scope, $prefix, $style );
+			if ( $properties && Css::declarations( $properties ) !== '' ) {
 				return true;
 			}
 		}

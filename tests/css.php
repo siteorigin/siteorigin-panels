@@ -20,7 +20,13 @@ cssCheck( Grid::tracks( array( 65, 35 ), '20px' ), 'minmax(0,calc(65% - 20px * 0
 cssCheck( Styles::length( '5% 1rem 0 20' ), '5% 1rem 0 20px' );
 cssCheck( Styles::length( '' ), '' );
 cssCheck( Styles::color( 'var(--wp--preset--color--base)' ), 'var(--wp--preset--color--base)' );
+$fromTheme = array( 'color' => '#888' );
+cssCheck( Styles::general_style_css( $fromTheme, array() ), $fromTheme );
+cssCheck( Styles::general_style_tablet_css( $fromTheme, array() ), $fromTheme );
+cssCheck( Styles::general_style_mobile_css( $fromTheme, array() ), $fromTheme );
 $css = new Css( true );
+$css->add_css( '.empty', array(), 390 );
+cssCheck( $css->css, array() );
 $css->add_row_css( 7, 0, '', array( 'margin' => 0 ) );
 $css->add_row_css( 7, 1, '', array( 'margin' => 0 ) );
 $css->add_cell_css( 7, 1, 0, '', array( 'color' => '#111' ), 480 );

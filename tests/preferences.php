@@ -74,6 +74,27 @@ try {
 	);
 	$expect( $settings->get( 'parallax-type' ) === 'legacy', 'Previous parallax mode' );
 	$expect( $settings->get( 'use-classic' ) === true, 'Classic upgrade preference' );
+	// Reading related options together must still honor per-site option filters.
+	$fresh  = static function () {
+		return '3.0.0';
+	};
+	$choice = 'legacy';
+	$pick   = static function () use ( &$choice ) {
+		return $choice;
+	};
+	add_filter( 'pre_option_siteorigin_panels_initial_version', $fresh, 200 );
+	add_filter( 'pre_option_siteorigin_css_mode', $pick, 200 );
+	try {
+		$settings->clear_cache();
+		$expect( $settings->get( 'use-classic' ) === false && siteorigin_panels_css_mode() === 'legacy', 'A site can override its initial version and stylesheet separately.' );
+		$choice = 'modern';
+		$expect( siteorigin_panels_css_mode() === 'modern', 'A different preview choice should take effect without clearing the settings.' );
+	} finally {
+		remove_filter( 'pre_option_siteorigin_panels_initial_version', $fresh, 200 );
+		remove_filter( 'pre_option_siteorigin_css_mode', $pick, 200 );
+		$settings->clear_cache();
+	}
+	$expect( $settings->get( 'use-classic' ) === true, 'Removing an option filter must restore the saved preference.' );
 	$groups = apply_filters( 'siteorigin_panels_settings_fields', array() );
 	$clean  = Preferences::clean(
 		array(

@@ -118,6 +118,11 @@ class Settings {
 	}
 
 	private function collect(): array {
+		// The original version is usually non-autoloaded. The shared preference
+		// is absent in Automatic mode. Let WordPress fetch both in the same query.
+		if ( function_exists( 'wp_prime_option_caches' ) ) {
+			wp_prime_option_caches( array( self::OPTION, 'siteorigin_panels_initial_version', CssMode::OPTION ) );
+		}
 		$options = self::stored() ?? array();
 		// A declaration without arguments is true. Older themes also supply
 		// argument objects or strings accepted by the WordPress options parser.

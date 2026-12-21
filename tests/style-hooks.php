@@ -92,6 +92,54 @@ try {
 	} finally {
 		remove_filter( 'siteorigin_panels_general_style_mobile_css', $generic );
 	}
+	// Two identical empty widgets may acquire different CSS through a theme
+	// hook. Only the responsive widths are common to both.
+	$original        = $config;
+	$mode            = 'modern';
+	$choose          = static function () use ( &$mode ) {
+		return $mode;
+	};
+	$invocations     = 0;
+	$mobileRule      = static function ( $rules ) use ( &$invocations ) {
+		$rules['--step'] = (string) ++$invocations;
+		return $rules;
+	};
+	$sheetForWidgets = static function () {
+		$sheet = new Css( true );
+		Styles::add( $sheet, '#first', 'widget', array() );
+		Styles::add( $sheet, '#second', 'widget', array() );
+		Styles::add( $sheet, '#third', 'widget', array( 'tablet_padding' => '5px' ) );
+		return $sheet->css;
+	};
+	add_filter( 'siteorigin_css_mode', $choose, 200 );
+	add_filter( 'siteorigin_panels_widget_style_mobile_css', $mobileRule, 8 );
+	try {
+		$sheet = $sheetForWidgets();
+		$expect( isset( $sheet[671]['--step:1'], $sheet[671]['--step:2'], $sheet['991:672'] ) && $invocations === 3, 'Empty widgets keep the distinct declarations supplied before the built-in callback.' );
+		$mode  = 'legacy';
+		$sheet = $sheetForWidgets();
+		$expect( isset( $sheet['991:671'], $sheet[671]['--step:4'] ) && ! isset( $sheet['991:672'] ), 'Classic and Modern use different tablet boundaries.' );
+		$config['mobile-width'] = 730;
+		$config['tablet-width'] = 1120;
+		Settings::single()->clear_cache();
+		$sheet = $sheetForWidgets();
+		$expect( isset( $sheet['1120:730'], $sheet[730] ) && ! isset( $sheet[671] ), 'New breakpoint settings must apply to the next stylesheet.' );
+		$config['tablet-layout'] = false;
+		$config['responsive']    = false;
+		Settings::single()->clear_cache();
+		$expect( array_keys( $sheetForWidgets() ) === array( 730 ), 'Classic preserves mobile padding when column stacking is disabled.' );
+		$mode = 'modern';
+		$expect( $sheetForWidgets() === array(), 'A Modern page with responsive styling off should have no small-screen rules.' );
+		$config['responsive']   = true;
+		$config['mobile-width'] = 1920;
+		Settings::single()->clear_cache();
+		$expect( array_keys( $sheetForWidgets() ) === array( '1920:0' ), 'A mobile width of 1920 is separate from desktop declarations.' );
+	} finally {
+		$config = $original;
+		Settings::single()->clear_cache();
+		remove_filter( 'siteorigin_css_mode', $choose, 200 );
+		remove_filter( 'siteorigin_panels_widget_style_mobile_css', $mobileRule, 8 );
+	}
 	$callback                    = array( $owner, 'filter_css_object' );
 	$styled                      = $doc;
 	$styled['grids'][0]['style'] = array( 'background' => '#a49758' );
