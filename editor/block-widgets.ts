@@ -38,18 +38,20 @@ export function standalone(widget: Widget): Block {
 	);
 	return make(blockName, { panelsData: detached(write(page)) });
 }
-function registeredWidget(widget: Widget): Block {
+function registeredWidget(widget: Widget): Block[] {
 	const id = className(widget.info.class);
 	const registered =
 		window.SiteOriginWidgets?.widgets[id]?.blockName || id.toLowerCase().replace(/[_\\]/g, '-');
 	const name = registered.startsWith('sowb/') ? registered : 'sowb/' + registered;
 	const schema = wp.blocks.getBlockType(name)?.attributes;
-	if (schema?.widgetData?.type !== 'object' || !schema.widgetClass) return standalone(widget);
-	return make(name, {
-		widgetClass: id,
-		widgetData: detached(widget.instance),
-		...(schema.sowVersion ? { sowVersion: 2 } : {}),
-	});
+	if (schema?.widgetData?.type !== 'object' || !schema.widgetClass) return [];
+	return [
+		make(name, {
+			widgetClass: id,
+			widgetData: detached(widget.instance),
+			...(schema.sowVersion ? { sowVersion: 2 } : {}),
+		}),
+	];
 }
 function textBlocks(content: string): Block[] {
 	if (!content) return [];
@@ -171,11 +173,12 @@ function extensionData(id: string, widget: Widget) {
 	);
 }
 
+/** An empty result keeps the original widget, including the wrapper. A
+ * successful mapping can itself contain a single SiteOrigin Layout block. */
 export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[]): Block[] {
 	const id = className(widget.info.class);
 	const data = widget.instance;
-	if (!portableStyle(widget.info.style, 'widget') || bool(widget.info.read_only))
-		return [standalone(widget)];
+	if (!portableStyle(widget.info.style, 'widget') || bool(widget.info.read_only)) return [];
 	const filtered = editorFilter<Block[] | null>(
 		'convertWidget',
 		null,
@@ -183,26 +186,29 @@ export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[
 		detached(data),
 		detached(widget.info),
 	);
-	if (!filtered.ok) return [standalone(widget)];
+	if (!filtered.ok) return [];
 	const custom = filtered.value;
 	if (Array.isArray(custom) && custom.length)
 		return custom.every(
 			(item) => item?.name && item.attributes && Array.isArray(item.innerBlocks),
 		)
 			? custom
-			: [standalone(widget)];
-	if (extensionData(id, widget)) return [standalone(widget)];
+			: [];
+	if (extensionData(id, widget)) return [];
 	if (id === layoutClass && nested) {
 		try {
-			return nested(data.panels_data);
+			const rows = nested(data.panels_data);
+			// A row needing the original renderer also needs the containing
+			// Layout Builder's ID, styles and label across the whole document.
+			return rows.some((row) => row.name === blockName) ? [] : rows;
 		} catch {
-			return [standalone(widget)];
+			return [];
 		}
 	}
 	if (id === 'WP_Widget_Block') {
 		const result = wp.blocks.parse(string(data.content)) as Block[];
 		if (result.length && result.every((block) => block.isValid !== false)) return result;
-		return [standalone(widget)];
+		return [];
 	}
 	const title = string(data.title);
 	const heading = () =>
@@ -218,7 +224,7 @@ export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[
 			/<[^>]+>|\[.+?\]/.test(title) ||
 			/<!--\s*\/?wp:|<(?:script|style|form|iframe|object|embed)\b|\[.+?\]/i.test(body)
 		)
-			return [standalone(widget)];
+			return [];
 		const raw =
 			id === 'WP_Widget_Custom_HTML' ||
 			('autop' in data && !bool(data.autop)) ||
@@ -228,16 +234,18 @@ export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[
 	if (id === 'WP_Widget_Media_Image' || id === 'SiteOrigin_Widget_Image_Widget') {
 		const core = id === 'WP_Widget_Media_Image';
 		const image = nativeImage(data, core);
-		if (!image) return [core ? standalone(widget) : registeredWidget(widget)];
+		if (!image) return core ? [] : registeredWidget(widget);
 		// A Bundle image title is an image attribute unless the widget
 		// explicitly displays it. It must never appear as an extra heading.
 		return core ? [...heading(), image] : [image];
 	}
-	if (id === 'SiteOrigin_Widget_Button_Widget')
-		return [nativeButton(data) ?? registeredWidget(widget)];
+	if (id === 'SiteOrigin_Widget_Button_Widget') {
+		const button = nativeButton(data);
+		return button ? [button] : registeredWidget(widget);
+	}
 	if (id === 'SiteOrigin_Widget_Headline_Widget')
-		return nativeHeadline(data) ?? [registeredWidget(widget)];
-	return [registeredWidget(widget)];
+		return nativeHeadline(data) ?? registeredWidget(widget);
+	return registeredWidget(widget);
 }
 
 function nativeButton(data: Data) {

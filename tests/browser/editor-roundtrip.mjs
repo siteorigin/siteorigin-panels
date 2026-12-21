@@ -901,6 +901,88 @@ test(
 );
 
 test(
+	'Nested rows that need Page Builder keep their parent widget settings during native conversion',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		const hasNames = await page.evaluate(
+			({ name, title }) => {
+				const { createBlock, getBlockType, serialize } = wp.blocks;
+				const api = window.SiteOriginPanels;
+				const inner = {
+					grids: [{ cells: 1, style: { mobile_padding: '15px' } }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [
+						{
+							text: 'A sheltered path',
+							panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text' },
+						},
+					],
+				};
+				const info = (widget, id) => ({
+					grid: 0,
+					cell: 0,
+					class: widget,
+					label: 'Wrapper ' + id,
+					style: { id, padding: '8px' },
+				});
+				const input = {
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [
+						{
+							panels_data: inner,
+							builder_id: 'coastline',
+							panels_info: info('SiteOrigin_Panels_Widgets_Layout', 'pane'),
+						},
+						{
+							content: serialize([createBlock(name, { panelsData: inner })]),
+							panels_info: info('WP_Widget_Block', 'block'),
+						},
+					],
+				};
+				wp.data.dispatch('core/editor').editPost({ title });
+				wp.data.dispatch('core/block-editor').resetBlocks([api.asGroup(api.read(input))]);
+				return !!getBlockType('core/group').attributes.metadata;
+			},
+			{ name: blockName, title },
+		);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		const [outer] = await getBlocks(page);
+		assert.equal(outer.name, 'core/group');
+		const [pane, block] = outer.innerBlocks[0].innerBlocks[0].innerBlocks;
+		assert.ok(pane.isValid && block.isValid);
+		assert.equal(pane.name, blockName);
+		const widget = pane.attributes.panelsData.widgets[0];
+		assert.equal(widget.builder_id, 'coastline');
+		assert.equal(widget.panels_info.label, 'Wrapper pane');
+		assert.equal(widget.panels_info.style.id, 'pane');
+		assert.equal(widget.panels_info.style.padding, '8px');
+		assert.equal(widget.panels_data.grids[0].style.mobile_padding, '15px');
+		assert.equal(widget.panels_data.widgets[0].text, 'A sheltered path');
+		if (hasNames) {
+			assert.equal(block.name, 'core/group');
+			assert.equal(block.attributes.anchor, 'block');
+			assert.equal(block.attributes.metadata.name, 'Wrapper block');
+			assert.equal(block.attributes.style.spacing.padding.top, '8px');
+			assert.equal(block.innerBlocks[0].name, blockName);
+			assert.equal(
+				block.innerBlocks[0].attributes.panelsData.grids[0].style.mobile_padding,
+				'15px',
+			);
+		} else {
+			assert.equal(block.name, blockName);
+			const kept = block.attributes.panelsData.widgets[0];
+			assert.equal(kept.panels_info.label, 'Wrapper block');
+			assert.equal(kept.panels_info.style.id, 'block');
+			assert.match(kept.content, /A sheltered path/);
+		}
+	},
+);
+
+test(
 	'Native conversion keeps document extensions editable and round-trips anchors, metadata and bindings',
 	{ skip, timeout: 100000 },
 	async (t) => {

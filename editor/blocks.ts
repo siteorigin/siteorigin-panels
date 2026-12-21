@@ -75,12 +75,13 @@ function convertRows(page: Page, depth: number): Block[] {
 						: undefined,
 				);
 				if (!inner.length) return [standalone(widget)];
-				if (inner.length === 1 && inner[0].name === blockName) return inner;
 				const attrs = nativeStyles(fields(widget.info.style));
 				if (widget.info.label) attrs.metadata = { name: widget.info.label };
-				return Object.keys(attrs).length && inner.length
-					? [make('core/group', attrs, inner)]
-					: inner;
+				if (!Object.keys(attrs).length) return inner;
+				const wrapper = make('core/group', attrs, inner);
+				if (Object.keys(attrs).some((key) => wrapper.attributes[key] === undefined))
+					return [standalone(widget)];
+				return [wrapper];
 			});
 			const cell = fields(column.fields.style);
 			const attrs = nativeStyles(cell);
