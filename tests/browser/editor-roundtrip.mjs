@@ -1,0 +1,567 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { session, skip } from './session.mjs';
+import {
+	blockName,
+	title,
+	control,
+	dialog,
+	textbox,
+	apply,
+	form,
+	layout,
+	open,
+	draft,
+	saveClassic,
+	addText,
+	menu,
+	gutenberg,
+	getBlocks,
+	post,
+	insert,
+	saveBlock,
+} from './editor-page.mjs';
+
+test(
+	'Classic, live editor, Layout block, native blocks and undo preserve a real page',
+	{ skip, timeout: 100000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		assert.equal(await form(page).isEnabled(), true);
+		await addText(page, board, 'Wind & rain', 'A walk by the water.');
+		await board.locator('.sop-add-widget').last().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
+		await textbox(page, 'Title:').fill('More stories');
+		await apply(page);
+		await control(board, 'Live editor').click();
+		const frame = page.frameLocator('iframe.sop-frame');
+		await frame.getByText('Wind & rain').waitFor();
+		await control(dialog(page), 'Mobile').click();
+		assert.equal(
+			await page.locator('iframe.sop-frame').evaluate((el) => el.style.width),
+			'390px',
+		);
+		await frame.locator('[data-so-edit="0"]').click();
+		await textbox(page, 'Title').fill('Wind & sunshine');
+		await apply(page);
+		await frame.getByText('Wind & sunshine').waitFor();
+		await control(dialog(page), 'Close').last().click();
+
+		const postId = await saveClassic(page);
+		await board.waitFor();
+		assert.equal(await form(page).isDisabled(), true);
+		const data = await layout(page);
+		assert.deepEqual(
+			data.widgets.map((w) => w.title),
+			['Wind & sunshine', 'More stories'],
+		);
+		assert.equal(data.widgets[1].panels_info.class, 'WP_Widget_Categories');
+		const saved = await post(page, postId);
+		assert.equal(saved.status, 'draft');
+		assert.match(saved.content.raw, /A walk by the water/);
+		assert.match(saved.content.rendered, /Wind &amp; sunshine/);
+
+		await menu(board, 'More layout actions', 'Convert to Layout block');
+		await apply(page);
+		assert.equal(await page.locator('[name="so_panels_intent"]').inputValue(), 'block');
+		await saveClassic(page);
+		const block = await gutenberg(page, postId);
+		await block.waitFor();
+		const converted = (await getBlocks(page))[0];
+		assert.equal(converted.name, blockName);
+		assert.equal(converted.isValid, true);
+		assert.match(converted.attributes.soFallback, /A walk by the water/);
+		assert.deepEqual(
+			converted.attributes.panelsData.widgets.map((w) => w.title),
+			data.widgets.map((w) => w.title),
+		);
+		if (await block.locator('.sop-preview-edit').count())
+			await block.locator('.sop-preview-edit').click();
+		await block.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('The tide turns');
+		await apply(page);
+		await saveBlock(page);
+		await gutenberg(page, postId);
+		await block.waitFor();
+		const updated = (await getBlocks(page))[0];
+		assert.equal(updated.isValid, true);
+		assert.match(updated.attributes.soFallback, /The tide turns/);
+		assert.doesNotMatch(updated.attributes.soFallback, /Wind &amp; sunshine/);
+		if (await block.locator('.sop-preview-edit').count())
+			await block.locator('.sop-preview-edit').click();
+		await menu(block, 'More layout actions', 'Convert to WordPress blocks');
+		await apply(page);
+		const group = (await getBlocks(page))[0];
+		assert.equal(group.name, 'core/group');
+		assert.equal(group.innerBlocks[0].name, 'core/columns');
+		const columns = group.innerBlocks[0].innerBlocks;
+		assert.deepEqual(
+			columns.map((c) => c.name),
+			['core/column', 'core/column'],
+		);
+		assert.deepEqual(
+			columns[0].innerBlocks.map((b) => b.name),
+			['core/heading', 'core/paragraph'],
+		);
+		assert.equal(
+			columns[1].innerBlocks[0].name,
+			blockName,
+			'A dynamic PHP widget keeps its original editor',
+		);
+		await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		assert.deepEqual(
+			(await getBlocks(page))[0].attributes.panelsData,
+			updated.attributes.panelsData,
+		);
+	},
+);
+
+test(
+	'New and legacy Gutenberg blocks load, save and refresh portable content',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Café', 'This is the first edition.');
+		const id = await saveBlock(page);
+		const raw = (await post(page, id)).content.raw;
+		assert.match(raw, /<!-- wp:siteorigin-panels\/layout-block/);
+		assert.match(
+			raw,
+			/This is the first edition\.[^]*<!-- \/wp:siteorigin-panels\/layout-block -->/,
+		);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const block = (await getBlocks(page))[0];
+		assert.equal(block.isValid, true);
+		assert.equal(block.attributes.panelsData.widgets[0].title, 'Café');
+		const valid = await page.evaluate((attrs) => {
+			const legacy = wp.blocks.serialize([
+				wp.blocks.createBlock('siteorigin-panels/layout-block', {
+					panelsData: attrs.panelsData,
+					contentPreview: '<h3>Legacy preview</h3>',
+				}),
+			]);
+			const parsed = wp.blocks.parse(legacy);
+			return {
+				valid: parsed[0].isValid,
+				raw: legacy,
+				title: parsed[0].attributes.panelsData.widgets[0].title,
+			};
+		}, block.attributes);
+		assert.match(valid.raw, /\/-->$/);
+		assert.equal(valid.valid, true);
+		assert.equal(valid.title, 'Café');
+	},
+);
+
+test(
+	'WordPress serializes mixed native blocks with their text and custom HTML intact',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const result = await page.evaluate((name) => {
+			const { createBlock, parse, serialize, switchToBlockType } = wp.blocks;
+			const api = window.SiteOriginPanels;
+			const original = '<aside class="reading-note">Bring a warm coat.</aside>';
+			const customHTML = parse('<!-- wp:html -->\n' + original + '\n<!-- /wp:html -->')[0];
+			const paragraph = createBlock('core/paragraph', {
+				content: 'Ordinary <strong>text</strong>.',
+			});
+			const first = createBlock('core/column', { width: '35%', verticalAlignment: 'top' }, [
+				customHTML,
+			]);
+			const second = createBlock('core/column', { width: '65%' }, [paragraph]);
+			const row = createBlock(
+				'core/columns',
+				{ metadata: { name: 'Section' }, isStackedOnMobile: false },
+				[first, second],
+			);
+			const group = createBlock('core/group', { align: 'wide', anchor: 'stories' }, [row]);
+			const fromGroup = switchToBlockType([group], name)[0];
+			const fromCustom = switchToBlockType([customHTML], name)[0];
+			const page = api.read(fromGroup.attributes.panelsData);
+			const out = api.asGroup(page, fromGroup.attributes);
+			const serialized = serialize([out]);
+			const flatten = (items) =>
+				items.flatMap((item) => [item, ...flatten(item.innerBlocks)]);
+			const valid = flatten(parse(serialized)).every((block) => block.isValid);
+			const widgets = [
+				{
+					title: 'Summer & autumn',
+					text: 'Wind <em>and</em> sun.',
+					panels_info: { class: 'WP_Widget_Text', id: 0, grid: 0, cell: 0 },
+				},
+				{
+					content: original,
+					panels_info: { class: 'WP_Widget_Custom_HTML', id: 1, grid: 0, cell: 1 },
+				},
+				{
+					text: 'See all stories',
+					url: '/stories/',
+					panels_info: {
+						class: 'SiteOrigin_Widget_Button_Widget',
+						id: 2,
+						grid: 0,
+						cell: 1,
+					},
+				},
+				{
+					opaque: { value: 12 },
+					panels_info: { class: 'Unavailable_Example', id: 3, grid: 0, cell: 1 },
+				},
+				{
+					text: 'Plain AMP content',
+					panels_info: { class: 'AMP_Widget_Text', id: 4, grid: 0, cell: 1 },
+				},
+				{
+					text: 'A field needs its widget.',
+					acf: { field_so_markers: ['0', 'blue'] },
+					panels_info: { class: 'WP_Widget_Text', id: 5, grid: 0, cell: 1 },
+				},
+				{
+					content: '<p>Translated</p>',
+					languages: { de: 'Übersetzt' },
+					panels_info: { class: 'WP_Widget_Custom_HTML', id: 6, grid: 0, cell: 1 },
+				},
+			];
+			const converted = api.asGroup(
+				api.read({ ...fromGroup.attributes.panelsData, widgets }),
+				fromGroup.attributes,
+			);
+			const html = serialize([converted]);
+			const convertedBlocks = flatten(parse(html));
+			return {
+				original,
+				serialized,
+				valid,
+				html,
+				validAfterConversion: convertedBlocks.every((block) => block.isValid),
+				names: convertedBlocks.map((block) => block.name),
+				// Earlier versions of core/columns have no metadata support.
+				sourceLabel: row.attributes.metadata?.name,
+				fromGroup: fromGroup.attributes,
+				fromCustom: fromCustom.attributes.panelsData.widgets[0].content,
+				unknown: convertedBlocks.find((block) => block.name === name)?.attributes.panelsData
+					.widgets[0].opaque,
+				recovered: api.fromBlocks(parse(html)).attributes.panelsData.widgets.slice(-2),
+			};
+		}, blockName);
+		assert.equal(result.valid, true);
+		assert.equal(result.validAfterConversion, true);
+		assert.ok(result.serialized.includes(result.original));
+		assert.ok(result.fromCustom.includes(result.original));
+		assert.ok(result.html.includes(result.original));
+		assert.match(result.html, /Wind <em>and<\/em> sun/);
+		assert.match(result.html, /Summer &amp; autumn/);
+		assert.match(result.html, /href="\/stories\/"/);
+		assert.match(result.html, /<p>Plain AMP content<\/p>/);
+		assert.deepEqual(result.unknown, { value: 12 });
+		assert.deepEqual(result.recovered[0].acf, { field_so_markers: ['0', 'blue'] });
+		assert.deepEqual(result.recovered[1].languages, { de: 'Übersetzt' });
+		assert.deepEqual(result.names, [
+			'core/group',
+			'core/columns',
+			'core/column',
+			'core/heading',
+			'core/paragraph',
+			'core/column',
+			'core/html',
+			'core/buttons',
+			'core/button',
+			blockName,
+			'core/paragraph',
+			blockName,
+			blockName,
+		]);
+		const { panelsData } = result.fromGroup;
+		assert.equal(result.fromGroup.anchor, 'stories');
+		assert.equal(result.fromGroup.align, 'wide');
+		assert.equal(panelsData.grids[0].label, result.sourceLabel);
+		assert.equal(panelsData.grids[0].style.collapse_behaviour, 'no_collapse');
+		assert.deepEqual(
+			panelsData.grid_cells.map((cell) => cell.weight),
+			[0.35, 0.65],
+		);
+		await insert(page, result.fromGroup);
+		await board.waitFor();
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const saved = (await getBlocks(page))[0];
+		assert.equal(saved.isValid, true);
+		assert.ok(saved.attributes.panelsData.widgets[0].content.includes(result.original));
+		assert.match(saved.attributes.soFallback, /Bring a warm coat/);
+	},
+);
+
+test(
+	'The Gutenberg parser preserves layouts imported with JSON strings until an explicit edit',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const source = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Salt & sea',
+					text: 'Preserve “quotes” and café',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+				},
+			],
+		};
+		const parsed = await page.evaluate(
+			({ name, source, title }) => {
+				const read = (panelsData) =>
+					wp.blocks.parse(
+						'<!-- wp:' +
+							name +
+							' ' +
+							JSON.stringify({ panelsData, builder_id: 'legacy56df8a12b3b4c' }) +
+							' /-->',
+					)[0];
+				const blocks = [read(JSON.stringify(source)), read(source), read('{"grids":')];
+				wp.data.dispatch('core/editor').editPost({ title });
+				wp.data.dispatch('core/block-editor').insertBlocks([blocks[0]]);
+				return blocks.map(({ isValid, attributes }) => ({
+					isValid,
+					panelsData: attributes.panelsData,
+				}));
+			},
+			{ name: blockName, source, title },
+		);
+		assert.deepEqual(parsed, [
+			{ isValid: true, panelsData: JSON.stringify(source) },
+			{ isValid: true, panelsData: source },
+			{ isValid: true, panelsData: '{"grids":' },
+		]);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').first().click();
+		await control(dialog(page), 'HTML').click();
+		assert.equal(await textbox(page, 'Text').inputValue(), source.widgets[0].text);
+		await textbox(page, 'Title').fill('Water and sky');
+		await apply(page);
+		assert.equal((await getBlocks(page))[0].attributes.builder_id, 'legacy56df8a12b3b4c');
+		const edited = (await getBlocks(page))[0].attributes.panelsData;
+		assert.equal(edited.widgets[0].title, 'Water and sky');
+		assert.equal(edited.widgets[0].text, source.widgets[0].text);
+		const postId = await saveBlock(page);
+		await gutenberg(page, postId);
+		await board.waitFor();
+		const saved = (await getBlocks(page))[0];
+		assert.equal(saved.attributes.builder_id, 'legacy56df8a12b3b4c');
+		assert.equal(saved.isValid, true);
+		assert.equal(saved.attributes.panelsData.widgets[0].title, 'Water and sky');
+		assert.match(saved.attributes.soFallback, /café/);
+	},
+);
+
+test(
+	'Classic import keeps untouched source markup and respects edits made in TinyMCE',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const content =
+			'<h2 class="route">The old pass</h2>\n\n' +
+			'<p>Walk <strong>slowly</strong> &amp; pack a picnic.</p>\n\n' +
+			'<aside>Mind the wind.</aside>\n\n[trail_note place="pass"]';
+		const create = async () => {
+			const id = await page.evaluate(
+				async (content) =>
+					(
+						await wp.apiFetch({
+							path: '/wp/v2/pages',
+							method: 'POST',
+							data: { title: 'Trail guide', content, status: 'draft' },
+						})
+					).id,
+				content,
+			);
+			await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+			await control(page, 'Use existing content').waitFor();
+			assert.equal(await form(page).isDisabled(), true);
+			return id;
+		};
+		const importSource = async () => {
+			await control(page, 'Use existing content').click();
+			if (await dialog(page).count()) await control(dialog(page), 'Import content').click();
+			await board.locator('.sop-card-main').waitFor();
+		};
+		const id = await create();
+		await importSource();
+		const candidate = (await layout(page)).widgets[0];
+		assert.equal(
+			candidate.text,
+			content,
+			'The text field is authoritative until a visual edit',
+		);
+		const preferred = await page.evaluate(() => window.panelsOptions.text_widget);
+		assert.equal(candidate.panels_info.class, preferred);
+		assert.equal(candidate.autop ?? candidate.filter, true);
+		assert.equal((await post(page, id)).content.raw, content, 'Import is only a draft edit');
+		await saveClassic(page);
+		assert.equal((await layout(page)).widgets[0].text, content);
+		const saved = (await post(page, id)).content.raw;
+		assert.match(saved, /<strong>slowly<\/strong>/);
+		assert.match(saved, /&#0*91;trail_note/, 'Shortcode is inert in portable output');
+		await menu(board, 'More layout actions', 'Return to classic editor');
+		const download = page.waitForEvent('download');
+		await control(dialog(page), 'Download a backup').click();
+		const copy = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+		assert.equal(copy.widgets[0].text, content);
+		await control(dialog(page), 'Prepare conversion').click();
+		await control(board, 'Cancel conversion').click();
+		assert.equal(await page.locator('input[name="so_panels_intent"]').count(), 0);
+		await menu(board, 'More layout actions', 'Return to classic editor');
+		await control(dialog(page), 'Prepare conversion').click();
+		await saveClassic(page);
+		const after = await post(page, id);
+		assert.equal(after.status, 'draft');
+		assert.equal(after.content.raw, saved);
+		const second = await create();
+		const text = 'A change made in WordPress';
+		await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
+		await page.evaluate((text) => {
+			const editor = window.tinymce.get('content');
+			editor.setContent('<p>' + text + '</p>');
+			editor.setDirty(true);
+		}, text);
+		await importSource();
+		assert.ok((await layout(page)).widgets[0].text.includes(text));
+		assert.equal((await post(page, second)).content.raw, content);
+	},
+);
+
+test(
+	'Classic HTML recovery shows a row outline and waits for consent before changing the builder',
+	{ skip, timeout: 68000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const old =
+			'<div class="panel-layout"><div class="panel-grid" data-label="Bridges • 川" data-style="{&quot;bottom_margin&quot;:&quot;18px&quot;}">' +
+			'<div class="panel-grid-cell" data-weight="0.6"><div class="so-panel" data-label="Footbridge" data-index="1">' +
+			'<h3 class="widget-title">Estuary</h3><div class="textwidget"><p>Wade at low tide.</p></div></div></div>' +
+			'<div class="panel-grid-cell" data-weight="0.4"><div class="so-panel" data-index="0">' +
+			'<div class="panel-layout"><div class="panel-grid"><div class="panel-grid-cell"><div class="so-panel">' +
+			'<div class="textwidget">Inside the crossing</div></div></div></div></div></div></div></div></div>';
+		const id = await page.evaluate(
+			async (content) =>
+				(
+					await wp.apiFetch({
+						path: '/wp/v2/pages',
+						method: 'POST',
+						data: { title: 'Crossing', content, status: 'draft' },
+					})
+				).id,
+			old,
+		);
+		await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+		const modal = dialog(page);
+		const recover = modal.getByRole('radio', { name: /Recover rows and widgets/ });
+		const raw = modal.getByRole('radio', { name: /Keep the original HTML together/ });
+		await control(page, 'Use existing content').click();
+		await recover.waitFor();
+		assert.equal(await raw.isChecked(), true);
+		await modal.getByText('Review 1 row and 2 widgets', { exact: true }).click();
+		await modal.getByText('Bridges • 川', { exact: true }).waitFor();
+		await modal.getByText('Footbridge', { exact: true }).waitFor();
+		await recover.check();
+		assert.equal(await form(page).isDisabled(), true);
+		await control(modal, 'Cancel').click();
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal(await board.count(), 0);
+		await control(page, 'Use existing content').click();
+		await recover.check();
+		await control(modal, 'Import layout').click();
+		await board.locator('.sop-card-main').first().waitFor();
+		const check = async () => {
+			const data = await layout(page);
+			assert.equal(data.grids[0].label, 'Bridges • 川');
+			assert.equal(data.grids[0].style.bottom_margin, '18px');
+			assert.deepEqual(
+				data.grid_cells.map((col) => col.weight),
+				[0.6, 0.4],
+			);
+			assert.equal(data.widgets[0].panels_info.class, 'SiteOrigin_Panels_Widgets_Layout');
+			assert.equal(data.widgets[0].panels_data.widgets[0].text, 'Inside the crossing');
+			assert.equal(data.widgets[1].title, 'Estuary');
+			assert.equal(data.widgets[1].panels_info.label, 'Footbridge');
+		};
+		await check();
+		assert.equal((await post(page, id)).content.raw, old);
+		await control(board, 'Undo').click();
+		await control(board, 'Use existing content').click();
+		await recover.waitFor();
+		await control(modal, 'Import content').click();
+		assert.equal((await layout(page)).widgets[0].text, old);
+		await control(board, 'Undo').click();
+		await control(board, 'Use existing content').click();
+		await recover.check();
+		await control(modal, 'Import layout').click();
+		await check();
+		await saveClassic(page);
+		await board.locator('.sop-card-main').first().waitFor();
+		await check();
+		assert.equal((await post(page, id)).status, 'draft');
+	},
+);
+
+test(
+	'Portable HTML can be reviewed while mixed content stays together and failed checks are retryable',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const text =
+			'<div class="so-content"><div class="so-content-row"><div class="so-content-column" style="flex:1 1 0%"><div class="so-content-item"><p>Archive view</p></div></div></div></div>';
+		const mixed = '<p>Introductory note</p>' + text;
+		const modal = dialog(page);
+		const recover = modal.getByRole('radio', { name: /Recover rows and widgets/ });
+		const begin = async (content) => {
+			await page.evaluate((value) => {
+				const editor = window.tinymce?.get('content');
+				editor?.setDirty(false);
+				document.querySelector('#content').value = value;
+			}, content);
+			await control(board, 'Use existing content').click();
+		};
+		await begin(mixed);
+		await modal.getByText(/Some content lies outside/).waitFor();
+		assert.equal(await recover.count(), 0);
+		await control(modal, 'Import content').click();
+		assert.equal((await layout(page)).widgets[0].text, mixed);
+		await control(board, 'Undo').click();
+		await page.route(
+			/siteorigin-panels(?:\/|%2F)v3(?:\/|%2F)reconstruct/i,
+			(route) =>
+				route.fulfill({
+					status: 503,
+					contentType: 'application/json',
+					body: JSON.stringify({ code: 'busy', message: 'Try the check again.' }),
+				}),
+			{ times: 1 },
+		);
+		await begin(text);
+		await modal.getByText(/Try the check again/).waitFor();
+		assert.equal(await recover.count(), 0);
+		await control(modal, 'Try again').click();
+		await modal.getByText(/This static copy/).waitFor();
+		await recover.check();
+		await control(modal, 'Import layout').click();
+		const [item] = (await layout(page)).widgets;
+		assert.equal(item.panels_info.class, 'WP_Widget_Custom_HTML');
+		assert.equal(item.content, '<p>Archive view</p>');
+	},
+);

@@ -1,0 +1,702 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { session, skip } from './session.mjs';
+import {
+	blockName,
+	control,
+	dialog,
+	textbox,
+	apply,
+	form,
+	layout,
+	draft,
+	saveClassic,
+	addText,
+	menu,
+	gutenberg,
+	getBlocks,
+	post,
+	insert,
+	saveBlock,
+} from './editor-page.mjs';
+
+test(
+	'Row styles, pointer and keyboard moves, history and file exchange preserve content',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Add row').first().click();
+		await textbox(page, 'Row label').fill('Introduction');
+		await control(dialog(page), 'Row styles').click();
+		await dialog(page).getByRole('searchbox').fill('Background color');
+		await textbox(page, 'Background color').fill('#e5eef4');
+		await apply(page);
+		const read = () => layout(page);
+		assert.equal((await read()).grids[0].style.background, '#e5eef4');
+		const divider = board.getByRole('separator');
+		await divider.press('Shift+ArrowRight');
+		assert.ok(Math.abs((await read()).grid_cells[0].weight - 0.55) < 1e-7);
+		await control(board, 'Undo').click();
+		assert.equal((await read()).grid_cells[0].weight, 0.5);
+		await control(board, 'Redo').click();
+		assert.equal((await read()).grid_cells[0].weight, 0.55);
+		await addText(page, board, 'First', 'Move me.');
+		await addText(page, board, 'Second', 'Keep me.');
+		const handle = board.locator('.sop-card .sop-handle').last();
+		await handle.press('ArrowUp');
+		assert.deepEqual(
+			(await read()).widgets.map((w) => w.title),
+			['Second', 'First'],
+		);
+		const source = board.locator('.sop-card .sop-handle').first();
+		const target = board.locator('.sop-column').last();
+		await source.dragTo(target);
+		assert.deepEqual(
+			(await read()).widgets.map((w) => [w.title, w.panels_info.cell]),
+			[
+				['First', 0],
+				['Second', 1],
+			],
+		);
+		assert.equal(
+			await page.locator('.sop-modal').count(),
+			0,
+			'Release after drag must not open the move dialog',
+		);
+		await board.locator('.sop-card .sop-handle').first().press('Enter');
+		await dialog(page).getByRole('combobox', { name: 'Destination' }).selectOption('1');
+		await apply(page);
+		assert.deepEqual(
+			(await read()).widgets.map((w) => [w.title, w.panels_info.cell]),
+			[
+				['Second', 1],
+				['First', 1],
+			],
+		);
+		await menu(board, 'Introduction actions', 'Duplicate row');
+		assert.equal((await read()).widgets.length, 4);
+		await control(board, 'Undo').click();
+		const before = await read();
+		const downloaded = page.waitForEvent('download');
+		await menu(board, 'More layout actions', 'Export layout');
+		const download = await downloaded;
+		const contents = await readFile(await download.path());
+		assert.deepEqual(JSON.parse(contents.toString('utf8')), before);
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await control(dialog(page), 'Import file').click();
+		const input = dialog(page).locator('input[type="file"]');
+		const load = (buffer) =>
+			input.setInputFiles({ name: 'layout.json', mimeType: 'application/json', buffer });
+		await load(Buffer.from('incomplete file'));
+		await dialog(page).getByRole('alert').waitFor();
+		assert.deepEqual(await read(), before);
+		await load(contents);
+		await control(dialog(page), 'Replace').click();
+		assert.equal(await control(dialog(page), 'Replace layout').isDisabled(), true);
+		await control(dialog(page), 'Insert after').click();
+		await apply(page);
+		const imported = await read();
+		assert.equal(imported.widgets.length, 4);
+		assert.equal(new Set(imported.widgets.map((w) => w.panels_info.widget_id)).size, 4);
+		await control(board, 'History').click();
+		await dialog(page).getByText('Original', { exact: true }).click();
+		await apply(page);
+		assert.equal((await read()).grids.length, 0);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await read(), imported);
+	},
+);
+
+test(
+	'Starter layouts, extension picks and local clipboard use the same review step',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			wp.hooks.addFilter(
+				'siteorigin.panels.libraryActions',
+				'editor-test/example',
+				(previous, { layout, onImport }) =>
+					wp.element.createElement(
+						'button',
+						{ type: 'button', onClick: () => onImport(layout) },
+						'Review a copy',
+					),
+			);
+		});
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await dialog(page).getByRole('searchbox').fill('services');
+		assert.equal(await dialog(page).locator('.sop-starter').count(), 1);
+		await dialog(page).locator('.sop-starter').click();
+		await dialog(page)
+			.frameLocator('.sop-frame')
+			.getByText('Make room for the outdoors')
+			.waitFor();
+		assert.equal(await form(page).isDisabled(), true);
+		await apply(page);
+		const data = await layout(page);
+		const count = data.widgets.length;
+		assert.ok(count > 1);
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await control(dialog(page), 'Review a copy').click();
+		await apply(page);
+		assert.equal((await layout(page)).widgets.length, count * 2);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), data);
+		await menu(board, 'More layout actions', 'Copy layout');
+		await menu(board, 'More layout actions', 'Paste');
+		await control(dialog(page), 'Use the last item copied in this editor').click();
+		await apply(page);
+		const combined = await layout(page);
+		assert.equal(combined.widgets.length, count * 2);
+		assert.equal(new Set(combined.widgets.map((w) => w.panels_info.widget_id)).size, count * 2);
+	},
+);
+
+test(
+	'History restores the exact first snapshot without publishing a partial drag',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'One', 'In the first cell.');
+		await saveClassic(page);
+		await board.waitFor();
+		const initial = await layout(page);
+		await page.evaluate(() => {
+			window.builderChanges = [];
+			const host = document.querySelector('[data-so-post]');
+			const view = window.SiteOriginPanels.get(host);
+			const borrowed = view.getData();
+			borrowed.widgets[0].title = 'External scratch value';
+			borrowed.grids[0].style = { color: 'violet' };
+			view.on('content_change', (layout) => {
+				window.builderChanges.push(view.model.getPanelsData().widgets[0].panels_info.cell);
+				layout.widgets[0].panels_info.cell = 15;
+				layout.widgets[0].title = 'Edited by a listener';
+			});
+			wp.hooks.addAction('siteorigin.panels.changed', 'siteorigin-test/history', (data) => {
+				data.widgets[0].text = 'Third-party display label';
+			});
+		});
+		const snapshot = () => page.evaluate(() => window.soPanelsBuilderView.getData());
+		assert.deepEqual(await snapshot(), initial);
+		await board
+			.locator('.sop-card .sop-handle')
+			.first()
+			.dragTo(board.locator('.sop-column').last());
+		assert.deepEqual(await page.evaluate(() => window.builderChanges), [1]);
+		assert.equal((await layout(page)).widgets[0].panels_info.cell, 1);
+		assert.deepEqual(await snapshot(), await layout(page));
+		await control(board, 'History').click();
+		await dialog(page).getByText('Original', { exact: true }).click();
+		await apply(page);
+		assert.deepEqual(await layout(page), initial);
+		assert.deepEqual(await snapshot(), initial);
+		await page.evaluate(() => {
+			const view = window.soPanelsBuilderView;
+			const updated = view.getData();
+			updated.widgets[0].title = 'Deliberate command';
+			view.setData(updated);
+			updated.widgets[0].title = 'Later edit outside the builder';
+		});
+		assert.equal((await snapshot()).widgets[0].title, 'Deliberate command');
+		await control(board, 'Undo').click();
+		assert.deepEqual(await snapshot(), initial);
+	},
+);
+
+const catalogRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)library\b/i;
+const catalogSource = (page) => dialog(page).getByRole('combobox', { name: 'Browse layouts' });
+
+test(
+	'Online layout browsing requires opt-in, keeps every item on later pages and respects opt-out',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.directoryEnabled = false;
+			window.SiteOriginPanelsConfig.layoutSources = {
+				'directory-demo': { title: 'Sample directory', external: true },
+			};
+		});
+		const requests = [];
+		const source = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Imported from a catalog',
+					text: 'Preview content',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+			],
+		};
+		await page.route(catalogRequest, async (route) => {
+			const request = route.request();
+			const uri = new URL(request.url());
+			const path = uri.searchParams.get('rest_route') || uri.pathname;
+			if (path.endsWith('/directory')) {
+				const { enabled } = request.postDataJSON();
+				requests.push(['consent', enabled]);
+				return route.fulfill({ json: { enabled } });
+			}
+			const params = uri.searchParams;
+			if (path.endsWith('/item')) {
+				requests.push(['item', params.get('id')]);
+				return route.fulfill({ json: { panelsData: source } });
+			}
+			const index = Number(params.get('page'));
+			requests.push(['list', index, params.get('search')]);
+			return route.fulfill({
+				json: {
+					title: 'Sample directory',
+					max_num_pages: 3,
+					items: Array.from({ length: 4 }, (_, offset) => ({
+						id: 'sample-' + index + '-' + offset,
+						type: 'directory-demo',
+						title: 'Sample ' + index + ' · ' + offset,
+						description: 'Available &amp; ready',
+						access: 'Public',
+					})),
+				},
+			});
+		});
+		await control(board, 'Layouts').click();
+		assert.deepEqual(requests, []);
+		await catalogSource(page).selectOption('directory-demo');
+		const modal = dialog(page);
+		await control(modal, 'Enable and browse').waitFor();
+		assert.deepEqual(requests, []);
+		await control(modal, 'Enable and browse').click();
+		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
+		assert.deepEqual(requests, [
+			['consent', true],
+			['list', 1, ''],
+		]);
+		await control(modal, 'Next').click();
+		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		assert.equal(await modal.locator('.sop-catalog-item').count(), 4);
+		await modal.getByText('Sample 2 · 3', { exact: true }).click();
+		await control(modal, 'Choose another').click();
+		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		assert.deepEqual(requests.slice(-2), [
+			['item', 'sample-2-3'],
+			['list', 2, ''],
+		]);
+		const query = modal.getByRole('searchbox', { name: 'Search layouts' });
+		await query.fill('sun & sea');
+		assert.deepEqual(requests.at(-1), ['list', 2, '']);
+		await query.press('Enter');
+		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
+		assert.deepEqual(requests.at(-1), ['list', 1, 'sun & sea']);
+		await control(modal, 'Disable online layouts').click();
+		await control(modal, 'Enable and browse').waitFor();
+		assert.deepEqual(requests.at(-1), ['consent', false]);
+		assert.equal(await modal.locator('.sop-catalog-item').count(), 0);
+		await control(modal, 'Import file').click();
+		await modal.locator('input[type="file"]').waitFor({ state: 'attached' });
+		assert.equal(await form(page).isDisabled(), true, 'Browsing never edits the current post');
+	},
+);
+
+test(
+	'Clone a local Page Builder page through the source picker without changing the original',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const label = 'Source layout ' + Date.now().toString(36);
+		await page.locator('#title').fill(label);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'Text to copy', 'Copy the layout, then edit it here.');
+		const source = await saveClassic(page);
+		await board.waitFor();
+		const original = (await post(page, source)).content.raw;
+		await draft(page);
+		await control(board, 'Layouts').click();
+		await catalogSource(page).selectOption('clone_page');
+		const modal = dialog(page);
+		const search = modal.getByRole('searchbox', { name: 'Search layouts' });
+		await search.fill(label);
+		await search.press('Enter');
+		await modal.getByText(label, { exact: true }).click();
+		await modal.getByText('1 row · 1 widget', { exact: true }).waitFor();
+		assert.equal(await form(page).isDisabled(), true);
+		await control(modal, 'Insert').click();
+		assert.equal(await board.locator('.sop-column').count(), 2);
+		await board.locator('.sop-card-main').first().click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Text to copy');
+		await textbox(page, 'Title').fill('Edited copy');
+		await apply(page);
+		const destination = await saveClassic(page);
+		assert.notEqual(destination, source);
+		assert.match((await post(page, destination)).content.raw, /Edited copy/);
+		assert.equal((await post(page, source)).content.raw, original);
+	},
+);
+
+test(
+	'Same-tab clipboard crosses from classic to Gutenberg and restores a Page Builder 2 row only after review',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		await page.addInitScript(() => {
+			window.deviceReads = 0;
+			Object.defineProperty(navigator, 'clipboard', {
+				configurable: true,
+				value: {
+					writeText: async () => {
+						throw Error('Storage disabled for this test');
+					},
+					readText: async () => {
+						window.deviceReads++;
+						throw Error('Permission denied for this test');
+					},
+				},
+			});
+		});
+		const from = await draft(page);
+		await control(from, 'One column').click();
+		await addText(page, from, 'From the coast', 'Between sea and mountain.');
+		const id = await saveClassic(page);
+		await from.locator('.sop-card-main').waitFor();
+		const original = (await layout(page)).widgets[0];
+		await menu(from, 'Text actions', 'Copy');
+		const old = {
+			thingType: 'row-model',
+			label: 'Old route',
+			color_label: 3,
+			style: { bottom_margin: '18px' },
+			cells: [
+				{ weight: 0.3, style: { padding: '8px' }, widgets: [] },
+				{
+					weight: 0.7,
+					widgets: [
+						{
+							class: 'WP_Widget_Text',
+							style: { font_color: '#143c21' },
+							widget_id: 'archived',
+							values: { title: 'Trail map', text: 'A printed map', filter: true },
+						},
+					],
+				},
+			],
+		};
+		await page.evaluate(
+			(row) =>
+				localStorage.setItem(
+					'panels_clipboard_' + window.panelsOptions.user,
+					JSON.stringify(row),
+				),
+			old,
+		);
+		let board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'Two columns').click();
+		await menu(board, 'Row 1, Column 2 actions', 'Paste');
+		const modal = dialog(page);
+		const current = control(modal, 'Use the last item copied in this editor');
+		const previous = control(modal, 'Review the Page Builder 2 clipboard');
+		await current.waitFor();
+		assert.equal(await page.evaluate(() => window.deviceReads), 0);
+		await control(modal, 'Read device clipboard').click();
+		await modal.getByText(/Clipboard access is unavailable/).waitFor();
+		assert.equal(await page.evaluate(() => window.deviceReads), 1);
+		await current.click();
+		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
+		assert.equal((await data()).widgets.length, 0);
+		await apply(page);
+		const pasted = (await data()).widgets[0];
+		assert.equal(pasted.title, original.title);
+		assert.equal(pasted.panels_info.cell, 1);
+		assert.notEqual(pasted.panels_info.widget_id, original.panels_info.widget_id);
+		await control(board, 'History').click();
+		await modal.getByText('Widget pasted', { exact: true }).waitFor();
+		await control(modal, 'Close').last().click();
+		await menu(board, 'More layout actions', 'Paste');
+		await control(modal, 'Clear saved copy').click();
+		assert.equal(await current.count(), 0);
+		await previous.click();
+		await control(modal, 'Cancel').click();
+		assert.equal((await data()).grids.length, 1);
+		await menu(board, 'More layout actions', 'Paste');
+		await previous.click();
+		await apply(page);
+		const nextId = await saveBlock(page);
+		board = await gutenberg(page, nextId);
+		await board.waitFor();
+		const content = await data();
+		assert.deepEqual(
+			content.grid_cells.map((cell) => cell.weight),
+			[0.5, 0.5, 0.3, 0.7],
+		);
+		assert.equal(content.grids[1].label, 'Old route');
+		assert.equal(content.grids[1].style.bottom_margin, '18px');
+		assert.equal(content.widgets[1].panels_info.style.font_color, '#143c21');
+		assert.equal(content.widgets[1].title, 'Trail map');
+		assert.equal(content.widgets[1].panels_info.grid, 1);
+		assert.notEqual(content.widgets[1].panels_info.widget_id, 'archived');
+		assert.deepEqual(
+			await page.evaluate(() =>
+				JSON.parse(localStorage.getItem('panels_clipboard_' + window.panelsOptions.user)),
+			),
+			old,
+		);
+		assert.equal((await post(page, id)).status, 'draft');
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await menu(board, 'More layout actions', 'Paste');
+		await previous.waitFor();
+		assert.equal(await current.count(), 0);
+	},
+);
+
+test(
+	'Column and row controls move styled groups, copy into another editor and leave a usable source',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const original = {
+			grids: [{ cells: 2 }, { cells: 1 }],
+			grid_cells: [
+				{ grid: 0, index: 0, weight: 0.3, style: { padding: '7px', class: 'ridge' } },
+				{ grid: 0, index: 1, weight: 0.7, style: { padding: '17px' } },
+				{ grid: 1, index: 0, weight: 1 },
+			],
+			widgets: ['Creek', 'Hill', 'Lake'].map((title, n) => ({
+				title,
+				text: 'View from the ' + title,
+				filter: true,
+				panels_info: {
+					grid: 0,
+					cell: n < 2 ? 0 : 1,
+					id: n,
+					class: 'WP_Widget_Text',
+					widget_id: 'route-' + n,
+					style: { font_color: '#115577' },
+				},
+			})),
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), original);
+		const at = (row, column) => 'Row ' + row + ', Column ' + column + ' actions';
+		const modal = dialog(page);
+		const select = (name, index) =>
+			modal.getByRole('combobox', { name, exact: true }).selectOption(String(index));
+		const titles = (data) => data.widgets.map((widget) => widget.title);
+		const ids = (data) => data.widgets.map((widget) => widget.panels_info.widget_id);
+		await menu(board, at(1, 1), 'Move column…');
+		await select('Position', 1);
+		await apply(page);
+		const moved = await layout(page);
+		assert.deepEqual(titles(moved), ['Lake', 'Creek', 'Hill']);
+		assert.deepEqual(
+			moved.grid_cells.map((item) => item.weight),
+			[0.7, 0.3, 1],
+		);
+		assert.deepEqual(moved.grid_cells[1].style, original.grid_cells[0].style);
+		await menu(board, at(1, 2), 'Duplicate column');
+		const doubled = await layout(page);
+		assert.deepEqual(titles(doubled), ['Lake', 'Creek', 'Hill', 'Creek', 'Hill']);
+		assert.equal(new Set(ids(doubled)).size, 5);
+		await menu(board, at(1, 3), 'Delete column');
+		await control(modal, 'Cancel').click();
+		assert.deepEqual(await layout(page), doubled);
+		await menu(board, at(1, 3), 'Delete column');
+		await control(modal, 'Delete').click();
+		assert.deepEqual(titles(await layout(page)), titles(moved));
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), doubled);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), moved);
+		await menu(board, at(1, 1), 'Move column…');
+		await select('Destination', 1);
+		await select('Position', 0);
+		await apply(page);
+		const across = await layout(page);
+		assert.deepEqual(
+			across.grids.map((row) => row.cells),
+			[1, 2],
+		);
+		assert.deepEqual(titles(across), titles(original));
+		assert.equal(across.widgets[2].panels_info.grid, 1);
+		await menu(board, at(1, 1), 'Move column…');
+		await select('Destination', 2);
+		await modal.getByText('Row 1 will keep one empty column.').waitFor();
+		await apply(page);
+		const newRow = await layout(page);
+		assert.deepEqual(
+			newRow.grids.map((row) => row.cells),
+			[1, 2, 1],
+		);
+		assert.deepEqual(
+			newRow.widgets.map((w) => w.panels_info.grid),
+			[1, 2, 2],
+		);
+		await menu(board, 'Row 3 actions', 'Move row to…');
+		await select('Position', 0);
+		await apply(page);
+		const first = await layout(page);
+		assert.deepEqual(
+			first.grids.map((row) => row.cells),
+			[1, 1, 2],
+		);
+		assert.deepEqual(ids(first), ids(original));
+		assert.deepEqual(first.grid_cells[0].style, original.grid_cells[0].style);
+		await saveClassic(page);
+		await menu(board, at(1, 1), 'Copy column');
+		const destination = await gutenberg(page);
+		await insert(page);
+		await control(destination, 'Two columns').click();
+		await menu(destination, at(1, 1), 'Paste');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await modal.getByText('Column with 2 widgets').waitFor();
+		assert.equal(await modal.getByRole('combobox', { name: 'Position' }).inputValue(), '1');
+		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
+		assert.equal((await data()).widgets.length, 0);
+		await apply(page);
+		const pasted = await data();
+		assert.deepEqual(titles(pasted), ['Creek', 'Hill']);
+		assert.equal(pasted.grids[0].cells, 3);
+		assert.deepEqual(
+			pasted.widgets.map((w) => w.panels_info.cell),
+			[1, 1],
+		);
+		assert.ok(ids(pasted).every((id) => !ids(original).includes(id)));
+		assert.equal(pasted.grid_cells[1].style.padding, '7px');
+		await menu(destination, at(1, 3), 'Paste');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await select('Destination', 1);
+		await apply(page);
+		const saved = await saveBlock(page);
+		await gutenberg(page, saved);
+		const restored = await data();
+		assert.deepEqual(titles(restored), ['Creek', 'Hill', 'Creek', 'Hill']);
+		assert.equal(new Set(ids(restored)).size, 4);
+		assert.deepEqual(
+			restored.widgets.map((w) => w.panels_info.grid),
+			[0, 0, 1, 1],
+		);
+		assert.equal(restored.grid_cells[3].style.padding, '7px');
+	},
+);
+
+test(
+	'Gutenberg moves across Layout blocks share one WordPress undo and a changed destination cancels the transfer',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		let board = await gutenberg(page);
+		const sample = (title) => ({
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1, style: { padding: '6px' } }],
+			widgets: [
+				{
+					title,
+					text: 'View from the ' + title,
+					filter: true,
+					panels_info: {
+						grid: 0,
+						cell: 0,
+						id: 0,
+						class: 'WP_Widget_Text',
+						widget_id: 'route-' + title,
+						style: { font_color: '#115577' },
+					},
+				},
+			],
+		});
+		await page.evaluate(
+			({ first, second, name }) => {
+				wp.data.dispatch('core/editor').editPost({ title: 'Between layouts' });
+				wp.data
+					.dispatch('core/block-editor')
+					.insertBlocks([
+						wp.blocks.createBlock(name, { panelsData: first, builder_id: 'trail' }),
+						wp.blocks.createBlock('core/paragraph', { content: 'Interlude' }),
+						wp.blocks.createBlock(name, { panelsData: second, builder_id: 'road' }),
+					]);
+			},
+			{ first: sample('Hill'), second: sample('Sea'), name: blockName },
+		);
+		const blocks = async () => (await getBlocks(page)).filter((b) => b.name === blockName);
+		const summarize = async () =>
+			(await blocks()).map((b) => b.attributes.panelsData.widgets.map((w) => w.title));
+		const modal = dialog(page);
+		const choices = modal.getByRole('combobox', { name: 'Layout block', exact: true });
+		async function choose(controlName, item) {
+			await menu(board, controlName, item);
+			assert.equal(await choices.locator('option').count(), 2);
+			await choices.selectOption({ index: 1 });
+		}
+		const edit = async () => {
+			await board.waitFor();
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+		};
+		const undo = async () => page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		const original = [['Hill'], ['Sea']];
+		await edit();
+		await choose('Text actions', 'Move to…');
+		assert.deepEqual(await summarize(), original);
+		await apply(page);
+		assert.deepEqual(await summarize(), [[], ['Sea', 'Hill']]);
+		await undo();
+		assert.deepEqual(await summarize(), original);
+		await page.evaluate(() => wp.data.dispatch('core/editor').redo());
+		assert.deepEqual(await summarize(), [[], ['Sea', 'Hill']]);
+		await undo();
+
+		await choose('Row 1, Column 1 actions', 'Move column…');
+		await modal.getByRole('checkbox', { name: 'Keep a copy in this layout' }).check();
+		await apply(page);
+		assert.deepEqual(await summarize(), [['Hill'], ['Sea', 'Hill']]);
+		const copied = (await blocks())[1].attributes.panelsData;
+		assert.equal(copied.grids[0].cells, 2);
+		assert.equal(copied.grid_cells[1].style.padding, '6px');
+		assert.notEqual(copied.widgets[1].panels_info.widget_id, 'route-Hill');
+		await undo();
+		assert.deepEqual(await summarize(), original);
+		await choose('Row 1 actions', 'Move row to…');
+		const destination = (await blocks())[1].clientId;
+		await page.evaluate(
+			({ id, data }) => {
+				wp.data
+					.dispatch('core/block-editor')
+					.updateBlockAttributes(id, { panelsData: data });
+			},
+			{ id: destination, data: sample('Bay') },
+		);
+		await apply(page);
+		await modal.getByText(/could not be updated together/).waitFor();
+		assert.deepEqual(await summarize(), [['Hill'], ['Bay']]);
+		await control(modal, 'Cancel').click();
+		await choose('Row 1 actions', 'Move row to…');
+		await modal.getByRole('combobox', { name: 'Position' }).selectOption('0');
+		await apply(page);
+		assert.deepEqual(await summarize(), [[], ['Hill', 'Bay']]);
+		assert.equal((await blocks())[0].attributes.panelsData.grids.length, 0);
+		await undo();
+		assert.deepEqual(await summarize(), [['Hill'], ['Bay']]);
+		await page.evaluate(() => wp.data.dispatch('core/editor').redo());
+		const id = await saveBlock(page);
+		board = await gutenberg(page, id);
+		await board.waitFor();
+		assert.equal((await getBlocks(page))[1].attributes.content, 'Interlude');
+		assert.deepEqual(
+			(await blocks()).map((block) => block.attributes.builder_id),
+			['trail', 'road'],
+		);
+		assert.deepEqual(await summarize(), [[], ['Hill', 'Bay']]);
+		assert.equal(
+			(await blocks())[1].attributes.panelsData.widgets[0].panels_info.widget_id,
+			'route-Hill',
+		);
+	},
+);

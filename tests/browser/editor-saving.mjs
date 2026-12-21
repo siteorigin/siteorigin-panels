@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { session, skip } from './session.mjs';
+import {
+	control,
+	dialog,
+	textbox,
+	apply,
+	form,
+	layout,
+	open,
+	draft,
+	saveClassic,
+	addText,
+	gutenberg,
+	post,
+	insert,
+} from './editor-page.mjs';
+
+const saveMode = (page) => dialog(page).getByRole('checkbox', { name: 'Save all changes now' });
+async function persisted(page, text) {
+	await page.waitForFunction((text) => {
+		const editor = wp.data.select('core/editor');
+		return (
+			!editor.isSavingPost() &&
+			editor.didPostSaveRequestSucceed() &&
+			editor.getCurrentPost()?.content?.includes(text)
+		);
+	}, text);
+}
+
+test(
+	'Gutenberg inline save is opt-in, follows the current editor and includes the latest edit',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'Add row').first().click();
+		assert.equal(await saveMode(page).isChecked(), false);
+		await textbox(page, 'Row label').fill('Landing page');
+		await saveMode(page).press('Space');
+		await control(dialog(page), 'Apply and save').click();
+		await persisted(page, 'Landing page');
+		const postId = await page.evaluate(() => wp.data.select('core/editor').getCurrentPostId());
+		assert.equal((await post(page, postId)).status, 'draft');
+		await board.locator('.sop-add-widget').first().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+		assert.equal(await saveMode(page).isChecked(), true);
+		await textbox(page, 'Title').fill('Morning light');
+		await textbox(page, 'Text').fill('Welcome to our first page.');
+		await control(dialog(page), 'Apply and save').click();
+		await persisted(page, 'Morning light');
+		await control(board, 'Live editor').click();
+		await dialog(page).locator('.sop-card-main').first().click();
+		await saveMode(page).uncheck();
+		await textbox(page, 'Title').fill('Evening light');
+		await apply(page);
+		await control(dialog(page), 'Save changes').click();
+		await persisted(page, 'Evening light');
+		const saved = await post(page, postId);
+		assert.equal(saved.status, 'draft');
+		assert.match(saved.content.raw, /Evening light/);
+		await gutenberg(page, postId);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').first().click();
+		assert.equal(await saveMode(page).isChecked(), false);
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Evening light');
+	},
+);
+
+test(
+	'Classic inline save never falls back to Publish when the draft control is disabled',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const id = Number(await page.locator('#post_ID').inputValue());
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').first().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+		await textbox(page, 'Title').fill('A private draft');
+		await textbox(page, 'Text').fill('Still editing.');
+		await saveMode(page).check();
+		await page.evaluate(() => {
+			window.attemptedPublish = false;
+			document.getElementById('publish').addEventListener(
+				'click',
+				(e) => {
+					e.preventDefault();
+					window.attemptedPublish = true;
+				},
+				{ capture: true },
+			);
+			document.getElementById('save-post').disabled = true;
+		});
+		await control(dialog(page), 'Apply and save').click();
+		await board.getByRole('alert').waitFor();
+		assert.equal(await page.evaluate(() => window.attemptedPublish), false);
+		assert.equal((await layout(page)).widgets[0].title, 'A private draft');
+		await page.evaluate(() => {
+			document.getElementById('save-post').disabled = false;
+		});
+		await board.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('A new draft');
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+			control(dialog(page), 'Apply and save').click(),
+		]);
+		await board.waitFor();
+		assert.equal((await post(page, id)).status, 'draft');
+		assert.equal((await layout(page)).widgets[0].title, 'A new draft');
+	},
+);
+
+const recoveryRoute = '/siteorigin-panels/v3/autosave';
+const recoveryToken = (page) => page.locator('input[name="so_panels_autosave_token"]');
+const recoveryCopy = (page, id) =>
+	page.evaluate(
+		async ({ route, id }) => (await wp.apiFetch({ path: route + '?postId=' + id })).draft,
+		{ route: recoveryRoute, id },
+	);
+
+test(
+	'Classic recovery restores an unsaved layout only on request and saves a draft without publishing',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		await page.clock.install();
+		const requests = [];
+		page.on('request', (request) => {
+			if (decodeURIComponent(request.url()).includes(recoveryRoute))
+				requests.push(request.method());
+		});
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Clouds', 'Things to watch for.');
+		const id = await saveClassic(page);
+		await board.getByText('Clouds', { exact: true }).waitFor();
+		await page.clock.fastForward(6100);
+		assert.ok(
+			!requests.includes('POST'),
+			'Loading and saving immediately does not create extra recovery points',
+		);
+		await board.locator('.sop-card-main').click();
+		await textbox(page, 'Title').fill('Changing tides');
+		await apply(page);
+		await page.clock.fastForward(5200);
+		await recoveryToken(page).waitFor({ state: 'attached' });
+		const copy = await recoveryCopy(page, id);
+		assert.equal(copy.panelsData.widgets[0].title, 'Changing tides');
+		assert.equal(copy.token, await recoveryToken(page).inputValue());
+		assert.equal(copy.stale, false);
+		const original = await post(page, id);
+		assert.equal(original.status, 'draft');
+		assert.ok(!original.content.raw.includes('Changing tides'));
+		await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+		await control(board, 'Restore layout').waitFor();
+		assert.equal(await recoveryToken(page).count(), 0);
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal((await layout(page)).widgets[0].title, 'Clouds');
+		await control(board, 'Restore layout').click();
+		await board.getByText('Changing tides', { exact: true }).waitFor();
+		assert.equal(await recoveryToken(page).inputValue(), copy.token);
+		assert.equal(await form(page).isEnabled(), true);
+		await control(board, 'Undo').click();
+		assert.equal((await layout(page)).widgets[0].title, 'Clouds');
+		await control(board, 'Redo').click();
+		assert.equal((await layout(page)).widgets[0].title, 'Changing tides');
+		await saveClassic(page);
+		await board.getByText('Changing tides', { exact: true }).waitFor();
+		assert.equal(await recoveryCopy(page, id), null);
+		assert.equal((await post(page, id)).status, 'draft');
+		assert.ok((await post(page, id)).content.raw.includes('Changing tides'));
+		const before = requests.length;
+		const block = await gutenberg(page);
+		await insert(page);
+		await control(block, 'One column').click();
+		await page.clock.fastForward(6500);
+		assert.equal(requests.length, before, 'The block editor owns its own autosaves');
+	},
+);
+
+test(
+	'Classic recovery warns about stale data, respects cancel and deletes only the chosen copy',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Original', 'Save the weather report.');
+		const id = await saveClassic(page);
+		await board.getByText('Original', { exact: true }).waitFor();
+		const remote = await layout(page);
+		remote.widgets[0].title = 'Earlier edit';
+		// Simulate another tab saving a recovery point after the first one loaded.
+		await page.evaluate(
+			async ({ path, id, remote }) => {
+				await wp.apiFetch({
+					path,
+					method: 'POST',
+					data: {
+						postId: id,
+						panelsData: remote,
+						base: SiteOriginPanelsConfig.documentVersion,
+					},
+				});
+			},
+			{ path: recoveryRoute, id, remote },
+		);
+		await board.locator('.sop-card-main').click();
+		await textbox(page, 'Title').fill('Later edition');
+		await apply(page);
+		await saveClassic(page);
+		const banner = board.locator('.sop-recovery');
+		await banner.getByText(/page has changed since then/).waitFor();
+		assert.equal((await recoveryCopy(page, id)).stale, true);
+		await control(banner, 'Restore layout').click();
+		await dialog(page)
+			.getByText(/may undo newer edits/)
+			.waitFor();
+		await control(dialog(page), 'Cancel').click();
+		assert.equal((await layout(page)).widgets[0].title, 'Later edition');
+		await control(banner, 'Discard copy').click();
+		await control(dialog(page), 'Cancel').click();
+		assert.equal((await recoveryCopy(page, id)).panelsData.widgets[0].title, 'Earlier edit');
+		await control(banner, 'Discard copy').click();
+		await control(dialog(page), 'Discard copy').click();
+		await banner.waitFor({ state: 'detached' });
+		assert.equal(await recoveryCopy(page, id), null);
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal((await layout(page)).widgets[0].title, 'Later edition');
+		assert.equal((await post(page, id)).status, 'draft');
+	},
+);

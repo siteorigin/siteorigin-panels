@@ -1,0 +1,449 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { session, skip, url } from './session.mjs';
+import {
+	control,
+	dialog,
+	textbox,
+	apply,
+	form,
+	layout,
+	open,
+	draft,
+	saveClassic,
+	addText,
+	menu,
+	gutenberg,
+	getBlocks,
+	post,
+	insert,
+	saveBlock,
+} from './editor-page.mjs';
+
+test(
+	'Nested layouts and extension fields work on a phone and survive a page reload',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 390, height: 844 } });
+		const board = await draft(page);
+		const fits = (el) => el.evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+		assert.equal(await fits(board), true);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		await dialog(page).locator('[data-so-widget="SiteOrigin_Panels_Widgets_Layout"]').click();
+		const nested = dialog(page).locator('[data-so-editor="field"]').first();
+		await control(nested, 'One column').click();
+		await addText(page, nested, 'Inside', 'A small nested page.');
+		assert.equal(await fits(nested), true);
+		await apply(page);
+		const inner = (await layout(page)).widgets[0].panels_data;
+		assert.equal(inner.widgets[0].title, 'Inside');
+		const widgets = await page.evaluate(() =>
+			Object.keys(window.SiteOriginPanelsConfig?.widgets || {}),
+		);
+		const withBundle = widgets.includes('SiteOrigin_Widget_Button_Widget');
+		if (withBundle) {
+			await board.locator('.sop-add-widget').click();
+			await dialog(page)
+				.locator('[data-so-widget="SiteOrigin_Widget_Button_Widget"]')
+				.click();
+			await textbox(page, 'Button Text').fill('See all stories');
+			await textbox(page, 'Destination URL').fill('/stories/');
+			await apply(page);
+			const button = (await layout(page)).widgets[1];
+			assert.equal(button.text, 'See all stories');
+			assert.equal(button.url, '/stories/');
+		}
+		const id = await saveClassic(page);
+		await board.waitFor();
+		assert.equal(await board.locator('.sop-card').count(), withBundle ? 2 : 1);
+		await board.locator('.sop-card-main').first().click();
+		await nested.getByText('Inside', { exact: true }).waitFor();
+		const saved = await post(page, id);
+		assert.match(saved.content.raw, /A small nested page/);
+		if (withBundle) assert.match(saved.content.raw, /See all stories/);
+	},
+);
+
+test(
+	'A malformed classic value stays untouched and leaves the content editor available',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		await draft(page);
+		const raw = JSON.stringify({
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0 }],
+			widgets: [
+				{
+					text: 'Keep this record',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+				{
+					text: 'Unknown address',
+					panels_info: { class: 'WP_Widget_Text', grid: 7, cell: 0 },
+				},
+			],
+		});
+		await page.evaluate((source) => {
+			const host = document.querySelector('[data-so-post]');
+			const input = host.querySelector('textarea');
+			window.SiteOriginPanels.get(host).remove();
+			input.value = source;
+			window.SiteOriginPanels.mount(host, { live: true });
+		}, raw);
+		await page.locator('[data-so-post] .so-panels-load-failed-notice').waitFor();
+		assert.equal(await form(page).inputValue(), raw);
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal(await page.locator('#postdivrich').evaluate((el) => el.hidden), false);
+		assert.equal(await page.locator('.sop-modal').count(), 0);
+		assert.equal(await page.locator('[data-so-post] .sop-toolbar').count(), 0);
+		const downloaded = page.waitForEvent('download');
+		await control(page, 'Download original data').click();
+		assert.equal(await readFile(await (await downloaded).path(), 'utf8'), raw);
+	},
+);
+
+test(
+	'Legacy pane fields open exactly once and preserve siblings, empty sentinels and invalid layouts',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const original = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					text: 'Kept',
+					title: 'Original title',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+			],
+		};
+		const invalid = {
+			...original,
+			widgets: [
+				...original.widgets,
+				{ panels_info: { class: 'WP_Widget_Text', grid: 8, cell: 0 } },
+			],
+		};
+		const prefix = 'widget-legacy-pane[3]';
+		// Simulate a third-party widget's public field contract. Its original
+		// code is not needed or executed by the test.
+		const panes = [original, '', invalid]
+			.map(
+				(value, i) =>
+					'<section class="siteorigin-page-builder-widget" data-type="layout_widget">' +
+					'<input type="hidden" class="panels-data" data-panels-filter="json_parse" name="' +
+					prefix +
+					'[panes][' +
+					i +
+					'][panels_data]" value="' +
+					JSON.stringify(value).replaceAll('"', '&quot;') +
+					'"></section>',
+			)
+			.join('');
+		await page.route(/siteorigin-panels\/v3\/form\b/, (route) =>
+			route.fulfill({ json: { html: panes, prefix } }),
+		);
+		await page.route(/siteorigin-panels\/v3\/widget\b/, (route) =>
+			route.fulfill({ json: { instance: route.request().postDataJSON().instance } }),
+		);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
+		const roots = page.locator('.sop-legacy-form .siteorigin-page-builder-widget');
+		await roots.nth(2).locator('.so-panels-load-failed-notice').waitFor();
+		const bad = roots.nth(2).locator('input.panels-data');
+		assert.equal(await bad.isDisabled(), true);
+		assert.deepEqual(
+			await bad.evaluate((el) => {
+				const model = window.jQuery(el).data('builder').model;
+				return [model.loadFailed, model.getPanelsData()];
+			}),
+			[true, null],
+		);
+		await page.evaluate(
+			() =>
+				window
+					.jQuery('.siteorigin-page-builder-widget')
+					.soPanelsSetupBuilderWidget()
+					.soPanelsSetupBuilderWidget().length,
+		);
+		assert.equal(await roots.locator('[data-so-root]').count(), 3);
+		await roots.first().getByText('Original title').waitFor();
+		const empty = roots.nth(1);
+		await control(empty, 'One column').click();
+		await addText(page, empty, 'In the new pane', 'Visible alongside the existing content.');
+		await empty.getByText('In the new pane').waitFor();
+		assert.equal(
+			await page.locator('.sop-modal').count(),
+			1,
+			'Child modal did not dismiss its parent',
+		);
+		await apply(page);
+		await board.locator('.sop-card-main').waitFor();
+		const saved = (await layout(page)).widgets[0].panes;
+		assert.deepEqual(saved[0].panels_data, original);
+		assert.equal(saved[1].panels_data.widgets[0].title, 'In the new pane');
+		assert.deepEqual(saved[2].panels_data, invalid);
+	},
+);
+
+test(
+	'Nested layouts render on draft pages and optional Layout Slider preserves explicit blanks',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		const slider = 'SiteOrigin_Widget_LayoutSlider_Widget';
+		for (const block of [false, true]) {
+			let board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			const enabled = await page.evaluate(
+				(key) => !!window.SiteOriginPanelsConfig.widgets[key],
+				slider,
+			);
+			const type = enabled ? slider : 'SiteOrigin_Panels_Widgets_Layout';
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').click();
+			await dialog(page)
+				.locator('[data-so-widget="' + type + '"]')
+				.click();
+			if (enabled) await control(dialog(page), 'Add Frame').click();
+			const nested = dialog(page).locator('[data-so-editor="field"]').first();
+			await control(nested, 'One column').click();
+			const message = 'Autumn colours';
+			const body = enabled
+				? message + ' [slide_control slide="next" label="Next frame"]'
+				: message;
+			await addText(page, nested, 'Inside', body);
+			await apply(page);
+			for (const cleared of enabled ? [false, true] : [false]) {
+				if (cleared) {
+					await board.locator('.sop-card-main').first().click();
+					await control(dialog(page), 'Frame 1').click();
+					await nested.getByText('Inside', { exact: true }).waitFor();
+					for (const part of ['Background', 'Layout', 'Desktop']) {
+						await dialog(page)
+							.locator('summary', { hasText: new RegExp('^' + part + '$') })
+							.click();
+					}
+					assert.equal(await textbox(page, 'Background color').inputValue(), '#333333');
+					assert.equal(await textbox(page, 'Side padding').inputValue(), '20px');
+					await textbox(page, 'Background color').fill('');
+					await textbox(page, 'Side padding').fill('');
+					await apply(page);
+				}
+				const id = block ? await saveBlock(page) : await saveClassic(page);
+				const saved = await post(page, id);
+				assert.equal(saved.status, 'draft');
+				assert.ok(
+					saved.content.raw.includes(message),
+					'Nested content is available without Page Builder',
+				);
+				await page.goto(url('?page_id=' + id + '&preview=true'), { waitUntil: 'load' });
+				await page.getByText(message, { exact: false }).first().waitFor();
+				if (enabled) {
+					const first = page.locator('.sow-slider-image').first();
+					await first.getByRole('button', { name: 'Next frame', exact: true }).waitFor();
+					const styles = await first.evaluate((slide) => [
+						getComputedStyle(slide).backgroundColor,
+						getComputedStyle(slide.querySelector('.sow-slider-image-wrapper'))
+							.paddingLeft,
+					]);
+					assert.deepEqual(
+						styles,
+						cleared ? ['rgba(0, 0, 0, 0)', '10px'] : ['rgb(51, 51, 51)', '20px'],
+					);
+				}
+				if (block) board = await gutenberg(page, id);
+				else await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+				await board.waitFor();
+				if (await board.locator('.sop-preview-edit').count())
+					await board.locator('.sop-preview-edit').click();
+				await board.locator('.sop-card-main').first().waitFor();
+				const data = block
+					? (await getBlocks(page))[0].attributes.panelsData
+					: await layout(page);
+				const widget = data.widgets[0];
+				const content = enabled ? widget.frames[0].content : widget.panels_data;
+				assert.equal(content.widgets[0].text, body);
+				if (enabled) {
+					assert.equal(widget.frames[0].background.color, cleared ? '' : '#333333');
+					assert.equal(widget.layout.desktop.padding_sides, cleared ? '' : '20px');
+				}
+			}
+		}
+	},
+);
+
+test(
+	'Only nested panes accept the historical JSON empty string across import, history and clipboard',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const modal = dialog(page);
+		const source = await form(page).inputValue();
+		for (const raw of ['', '""', null, 'null']) {
+			assert.deepEqual(
+				await page.evaluate((value) => {
+					const view = window
+						.jQuery('.siteorigin-panels-data-field')
+						.first()
+						.data('builder');
+					view.model.loadPanelsData(value);
+					return [view.model.loadFailed, view.model.getPanelsData()];
+				}, raw),
+				[true, null],
+			);
+			await control(board.locator('.so-panels-load-failed-notice'), 'Dismiss').click();
+			assert.equal(await form(page).inputValue(), source);
+			assert.equal(await form(page).isDisabled(), true);
+		}
+		await control(board, 'History').click();
+		assert.equal(await modal.locator('.sop-history__list button').count(), 1);
+		await modal.getByText('Current', { exact: true }).waitFor();
+		await modal.getByText('The layout was empty at this point.').waitFor();
+		await control(modal, 'Close').last().click();
+		const outer = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1 }],
+			widgets: [
+				{
+					panels_data: '""',
+					builder_id: 'route-example',
+					panels_info: {
+						class: 'SiteOrigin_Panels_Widgets_Layout',
+						label: 'Routes',
+						widget_id: 'routes',
+						grid: 0,
+						cell: 0,
+						id: 0,
+					},
+				},
+			],
+		};
+		await page.evaluate(
+			(data) =>
+				wp.hooks.addFilter(
+					'siteorigin.panels.libraryActions',
+					'editor-test/nested-empty',
+					(_, { onImport }) =>
+						wp.element.createElement(
+							'button',
+							{ type: 'button', onClick: () => onImport(data) },
+							'Import route',
+						),
+				),
+			outer,
+		);
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await control(modal, 'Import route').click();
+		await apply(page);
+		const item = board.locator('.sop-card-main');
+		const nested = modal.locator('[data-so-editor="field"]').first();
+		async function openBlank(index) {
+			await item.nth(index).click();
+			await control(nested, 'One column').waitFor();
+			assert.equal(await modal.locator('.so-panels-load-failed-notice').count(), 0);
+		}
+		await openBlank(0);
+		await control(modal, 'Cancel').click();
+		assert.equal((await layout(page)).widgets[0].panels_data, '""');
+		await control(board, 'History').click();
+		await modal.getByText('Original', { exact: true }).click();
+		await modal.getByText('The layout was empty at this point.').waitFor();
+		await control(modal, 'Restore').click();
+		assert.equal((await layout(page)).widgets.length, 0);
+		await control(board, 'Undo').click();
+		await openBlank(0);
+		await control(modal, 'Cancel').click();
+		await menu(board, 'Routes actions', 'Copy');
+		await menu(board, 'Routes actions', 'Paste below');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await apply(page);
+		await openBlank(1);
+		await control(nested, 'One column').click();
+		await addText(page, nested, 'Winter walks', 'The path to the rocks.');
+		await apply(page);
+		await saveClassic(page);
+		await item.first().waitFor();
+		assert.equal(await item.count(), 2);
+		await openBlank(0);
+		await control(modal, 'Cancel').click();
+		const saved = await layout(page);
+		const parse = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
+		assert.equal(parse(saved.widgets[1].panels_data).widgets[0].title, 'Winter walks');
+		await menu(board, 'Row 1 actions', 'Delete row');
+		await control(modal, 'Delete').click();
+		await control(board, 'History').click();
+		await modal.getByText('Original', { exact: true }).click();
+		await control(modal, 'Restore').click();
+		assert.deepEqual(await layout(page), saved);
+		await item.last().click();
+		await nested.getByText('Winter walks', { exact: true }).waitFor();
+	},
+);
+
+test(
+	'A broken inner layout retains all seven original widget records after copy and paste',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const inner = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1 }],
+			widgets: Array.from({ length: 7 }, (_, i) => ({
+				text: 'Stop ' + i,
+				panels_info: { class: 'WP_Widget_Text', grid: i === 2 ? 15 : 0, cell: 0, id: i },
+			})),
+		};
+		const outer = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1 }],
+			widgets: [
+				{
+					panels_data: inner,
+					builder_id: 'river',
+					panels_info: {
+						class: 'SiteOrigin_Panels_Widgets_Layout',
+						label: 'River',
+						grid: 0,
+						cell: 0,
+						id: 0,
+					},
+				},
+			],
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), outer);
+		const modal = dialog(page);
+		const cards = board.locator('.sop-card-main');
+		async function inspect(index) {
+			await cards.nth(index).click();
+			await modal.locator('.so-panels-load-failed-notice').waitFor();
+			assert.equal(await modal.locator('.sop-card-main').count(), 0);
+			assert.equal(await modal.locator('.sop-main-actions .sop-primary').count(), 0);
+			const received = page.waitForEvent('download');
+			await control(modal, 'Download original data').click();
+			assert.deepEqual(
+				JSON.parse(await readFile(await (await received).path(), 'utf8')),
+				inner,
+			);
+			await control(modal, 'Close').last().click();
+		}
+		await inspect(0);
+		await menu(board, 'River actions', 'Copy');
+		await menu(board, 'River actions', 'Paste below');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await apply(page);
+		await inspect(1);
+		assert.deepEqual(
+			(await layout(page)).widgets.map((item) => item.panels_data),
+			[inner, inner],
+		);
+	},
+);

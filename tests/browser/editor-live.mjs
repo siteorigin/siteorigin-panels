@@ -1,0 +1,418 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { session, skip, url } from './session.mjs';
+import { control, dialog, textbox, apply, layout, draft, addText, menu } from './editor-page.mjs';
+
+const previewRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i;
+
+test(
+	'Live previews reuse only plain documents, preserve scroll and replace every CSS rule',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'First chapter', '<p>A long story.</p>'.repeat(85));
+		let revision = 0;
+		await page.route(previewRequest, async (route) => {
+			const response = await route.fetch();
+			const original = await response.json();
+			revision++;
+			await route.fulfill({
+				response,
+				json: {
+					...original,
+					css: original.css + 'body{--preview-revision-' + revision + ':1}',
+				},
+			});
+		});
+		await control(board, 'Live editor').click();
+		const element = page.locator('iframe.sop-frame');
+		const frame = page.frameLocator('iframe.sop-frame');
+		await frame.getByText('First chapter', { exact: true }).waitFor();
+		assert.equal(await element.getAttribute('sandbox'), 'allow-same-origin');
+		const initial = await element.evaluate((el) => {
+			window.previousPreview = el.contentDocument;
+			el.contentWindow.scrollTo(0, 440);
+			return el.contentWindow.scrollY;
+		});
+		assert.equal(initial, 440);
+		const card = dialog(page).locator('.sop-card-main').first();
+		await card.click();
+		await textbox(page, 'Title').fill('Second chapter');
+		await apply(page);
+		await frame.getByText('Second chapter', { exact: true }).waitFor();
+		assert.equal(await frame.getByText('First chapter', { exact: true }).count(), 0);
+		assert.equal(
+			await element.evaluate((el) => el.contentDocument === window.previousPreview),
+			true,
+		);
+		assert.ok(
+			Math.abs((await element.evaluate((el) => el.contentWindow.scrollY)) - initial) < 5,
+		);
+		const css = await frame.locator('style[data-so-managed]').textContent();
+		assert.match(css, /--preview-revision-2/);
+		assert.doesNotMatch(css, /--preview-revision-1/);
+		await page.evaluate(() => {
+			window.panelsOptions.live_editor_swap_widgets = [];
+		});
+		await card.click();
+		await textbox(page, 'Title').fill('New introduction');
+		await apply(page);
+		await frame.getByText('New introduction', { exact: true }).waitFor();
+		assert.equal(
+			await element.evaluate((el) => el.contentDocument === window.previousPreview),
+			false,
+		);
+		await element.evaluate((el) => {
+			window.previousPreview = el.contentDocument;
+			window.panelsOptions.live_editor_swap_widgets = ['WP_Widget_Text'];
+		});
+		await card.click();
+		await textbox(page, 'Title').fill('Final chapter');
+		await textbox(page, 'Text').fill('[siteorigin_demo]');
+		await apply(page);
+		await frame.getByText('Final chapter', { exact: true }).waitFor();
+		assert.equal(
+			await element.evaluate((el) => el.contentDocument === window.previousPreview),
+			false,
+		);
+		await frame.getByRole('button', { name: 'Edit widget 1' }).press('Enter');
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Final chapter');
+	},
+);
+
+test(
+	'Preview errors, slow requests and out-of-order replies leave the latest layout editable',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Summer', 'Blue skies.');
+		await page.clock.install();
+		let sequence = 0;
+		let release, started;
+		const pending = new Promise((resolve) => {
+			release = resolve;
+		});
+		const sent = new Promise((resolve) => {
+			started = resolve;
+		});
+		await page.route(previewRequest, async (route) => {
+			switch (++sequence) {
+				case 1:
+					return route.fulfill({
+						status: 403,
+						json: { message: 'Preview permission expired.', data: { status: 403 } },
+					});
+				case 2:
+					return route.fulfill({ json: { html: false } });
+				case 3:
+					started();
+					await pending;
+					await route
+						.fulfill({ json: { html: '<p>Old result</p>', css: '' } })
+						.catch(() => {});
+					return;
+				default:
+					return route.fallback();
+			}
+		});
+		await control(board, 'Live editor').click();
+		await page.setViewportSize({ width: 390, height: 480 });
+		const modal = dialog(page);
+		await modal.getByText(/Preview permission expired/).waitFor();
+		const retry = control(modal, 'Retry');
+		assert.equal(await retry.isVisible(), true);
+		await retry.click();
+		await modal.getByText(/unexpected response/).waitFor();
+		await retry.click();
+		await sent;
+		await page.clock.fastForward(21000);
+		await modal.getByText(/taking longer/).waitFor();
+		await retry.click();
+		const frame = page.frameLocator('iframe.sop-frame');
+		await frame.getByText('Summer', { exact: true }).waitFor();
+		release();
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await frame.getByRole('button', { name: 'Edit widget 1' }).click();
+		await textbox(page, 'Title').fill('Autumn');
+		await apply(page);
+		await frame.getByText('Autumn', { exact: true }).waitFor();
+		assert.equal(await frame.getByText('Old result').count(), 0);
+		assert.equal((await layout(page)).widgets[0].title, 'Autumn');
+		await control(modal, 'Close').last().click();
+		await board.waitFor();
+	},
+);
+
+test(
+	'Live editor keeps real CSS breakpoints on narrow RTL screens, including keyboard and passive embed controls',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'Ocean trails', 'Leave early and follow the coast.');
+		await addText(page, board, 'Mountain path', 'Look back over the bay.', 1);
+		await page.evaluate(() => {
+			document.documentElement.dir = 'rtl';
+			document.body.classList.add('rtl');
+		});
+		let embeds = 0;
+		await page.route(url('wp-content/pb-embed-demo/'), async (route) => {
+			embeds++;
+			await route.abort();
+		});
+		await page.route(previewRequest, async (route) => {
+			const response = await route.fetch();
+			const data = await response.json();
+			data.html = data.html.replace(
+				'Look back over the bay.',
+				'Look back over the bay.<iframe width="600" height="320" title="Coast map" src="' +
+					url('wp-content/pb-embed-demo/') +
+					'"></iframe>',
+			);
+			await route.fulfill({ response, json: data });
+		});
+		await control(board, 'Live editor').click();
+		const modal = dialog(page);
+		const frame = page.frameLocator('iframe.sop-frame');
+		const element = modal.locator('iframe.sop-frame');
+		const embed = frame.locator('[data-so-embed]');
+		await embed.waitFor();
+		assert.match(await embed.innerText(), /Coast map/);
+		assert.equal(await frame.locator('iframe').count(), 0);
+		assert.equal(await frame.locator('html').getAttribute('dir'), 'rtl');
+		assert.ok(await frame.locator('html').getAttribute('lang'));
+		const measure = async (width) => {
+			await page.waitForFunction((width) => {
+				const frame = document.querySelector('iframe.sop-frame');
+				const holder = frame?.parentElement;
+				return (
+					frame?.contentWindow?.innerWidth === width &&
+					frame.getBoundingClientRect().height > 30 &&
+					Math.abs(
+						frame.getBoundingClientRect().width - Math.min(width, holder.clientWidth),
+					) <= 1
+				);
+			}, width);
+			const sized = await element.evaluate((frame) => {
+				const boxes = Array.from(
+					frame.contentDocument.querySelectorAll('.panel-grid-cell'),
+					(el) => el.getBoundingClientRect(),
+				);
+				const host = frame.closest('.sop-dialog');
+				return {
+					stacked: boxes[0].top < boxes[1].top,
+					overflow: host.scrollWidth - host.clientWidth,
+				};
+			});
+			assert.ok(sized.overflow <= 1);
+			return sized;
+		};
+		assert.equal((await measure(1280)).stacked, false);
+		await page.setViewportSize({ width: 320, height: 560 });
+		assert.equal((await measure(1280)).stacked, false);
+		await control(modal, 'Mobile').click();
+		assert.equal((await measure(390)).stacked, true);
+		await control(modal, 'Tablet').click();
+		await measure(820);
+		const fit = control(modal, 'Fit preview to window');
+		await fit.click();
+		assert.equal(await element.evaluate((el) => el.getBoundingClientRect().width), 820);
+		assert.equal(
+			await element.evaluate(
+				(el) => el.parentElement.scrollWidth > el.parentElement.clientWidth,
+			),
+			true,
+		);
+		await fit.click();
+		await control(modal, 'Mobile').click();
+		await control(modal, 'Toggle editing panel').click();
+		await measure(390);
+		await embed.click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Mountain path');
+		await control(dialog(page), 'Cancel').click();
+		await frame.getByRole('button', { name: /Edit widget 1/ }).press('Space');
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Ocean trails');
+		await control(dialog(page), 'Cancel').click();
+		await frame.getByRole('button', { name: /Edit widget 1/ }).press('Escape');
+		await board.waitFor();
+		assert.equal(await element.count(), 0);
+		assert.equal(embeds, 0);
+	},
+);
+
+test(
+	'Live edits match a fresh renderer after structural changes, responsive styling and zero-gap resizing',
+	{ skip, timeout: 92000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const content = {
+			grids: [
+				{ cells: 2, style: { gutter: '24px', padding: '8px' } },
+				{ cells: 1, style: { background: '#f4f3f2' } },
+			],
+			grid_cells: [
+				{ grid: 0, index: 0, weight: 0.5 },
+				{ grid: 0, index: 1, weight: 0.5 },
+				{ grid: 1, index: 0, weight: 1 },
+			],
+			widgets: ['Creek', 'Bay', 'Rock'].map((title, index) => ({
+				title,
+				text: 'Visit ' + title + ' at noon.',
+				filter: true,
+				panels_info: {
+					label: title,
+					class: 'WP_Widget_Text',
+					grid: index === 2 ? 1 : 0,
+					cell: index === 1 ? 1 : 0,
+					id: index,
+					widget_id: 'trail-' + index,
+					style: { padding: '5px' },
+				},
+			})),
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), content);
+		await control(board, 'Live editor').click();
+		const live = page.locator('.sop-live-editor'),
+			frame = page.locator('iframe.sop-frame');
+		const modal = dialog(page);
+		async function fresh() {
+			await frame.waitFor();
+			await page.waitForFunction(
+				() =>
+					document.querySelector('iframe.sop-frame')?.getAttribute('aria-busy') ===
+					'false',
+			);
+			const data = await layout(page);
+			const state = await frame.evaluate(async (el, panelsData) => {
+				const response = await wp.apiFetch({
+					path: '/siteorigin-panels/v3/preview',
+					method: 'POST',
+					data: { postId: SiteOriginPanelsConfig.postId, panelsData },
+				});
+				const doc = el.contentDocument;
+				const root = doc.querySelector('main[data-so-preview]').cloneNode(true);
+				root.querySelectorAll('[data-so-edit]').forEach((node) =>
+					['role', 'tabindex', 'data-so-edit', 'aria-label'].forEach((name) =>
+						node.removeAttribute(name),
+					),
+				);
+				const template = doc.createElement('template');
+				template.innerHTML = response.html;
+				const generated = doc.querySelector('style[data-so-managed]').textContent;
+				const incoming = template.innerHTML,
+					actual = root.innerHTML;
+
+				return {
+					cssMatches: generated === response.css,
+					markupMatches: actual === incoming,
+					editable: Array.from(doc.querySelectorAll('[data-so-edit]'), (node) =>
+						Number(node.dataset.soEdit),
+					),
+				};
+			}, data);
+			assert.deepEqual(state, {
+				cssMatches: true,
+				markupMatches: true,
+				editable: data.widgets.map((_, index) => index),
+			});
+		}
+		const preview = page.frameLocator('iframe.sop-frame');
+		await preview.getByText('Creek', { exact: true }).waitFor();
+		await fresh();
+		const field = (key) => modal.locator('[data-so-style-field="' + key + '"]');
+		await control(live, 'Styles for Row 1').click();
+		await modal.getByRole('searchbox').fill('Column gap');
+		await field('gutter').getByRole('textbox').fill('0px');
+		await modal.getByRole('searchbox').fill('padding');
+		for (const [name, value] of [
+			['padding', '17px'],
+			['tablet_padding', '11px'],
+			['mobile_padding', '7px'],
+		])
+			await field(name).getByRole('textbox').fill(value);
+		await modal.getByRole('searchbox').fill('Column order');
+		await field('collapse_order').getByRole('combobox').selectOption('right-top');
+		await apply(page);
+		await fresh();
+		const style = (await layout(page)).grids[0].style;
+		assert.deepEqual(
+			[
+				style.gutter,
+				style.padding,
+				style.tablet_padding,
+				style.mobile_padding,
+				style.collapse_order,
+			],
+			['0px', '17px', '11px', '7px', 'right-top'],
+		);
+		await control(modal, 'Mobile').click();
+		const position = async () =>
+			preview
+				.locator('.so-panel[data-so-edit]')
+				.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+		await page.waitForFunction(
+			() => document.querySelector('iframe.sop-frame')?.contentWindow.innerWidth === 390,
+		);
+		const mobile = await position();
+		assert.ok(
+			mobile[1] < mobile[0],
+			'The right column appears above the left on narrow screens',
+		);
+		await control(modal, 'Desktop').click();
+		await control(live, 'Edit Row 1').click();
+		await modal.getByRole('separator').first().press('Shift+ArrowRight');
+		await apply(page);
+		assert.equal((await layout(page)).grid_cells[0].weight, 0.55);
+		await fresh();
+		await menu(live, 'Creek actions', 'Move to…');
+		await modal.getByRole('combobox', { name: 'Destination' }).selectOption('1');
+		await apply(page);
+		await fresh();
+		const moved = preview.locator('[data-so-edit="1"]');
+		await moved.press('Enter');
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Creek');
+		await textbox(page, 'Title').fill('Upper creek');
+		await apply(page);
+		await fresh();
+		await preview.getByText('Upper creek', { exact: true }).waitFor();
+		await menu(live, 'Bay actions', 'Duplicate');
+		await fresh();
+		await control(live, 'Undo').click();
+		await fresh();
+		await menu(live, 'Bay actions', 'Widget styles');
+		await modal.getByRole('searchbox').fill('Padding');
+		await field('padding').getByRole('textbox').fill('13px');
+		await apply(page);
+		await fresh();
+		await menu(live, 'Row 1, Column 2 actions', 'Column styles');
+		await modal.getByRole('searchbox').fill('Padding');
+		await field('padding').getByRole('textbox').fill('14px');
+		await apply(page);
+		await fresh();
+		await menu(live, 'Row 1 actions', 'Move down');
+		await fresh();
+		await menu(live, 'Row 1 actions', 'Duplicate row');
+		await fresh();
+		await menu(live, 'Row 2 actions', 'Delete row');
+		await control(modal, 'Delete').click();
+		await fresh();
+		await addText(page, live, 'Another path', 'A route along the shore.', 1);
+		await fresh();
+		await menu(live, 'Bay actions', 'Delete widget');
+		await control(modal, 'Delete').click();
+		await fresh();
+		const final = (await layout(page)).widgets;
+		assert.deepEqual(
+			final.map((widget) => widget.title),
+			['Rock', 'Another path', 'Upper creek'],
+		);
+		await preview.getByText('Upper creek', { exact: true }).click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Upper creek');
+	},
+);

@@ -1,0 +1,675 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { session, skip } from './session.mjs';
+import {
+	control,
+	dialog,
+	textbox,
+	apply,
+	layout,
+	draft,
+	saveClassic,
+	addText,
+	menu,
+	gutenberg,
+	getBlocks,
+	insert,
+} from './editor-page.mjs';
+
+test(
+	'Context menus stay on screen and send confirmed actions to the active Gutenberg widget',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'Clouds', 'Late in the afternoon.');
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.contextualActions = {
+				widget: { tag: { title: 'Tag this widget', priority: 1, confirm: true } },
+			};
+			window.contextActions = [];
+			window.SiteOriginPanels.events.on(
+				'contextual_menu_action',
+				({ context, model, action }) => {
+					window.contextActions.push([context, model.get('class'), action]);
+					if (action === 'tag') model.set('label', 'Tagged widget');
+				},
+			);
+		});
+		const card = board.locator('.sop-card-main').first();
+		const popup = page.locator('.sop-menu-host [role="menu"]');
+		await card.click({ button: 'right' });
+		await popup.waitFor();
+		const box = await popup.boundingBox();
+		const viewport = page.viewportSize();
+		assert.ok(
+			box.x >= 0 &&
+				box.y >= 0 &&
+				box.x + box.width <= viewport.width &&
+				box.y + box.height <= viewport.height,
+		);
+		assert.equal(await popup.getByRole('menuitem').first().innerText(), 'Tag this widget');
+		await page.keyboard.press('Enter');
+		await control(dialog(page), 'Continue').click();
+		assert.deepEqual(await page.evaluate(() => window.contextActions), [
+			['widget', 'WP_Widget_Text', 'tag'],
+		]);
+		await board.getByText('Tagged widget', { exact: true }).waitFor();
+		await card.press('Shift+F10');
+		await popup.waitFor();
+		await page.keyboard.press('End');
+		assert.equal(await popup.locator(':focus').innerText(), 'Delete widget');
+		await page.keyboard.press('Escape');
+		await popup.waitFor({ state: 'hidden' });
+		assert.equal(
+			await control(board, 'Tagged widget actions').evaluate(
+				(button) => button === button.ownerDocument.activeElement,
+			),
+			true,
+		);
+		await control(board, 'Live editor').click();
+		await dialog(page).locator('.sop-card-main').click({ button: 'right' });
+		await popup.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+		assert.equal(await dialog(page).locator('.sop-card-main').count(), 2);
+	},
+);
+
+test(
+	'Template controls lock layout structure and metadata while allowing editable widget settings',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.builderSupports = {
+				addRow: false,
+				editRow: false,
+				deleteRow: false,
+				moveRow: false,
+				addWidget: false,
+				moveWidget: false,
+				deleteWidget: false,
+				editWidget: true,
+				history: true,
+				liveEditor: true,
+				prebuilt: false,
+				revertToEditor: false,
+			};
+		});
+		const data = {
+			grids: [{ cells: 2 }],
+			grid_cells: [
+				{ grid: 0, weight: 0.45 },
+				{ grid: 0, weight: 0.55 },
+			],
+			widgets: [0, 1].map((i) => ({
+				title: i === 0 ? 'Permanent title' : 'Editable title',
+				text: 'Body text',
+				panels_info: {
+					class: 'WP_Widget_Text',
+					grid: 0,
+					cell: i,
+					id: i,
+					read_only: i === 0,
+					label: 'Heading ' + (i + 1),
+					style: { padding: '2px' },
+				},
+			})),
+		};
+		await insert(page, { panelsData: data });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		assert.equal(
+			await board
+				.locator('.sop-handle,.sop-add-widget,.sop-insert-row,[role="separator"]')
+				.count(),
+			0,
+		);
+		assert.equal(await control(board, 'Add widget').count(), 0);
+		assert.equal(await control(board, 'Layouts').count(), 0);
+		const widgets = board.locator('.sop-card-main');
+		assert.equal(await widgets.first().isDisabled(), true);
+		await widgets.last().click();
+		assert.equal(await control(dialog(page), 'Styles').count(), 0);
+		assert.equal(await control(dialog(page), 'Label').count(), 0);
+		await textbox(page, 'Title').fill('A new title');
+		await apply(page);
+		const result = (await getBlocks(page))[0].attributes.panelsData;
+		assert.deepEqual(result.grids, data.grids);
+		assert.deepEqual(result.grid_cells, data.grid_cells);
+		assert.deepEqual(result.widgets[0], data.widgets[0]);
+		assert.equal(result.widgets[1].title, 'A new title');
+		assert.equal(result.widgets[1].panels_info.label, data.widgets[1].panels_info.label);
+		assert.deepEqual(result.widgets[1].panels_info.style, data.widgets[1].panels_info.style);
+		await control(board, 'Undo').click();
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, data);
+		await control(board, 'Live editor').click();
+		const preview = page.frameLocator('iframe.sop-frame');
+		await preview.getByText('Permanent title').click();
+		assert.equal(await page.locator('.sop-modal').count(), 1);
+		await preview.getByText('Editable title').click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Editable title');
+	},
+);
+
+test(
+	'Style fields preserve extension choices and use registered WordPress image sizes',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			wp.hooks.addFilter('siteorigin.panels.styleFields', 'test/styles', (fields, context) =>
+				context.type !== 'row'
+					? fields
+					: {
+							...fields,
+							cuts: {
+								label: 'Custom cuts',
+								type: 'multi-select',
+								options: { web: 'Web', print: 'Print', mobile: 'Mobile app' },
+								default: { web: 'web' },
+							},
+							corner: {
+								label: 'Custom corner',
+								type: 'radio',
+								options: { soft: 'Soft', square: 'Square' },
+								default: 'soft',
+							},
+						},
+			);
+		});
+		await control(board, 'Add row').first().click();
+		await control(dialog(page), 'Row styles').click();
+		const search = dialog(page).getByRole('searchbox');
+		await search.fill('Image size');
+		const sizes = dialog(page).getByRole('combobox', { name: 'Image size', exact: true });
+		await sizes.selectOption('thumbnail');
+		await search.fill('Custom');
+		const check = (name) => dialog(page).getByRole('checkbox', { name, exact: true });
+		assert.equal(await check('Web').isChecked(), true);
+		await check('Print').check();
+		await check('Mobile app').check();
+		await check('Web').uncheck();
+		const radio = (name) => dialog(page).getByRole('radio', { name, exact: true });
+		assert.equal(await radio('Soft').isChecked(), true);
+		await radio('Soft').press('ArrowRight');
+		assert.equal(await radio('Square').isChecked(), true);
+		await apply(page);
+		const result = (await layout(page)).grids[0].style;
+		assert.equal(result.background_image_size, 'thumbnail');
+		assert.deepEqual(result.cuts, { print: 'print', mobile: 'mobile' });
+		assert.equal(result.corner, 'square');
+	},
+);
+
+test(
+	'Dense rows stay editable at phone widths, through RTL keyboard resizing and beyond 32 legacy columns',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		await board.evaluate((element) => element.setAttribute('dir', 'rtl'));
+		const divider = board.getByRole('separator');
+		await divider.press('ArrowLeft');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.51) < 1e-7);
+		await divider.press('Home');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.05) < 1e-7);
+		assert.ok(await divider.evaluate((el) => el === el.ownerDocument.activeElement));
+		await divider.press('Shift+ArrowLeft');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.1) < 1e-7);
+		await board.evaluate((element) => element.removeAttribute('dir'));
+		await page.setViewportSize({ width: 320, height: 760 });
+		await control(board, 'Edit Row 1').click();
+		const choose = dialog(page).getByRole('combobox', { name: 'Number of columns' });
+		await choose.selectOption('32');
+		const body = dialog(page).locator('.sop-dialog__body');
+		assert.ok(await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+		await dialog(page).locator('.sop-row-config button').last().click();
+		const column = dialog(page).getByRole('combobox', { name: 'Choose column' });
+		assert.equal(await column.inputValue(), '31');
+		await apply(page);
+		await addText(
+			page,
+			board,
+			'A very long title to exercise wrapping',
+			'Keep this content.',
+			31,
+		);
+		const columns = board.locator('.sop-column');
+		assert.equal(await columns.count(), 32);
+		for (const width of [320, 390, 820, 1366]) {
+			await page.setViewportSize({ width, height: 860 });
+			await board.evaluate(
+				() =>
+					new Promise((resolve) =>
+						requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+					),
+			);
+			const overflowing = await board
+				.locator('.sop-grid,.sop-row,.sop-columns,.sop-column,.sop-card')
+				.evaluateAll((elements) =>
+					elements
+						.filter((el) => el.scrollWidth > el.clientWidth + 2)
+						.map((el) => el.className),
+				);
+			assert.deepEqual(overflowing, [], String(width));
+		}
+		await board.evaluate((element) => {
+			const host = element.closest('[data-so-post]');
+			const editor = window.SiteOriginPanels.get(host);
+			const data = structuredClone(editor.getData());
+			data.grids[0].cells = 36;
+			while (data.grid_cells.length < 36) data.grid_cells.push({ grid: 0, weight: 1 / 36 });
+			editor.setData(data);
+		});
+		await control(board, 'Edit Row 1').click();
+		assert.equal(await choose.inputValue(), '36');
+		await choose.selectOption('35');
+		await choose.selectOption('36');
+		await apply(page);
+		assert.equal(await columns.count(), 36);
+		assert.equal((await layout(page)).widgets[0].panels_info.cell, 31);
+	},
+);
+
+test(
+	'Default columns, custom widths and palette choices survive label migration and a draft save',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			Object.assign(window.panelsOptions, {
+				default_columns: [
+					{ weight: 0.2, style: { padding: '7px' } },
+					{ weight: 0.35 },
+					{ weight: 0.45 },
+				],
+				column_sizes: {
+					3: [
+						[15, 50, 35],
+						[40, 60],
+						[0, 1, 2],
+					],
+				},
+				row_layouts: { sidebar: { title: 'Sidebar and feature', columns: [1, 1, 2] } },
+				row_color: { default: 'lake', migrations: { 1: 'lake', 2: 'meadow' } },
+				wpColorPickerOptions: {
+					palettes: { 2: '#589273', 9: { name: 'Deep water', color: '#0d3854' } },
+				},
+			});
+			window.SiteOriginPanelsConfig.rowColors = {
+				lake: { name: 'Lake', active: '#0d3854', inactive: '#92bed1' },
+				meadow: {
+					name: 'Meadow',
+					active: '#589273',
+					inactive: '#abdfb1',
+					cell_divider: '#348345',
+				},
+			};
+		});
+		await control(board, 'Add row').first().click();
+		const modal = dialog(page);
+		assert.equal(
+			await modal.getByRole('combobox', { name: 'Number of columns' }).inputValue(),
+			'3',
+		);
+		assert.equal(await control(modal, 'Lake').getAttribute('aria-pressed'), 'true');
+		assert.equal(await modal.locator('.sop-presets button').count(), 2);
+		await control(modal, 'Sidebar and feature').click();
+		await control(modal, '15 · 50 · 35').click();
+		assert.equal(await control(modal, '15 · 50 · 35').getAttribute('aria-pressed'), 'true');
+		await control(modal, 'Meadow').click();
+		await control(modal, 'Row styles').click();
+		await modal.getByRole('searchbox').fill('Background color');
+		await control(modal, 'Use Deep water for Background color').click();
+		assert.equal(await textbox(page, 'Background color').inputValue(), '#0d3854');
+		await apply(page);
+		const candidate = await layout(page);
+		assert.deepEqual(
+			candidate.grid_cells.map((c) => c.weight),
+			[0.15, 0.5, 0.35],
+		);
+		assert.equal(candidate.grid_cells[0].style.padding, '7px');
+		assert.equal(candidate.grids[0].color_label, 'meadow');
+		assert.equal(candidate.grids[0].style.background, '#0d3854');
+		await saveClassic(page);
+		await board.locator('.sop-row').waitFor();
+		const saved = await layout(page);
+		assert.deepEqual(
+			saved.grid_cells.map((c) => c.weight),
+			[0.15, 0.5, 0.35],
+		);
+		assert.equal(saved.grids[0].style.background, '#0d3854');
+		assert.equal(saved.grids[0].color_label, 'meadow');
+	},
+);
+
+test(
+	'Filtered widget groups, localized search and contextual shortcuts share the active column',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await page.evaluate(() => {
+				const options = window.panelsOptions;
+				options.widget_dialog_tabs = {
+					guides: {
+						title: 'Guide &amp; notes',
+						message: '<strong>Local guides</strong> <img src="">',
+						filter: { groups: ['trails'] },
+					},
+				};
+				const widgets = window.SiteOriginPanelsConfig.widgets;
+				widgets.WP_Widget_Text.groups = 'trails';
+				widgets.WP_Widget_Text.description = 'Café trail';
+				widgets.WP_Widget_Custom_HTML.groups = ['trails'];
+				widgets.Removed = { name: 'Old listing', installed: false, groups: ['trails'] };
+				options.contextual.default_widgets = [
+					'WP_Widget_Text',
+					'Removed',
+					'WP_Widget_Text',
+					'Missing',
+				];
+				options.instant_open = true;
+			});
+			await control(board, 'Two columns').click();
+			await board.locator('.sop-add-widget').last().click();
+			const modal = dialog(page);
+			const tab = control(modal, 'Guide & notes');
+			if (await tab.isVisible()) await tab.click();
+			else
+				await modal
+					.getByRole('combobox', { name: 'Widget group' })
+					.selectOption({ label: 'Guide & notes' });
+			await modal.getByText('Local guides', { exact: true }).waitFor();
+			assert.equal(await modal.locator('.sop-message img,.sop-message strong').count(), 0);
+			assert.equal(await modal.locator('[data-so-widget]').count(), 2);
+			const search = modal.getByRole('searchbox', { name: 'Search widgets' });
+			await search.press('Enter');
+			assert.equal(await modal.locator('[data-so-widget]').count(), 2);
+			await search.fill('cafe trail');
+			assert.equal(await modal.locator('[data-so-widget]').count(), 1);
+			await search.press('Enter');
+			await textbox(page, 'Title').fill('First guide');
+			await apply(page);
+			await menu(board, 'Row 1, Column 2 actions', 'Add Text');
+			await textbox(page, 'Title').fill('Last guide');
+			await apply(page);
+			await page.evaluate(() => {
+				window.panelsOptions.instant_open = false;
+			});
+			await board.locator('.sop-card-main').first().click({ button: 'right' });
+			const popup = page.locator('.sop-menu-host [role="menu"]');
+			const add = popup.getByRole('menuitem', { name: 'Add Text below', exact: true });
+			assert.equal(await add.count(), 1);
+			assert.equal(await popup.getByText(/Old listing|Missing/).count(), 0);
+			await add.click();
+			assert.equal(await modal.count(), 0);
+			const data = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page);
+			const saved = await data();
+			assert.deepEqual(
+				saved.widgets.map((item) => item.title),
+				['First guide', undefined, 'Last guide'],
+			);
+			assert.deepEqual(
+				saved.widgets.map((item) => item.panels_info.cell),
+				[1, 1, 1],
+			);
+			await control(board, 'Undo').click();
+			assert.deepEqual(
+				(await data()).widgets.map((item) => item.title),
+				['First guide', 'Last guide'],
+			);
+		}
+	},
+);
+
+test(
+	'Builder and dialog events notify the correct host, expose the live card and isolate old handles',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await page.evaluate(() => {
+				const api = window.SiteOriginPanels;
+				const log = (window.builderLog = {
+					notices: [],
+					opened: [],
+					closed: [],
+					direct: [],
+					errors: [],
+				});
+				const events = api.events;
+				const record = (...values) => log.notices.push(values);
+				events.on('row_added', (view, owner) => {
+					window.activeBoard = owner;
+					record('row', !!view.el?.isConnected, owner === view.builder);
+					owner.once('before_user_adds_widget', function () {
+						log.direct.push(this === owner);
+					});
+					owner.model.once('refresh_panels_data', (data) =>
+						log.direct.push(data.widgets.length),
+					);
+				});
+				events.on('before_user_adds_widget', () => record('before'));
+				events.on('widget_added', (view, owner) => {
+					if (!window.firstCard) window.firstCard = view;
+					record(
+						'added',
+						view.model.get('class'),
+						!!view.el?.isConnected,
+						owner === view.builder,
+						view.cell.row.builder === owner,
+					);
+				});
+				events.on('after_user_adds_widget', (model) =>
+					record('after', model.get('values').title),
+				);
+				events.on('widget_sortable_move', () => record('move'));
+				events.on('load_panels_data_failed', () => record('invalid'));
+				window.jQuery(document).on('open_dialog.siteoriginTest', (event, view) => {
+					const kind =
+						view instanceof api.dialog.widgets
+							? 'pick'
+							: view instanceof api.dialog.widget
+								? 'edit'
+								: 'other';
+					log.opened.push([
+						kind,
+						view.builder === window.activeBoard,
+						view.$el.find('.so-panels-dialog').length,
+					]);
+					view.once('close_dialog', () => log.closed.push(kind));
+				});
+				wp.hooks.addAction(
+					'siteorigin.panels.extensionError',
+					'siteorigin-tests/extensions',
+					(_error, name) => log.errors.push(name),
+				);
+				events.once('after_user_adds_widget', () => {
+					throw Error('Test extension');
+				});
+				wp.hooks.addAction(
+					'siteorigin.panels.widgetAdded',
+					'siteorigin-tests/extensions',
+					(view) => {
+						const copy = view.model.toJSON();
+						copy.values.title = 'Extension scratch value';
+					},
+				);
+			});
+			await control(board, 'Two columns').click();
+			const state = () => page.evaluate(() => window.builderLog);
+			await board.locator('.sop-add-widget').first().click();
+			await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+			await control(dialog(page), 'Cancel').click();
+			assert.deepEqual((await state()).notices, [['row', true, true]]);
+			await addText(page, board, 'Harbour', 'Near the bridge');
+			const info = await state();
+			assert.deepEqual(info.notices, [
+				['row', true, true],
+				['before'],
+				['added', 'WP_Widget_Text', true, true, true],
+				['after', 'Harbour'],
+			]);
+			assert.deepEqual(info.direct, [true, 1]);
+			assert.deepEqual(info.opened, [
+				['pick', true, 1],
+				['edit', true, 1],
+				['pick', true, 1],
+				['edit', true, 1],
+			]);
+			assert.deepEqual(info.closed, ['pick', 'edit', 'pick', 'edit']);
+			assert.deepEqual(info.errors, ['after_user_adds_widget']);
+			const data = () => page.evaluate(() => window.activeBoard.getData());
+			assert.equal((await data()).widgets[0].title, 'Harbour');
+			await page.evaluate(() => {
+				window.firstCard.model.set('label', 'Original caption');
+			});
+			await board.getByText('Original caption', { exact: true }).waitFor();
+			await board.locator('.sop-card .sop-handle').first().press('Enter');
+			await dialog(page).getByRole('combobox', { name: 'Destination' }).selectOption('1');
+			await apply(page);
+			assert.deepEqual((await state()).notices.at(-1), ['move']);
+			assert.equal((await data()).widgets[0].panels_info.cell, 1);
+			assert.deepEqual(
+				await page.evaluate(() => [
+					window.firstCard.model.get('cell'),
+					window.firstCard.cell.el.dataset.soColumnIndex,
+					window.firstCard.el.isConnected,
+					window.activeBoard.model.get('data').widgets[0].panels_info.cell,
+				]),
+				[1, '1', true, 1],
+			);
+			await page.evaluate(() => {
+				window.firstCard.model.set('label', 'Moved caption');
+			});
+			await board.getByText('Moved caption', { exact: true }).waitFor();
+			await menu(board, 'Moved caption actions', 'Delete widget');
+			await control(dialog(page), 'Delete').click();
+			await addText(page, board, 'Replacement', 'Still near the bridge.', 1);
+			await page.evaluate(() => {
+				window.firstCard.model.set('label', 'Stale label');
+				window.activeBoard.setData({ grids: 42 });
+			});
+			assert.deepEqual((await state()).notices.at(-1), ['invalid']);
+			const replacement = (await data()).widgets[0];
+			assert.equal(replacement.title, 'Replacement');
+			assert.notEqual(replacement.panels_info.label, 'Stale label');
+		}
+	},
+);
+
+test(
+	'Compact dialog search, RTL arrows and responsive style resets preserve settings from unavailable extensions',
+	{ skip, timeout: 71000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const modal = dialog(page);
+		const search = modal.getByRole('searchbox').first();
+		const geometry = async (select) =>
+			select.evaluate((el) => {
+				const style = getComputedStyle(el);
+				const size = parseFloat(style.backgroundSize) || 0;
+				const padding = parseFloat(style.paddingInlineEnd);
+				const rtl = style.direction === 'rtl';
+				return {
+					arrow: style.backgroundImage !== 'none',
+					fits: size + 9 <= padding,
+					side: rtl
+						? style.backgroundPositionX === '9px'
+						: style.backgroundPositionX.includes('100%'),
+					padding,
+					overflow: el.offsetWidth - el.parentElement.clientWidth,
+				};
+			});
+		await menu(board, 'More layout actions', 'Layouts and import');
+		assert.equal(await search.evaluate((el) => el.offsetHeight), 32);
+		await control(modal, 'Cancel').click();
+		await control(board, 'Two columns').click();
+		const prefix = 'widget-categories[5]';
+		const html =
+			'<label>Region<select class="widefat" name="' +
+			prefix +
+			'[region]"><option value="coast">Along the Cape Peninsula</option></select></label>' +
+			'<select aria-label="Seasons" multiple name="' +
+			prefix +
+			'[season][]"><option>Winter</option></select>';
+		await page.route(/siteorigin-panels\/v3\/form\b/, (route) =>
+			route.fulfill({ json: { prefix, html } }),
+		);
+		await board.locator('.sop-add-widget').first().click();
+		assert.equal(await search.evaluate((el) => el.offsetHeight), 32);
+		await modal.locator('[data-so-widget="WP_Widget_Categories"]').click();
+		const option = modal.getByRole('combobox', { name: 'Region' });
+		const multiple = modal.getByRole('listbox', { name: 'Seasons' });
+		for (const dir of ['ltr', 'rtl']) {
+			await page.evaluate((dir) => {
+				document.documentElement.dir = dir;
+			}, dir);
+			const single = await geometry(option);
+			assert.ok(single.arrow && single.fits && single.side, JSON.stringify(single));
+			const multi = await geometry(multiple);
+			assert.equal(multi.arrow, false);
+			assert.equal(multi.padding, 8);
+		}
+		await control(modal, 'Cancel').click();
+		const keep = { hidden_option: 'keep', extension_opaque: { values: [3, 'river'] } };
+		const style = {
+			...keep,
+			background_image_size: 'extra_wide',
+			padding: '9px',
+			tablet_padding: '3%',
+			mobile_padding: '6px',
+			box_shadow: true,
+			box_shadow_offset_horizontal: '10px',
+		};
+		await page.evaluate((style) => {
+			wp.hooks.addFilter('siteorigin.panels.styleFields', 'editor-test/sizing', (fields) => ({
+				...fields,
+				hidden_option: { type: 'hidden' },
+				background_image_size: {
+					...fields.background_image_size,
+					options: {
+						...fields.background_image_size.options,
+						extra_wide: 'Cape Peninsula original panoramic photograph '.repeat(10),
+					},
+				},
+			}));
+			const view = window.soPanelsBuilderView;
+			const data = view.getData();
+			data.grids[0].style = style;
+			view.setData(data);
+		}, style);
+		await control(board, 'Styles for Row 1').click();
+		await search.fill('Background image size');
+		const imageSize = modal.locator('[data-so-style-field="background_image_size"] select');
+		assert.equal(await imageSize.inputValue(), 'extra_wide');
+		for (const width of [1280, 360]) {
+			await page.setViewportSize({ width, height: 850 });
+			assert.ok((await geometry(imageSize)).overflow <= 1);
+			assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+		}
+		await control(modal, 'Reset styles').click();
+		await control(modal, 'Cancel').click();
+		assert.equal(await imageSize.inputValue(), 'extra_wide');
+		await control(modal, 'Reset styles').click();
+		await control(modal, 'Reset styles').click();
+		await apply(page);
+		assert.deepEqual((await layout(page)).grids[0].style, keep);
+		await control(board, 'Undo').click();
+		assert.deepEqual((await layout(page)).grids[0].style, style);
+	},
+);

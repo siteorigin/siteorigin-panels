@@ -1,0 +1,452 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { session, skip, url } from './session.mjs';
+import {
+	control,
+	dialog,
+	textbox,
+	apply,
+	layout,
+	classic,
+	draft,
+	saveClassic,
+	gutenberg,
+	getBlocks,
+	insert,
+	saveBlock,
+} from './editor-page.mjs';
+
+test(
+	'Visual formatting, keyboard commands and links round-trip in a draft without normalizing complex HTML',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		const modal = dialog(page);
+		await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+		const text = textbox(page, 'Text');
+		await text.fill('Around the world');
+		for (let i = 0; i < 5; i++) await text.press('Shift+ArrowLeft');
+		assert.equal(await page.evaluate(() => getSelection().toString()), 'world');
+		await control(modal, 'Bold').click();
+		await text.press('ControlOrMeta+i');
+		await control(modal, 'Link').click();
+		await textbox(page, 'Link URL').fill('https://example.test/stories');
+		await control(modal, 'Apply link').click();
+		await control(modal, 'HTML').click();
+		const source = await text.inputValue();
+		assert.match(source, /<strong>/);
+		assert.match(source, /<em>/);
+		assert.match(source, /<a href="https:\/\/example\.test\/stories">/);
+		assert.match(source, /^Around the /);
+		await control(modal, 'Visual').click();
+		await text.press('End');
+		await text.press('Enter');
+		await page.keyboard.type('One more line');
+		await control(modal, 'HTML').click();
+		assert.match(await text.inputValue(), /One more line/);
+		const complex = '<div class="chapter"><p><span>Keep the original</span></p></div>';
+		await text.fill(complex);
+		assert.equal(await control(modal, 'Visual').isDisabled(), true);
+		await apply(page);
+		assert.equal((await getBlocks(page))[0].attributes.panelsData.widgets[0].text, complex);
+		await board.locator('.sop-card-main').click();
+		assert.equal(await text.inputValue(), complex);
+		await apply(page);
+		assert.equal((await getBlocks(page))[0].attributes.panelsData.widgets[0].text, complex);
+	},
+);
+
+test(
+	'The visual editor preserves fast typing, selected text and its own undo stack in classic mode',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		const modal = dialog(page);
+		await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+		const text = textbox(page, 'Text');
+		await text.focus();
+		await control(modal, 'Bold').click();
+		await page.keyboard.type('New words');
+		await text.press('ControlOrMeta+z');
+		await text.press('ControlOrMeta+Shift+z');
+		await control(modal, 'HTML').click();
+		// Older WordPress serializers move the separating space outside the strong element.
+		assert.match(
+			await text.inputValue(),
+			/^<strong>New(?: |<\/strong> <strong>)words<\/strong>$/,
+		);
+		await control(modal, 'Visual').click();
+		await text.press('ControlOrMeta+a');
+		await control(modal, 'Bold').click();
+		await text.press('ArrowRight');
+		await text.press('Enter');
+		await page.keyboard.type('Plain text');
+		await apply(page);
+		assert.equal((await layout(page)).widgets[0].text, 'New words\nPlain text');
+		await control(board, 'Undo').click();
+		assert.equal((await layout(page)).widgets.length, 0);
+	},
+);
+
+test(
+	'The WordPress media picker stays usable over a block editor dialog',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'One column').click();
+		await control(board, 'Edit Row 1').click();
+		const modal = dialog(page);
+		await control(modal, 'Row styles').click();
+		await modal.getByRole('searchbox').fill('Background image');
+		const field = modal.getByRole('group', { name: 'Background image', exact: true });
+		const media = page.locator('.media-modal').last();
+		await control(field, 'Choose image').click();
+		await media.waitFor();
+		await media.locator('.media-modal-close').click();
+		await media.waitFor({ state: 'hidden' });
+		assert.equal(await field.isVisible(), true);
+		const files = await page.evaluate(() =>
+			wp.apiFetch({ path: '/wp/v2/media?media_type=image&per_page=1' }),
+		);
+		if (files.length) {
+			const id = files[0].id;
+			await control(field, 'Choose image').click();
+			await media.waitFor();
+			const library = media.getByRole('tab', { name: 'Media Library' });
+			if (await library.isVisible()) await library.click();
+			await media
+				.locator('[data-id="' + id + '"]')
+				.first()
+				.click();
+			await control(media, 'Use selection').click();
+			await media.waitFor({ state: 'hidden' });
+			await field.locator('img').waitFor();
+			await apply(page);
+			assert.equal(
+				(await getBlocks(page))[0].attributes.panelsData.grids[0].style
+					.background_image_attachment,
+				id,
+			);
+		} else {
+			const input = field.getByRole('textbox', { name: 'Image URL' });
+			await input.fill(url('wp-includes/images/w-logo-blue.png'));
+			await apply(page);
+			assert.equal(
+				(await getBlocks(page))[0].attributes.panelsData.grids[0].style
+					.background_image_attachment_fallback,
+				url('wp-includes/images/w-logo-blue.png'),
+			);
+		}
+	},
+);
+
+test(
+	'The nested WordPress block editor isolates edits until Apply and preserves dynamic markup',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const source = '<!-- wp:paragraph --><p>Early spring</p><!-- /wp:paragraph -->';
+		const dynamic = '<!-- wp:latest-posts {"postsToShow":3} /-->';
+		const extension =
+			'<!-- wp:paragraph {"futureOption":"keep"} --><p>Stored extension</p><!-- /wp:paragraph -->';
+		const data = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [source, dynamic, extension].map((content, id) => ({
+				content,
+				panels_info: { grid: 0, cell: 0, id, class: 'WP_Widget_Block' },
+			})),
+		};
+		await insert(page, { panelsData: data });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const cards = board.locator('.sop-card-main');
+		await cards.first().click();
+		const modal = dialog(page);
+		await modal.locator('.sop-native').getByText('Early spring', { exact: true }).click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.type('Late autumn');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('A second paragraph');
+		await modal
+			.locator('.sop-native')
+			.getByText('A second paragraph', { exact: true })
+			.waitFor();
+		await page.keyboard.press('ControlOrMeta+z');
+		await modal
+			.locator('.sop-native')
+			.getByText('A second paragraph', { exact: true })
+			.waitFor({ state: 'hidden' });
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, data);
+		await control(modal, 'Redo block change').click();
+		await modal
+			.locator('.sop-native')
+			.getByText('A second paragraph', { exact: true })
+			.waitFor();
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, data);
+		await control(modal, 'Markup').click();
+		const markup = await textbox(page, 'Block markup').inputValue();
+		assert.match(markup, /<p>Late autumn<\/p>/);
+		assert.match(markup, /<p>A second paragraph<\/p>/);
+		await apply(page);
+		assert.equal((await getBlocks(page)).length, 1);
+		await cards.nth(1).click();
+		assert.equal(await textbox(page, 'Block markup').inputValue(), dynamic);
+		await apply(page);
+		await cards.last().click();
+		assert.equal(await textbox(page, 'Block markup').inputValue(), extension);
+		await apply(page);
+		const updated = (await getBlocks(page))[0].attributes.panelsData;
+		assert.deepEqual(
+			updated.widgets.map((w) => w.content),
+			[markup, dynamic, extension],
+		);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const saved = (await getBlocks(page))[0];
+		assert.equal(saved.isValid, true);
+		assert.match(saved.attributes.soFallback, /Late autumn/);
+		assert.equal(saved.attributes.panelsData.widgets[1].content, dynamic);
+		assert.equal(saved.attributes.panelsData.widgets[2].content, extension);
+	},
+);
+
+test(
+	'Custom widget fields initialize once and merge zero-valued choices with native controls',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.widgets.WP_Widget_Text.acf = true;
+			window.fieldEvents = [];
+			window.acf = {
+				doAction(action, target) {
+					window.fieldEvents.push([action, target.find('.acf-field').length]);
+				},
+			};
+		});
+		const prefix = 'widget-text[7509]';
+		const field = (tail) => prefix + '[acf]' + tail;
+		const name = field('[field_caption]');
+		await page.route(/siteorigin-panels\/v3\/form\b/, (route) => {
+			const { instance, extensionsOnly } = route.request().postDataJSON();
+			assert.equal(extensionsOnly, true);
+			const html =
+				'<div class="acf-field"><label>Photograph credit<input name="' +
+				name +
+				'" value="' +
+				(instance.acf?.field_caption || '') +
+				'"></label>' +
+				'<input type="hidden" name="' +
+				prefix +
+				'[_acf_fields][]" value="render-only">' +
+				'<input type="hidden" name="' +
+				field('[field_options]') +
+				'" value="">' +
+				'<label><input type="checkbox" name="' +
+				field('[field_options][]') +
+				'" value="0" checked>Free entry</label>' +
+				'<label><input type="checkbox" name="' +
+				field('[field_options][]') +
+				'" value="1">Booking</label>' +
+				'<div class="acf-clone"><input name="' +
+				field('[field_rows][acfcloneindex][field_title]') +
+				'" value="placeholder"></div></div>';
+			return route.fulfill({ json: { prefix, html } });
+		});
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+		await textbox(page, 'Photograph credit').fill('K. Adams');
+		await textbox(page, 'Title').fill('The old lighthouse');
+		await textbox(page, 'Text').fill('A photo from above.');
+		await apply(page);
+		const widget = (await layout(page)).widgets[0];
+		assert.deepEqual(widget.acf, { field_caption: 'K. Adams', field_options: ['0'] });
+		assert.equal('_acf_fields' in widget, false);
+		assert.equal(widget.title, 'The old lighthouse');
+		assert.equal(widget.text, 'A photo from above.');
+		await board.locator('.sop-card-main').click();
+		const credit = textbox(page, 'Photograph credit');
+		assert.equal(await credit.inputValue(), 'K. Adams');
+		await credit.evaluate((el) => window.jQuery(el).val('New author').trigger('change'));
+		await apply(page);
+		assert.equal((await layout(page)).widgets[0].acf.field_caption, 'New author');
+		await page.waitForFunction(() => window.fieldEvents.length === 4);
+		assert.deepEqual(await page.evaluate(() => window.fieldEvents), [
+			['append', 1],
+			['remove', 1],
+			['append', 1],
+			['remove', 1],
+		]);
+	},
+);
+
+test(
+	'AMP Text widgets keep their own class while using the native text editor',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() =>
+			window.soPanelsBuilderView.setData({
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						title: 'Ridge',
+						text: 'The first trail.',
+						filter: false,
+						amp: { custom: 'café' },
+						panels_info: { class: 'AMP_Widget_Text', grid: 0, cell: 0, id: 0 },
+					},
+				],
+			}),
+		);
+		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
+		await board.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('Summit');
+		await textbox(page, 'Text').fill('A new trail.');
+		await apply(page);
+		const [edited] = (await layout(page)).widgets;
+		assert.equal(edited.panels_info.class, 'AMP_Widget_Text');
+		assert.equal(edited.filter, false);
+		assert.deepEqual(edited.amp, { custom: 'café' });
+		assert.equal(edited.title, 'Summit');
+		assert.equal(edited.text, 'A new trail.');
+		await saveClassic(page);
+		await classic(page).locator('.sop-card-main').first().waitFor();
+		const saved = (await layout(page)).widgets[0];
+		assert.equal(saved.panels_info.class, 'AMP_Widget_Text');
+		assert.equal(saved.text, 'A new trail.');
+		assert.deepEqual(saved.amp, { custom: 'café' });
+	},
+);
+
+test(
+	'Core and Polylang Calendar widgets use the active form and retain their saved class names',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const names = [
+			'WP_Widget_Calendar',
+			'PLL_Widget_Calendar',
+			'WP_Syntex\\Polylang\\Widgets\\Calendar',
+		];
+		await page.evaluate((list) => {
+			window.soPanelsBuilderView.setData({
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: list.map((name, id) => ({
+					title: 'Week ' + id,
+					panels_info: { class: name, grid: 0, cell: 0, id },
+				})),
+			});
+		}, names);
+		const items = board.locator('.sop-card-main');
+		await items.nth(2).waitFor();
+		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
+		for (const i of names.keys()) {
+			await items.nth(i).click();
+			const title = dialog(page).locator('.sop-legacy-form input[name$="[title]"]');
+			assert.equal(await title.inputValue(), 'Week ' + i);
+			await title.fill('Calendar ' + i);
+			await apply(page);
+			await dialog(page).waitFor({ state: 'hidden' });
+		}
+		await saveClassic(page);
+		await items.nth(2).waitFor();
+		const saved = (await layout(page)).widgets;
+		assert.deepEqual(
+			saved.map((w) => w.panels_info.class),
+			names,
+		);
+		assert.deepEqual(
+			saved.map((w) => w.title),
+			['Calendar 0', 'Calendar 1', 'Calendar 2'],
+		);
+		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
+	},
+);
+
+test(
+	'Widgets Bundle visual editor captures the final keystroke and preserves original HTML in both editors',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			let board = block ? await gutenberg(page) : await draft(page);
+			const enabled = await page.evaluate(() =>
+				window.SiteOriginWidgets?.hasWidget('SiteOrigin_Widget_Editor_Widget'),
+			);
+			if (!enabled)
+				return t.skip(
+					'Activate SiteOrigin Editor in Widgets Bundle to exercise the visual editor.',
+				);
+			if (block) await insert(page);
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').first().click();
+			await dialog(page)
+				.locator('[data-so-widget="SiteOrigin_Widget_Editor_Widget"]')
+				.click();
+			const rich = dialog(page).locator('[data-field="text"] .sowb-rich-editor');
+			const html = control(rich, 'HTML');
+			const editor = rich.locator('textarea');
+			await html.click();
+			const original = '<p>Black <em>oystercatcher</em></p>';
+			await editor.fill(original);
+			await control(rich, 'Visual').click();
+			const body = rich.frameLocator('.sowb-visual iframe').locator('body');
+			await body.getByText('oystercatcher').waitFor();
+			await body.click();
+			await page.keyboard.press('Control+End');
+			await page.keyboard.type(' off the rocks');
+			await apply(page);
+			const value = async () => {
+				const layoutData = block
+					? (await getBlocks(page))[0].attributes.panelsData
+					: await layout(page);
+				return layoutData.widgets[0].text;
+			};
+			await board.locator('.sop-card-main').waitFor();
+			assert.match(await value(), /off the rocks/);
+			await board.locator('.sop-card-main').click();
+			await html.click();
+			const source = '<p>  Morning <strong>light</strong>  </p>' + '\n\n' + '[gull id="73"]';
+			await editor.fill(source);
+			await apply(page);
+			assert.equal(await value(), source);
+			if (block) board = await gutenberg(page, await saveBlock(page));
+			else await saveClassic(page);
+			await board.waitFor();
+			assert.equal(await value(), source);
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+			await board.locator('.sop-card-main').click();
+			await control(rich, 'Visual').click();
+			await body.getByText('light').waitFor();
+			await html.click();
+			assert.equal(
+				await editor.inputValue(),
+				source,
+				'An untouched visual tab must not normalize source markup',
+			);
+			await apply(page);
+			assert.equal(await value(), source);
+		}
+	},
+);
