@@ -72,6 +72,31 @@ $expect( ! NestedPlacement::available( $inside ) && strpos( $render( $inside ), 
 $expect( ! NestedPlacement::available( $row( $visible + array( 'panels_data' => $inside ) ) ), 'An extension can own panels_data.' );
 $expect( ! NestedPlacement::available( $row( $wrap( $row( array( 'panels_info' => $slot( 'real' ) ) + $nested ), 'both' ) ) ), 'Widget field named info cannot override active metadata.' );
 $expect( strpos( $render( $row( $wrap( $row(), 'empty' ) ) ), 'widget_siteorigin-panels-builder' ) === false, 'An empty Layout Builder should have no wrapper.' );
+// Widgets Bundle 1.x uses this runtime flag to share a child stylesheet across pages.
+$seen  = array();
+$watch = static function ( $instance ) use ( &$seen ) {
+	$meta = $instance['panels_info'] ?? array();
+	if ( isset( $meta['widget_id'] ) ) {
+		$seen[ $meta['widget_id'] ][] = $meta['builder'] ?? null;
+	}
+	return $instance;
+};
+add_filter( 'siteorigin_panels_widget_instance', $watch );
+try {
+	$before = $deep;
+	$render( $row( $visible ) );
+	$render( $deep );
+	$render( $row( $visible ) );
+	$expect( ( $seen['second'] ?? array() ) === array( null, true, null ), 'Only the child instance should receive the builder flag.' );
+	$expect( $seen['dunes'] === array( null ) && $seen['sand'] === array( true ), 'Keep the boundary when one Layout Builder contains another.' );
+	$expect( ! isset( $seen['first'] ) && $deep === $before, 'Do not mark dormant children or change the stored source.' );
+} finally {
+	remove_filter( 'siteorigin_panels_widget_instance', $watch );
+}
+$encoded = $row( array( 'panels_info' => $slot( 'custom', 'Theme&#92;Example' ) ) );
+$live    = NestedPlacement::display( $encoded )['widgets'][0]['panels_info'];
+$expect( $live['class'] === 'Theme\\Example' && true === $live['builder'], 'Nested layout filters need the decoded class and builder marker.' );
+$expect( $encoded === NestedPlacement::display( $encoded, true ), 'Keep runtime placement metadata out of portable copies.' );
 foreach ( array( 'modern', 'legacy' ) as $mode ) {
 	$force = static function () use ( $mode ) {
 		return $mode;

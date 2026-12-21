@@ -18,7 +18,20 @@ final class NestedPlacement {
 			return $layout;
 		}
 		foreach ( $layout['widgets'] as $key => $widget ) {
-			if ( ! is_array( $widget ) || ! self::hidden( $widget ) ) {
+			if ( ! is_array( $widget ) ) {
+				continue;
+			}
+			if ( ! self::hidden( $widget ) ) {
+				// Older widgets use this flag to keep their CSS independent
+				// of the page hosting the Layout Builder. It is never saved.
+				if ( ! $copy && is_array( $widget['panels_info'] ?? null ) ) {
+					$meta            = $widget['panels_info'];
+					$meta['builder'] = true;
+					if ( is_string( $meta['class'] ?? null ) ) {
+						$meta['class'] = Layout::widgetClass( $meta['class'] );
+					}
+					$layout['widgets'][ $key ]['panels_info'] = $meta;
+				}
 				continue;
 			}
 			if ( $copy ) {

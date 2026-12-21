@@ -140,6 +140,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 2d6a12ca, 0209cc58 | A missing widget may keep its settings but lose its public text. A refresh without visibility rules should not drop existing sections even if other widgets still work. Do not strip a readable block on downgrade if a nested source is incomplete. | `tests/copy-review.php` removes and restores a provider in a classic page, a Layout block and a mixed page. `tests/audience.php` checks deliberate omissions. |
 | c11e5bcc, 82abf449, 34b7293d, d5036579 | Only loading a stored stylesheet source needs the post data filter. Themes may supply prepared rows to both renderers. Reverse float columns for display without changing the source order each time the theme reuses the rows. | tests/renderer-modes.php |
 | 0c58cc0c, 91625df1, 82995e92 | A theme may ask the public renderer for the current layout while the shop loop points at a different post. Use the assigned store for implicit IDs and preserve explicit page and block IDs. Respect the page password and handle an unassigned shop. | tests/shop.php |
+| 569b5e2f, Widgets Bundle ddfa6a25 | A Layout Builder child can appear on several pages. Mark its live instance so Widgets Bundle 1.x uses one shared stylesheet. Leave top-level buttons page-specific and avoid adding runtime flags to stored data and portable copies. | tests/nested-recovery.php |
 
 ## Reviewing changes
 
