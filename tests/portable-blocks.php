@@ -66,6 +66,19 @@ $latest    = '<!-- wp:latest-posts {"postsToShow":2} /-->';
 $start     = '<!-- wp:group --><div class="wp-block-group">';
 $end       = '</div><!-- /wp:group -->';
 $body      = $start . $paragraph . $latest . '<p>Sunset</p>' . $end;
+$feed      = '<!-- wp:coast/tides --><section><p>Tide table</p>' . $paragraph . '</section><!-- /wp:coast/tides -->';
+$visits    = 0;
+$provider  = register_block_type(
+	'coast/tides',
+	array(
+		'render_callback' => static function () use ( &$visits ) {
+			++$visits;
+			return '<p>Private viewing time</p>';
+		},
+	)
+);
+$static    = register_block_type( 'coast/label', array() );
+$expect( $provider && $static, 'The test blocks were not registered.' );
 add_filter( 'pre_option_show_on_front', $front );
 add_filter( 'pre_option_page_for_posts', $target );
 add_filter( 'pre_render_block', $count, 1, 2 );
@@ -96,12 +109,27 @@ try {
 	$expect( PortableBlocks::live( '<!-- wp:paragraph {"dropCap":true,} --><p>Sun</p><!-- /wp:paragraph -->' ), 'A broken block must stay editable.' );
 	$expect( ! PortableBlocks::live( $paragraph ) && ! PortableBlocks::live( $start . $paragraph . $end ), 'Saved paragraph markup is static.' );
 	$expect( PortableBlocks::live( $body ), 'A nested query was hidden by its group.' );
+	$expect( PortableBlocks::live( $feed ) && PortableBlocks::live( $start . $feed . $end ), 'Saved child markup concealed a dynamic parent.' );
+	$expect( ! PortableBlocks::live( '<!-- wp:coast/label --><p>Plain label</p><!-- /wp:coast/label -->' ), 'A registered, static plugin block lost HTML conversion.' );
+	foreach ( array(
+		'<!-- wp:heading --><h2>Our harbour</h2><!-- /wp:heading -->',
+		'<!-- wp:button --><div><a href="/boat">Boat</a></div><!-- /wp:button -->',
+		'<!-- wp:image --><figure><img src="/coast.jpg" alt="Coast" /></figure><!-- /wp:image -->',
+		'<!-- wp:cover --><div>' . $paragraph . '</div><!-- /wp:cover -->',
+	) as $block ) {
+		$expect( ! PortableBlocks::live( $block ), 'A saved core block wrongly requires live output.' );
+	}
 	foreach ( array(
 		'<!-- wp:query --><div>' . $paragraph . '</div><!-- /wp:query -->',
 		'<!-- wp:block {"ref":42} /-->',
 		'<!-- wp:shortcode -->[news]<!-- /wp:shortcode -->',
 		'<!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"core/post-meta"}}}} --><p>Bound text</p><!-- /wp:paragraph -->',
 		'<!-- wp:coast/unknown-feed /-->',
+		'<!-- wp:coast/unknown-feed --><p>Waiting for updates</p><!-- /wp:coast/unknown-feed -->',
+		'<!-- wp:sowb/siteorigin-widget-button-widget {"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"Boat times","url":"/schedule/"}} --><a href="/schedule/">Boat times</a><!-- /wp:sowb/siteorigin-widget-button-widget -->',
+		'<!-- wp:navigation {"ref":7} --><nav>Menu</nav><!-- /wp:navigation -->',
+		'<!-- wp:cover {"useFeaturedImage":true} --><div>' . $paragraph . '</div><!-- /wp:cover -->',
+		'<!-- wp:post-title --><h1>Untitled</h1><!-- /wp:post-title -->',
 	) as $block ) {
 		$expect( PortableBlocks::live( $paragraph . $block ), 'A live or unavailable block was considered static.' );
 	}
@@ -184,7 +212,24 @@ try {
 	$node    = parse_blocks( get_post_field( 'post_content', $block, 'raw' ) )[0];
 	$expect( $node['attrs']['panelsData']['widgets'][0]['content'] === $raw && false !== strpos( $node['innerHTML'], $href ), 'The Layout block lost its live source or the fallback link.' );
 	$expect( $baseline === $renders && get_post_field( 'post_content', $id, 'raw' ) === $raw, 'Reading or copying a layout executed the query or changed its source.' );
+	$source = $create( $feed );
+	$before = Documents::read( $source );
+	$draft  = Conversion::run( $source, 'builder' );
+	$expect( ! is_wp_error( $draft ) && $draft && $draft !== $source, 'The plugin document needs an editable draft.' );
+	$pages[] = $draft;
+	$stored  = Documents::read( $draft );
+	$review  = Conversion::describe( $draft );
+	$expect( isset( $review['warnings']['live-block'] ) && is_wp_error( Conversion::run( $draft, 'portable', true ) ), 'A plugin placeholder became the entire document.' );
+	$expect( $stored['layout']['widgets'][0]['content'] === $feed && strpos( $stored['content'], 'Tide table' ) !== false, 'The editable source and readable fallback must coexist.' );
+	$expect( ! $visits && $stored === Documents::read( $draft ) && $before === Documents::read( $source ), 'The review ran a block provider or changed the page.' );
+	unregister_block_type( 'coast/tides' );
+	$expect( PortableBlocks::live( $feed ) && is_wp_error( Conversion::run( $draft, 'portable', true ) ), 'A temporarily unavailable plugin lost the protection of its block source.' );
 } finally {
+	foreach ( array( 'coast/tides', 'coast/label' ) as $name ) {
+		if ( WP_Block_Type_Registry::get_instance()->is_registered( $name ) ) {
+			unregister_block_type( $name );
+		}
+	}
 	remove_filter( 'siteorigin_panels_settings', $settings, 99 );
 	remove_filter( 'pre_option_show_on_front', $front );
 	remove_filter( 'pre_option_page_for_posts', $target );

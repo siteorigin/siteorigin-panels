@@ -3,8 +3,22 @@ namespace SiteOrigin\Panels;
 
 /** Core Block widgets can mix saved HTML with results that exist only at render time. */
 final class PortableBlocks {
+	/** Core adds rendering callbacks to some ordinary saved blocks to refine
+	 * their markup. The text, links and media are still in the document. */
+	const SAVED_MARKUP = array(
+		'core/button',
+		'core/cover',
+		'core/file',
+		'core/gallery',
+		'core/heading',
+		'core/image',
+		'core/list',
+		'core/media-text',
+		'core/video',
+	);
+
 	public static function notice(): string {
-		return __( 'This layout includes blocks that load content when the page opens. The HTML copy cannot keep their live results. Keep the layout or use the block editor.', 'siteorigin-panels' );
+		return __( 'Some blocks load content when the page opens or need a plugin that is unavailable. Keep the layout or use the block editor to preserve these blocks.', 'siteorigin-panels' );
 	}
 
 	public static function contains( array $doc, int $depth = 0 ): bool {
@@ -28,19 +42,33 @@ final class PortableBlocks {
 		if ( ! Sources::hasBlocks( $content ) ) {
 			return false;
 		}
-		$pending = parse_blocks( $content );
+		$pending  = parse_blocks( $content );
+		$registry = \WP_Block_Type_Registry::get_instance();
 		while ( $pending ) {
 			$block = array_pop( $pending );
 			$name  = $block['blockName'] ?? '';
 			if ( ! $name ) {
 				continue;
 			}
-			if ( ! is_array( $block['attrs'] ?? null ) || ! empty( $block['attrs']['metadata']['bindings'] ) || in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part' ), true ) ) {
+			$attrs = $block['attrs'] ?? null;
+			if ( ! is_string( $name ) || ! is_array( $attrs ) || ! empty( $attrs['metadata']['bindings'] ) ) {
 				return true;
 			}
-			if ( empty( $block['innerBlocks'] ) && trim( (string) ( $block['innerHTML'] ?? '' ) ) === '' ) {
-				$type = \WP_Block_Type_Registry::get_instance()->get_registered( $name );
-				if ( ! $type || $type->is_dynamic() ) {
+			if ( in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part' ), true ) ) {
+				return true;
+			}
+			if ( ! empty( $attrs['useFeaturedImage'] ) && in_array( $name, array( 'core/cover', 'core/media-text' ), true ) ) {
+				return true;
+			}
+			// A dynamic provider can save a placeholder, including editable
+			// child blocks. Losing the enclosing comment loses the provider.
+			$type = $registry->get_registered( $name );
+			if ( ! $type ) {
+				return true;
+			}
+			if ( $type->is_dynamic() ) {
+				$empty = empty( $block['innerBlocks'] ) && trim( (string) ( $block['innerHTML'] ?? '' ) ) === '';
+				if ( $empty || ! in_array( $name, self::SAVED_MARKUP, true ) ) {
 					return true;
 				}
 			}
