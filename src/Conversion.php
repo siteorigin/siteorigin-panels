@@ -7,7 +7,7 @@ namespace SiteOrigin\Panels;
  */
 final class Conversion {
 	public static function draftOnly( string $target ): bool {
-		return in_array( $target, array( 'recover', 'reconstruct', 'nested', 'unplaced' ), true );
+		return in_array( $target, array( 'recover', 'reconstruct', 'nested', 'unplaced', 'references' ), true );
 	}
 
 	public static function describe( int $id ) {
@@ -120,9 +120,16 @@ final class Conversion {
 			if ( $placement ) {
 				unset( $warnings['invalid_copy'], $warnings['SiteOrigin_Panels_Widgets_Layout'], $choices['portable'] );
 				list( $rows, $widgets ) = $placement->totals();
-				$choices['unplaced']    = __( 'Review unplaced widgets in a new draft', 'siteorigin-panels' );
-				/* translators: %d is the number of widgets with missing or invalid positions. */
-				$warnings[] = sprintf( _n( '%d widget has lost its position. A recovery draft puts it in a row called “Review widget positions”. Check it before publishing.', '%d widgets have lost their positions. A recovery draft puts them in a row called “Review widget positions” in each affected layout. Check these rows before publishing.', $placement->count(), 'siteorigin-panels' ), $placement->count() );
+				if ( $placement->count() ) {
+					$choices['unplaced'] = __( 'Review unplaced widgets in a new draft', 'siteorigin-panels' );
+					/* translators: %d is the number of widgets with missing or invalid positions. */
+					$warnings[] = sprintf( _n( '%d widget has lost its position. A recovery draft puts it in a row called “Review widget positions”. Check it before publishing.', '%d widgets have lost their positions. A recovery draft puts them in a row called “Review widget positions” in each affected layout. Check these rows before publishing.', $placement->count(), 'siteorigin-panels' ), $placement->count() );
+				} else {
+					$choices['references'] = __( 'Reconnect columns in a new draft', 'siteorigin-panels' );
+				}
+				if ( $placement->reconnected() ) {
+					$warnings[] = __( 'Some columns have lost their row references. The row sizes and column numbers still agree. Check the reconnected columns in the draft before publishing.', 'siteorigin-panels' );
+				}
 				if ( $placement->hidden() ) {
 					$warnings[] = __( 'Some nested widgets will stay hidden. To review those too, open the recovery draft in Tools → Page Builder and choose Restore hidden widgets in a new draft.', 'siteorigin-panels' );
 				}
@@ -230,7 +237,7 @@ final class Conversion {
 		}
 		$data   = $to === 'reconstruct' ? $plan['reconstruction'] : $plan['layout'];
 		$copies = $to === 'refresh' ? $plan['copies'] : null;
-		if ( $to === 'unplaced' ) {
+		if ( 'unplaced' === $to || 'references' === $to ) {
 			$review = $plan['placement']->document();
 			if ( $review instanceof BlockCopies ) {
 				$copies = $review;
@@ -256,7 +263,7 @@ final class Conversion {
 			return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
 		}
 		$format = in_array( $to, array( 'refresh', 'nested' ), true ) ? $plan['source'] : $to;
-		if ( in_array( $to, array( 'recover', 'reconstruct', 'unplaced' ), true ) ) {
+		if ( in_array( $to, array( 'recover', 'reconstruct', 'unplaced', 'references' ), true ) ) {
 			$format = 'builder';
 		}
 		$restricted = Audience::document( $id );

@@ -51,12 +51,12 @@ final class BlockCopies {
 				continue;
 			}
 			$data  = Layout::decode( $attrs['panelsData'] ?? null );
-			$prior = $placements ? $placements->count() : 0;
+			$prior = $placements ? $placements->changes() : 0;
 			$doc   = $placements ? $placements->arrange( $data ) : Layout::validate( $data, true );
 			if ( ! $doc || ! empty( $block['innerBlocks'] ) ) {
 				throw new \InvalidArgumentException( __( 'Check incomplete or nested Layout blocks in the editor before refreshing.', 'siteorigin-panels' ) );
 			}
-			if ( ( $this->recover && ! NestedPlacement::available( $doc ) ) || ( $placements && $placements->count() === $prior ) ) {
+			if ( ( $this->recover && ! NestedPlacement::available( $doc ) ) || ( $placements && $placements->changes() === $prior ) ) {
 				// Leave unrelated Layout blocks byte-for-byte intact in a recovery draft.
 				$this->layouts[] = $doc;
 				continue;

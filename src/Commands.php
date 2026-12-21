@@ -90,8 +90,9 @@ final class Commands {
 	 * : Page or post IDs.
 	 *
 	 * --to=<target>
-	 * : Choose block, builder, refresh, portable, restore, recover, reconstruct, nested or unplaced.
+	 * : Choose block, builder, refresh, portable, restore, recover, reconstruct, nested, unplaced or references.
 	 *   Use nested to restore previously hidden Layout Builder widgets in a draft.
+	 *   Use references to reconnect columns when the row sizes and column indexes agree.
 	 *   Use unplaced to collect widgets with missing positions for review in a draft.
 	 *
 	 * [--write]

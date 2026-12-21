@@ -6,8 +6,9 @@ namespace SiteOrigin\Panels;
  * when a damaged reference makes their original position unknowable.
  */
 final class PlacementRecovery {
-	private $moved  = 0;
-	private $hidden = false;
+	private $moved      = 0;
+	private $references = 0;
+	private $hidden     = false;
 	private $document;
 	private $totals = array( 0, 0 );
 
@@ -23,7 +24,7 @@ final class PlacementRecovery {
 			// Damage beyond placement cannot be repaired without dropping data.
 			return null;
 		}
-		return $review->moved ? $review : null;
+		return $review->changes() ? $review : null;
 	}
 
 	public function document() {
@@ -32,6 +33,14 @@ final class PlacementRecovery {
 
 	public function count(): int {
 		return $this->moved;
+	}
+
+	public function changes(): int {
+		return $this->moved + $this->references;
+	}
+
+	public function reconnected(): bool {
+		return $this->references > 0;
 	}
 
 	public function totals(): array {
@@ -57,11 +66,17 @@ final class PlacementRecovery {
 
 	/** Preserve every row, cell, widget and key. Never use the partial rendering projection. */
 	public function arrange( $doc, int $depth = 0 ): array {
-		if ( $depth > Layout::MAX_DEPTH || ! is_array( $doc ) || ! is_array( $doc['widgets'] ?? array() ) ||
-			! Layout::validate( array( 'widgets' => array() ) + $doc, true ) ) {
+		if ( $depth > Layout::MAX_DEPTH || ! is_array( $doc ) || ! is_array( $doc['widgets'] ?? array() ) ) {
 			self::decline();
 		}
-		$before = $this->moved;
+		$before = $this->changes();
+		if ( ! Layout::validate( array( 'widgets' => array() ) + $doc, true ) ) {
+			$doc = RowReferences::reconnect( $doc );
+			if ( ! $doc ) {
+				self::decline();
+			}
+			++$this->references;
+		}
 		if ( ! $depth ) {
 			$this->totals[0] += count( $doc['grids'] );
 			$this->totals[1] += count( $doc['widgets'] ?? array() );
@@ -84,9 +99,9 @@ final class PlacementRecovery {
 			}
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
 				$child = Layout::nested( $item['panels_data'] ?? null );
-				$total = $this->moved;
+				$total = $this->changes();
 				$next  = $this->arrange( $child, $depth + 1 );
-				if ( $total !== $this->moved ) {
+				if ( $total !== $this->changes() ) {
 					$doc['widgets'][ $key ]['panels_data'] = $next;
 				}
 			}
@@ -127,13 +142,13 @@ final class PlacementRecovery {
 				'weight' => 1,
 			);
 		}
-		if ( ! Layout::validate( $doc, true ) || ( $this->moved !== $before &&
+		if ( ! Layout::validate( $doc, true ) || ( $this->changes() !== $before &&
 			( Audience::contains( $doc ) || ( ! current_user_can( 'unfiltered_html' ) && Widgets::clean( $doc ) !== $doc ) ) ) ) {
 			self::decline();
 		}
 		// A review draft preserves the visibility of old nested instances,
 		// including a hidden Layout Builder containing a relocated child.
-		if ( ! $depth && $before !== $this->moved && NestedPlacement::available( $doc ) ) {
+		if ( ! $depth && $before !== $this->changes() && NestedPlacement::available( $doc ) ) {
 			$this->hidden = true;
 		}
 		return $doc;

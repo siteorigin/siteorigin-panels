@@ -16,13 +16,19 @@ const row = (...widgets) => ({
 	widgets,
 });
 
-for (const kind of ['nested', 'unplaced']) {
+const reviews = {
+	nested: ['hidden widgets', 'Restore hidden widgets in a new draft'],
+	unplaced: ['unplaced widgets', 'Review unplaced widgets in a new draft'],
+	references: ['reconnected columns', 'Reconnect columns in a new draft'],
+};
+for (const [kind, [description, action]] of Object.entries(reviews)) {
 	const missing = kind === 'unplaced';
+	const reconnect = kind === 'references';
 	for (const classic of [true, false])
 		test(
 			'Review ' +
-				(missing ? 'unplaced' : 'hidden') +
-				' widgets from a published ' +
+				description +
+				' from a published ' +
 				(classic ? 'classic' : 'mixed block') +
 				' page in a separate draft',
 			{
@@ -38,22 +44,33 @@ for (const kind of ['nested', 'unplaced']) {
 				const token = randomUUID();
 				const visible = 'Waves breaking along the beach';
 				const dormant = 'Archived tide chart';
-				const data = missing
-					? row(
-							{
-								panels_info: { ...placement('old'), grid: 'unknown' },
-								text: dormant,
-							},
-							{ panels_info: placement('current'), text: visible },
-						)
-					: row({
-							panels_info: placement('bay', 'SiteOrigin_Panels_Widgets_Layout'),
-							builder_id: 'bay',
-							panels_data: row(
-								{ info: placement('old'), text: dormant },
-								{ panels_info: placement('current'), text: visible },
+				const data = reconnect
+					? {
+							...row(
+								{ panels_info: { ...placement('old'), grid: '岬' }, text: dormant },
+								{
+									panels_info: { ...placement('current'), grid: '岬' },
+									text: visible,
+								},
 							),
-						});
+							grid_cells: [{ grid: '岬', index: 0, weight: 1 }],
+						}
+					: missing
+						? row(
+								{
+									panels_info: { ...placement('old'), grid: 'unknown' },
+									text: dormant,
+								},
+								{ panels_info: placement('current'), text: visible },
+							)
+						: row({
+								panels_info: placement('bay', 'SiteOrigin_Panels_Widgets_Layout'),
+								builder_id: 'bay',
+								panels_data: row(
+									{ info: placement('old'), text: dormant },
+									{ panels_info: placement('current'), text: visible },
+								),
+							});
 				const saved =
 					'<!-- wp:paragraph --><p>Beach report</p><!-- /wp:paragraph -->\n\n<!-- wp:siteorigin-panels/layout-block ' +
 					JSON.stringify({ panelsData: data }) +
@@ -110,7 +127,7 @@ for (const kind of ['nested', 'unplaced']) {
 					assert.ok(response.ok());
 					const body = await response.text();
 					assert.ok(body.includes(visible));
-					assert.ok(!body.includes(dormant));
+					assert.equal(body.includes(dormant), reconnect);
 				};
 				await visit();
 				await page.goto(
@@ -135,9 +152,7 @@ for (const kind of ['nested', 'unplaced']) {
 					}),
 					review
 						.getByRole('button', {
-							name: missing
-								? 'Review unplaced widgets in a new draft'
-								: 'Restore hidden widgets in a new draft',
+							name: action,
 						})
 						.click(),
 				]);
@@ -173,6 +188,17 @@ for (const kind of ['nested', 'unplaced']) {
 				});
 				const content = await preview.locator('.panel-layout').first().innerText();
 				assert.ok(content.includes(visible) && content.includes(dormant));
+				if (reconnect) {
+					assert.equal(
+						await preview
+							.locator('.panel-layout')
+							.first()
+							.locator(':scope > .panel-grid')
+							.count(),
+						1,
+					);
+					assert.ok(content.indexOf(dormant) < content.indexOf(visible));
+				}
 				if (missing) {
 					const rows = preview
 						.locator('.panel-layout')

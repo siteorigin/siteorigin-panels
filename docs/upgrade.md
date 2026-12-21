@@ -83,10 +83,13 @@ Without `--write` the converter reports what it would do. With `--write` it crea
 | `recover` | Open an older secondary layout in a separate draft. |
 | `nested` | Restore previously hidden Layout Builder widgets for review. Always creates a new draft when written. |
 | `unplaced` | Collect widgets with broken row or column references in a review row inside each affected layout. Always creates a new draft when written. |
+| `references` | Reconnect columns in a separate draft when every row size and column index agrees. Check row order and styles in the preview. |
 | `reconstruct` | Rebuild rows from a recognizable historical or portable HTML copy in a separate draft. Check for missing widget settings and media. |
 | `restore` | Restore the previous conversion on the original. Requires `--in-place`. |
 
 If the rows and columns are intact but a widget has lost its position, open **Tools → Page Builder** and choose **Review unplaced widgets in a new draft**. Each affected layout gets one extra row called **Review widget positions**. Move those widgets into the right columns in the draft and compare its preview with a known good copy. The original stays unchanged. If Page Builder cannot keep every widget or preserve the visibility rules, recover an earlier revision or a backup.
+
+Some exports lose the keys that connect columns to rows. **Reconnect columns in a new draft** uses the saved row sizes and column numbers. Check that the widgets still appear in the right order, with the right backgrounds and spacing. This option requires a complete set of columns. A repeated or missing column number prevents recovery.
 
 On a mixed page, choose **Refresh the portable copies** to try a separate draft. Check the draft with the plugins off. Page Builder skips the entire refresh if it finds an incomplete layout, handwritten HTML inside a Layout block or a save filter that would rewrite the document. An empty copy can be intentional inside a Group with visibility rules.
 

@@ -231,7 +231,7 @@ final class Tools {
 		foreach ( $plan['warnings'] as $warning ) {
 			echo '<p class="notice notice-warning inline">', esc_html( $warning ), '</p>';
 		}
-		foreach ( array( 'nested', 'unplaced' ) as $review ) {
+		foreach ( array( 'nested', 'unplaced', 'references' ) as $review ) {
 			if ( ! isset( $plan['choices'][ $review ] ) ) {
 				continue;
 			}

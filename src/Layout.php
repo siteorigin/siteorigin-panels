@@ -204,7 +204,7 @@ final class Layout {
 	}
 
 	/** Recover a missing grid reference only if every row size and cell index agrees. */
-	private static function cellPositions( array $rows, array $cells ): array {
+	public static function cellPositions( array $rows, array $cells ): array {
 		$keys      = array_keys( $cells );
 		$positions = array();
 		foreach ( $rows as $id => $row ) {
