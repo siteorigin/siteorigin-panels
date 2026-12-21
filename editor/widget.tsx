@@ -262,6 +262,17 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 	);
 }
 
+declare global {
+	interface Window {
+		sowbForms?: {
+			flushWidgetForm?: (
+				form: HTMLElement,
+				options: { signal: AbortSignal },
+			) => Promise<void>;
+		};
+	}
+}
+
 type WidgetInput = {
 	widget: Widget;
 	create: boolean;
@@ -292,6 +303,7 @@ export function WidgetDialog({
 	);
 	const isLoop = name === loopClass && !!config.postLoop;
 	const [draft, setDraft] = useState(() => detached(widget));
+	const lastInput = useRef<Data | null>(null);
 	const [error, failed] = useState<{ message: string } | null>(null);
 	const [waiting, busy] = useState(false);
 	const focus = useValidationFocus(error, waiting);
@@ -329,6 +341,7 @@ export function WidgetDialog({
 	useLayoutEffect(() => () => request.current?.abort(), []);
 
 	function instance(value: Data) {
+		lastInput.current = value;
 		touched(true);
 		setDraft((old) => ({ ...old, instance: value, info: { ...old.info, raw: true } }));
 	}
@@ -337,11 +350,19 @@ export function WidgetDialog({
 		setDraft((old) => ({ ...old, info: { ...old.info, ...change } }));
 	}
 	function snapshot() {
-		if (!bridge.current || (!create && !bridge.current.touched)) return draft;
+		// An extension can send an input through onChange during Apply,
+		// before React renders the new value. Only accept real edits here.
+		// A Bundle form's own snapshot can also include inherited defaults.
+		const values = lastInput.current;
+		const current =
+			!values || values === draft.instance
+				? draft
+				: { ...draft, instance: values, info: { ...draft.info, raw: true } };
+		if (!bridge.current || (!create && !bridge.current.touched)) return current;
 		return {
-			...draft,
-			instance: bridge.current.snapshot(draft.instance),
-			info: { ...draft.info, raw: true },
+			...current,
+			instance: bridge.current.snapshot(current.instance),
+			info: { ...current.info, raw: true },
 		};
 	}
 	function softClose() {
@@ -361,6 +382,17 @@ export function WidgetDialog({
 		request.current = controller;
 		let release: ReturnType<typeof holdSave> | undefined;
 		try {
+			if (
+				isBundle &&
+				dialog.current &&
+				typeof window.sowbForms?.flushWidgetForm === 'function'
+			) {
+				release = holdSave(controller.signal, validationHost);
+				await window.sowbForms.flushWidgetForm(dialog.current.el, {
+					signal: controller.signal,
+				});
+				if (controller.signal.aborted) return;
+			}
 			let next = snapshot();
 			const validation = validateDialog(
 				dialog.current,
@@ -372,7 +404,7 @@ export function WidgetDialog({
 			// Keep the same WordPress save lock across a delayed extension
 			// response and the following WP_Widget update.
 			if (typeof validation !== 'boolean')
-				release = holdSave(controller.signal, validationHost);
+				release ??= holdSave(controller.signal, validationHost);
 			const valid = typeof validation === 'boolean' ? validation : await validation;
 			if (controller.signal.aborted) return;
 			if (!valid) {

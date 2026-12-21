@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './browser/session.mjs';
 import './browser/editor-providers.mjs';
+import './browser/editor-bundle-flush.mjs';
 import { checkPatternAnalysis } from './browser/editor-pattern-analysis.mjs';
 import {
 	addText,

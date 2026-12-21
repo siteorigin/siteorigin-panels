@@ -1,0 +1,230 @@
+/** Optional WP_TEST_BUNDLE_FLUSH suite for Widgets Bundle 2.x. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { session, skip } from './session.mjs';
+import {
+	control,
+	dialog,
+	apply,
+	draft,
+	layout,
+	gutenberg,
+	insert,
+	getBlocks,
+	saveBlock,
+	saveClassic,
+	post,
+} from './editor-page.mjs';
+
+if (process.env.WP_TEST_BUNDLE_FLUSH === '1') {
+	for (const block of [false, true]) {
+		const mode = block ? 'Gutenberg' : 'Classic';
+		test(
+			mode +
+				' waits for Widgets Bundle fields before validating a widget and saving the page',
+			{ skip, timeout: 135000 },
+			async (t) => {
+				const page = await session(t);
+				const board = block ? await gutenberg(page) : await draft(page);
+				const original = {
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [
+						{
+							text: 'View places',
+							url: '/#places',
+							extension_value: { count: 0, note: 'Retained' },
+							panels_info: {
+								class: 'SiteOrigin_Widget_Button_Widget',
+								grid: 0,
+								cell: 0,
+								widget_id: 'sky',
+								raw: false,
+							},
+						},
+					],
+				};
+				if (block) {
+					await insert(page, { panelsData: original });
+					await board.waitFor();
+					const edit = board.locator('.sop-preview-edit');
+					if (await edit.count()) await edit.click();
+				} else
+					await page.evaluate(
+						(data) => window.soPanelsBuilderView.setData(data),
+						original,
+					);
+				const modal = dialog(page),
+					card = board.locator('.sop-card-main').first();
+				const values = async () =>
+					block ? (await getBlocks(page))[0].attributes.panelsData : layout(page);
+				const text = modal.getByRole('textbox', { name: 'Button Text', exact: true });
+				await card.waitFor();
+				const before = await values();
+				await card.click();
+				await text.waitFor();
+				assert.equal(await text.inputValue(), 'View places');
+				await apply(page);
+				await modal.waitFor({ state: 'hidden' });
+				assert.deepEqual(
+					await values(),
+					before,
+					'Unchanged fields do not acquire defaults',
+				);
+				const postId = block ? await saveBlock(page) : null;
+				const saved = block ? (await post(page, postId)).content.raw : null;
+				await card.click();
+				await text.fill('Changes in progress');
+				await page.evaluate(() => {
+					window.proposals = [];
+					const api = window.sowbForms;
+					if (!api?.registerFieldFlusher)
+						throw Error('Widgets Bundle field flushers are unavailable');
+					const field = document.querySelector(
+						'.sop-modal .sowb-field[data-field="text"]',
+					);
+					const type = field.dataset.sowFieldType;
+					const previous = window._widgetFieldFlushers?.[type];
+					api.registerFieldFlusher(type, (element, options) => {
+						const row = element[0] || element;
+						if (row !== field) return previous?.(element, options);
+						return new Promise((resolve, reject) => {
+							window.requested = {
+								signal: options.signal,
+								change(value) {
+									if (!options.signal.aborted)
+										api.setWidgetFormValues(row.closest('.sowb-form'), {
+											text: value,
+										});
+									resolve();
+								},
+								reject() {
+									reject(new Error('Check the field'));
+								},
+							};
+						});
+					});
+					jQuery(document).on(
+						'close_dialog_validation.panelsTest',
+						(_event, data, widget) => {
+							if (widget === 'SiteOrigin_Widget_Button_Widget')
+								window.proposals.push(data.text);
+						},
+					);
+				});
+				const running = control(modal, 'Stop waiting');
+				const start = async () => {
+					await page.evaluate(() => {
+						window.requested = null;
+					});
+					await apply(page);
+					await running.waitFor();
+					await page.waitForFunction(() => !!window.requested?.signal);
+					if (block)
+						assert.equal(
+							await page.evaluate(() =>
+								wp.data.select('core/editor').isPostSavingLocked(),
+							),
+							true,
+						);
+					assert.deepEqual(await page.evaluate(() => window.proposals), []);
+					assert.deepEqual(await values(), before);
+				};
+				const idle = async () => {
+					await running.waitFor({ state: 'hidden' });
+					if (block)
+						assert.equal(
+							await page.evaluate(() =>
+								wp.data.select('core/editor').isPostSavingLocked(),
+							),
+							false,
+						);
+				};
+				await start();
+				if (block) await page.keyboard.press('ControlOrMeta+s');
+				await running.click();
+				await idle();
+				assert.equal(await page.evaluate(() => window.requested.signal.aborted), true);
+				await page.evaluate(() => window.requested.change('Outdated input'));
+				await text.waitFor();
+				assert.equal(await text.inputValue(), 'Changes in progress');
+				if (block) assert.equal((await post(page, postId)).content.raw, saved);
+				await start();
+				await page.evaluate(() => window.requested.reject());
+				await modal.getByText('Check the field', { exact: true }).waitFor();
+				await idle();
+				assert.equal(await text.inputValue(), 'Changes in progress');
+				assert.ok(
+					await text.evaluate((input) => input.ownerDocument.activeElement === input),
+				);
+				await start();
+				if (block) await page.keyboard.press('ControlOrMeta+s');
+				await page.evaluate(() => window.requested.change('Show the final list'));
+				await modal.waitFor({ state: 'hidden' });
+				assert.deepEqual(await page.evaluate(() => window.proposals), [
+					'Show the final list',
+				]);
+				const [widget] = (await values()).widgets;
+				assert.equal(widget.text, 'Show the final list');
+				assert.deepEqual(widget.extension_value, original.widgets[0].extension_value);
+				if (block) {
+					await page.waitForFunction(() => {
+						const editor = wp.data.select('core/editor');
+						return (
+							!editor.isSavingPost() &&
+							!editor.isPostSavingLocked() &&
+							editor.didPostSaveRequestSucceed() &&
+							editor.getCurrentPost()?.content?.includes('Show the final list')
+						);
+					});
+					assert.match((await post(page, postId)).content.raw, /Show the final list/);
+				} else await saveClassic(page);
+				await card.click();
+				assert.equal(await text.inputValue(), 'Show the final list');
+			},
+		);
+
+		test(
+			mode + ' flushes a Widgets Bundle visual edit before focus leaves the iframe',
+			{ skip, timeout: 90000 },
+			async (t) => {
+				const page = await session(t);
+				const board = block ? await gutenberg(page) : await draft(page);
+				if (block) await insert(page);
+				await control(board, 'One column').click();
+				await board.locator('.sop-add-widget').first().click();
+				const modal = dialog(page);
+				await modal.locator('[data-so-widget="SiteOrigin_Widget_Editor_Widget"]').click();
+				const body = modal
+					.frameLocator('.sowb-visual:not([inert]):not([aria-busy="true"]) iframe')
+					.first()
+					.locator('body');
+				await body.click();
+				await body.fill('High tide');
+				await modal.locator('.sop-main-actions .sop-primary').evaluate((button) => {
+					// Some TinyMCE integrations replace content without a native
+					// input event. Apply while the editor still owns focus.
+					const input = button
+						.closest('.sop-modal')
+						.querySelector('.sowb-visual textarea');
+					window.tinymce
+						.get(input.id)
+						.setContent('<p>High tide <strong>tomorrow</strong></p>');
+					button.click();
+				});
+				await modal.waitFor({ state: 'hidden' });
+				const values = async () =>
+					block ? (await getBlocks(page))[0].attributes.panelsData : layout(page);
+				assert.match(
+					(await values()).widgets[0].text,
+					/High tide <strong>tomorrow<\/strong>/,
+				);
+				if (block) await saveBlock(page);
+				else await saveClassic(page);
+				await board.locator('.sop-card-main').first().click();
+				await body.locator('strong').waitFor();
+				assert.equal(await body.innerText(), 'High tide tomorrow');
+			},
+		);
+	}
+}
