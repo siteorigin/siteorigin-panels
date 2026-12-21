@@ -140,6 +140,7 @@ for (const name of [
 	'_so_layout_revision',
 	'_so_before_conversion',
 	'_so_before_rollback',
+	'_so_panels_import_source',
 	'_so_archived_layout',
 ]) {
 	output(2, '<custom-field action="ignore">' + name + '</custom-field>');

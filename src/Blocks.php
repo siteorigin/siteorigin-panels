@@ -41,6 +41,7 @@ class Blocks {
 
 	public function __construct() {
 		BlockStyles::register();
+		LayoutImport::register();
 		add_action( 'init', array( $this, 'register_layout_block' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_layout_block_editor_assets' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_layout_block_editor_assets' ) );
@@ -237,6 +238,7 @@ class Blocks {
 		$submitted = $original ?: $content;
 		$validated = ( self::$prepared[ $key ] ?? null ) === $submitted || ( self::$restWrites[ $key ] ?? null ) === hash( 'sha256', $submitted );
 		unset( self::$restWrites[ $key ] );
+		$import                  = $id ? null : LayoutImport::context( $unfiltered, $original );
 		$report                  = new BlockReport();
 		self::$saving[ $active ] = true;
 		try {
@@ -244,13 +246,19 @@ class Blocks {
 			if ( ! has_block( self::BLOCK_NAME, $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
 				return $data;
 			}
-			$normalized = self::sanitizeContent( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $report, Audience::document( $id ) );
+			$normalized = self::sanitizeContent( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $report, Audience::document( $id ), $import );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {
+			if ( $import ) {
+				$import->retain( $error->getMessage() );
+			}
 			$data['post_content'] = wp_slash( $old );
 			Admin::notice( $error->getMessage() );
 		} finally {
+			if ( $import && $import->needsReview() ) {
+				$data['post_status'] = 'draft';
+			}
 			unset( self::$saving[ $active ] );
 			$report->finish( $id, 'wp_insert_post_data' );
 		}
@@ -296,16 +304,16 @@ class Blocks {
 		return $data ? ( $restricted ? '' : Portable::layout( $data ) ) : $content;
 	}
 
-	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null, bool $conditional = false ): string {
+	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null, bool $conditional = false, $import = null ): string {
 		$previous = $before && has_block( self::BLOCK_NAME, $before ) ? parse_blocks( $before ) : array();
 		$blocks   = parse_blocks( $content );
 		$input    = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
 		$history  = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
-		$next     = self::map( $blocks, $history, $repair, $input, $report, false, $conditional );
+		$next     = self::map( $blocks, $history, $repair, $input, $report, false, $conditional, $import );
 		return BlockSpans::rewrite( $content, $blocks, $next );
 	}
 
-	private static function map( array $blocks, $history = null, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false, bool $hidden = false ): array {
+	private static function map( array $blocks, $history = null, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false, bool $hidden = false, $import = null ): array {
 		foreach ( $blocks as $index => $node ) {
 			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
 				list( $old, $priorHidden, $orderSource ) = $history ? $history->next() : array( array(), false, null );
@@ -329,31 +337,46 @@ class Blocks {
 					}
 					continue;
 				}
-				$input = Layout::forWrite( Layout::decode( $attrs['panelsData'] ), $prior ?? $orderSource );
-				if ( ! $input ) {
-					throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
+				try {
+					$blocks[ $index ] = self::prepareLayout( $attrs, $prior, $orderSource, $repair, $submitted[ $index ] ?? array(), $report, $untrusted, $hidden, $import );
+				} catch ( \InvalidArgumentException $error ) {
+					if ( ! $import ) {
+						throw $error;
+					}
+					$blocks[ $index ] = $import->retain( $error->getMessage() );
 				}
-				if ( $repair ) {
-					$input = BlockInputs::repair( $input, Layout::decode( $submitted[ $index ]['attrs']['panelsData'] ?? null ) );
-				}
-				unset( $input['sanitize_signature'] );
-				if ( $prior === $input && ! $untrusted ) {
-					$blocks[ $index ] = self::block( $input, $attrs, $hidden );
-					continue;
-				}
-				$filtered = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
-				$limit    = $untrusted || $filtered !== $input;
-				if ( $report ) {
-					$report->start( $filtered );
-				}
-				$next             = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $report, $orderSource );
-				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $limit, $report ), $attrs, $hidden );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
 				$nextHidden                      = $hidden || Audience::conditional( $node['attrs']['siteoriginPremium'] ?? null );
-				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $history, $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted, $nextHidden );
+				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $history, $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted, $nextHidden, $import );
 			}
 		}
 		return $blocks;
+	}
+
+	private static function prepareLayout( array $attrs, $prior, $orderSource, bool $repair, array $submitted, $report, bool $untrusted, bool $hidden, $import ): array {
+		$decoded = Layout::decode( $attrs['panelsData'] );
+		if ( $import ) {
+			// Preserve all original keys. Every widget must still run its own update.
+			$orderSource = $decoded;
+		}
+		$input = Layout::forWrite( $decoded, $prior ?? $orderSource );
+		if ( ! $input ) {
+			throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
+		}
+		if ( $repair ) {
+			$input = BlockInputs::repair( $input, Layout::decode( $submitted['attrs']['panelsData'] ?? null ) );
+		}
+		unset( $input['sanitize_signature'] );
+		if ( $prior === $input && ! $untrusted ) {
+			return self::block( $input, $attrs, $hidden );
+		}
+		$filtered = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
+		$limit    = $untrusted || $filtered !== $input;
+		if ( $report ) {
+			$report->start( $filtered );
+		}
+		$next = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $report, $orderSource );
+		return self::block( StyleFields::forSave( $next, $limit, $report ), $attrs, $hidden );
 	}
 
 	public function customizer_widget_block_setting_args( $args, $id ) {

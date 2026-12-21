@@ -9,6 +9,12 @@ Work on a copy of the site with local mail delivery and scheduled integrations d
 3. In **Tools → Page Builder**, review a page by ID, then create a draft. The **Convert layout** action on the post list opens the same screen. Exercise two edits in both editors and reopen the draft after each save. Check unaffected widgets and inspect changes to reusable layouts separately.
 4. Deactivate the plugins on the copy and check actual visitor output. Reactivate them before editing. Legacy self-closing Layout blocks have no portable HTML until they are saved with a readable copy. Check warnings for forms, live queries, unavailable widgets and widgets that have no static equivalent.
 
+### Moving a site with a WordPress XML export
+
+Keep the XML file until the destination site has been checked. During a [WordPress Importer](https://wordpress.org/plugins/wordpress-importer/) import, Page Builder accepts complete historical Layout blocks with named rows or gaps in their keys. Widget values go through the usual validation. This treatment is limited to a new imported document.
+
+If an imported Layout block is incomplete, Page Builder keeps the document as a draft, leaves an empty Layout block in its place and keeps the surrounding blocks. Open the draft as an administrator with import access and choose **Download the original block content** in the warning. The text file contains the block source received from the importer, including unaffected blocks. Use it to review the incomplete layout against the source site. Check every empty Layout block before publishing. The original XML also includes metadata that this text file does not contain.
+
 ### Find pages that might be blank with Page Builder off
 
 Open **Tools → Page Builder → Check saved copies** as a site administrator. Each batch reads up to 20 candidate posts. The list includes individually editable patterns and templates. It skips revisions, trash, attachments, automatic drafts and posts you cannot edit. It does not inspect widget areas or follow references to a pattern, a query result or another page. Check those separately.

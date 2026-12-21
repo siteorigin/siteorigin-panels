@@ -59,7 +59,7 @@ class Admin {
 			return false;
 		}
 		$normalized = strtolower( trim( remove_accents( wp_unslash( $name ) ) ) );
-		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, '_so_layout_revision' ), true );
+		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, LayoutImport::BACKUP, '_so_layout_revision' ), true );
 	}
 
 	public static function protectedMeta( $protected, $key, $type ) {

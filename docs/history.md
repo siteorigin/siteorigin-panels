@@ -108,6 +108,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 55da3d74, 58fdceac | An old integer cast can move a named widget to the first row. If an export reset the grid keys, match names only when every cell in exactly one complete row confirms the mapping. Reject ambiguous and conditional projections. | `tests/damaged-layouts.php` |
 | 4cc27a85, f29d48b1, 4903f4e5, 51cb5e65 | Independent translations keep their layouts. Consult the current Polylang term after the WPML config filter, and require one language per source and destination. A duplicate ID in the term must never let array order choose the sync group. | `tests/polylang.php` |
 | 158ef25a, 55da3d74 | The renderer visited numbered rows by position. When a full set of numeric row keys is stored out of order, display those rows in numerical order and keep the labels and restrictions with each row ID. Preserve storage order for sparse rows, cells and widgets. | `tests/keyed-layouts.php`, `tests/browser/editor-order.mjs` |
+| 65cb31c4, 35801d92, c2df684c, a8edce5b | A WordPress XML import has no earlier local record to compare with. Let complete historical documents supply key order while validating every widget. On incomplete imports keep a review draft and the original block source, leaving other blocks intact. | `tests/importer.php`, `tests/keyed-layouts.php` |
 
 ## Reviewing changes
 
