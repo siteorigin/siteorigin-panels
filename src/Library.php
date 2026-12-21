@@ -55,10 +55,16 @@ class Library {
 	}
 
 	public function post_types() {
-		$types = array();
-		foreach ( Settings::single()->types() as $key ) {
+		// Extensions can share templates without enabling the page editor
+		// for their post type. The same allowlist governs browsing and loading.
+		$candidates = apply_filters( 'siteorigin_panels_library_post_types', Settings::single()->types() );
+		$types      = array();
+		foreach ( (array) $candidates as $key ) {
+			if ( ! is_string( $key ) || $key === '' || in_array( $key, $types, true ) ) {
+				continue;
+			}
 			$type = get_post_type_object( $key );
-			if ( $type && current_user_can( $type->cap->edit_posts ) ) {
+			if ( $type && ! empty( $type->cap->edit_posts ) && current_user_can( $type->cap->edit_posts ) ) {
 				$types[] = $key;
 			}
 		}

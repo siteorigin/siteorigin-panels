@@ -4,6 +4,7 @@ use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\LayoutDirectory;
 use SiteOrigin\Panels\Library;
 use SiteOrigin\Panels\Routes;
+use SiteOrigin\Panels\Settings;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'This test creates temporary data on a local installation.' );
@@ -231,6 +232,52 @@ try {
 	wp_set_current_user( 0 );
 	$expect( $api( '', $params )->get_status() === 401, 'The library is private to editors' );
 	wp_set_current_user( $actor );
+
+	// A template extension may share drafts with the layout picker without
+	// turning Page Builder on for every edit screen of that post type.
+	$template = 'so_test_' . substr( wp_generate_uuid4(), 0, 8 );
+	$share    = static function ( $allowed ) use ( $template ) {
+		return array_merge( $allowed, array( $template, $template, 'no_such_source', array(), null ) );
+	};
+	$deny     = static function ( $caps, $name ) {
+		return $name === 'edit_theme_options' ? array( 'do_not_allow' ) : $caps;
+	};
+	register_post_type(
+		$template,
+		array(
+			'map_meta_cap' => true,
+			'capabilities' => array( 'edit_posts' => 'edit_theme_options' ),
+		)
+	);
+	$shared  = wp_insert_post( array( 'post_type' => $template ) + $draft );
+	$exclude = static function ( $caps, $name, $user, $args ) use ( $shared ) {
+		return $name === 'edit_post' && (int) ( $args[0] ?? 0 ) === $shared ? array( 'do_not_allow' ) : $caps;
+	};
+	try {
+		$expect( $shared > 0, 'Unable to seed a separate template.' );
+		update_post_meta( $shared, 'panels_data', wp_slash( $doc ) );
+		$list = array( 'source' => 'clone_' . $template );
+		$load = $list + array( 'id' => $shared );
+		$expect( $api( '/item', $load )->get_status() === 404, 'Unlisted template is visible.' );
+		add_filter( 'siteorigin_panels_library_post_types', $share );
+		$available = array_count_values( Library::single()->post_types() );
+		$expect( $available[ $template ] === 1 && ! isset( $available['no_such_source'] ) && ! in_array( $template, Settings::single()->types(), true ), 'Clone sources changed editor post types.' );
+		$expect( count( $api( '', $list )->get_data()['items'] ) === 1, 'Template missing from layout search.' );
+		$expect( $api( '/item', $load )->get_data()['panelsData']['widgets'][0]['text'] === 'Next Thursday', 'Failed to open a listed template.' );
+		add_filter( 'map_meta_cap', $exclude, 60, 4 );
+		$expect( $api( '', $list )->get_data()['items'] === array() && $api( '/item', $load )->get_status() === 404, 'An inaccessible item was available in an allowed source.' );
+		remove_filter( 'map_meta_cap', $exclude, 60 );
+		add_filter( 'map_meta_cap', $deny, 60, 2 );
+		$expect( $api( '', $list )->get_status() === 404 && $api( '/item', $load )->get_status() === 404, 'A capability change left a template available.' );
+	} finally {
+		remove_filter( 'map_meta_cap', $exclude, 60 );
+		remove_filter( 'map_meta_cap', $deny, 60 );
+		remove_filter( 'siteorigin_panels_library_post_types', $share );
+		if ( $shared ) {
+			wp_delete_post( $shared, true );
+		}
+		unregister_post_type( $template );
+	}
 
 	$external = array(
 		'source' => 'directory-fixture',
