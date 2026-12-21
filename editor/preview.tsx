@@ -252,7 +252,16 @@ export function Preview({
 				return;
 			const index = Number(target.getAttribute('data-so-edit'));
 			const point = addresses[index];
-			if (point) callback.current?.(point);
+			if (!point) return;
+			// Gutenberg listens for shortcuts in its own canvas. Give the
+			// dialog a focus return target outside our passive child frame,
+			// otherwise an immediate Save lands on that frame's body.
+			if (inline)
+				frame.current
+					?.closest('.sop-block-preview')
+					?.querySelector<HTMLElement>('.sop-preview-edit')
+					?.focus({ preventScroll: true });
+			callback.current?.(point);
 		}
 		doc.addEventListener('click', activate, true);
 		doc.addEventListener('keydown', activate, true);

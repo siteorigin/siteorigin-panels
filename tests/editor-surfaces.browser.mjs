@@ -5,6 +5,14 @@
 import { test } from 'node:test';
 import { skip } from './browser/session.mjs';
 import { checkSidebars } from './browser/editor-sidebar.mjs';
+import { checkSiteEditor } from './browser/editor-site.mjs';
+
+if (process.env.WP_TEST_SITE_EDITOR === '1')
+	test(
+		'Site Editor templates, parts, synced patterns and post mode save to their own records',
+		{ skip, timeout: 180000 },
+		checkSiteEditor,
+	);
 
 if (process.env.WP_TEST_EDITOR_SIDEBARS === '1')
 	test(

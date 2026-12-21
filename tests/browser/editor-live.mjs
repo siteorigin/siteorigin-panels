@@ -520,5 +520,19 @@ test(
 		await measure(false);
 		await preview.locator('[data-so-edit="1"]').click();
 		assert.equal(await textbox(page, 'Title').inputValue(), 'Lagoon');
+		await textbox(page, 'Title').fill('After the tide');
+		await apply(page);
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s');
+		await page.waitForFunction(() => {
+			const editor = wp.data.select('core/editor');
+			return (
+				!editor.isSavingPost() &&
+				editor.getCurrentPost()?.content?.includes('After the tide')
+			);
+		});
+		assert.equal(
+			await page.evaluate(() => wp.data.select('core/editor').getCurrentPost().status),
+			'draft',
+		);
 	},
 );
