@@ -137,16 +137,8 @@ for (const block of [false, true])
 			}
 			const saved = await read();
 			check(saved);
-			for (const group of [saved.extension.map, saved.widgets[0].languages]) {
-				// Classic post meta can store PHP arrays for both kinds of
-				// container. The block delimiter also carries the JSON types.
-				assert.deepEqual(Object.keys(group), ['fr', 'en', 'ar']);
-				assert.deepEqual(Object.keys(group.fr), []);
-				assert.deepEqual(Object.keys(group.en), ['0']);
-				assert.equal(group.en[0], 'Coast');
-				assert.deepEqual(group.ar, []);
-				if (block) assert.deepEqual(group, maps);
-			}
+			assert.deepEqual(saved.extension.map, maps);
+			assert.deepEqual(saved.widgets[0].languages, maps);
 		},
 	);
 
