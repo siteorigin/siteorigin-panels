@@ -6,6 +6,7 @@ namespace SiteOrigin\Panels;
  * bytes. A refresh does not move content, create widgets or run update methods.
  */
 final class BlockCopies {
+	private static $writing = null;
 	private $body;
 	private $recover;
 	private $layouts     = array();
@@ -99,15 +100,30 @@ final class BlockCopies {
 		return $blocks;
 	}
 
-	/** WordPress must be able to save this exact document, including sibling blocks. */
+	/**
+	 * A companion plugin may normally update its own saved HTML on every edit.
+	 * A Page Builder copy deliberately omits that step. Match the exact proposed
+	 * body, site, user and post so unrelated and filtered saves stay independent.
+	 */
+	public static function preservesSiblings( int $id, string $body ): bool {
+		return self::$writing !== null && self::$writing === array( get_current_blog_id(), get_current_user_id(), $id, $body );
+	}
+
+	/** WordPress must be able to store a reviewed copy without rewriting any sibling. */
 	public function store( int $id ) {
+		return self::storeExact( $id, $this->body );
+	}
+
+	/** @internal Only for the result of a copy review or an authorized restore. */
+	public static function storeExact( int $id, string $body ) {
 		$original = get_post_field( 'post_content', $id, 'raw' );
-		$body     = $this->body;
+		$site     = get_current_blog_id();
+		$previous = self::$writing;
 		$changed  = false;
 		// Let core reject the update before writing when content_save_pre
 		// filters (including KSES) changed any part of the proposed document.
-		$check = static function ( $empty, $post ) use ( $id, $body, &$changed ) {
-			if ( (int) ( $post['ID'] ?? 0 ) === $id && wp_unslash( $post['post_content'] ?? '' ) !== $body ) {
+		$check = static function ( $empty, $post ) use ( $site, $id, $body, &$changed ) {
+			if ( get_current_blog_id() === $site && (int) ( $post['ID'] ?? 0 ) === $id && wp_unslash( $post['post_content'] ?? '' ) !== $body ) {
 				$changed = true;
 				return true;
 			}
@@ -115,8 +131,8 @@ final class BlockCopies {
 		};
 		// A later editor or translation filter can still revise the body
 		// after the empty-content check. Leave the previous content in place.
-		$guard = static function ( $data, $post ) use ( $id, $body, $original, &$changed ) {
-			if ( (int) ( $post['ID'] ?? 0 ) === $id && wp_unslash( $data['post_content'] ?? '' ) !== $body ) {
+		$guard = static function ( $data, $post ) use ( $site, $id, $body, $original, &$changed ) {
+			if ( get_current_blog_id() === $site && (int) ( $post['ID'] ?? 0 ) === $id && wp_unslash( $data['post_content'] ?? '' ) !== $body ) {
 				$changed              = true;
 				$data['post_content'] = wp_slash( $original );
 			}
@@ -124,9 +140,11 @@ final class BlockCopies {
 		};
 		add_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX, 2 );
 		add_filter( 'wp_insert_post_data', $guard, PHP_INT_MAX, 2 );
+		self::$writing = array( $site, get_current_user_id(), $id, $body );
 		try {
 			$result = Blocks::storePrepared( $id, $body );
 		} finally {
+			self::$writing = $previous;
 			remove_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX );
 			remove_filter( 'wp_insert_post_data', $guard, PHP_INT_MAX );
 		}

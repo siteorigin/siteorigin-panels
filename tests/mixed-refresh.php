@@ -1,5 +1,6 @@
 <?php
 /** Exercise copies inside Gutenberg documents with independent block owners. */
+use SiteOrigin\Panels\BlockCopies;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Documents;
@@ -153,6 +154,19 @@ try {
 	$backup = get_post_meta( $id, Documents::BACKUP, true );
 	$expect( $backup['content'] === $original, 'Save the complete original for restoration.' );
 	$expect( Conversion::run( $id, 'refresh', true ) === $id && get_post_meta( $id, Documents::BACKUP, true ) === $backup, 'A second refresh is a no-op and keeps the first backup.' );
+	$put( $body . $tail );
+	$review = Conversion::describe( $id );
+	$expect( ! isset( $review['choices']['restore'] ) && isset( $review['warnings']['restore'] ), 'A fresh review cannot offer to overwrite later edits.' );
+	$expect( is_wp_error( Documents::restore( $id ) ) && Documents::read( $id )['content'] === $body . $tail && get_post_meta( $id, Documents::BACKUP, true ) === $backup, 'Retain both a newer document and the earlier snapshot.' );
+	$put( $body );
+	$meta = get_post_meta( $id, 'siteorigin_premium_meta', true );
+	update_post_meta( $id, 'siteorigin_premium_meta', array( 'toggle_visibility' => array( 'target' => 'logged_in' ) ) );
+	$expect( is_wp_error( Documents::restore( $id ) ), 'A visibility policy can change independently of the page body.' );
+	if ( '' === $meta ) {
+		delete_post_meta( $id, 'siteorigin_premium_meta' );
+	} else {
+		update_post_meta( $id, 'siteorigin_premium_meta', wp_slash( $meta ) );
+	}
 	$expect( Conversion::run( $id, 'restore', true ) === $id && get_post_field( 'post_content', $id, 'raw' ) === $original, 'Restore the exact original, including legacy self-closing blocks.' );
 	$backup = get_post_meta( $id, Documents::BACKUP, true );
 
@@ -176,6 +190,52 @@ try {
 	$expect( is_wp_error( $result ) && $result->get_error_code() === 'so_refresh_filtered', 'A later filter cannot change a neighboring heading either.' );
 	$expect( Documents::read( $id )['content'] === $original && get_post_meta( $id, Documents::BACKUP, true ) === $backup, 'Retain the previous document and snapshot after a late conflict.' );
 	$expect( Conversion::run( $id, 'refresh', true ) === $id && Documents::read( $id )['content'] === $body, 'Remove the temporary guards after a failed save.' );
+
+	$button    = '<!-- wp:sowb/siteorigin-widget-button-widget {"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"See the map","url":"/map/"}} /-->';
+	$mirror    = '<!-- wp:siteorigin-premium/mirror {"slug":"trail-information"} /-->';
+	$neighbors = $top . $button . "\r\n" . $mirror . $tail;
+	$put( $neighbors . $public );
+	$observed = array();
+	$watch    = static function ( $data, $fields ) use ( $id, $draft, &$observed ) {
+		if ( (int) ( $fields['ID'] ?? 0 ) === $id && 'page' === $data['post_type'] ) {
+			$text       = wp_unslash( $data['post_content'] );
+			$observed[] = array(
+				BlockCopies::preservesSiblings( $id, $text ),
+				BlockCopies::preservesSiblings( $id, $text . ' ' ),
+				BlockCopies::preservesSiblings( $draft, $text ),
+			);
+		}
+		return $data;
+	};
+	add_filter( 'wp_insert_post_data', $watch, 1, 2 );
+	try {
+		$expect( Conversion::run( $id, 'refresh', true ) === $id, 'Other plugins must leave the reviewed document intact.' );
+		$refreshed = Documents::read( $id )['content'];
+		$expect( strpos( $refreshed, $neighbors ) === 0 && false !== strpos( $refreshed, 'class="so-content"' ), 'Prepare only Page Builder content.' );
+		$expect( ! BlockCopies::preservesSiblings( $id, $refreshed ), 'The companion scope must close after a successful save.' );
+		$expect( Conversion::run( $id, 'restore', true ) === $id && Documents::read( $id )['content'] === $neighbors . $public, 'Return every original delimiter, including dynamic neighbors.' );
+	} finally {
+		remove_filter( 'wp_insert_post_data', $watch, 1 );
+	}
+	$expect( $observed === array_fill( 0, 2, array( true, false, false ) ), 'Only the precise copied page and reviewed restore are eligible.' );
+	$expect( ! BlockCopies::preservesSiblings( $id, $neighbors . $public ), 'Restore must release the companion scope.' );
+
+	// A revision listener or a second editor may update the page after review.
+	$other   = $neighbors . $public . $tail;
+	$replace = static function ( $mid, $postId, $key ) use ( $put, $other, $id ) {
+		if ( $id === $postId && Documents::BACKUP === $key ) {
+			$put( $other );
+		}
+	};
+	$backup  = get_post_meta( $id, Documents::BACKUP, true );
+	add_action( 'updated_post_meta', $replace, 10, 3 );
+	try {
+		$result = Conversion::run( $id, 'refresh', true );
+	} finally {
+		remove_action( 'updated_post_meta', $replace, 10 );
+	}
+	$expect( is_wp_error( $result ) && $result->get_error_code() === 'so_conversion_stale' && Documents::read( $id )['content'] === $other, 'Keep an edit arriving during backup.' );
+	$expect( get_post_meta( $id, Documents::BACKUP, true ) === $backup, 'The failed operation did not replace an earlier undo.' );
 
 	$broken = array(
 		'changed human content' => get_comment_delimited_block_content( Editor::BLOCK, $attrs, '<p>Handwritten replacement</p>' ),

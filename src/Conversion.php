@@ -90,10 +90,7 @@ final class Conversion {
 				break;
 			}
 		}
-		$backup = get_post_meta( $id, Documents::BACKUP, true );
-		if ( $source !== 'secondary' && is_array( $backup ) && isset( $backup['content'] ) ) {
-			$choices['restore'] = __( 'Restore the previous conversion', 'siteorigin-panels' );
-		}
+		$backup         = get_post_meta( $id, Documents::BACKUP, true );
 		$reconstruction = null;
 		if ( $source === 'content' && $state['content'] !== '' ) {
 			$found          = MirrorImport::read( $state['content'] );
@@ -154,6 +151,13 @@ final class Conversion {
 			$warnings[] = __( 'The static copy omits conditional content. Keep the layout to preserve all visibility settings.', 'siteorigin-panels' );
 		}
 		$incomplete = ! empty( $warnings );
+		if ( $source !== 'secondary' && is_array( $backup ) && isset( $backup['content'] ) ) {
+			if ( Documents::matches( $id, $backup, $state ) ) {
+				$choices['restore'] = __( 'Restore the previous conversion', 'siteorigin-panels' );
+			} else {
+				$warnings['restore'] = Documents::changedMessage();
+			}
+		}
 		if ( $post->post_status === 'private' ) {
 			$warnings[] = __( 'This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy.', 'siteorigin-panels' );
 		}

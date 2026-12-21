@@ -74,7 +74,7 @@ wp siteorigin-panels convert 13 --to=block --write --user=operator
 wp siteorigin-panels convert 15 --to=builder --write --user=operator
 ```
 
-Without `--write` the converter reports what it would do. With `--write` it creates a draft by default. Use `--in-place` only after reviewing the draft. Every in-place conversion replaces the previous conversion backup on that post. Restoring an earlier conversion can replace edits, so compare with revisions first.
+Without `--write` the converter reports what it would do. With `--write` it creates a draft by default. Use `--in-place` only after reviewing the draft. Each in-place conversion that changes the page replaces its previous conversion backup. Restore is available while the page body, layout, password and Premium visibility rules match the converted version. If a later change prevents a restore, undo the other tool’s change first or review WordPress revisions. A batch can stop after saving earlier pages. Check the list of saved IDs before retrying.
 
 | Target | Effect |
 | --- | --- |

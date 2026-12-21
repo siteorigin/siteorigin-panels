@@ -15,6 +15,17 @@ final class Documents {
 		);
 	}
 
+	/** Changing either editor's content or the page's audience invalidates an undo. */
+	private static function fingerprint( int $id, array $state ): string {
+		$post = get_post( $id );
+		$meta = get_post_meta( $id, 'siteorigin_premium_meta', true );
+		return hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state['content'], $state['layout'], $post->post_password ?? '', $meta['toggle_visibility'] ?? null ) ) );
+	}
+
+	public static function matches( int $id, array $backup, array $current ): bool {
+		return ( $backup['after'] ?? null ) === self::fingerprint( $id, $current );
+	}
+
 	private static function meta( int $id, $value ): bool {
 		if ( $value === '' || $value === null ) {
 			delete_post_meta( $id, 'panels_data' );
@@ -30,7 +41,7 @@ final class Documents {
 	}
 
 	/** $body === null leaves post_content alone. $layout === null removes classic metadata. */
-	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false ) {
+	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false, bool $restoring = false ) {
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {
 			return new \WP_Error( 'so_write_denied', __( 'You cannot change this document.', 'siteorigin-panels' ) );
 		}
@@ -53,21 +64,37 @@ final class Documents {
 		$oldBackup = null;
 		if ( $snapshot ) {
 			$oldBackup = get_post_meta( $id, self::BACKUP, true );
-			if ( ! self::backup( $id, $before + array( 'time' => time() ) ) ) {
+			$target    = array(
+				'content' => $body ?? $before['content'],
+				'layout'  => $layout ?? '',
+			);
+			$backup    = $before + array(
+				'time'  => time(),
+				'after' => self::fingerprint( $id, $target ),
+			);
+			if ( ! self::backup( $id, $backup ) ) {
 				return new \WP_Error( 'so_backup_failed', __( 'Could not store the previous document. Conversion stopped.', 'siteorigin-panels' ) );
 			}
 		}
 		// Direct updates, old installations and the classic editor do not always
 		// have a current revision. Preserve it before changing the metadata.
-		wp_save_post_revision( $id );
-		$ok = false;
+		$ok          = false;
+		$metaWritten = false;
 		try {
+			wp_save_post_revision( $id );
+			if ( $snapshot && ( self::read( $id ) !== $before || ! self::matches( $id, $backup, $target ) || get_post_meta( $id, self::BACKUP, true ) !== $backup ) ) {
+				return new \WP_Error( 'so_conversion_stale', __( 'The page changed during conversion. Review the latest version first.', 'siteorigin-panels' ) );
+			}
+			$metaWritten = $metaChanged;
 			if ( $metaChanged && ! self::meta( $id, $layout ) ) {
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
 			if ( $bodyChanged ) {
 				$result = Admin::single()->with_save_guard(
-					static function () use ( $id, $body, $prepared, $mirror, $copies ) {
+					static function () use ( $id, $body, $prepared, $mirror, $copies, $restoring ) {
+						if ( $restoring && $prepared ) {
+							return BlockCopies::storeExact( $id, $body );
+						}
 						if ( $mirror ) {
 							return $mirror->store( $id );
 						}
@@ -99,10 +126,10 @@ final class Documents {
 			return $id;
 		} finally {
 			if ( ! $ok ) {
-				if ( $metaChanged ) {
+				if ( $metaWritten ) {
 					self::meta( $id, $before['layout'] );
 				}
-				if ( $snapshot ) {
+				if ( $snapshot && get_post_meta( $id, self::BACKUP, true ) === $backup ) {
 					if ( $oldBackup === '' ) {
 						delete_post_meta( $id, self::BACKUP );
 					} else {
@@ -122,6 +149,9 @@ final class Documents {
 		if ( ! is_array( $before ) || ! is_string( $before['content'] ?? null ) || ! array_key_exists( 'layout', $before ) ) {
 			return new \WP_Error( 'so_restore_missing', __( 'This page has no saved conversion to restore.', 'siteorigin-panels' ) );
 		}
+		if ( ! self::matches( $id, $before, self::read( $id ) ) ) {
+			return new \WP_Error( 'so_restore_changed', self::changedMessage() );
+		}
 		$layout  = $before['layout'];
 		$decoded = Layout::decode( $layout );
 		if ( $layout !== '' && ! Layout::validate( $decoded, true ) ) {
@@ -137,6 +167,10 @@ final class Documents {
 				return new \WP_Error( 'so_restore_restricted', __( 'An administrator must restore this page to preserve its original markup.', 'siteorigin-panels' ) );
 			}
 		}
-		return self::write( $id, $layout === '' ? null : $layout, $before['content'], true, current_user_can( 'unfiltered_html' ) );
+		return self::write( $id, $layout === '' ? null : $layout, $before['content'], true, current_user_can( 'unfiltered_html' ), true );
+	}
+
+	public static function changedMessage(): string {
+		return __( 'This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring.', 'siteorigin-panels' );
 	}
 }
