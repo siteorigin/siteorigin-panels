@@ -40,6 +40,7 @@ final class Editor {
 			$deps[] = 'sowb-editor';
 		}
 		wp_register_script( self::SCRIPT, siteorigin_panels_url( 'assets/editor.js' ), $deps, self::version( 'editor.js' ), true );
+		wp_register_script( 'so-panels-seo-compat', false, array( self::SCRIPT ), SITEORIGIN_PANELS_VERSION, true );
 		wp_set_script_translations( self::SCRIPT, 'siteorigin-panels' );
 		wp_register_style( self::SCRIPT, siteorigin_panels_url( 'assets/editor.css' ), array( 'wp-components', 'dashicons' ), self::version( 'editor.css' ) );
 		wp_register_style( 'siteorigin-panels-front', siteorigin_panels_url( 'assets/front.css' ), array(), self::version( 'front.css' ) );
@@ -184,6 +185,7 @@ final class Editor {
 		$config = $context + array(
 			'postId'            => $id,
 			'documentVersion'   => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
+			'seo'               => Compatibility::seo(),
 			'widgets'           => self::widgets(),
 			'styles'            => $styles,
 			'styleGroups'       => $groups,
@@ -233,6 +235,14 @@ final class Editor {
 				'window.panelsOptions=Object.assign({widgets:window.SiteOriginPanelsConfig.widgets},window.SiteOriginPanelsConfig.legacyOptions,window.panelsOptions);',
 				'before'
 			);
+		}
+		if ( self::isBlock() && function_exists( 'aioseo' ) ) {
+			$builders = aioseo()->standalone->pageBuilderIntegrations ?? null;
+			$legacy   = is_array( $builders ) ? ( $builders['siteorigin'] ?? null ) : null;
+			if ( is_object( $legacy ) ) {
+				// The native Gutenberg analyzer already covers this document.
+				remove_action( 'siteorigin_panel_enqueue_admin_scripts', array( $legacy, 'enqueue' ) );
+			}
 		}
 		do_action( 'siteorigin_panel_enqueue_admin_scripts' );
 		do_action( 'siteorigin_panel_enqueue_admin_styles' );

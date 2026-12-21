@@ -18,6 +18,7 @@ final class Compatibility {
 	}
 
 	public function init() {
+		Seo::register();
 		if ( class_exists( 'Polylang' ) ) {
 			Translations::single();
 		}
@@ -25,7 +26,7 @@ final class Compatibility {
 
 	public function admin_init() {
 		if ( in_array( true, self::seo(), true ) ) {
-			add_action( 'siteorigin_panel_enqueue_admin_styles', array( self::class, 'analysis' ), 100 );
+			add_action( 'siteorigin_panel_enqueue_admin_styles', 'siteorigin_enqueue_seo_compat', 100 );
 		}
 	}
 
@@ -43,5 +44,9 @@ final class Compatibility {
 	}
 
 	public function widgets_init() {
+		if ( function_exists( 'aioseo' ) ) {
+			require_once __DIR__ . '/seo-compat.php';
+			add_filter( 'sidebars_widgets', 'siteorigin_panels_load_aioseo_widgets' );
+		}
 	}
 }

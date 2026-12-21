@@ -95,6 +95,9 @@ final class Blocks {
 		if ( ! $data || ! $data['grids'] || self::$depth >= Layout::MAX_DEPTH ) {
 			return Portable::safe( (string) $content );
 		}
+		if ( doing_action( 'wpseo_head' ) ) {
+			return Portable::layout( $data );
+		}
 		++self::$depth;
 		try {
 			$id   = BlockStyles::forRender( $attributes, $data, $block );

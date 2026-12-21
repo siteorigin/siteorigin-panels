@@ -6,7 +6,7 @@ final class Routes {
 
 	public static function register() {
 		Drafts::register();
-		foreach ( array( 'preview', 'form', 'widget', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
+		foreach ( array( 'preview', 'form', 'widget', 'analysis', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
 			$layout = strpos( $endpoint, 'layouts/' ) === 0;
 			register_rest_route(
 				self::API,
@@ -42,6 +42,25 @@ final class Routes {
 	public static function layout( $request ) {
 		$data = Library::single()->item( 'prebuilt', $request['slug'] );
 		return is_wp_error( $data ) ? $data : array( 'panelsData' => $data );
+	}
+
+	/** Generate a static representation for content analysis without executing a widget. */
+	public static function analysis( $request ) {
+		$batch = $request['layouts'];
+		if ( ! is_array( $batch ) || count( $batch ) > 20 ) {
+			return self::error( __( 'Provide up to 20 layouts at a time.', 'siteorigin-panels' ) );
+		}
+		$items = array();
+		foreach ( $batch as $index => $item ) {
+			$layout = Layout::validate( $item, true );
+			if ( $index !== count( $items ) || ! $layout ) {
+				return self::error( __( 'Check the layouts before analyzing this page.', 'siteorigin-panels' ) );
+			}
+			$items[] = Portable::layout( $layout );
+		}
+		$response = rest_ensure_response( array( 'items' => $items ) );
+		$response->header( 'Cache-Control', 'private, no-store' );
+		return $response;
 	}
 
 	public static function preview( $request ) {
