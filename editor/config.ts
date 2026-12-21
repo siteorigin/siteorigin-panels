@@ -34,6 +34,12 @@ export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
 export type BuilderInput = { value: unknown; onChange: (layout: Layout) => void };
 export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) => void };
 export type Config = {
+	contextualActions?: Partial<
+		Record<
+			'widget' | 'row' | 'cell' | 'builder',
+			Record<string, { title: string; priority?: number; confirm?: boolean }>
+		>
+	>;
 	postId: number;
 	widgets: Record<string, WidgetDefinition>;
 	styles: Record<Scope, Record<string, StyleField>>;

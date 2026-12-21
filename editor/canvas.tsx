@@ -24,7 +24,8 @@ import {
 	type Widget,
 } from './layout.ts';
 import { Divider, percentage, RatioPicture } from './row.tsx';
-import { Actions, Button, Icon, Tool, columnName, rowName } from './ui.tsx';
+import { Button, Icon, Tool, columnName, rowName } from './ui.tsx';
+import { Actions } from './menu.tsx';
 import { WidgetIcon } from './widget.tsx';
 const { useState } = wp.element;
 const { __, sprintf } = wp.i18n;
@@ -131,6 +132,7 @@ export function Canvas({
 				key={widget.key}
 				className={'sop-card so-widget' + (missing ? ' sop-card--unavailable' : '')}
 				data-so-widget-index={target.position}
+				data-so-menu="widget"
 			>
 				<Tool
 					icon="drag"
@@ -160,6 +162,9 @@ export function Canvas({
 					{locked && <Icon name="lock" size={14} />}
 				</button>
 				<Actions
+					page={page}
+					apply={apply}
+					subject={target}
 					label={sprintf(__('%s actions', 'siteorigin-panels'), title)}
 					actions={[
 						{
@@ -247,6 +252,7 @@ export function Canvas({
 						key={row.key}
 						className="sop-row so-row"
 						data-so-row-index={ri}
+						data-so-menu="row"
 						role="group"
 						aria-label={name}
 						style={
@@ -291,6 +297,9 @@ export function Canvas({
 									onClick={() => editRow(ri, true)}
 								/>
 								<Actions
+									page={page}
+									apply={apply}
+									subject={ri}
 									label={sprintf(__('%s actions', 'siteorigin-panels'), name)}
 									actions={[
 										{
@@ -364,6 +373,7 @@ export function Canvas({
 												role="group"
 												aria-label={columnName(ci)}
 												data-so-column-index={ci}
+												data-so-menu="cell"
 												className={
 													'sop-column cell' +
 													(current ? ' is-current' : '')
@@ -395,6 +405,55 @@ export function Canvas({
 														<span>{percentage(widths[ci])}%</span>
 														<Icon name="style" size={14} />
 													</Button>
+													<Actions
+														page={page}
+														apply={apply}
+														subject={addr}
+														label={sprintf(
+															__(
+																'%1$s, %2$s actions',
+																'siteorigin-panels',
+															),
+															name,
+															columnName(ci),
+														)}
+														actions={[
+															{
+																label: __(
+																	'Add widget',
+																	'siteorigin-panels',
+																),
+																icon: 'add',
+																run: () =>
+																	addWidget({
+																		...addr,
+																		position:
+																			column.widgets.length,
+																	}),
+															},
+															{
+																label: __(
+																	'Column styles',
+																	'siteorigin-panels',
+																),
+																icon: 'style',
+																run: () => editColumn(addr),
+															},
+															{
+																label: __(
+																	'Paste',
+																	'siteorigin-panels',
+																),
+																icon: 'paste',
+																run: () =>
+																	paste({
+																		...addr,
+																		position:
+																			column.widgets.length,
+																	}),
+															},
+														]}
+													/>
 												</div>
 												<div className="sop-widget-list">
 													{column.widgets.map((_, position) =>

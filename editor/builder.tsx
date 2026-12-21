@@ -30,7 +30,8 @@ import { LayoutLibrary, HistoryDialog, MoveDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
 import { classicPage, copy, download, downloadSource } from './transfer.ts';
-import { Actions, Button, Confirm, Dialog, Icon, Message, Tool, type MenuAction } from './ui.tsx';
+import { Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
+import { Actions, type MenuAction } from './menu.tsx';
 import { WidgetDialog, WidgetLibrary } from './widget.tsx';
 
 const { __, sprintf } = wp.i18n;
@@ -651,6 +652,8 @@ function Editor({
 						/>
 					)}
 					<Actions
+						page={page}
+						apply={apply}
 						label={__('More layout actions', 'siteorigin-panels')}
 						actions={actions}
 					/>
@@ -748,7 +751,7 @@ function Editor({
 						</Button>
 					</div>
 				) : (
-					<div className="sop-board">
+					<div className="sop-board" data-so-menu="builder">
 						{tools(history)}
 						{notifications}
 						{canvas}
@@ -790,7 +793,7 @@ function Editor({
 				>
 					<div className={'sop-live' + (collapsed ? ' sop-live--full' : '')}>
 						{!collapsed && (
-							<aside className="sop-live-editor sop-builder">
+							<aside className="sop-live-editor sop-builder" data-so-menu="builder">
 								{tools(history, true)}
 								{notifications}
 								{canvas}

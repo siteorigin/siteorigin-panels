@@ -201,13 +201,21 @@
 .sop .sop-actions-menu {
 	position: relative;
 }
+.sop.sop-menu-host {
+	position: fixed;
+	z-index: 1000010;
+	inset: 0;
+	pointer-events: none;
+}
 .sop .sop-menu {
 	position: absolute;
-	z-index: 100;
-	inset-block-start: calc(100% + 5px);
+	pointer-events: auto;
+	max-height: calc(100dvh - 20px);
+	overflow: auto;
+	overscroll-behavior: contain;
 	width: max-content;
 	min-width: 170px;
-	max-width: calc(100vw - 60px);
+	max-width: min(310px, calc(100vw - 20px));
 	background: white;
 	border: 1px solid var(--sop-border);
 	border-radius: var(--sop-radius);
@@ -217,13 +225,10 @@
 	flex-direction: column;
 	gap: 1px;
 }
-.sop .sop-menu--right {
-	inset-inline-end: 0;
-}
-.sop .sop-menu--left {
-	inset-inline-start: 0;
-}
 .sop .sop-menu .sop-btn {
+	flex: none;
+	white-space: normal;
+	text-align: start;
 	justify-content: flex-start;
 	font-weight: 400;
 	gap: 10px;
@@ -1066,6 +1071,11 @@
 	padding: 2px 3px;
 	font-variant-numeric: tabular-nums;
 }
+.sop .sop-column-head .sop-btn.sop-icon {
+	min-width: 24px;
+	min-height: 24px;
+	justify-content: center;
+}
 .sop .sop-column-head .sop-btn:hover {
 	background: #d9e9f8;
 }
@@ -1335,20 +1345,6 @@
 }
 .sop .sop-live .sop-grid {
 	padding-bottom: 130px;
-}
-/* Raise a menu's own stacking context above adjacent cards and rows. */
-.sop .sop-column:has(.sop-menu) {
-	z-index: 12;
-}
-.sop .sop-row:has(.sop-menu) {
-	z-index: 12;
-}
-.sop-builder:has(.sop-menu) {
-	z-index: 90;
-}
-.sop .sop-toolbar:has(.sop-menu) {
-	position: relative;
-	z-index: 20;
 }
 @container sop-column (max-width:200px) {
 	.sop .sop-card .sop-widget-icon {

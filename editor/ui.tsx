@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 const { __, sprintf } = wp.i18n;
-const { useState, useRef, useEffect } = wp.element;
+const { useRef } = wp.element;
 
 const marks = {
 	logo: 'M3 3h18v7H3zM3 14h6v7H3zM13 14h8v7h-8z',
@@ -224,102 +224,6 @@ export function Search({
 	);
 }
 
-export type MenuAction = {
-	label: string;
-	icon: Mark;
-	disabled?: boolean;
-	run: () => void;
-	destructive?: boolean;
-};
-export function Actions({
-	actions,
-	label,
-	align = 'right',
-}: {
-	actions: MenuAction[];
-	label: string;
-	align?: 'right' | 'left';
-}) {
-	const [open, set] = useState(false);
-	const wrap = useRef<HTMLDivElement>(null);
-	const buttons = () =>
-		Array.from(
-			wrap.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled') || [],
-		);
-	function focusTrigger() {
-		wrap.current?.querySelector<HTMLButtonElement>('[aria-haspopup]')?.focus();
-	}
-	useEffect(() => {
-		if (!open || !wrap.current) return;
-		const doc = wrap.current.ownerDocument;
-		const outside = (e: Event) => {
-			if (!wrap.current?.contains(e.target as Node)) set(false);
-		};
-		doc.addEventListener('pointerdown', outside, true);
-		doc.addEventListener('focusin', outside, true);
-		buttons()[0]?.focus({ preventScroll: true });
-		return () => {
-			doc.removeEventListener('pointerdown', outside, true);
-			doc.removeEventListener('focusin', outside, true);
-		};
-	}, [open]);
-	return (
-		<div className="sop-actions-menu" ref={wrap}>
-			<Tool
-				icon="more"
-				label={label}
-				aria-haspopup="menu"
-				aria-expanded={open}
-				onClick={() => set(!open)}
-			/>
-			{open && (
-				<div
-					className={'sop-menu sop-menu--' + align}
-					role="menu"
-					aria-label={label}
-					onKeyDown={(e) => {
-						if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(e.key))
-							return;
-						e.preventDefault();
-						e.stopPropagation();
-						if (e.key === 'Escape') {
-							set(false);
-							focusTrigger();
-							return;
-						}
-						const items = buttons();
-						const i = items.indexOf(e.target as HTMLButtonElement);
-						const next =
-							e.key === 'Home'
-								? 0
-								: e.key === 'End'
-									? items.length - 1
-									: (i + (e.key === 'ArrowUp' ? -1 : 1) + items.length) %
-										items.length;
-						items[next]?.focus();
-					}}
-				>
-					{actions.map((action, i) => (
-						<Button
-							key={i}
-							role="menuitem"
-							icon={action.icon}
-							tone={action.destructive ? 'warning' : 'plain'}
-							disabled={action.disabled}
-							onClick={() => {
-								set(false);
-								focusTrigger();
-								action.run();
-							}}
-						>
-							{action.label}
-						</Button>
-					))}
-				</div>
-			)}
-		</div>
-	);
-}
 export function Confirm({
 	title,
 	children,

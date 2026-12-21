@@ -51,7 +51,7 @@ async function addText(page, board, heading, body, index = 0) {
 }
 async function menu(board, label, item) {
 	await control(board, label).click();
-	await board.getByRole('menuitem', { name: item, exact: true }).click();
+	await board.page().getByRole('menuitem', { name: item, exact: true }).click();
 }
 async function dismissNotices(page) {
 	await page.waitForFunction(() => wp.data.select('core/editor')?.getCurrentPostId?.());
@@ -698,5 +698,65 @@ test(
 		await dialog(page).getByText('Original', { exact: true }).click();
 		await apply(page);
 		assert.deepEqual(await layout(page), initial);
+	},
+);
+
+test(
+	'Context menus stay on screen and send confirmed actions to the active Gutenberg widget',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'Clouds', 'Late in the afternoon.');
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.contextualActions = {
+				widget: { tag: { title: 'Tag this widget', priority: 1, confirm: true } },
+			};
+			window.contextActions = [];
+			window.SiteOriginPanels.events.on(
+				'contextual_menu_action',
+				({ context, model, action }) => {
+					window.contextActions.push([context, model.get('class'), action]);
+					if (action === 'tag') model.set('label', 'Tagged widget');
+				},
+			);
+		});
+		const card = board.locator('.sop-card-main').first();
+		const popup = page.locator('.sop-menu-host [role="menu"]');
+		await card.click({ button: 'right' });
+		await popup.waitFor();
+		const box = await popup.boundingBox();
+		const viewport = page.viewportSize();
+		assert.ok(
+			box.x >= 0 &&
+				box.y >= 0 &&
+				box.x + box.width <= viewport.width &&
+				box.y + box.height <= viewport.height,
+		);
+		assert.equal(await popup.getByRole('menuitem').first().innerText(), 'Tag this widget');
+		await page.keyboard.press('Enter');
+		await control(dialog(page), 'Continue').click();
+		assert.deepEqual(await page.evaluate(() => window.contextActions), [
+			['widget', 'WP_Widget_Text', 'tag'],
+		]);
+		await board.getByText('Tagged widget', { exact: true }).waitFor();
+		await card.press('Shift+F10');
+		await popup.waitFor();
+		await page.keyboard.press('End');
+		assert.equal(await popup.locator(':focus').innerText(), 'Delete widget');
+		await page.keyboard.press('Escape');
+		await popup.waitFor({ state: 'hidden' });
+		assert.equal(
+			await control(board, 'Tagged widget actions').evaluate(
+				(button) => button === button.ownerDocument.activeElement,
+			),
+			true,
+		);
+		await control(board, 'Live editor').click();
+		await dialog(page).locator('.sop-card-main').click({ button: 'right' });
+		await popup.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+		assert.equal(await dialog(page).locator('.sop-card-main').count(), 2);
 	},
 );

@@ -1,0 +1,365 @@
+import { config, display } from './config.ts';
+import {
+	columnAt,
+	columnEdit,
+	read,
+	record,
+	rowEdit,
+	widgetAt,
+	widgetEdit,
+	write,
+	type Address,
+	type Data,
+	type Page,
+	type Target,
+} from './layout.ts';
+import { Button, Confirm, Tool, type Mark } from './ui.tsx';
+
+const { useEffect, useLayoutEffect, useRef, useState } = wp.element;
+const { __ } = wp.i18n;
+
+export type MenuAction = {
+	label: string;
+	icon: Mark;
+	run: () => void;
+	priority?: number;
+	confirm?: boolean;
+	disabled?: boolean;
+	destructive?: boolean;
+};
+type Subject = number | Address | Target | undefined;
+type Apply = (page: Page, label: string) => void;
+type Point = { x: number; y: number; top?: number; align?: 'start' | 'end' };
+type Props = { label: string; page: Page; apply: Apply; subject?: Subject; actions: MenuAction[] };
+
+function kind(subject: Subject) {
+	return subject === undefined
+		? 'builder'
+		: typeof subject === 'number'
+			? 'row'
+			: 'position' in subject
+				? 'widget'
+				: 'cell';
+}
+
+// Delegate only the small public get/set contract used by contextual actions.
+// Changes reenter the same history and validation path as built-in controls.
+function details(
+	page: Page,
+	apply: Apply,
+	subject: Subject,
+	element: HTMLElement,
+	action: string,
+	label: string,
+) {
+	const context = kind(subject);
+	const copy = (value: Data) => JSON.parse(JSON.stringify(value)) as Data;
+	const getData = () => copy(write(page));
+	const setData = (next: unknown) => apply(read(next), label);
+	const builder = {
+		getData,
+		setData,
+		model: { getPanelsData: getData, loadPanelsData: setData },
+	};
+	let data: Data;
+	let change: (value: Data) => void;
+	if (subject === undefined) {
+		data = getData();
+		change = setData;
+	} else if (typeof subject === 'number') {
+		const row = page.rows[subject];
+		data = { ...row.fields, cells: row.columns.length };
+		change = (value) => apply(rowEdit(page, subject, { ...row, fields: value }), label);
+	} else if ('position' in subject) {
+		const widget = widgetAt(page, subject);
+		data = { ...widget.info, values: widget.instance };
+		change = (value) => {
+			const { values, ...info } = value;
+			if (!record(values)) return;
+			apply(
+				widgetEdit(page, subject, {
+					...widget,
+					instance: values,
+					info: { ...info, class: widget.info.class },
+				}),
+				label,
+			);
+		};
+	} else {
+		const column = columnAt(page, subject);
+		data = column.fields;
+		change = (value) => apply(columnEdit(page, subject, { ...column, fields: value }), label);
+	}
+	const draft = copy(data);
+	const model = {
+		attributes: draft,
+		get: (key: string) => draft[key],
+		toJSON: () => copy(draft),
+		set(key: string | Data, value?: unknown) {
+			change({ ...draft, ...(typeof key === 'string' ? { [key]: value } : key) });
+		},
+	};
+	const cell =
+		subject && typeof subject === 'object'
+			? { ...subject, fields: copy(columnAt(page, subject).fields) }
+			: undefined;
+	const view = { el: element, $el: window.jQuery?.(element), model, cell, builder };
+	return { context, action, view, model, cell, builder, subject };
+}
+function choices(props: Props, scope: HTMLElement): MenuAction[] {
+	const { page, apply, subject, actions } = props;
+	const context = kind(subject);
+	const registered = config.contextualActions?.[context] || {};
+	const standard = actions.map((item, i) => ({
+		...item,
+		priority: item.priority ?? (item.destructive ? 100 : 10 + i * 10),
+	}));
+	const custom: MenuAction[] = [];
+	for (const [action, spec] of Object.entries(registered)) {
+		if (!spec || typeof spec.title !== 'string' || !spec.title.trim()) continue;
+		const label = display(spec.title);
+		custom.push({
+			label,
+			icon: 'widget',
+			priority: Number.isFinite(spec.priority) ? spec.priority : 50,
+			confirm: !!spec.confirm,
+			run: () => {
+				const event = details(page, apply, subject, scope, action, label);
+				window.SiteOriginPanels.events.trigger('contextual_menu_action', event);
+				wp.hooks?.doAction('siteorigin.panels.contextualMenuAction', event);
+			},
+		});
+	}
+	const list =
+		wp.hooks?.applyFilters('siteorigin.panels.menuActions', [...standard, ...custom], {
+			context,
+			subject,
+			element: scope,
+		}) ?? standard;
+	return (Array.isArray(list) ? list : standard)
+		.filter((item) => typeof item?.run === 'function' && typeof item.label === 'string')
+		.sort((a, b) => (a.priority ?? 50) - (b.priority ?? 50));
+}
+
+/** Gutenberg may scale or scroll a nested canvas. Translate the anchor into
+ * the admin viewport before displaying a menu outside the canvas. */
+function anchor(source: HTMLElement, pointer?: MouseEvent): Point {
+	const box = source.getBoundingClientRect();
+	const rtl = getComputedStyle(source).direction === 'rtl';
+	let x = pointer ? pointer.clientX : rtl ? box.left : box.right;
+	let y = pointer ? pointer.clientY : box.bottom + 5;
+	let top = pointer ? pointer.clientY : box.top - 5;
+	for (let doc = source.ownerDocument; doc !== document;) {
+		const frame = doc.defaultView?.frameElement as HTMLElement | undefined;
+		if (!frame) break;
+		const rect = frame.getBoundingClientRect();
+		const sx = rect.width / (frame.offsetWidth || rect.width || 1);
+		const sy = rect.height / (frame.offsetHeight || rect.height || 1);
+		x = rect.left + (x + frame.clientLeft) * sx;
+		y = rect.top + (y + frame.clientTop) * sy;
+		top = rect.top + (top + frame.clientTop) * sy;
+		doc = frame.ownerDocument;
+	}
+	return { x, y, top, align: pointer || rtl ? 'start' : 'end' };
+}
+
+export function Actions(props: Props) {
+	const root = useRef<HTMLDivElement>(null);
+	const popup = useRef<HTMLDivElement>(null);
+	const [menu, open] = useState<{ point: Point; items: MenuAction[]; host: HTMLElement } | null>(
+		null,
+	);
+	const [pending, confirm] = useState<MenuAction | null>(null);
+	const latest = useRef(props);
+	latest.current = props;
+	const button = () => root.current?.querySelector<HTMLButtonElement>('button');
+	const enabled = () =>
+		Array.from(
+			popup.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled') || [],
+		);
+	function show(event?: MouseEvent) {
+		const trigger = button();
+		const scope = root.current?.closest<HTMLElement>('[data-so-menu]');
+		if (!trigger || !scope) return;
+		const items = choices(latest.current, scope);
+		const host =
+			scope.closest<HTMLElement>('.components-modal__screen-overlay') || document.body;
+		open({ items, point: anchor(trigger, event), host });
+	}
+	function close() {
+		open(null);
+		button()?.focus({ preventScroll: true });
+	}
+	useEffect(() => {
+		const scope = root.current?.closest<HTMLElement>('[data-so-menu]');
+		if (!scope) return;
+		function eligible(e: Event) {
+			const target = e.target as Element;
+			return (
+				!e.defaultPrevented &&
+				target.closest('[data-so-menu]') === scope &&
+				!target.closest('input,select,textarea') &&
+				!(target as HTMLElement).isContentEditable
+			);
+		}
+		function context(e: MouseEvent) {
+			if (e.shiftKey || !eligible(e)) return;
+			e.preventDefault();
+			e.stopPropagation();
+			show(e);
+		}
+		function keys(e: KeyboardEvent) {
+			if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) || !eligible(e))
+				return;
+			e.preventDefault();
+			e.stopPropagation();
+			show();
+		}
+		scope.addEventListener('contextmenu', context);
+		scope.addEventListener('keydown', keys);
+		return () => {
+			scope.removeEventListener('contextmenu', context);
+			scope.removeEventListener('keydown', keys);
+		};
+	}, []);
+	useEffect(() => {
+		open(null);
+		confirm(null);
+	}, [props.page]);
+	useLayoutEffect(() => {
+		const box = popup.current;
+		const trigger = button();
+		if (!menu || !box || !trigger) return;
+		const { point } = menu;
+		const { width, height } = box.getBoundingClientRect();
+		const host = box.parentElement!.getBoundingClientRect();
+		const right = document.documentElement.clientWidth - 10;
+		const bottom = window.innerHeight - 10;
+		const x = point.align === 'end' ? point.x - width : point.x;
+		const y =
+			point.y + height > bottom && (point.top || 0) > height + 10
+				? (point.top || 0) - height
+				: point.y;
+		box.style.left = Math.max(10, Math.min(right - width, x)) - host.left + 'px';
+		box.style.top = Math.max(10, Math.min(bottom - height, y)) - host.top + 'px';
+		const outside = (event: Event) => {
+			const target = event.target as Node;
+			if (box.contains(target) || root.current?.contains(target)) return;
+			open(null);
+		};
+		const resize = () => open(null);
+		const documents = new Set([document, trigger.ownerDocument]);
+		for (const doc of documents) {
+			doc.addEventListener('pointerdown', outside, true);
+			doc.addEventListener('focusin', outside, true);
+			doc.addEventListener('scroll', outside, true);
+		}
+		window.addEventListener('resize', resize);
+		enabled()[0]?.focus({ preventScroll: true });
+		return () => {
+			for (const doc of documents) {
+				doc.removeEventListener('pointerdown', outside, true);
+				doc.removeEventListener('focusin', outside, true);
+				doc.removeEventListener('scroll', outside, true);
+			}
+			window.removeEventListener('resize', resize);
+		};
+	}, [menu]);
+	return (
+		<div className="sop-actions-menu" ref={root}>
+			<Tool
+				icon="more"
+				label={props.label}
+				aria-haspopup="menu"
+				aria-expanded={!!menu}
+				onClick={() => (menu ? close() : show())}
+				onKeyDown={(e) => {
+					if (e.key === 'ArrowDown') {
+						e.preventDefault();
+						e.stopPropagation();
+						show();
+					}
+				}}
+			/>
+			{menu &&
+				wp.element.createPortal(
+					<div className="sop sop-menu-host">
+						<div
+							ref={popup}
+							role="menu"
+							aria-label={props.label}
+							className="sop-menu"
+							onKeyDown={(e) => {
+								if (
+									![
+										'ArrowUp',
+										'ArrowDown',
+										'Home',
+										'End',
+										'Escape',
+										'Tab',
+									].includes(e.key)
+								)
+									return;
+								e.stopPropagation();
+								if (e.key === 'Tab') {
+									close();
+									return;
+								}
+								e.preventDefault();
+								if (e.key === 'Escape') {
+									close();
+									return;
+								}
+								const items = enabled();
+								const current = items.indexOf(e.target as HTMLButtonElement);
+								const next =
+									e.key === 'Home'
+										? 0
+										: e.key === 'End'
+											? items.length - 1
+											: (current +
+													(e.key === 'ArrowUp' ? -1 : 1) +
+													items.length) %
+												items.length;
+								items[next]?.focus();
+							}}
+						>
+							{menu.items.map((item, i) => (
+								<Button
+									key={i}
+									role="menuitem"
+									tabIndex={-1}
+									icon={item.icon}
+									tone={item.destructive ? 'warning' : 'plain'}
+									disabled={item.disabled}
+									onClick={() => {
+										close();
+										if (item.confirm) confirm(item);
+										else item.run();
+									}}
+								>
+									{item.label}
+								</Button>
+							))}
+						</div>
+					</div>,
+					menu.host,
+				)}
+			{pending && (
+				<Confirm
+					title={pending.label}
+					accept={__('Continue', 'siteorigin-panels')}
+					cancel={() => confirm(null)}
+					ok={() => {
+						confirm(null);
+						pending.run();
+					}}
+					warning={pending.destructive}
+				>
+					<p>{__('Apply this action to the selected content?', 'siteorigin-panels')}</p>
+				</Confirm>
+			)}
+		</div>
+	);
+}
