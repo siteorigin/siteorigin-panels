@@ -2,6 +2,7 @@ import { config, endpoint } from './config.ts';
 import { read, write, type Layout } from './layout.ts';
 import { Recovery, type Receipt, type Copy, type RecoveryView } from './recovery.ts';
 import { downloadSource } from './transfer.ts';
+import { staysOpen } from './unsaved.ts';
 import { Button, Confirm, Icon, Message } from './ui.tsx';
 
 const { useEffect, useRef, useState } = wp.element;
@@ -81,14 +82,12 @@ export function useRecovery(container: HTMLElement, enabled: boolean, original: 
 			worker.stop();
 			request?.abort();
 		}
-		function submit(event: SubmitEvent) {
-			// A native preview posts to a second window. Keep this document active.
-			if (form?.target && form.target !== '_self') return;
-			if (form?.querySelector<HTMLInputElement>('#wp-preview')?.value === 'dopreview') return;
+		const submit = (event: SubmitEvent) => {
+			if (staysOpen(form, event)) return;
 			queueMicrotask(() => {
 				if (!event.defaultPrevented) stop();
 			});
-		}
+		};
 		form.addEventListener('submit', submit);
 		return () => {
 			stop();

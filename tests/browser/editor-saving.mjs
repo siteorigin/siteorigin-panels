@@ -16,6 +16,7 @@ import {
 	post,
 	insert,
 	saveBlock,
+	stayOnPage,
 	whileValidating,
 } from './editor-page.mjs';
 
@@ -281,5 +282,43 @@ test(
 		assert.equal(saved.status, 'draft');
 		assert.match(saved.content.raw, /Coastal routes/);
 		assert.doesNotMatch(saved.content.raw, /Several hiking routes|A better route/);
+	},
+);
+
+test(
+	'Classic warns on navigation after layout edits but undo and successful saves leave cleanly',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const unexpected = [];
+		const leave = async (prompt) => {
+			unexpected.push(prompt.type());
+			await prompt.accept();
+		};
+		await control(board, 'One column').click();
+		page.on('dialog', leave);
+		await saveClassic(page);
+		page.off('dialog', leave);
+		await board.waitFor();
+		assert.deepEqual(unexpected, []);
+		await addText(page, board, 'Unsaved changes', 'Hold this thought.');
+		await stayOnPage(page);
+		assert.equal((await layout(page)).widgets[0].title, 'Unsaved changes');
+		await control(board, 'Undo').click();
+		assert.equal((await layout(page)).widgets.length, 0);
+		page.on('dialog', leave);
+		await page.reload({ waitUntil: 'domcontentloaded' });
+		page.off('dialog', leave);
+		await board.waitFor();
+		assert.deepEqual(unexpected, []);
+		await addText(page, board, 'Pending changes', 'A prevented form submit is not a save.');
+		await page.evaluate(() => {
+			const form = document.querySelector('[data-so-post]').closest('form');
+			form.addEventListener('submit', (event) => event.preventDefault(), { once: true });
+			form.requestSubmit();
+		});
+		await stayOnPage(page);
+		assert.equal((await layout(page)).widgets[0].title, 'Pending changes');
 	},
 );

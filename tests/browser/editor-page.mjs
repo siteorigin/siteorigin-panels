@@ -167,3 +167,13 @@ export async function whileValidating(page, check, reject = false) {
 		resume();
 	}
 }
+
+/** Dismiss the navigation warning as a user choosing to stay would. */
+export async function stayOnPage(page) {
+	const warning = page.waitForEvent('dialog', { timeout: 6000 }).then(async (prompt) => {
+		await prompt.dismiss();
+		return prompt.type();
+	});
+	await page.evaluate(() => window.location.reload());
+	assert.equal(await warning, 'beforeunload');
+}

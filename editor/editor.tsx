@@ -13,6 +13,7 @@ import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config, textWidget } from './config.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
+import { guardChanges } from './unsaved.ts';
 import { retainPane } from './controls.ts';
 import { fieldPortal } from './field-portals.tsx';
 import { bool, detached, emptyPane, read, write, type Layout, type Page } from './layout.ts';
@@ -132,6 +133,10 @@ function initialize(container: HTMLElement, options: Options) {
 	container.querySelectorAll(':scope > [data-so-root]').forEach((copy) => copy.remove());
 	container.append(element);
 	const parentForm = container.closest<HTMLFormElement>('form');
+	const unsaved =
+		parentForm && (isPost || home) && loaded !== 'locked'
+			? guardChanges(parentForm, initial)
+			: undefined;
 	const events = subscriptions();
 	const classic = isPost ? document.getElementById('postdivrich') : null;
 	const previousHidden = classic?.hidden;
@@ -147,6 +152,7 @@ function initialize(container: HTMLElement, options: Options) {
 
 	function publish(layout: Layout) {
 		const serialized = JSON.stringify(layout);
+		unsaved?.changed(serialized);
 		if (source) {
 			source.value = serialized;
 			source.disabled = false;
@@ -196,6 +202,7 @@ function initialize(container: HTMLElement, options: Options) {
 		undo: () => run((api) => api.undo()),
 		redo: () => run((api) => api.redo()),
 		remove: () => {
+			unsaved?.remove();
 			release?.();
 			if (alias) source.classList.remove('siteorigin-panels-data-field');
 			if (source && window.jQuery?.(source).data('builder') === controller)
@@ -319,6 +326,7 @@ function initialize(container: HTMLElement, options: Options) {
 						? (next, layout) => {
 								intent(container, next);
 								if (next !== 'cancel') publish(layout);
+								else unsaved?.refresh();
 							}
 						: undefined
 				}
