@@ -1,5 +1,6 @@
 import { config, endpoint } from './config.ts';
-import { readStored, write, type Layout } from './layout.ts';
+import { readStored, recoveryLayout, write, type Layout } from './layout.ts';
+import type { Commands } from './builder.tsx';
 import { Recovery, type Receipt, type Copy, type RecoveryView } from './recovery.ts';
 import { downloadSource } from './transfer.ts';
 import { staysOpen } from './unsaved.ts';
@@ -74,7 +75,7 @@ export function useRecovery(container: HTMLElement, enabled: boolean, original: 
 				update,
 				setToken: (token) => tokenField(container, token),
 			},
-			write(readStored(original)),
+			write(readStored(original, container.dataset.soOrder)),
 		);
 		session.current = worker;
 		void worker.load();
@@ -99,11 +100,21 @@ export function useRecovery(container: HTMLElement, enabled: boolean, original: 
 	return {
 		view,
 		change: (value: Layout) => session.current?.change(value),
-		use: (copy: Copy, restore: (value: Layout) => boolean) =>
-			session.current?.accept(copy, restore),
+		use: (copy: Copy, restore: Commands['restore']) =>
+			session.current?.accept(copy, (data) => restore(data, copy.order)),
 		discard: (copy: Copy) => session.current?.discard(copy),
 		retry: () => session.current?.load(),
 	};
+}
+
+function downloadCopy(copy: Copy) {
+	let data = copy.panelsData;
+	try {
+		data = recoveryLayout(data, copy.order);
+	} catch {
+		// An unreadable recovery point is still worth retaining verbatim.
+	}
+	downloadSource(JSON.stringify(data, null, 2), 'siteorigin-recovery');
 }
 
 function when(seconds: number) {
@@ -203,15 +214,7 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 					>
 						{wp.i18n.__('Restore layout', 'siteorigin-panels')}
 					</Button>
-					<Button
-						disabled={deleting}
-						onClick={() =>
-							downloadSource(
-								JSON.stringify(copy.panelsData, null, 2),
-								'siteorigin-recovery',
-							)
-						}
-					>
+					<Button disabled={deleting} onClick={() => downloadCopy(copy)}>
 						{wp.i18n.__('Download copy', 'siteorigin-panels')}
 					</Button>
 					<Button tone="plain" disabled={deleting} onClick={() => ask('discard')}>

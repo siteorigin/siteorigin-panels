@@ -49,6 +49,8 @@ The generated public HTML and SEO analysis omit a Layout when the Layout or one 
 
 The classic post editor saves a private recovery copy after applied changes. It waits for five quiet seconds and schedules a save at least every 30 seconds during continuous editing. A copy can expire after 24 hours or earlier if the host clears temporary data. The editor offers restore, download and discard controls, and warns about a newer saved page. It never silently restores or publishes a copy. Gutenberg, the Customizer, sidebars and nested fields use their host’s save mechanisms. If the layout cannot be read safely, download the original data before trying to repair it.
 
+If another editor has moved rows since your session closed, choose **Download copy** before restoring. The file keeps the order of the rows and nested widgets from your session and can be imported into a separate draft. Restoring replaces the open layout. Use **Undo** to return to the newer layout before saving.
+
 ## Embed a layout
 
 Use the registered WordPress `so-panels-admin` script and associated styles. The browser API is `window.SiteOriginPanels`. Wait for the `siteorigin.panels.ready` action or load the integration after the editor script.

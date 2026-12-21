@@ -23,19 +23,20 @@ export function orderHint(value: unknown): LayoutOrder | undefined {
 /** JSON objects put integer-like names first when enumerated by JavaScript.
  * Honor the order supplied by WordPress only for a complete matching set.
  * An array is already explicit, including a new dense write after an edit. */
-export function orderedKeys(value: Collection, hint?: string[]) {
-	const keys = Object.keys(value);
-	if (
-		Array.isArray(value) ||
-		!Array.isArray(hint) ||
-		hint.length !== keys.length ||
-		new Set(hint).size !== keys.length ||
-		!hint.every(
+export function matchesOrder(value: object, hint?: string[]): hint is string[] {
+	return (
+		!Array.isArray(value) &&
+		Array.isArray(hint) &&
+		hint.length === Object.keys(value).length &&
+		new Set(hint).size === hint.length &&
+		hint.every(
 			(name) => typeof name === 'string' && Object.prototype.hasOwnProperty.call(value, name),
 		)
-	)
-		return keys;
-	return hint;
+	);
+}
+
+export function orderedKeys(value: Collection, hint?: string[]) {
+	return matchesOrder(value, hint) ? hint : Object.keys(value);
 }
 
 export function collection(value: unknown, mode: Mode, order?: string[]) {

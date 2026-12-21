@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { cli, localSite } from './editor-cli.mjs';
 import { session } from './session.mjs';
 import {
@@ -243,6 +244,102 @@ export async function checkStoredOrder(t, block) {
 		[nested[0], nested[1], 'Restored line', nested[3]],
 	);
 	if (block) assert.deepEqual(moved[1], after[1]);
+}
+
+export async function checkInterruptedOrder(t) {
+	localSite('');
+	const page = await session(t);
+	const first = await session(t);
+	const id = seed(t, false);
+	const original = inspect(id, false)[0];
+	const path = 'post.php?post=' + id + '&action=edit&siteorigin_panels=1';
+	const route = '/siteorigin-panels/v3/autosave';
+	const recovery = () =>
+		page.evaluate(
+			async ({ route, id }) => (await wp.apiFetch({ path: route + '?postId=' + id })).draft,
+			{ route, id },
+		);
+
+	// Two editing sessions start from the same document. One writes a recovery
+	// point and closes without saving. The other changes the layout structure.
+	const ready = page.waitForResponse(
+		(response) =>
+			response.request().method() === 'GET' &&
+			decodeURIComponent(response.url()).includes(route),
+	);
+	await open(page, path);
+	const board = classic(page);
+	await checkCards(board, names);
+	assert.equal((await ready).status(), 200);
+	await first.clock.install();
+	await open(first, path);
+	const before = classic(first);
+	await checkCards(before, names);
+	await before.locator('.sop-card-main').nth(2).click();
+	const pane = dialog(first).locator('[data-so-editor="field"]').first();
+	await checkCards(pane, nested);
+	await pane.locator('.sop-card-main').first().click();
+	await textbox(first, 'Title').fill('Keeper cottage');
+	await apply(first);
+	await apply(first);
+	await first.clock.fastForward(5500);
+	await first.locator('input[name="so_panels_autosave_token"]').waitFor({ state: 'attached' });
+	await first.close();
+	const pending = await recovery();
+	assert.equal(pending.stale, false);
+	assert.deepEqual(pending.order, original.order);
+	assert.equal(
+		pending.panelsData.widgets.details.panels_data.widgets.tower.title,
+		'Keeper cottage',
+	);
+	assert.deepEqual(inspect(id, false)[0], original);
+
+	await board.locator('.so-row-move').last().press('ArrowUp');
+	const moved = [names[3], names[0], names[1], names[2]];
+	await checkCards(board, moved);
+	await saveClassic(page);
+	await checkCards(board, moved);
+	const banner = board.locator('.sop-recovery');
+	await banner.getByText(/page has changed since then/).waitFor();
+	const stale = await recovery();
+	assert.equal(stale.stale, true);
+	assert.deepEqual(stale.order, pending.order);
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		control(banner, 'Download copy').click(),
+	]);
+	const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
+	const restored = ['Keeper cottage', ...nested.slice(1)];
+	assert.deepEqual(
+		backup.widgets.map((widget) => widget.title || widget.panels_info.label),
+		names,
+	);
+	assert.deepEqual(
+		backup.widgets[2].panels_data.widgets.map((widget) => widget.title),
+		restored,
+	);
+	assert.deepEqual(backup.custom, original.doc.custom);
+	assert.ok(await form(page).isDisabled());
+	await control(banner, 'Restore layout').click();
+	await control(dialog(page), 'Cancel').click();
+	await checkCards(board, moved);
+	await control(banner, 'Restore layout').click();
+	await control(dialog(page), 'Restore layout').click();
+	await checkCards(board, names);
+	assert.deepEqual(await layout(page), backup);
+	await control(board, 'Undo').click();
+	await checkCards(board, moved);
+	await control(board, 'Redo').click();
+	await checkCards(board, names);
+	await saveClassic(page);
+	await checkCards(board, names);
+	const saved = inspect(id, false)[0].doc;
+	assert.deepEqual(
+		saved.widgets[2].panels_data.widgets.map((widget) => widget.title),
+		restored,
+	);
+	assert.equal(saved.widgets[2].builder_id, 'nested-waypoints');
+	assert.equal(await recovery(), null);
 }
 
 export async function checkDuplicateOrder(t) {

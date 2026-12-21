@@ -7,6 +7,7 @@ import {
 	collection,
 	copy,
 	entry,
+	matchesOrder,
 	orderHint,
 	orderedKeys,
 	type Collection,
@@ -383,6 +384,26 @@ export function portable(page: Page): Layout {
 
 export function previewLayout(page: Page): Layout {
 	return page.reordered || page.order?.nested ? portable(page) : write(page);
+}
+
+/** A recovery point can predate a structural change in another session.
+ * Preserve matching records, but make older snapshots self-contained before
+ * applying them to a different layout or offering them as a download. */
+export function recoveryLayout(source: Layout, order?: LayoutOrder, current?: Page) {
+	if (!order) return source;
+	const saved = readStored(source, order, false);
+	for (const field of ['grids', 'grid_cells', 'widgets'] as const) {
+		const expected = order[field];
+		if (expected && !matchesOrder(saved.original![field], expected))
+			throw new LayoutError('indices');
+	}
+	if (
+		current &&
+		originalStructure(current) &&
+		JSON.stringify(current.order) === JSON.stringify(order)
+	)
+		return source;
+	return portable(saved);
 }
 
 /** API updates to the current layout can retain a known set of historical

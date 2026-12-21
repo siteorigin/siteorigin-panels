@@ -1,4 +1,4 @@
-import type { LayoutOrder } from './collections.ts';
+import { matchesOrder, type LayoutOrder } from './collections.ts';
 import { decode, record, type Data } from './layout.ts';
 
 export type LayoutOrders = ({ builderId?: string; order: LayoutOrder } | null)[];
@@ -13,12 +13,7 @@ function matches(data: Data, order: LayoutOrder) {
 		const expected = order[part];
 		if (!expected) continue;
 		const source = data[part];
-		if (
-			!record(source) ||
-			Object.keys(source).length !== expected.length ||
-			!expected.every((key) => Object.prototype.hasOwnProperty.call(source, key))
-		)
-			return false;
+		if (!record(source) || !matchesOrder(source, expected)) return false;
 	}
 	if (order.nested) {
 		const widgets = data.widgets;

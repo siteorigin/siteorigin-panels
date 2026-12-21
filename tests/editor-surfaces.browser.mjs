@@ -12,6 +12,7 @@ import { checkRtl } from './browser/editor-rtl.mjs';
 import {
 	checkClonedOrder,
 	checkDuplicateOrder,
+	checkInterruptedOrder,
 	checkStoredOrder,
 } from './browser/editor-order.mjs';
 
@@ -23,6 +24,11 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 			{ skip, timeout: 120000 },
 			(t) => checkStoredOrder(t, block),
 		);
+	test(
+		'Classic restores an interrupted session after another save changed the original map',
+		{ skip, timeout: 120000 },
+		checkInterruptedOrder,
+	);
 	test(
 		'Gutenberg duplicates a historic block and keeps deep changes separate across saves',
 		{ skip, timeout: 120000 },

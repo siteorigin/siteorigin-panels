@@ -1,7 +1,8 @@
 import type { Layout } from './layout.ts';
+import type { LayoutOrder } from './collections.ts';
 
 export type Receipt = { token: string; modified: number; stale: boolean };
-export type Copy = Receipt & { panelsData: Layout };
+export type Copy = Receipt & { panelsData: Layout; order?: LayoutOrder };
 export type RecoveryView =
 	| { kind: 'idle' }
 	| { kind: 'offer'; copy: Copy; edited: boolean; deleting?: boolean; failed?: boolean }

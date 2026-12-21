@@ -1,5 +1,6 @@
 import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
 import { useViewEvents } from './view-events.ts';
+import type { LayoutOrder } from './collections.ts';
 import { permissions, allowedChange, editable, recoveryPage, type Supports } from './supports.ts';
 import { usePostId } from './context.ts';
 import { fieldControls } from './legacy-form.tsx';
@@ -32,6 +33,7 @@ import {
 	merge,
 	newRow,
 	readStored,
+	recoveryLayout,
 	replacement,
 	rowEdit,
 	rowInsert,
@@ -83,7 +85,7 @@ type Modal =
 export type Commands = {
 	getData: () => Layout;
 	setData: (value: unknown) => void;
-	restore: (value: Layout) => boolean;
+	restore: (value: Layout, order?: LayoutOrder) => boolean;
 	addRow: () => void;
 	addWidget: () => void;
 	showHistory: () => void;
@@ -467,11 +469,12 @@ function Editor({
 				apply(next, wp.i18n.__('Change layout', 'siteorigin-panels'));
 				if (hostState.current === history) scope.loading = false;
 			},
-			restore: (data) => {
+			restore: (data, order) => {
 				try {
+					const prior = current(history);
 					const next = recoveryPage(
-						current(history),
-						replacement(current(history), data, false),
+						prior,
+						replacement(prior, recoveryLayout(data, order, prior), false),
 						supports,
 					);
 					if (next && hostState.current === history) {

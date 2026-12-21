@@ -11,6 +11,7 @@ import {
 	previewLayout,
 	read,
 	readStored,
+	recoveryLayout,
 	replacement,
 	rowEdit,
 	rowInsert,
@@ -122,6 +123,21 @@ test('Mixed index previews, clipboard, and structural edits are complete in disp
 		widgets: { dawn: make('First', 'bay'), dusk: make('Last', 'bay') },
 	};
 	assert.deepEqual(previewLayout(readStored(named)), named);
+});
+
+test('Recovery points retain matching map keys, including edited text, and reindex stale copies for a different document', () => {
+	const data = historical();
+	const page = readStored(data, order);
+	const updated = edit(page);
+	assert.equal(recoveryLayout(data, order, updated), data);
+	assert.deepEqual(write(replacement(updated, recoveryLayout(data, order, updated))), data);
+	expectDense(recoveryLayout(data, order, rowInsert(updated, 0, newRow())));
+	expectDense(recoveryLayout(data, order, emptyPage()));
+	expectDense(recoveryLayout(data, order));
+	const partial = historical();
+	delete partial.widgets.flora;
+	assert.throws(() => recoveryLayout(partial, order), LayoutError);
+	assert.throws(() => recoveryLayout(partial, order, page), LayoutError);
 });
 
 test('A contiguous map stored in reverse order becomes a correctly ordered list at its first edit', () => {
