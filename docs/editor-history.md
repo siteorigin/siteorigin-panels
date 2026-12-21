@@ -51,6 +51,12 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ## Interaction and styles
 
+### Extension controls
+
+The field renderer introduced in `ec9588ff` can update more than one value. Commit `8d06075e` added a filter for companion settings. Commit `73154cf4` gave add-ons a setup event after the controls mount. The column index in `0ee69066` matters when a theme supplies different controls for each column.
+
+The [style control tests](../tests/browser/editor-styles.mjs) round-trip a real PHP renderer in Classic and Gutenberg. They check a failed request and retry, a nested toggle, two changes in the same event, column and widget context, reset and unrelated extension data. Commit `9dbb2c28` added a fallback URL, and `53e2bac5` updated related fields when media is removed. The older Premium check covers a separate attachment and external video URL, Retina Background Images, the calendar and a time list that sends a non-bubbling change event.
+
 ### Editing language and text input
 
 Earlier changes `ef0fa3bb`, `147a0004` and `f702de7d` established WordPress script translations and localized editor settings. The editor also reads the administration document’s language when matching text, sorting widget names and formatting times. The public page and its preview can use a separate language.
@@ -134,6 +140,8 @@ Use separate local English WordPress installs, one with a classic theme and one 
 
 | Install | Command | Effects |
 | --- | --- | --- |
+| Local WordPress with both post editors | `WP_TEST_STYLE_FORMS=1 node --test tests/editor-surfaces.browser.mjs` | Requires `WP_ROOT` and `WP_CLI_PATH`. Temporarily links a test field provider in the must-use plugin directory. Saves drafts in both editors. |
+| Premium 1.x with Retina Background Images, Video Background and Toggle Visibility, plus one local video attachment | `WP_TEST_LEGACY_PREMIUM_STYLES=1 node --test tests/editor-surfaces.browser.mjs` | Selects existing media and saves a draft twice. Leaves the source media unchanged. |
 | Local WordPress with both post editors | `WP_TEST_EDITOR_ORDER=1 node --test tests/editor-surfaces.browser.mjs` | Requires `WP_ROOT` and `WP_CLI_PATH`. Creates marked drafts with preexisting mixed indexes using WP-CLI with plugins skipped for seeding. Exercises the active plugins through real editor saves and removes the fixture drafts. |
 | Block theme with the Site Editor | `WP_TEST_SITE_EDITOR=1 node --test tests/editor-surfaces.browser.mjs` | Creates uniquely named template, template part, synced pattern and draft records. Opens each in its WordPress editor, edits the referenced originals and verifies the draft, template and portable copies separately. Removes the temporary records by their returned REST IDs. |
 | Block theme with the Site Editor and WP-CLI | `WP_TEST_SITE_ORDER=1 node --test tests/editor-surfaces.browser.mjs` | Set `WP_ROOT` and `WP_CLI_PATH` on the matching local install. Creates a page, template, template part and synced pattern with deliberately similar historical keys in different orders. Edits each first widget and verifies the saved order, untouched references and fresh preview before deleting the temporary records. |

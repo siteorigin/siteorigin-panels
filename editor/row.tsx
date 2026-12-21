@@ -667,6 +667,7 @@ export function RowDialog({
 						<Styles
 							type="cell"
 							key={column.key}
+							cellIndex={selected}
 							style={fields(column.fields.style)}
 							onChange={(style) =>
 								update({
@@ -761,7 +762,7 @@ export function ColumnDialog({
 			}
 		>
 			<div className="sop-inset">
-				<Styles type="cell" style={style} onChange={set} />
+				<Styles type="cell" cellIndex={index} style={style} onChange={set} />
 			</div>
 		</Dialog>
 	);

@@ -11,6 +11,7 @@ import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
 import { checkHidden } from './browser/editor-nested.mjs';
+import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
 import {
 	checkClonedOrder,
 	checkDuplicateOrder,
@@ -18,6 +19,20 @@ import {
 	checkNumberedRows,
 	checkStoredOrder,
 } from './browser/editor-order.mjs';
+
+if (process.env.WP_TEST_LEGACY_PREMIUM_STYLES === '1')
+	test(
+		'Older Premium calendars and background media controls remain editable',
+		{ skip, timeout: 120000 },
+		checkOlderPremium,
+	);
+
+if (process.env.WP_TEST_STYLE_FORMS === '1')
+	test(
+		'Server style controls initialize in the right panel and keep edits on save',
+		{ skip, timeout: 120000 },
+		checkStyles,
+	);
 
 if (process.env.WP_TEST_CLASSIC_FLEX === '1')
 	test(

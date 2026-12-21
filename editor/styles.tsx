@@ -12,6 +12,16 @@ import { swatches } from './presets.ts';
 import { ImageField } from './media.tsx';
 import { Button, Confirm, ExtensionGuard, ExtensionNotice, Icon, Search, Tool } from './ui.tsx';
 import { editorFilter } from './hooks.ts';
+import {
+	FormStatus,
+	MediaValues,
+	resetCompanions,
+	ServerStyle,
+	supplied,
+	useStyleForm,
+	VideoStyle,
+	type StyleForm,
+} from './style-extensions.tsx';
 
 const { sprintf } = wp.i18n;
 const { useState } = wp.element;
@@ -22,6 +32,7 @@ type ControlProps = {
 	style: Data;
 	onChange: (next: Data) => void;
 	context: StyleContext;
+	form: StyleForm;
 };
 
 function Color({
@@ -184,7 +195,7 @@ function Radio({
 	);
 }
 
-function Control({ spec, name, style, onChange, context }: ControlProps) {
+function Control({ spec, name, style, onChange, context, form }: ControlProps) {
 	const label = display(spec.label || spec.name || name);
 	const raw = style[name] ?? spec.default;
 	const value = string(raw);
@@ -209,7 +220,15 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 	});
 	if (!custom.ok) return <ExtensionNotice />;
 	if (custom.value) return <ExtensionGuard name="styleControl">{custom.value}</ExtensionGuard>;
+	if (supplied(spec)) {
+		if (!form.ready) return null;
+		const markup = form.markup?.[name];
+		if (typeof markup === 'string' && markup)
+			return <ServerStyle name={name} label={label} patch={form.patch} markup={markup} />;
+	}
 	switch (spec.type) {
+		case 'video_background':
+			return <VideoStyle name={name} label={label} style={style} onChange={onChange} />;
 		case 'toggle':
 		case 'checkbox':
 			return (
@@ -222,18 +241,27 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 						/>
 						{label}
 					</label>
-					{bool(raw) && spec.fields && (
-						<div className="sop-fields">
-							{Object.entries(spec.fields).map(([id, field]) => (
-								<Control
-									key={id}
-									name={id.startsWith(name + '_') ? id : name + '_' + id}
-									spec={field}
-									style={style}
-									onChange={onChange}
-									context={context}
-								/>
-							))}
+					{spec.fields && (
+						<div className="sop-fields" hidden={!bool(raw)}>
+							{Object.entries(spec.fields).map(([id, field]) => {
+								const child = id.startsWith(name + '_') ? id : name + '_' + id;
+								return (
+									<div
+										key={id}
+										className={fieldClass(child, field)}
+										data-so-style-field={child}
+									>
+										<Control
+											name={child}
+											spec={field}
+											style={style}
+											onChange={onChange}
+											context={context}
+											form={form}
+										/>
+									</div>
+								);
+							})}
 						</div>
 					)}
 				</div>
@@ -270,14 +298,17 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 		}
 		case 'image':
 			return (
-				<ImageField
-					label={label}
-					id={raw}
-					url={style[name + '_fallback']}
-					onChange={(image, url) =>
-						onChange({ ...style, [name]: image, [name + '_fallback']: url })
-					}
-				/>
+				<>
+					<MediaValues name={name} id={raw} url={style[name + '_fallback']} />
+					<ImageField
+						label={label}
+						id={raw}
+						url={style[name + '_fallback']}
+						onChange={(image, url) =>
+							onChange({ ...style, [name]: image, [name + '_fallback']: url })
+						}
+					/>
+				</>
 			);
 		case 'color':
 			return (
@@ -358,6 +389,8 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 				<label className="sop-field">
 					<span>{label}</span>
 					<input
+						data-so-style-input={name}
+						name={'style[' + name + ']'}
 						type={
 							['number', 'url', 'date', 'time', 'email', 'datetime-local'].includes(
 								spec.type,
@@ -377,6 +410,14 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 	}
 }
 
+function fieldClass(key: string, spec: StyleField) {
+	return (
+		'style-field-wrapper sop-control sop-control--' +
+		spec.type +
+		(/^[a-z0-9_-]+$/i.test(key) ? ' so-field-' + key : '')
+	);
+}
+
 function ordered<T extends { priority?: number }>(items: Record<string, T>): [string, T][] {
 	return Object.entries(items)
 		.filter(([, item]) => !!item)
@@ -385,11 +426,13 @@ function ordered<T extends { priority?: number }>(items: Record<string, T>): [st
 // Older layouts may include options from extensions that are disabled
 // today. Reset the fields this form can edit, including inactive toggle
 // children, and keep all other keys in the draft.
-function defaultsFor(style: Data, specs: Record<string, StyleField>) {
+function defaultsFor(style: Data, specs: Record<string, StyleField>, form: StyleForm) {
 	const remaining = { ...style };
 	function remove(name: string, spec: StyleField) {
-		if (!spec || spec.type === 'hidden') return;
+		if (!spec || spec.type === 'hidden' || (!form.ready && supplied(spec))) return;
 		delete remaining[name];
+		if (spec.type === 'image' || spec.type === 'video_background')
+			delete remaining[name + '_fallback'];
 		if (spec.type === 'toggle' || spec.type === 'checkbox') {
 			for (const [id, child] of Object.entries(spec.fields || {})) {
 				remove(id.startsWith(name + '_') ? id : name + '_' + id, child);
@@ -404,26 +447,31 @@ export function Styles({
 	type,
 	style,
 	widgetClass,
+	cellIndex,
 	onChange,
 }: StyleContext & { onChange: (next: Data) => void }) {
 	// A control may update several related values at once. Never expose the
 	// shared row, cell or widget draft to a third-party callback.
-	const context = { type, style: detached(style), widgetClass };
+	const context = { type, style: detached(style), widgetClass, cellIndex };
 	const [search, setSearch] = useState('');
 	const [reset, confirmReset] = useState(false);
 	let specs = config.styles[type] || {};
+	let failed = false;
 	if (
 		wp.hooks?.hasFilter?.('siteorigin.panels.styleFields') !== false ||
 		wp.hooks?.hasFilter?.('siteorigin.panels.styleControl') !== false
 	) {
 		const filtered = editorFilter('styleFields', detached(specs), context);
-		if (!filtered.ok) return <ExtensionNotice />;
-		specs = filtered.value;
+		if (!filtered.ok) failed = true;
+		else specs = filtered.value;
 	}
+	const form = useStyleForm(specs, context, onChange);
+	if (failed) return <ExtensionNotice />;
 	const groups = { ...config.styleGroups[type] };
-	const remaining = defaultsFor(style, specs);
+	const remaining = defaultsFor(style, specs, form);
 	const query = searchCase(search.trim());
 	const byGroup = new Map<string, [string, StyleField][]>();
+	const hidden = new Set<string>();
 	for (const [id, spec] of ordered<StyleField>(specs)) {
 		if (!spec || spec.type === 'hidden') continue;
 		const group = spec.group || 'theme';
@@ -441,14 +489,14 @@ export function Styles({
 				].join(' '),
 			).includes(query)
 		)
-			continue;
+			hidden.add(id);
 		if (!groups[group]) groups[group] = { name: group, priority: 100 };
 		if (!byGroup.has(group)) byGroup.set(group, []);
 		byGroup.get(group)?.push([id, spec]);
 	}
 	const list = ordered(groups).filter(([id]) => byGroup.has(id));
 	return (
-		<div className="sop-styles">
+		<div className="sop-styles" ref={form.root} key={form.version}>
 			<div className="sop-style-search">
 				<Search
 					value={search}
@@ -456,9 +504,11 @@ export function Styles({
 					placeholder={wp.i18n.__('Search settings', 'siteorigin-panels')}
 				/>
 			</div>
-			{!list.length && (
-				<p>{wp.i18n.__('No settings match your search.', 'siteorigin-panels')}</p>
-			)}
+			<FormStatus form={form} />
+			{(!list.length ||
+				[...byGroup.values()].every((entries) =>
+					entries.every(([id]) => hidden.has(id)),
+				)) && <p>{wp.i18n.__('No settings match your search.', 'siteorigin-panels')}</p>}
 			{list.map(([id, group], index) => {
 				const entries = byGroup.get(id) || [];
 				const count = entries.filter(([key]) =>
@@ -468,7 +518,8 @@ export function Styles({
 					<details
 						className="sop-section"
 						data-so-style-group={id}
-						key={id + Boolean(query)}
+						key={id}
+						hidden={entries.every(([key]) => hidden.has(key))}
 						open={!!query || index === 0}
 					>
 						<summary>
@@ -481,17 +532,15 @@ export function Styles({
 								<div
 									key={key}
 									data-so-style-field={key}
-									className={
-										'sop-control sop-control--' +
-										spec.type +
-										(/^[a-z0-9_-]+$/i.test(key) ? ' so-field-' + key : '')
-									}
+									className={fieldClass(key, spec)}
+									hidden={hidden.has(key)}
 								>
 									<Control
 										name={key}
 										spec={spec}
 										style={style}
 										context={context}
+										form={form}
 										onChange={onChange}
 									/>
 									{spec.description && (
@@ -514,8 +563,10 @@ export function Styles({
 					accept={wp.i18n.__('Reset styles', 'siteorigin-panels')}
 					warning
 					ok={() => {
+						const restored = resetCompanions(remaining, form);
 						confirmReset(false);
-						onChange(remaining);
+						form.refresh();
+						onChange(restored);
 					}}
 					cancel={() => confirmReset(false)}
 				>

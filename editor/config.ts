@@ -41,7 +41,7 @@ export type StyleField = {
 	placeholder?: string;
 };
 export type Group = { name?: string; label?: string; priority?: number };
-export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
+export type StyleContext = { type: Scope; style: Data; widgetClass?: string; cellIndex?: number };
 export type BuilderInput = {
 	value: unknown;
 	layoutOrder?: unknown;
@@ -70,6 +70,7 @@ export type LegacyOptions = {
 };
 export type Config = {
 	toolsUrl?: string;
+	styleFormTypes?: string[];
 	layoutOrders?: import('./block-order.ts').LayoutOrders;
 	postLoop?: {
 		templates: Record<string, string>;

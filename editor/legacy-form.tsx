@@ -1,3 +1,4 @@
+import { mountForm } from './form-markup.ts';
 import { className, config, failure, layoutClass, post, widgetDefinition } from './config.ts';
 import { usePostId } from './context.ts';
 import { listedControls, readForm } from './controls.ts';
@@ -79,50 +80,6 @@ async function widgetForm(
 			data: { status: response.status },
 		};
 	return result;
-}
-
-// The server runs the registered widget's form() and in_widget_form filters.
-// Only insert passive controls. Integrations initialize via panelsopen or the
-// WordPress hook below, never by executing scripts carried in a form response.
-function mountForm(node: HTMLElement, markup: string) {
-	const template = node.ownerDocument.createElement('template');
-	template.innerHTML = markup;
-	const body = template.content;
-	body.querySelectorAll(
-		'script,style,iframe,embed,object,link,meta,base,svg,math,template,noscript',
-	).forEach((element) => element.remove());
-	body.querySelectorAll('*').forEach((element) => {
-		for (const { name, value } of Array.from(element.attributes)) {
-			if (
-				/^on/i.test(name) ||
-				['form', 'formaction', 'srcdoc', 'srcset', 'action', 'autofocus', 'is'].includes(
-					name,
-				)
-			)
-				element.removeAttribute(name);
-			if (name === 'style' && !/^\s*display\s*:\s*none\s*;?\s*$/i.test(value))
-				element.removeAttribute('style');
-			if (
-				['href', 'src', 'xlink:href', 'poster'].includes(name) &&
-				!/^\s*(?:https?:\/\/|\/(?!\/)|#)/i.test(value)
-			)
-				element.removeAttribute(name);
-		}
-		if (element.tagName === 'BUTTON') element.setAttribute('type', 'button');
-		if (
-			element.tagName === 'INPUT' &&
-			['submit', 'image', 'reset'].includes((element as HTMLInputElement).type)
-		)
-			element.setAttribute('type', 'button');
-		if (element.tagName === 'A') {
-			element.setAttribute('target', '_blank');
-			element.setAttribute('rel', 'noopener noreferrer');
-		}
-	});
-	body.querySelectorAll('form').forEach((form) =>
-		form.replaceWith(...Array.from(form.childNodes)),
-	);
-	node.replaceChildren(body);
 }
 
 type ACFEditor = {
