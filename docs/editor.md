@@ -47,7 +47,9 @@ When you import a layout, **Insert before** and **Insert after** add its rows an
 
 If current WordPress blocks coexist with an older classic layout, use **View recovery options** to recover the older layout in a separate draft. Opening that link leaves the current document alone.
 
-The conversion dialog checks the Media Library for each attached image. It uses the selected image size and keeps the alternative text, tooltip, caption and link. A thumbnail linked to its media file still opens the full image. A missing size or custom crop keeps the image widget editable in a Layout. The synchronous Gutenberg transform and `asGroup` also keep attachment widgets when the image details are unavailable.
+For WordPress Image widgets, the conversion dialog checks the Media Library for each attachment. It uses the selected image size and keeps the alternative text, tooltip, caption and link. A thumbnail linked to its media file still opens the full image. A missing size or custom crop keeps the image widget editable in a Layout. The synchronous Gutenberg transform and `asGroup` also keep attachment widgets when the image details are unavailable.
+
+A SiteOrigin Image widget can store an attachment and a separate fallback URL. Conversion keeps both in a Widgets Bundle block when available or in a Layout. The widget can then continue to use the fallback if the attachment becomes unavailable.
 
 Simple widget titles keep the heading level and CSS classes from Page Builder’s **Title markup** setting. Text widget titles also retain their heading color. A custom title with additional markup, such as a nested span, stays with the widget. Core blocks can also preserve a simple button’s link settings. Headings inside the body with their own styling, linked headlines, buttons with icons, responsive styles and custom widget fields may need a Widgets Bundle or Layout block.
 
