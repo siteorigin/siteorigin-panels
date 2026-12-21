@@ -136,6 +136,10 @@ final class Admin {
 		return Editor::widgets();
 	}
 
+	public function widgets_sorter( $a, $b ) {
+		return strcasecmp( (string) ( $a['title'] ?? '' ), (string) ( $b['title'] ?? '' ) );
+	}
+
 	public static function get_row_colors() {
 		return Editor::colors();
 	}

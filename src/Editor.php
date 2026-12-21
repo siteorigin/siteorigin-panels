@@ -284,9 +284,12 @@ final class Editor {
 			$bundle         = is_a( $widget, 'SiteOrigin_Widget' );
 			$custom         = strpos( get_class( $widget ), 'SiteOrigin_Panels_' ) === 0;
 			$id             = Widgets::catalogKey( $key, $widget );
+			$title          = wp_strip_all_tags( (string) $widget->name ) ?: __( 'Untitled Widget', 'siteorigin-panels' );
 			$catalog[ $id ] = array(
 				'class'          => $id,
-				'name'           => wp_strip_all_tags( (string) $widget->name ),
+				'name'           => $title,
+				'title'          => $title,
+				'installed'      => true,
 				'id_base'        => $widget->id_base,
 				'description'    => wp_strip_all_tags( (string) ( $widget->widget_options['description'] ?? '' ) ),
 				'groups'         => $widget->widget_options['panels_groups'] ?? array( $bundle || $custom ? 'siteorigin' : 'wordpress' ),
@@ -295,8 +298,29 @@ final class Editor {
 				'acf'            => (bool) AdvancedFields::groups( $widget->id_base ),
 				'formExtensions' => Compatibility::optionFields(),
 			);
+			foreach ( array( 'panels_title', 'panels_title_check_sub_fields' ) as $option ) {
+				if ( isset( $widget->widget_options[ $option ] ) ) {
+					$catalog[ $id ][ $option ] = $widget->widget_options[ $option ];
+				}
+			}
 		}
-		return (array) apply_filters( 'siteorigin_panels_widgets', $catalog );
+		$filtered = (array) apply_filters( 'siteorigin_panels_widgets', $catalog );
+		foreach ( $filtered as $id => $entry ) {
+			if ( ! is_array( $entry ) ) {
+				unset( $filtered[ $id ] );
+				continue;
+			}
+			// Older extensions rename a widget through title. Newer ones use name.
+			$title = $entry['title'] ?? '';
+			if ( ! $title || $title === ( $catalog[ $id ]['title'] ?? null ) ) {
+				$title = $entry['name'] ?? $title;
+			}
+			$label                    = is_scalar( $title ) ? wp_strip_all_tags( (string) $title ) : '';
+			$filtered[ $id ]['name']  = $label;
+			$filtered[ $id ]['title'] = $label;
+		}
+		uasort( $filtered, array( Admin::single(), 'widgets_sorter' ) );
+		return $filtered;
 	}
 
 	public static function colors(): array {

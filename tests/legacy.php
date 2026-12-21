@@ -139,6 +139,27 @@ try {
 	);
 	$all              = Editor::widgets();
 	$expect( isset( $all['TextOne'], $all['TextTwo'] ), 'Two third-party widgets sharing one class' );
+	$one->widget_options['panels_title']                  = 'options.heading';
+	$one->widget_options['panels_title_check_sub_fields'] = true;
+	$rename = static function ( $catalog ) use ( $expect ) {
+		$expect( $catalog['TextOne']['installed'] && $catalog['TextOne']['title'] === $catalog['TextOne']['name'], 'Legacy widget list filter receives installed and title' );
+		$catalog['TextOne']['title'] = 'Zulu';
+		$catalog['TextTwo']['name']  = 'Alpha';
+		$catalog['Uninstalled']      = array(
+			'title'     => 'Recommended',
+			'installed' => false,
+		);
+		return $catalog;
+	};
+	add_filter( 'siteorigin_panels_widgets', $rename, 90 );
+	try {
+		$catalog = Editor::widgets();
+		$expect( $catalog['TextOne']['name'] === 'Zulu' && $catalog['TextTwo']['title'] === 'Alpha' && ! $catalog['Uninstalled']['installed'], 'Names and recommendation states stay consistent' );
+		$expect( $catalog['TextOne']['panels_title'] === 'options.heading' && $catalog['TextOne']['panels_title_check_sub_fields'], 'Nested title declarations reach the editor' );
+		$expect( array_keys( array_intersect_key( $catalog, $factory->widgets ) ) === array( 'TextTwo', 'TextOne' ), 'Renamed catalog entries sorted' );
+	} finally {
+		remove_filter( 'siteorigin_panels_widgets', $rename, 90 );
+	}
 	$keys = array( spl_object_hash( $one ) );
 	if ( function_exists( 'spl_object_id' ) ) {
 		$keys[] = spl_object_id( $one );

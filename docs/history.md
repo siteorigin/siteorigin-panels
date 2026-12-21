@@ -46,6 +46,7 @@ This record links older commits on the develop branch to observable behavior in 
 | b917ff0c, 15fa89af, 928e4e3d, 39fb5a5d, e950e9ca, 1d253fbe | A loop can return IDs or partial records, has its own paging context and may refer to a plugin-supplied template. Resolve registered templates only. Hydrate readable posts before the theme loop. | tests/post-loop.php covers Vantage Grid, ordering, sticky inclusion, per-loop pagination, ID-only queries and restoration after exceptions. The original viewer matrix was compared to the released build on Vantage. |
 | 3c371507, 8dbbf5ba, 0d49c093 | A classic HTML copy may retain row, column and widget metadata even after losing its post meta. Never execute shortcode content to recover it. Older saves can remove escaping inside the wrapper arguments. | tests/reconstruction.php covers filtered annotations, nested layouts, old hidden settings, mixed content rejection, block detection, Unicode, draft-only recovery and an unchanged source. |
 | Widgets Bundle 4f989b35 | The selector can limit total results independently of the archive page size. WordPress offsets are absolute, so later pages must account for earlier results. | tests/post-loop.php combines an offset and maximum number of results across three pages. |
+| `97c0fc5b`, `6184846e`, `0a5ea277` | Widget titles can come from a nested field. A cached Add Widget list could outlive the active theme or settings. | `legacy.php` checks both catalog naming conventions, nested title metadata, recommendations and per-request aliases. |
 
 ## Reviewing changes
 
