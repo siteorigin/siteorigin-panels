@@ -30,7 +30,9 @@ final class PostContentFilters {
 
 	private static function annotate( $attributes, $spec, array $fields ) {
 		if ( ! empty( $spec['style'] ) ) {
-			$attributes['data-style'] = wp_json_encode( $spec['style'] );
+			// esc_attr preserves named HTML entities. A literal &quot; in JSON must
+			// survive the browser's entity decoding before the importer reads it.
+			$attributes['data-style'] = wp_json_encode( $spec['style'], JSON_HEX_AMP | JSON_HEX_TAG );
 		}
 		foreach ( $fields as $key ) {
 			if ( ! isset( $spec[ $key ] ) || ! is_scalar( $spec[ $key ] ) || $spec[ $key ] === '' ) {

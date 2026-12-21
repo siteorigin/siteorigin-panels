@@ -1,6 +1,8 @@
 <?php
 /** Recover a legacy HTML-only mirror and leave its source byte-for-byte intact. */
 use SiteOrigin\Panels\Conversion;
+use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\MirrorImport;
 use SiteOrigin\Panels\Portable;
 use SiteOrigin\Panels\PostContentFilters;
@@ -64,6 +66,29 @@ try {
 	PostContentFilters::remove_filters();
 	$annotated = apply_filters( 'siteorigin_panels_row_attributes', $base, $meta );
 	$expect( $annotated['data-label'] === 'A test' && $annotated['data-ratio'] === 1.2, 'Nested filter removal ended the outer capture.' );
+	$literal    = 'Dunes &quot;Tide&quot; &#38; &amp; Café → "東京"';
+	$special    = array(
+		'label' => $literal,
+		'style' => array(
+			'font' => $literal,
+			'url'  => 'https://example.org/?a=1&b=2',
+		),
+	);
+	$attributes = PostContentFilters::row_attributes( array( 'class' => 'panel-grid' ), $special );
+	$markup     = $region( 'panel-layout', Html::div( $attributes ) . $column . '</div>' );
+	$reloaded   = MirrorImport::read( $markup )['panelsData']['grids'][0] ?? array();
+	$expect( ( $reloaded['style'] ?? null ) === $special['style'], 'HTML entities in a stored style must remain valid JSON after the HTML parser runs.' );
+	$expect( $reloaded['label'] === $literal, 'A literal named entity was decoded inside the stored label.' );
+	$mount = Html::capture(
+		static function () use ( $special ) {
+			Editor::mount( 'child', $special, 'data-so-nested', $special );
+		}
+	);
+	$tree  = new DOMDocument();
+	$tree->loadHTML( '<?xml encoding="UTF-8" ?>' . $mount, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
+	$settings = $tree->getElementsByTagName( 'div' )->item( 0 )->getAttribute( 'data-builder-supports' );
+	$input    = $tree->getElementsByTagName( 'textarea' )->item( 0 )->textContent;
+	$expect( json_decode( $settings, true ) === $special && json_decode( $input, true ) === $special, 'Layout fields must retain literal entities in text and in child settings.' );
 } finally {
 	PostContentFilters::remove_filters( true );
 }

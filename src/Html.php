@@ -43,7 +43,11 @@ final class Html {
 					continue;
 				}
 			}
-			$result .= ' ' . $name . '="' . esc_attr( (string) $value ) . '"';
+			// A saved editor label is plain data. Preserve literal entity spelling.
+			$encoded = $name === 'data-label' || $name === 'data-color-label'
+				? _wp_specialchars( wp_check_invalid_utf8( (string) $value ), ENT_QUOTES, false, true )
+				: esc_attr( (string) $value );
+			$result .= ' ' . $name . '="' . $encoded . '"';
 		}
 		return $result;
 	}

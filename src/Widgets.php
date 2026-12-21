@@ -141,8 +141,19 @@ final class Widgets {
 		if ( is_string( $value ) ) {
 			// A query string is structured data. Running a bare ampersand through
 			// KSES here changes the name of the following argument.
-			return preg_match( '/[<>]|&(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));/i', $value )
-				? wp_kses_post( $value ) : wp_kses_no_null( $value );
+			if ( ! preg_match( '/[<>]|&(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));/i', $value ) ) {
+				return wp_kses_no_null( $value );
+			}
+			$clean = wp_kses_post( $value );
+			// Some WordPress releases pad decimal entities with zeroes. Preserve
+			// their spelling only when padding was the sole change to plain data.
+			if ( $clean !== $value && strpos( $value, '&#' ) !== false && strpbrk( $value, '<>' ) === false ) {
+				$pattern = '/&#0+([0-9]+);/';
+				if ( preg_replace( $pattern, '&#$1;', $clean ) === preg_replace( $pattern, '&#$1;', $value ) ) {
+					return $value;
+				}
+			}
+			return $clean;
 		}
 		if ( is_object( $value ) && get_class( $value ) === 'stdClass' ) {
 			return (object) self::clean( (array) $value, $level + 1 );
