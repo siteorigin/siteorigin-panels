@@ -92,6 +92,36 @@ foreach ( array( array( 0.25, 0.25, 0.5 ), array( 0.4, 0.6 ), array( 1 ) ) as $r
 		}
 	}
 }
+if ( strpos( $mode, 'selectors' ) !== false ) {
+	$defaults                   = array(
+		'background_image_size' => 'full',
+		'background_display'    => 'tile',
+		'border_thickness'      => '3px',
+		'box_shadow'            => false,
+		'box_shadow_color'      => '#124466',
+		'third_party'           => array( 'inactive' => true ),
+	);
+	$data['grids'][1]['style'] += $defaults;
+	foreach ( array( 0, 1 ) as $column ) {
+		$data['grid_cells'][ 3 + $column ]['style'] = $defaults + array(
+			'link_color'       => '#116648',
+			'link_color_hover' => '#414262',
+		);
+		$data['widgets'][ 4 + $column ]             = array(
+			'panels_info' => array(
+				'grid'  => 1,
+				'cell'  => $column,
+				'class' => 'WP_Widget_Custom_HTML',
+				'style' => $defaults,
+			),
+			'content'     => '<a href="#bay">View the bay</a>',
+		);
+	}
+	$data['widgets'][5]['panels_info']['style'] += array(
+		'link_color'       => '#742055',
+		'link_color_hover' => '#883C18',
+	);
+}
 if ( strpos( $mode, 'boxes' ) !== false ) {
 	$data['grid_cells'][0]['style']             = array(
 		'padding'          => '5px',

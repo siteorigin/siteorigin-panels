@@ -74,6 +74,37 @@ test(
 				? route.continue()
 				: route.abort(),
 		);
+		await t.test('Classic keeps direct theme selectors and both link states', async () => {
+			for (const mode of [
+				'classic-selectors',
+				'classic-selectors-inline',
+				'legacy-classic-selectors',
+			]) {
+				await page.setContent(documentFor(mode));
+				const direct = '#pg-317-1 > .panel-grid-cell > .so-panel > .custom-html-widget > a';
+				const links = page.locator(direct);
+				assert.equal(await links.count(), 2, mode);
+				await page.addStyleTag({ content: direct + ' { letter-spacing: 3px }' });
+				for (const width of [1320, 390]) {
+					await page.setViewportSize({ width, height: 800 });
+					for (const [index, plain, hovered] of [
+						[0, 'rgb(17, 102, 72)', 'rgb(65, 66, 98)'],
+						[1, 'rgb(116, 32, 85)', 'rgb(136, 60, 24)'],
+					]) {
+						const link = links.nth(index);
+						await page.mouse.move(0, 0);
+						const color = () => link.evaluate((node) => getComputedStyle(node).color);
+						assert.equal(await color(), plain);
+						assert.equal(
+							await link.evaluate((node) => getComputedStyle(node).letterSpacing),
+							'3px',
+						);
+						await link.hover();
+						assert.equal(await color(), hovered);
+					}
+				}
+			}
+		});
 		await t.test('Long words stay within Classic cells unless the theme opts out', async () => {
 			for (const mode of ['classic', 'legacy-classic']) {
 				await page.setContent(documentFor(mode));

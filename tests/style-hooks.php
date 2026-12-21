@@ -103,9 +103,106 @@ try {
 		add_filter( 'siteorigin_panels_css_object', $callback, 10, 4 );
 	}
 	$expect( strpos( $renderer->generate_css( 862, $styled ), '#a49758' ) !== false, 'Default rules can be restored.' );
+	// Old themes target the immediate children of a grid, column or widget.
+	$classic = static function () {
+		return 'legacy';
+	};
+	add_filter( 'siteorigin_css_mode', $classic );
+	try {
+		$defaults                           = array(
+			'background_image_size' => 'full',
+			'background_display'    => 'tile',
+			'border_thickness'      => '2px',
+			'box_shadow'            => false,
+			'box_shadow_opacity'    => 15,
+			'inactive_addon'        => array( 'custom' => 7 ),
+		);
+		$links                              = array(
+			'link_color'       => '#116648',
+			'link_color_hover' => '#414262',
+		);
+		$original                           = $doc;
+		$original['grids'][0]['style']      = $defaults;
+		$original['grid_cells'][0]['style'] = $defaults + $links;
+		$original['widgets'][0]['panels_info']['style'] = $defaults + $links;
+		$html = $renderer->render( 'bay', false, $original );
+		$expect( strpos( $html, '-style-for-bay-' ) === false && strpos( $html, 'panel-no-style' ) !== false, 'Dormant design options and link colors changed the element hierarchy.' );
+		$rules = $renderer->generate_css( 'bay', $original );
+		foreach ( array( '#pgc-bay-0-0', '#panel-bay-0-0-0' ) as $target ) {
+			$expect( strpos( $rules, $target . ' a' ) !== false && strpos( $rules, $target . ' a:hover' ) !== false, 'Link colors need their historical selector specificity.' );
+		}
+		$expect( strpos( $rules, 'color:#116648' ) !== false && strpos( $rules, 'color:#414262' ) !== false, 'Keep both link states without a style container.' );
+		$expect( strpos( Styles::wrapper( 'row', array( 'row_stretch' => 'theme-wide' ), 'wide' ), 'data-stretch-type="theme-wide"' ) !== false, 'A custom stretch mode supplied by a theme must reach its script.' );
+		$outline    = 'outline-color:#235678;';
+		$allowed    = safecss_filter_attr( $outline );
+		$custom     = array(
+			'row_css'    => $outline . "\ncolor:#147859;",
+			'cell_css'   => 'color:#336800;',
+			'mobile_css' => 'color:#728105;',
+			'font_color' => '#001122',
+		);
+		$priorities = Styles::general_style_css( array(), $custom );
+		$expect( $priorities['outline-color'] === '#235678' && $priorities['color'] === '#147859', 'Shared CSS fields must use the first populated historical key.' );
+		$expect( safecss_filter_attr( $outline ) === $allowed, 'A custom outline must not change the site-wide CSS list.' );
+		$reject = static function ( $fields ) {
+			return array_diff( $fields, array( 'outline-color' ) );
+		};
+		add_filter( 'safe_style_css', $reject );
+		try {
+			$expect( ! isset( Styles::general_style_css( array(), $custom )['outline-color'] ), 'A site filter can still remove individual declarations.' );
+		} finally {
+			remove_filter( 'safe_style_css', $reject );
+		}
+		$expect( Styles::general_style_mobile_css( array(), $custom )['color'] === '#728105', 'Mobile rules use their own declaration field.' );
+		$height = Styles::general_style_css( array(), array( 'full_height' => true ) );
+		$expect( $height['min-height'] === '100vh', 'External Classic stylesheets need the full-height rule even without the frontend file.' );
+		$shadow = Styles::general_style_css( array(), array( 'box_shadow_hover' => true ) );
+		$expect( $shadow['transition'] === '300ms ease-in-out box-shadow' && ! isset( $shadow['box-shadow'] ), 'Keep the hover transition without a resting shadow.' );
+		$values  = array();
+		$inspect = static function ( $classes, $attrs ) use ( &$values ) {
+			$values = $attrs;
+			return $classes;
+		};
+		add_filter( 'siteorigin_panels_cell_style_classes', $inspect, 10, 2 );
+		try {
+			Styles::wrapper( 'cell', array( 'class' => 'sky sand sky' ), 'classes' );
+			$expect( ! isset( $values['style'] ) && array_slice( $values['class'], 0, 2 ) === array( 'sky', 'sand' ) && count( $values['class'] ) === 4, 'The class filter expects unique individual classes and no empty style.' );
+		} finally {
+			remove_filter( 'siteorigin_panels_cell_style_classes', $inspect );
+		}
+		foreach ( $types as $type ) {
+			$expect( Styles::wrapper( $type, $defaults, 'idle' ) === '', 'A saved preference is not a visual rule for ' . $type );
+			$expect( Styles::wrapper( $type, array( 'padding' => '0' ), 'zero' ) === '', 'Unitless zero padding was historically empty.' );
+			$expect( Styles::wrapper( $type, array( 'padding' => '0px' ), 'unit' ) !== '', 'An explicit CSS length can reset theme padding.' );
+			$expect( Styles::wrapper( $type, array( 'box_shadow' => true ), 'empty' ) === '', 'An unfinished shadow must stay inactive.' );
+			$expect( Styles::wrapper( $type, array( 'tablet_padding' => '8px' ), 'tablet' ) !== '', 'Tablet padding alone still needs a container.' );
+			$expect( Styles::wrapper( $type, array( 'mobile_css' => 'color:#ab1234;' ), 'phone' ) !== '', 'Mobile custom CSS alone still needs a container.' );
+		}
+	} finally {
+		remove_filter( 'siteorigin_css_mode', $classic );
+	}
 	$config['tablet-layout'] = false;
 	$config['inline-styles'] = true;
 	Settings::single()->clear_cache();
+	add_filter( 'siteorigin_css_mode', $classic );
+	try {
+		foreach ( $types as $type ) {
+			$expect( Styles::wrapper( $type, array( 'tablet_padding' => '7px' ), 'off' ) === '', 'A disabled tablet rule must not add a container.' );
+			$expect(
+				Styles::wrapper(
+					$type,
+					array(
+						'margin'  => '0',
+						'padding' => 0,
+					),
+					'empty'
+				) === '',
+				'An empty inline style should not add a wrapper.'
+			);
+		}
+	} finally {
+		remove_filter( 'siteorigin_css_mode', $classic );
+	}
 	$common = Styles::get_general_style_fields( 'widget', 'Widget' );
 	$expect( ! isset( $common['tablet_margin'] ) && ! isset( $common['tablet_padding'] ) && isset( $common['mobile_margin'] ), 'Tablet controls respect the setting.' );
 	$style = array(
