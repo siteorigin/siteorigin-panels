@@ -87,9 +87,18 @@ try {
 	$two = _wp_put_post_revision( $id );
 	$expect( $read( $two ) === $encoded, 'Double-encoded JSON changed on save.' );
 	$expect( count( get_post_meta( $two, 'panels_data' ) ) === 1, 'Both hooks wrote the same metadata.' );
+	$observed = array();
+	$index    = static function ( $restored ) use ( $id, $read, &$observed ) {
+		if ( $restored === $id ) {
+			$observed[] = $read( $restored );
+		}
+	};
+	add_action( 'wp_restore_post_revision', $index, 11 );
 	wp_restore_post_revision( $one );
 	$expect( $read( $id ) === $json, 'Restoring the first JSON revision changed its bytes.' );
 	wp_restore_post_revision( $two );
+	remove_action( 'wp_restore_post_revision', $index, 11 );
+	$expect( $observed === array( $json, $encoded ), 'A revision listener indexed the previous layout.' );
 	$expect( $read( $id ) === $encoded, 'Restoring the second JSON revision lost the layout.' );
 	$auto = _wp_put_post_revision( $id, true );
 	$expect( wp_is_post_autosave( $auto ) && ! metadata_exists( 'post', $auto, 'panels_data' ) && ! metadata_exists( 'post', $auto, '_so_layout_revision' ), 'An autosave inherited a stale layout.' );

@@ -23,6 +23,10 @@ $settings = static function ( $options ) {
 $builder  = SiteOrigin_Panels::single();
 $renderer = SiteOrigin_Panels_Renderer::single();
 $expect( 1 === has_action( 'wp_enqueue_scripts', array( $renderer, 'enqueue_styles' ) ), 'The public frontend style callback moved.' );
+$expect( 10 === has_action( 'wp_enqueue_scripts', array( $builder, 'generate_post_css' ) ), 'Themes cannot replace page CSS at the default priority.' );
+$expect( 10 === has_filter( 'siteorigin_panels_widgets', array( SiteOrigin_Panels_Admin_Widget_Dialog::single(), 'add_recommended_widgets' ) ), 'Themes cannot replace recommended widget groups.' );
+$expect( 10 === has_action( 'save_post', array( SiteOrigin_Panels_Admin::single(), 'save_post' ) ), 'The classic editor save callback moved.' );
+$expect( 10 === has_action( 'wp_restore_post_revision', array( SiteOrigin_Panels_Revisions::single(), 'revisions_restore' ) ), 'The revision restore callback moved.' );
 $expect( 10 === has_action( 'dynamic_sidebar_before', array( $renderer, 'enter_widget_area' ) ), 'Missing sidebar start callback.' );
 $expect( 10 === has_action( 'rest_api_init', array( SiteOrigin_Panels_AI_Exposure::single(), 'register_routes' ) ), 'Missing layout route callback.' );
 $expect( 10 === has_action( 'wp_ajax_so_panels_style_form', array( SiteOrigin_Panels_Styles_Admin::single(), 'action_style_form' ) ), 'Missing style form callback.' );

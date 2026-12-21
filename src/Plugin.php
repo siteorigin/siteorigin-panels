@@ -54,7 +54,7 @@ class Plugin {
 		Layouts::single();
 		add_action( 'widgets_init', array( $this, 'widgets_init' ) );
 		add_action( 'after_setup_theme', array( Settings::single(), 'clear_cache' ), 100 );
-		add_action( 'wp_enqueue_scripts', array( $this, 'generate_post_css' ), 20 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'generate_post_css' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_general_scripts' ) );
 		add_action( 'admin_bar_menu', array( $this, 'admin_bar_menu' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'live_edit_link_style' ), 30 );

@@ -98,6 +98,13 @@ try {
 	};
 	add_filter( 'siteorigin_panels_ai_layout_pre_save', $filter, 10, 3 );
 	add_action( 'siteorigin_panels_ai_layout_saved_pre', $capture, 10, 3 );
+	$observed = array();
+	$index    = static function ( $saved ) use ( $id, &$observed ) {
+		if ( $saved === $id ) {
+			$observed[] = Documents::read( $id );
+		}
+	};
+	add_action( 'save_post', $index, 11 );
 	$_POST = array(
 		'_sopanels_nonce' => wp_create_nonce( 'save' ),
 		'post_ID'         => (string) $id,
@@ -111,7 +118,9 @@ try {
 	);
 	remove_filter( 'siteorigin_panels_ai_layout_pre_save', $filter, 10 );
 	remove_action( 'siteorigin_panels_ai_layout_saved_pre', $capture, 10 );
+	remove_action( 'save_post', $index, 11 );
 	$stored = Documents::read( $id );
+	$expect( $observed && array_unique( $observed, SORT_REGULAR ) === array( $stored ), 'A save_post listener saw an outdated layout or copy.' );
 	$expect( $seen === array( array( $id, $id, 'Cape trail!' ), array( $id, $id, 'Edited' ) ), 'Hooks receive canonical widget values, post object and ID in order' );
 	$expect( $widget->calls === 1 && $stored['layout']['widgets'][0]['text'] === 'Cape trail!', 'A row filter does not run a widget update twice' );
 	$expect( strpos( $stored['content'], 'Cape trail!' ) !== false, 'Classic form refreshes the portable body' );

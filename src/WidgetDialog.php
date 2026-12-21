@@ -12,7 +12,7 @@ class WidgetDialog {
 	}
 
 	public function __construct() {
-		add_filter( 'siteorigin_panels_widgets', array( $this, 'add_recommended_widgets' ), 5 );
+		add_filter( 'siteorigin_panels_widgets', array( $this, 'add_recommended_widgets' ) );
 		add_filter( 'siteorigin_panels_widget_dialog_tabs', array( $this, 'add_widgets_dialog_tabs' ), 1 );
 	}
 

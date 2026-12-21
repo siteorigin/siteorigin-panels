@@ -26,7 +26,7 @@ class Revisions {
 		add_filter( '_wp_post_revision_field_panels_data_field', array( $this, 'revisions_field' ), 10, 3 );
 		add_action( 'save_post', array( $this, 'save_post' ), 11, 2 );
 		add_action( '_wp_put_post_revision', array( Admin::class, 'snapshot' ), 20, 2 );
-		add_action( 'wp_restore_post_revision', array( $this, 'revisions_restore' ), 20, 2 );
+		add_action( 'wp_restore_post_revision', array( $this, 'revisions_restore' ), 10, 2 );
 	}
 
 	public function changed( $changed, $last, $post ) {
