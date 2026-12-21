@@ -32,3 +32,7 @@ require_once __DIR__ . '/src/api.php';
 require_once __DIR__ . '/src/legacy-widgets.php';
 SiteOrigin_Panels::single();
 register_activation_hook( __FILE__, array( 'SiteOrigin_Panels', 'activate' ) );
+
+if ( is_admin() && ! class_exists( 'SiteOrigin_Installer' ) ) {
+	require_once __DIR__ . '/src/Installer/Loader.php';
+}
