@@ -16,6 +16,9 @@ import {
 	addresses,
 	bool,
 	cloneRow,
+	cloneColumn,
+	columnInsert,
+	columnMove,
 	cloneWidget,
 	columnAt,
 	createWidget,
@@ -26,6 +29,7 @@ import {
 	read,
 	rowEdit,
 	rowInsert,
+	rowMove,
 	targets,
 	widgetAt,
 	widgetEdit,
@@ -33,13 +37,15 @@ import {
 	widgetMove,
 	write,
 	type Address,
+	type Column,
 	type Layout,
 	type Page,
 	type Row,
 	type Target,
 	type Widget,
 } from './layout.ts';
-import { LayoutLibrary, HistoryDialog, MoveDialog } from './library.tsx';
+import { MoveDialog, type Piece } from './placement.tsx';
+import { LayoutLibrary, HistoryDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
 import { ExistingContent } from './reconstruct.tsx';
@@ -57,7 +63,7 @@ type Modal =
 	| { kind: 'column'; where: Address }
 	| { kind: 'pick'; to: Target }
 	| { kind: 'widget'; to: Target; widget: Widget; create: boolean; styles?: boolean }
-	| { kind: 'move'; from: Target }
+	| { kind: 'move'; from: Target; piece: Piece }
 	| { kind: 'history' }
 	| { kind: 'paste' | 'library'; to?: Target }
 	| { kind: 'delete'; label: string; action: () => void }
@@ -424,7 +430,7 @@ function Editor({
 			fromDialog,
 		);
 	}
-	async function copyItem(item: Widget | Row | Page) {
+	async function copyItem(item: Widget | Row | Column | Page) {
 		try {
 			const where = await copy(item);
 			say(
@@ -526,13 +532,31 @@ function Editor({
 					<MoveDialog
 						page={page}
 						from={state.from}
+						kind={state.piece}
+						allowNewRow={supports.addRow}
 						close={close}
 						apply={(to) => {
 							choose(to);
-							apply(
-								widgetMove(page, state.from, to),
-								__('Move widget', 'siteorigin-panels'),
-							);
+							if (state.piece === 'row')
+								apply(
+									rowMove(page, state.from.row, to.row),
+									__('Move row', 'siteorigin-panels'),
+								);
+							else if (state.piece === 'column')
+								apply(
+									columnMove(page, state.from, to),
+									__('Move column', 'siteorigin-panels'),
+								);
+							else {
+								const target =
+									to.row === page.rows.length
+										? rowInsert(page, to.row, newRow())
+										: page;
+								apply(
+									widgetMove(target, state.from, to),
+									__('Move widget', 'siteorigin-panels'),
+								);
+							}
 						}}
 					/>
 				);
@@ -556,8 +580,10 @@ function Editor({
 						page={page}
 						paste={state.kind === 'paste'}
 						close={close}
-						receive={(item, side) => {
-							const point = state.to || destination(page);
+						defaultTarget={destination(page)}
+						focused={state.to}
+						allowNewRow={supports.addRow}
+						receive={(item, side, point) => {
 							if (item.kind === 'widget')
 								insertWidget(
 									point,
@@ -569,16 +595,20 @@ function Editor({
 								);
 							else if (item.kind === 'row')
 								apply(
-									rowInsert(
-										page,
-										state.to
-											? Math.min(page.rows.length, state.to.row + 1)
-											: page.rows.length,
-										cloneRow(item.page.rows[0]),
-									),
+									rowInsert(page, point.row, cloneRow(item.page.rows[0])),
 									__('Paste row', 'siteorigin-panels'),
 								);
-							else
+							else if (item.kind === 'column') {
+								choose(point);
+								apply(
+									columnInsert(
+										page,
+										point,
+										cloneColumn(item.page.rows[0].columns[0]),
+									),
+									__('Paste column', 'siteorigin-panels'),
+								);
+							} else
 								apply(
 									merge(page, item.page, side),
 									__('Import layout', 'siteorigin-panels'),
@@ -794,7 +824,13 @@ function Editor({
 			editColumn={(where) => open({ kind: 'column', where })}
 			addWidget={begin}
 			editWidget={editWidget}
-			moveWidget={(from) => open({ kind: 'move', from })}
+			moveWidget={(from) => open({ kind: 'move', piece: 'widget', from })}
+			moveColumn={(from) =>
+				open({ kind: 'move', piece: 'column', from: { ...from, position: 0 } })
+			}
+			moveRow={(row) =>
+				open({ kind: 'move', piece: 'row', from: { row, column: 0, position: 0 } })
+			}
 			copy={copyItem}
 			paste={(to) => open({ kind: 'paste', to })}
 			remove={(label, action) => open({ kind: 'delete', label, action })}

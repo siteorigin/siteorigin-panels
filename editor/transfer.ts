@@ -8,13 +8,14 @@ import {
 	rowInsert,
 	widgetInsert,
 	write,
+	type Column,
 	type Data,
 	type Page,
 	type Row,
 	type Widget,
 } from './layout.ts';
 
-export type CopyKind = 'layout' | 'row' | 'widget';
+export type CopyKind = 'layout' | 'row' | 'column' | 'widget';
 export type Transfer = { kind: CopyKind; page: Page };
 export const MAX_BYTES = 16 * 1024 * 1024;
 
@@ -25,16 +26,25 @@ function fromWidget(widget: Widget) {
 		widget,
 	);
 }
-export function encode(item: Widget | Row | Page): string {
-	const kind = 'rows' in item ? 'layout' : 'columns' in item ? 'row' : 'widget';
-	const page =
-		'rows' in item
-			? item
-			: 'columns' in item
-				? rowInsert(emptyPage(), 0, item)
-				: fromWidget(item);
+export function encode(item: Widget | Column | Row | Page): string {
+	let kind: CopyKind;
+	let page: Page;
+	if ('rows' in item) {
+		kind = 'layout';
+		page = item;
+	} else if ('columns' in item) {
+		kind = 'row';
+		page = rowInsert(emptyPage(), 0, item);
+	} else if ('widgets' in item) {
+		kind = 'column';
+		page = rowInsert(emptyPage(), 0, { ...newRow(), columns: [item] });
+	} else {
+		kind = 'widget';
+		page = fromWidget(item);
+	}
 	return JSON.stringify({ siteorigin: kind, version: 1, content: write(page) });
 }
+
 // Page Builder 2 stored row and widget objects in the browser. Convert the
 // hierarchy to a layout first, so the ordinary import checks still apply.
 function fromLegacy(source: Data): Transfer {
@@ -73,10 +83,12 @@ export function unpack(source: unknown): Transfer {
 	const data = decode(source);
 	if (record(data) && typeof data.siteorigin === 'string' && 'content' in data) {
 		const kind = data.siteorigin;
-		if (data.version !== 1 || !['layout', 'row', 'widget'].includes(kind))
+		if (data.version !== 1 || !['layout', 'row', 'column', 'widget'].includes(kind))
 			throw new LayoutError('version');
 		const page = read(data.content, false);
 		if (kind !== 'layout' && page.rows.length !== 1) throw new LayoutError('clipboard');
+		if (kind === 'column' && page.rows[0].columns.length !== 1)
+			throw new LayoutError('clipboard');
 		if (
 			kind === 'widget' &&
 			(page.rows[0].columns.length !== 1 || page.rows[0].columns[0].widgets.length !== 1)

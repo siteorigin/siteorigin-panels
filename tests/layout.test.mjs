@@ -311,3 +311,71 @@ test('Independent reorder locks allow insertion and deletion without changing re
 	assert.equal(allowedChange(page, graph.widgetMove(page, first, last), options), false);
 	assert.equal(allowedChange(page, graph.rowMove(page, 0, 1), options), false);
 });
+
+test('Column moves keep the widgets, styles and usable row structure through repeated reordering', () => {
+	let page = graph.read({
+		grids: [
+			{ cells: 2, label: 'A' },
+			{ cells: 1, label: 'B' },
+		],
+		grid_cells: [
+			{ grid: 0, index: 0, weight: 0.25, style: { background: 'red' } },
+			{ grid: 0, index: 1, weight: 0.75 },
+			{ grid: 1, index: 0, weight: 1 },
+		],
+		widgets: [
+			{
+				text: 'One',
+				panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, widget_id: 'one' },
+			},
+			{
+				text: 'Two',
+				panels_info: { class: 'WP_Widget_Text', grid: 1, cell: 0, widget_id: 'two' },
+			},
+		],
+	});
+	const first = graph.write(page);
+	const swapped = graph.columnMove(page, { row: 0, column: 0 }, { row: 0, column: 1 });
+	assert.deepEqual(graph.weights(swapped.rows[0]), [0.75, 0.25]);
+	assert.equal(graph.write(swapped).widgets[0].panels_info.cell, 1);
+	const moved = graph.columnMove(swapped, { row: 1, column: 0 }, { row: 0, column: 1 });
+	assert.deepEqual(
+		graph.write(moved).widgets.map((item) => item.text),
+		['Two', 'One'],
+	);
+	assert.equal(moved.rows[1].columns.length, 1);
+	assert.equal(moved.rows[1].columns[0].widgets.length, 0);
+	assert.equal(moved.rows[0].columns[2].fields.style.background, 'red');
+	assert.deepEqual(graph.write(page), first);
+	assert.throws(() => graph.columnDelete(page, { row: 1, column: 0 }));
+	assert.throws(() => graph.columnInsert(page, { row: 0, column: 9 }, moved.rows[0].columns[0]));
+	const newRow = graph.columnMove(page, { row: 0, column: 0 }, { row: 2, column: 0 });
+	assert.equal(newRow.rows[2].columns[0].fields.weight, 1);
+	assert.equal(graph.write(newRow).widgets[1].text, 'One');
+	let seed = 121;
+	const random = (n) => {
+		seed = (seed * 48271) % 2147483647;
+		return seed % n;
+	};
+	for (let i = 0; i < 700; i++) {
+		const fromRow = random(2);
+		const from = { row: fromRow, column: random(page.rows[fromRow].columns.length) };
+		const row = random(2);
+		const to = {
+			row,
+			column: random(page.rows[row].columns.length + (fromRow === row ? 0 : 1)),
+		};
+		page = graph.columnMove(page, from, to);
+		assert.deepEqual(
+			graph
+				.write(page)
+				.widgets.map((w) => w.panels_info.widget_id)
+				.sort(),
+			['one', 'two'],
+		);
+		for (const r of page.rows) {
+			assert.ok(r.columns.length);
+			assert.ok(Math.abs(graph.weights(r).reduce((x, y) => x + y, 0) - 1) < 1e-10);
+		}
+	}
+});

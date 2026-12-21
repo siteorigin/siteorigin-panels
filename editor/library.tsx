@@ -1,22 +1,12 @@
 import { failure, label } from './config.ts';
 import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
-import {
-	addresses,
-	columnAt,
-	detached,
-	sameColumn,
-	targets,
-	widgetAt,
-	write,
-	type Page,
-	type Side,
-	type Target,
-} from './layout.ts';
+import { detached, targets, widgetAt, write, type Page, type Side, type Target } from './layout.ts';
+import { Placement } from './placement.tsx';
 import { Preview } from './preview.tsx';
 import { copied, discardCopied, previousCopy } from './clipboard.ts';
 import { download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
-import { Busy, Button, Dialog, Icon, Message, Switch, columnName, rowName } from './ui.tsx';
+import { Busy, Button, Dialog, Icon, Message, Switch } from './ui.tsx';
 
 const { __, _n, sprintf } = wp.i18n;
 const { useEffect, useState, useRef } = wp.element;
@@ -34,11 +24,22 @@ function summary(page: Page) {
 type LibraryInput = {
 	page: Page;
 	close: () => void;
-	receive: (item: Transfer, side: Side) => void;
+	receive: (item: Transfer, side: Side, to: Target) => void;
+	defaultTarget: Target;
+	focused?: Target;
+	allowNewRow: boolean;
 	paste?: boolean;
 };
 type Section = 'layouts' | 'file' | 'clipboard';
-export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
+export function LayoutLibrary({
+	page,
+	close,
+	receive,
+	paste,
+	defaultTarget,
+	focused,
+	allowNewRow,
+}: LibraryInput) {
 	const [view, changeView] = useState(localView);
 	const libraryActions = wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
 		layout: detached(write(page)),
@@ -46,6 +47,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 	}) as React.ReactNode;
 	const [section, setSection] = useState<Section>(paste ? 'clipboard' : 'layouts');
 	const [selected, choose] = useState<Transfer | null>(null);
+	const [target, destination] = useState(defaultTarget);
 	const [side, position] = useState<Side>(page.rows.length ? 'after' : 'replace');
 	const [text, change] = useState('');
 	const [saved, savedCopy] = useState('');
@@ -73,6 +75,19 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 		try {
 			const item = unpack(value);
 			if (!item.page.rows.length) throw Error();
+			const point = focused || defaultTarget;
+			const last = page.rows.length;
+			if (item.kind === 'row')
+				destination({
+					row: focused ? Math.min(last, focused.row + 1) : last,
+					column: 0,
+					position: 0,
+				});
+			else if (item.kind === 'column') {
+				const row = Math.min(last, point.row);
+				const count = page.rows[row]?.columns.length || 0;
+				destination({ row, column: Math.min(count, point.column + 1), position: 0 });
+			} else destination(point);
 			choose(item);
 			fail('');
 		} catch {
@@ -141,7 +156,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 							tone="primary"
 							icon="check"
 							disabled={replace && !confirmed}
-							onClick={() => receive(selected, side)}
+							onClick={() => receive(selected, side, target)}
 						>
 							{replace
 								? __('Replace layout', 'siteorigin-panels')
@@ -201,9 +216,30 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 												position: 0,
 											}).info.class,
 										)
-									: summary(selected.page)}
+									: selected.kind === 'column'
+										? sprintf(
+												_n(
+													'Column with %d widget',
+													'Column with %d widgets',
+													targets(selected.page).length,
+													'siteorigin-panels',
+												),
+												targets(selected.page).length,
+											)
+										: summary(selected.page)}
 							</strong>
 						</div>
+						{selected.kind !== 'layout' && !!page.rows.length && (
+							<div className="sop-fields">
+								<Placement
+									kind={selected.kind}
+									page={page}
+									allowNewRow={allowNewRow}
+									selected={target}
+									choose={destination}
+								/>
+							</div>
+						)}
 						{selected.kind === 'layout' && !!page.rows.length && (
 							<Switch
 								label={__('Insertion position', 'siteorigin-panels')}
@@ -328,7 +364,10 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 						</div>
 						<label className="sop-field">
 							<span>
-								{__('Paste a copied row, widget or layout', 'siteorigin-panels')}
+								{__(
+									'Paste a copied row, column, widget or layout',
+									'siteorigin-panels',
+								)}
 							</span>
 							<textarea
 								rows={7}
@@ -419,83 +458,6 @@ export function HistoryDialog({
 						</Message>
 					)}
 				</div>
-			</div>
-		</Dialog>
-	);
-}
-
-export function MoveDialog({
-	page,
-	from,
-	close,
-	apply,
-}: {
-	page: Page;
-	from: Target;
-	close: () => void;
-	apply: (to: Target) => void;
-}) {
-	const columns = addresses(page);
-	const [selected, choose] = useState(columns.findIndex((x) => sameColumn(from, x)));
-	const target = columns[selected];
-	const [index, move] = useState(from.position);
-	const count = columnAt(page, target).widgets.length - (sameColumn(from, target) ? 1 : 0);
-	return (
-		<Dialog
-			type="move"
-			title={__('Move widget', 'siteorigin-panels')}
-			size="small"
-			close={close}
-			actions={
-				<>
-					<Button tone="plain" onClick={close}>
-						{__('Cancel', 'siteorigin-panels')}
-					</Button>
-					<Button
-						tone="primary"
-						icon="check"
-						disabled={sameColumn(from, target) && index === from.position}
-						onClick={() => apply({ ...target, position: index })}
-					>
-						{__('Move', 'siteorigin-panels')}
-					</Button>
-				</>
-			}
-		>
-			<div className="sop-inset sop-stack">
-				<label className="sop-field">
-					<span>{__('Destination', 'siteorigin-panels')}</span>
-					<select
-						value={selected}
-						onChange={(e) => {
-							const i = Number(e.target.value);
-							choose(i);
-							move(
-								sameColumn(from, columns[i])
-									? from.position
-									: columnAt(page, columns[i]).widgets.length,
-							);
-						}}
-					>
-						{columns.map((entry, i) => (
-							<option key={i} value={i}>
-								{rowName(entry.row, page.rows[entry.row].fields.label) +
-									' · ' +
-									columnName(entry.column)}
-							</option>
-						))}
-					</select>
-				</label>
-				<label className="sop-field">
-					<span>{__('Position', 'siteorigin-panels')}</span>
-					<select value={index} onChange={(e) => move(Number(e.target.value))}>
-						{Array.from({ length: count + 1 }, (_, i) => (
-							<option key={i} value={i}>
-								{i + 1}
-							</option>
-						))}
-					</select>
-				</label>
 			</div>
 		</Dialog>
 	);

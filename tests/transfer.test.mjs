@@ -5,6 +5,7 @@ import {
 	write,
 	read,
 	createWidget,
+	cloneColumn,
 	widgetAt,
 	widgetInsert,
 	newRow,
@@ -31,18 +32,42 @@ const page = widgetInsert(
 	first,
 	createWidget('WP_Widget_Text', { text: 'Ordinary text', repeat: [{ opaque: 'stored' }] }),
 );
-test('widget, row and layout clipboard keep exactly one compatible payload', () => {
+test('widget, column, row and layout clipboard keep exactly one compatible payload', () => {
 	for (const [kind, raw] of [
 		['widget', widgetAt(page, first)],
+		['column', page.rows[0].columns[0]],
 		['row', page.rows[0]],
 		['layout', page],
 	]) {
 		const restored = unpack(encode(raw));
 		assert.equal(restored.kind, kind);
 		assert.equal(widgetAt(restored.page, first).instance.repeat[0].opaque, 'stored');
-		assert.equal(restored.page.rows[0].columns.length, kind === 'widget' ? 1 : 2);
+		assert.equal(
+			restored.page.rows[0].columns.length,
+			['widget', 'column'].includes(kind) ? 1 : 2,
+		);
 	}
 });
+test('column transfers keep the original width, preserve detached field trees and reject ambiguous shapes', () => {
+	const original = page.rows[0].columns[0];
+	const column = {
+		...original,
+		fields: { ...original.fields, style: { padding: '6px', custom: [42] } },
+	};
+	const first = unpack(encode(column)).page.rows[0].columns[0];
+	const second = cloneColumn(first);
+	assert.equal(first.fields.weight, 1 / 3);
+	assert.notEqual(first.key, second.key);
+	assert.notEqual(first.widgets[0].key, second.widgets[0].key);
+	assert.notEqual(first.widgets[0].info.widget_id, second.widgets[0].info.widget_id);
+	second.fields.style.custom.pop();
+	second.widgets[0].instance.repeat[0].opaque = 'changed';
+	assert.deepEqual(first.fields.style.custom, [42]);
+	assert.equal(first.widgets[0].instance.repeat[0].opaque, 'stored');
+	assert.throws(() => unpack({ siteorigin: 'column', version: 1, content: write(page) }));
+	assert.throws(() => unpack({ siteorigin: 'column', version: 1, content: write(emptyPage()) }));
+});
+
 test('export reader accepts classic JSON and refuses unsupported clipboard documents', () => {
 	assert.deepEqual(write(unpack(JSON.stringify(write(page))).page), write(page));
 	for (const value of [

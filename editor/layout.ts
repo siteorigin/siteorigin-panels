@@ -273,20 +273,20 @@ export function cloneWidget(widget: Widget): Widget {
 		originalIndex: undefined,
 		key: key(),
 		instance,
-		info: { ...widget.info, widget_id: identity() },
+		info: { ...detached(widget.info), widget_id: identity() },
+	};
+}
+
+export function cloneColumn(column: Column): Column {
+	return {
+		key: key(),
+		fields: detached(column.fields),
+		widgets: column.widgets.map(cloneWidget),
 	};
 }
 
 export function cloneRow(row: Row): Row {
-	return {
-		key: key(),
-		fields: { ...row.fields },
-		columns: row.columns.map((column) => ({
-			...column,
-			key: key(),
-			widgets: column.widgets.map(cloneWidget),
-		})),
-	};
+	return { key: key(), fields: detached(row.fields), columns: row.columns.map(cloneColumn) };
 }
 
 export function newRow(weights: number[] = [1]): Row {
@@ -390,6 +390,65 @@ export function columnEdit(page: Page, addr: Address, column: Column): Page {
 	const row = page.rows[addr.row];
 	return rowEdit(page, addr.row, { ...row, columns: replace(row.columns, addr.column, column) });
 }
+// Retain the relative proportions of the surrounding columns. Copying a
+// complete one-column row into a multi-column row gives it an average width.
+function setColumns(page: Page, index: number, columns: Column[], sizes: number[]): Page {
+	const proportions = normalize(sizes);
+	const next = columns.map((column, i) => ({
+		...column,
+		fields: { ...column.fields, weight: proportions[i] },
+	}));
+	return rowEdit(page, index, { ...page.rows[index], columns: next });
+}
+
+export function columnInsert(page: Page, to: Address, column: Column): Page {
+	if (to.row === page.rows.length && to.column === 0) {
+		const row = {
+			...newRow(),
+			columns: [{ ...column, fields: { ...column.fields, weight: 1 } }],
+		};
+		return rowInsert(page, to.row, row);
+	}
+	const row = page.rows[to.row];
+	if (!row) throw new LayoutError('row');
+	const size = Number(column.fields.weight);
+	const width =
+		Number.isFinite(size) && size > 0 && size < 1 ? size : 1 / Math.max(1, row.columns.length);
+	return setColumns(
+		page,
+		to.row,
+		insert(row.columns, to.column, column),
+		insert(weights(row), to.column, width),
+	);
+}
+
+export function columnDelete(page: Page, from: Address): Page {
+	const row = page.rows[from.row];
+	if (!row || row.columns.length <= 1) throw new LayoutError('column');
+	return setColumns(
+		page,
+		from.row,
+		remove(row.columns, from.column),
+		remove(weights(row), from.column),
+	);
+}
+
+export function columnMove(page: Page, from: Address, to: Address): Page {
+	const column = columnAt(page, from);
+	if (sameColumn(from, to)) return page;
+	const row = page.rows[from.row];
+	if (from.row === to.row)
+		return rowEdit(page, from.row, {
+			...row,
+			columns: move(row.columns, from.column, to.column),
+		});
+	const without =
+		row.columns.length > 1
+			? columnDelete(page, from)
+			: rowEdit(page, from.row, { ...row, columns: newRow().columns });
+	return columnInsert(without, to, column);
+}
+
 export function widgetAt(page: Page, target: Target): Widget {
 	const widget = columnAt(page, target).widgets[target.position];
 	if (!widget) throw new LayoutError('widget');

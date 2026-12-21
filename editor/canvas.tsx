@@ -10,9 +10,12 @@ import {
 import { useReorder } from './drag.ts';
 import {
 	bool,
+	cloneColumn,
 	cloneRow,
 	cloneWidget,
 	columnAt,
+	columnDelete,
+	columnInsert,
 	newRow,
 	rowDelete,
 	rowEdit,
@@ -26,6 +29,7 @@ import {
 	widgetInsert,
 	widgetMove,
 	type Address,
+	type Column,
 	type Page,
 	type Row,
 	type Target,
@@ -33,7 +37,7 @@ import {
 } from './layout.ts';
 import { Divider, percentage, RatioPicture } from './row.tsx';
 import { Button, Icon, Tool, columnName, rowName } from './ui.tsx';
-import { Actions } from './menu.tsx';
+import { Actions, type MenuAction } from './menu.tsx';
 import { WidgetIcon } from './widget.tsx';
 const { useState, useLayoutEffect } = wp.element;
 const { __, sprintf } = wp.i18n;
@@ -48,7 +52,9 @@ type Props = {
 	editWidget: (target: Target, styles?: boolean) => void;
 	addWidget: (target?: Target, name?: string) => void;
 	moveWidget: (target: Target) => void;
-	copy: (item: Widget | Row) => void;
+	moveColumn: (target: Address) => void;
+	moveRow: (index: number) => void;
+	copy: (item: Widget | Column | Row) => void;
 	paste: (destination: Target) => void;
 	remove: (text: string, action: () => void) => void;
 	active?: Address;
@@ -67,6 +73,8 @@ export function Canvas({
 	addWidget,
 	editWidget,
 	moveWidget,
+	moveColumn,
+	moveRow,
 	copy,
 	paste,
 	remove,
@@ -137,6 +145,80 @@ export function Canvas({
 				</div>
 			</div>
 		);
+	}
+
+	function columnActions(addr: Address): MenuAction[] {
+		const column = columnAt(page, addr);
+		const end = { ...addr, position: column.widgets.length };
+		const protectedItem = column.widgets.some((widget) => bool(widget.info.read_only));
+		const canChange = supports.editRow && !protectedItem;
+		const populated = column.widgets.length > 0;
+		const name = columnName(addr.column);
+		return [
+			{
+				label: __('Add widget', 'siteorigin-panels'),
+				hidden: !supports.addWidget,
+				icon: 'add',
+				run: () => addWidget(end),
+			},
+			{
+				label: __('Column styles', 'siteorigin-panels'),
+				hidden: !supports.editRow,
+				icon: 'style',
+				run: () => editColumn(addr),
+			},
+			{
+				label: __('Move column…', 'siteorigin-panels'),
+				hidden: !canChange || (populated && !supports.moveWidget),
+				icon: 'row',
+				run: () => moveColumn(addr),
+			},
+			{
+				label: __('Duplicate column', 'siteorigin-panels'),
+				hidden: !canChange || (populated && !supports.addWidget),
+				icon: 'copy',
+				run: () =>
+					apply(
+						columnInsert(
+							page,
+							{ ...addr, column: addr.column + 1 },
+							cloneColumn(column),
+						),
+						__('Duplicate column', 'siteorigin-panels'),
+					),
+			},
+			{
+				label: __('Copy column', 'siteorigin-panels'),
+				icon: 'copy',
+				run: () => copy(column),
+			},
+			{
+				label: __('Paste', 'siteorigin-panels'),
+				hidden: !supports.addWidget,
+				icon: 'paste',
+				run: () => paste(end),
+			},
+			{
+				label: __('Delete column', 'siteorigin-panels'),
+				hidden:
+					!canChange ||
+					(populated && !supports.deleteWidget) ||
+					page.rows[addr.row].columns.length === 1,
+				icon: 'remove',
+				destructive: true,
+				run: () =>
+					remove(
+						populated
+							? sprintf(__('%s and all its widgets', 'siteorigin-panels'), name)
+							: name,
+						() =>
+							apply(
+								columnDelete(page, addr),
+								__('Delete column', 'siteorigin-panels'),
+							),
+					),
+			},
+		];
 	}
 
 	function widgetCard(target: Target) {
@@ -397,6 +479,13 @@ export function Canvas({
 											run: () => move(1),
 										},
 										{
+											label: __('Move row to…', 'siteorigin-panels'),
+											hidden: !supports.moveRow,
+											icon: 'row',
+											disabled: page.rows.length < 2,
+											run: () => moveRow(ri),
+										},
+										{
 											label: __('Duplicate row', 'siteorigin-panels'),
 											hidden: !supports.addRow,
 											icon: 'copy',
@@ -554,47 +643,7 @@ export function Canvas({
 																name,
 																columnName(ci),
 															)}
-															actions={[
-																{
-																	label: __(
-																		'Add widget',
-																		'siteorigin-panels',
-																	),
-																	hidden: !supports.addWidget,
-																	icon: 'add',
-																	run: () =>
-																		addWidget({
-																			...addr,
-																			position:
-																				column.widgets
-																					.length,
-																		}),
-																},
-																{
-																	label: __(
-																		'Column styles',
-																		'siteorigin-panels',
-																	),
-																	hidden: !supports.editRow,
-																	icon: 'style',
-																	run: () => editColumn(addr),
-																},
-																{
-																	label: __(
-																		'Paste',
-																		'siteorigin-panels',
-																	),
-																	hidden: !supports.addWidget,
-																	icon: 'paste',
-																	run: () =>
-																		paste({
-																			...addr,
-																			position:
-																				column.widgets
-																					.length,
-																		}),
-																},
-															]}
+															actions={columnActions(addr)}
 														/>
 													)}
 												</div>

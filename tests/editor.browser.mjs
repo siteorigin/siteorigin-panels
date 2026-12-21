@@ -2912,3 +2912,133 @@ test(
 		assert.equal(await current.count(), 0);
 	},
 );
+
+test(
+	'Column and row controls move styled groups, copy into another editor and leave a usable source',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const original = {
+			grids: [{ cells: 2 }, { cells: 1 }],
+			grid_cells: [
+				{ grid: 0, index: 0, weight: 0.3, style: { padding: '7px', class: 'ridge' } },
+				{ grid: 0, index: 1, weight: 0.7, style: { padding: '17px' } },
+				{ grid: 1, index: 0, weight: 1 },
+			],
+			widgets: ['Creek', 'Hill', 'Lake'].map((title, n) => ({
+				title,
+				text: 'View from the ' + title,
+				filter: true,
+				panels_info: {
+					grid: 0,
+					cell: n < 2 ? 0 : 1,
+					id: n,
+					class: 'WP_Widget_Text',
+					widget_id: 'route-' + n,
+					style: { font_color: '#115577' },
+				},
+			})),
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), original);
+		const at = (row, column) => 'Row ' + row + ', Column ' + column + ' actions';
+		const modal = dialog(page);
+		const select = (name, index) =>
+			modal.getByRole('combobox', { name, exact: true }).selectOption(String(index));
+		const titles = (data) => data.widgets.map((widget) => widget.title);
+		const ids = (data) => data.widgets.map((widget) => widget.panels_info.widget_id);
+		await menu(board, at(1, 1), 'Move column…');
+		await select('Position', 1);
+		await apply(page);
+		const moved = await layout(page);
+		assert.deepEqual(titles(moved), ['Lake', 'Creek', 'Hill']);
+		assert.deepEqual(
+			moved.grid_cells.map((item) => item.weight),
+			[0.7, 0.3, 1],
+		);
+		assert.deepEqual(moved.grid_cells[1].style, original.grid_cells[0].style);
+		await menu(board, at(1, 2), 'Duplicate column');
+		const doubled = await layout(page);
+		assert.deepEqual(titles(doubled), ['Lake', 'Creek', 'Hill', 'Creek', 'Hill']);
+		assert.equal(new Set(ids(doubled)).size, 5);
+		await menu(board, at(1, 3), 'Delete column');
+		await control(modal, 'Cancel').click();
+		assert.deepEqual(await layout(page), doubled);
+		await menu(board, at(1, 3), 'Delete column');
+		await control(modal, 'Delete').click();
+		assert.deepEqual(titles(await layout(page)), titles(moved));
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), doubled);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), moved);
+		await menu(board, at(1, 1), 'Move column…');
+		await select('Destination', 1);
+		await select('Position', 0);
+		await apply(page);
+		const across = await layout(page);
+		assert.deepEqual(
+			across.grids.map((row) => row.cells),
+			[1, 2],
+		);
+		assert.deepEqual(titles(across), titles(original));
+		assert.equal(across.widgets[2].panels_info.grid, 1);
+		await menu(board, at(1, 1), 'Move column…');
+		await select('Destination', 2);
+		await modal.getByText('Row 1 will keep one empty column.').waitFor();
+		await apply(page);
+		const newRow = await layout(page);
+		assert.deepEqual(
+			newRow.grids.map((row) => row.cells),
+			[1, 2, 1],
+		);
+		assert.deepEqual(
+			newRow.widgets.map((w) => w.panels_info.grid),
+			[1, 2, 2],
+		);
+		await menu(board, 'Row 3 actions', 'Move row to…');
+		await select('Position', 0);
+		await apply(page);
+		const first = await layout(page);
+		assert.deepEqual(
+			first.grids.map((row) => row.cells),
+			[1, 1, 2],
+		);
+		assert.deepEqual(ids(first), ids(original));
+		assert.deepEqual(first.grid_cells[0].style, original.grid_cells[0].style);
+		await saveClassic(page);
+		await menu(board, at(1, 1), 'Copy column');
+		const destination = await gutenberg(page);
+		await insert(page);
+		await control(destination, 'Two columns').click();
+		await menu(destination, at(1, 1), 'Paste');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await modal.getByText('Column with 2 widgets').waitFor();
+		assert.equal(await modal.getByRole('combobox', { name: 'Position' }).inputValue(), '1');
+		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
+		assert.equal((await data()).widgets.length, 0);
+		await apply(page);
+		const pasted = await data();
+		assert.deepEqual(titles(pasted), ['Creek', 'Hill']);
+		assert.equal(pasted.grids[0].cells, 3);
+		assert.deepEqual(
+			pasted.widgets.map((w) => w.panels_info.cell),
+			[1, 1],
+		);
+		assert.ok(ids(pasted).every((id) => !ids(original).includes(id)));
+		assert.equal(pasted.grid_cells[1].style.padding, '7px');
+		await menu(destination, at(1, 3), 'Paste');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await select('Destination', 1);
+		await apply(page);
+		const saved = await saveBlock(page);
+		await gutenberg(page, saved);
+		const restored = await data();
+		assert.deepEqual(titles(restored), ['Creek', 'Hill', 'Creek', 'Hill']);
+		assert.equal(new Set(ids(restored)).size, 4);
+		assert.deepEqual(
+			restored.widgets.map((w) => w.panels_info.grid),
+			[0, 0, 1, 1],
+		);
+		assert.equal(restored.grid_cells[3].style.padding, '7px');
+	},
+);
