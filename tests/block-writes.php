@@ -200,6 +200,7 @@ try {
 		'emptyMap'  => new stdClass(),
 		'emptyList' => array(),
 		'numbered'  => (object) array( null, 0, (object) array( false ) ),
+		'mapList'   => (object) array( array( new stdClass(), (object) array( false ) ) ),
 		'ordered'   => array( null, 0, array( false ) ),
 		'discard'   => (object) array( 'unrecognized' ),
 	);
@@ -216,6 +217,7 @@ try {
 		foreach ( array( '"extra":{}', '"emptyMap":{}', '"emptyList":[]', '"numbered":{"0":null,"1":0,"2":{"0":false}}', '"ordered":[null,0,[false]]' ) as $marker ) {
 			$expect( substr_count( $body, $marker ) === 1, $step . ' changed JSON at ' . $marker );
 		}
+		$expect( 1 === substr_count( $body, '"mapList":{"0":[{},{"0":false}]}' ), $step . ' lost a nested numeric property.' );
 		$expect( strpos( $body, '"discard"' ) === false && strpos( $body, 'unrecognized' ) === false, $step . ' put back a field removed by the provider.' );
 	};
 	$remove                      = static function ( $out ) {

@@ -74,9 +74,11 @@ final class BlockSpans {
 		if ( $depth > 256 || ( ! is_array( $source ) && ! ( $source instanceof \stdClass ) ) ) {
 			return $clean;
 		}
+		// Before PHP 7.2, casting a JSON object to an array can create numeric
+		// string keys that neither isset() nor array_key_exists() can read.
 		$object = $clean instanceof \stdClass;
-		$clean  = (array) $clean;
-		$keys   = (array) $source;
+		$clean  = $object ? get_object_vars( $clean ) : $clean;
+		$keys   = $source instanceof \stdClass ? get_object_vars( $source ) : $source;
 		foreach ( $clean as $name => $value ) {
 			if ( ( is_array( $value ) || $value instanceof \stdClass ) && isset( $keys[ $name ] ) ) {
 				$clean[ $name ] = self::containers( $value, $keys[ $name ], $depth + 1, $changed );
