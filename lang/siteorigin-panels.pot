@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T18:09:39+00:00\n"
+"POT-Creation-Date: 2026-12-21T18:33:19+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -220,15 +220,15 @@ msgid "Display the current title, featured image or content."
 msgstr ""
 
 #: src/builtins.php:91
-#: src/legacy-widgets.php:277
+#: src/legacy-widgets.php:278
 #: assets/editor.js:5
 msgid "None"
 msgstr ""
 
 #: src/builtins.php:92
-#: src/builtins.php:211
+#: src/builtins.php:212
 #: src/Historic.php:67
-#: src/legacy-widgets.php:281
+#: src/legacy-widgets.php:282
 #: src/loop-helper.php:17
 #: assets/editor.js:5
 msgid "Title"
@@ -248,38 +248,38 @@ msgstr ""
 msgid "Display"
 msgstr ""
 
-#: src/builtins.php:152
+#: src/builtins.php:153
 #: src/loop-helper.php:34
 msgid "Post Loop"
 msgstr ""
 
-#: src/builtins.php:154
+#: src/builtins.php:155
 msgid "Show a list of posts using a template from this theme."
 msgstr ""
 
-#: src/builtins.php:204
+#: src/builtins.php:205
 #: src/loop-helper.php:21
 #: assets/editor.js:5
 msgid "Template"
 msgstr ""
 
-#: src/builtins.php:205
+#: src/builtins.php:206
 #: src/loop-helper.php:22
 #: assets/editor.js:5
 msgid "Title and excerpt"
 msgstr ""
 
-#: src/builtins.php:212
+#: src/builtins.php:213
 #: src/loop-helper.php:27
 msgid "Posts query"
 msgstr ""
 
-#: src/builtins.php:213
+#: src/builtins.php:214
 #: assets/editor.js:5
 msgid "Additional query arguments"
 msgstr ""
 
-#: src/builtins.php:227
+#: src/builtins.php:228
 #: src/loop-helper.php:31
 #: assets/editor.js:5
 msgid "Follow the more tag"
@@ -599,26 +599,26 @@ msgstr ""
 msgid "Open editor"
 msgstr ""
 
-#: src/CssMode.php:58
+#: src/CssMode.php:57
 msgid "Classic"
 msgstr ""
 
-#: src/CssMode.php:58
+#: src/CssMode.php:57
 #: src/Preferences.php:89
 msgid "Modern"
 msgstr ""
 
 #. translators: %s is the name of the default style, Classic or Modern.
-#: src/CssMode.php:64
+#: src/CssMode.php:63
 #, php-format
 msgid "Automatic (%s)"
 msgstr ""
 
-#: src/CssMode.php:70
+#: src/CssMode.php:69
 msgid "SiteOrigin styles"
 msgstr ""
 
-#: src/CssMode.php:76
+#: src/CssMode.php:75
 msgid "Classic keeps the layout and widget styles used before the upgrade. Modern uses CSS Grid. You can switch back here at any time without changing your pages."
 msgstr ""
 
@@ -778,49 +778,49 @@ msgstr ""
 msgid "Could not save a recovery copy."
 msgstr ""
 
-#: src/Editor.php:98
-#: src/Editor.php:470
+#: src/Editor.php:106
+#: src/Editor.php:478
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
-#: src/Settings.php:178
-#: src/Settings.php:179
+#: src/Settings.php:196
+#: src/Settings.php:197
 #: src/Tools.php:25
 #: src/WidgetDialog.php:62
 #: assets/editor.js:5
 msgid "Page Builder"
 msgstr ""
 
-#: src/Editor.php:121
+#: src/Editor.php:129
 msgid "This post uses WordPress blocks. Its older Page Builder layout is still available."
 msgstr ""
 
-#: src/Editor.php:122
+#: src/Editor.php:130
 #: assets/editor.js:5
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:395
+#: src/Editor.php:403
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:437
+#: src/Editor.php:445
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:441
+#: src/Editor.php:449
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:445
+#: src/Editor.php:453
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:449
+#: src/Editor.php:457
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:453
+#: src/Editor.php:461
 msgid "Gold"
 msgstr ""
 
@@ -861,7 +861,7 @@ msgid "Choose a widget and check its settings."
 msgstr ""
 
 #: src/EditorRequests.php:149
-#: src/EditorRequests.php:172
+#: src/EditorRequests.php:173
 msgid "Choose a valid layout to preview."
 msgstr ""
 
@@ -998,7 +998,7 @@ msgstr ""
 
 #: src/Historic.php:82
 #: src/Installer/Admin.php:191
-#: src/legacy-widgets.php:280
+#: src/legacy-widgets.php:281
 msgid "Name"
 msgstr ""
 
@@ -1048,7 +1048,7 @@ msgid "Autoplay"
 msgstr ""
 
 #: src/Historic.php:118
-#: src/legacy-widgets.php:69
+#: src/legacy-widgets.php:70
 msgid "Style"
 msgstr ""
 
@@ -1081,8 +1081,8 @@ msgid "Slide Right"
 msgstr ""
 
 #: src/Historic.php:143
-#: src/legacy-widgets.php:53
-#: src/legacy-widgets.php:300
+#: src/legacy-widgets.php:54
+#: src/legacy-widgets.php:301
 #: src/StyleFields.php:115
 #: src/StyleFields.php:151
 #: assets/editor.js:1
@@ -1095,6 +1095,7 @@ msgstr ""
 
 #: src/Historic.php:294
 #: src/MissingWidget.php:146
+#: src/PortableMedia.php:149
 msgid "Watch video"
 msgstr ""
 
@@ -1299,101 +1300,101 @@ msgstr ""
 msgid "The layout contains a value that cannot be saved by a layout update."
 msgstr ""
 
-#: src/legacy-widgets.php:32
+#: src/legacy-widgets.php:33
 msgid "Button"
 msgstr ""
 
-#: src/legacy-widgets.php:35
+#: src/legacy-widgets.php:36
 msgid "Feature List"
 msgstr ""
 
-#: src/legacy-widgets.php:268
+#: src/legacy-widgets.php:269
 msgid "Post type"
 msgstr ""
 
-#: src/legacy-widgets.php:270
+#: src/legacy-widgets.php:271
 #: assets/editor.js:5
 msgid "Posts per page"
 msgstr ""
 
-#: src/legacy-widgets.php:275
+#: src/legacy-widgets.php:276
 #: assets/editor.js:5
 msgid "Order by"
 msgstr ""
 
-#: src/legacy-widgets.php:278
+#: src/legacy-widgets.php:279
 #: assets/editor.js:5
 msgid "Post ID"
 msgstr ""
 
-#: src/legacy-widgets.php:279
+#: src/legacy-widgets.php:280
 #: assets/editor.js:5
 msgid "Author"
 msgstr ""
 
-#: src/legacy-widgets.php:282
+#: src/legacy-widgets.php:283
 msgid "Date"
 msgstr ""
 
-#: src/legacy-widgets.php:283
-msgid "Modified"
-msgstr ""
-
 #: src/legacy-widgets.php:284
-#: assets/editor.js:5
-msgid "Parent"
+msgid "Modified"
 msgstr ""
 
 #: src/legacy-widgets.php:285
 #: assets/editor.js:5
-msgid "Random"
+msgid "Parent"
 msgstr ""
 
 #: src/legacy-widgets.php:286
 #: assets/editor.js:5
-msgid "Comment count"
+msgid "Random"
 msgstr ""
 
 #: src/legacy-widgets.php:287
 #: assets/editor.js:5
+msgid "Comment count"
+msgstr ""
+
+#: src/legacy-widgets.php:288
+#: assets/editor.js:5
 msgid "Menu order"
 msgstr ""
 
-#: src/legacy-widgets.php:291
+#: src/legacy-widgets.php:292
 #: assets/editor.js:5
 msgid "Order"
 msgstr ""
 
-#: src/legacy-widgets.php:293
+#: src/legacy-widgets.php:294
 #: assets/editor.js:5
 msgid "Descending"
 msgstr ""
 
-#: src/legacy-widgets.php:294
+#: src/legacy-widgets.php:295
 #: assets/editor.js:5
 msgid "Ascending"
 msgstr ""
 
-#: src/legacy-widgets.php:298
+#: src/legacy-widgets.php:299
 #: assets/editor.js:5
 msgid "Sticky posts"
 msgstr ""
 
-#: src/legacy-widgets.php:301
-msgid "Ignore sticky status"
-msgstr ""
-
 #: src/legacy-widgets.php:302
-#: assets/editor.js:5
-msgid "Exclude sticky posts"
+msgid "Ignore sticky status"
 msgstr ""
 
 #: src/legacy-widgets.php:303
 #: assets/editor.js:5
+msgid "Exclude sticky posts"
+msgstr ""
+
+#: src/legacy-widgets.php:304
+#: assets/editor.js:5
 msgid "Only sticky posts"
 msgstr ""
 
-#: src/legacy-widgets.php:308
+#: src/legacy-widgets.php:309
 msgid "Additional arguments"
 msgstr ""
 
@@ -1453,15 +1454,15 @@ msgstr ""
 msgid "Choose a complete layout to export."
 msgstr ""
 
-#: src/Lifecycle.php:89
+#: src/Lifecycle.php:96
 msgid "Page Builder is ready."
 msgstr ""
 
-#: src/Lifecycle.php:90
+#: src/Lifecycle.php:97
 msgid "Add a SiteOrigin Layout block to a page, or open an existing layout in the classic editor."
 msgstr ""
 
-#: src/Lifecycle.php:92
+#: src/Lifecycle.php:99
 msgid "Review settings"
 msgstr ""
 
@@ -1543,6 +1544,10 @@ msgstr ""
 
 #: src/PlacementRecovery.php:137
 msgid "Review widget positions"
+msgstr ""
+
+#: src/PortableMedia.php:149
+msgid "Listen to audio"
 msgstr ""
 
 #. translators: %s is the localized number of widgets.
@@ -1935,15 +1940,15 @@ msgstr ""
 msgid "Choose a registered widget."
 msgstr ""
 
-#: src/Settings.php:202
+#: src/Settings.php:220
 msgid "Page Builder Settings"
 msgstr ""
 
-#: src/Settings.php:203
+#: src/Settings.php:221
 msgid "Choose the post types that offer Page Builder and the preferred editor for new pages. These settings leave saved layouts in their current format."
 msgstr ""
 
-#: src/Settings.php:204
+#: src/Settings.php:222
 msgid "To convert a specific page, open Tools → Page Builder. Preview the result in a draft before publishing it."
 msgstr ""
 
