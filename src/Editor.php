@@ -25,6 +25,7 @@ final class Editor {
 			'wp-components',
 			'wp-blocks',
 			'wp-block-editor',
+			'wp-rich-text',
 			'wp-data',
 			'wp-i18n',
 			'wp-api-fetch',
