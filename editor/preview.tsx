@@ -159,6 +159,7 @@ export function Preview({
 	const [message, problem] = useState('');
 	const [result, display] = useState<Snapshot | null>(null);
 	const generation = useRef(0);
+	const requested = useRef<number | null>(null);
 	const [extent, size] = useState({ frame: 145, visible: 145 });
 	const [error, failed] = useState('');
 	const interactive = !!edit;
@@ -177,7 +178,11 @@ export function Preview({
 					),
 				);
 		}, 20000);
+		// Opening or retrying a preview is a deliberate action. Only edits
+		// need a typing delay. Schedule both so a discarded mount can cancel.
+		const delay = requested.current === session ? 160 : 0;
 		const request = window.setTimeout(() => {
+			requested.current = session;
 			const panelsData = previewLayout(page);
 			const widgetKeys = Array.isArray(panelsData.widgets)
 				? undefined
@@ -216,7 +221,7 @@ export function Preview({
 						problem('');
 					}
 				});
-		}, 160);
+		}, delay);
 		return () => {
 			controller.abort();
 			window.clearTimeout(request);

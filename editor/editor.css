@@ -323,6 +323,8 @@
 	z-index: 520000;
 }
 .components-modal__frame.sop-modal {
+	/* Keep the overlay fade. Controls should stay under the pointer as soon as they appear. */
+	animation-duration: 0s;
 	margin: auto;
 	box-sizing: border-box;
 	width: min(790px, calc(100vw - 64px));
