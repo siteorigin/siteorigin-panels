@@ -72,6 +72,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 8ad9c928, afc61d9f, 6da198b4, c4ef6c54, ef5efab4 | Preserve the mobile opt-out, per-engine limits, theme script handles and responsive image exclusions. Recalculate on return to a cached page. A Bundle 1 slider waits for the `.simpleParallax` marker before revealing itself. | tests/parallax.php, tests/parallax.browser.mjs, tests/footer.php |
 | d4b5fca9, 39351efe, db27b3ef | Themes can remove the original styling callbacks, provide CSS without saved fields or request the declaration map for a shadow. Keep those entry points and let conditional tablet and mobile styles create their own HTML target. | tests/style-hooks.php, tests/colors.php, tests/grid.browser.mjs |
 | 5317ed45 | Core Text carries extension data from the prior instance. A newly converted widget has no such instance, so pass cleaned translations through the update filters for Text and Custom HTML while retaining the real previous instance. | `tests/integrations.php` covers import, absence, replacement, clearing and provider removal. |
+| d7cd704a, 6457fba0 | Stop a render that re-enters its own post. Preserve password checks and allow an embedded Blog widget to show a different post, including the same numeric ID on another site. | `tests/integrations.php`, `tests/multisite.php` exercise cycles, repeated siblings and network switches. |
 
 ## Reviewing changes
 

@@ -75,6 +75,37 @@ try {
 	$parent          = get_post( $page );
 	$GLOBALS['post'] = $parent;
 	update_post_meta( $page, 'panels_data', wp_slash( $doc ) );
+	$child                       = $create( 'post' );
+	$story                       = $doc;
+	$story['widgets'][0]['text'] = 'Inside the embedded story';
+	update_post_meta( $child, 'panels_data', wp_slash( $story ) );
+	$cycle = 0;
+	$feed  = static function ( $html, $id ) use ( $page, $child, $expect, &$cycle ) {
+		$prior = $GLOBALS['post'];
+		try {
+			if ( (int) $id === $page ) {
+				$GLOBALS['post'] = get_post( $child );
+				foreach ( array( 1, 2 ) as $i ) {
+					$html .= Plugin::single()->generate_post_content( 'Fallback story' );
+				}
+			} elseif ( (int) $id === $child ) {
+				++$cycle;
+				$GLOBALS['post'] = get_post( $page );
+				$expect( Plugin::single()->generate_post_content( 'Circular reference' ) === 'Circular reference', 'The Blog widget recursed into its parent.' );
+			}
+			return $html;
+		} finally {
+			$GLOBALS['post'] = $prior;
+		}
+	};
+	add_filter( 'siteorigin_panels_render', $feed, 10, 2 );
+	try {
+		$output = Plugin::single()->generate_post_content( 'Parent fallback' );
+		$expect( $cycle === 2 && substr_count( $output, 'Inside the embedded story' ) === 2, 'The second loop could not render a child post layout.' );
+		$expect( get_the_ID() === $page && substr_count( $output, 'On the parent page' ) === 1, 'Nested content replaced the outer page.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_render', $feed );
+	}
 	$expect( Admin::single()->is_core_js_widget( Widgets::registered( 'WP_Widget_Text' ) ) && ! Admin::single()->is_core_js_widget( Widgets::registered( 'WP_Widget_Search' ) ), 'Core JavaScript widget detection failed.' );
 	$form    = new Panels_Sample_Form_Widget();
 	$args    = siteorigin_gravity_forms_override_disable_print_scripts( array(), $form, get_class( $form ) );

@@ -5,7 +5,7 @@ final class Plugin {
 	use Lifecycle;
 
 	public $container  = array();
-	private $inContent = false;
+	private $inContent = array();
 
 	public static function single(): self {
 		static $plugin;
@@ -134,22 +134,30 @@ final class Plugin {
 
 	public function generate_post_content( $content ) {
 		$post = $GLOBALS['post'] ?? null;
-		if ( ! $post instanceof \WP_Post || $this->inContent || post_password_required( $post ) || is_feed() || doing_filter( 'get_the_excerpt' ) ||
-			( defined( 'REST_REQUEST' ) && REST_REQUEST && ( $_GET['context'] ?? '' ) === 'edit' ) ||
-			! apply_filters( 'siteorigin_panels_filter_content_enabled', true, $post ) ) {
+		if ( ! $post instanceof \WP_Post || post_password_required( $post ) || is_feed() || doing_filter( 'get_the_excerpt' ) ||
+			( defined( 'REST_REQUEST' ) && REST_REQUEST && ( $_GET['context'] ?? '' ) === 'edit' ) ) {
 			return $content;
 		}
-		$source = PostPreview::layout( $post->ID );
-		if ( ! $source ) {
+		// Blog widgets and loops can call the_content for a different post.
+		// Block cycles through any ancestor while allowing sibling renders.
+		$key = get_current_blog_id() . ':' . $post->ID;
+		if ( isset( $this->inContent[ $key ] ) || count( $this->inContent ) >= Layout::MAX_DEPTH ) {
 			return $content;
 		}
-		$this->inContent = true;
+		$this->inContent[ $key ] = true;
 		try {
+			if ( ! apply_filters( 'siteorigin_panels_filter_content_enabled', true, $post ) ) {
+				return $content;
+			}
+			$source = PostPreview::layout( $post->ID );
+			if ( ! $source ) {
+				return $content;
+			}
 			$html = self::renderer()->render( $post->ID, true, $source );
 			return $html !== '' ? Excerpts::more( $html, $post ) : $content;
 		} finally {
 			$GLOBALS['post'] = $post;
-			$this->inContent = false;
+			unset( $this->inContent[ $key ] );
 		}
 	}
 

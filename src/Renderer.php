@@ -9,6 +9,7 @@ class Renderer {
 	use LayoutStyles;
 
 	private static $depth = 0;
+	private static $site  = null;
 	private $area         = 0;
 	private $preview      = false;
 	public $container     = array();
@@ -66,10 +67,13 @@ class Renderer {
 		if ( self::$depth >= Layout::MAX_DEPTH ) {
 			return '';
 		}
-		$previous = $GLOBALS['siteorigin_panels_current_post'] ?? null;
-		if ( $previous === $post_id && apply_filters( 'siteorigin_panels_renderer_current_post_check', true ) ) {
+		$previous  = $GLOBALS['siteorigin_panels_current_post'] ?? null;
+		$site      = get_current_blog_id();
+		$priorSite = self::$site;
+		if ( $previous === $post_id && ( $priorSite === null || $priorSite === $site ) && apply_filters( 'siteorigin_panels_renderer_current_post_check', true ) ) {
 			return '';
 		}
+		self::$site                                = $site;
 		$oldPreview                                = $this->preview;
 		$this->preview                             = $oldPreview || $is_preview;
 		$GLOBALS['siteorigin_panels_current_post'] = $post_id;
@@ -125,6 +129,7 @@ class Renderer {
 			return apply_filters( 'siteorigin_panels_render', $html, $post_id, $GLOBALS['post'] ?? null );
 		} finally {
 			--self::$depth;
+			self::$site                                = $priorSite;
 			$this->preview                             = $oldPreview;
 			$GLOBALS['siteorigin_panels_current_post'] = $previous;
 		}

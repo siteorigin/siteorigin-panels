@@ -197,6 +197,46 @@ try {
 		}
 	);
 	$expect( Rollback::apply( $id, true, Rollback::inspect( $id, true )['token'] ) === 1 && get_post( $id )->post_content === $raw, 'The original can be restored independently.' );
+	foreach ( $sites as $blog ) {
+		$visit(
+			$blog,
+			static function () use ( $id, $doc, $blog ) {
+				wp_update_post(
+					array(
+						'ID'           => $id,
+						'post_content' => 'Static text',
+					)
+				);
+				$doc['widgets'][0]['text'] = 'Network story ' . $blog;
+				update_post_meta( $id, 'panels_data', $doc );
+			}
+		);
+	}
+	$prior = $GLOBALS['post'] ?? null;
+	$embed = static function ( $html ) use ( $first, $second, $visit, $id ) {
+		if ( get_current_blog_id() === $first ) {
+			$html .= $visit(
+				$second,
+				static function () use ( $id ) {
+					$GLOBALS['post'] = get_post( $id );
+					return Plugin::single()->generate_post_content( 'Static text' );
+				}
+			);
+		}
+		return $html;
+	};
+	add_filter( 'siteorigin_panels_render', $embed );
+	try {
+		$GLOBALS['post'] = get_post( $id );
+		$combined        = Plugin::single()->generate_post_content( 'Static text' );
+		foreach ( $sites as $blog ) {
+			$expect( substr_count( $combined, 'Network story ' . $blog ) === 1, 'A network loop may embed the same post ID from a different site.' );
+		}
+		$expect( $GLOBALS['post']->post_title === 'Network fixture ' . $first, 'A nested loop must restore the original post.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_render', $embed );
+		$GLOBALS['post'] = $prior;
+	}
 } finally {
 	wp_set_current_user( $admin );
 	foreach ( $created as $blog => $post ) {
