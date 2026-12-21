@@ -17,7 +17,9 @@ final class Seo {
 		require_once __DIR__ . '/seo-compat.php';
 		if ( $providers['yoast'] ) {
 			add_filter( 'wpseo_sitemap_urlimages', 'siteorigin_yoast_sitemap_images_compat', 10, 2 );
-			add_filter( 'siteorigin_panels_filter_content_enabled', array( self::class, 'body' ), 90 );
+			if ( is_callable( array( 'WPSEO_Options', 'get' ) ) && \WPSEO_Options::get( 'opengraph' ) ) {
+				add_filter( 'the_content', 'siteorigin_yoast_opengraph_panels_disable', 1 );
+			}
 		}
 		if ( $providers['yoast'] || function_exists( 'yoast_wpseo_video_seo_init' ) ) {
 			add_filter( 'wpseo_video_index_content', 'siteorigin_yoast_video_render_page_builder', 10, 3 );

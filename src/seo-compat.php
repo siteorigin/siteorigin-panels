@@ -5,6 +5,14 @@ use SiteOrigin\Panels\Seo;
 
 defined( 'ABSPATH' ) || exit;
 
+/** Keep the original removable hook without forcing another plugin's disabled renderer back on. */
+function siteorigin_yoast_opengraph_panels_disable( $content ) {
+	if ( doing_action( 'wpseo_head' ) ) {
+		add_filter( 'siteorigin_panels_filter_content_enabled', array( Seo::class, 'body' ), 90 );
+	}
+	return $content;
+}
+
 function siteorigin_yoast_sitemap_images_compat( $images, $post_id ) {
 	return Seo::images( $images, $post_id );
 }

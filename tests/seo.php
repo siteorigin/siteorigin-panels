@@ -137,6 +137,9 @@ try {
 		$expect( ! $parser->get_images( get_post( $classic ) ), 'A removed image reappeared in the provider output.' );
 		remove_filter( 'wpseo_xml_sitemap_img', '__return_false', 99 );
 		$expect( strpos( apply_filters( 'wpseo_video_index_content', '', array(), get_post( $classic ) ), 'Cliff walk' ) !== false, 'The video indexing hook missed the layout.' );
+		$open_graph = is_callable( array( 'WPSEO_Options', 'get' ) ) && WPSEO_Options::get( 'opengraph' );
+		$expect( has_filter( 'the_content', 'siteorigin_yoast_opengraph_panels_disable' ) === ( $open_graph ? 1 : false ), 'Yoast content callback was registered in the wrong context.' );
+		$expect( 'Original' === siteorigin_yoast_opengraph_panels_disable( 'Original' ), 'Direct callback changed the excerpt.' );
 		// Exercise the nested head context without running the provider’s outbound services.
 		$head                               = $GLOBALS['wp_filter']['wpseo_head'] ?? null;
 		$GLOBALS['wp_filter']['wpseo_head'] = new WP_Hook();
@@ -150,7 +153,8 @@ try {
 		);
 		do_action( 'wpseo_head' );
 		$GLOBALS['wp_filter']['wpseo_head'] = $head;
-		$expect( strpos( $excerpt, 'Simple excerpt' ) !== false && strpos( apply_filters( 'the_content', 'Original' ), 'Cliff walk' ) !== false, 'Open Graph handling affected the real body.' );
+		$expect( strpos( $excerpt, $open_graph ? 'Simple excerpt' : 'Cliff walk' ) !== false && strpos( apply_filters( 'the_content', 'Original' ), 'Cliff walk' ) !== false, 'Open Graph handling affected the real body.' );
+		$expect( ! apply_filters( 'siteorigin_panels_filter_content_enabled', false, $GLOBALS['post'] ), 'Open Graph handling enabled another disabled renderer.' );
 	}
 	if ( $provider['rankMath'] ) {
 		$parser = new RankMath\Sitemap\Image_Parser();
