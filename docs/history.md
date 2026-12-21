@@ -138,6 +138,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 6e194282, 1f57b0ff | A valid parent may contain a broken child layout. Review each actual Layout Builder before refreshing stored HTML. Keep historical JSON, empty editors and similarly named extension fields intact. | `tests/copy-review.php`, `tests/placement-recovery.php` and `tests/mixed-refresh.php` check both formats, mixed pages, draft recovery and refusal without a backup write. |
 | d5036579, 1f70e74f, 3cba803d | An old float layout can also be a Classic layout. Keep the pixel width of a WordPress Image caption on upgrades. Only Modern limits the caption and gallery images to the column. | `tests/grid.browser.mjs` checks the original 1,024 pixel caption, theme rules, flexbox, floats and Grid. |
 | 2d6a12ca, 0209cc58 | A missing widget may keep its settings but lose its public text. A refresh without visibility rules should not drop existing sections even if other widgets still work. Do not strip a readable block on downgrade if a nested source is incomplete. | `tests/copy-review.php` removes and restores a provider in a classic page, a Layout block and a mixed page. `tests/audience.php` checks deliberate omissions. |
+| c11e5bcc, 82abf449, 34b7293d, d5036579 | Only loading a stored stylesheet source needs the post data filter. Themes may supply prepared rows to both renderers. Reverse float columns for display without changing the source order each time the theme reuses the rows. | tests/renderer-modes.php |
 
 ## Reviewing changes
 

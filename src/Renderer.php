@@ -54,11 +54,18 @@ class Renderer {
 	}
 
 	public function generate_css( $post_id, $panels_data = false, $layout_data = false ) {
-		$data = is_array( $layout_data ) && is_array( $panels_data ) ? $panels_data : Layout::get( $post_id, $panels_data );
+		// A caller may already have applied siteorigin_panels_data. Only
+		// run that transform when fetching the source for this stylesheet.
+		$prepared = is_array( $layout_data ) && $layout_data;
+		if ( empty( $panels_data ) ) {
+			$data = Layout::get( $post_id );
+		} else {
+			$data = $prepared && is_array( $panels_data ) ? $panels_data : Layout::forDisplay( $panels_data );
+		}
 		if ( ! $data ) {
 			return '';
 		}
-		$rows = is_array( $layout_data ) ? $layout_data : apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
+		$rows = $prepared ? $layout_data : apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
 		if ( ! is_array( $rows ) || ! $rows ) {
 			return '';
 		}
@@ -99,7 +106,9 @@ class Renderer {
 			$id     = $this->canonicalize_layout_id( $post_id );
 			$ownIds = BlockStyles::beginLayout( $id );
 			do_action( 'siteorigin_panels_ai_layout_loaded', $data, $post_id );
-			$layout_data = apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
+			if ( empty( $layout_data ) ) {
+				$layout_data = apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
+			}
 			if ( ! is_array( $layout_data ) || ! $layout_data ) {
 				return '';
 			}

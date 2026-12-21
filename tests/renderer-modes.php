@@ -101,6 +101,75 @@ try {
 	$old = $floats->generate_css( 'historic', $doc );
 	$expect( Plugin::renderer() === $floats && strpos( $old, 'float:right' ) !== false && strpos( $old, 'width:60%' ) !== false && strpos( $old, 'padding-left:0.75em' ) !== false, 'Both preferences retain explicit floats and the saved proportions.' );
 	$expect( strpos( $old, '--so-tracks' ) === false && strpos( $old, 'column-reverse' ) === false && strpos( $old, '#pl-historic .so-panel:last-child' ) !== false, 'Classic float layouts retain their own widget spacing.' );
+
+	// A theme may supply its own rows after running the layout filters.
+	$doc['widgets'][] = array(
+		'text'        => 'Original text',
+		'panels_info' => array(
+			'class' => 'WP_Widget_Text',
+			'grid'  => 0,
+			'cell'  => 0,
+		),
+	);
+	$page             = wp_insert_post(
+		array(
+			'post_type'   => 'page',
+			'post_status' => 'draft',
+			'post_title'  => 'Prepared rows',
+		)
+	);
+	$expect( $page && update_post_meta( $page, 'panels_data', wp_slash( $doc ) ), 'Create a stored layout.' );
+	$events  = array();
+	$read    = static function ( $layout, $id ) use ( &$events, $page ) {
+		if ( $id === $page ) {
+			$events[]                                  = 'data';
+			$layout['grids'][0]['style']['background'] = '#15aa76';
+		}
+		return $layout;
+	};
+	$arrange = static function ( $rows, $id ) use ( &$events, $page ) {
+		if ( $id === $page ) {
+			$events[]                                  = 'rows';
+			$rows[0]['cells'][0]['widgets'][0]['text'] = 'Filtered text';
+		}
+		return $rows;
+	};
+	add_filter( 'siteorigin_panels_data', $read, 99, 2 );
+	add_filter( 'siteorigin_panels_layout_data', $arrange, 99, 2 );
+	try {
+		foreach ( array( $render, $floats ) as $view ) {
+			$events = array();
+			$stored = $view->generate_css( $page );
+			$expect( $events === array( 'data', 'rows' ) && false !== strpos( $stored, '#15aa76' ), 'Load and transform stored styles once.' );
+			$events = array();
+			$given  = $view->generate_css( $page, $doc );
+			$expect( $events === array( 'rows' ) && false === strpos( $given, '#15aa76' ), 'Do not reapply a post data filter to supplied CSS input.' );
+			$events = array();
+			$expect( $view->generate_css( $page, $doc, array() ) === $given && $events === array( 'rows' ), 'An empty row array still requires layout preparation.' );
+			$events = array();
+			$rows   = array();
+			$html   = $view->render( $page, false, $doc, $rows );
+			$expect( $events === array( 'data', 'rows' ) && false !== strpos( $html, 'Filtered text' ), 'Return the filtered tree to the caller.' );
+			$left  = 'pgc-' . $page . '-0-0';
+			$right = 'pgc-' . $page . '-0-1';
+			$first = $view === $floats ? $right : $left;
+			$last  = $view === $floats ? $left : $right;
+			$expect( strpos( $html, $first ) !== false && strpos( $html, $first ) < strpos( $html, $last ), 'Follow the chosen column order on first render.' );
+			$rows[0]['cells'][0]['widgets'][0]['text'] = 'Prepared by the theme';
+			$beforeRows                                = $rows;
+			$events                                    = array();
+			$html                                      = $view->render( $page, false, $doc, $rows );
+			$expect( $events === array( 'data' ) && $rows === $beforeRows && false !== strpos( $html, 'Prepared by the theme' ), 'Keep caller-prepared rows intact during render.' );
+			$expect( strpos( $html, $first ) !== false && strpos( $html, $first ) < strpos( $html, $last ), 'Reusing the same tree must not flip float columns a second time.' );
+			$events      = array();
+			$cssFromRows = $view->generate_css( $page, $doc, $rows );
+			$expect( $events === array() && false !== strpos( $cssFromRows, '#15aa76' ), 'Prepared CSS reuses the exact row styles from rendering.' );
+		}
+	} finally {
+		remove_filter( 'siteorigin_panels_data', $read, 99 );
+		remove_filter( 'siteorigin_panels_layout_data', $arrange, 99 );
+		wp_delete_post( $page, true );
+	}
 } finally {
 	remove_filter( 'siteorigin_css_mode', $pick );
 	if ( $before === null ) {
