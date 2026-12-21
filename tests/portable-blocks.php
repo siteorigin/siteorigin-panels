@@ -157,6 +157,39 @@ try {
 	$expect( $html( '<!-- wp:group {"siteoriginPremium":{"disable_logged_out":true}} --><div>' . $latest . '</div>' . '<!-- /wp:group -->' ) === '', 'A conditional block should leave no link.' );
 	$expect( $html( '[toggle_visibility]' . $latest . '[/toggle_visibility]' ) === '', 'A hidden shortcode should leave no link.' );
 
+	$mirror = get_comment_delimited_block_content(
+		'siteorigin-premium/mirror',
+		array(
+			'mirror'   => 'shoreline-walk-test',
+			'fallback' => 'A superseded excerpt',
+		),
+		'<p>Earlier mirror preview</p>'
+	);
+	$expect( PortableBlocks::live( $mirror ) && $html( $mirror ) === '', 'A saved preview cannot establish that the Mirror is still public.' );
+	$requests     = array();
+	$mirrorSource = static function ( $result, $attrs, $level ) use ( &$requests ) {
+		$requests[] = array( $attrs['mirror'] ?? null, $level, isset( $attrs['fallback'] ) );
+		return '<p>Current walk [coast_path]</p>';
+	};
+	add_filter( 'siteorigin_panels_portable_mirror', $mirrorSource, 100, 3 );
+	try {
+		$copy = $html( $start . $paragraph . $mirror . '<p>Last ferry</p>' . $end );
+		$expect( $requests === array( array( 'shoreline-walk-test', 1, false ) ), 'Consult a public source once and do not pass the old fallback.' );
+		$expect( substr_count( $copy, 'Current walk' ) === 1 && strpos( $copy, '[coast_path]' ) === false && strpos( $copy, 'Earlier mirror' ) === false, 'Only a current, inert public copy belongs in a layout.' );
+		$expect( strpos( $copy, 'Sea mist' ) < strpos( $copy, 'Current walk' ) && strpos( $copy, 'Current walk' ) < strpos( $copy, 'Last ferry' ), 'Surrounding paragraphs moved.' );
+		$expect( PortableBlocks::content( $mirror, Layout::MAX_DEPTH ) === '', 'A Mirror cannot restart the nesting limit.' );
+		foreach ( array(
+			'<!-- wp:siteorigin-premium/mirror {"mirror":[]} /-->',
+			'<!-- wp:siteorigin-premium/mirror {"mirror":"hidden","siteoriginPremium":{"disable_logged_out":true}} /-->',
+			'<!-- wp:siteorigin-premium/mirror {"mirror":"bound","metadata":{"bindings":{"mirror":{"source":"core/post-meta"}}}} /-->',
+			'<!-- wp:siteorigin-premium/mirror {"fallback":"Old caption"} --><p>Old caption</p><!-- /wp:siteorigin-premium/mirror -->',
+		) as $omitted ) {
+			$expect( $html( $omitted ) === '' && count( $requests ) === 1, 'A conditional, unbound or missing Mirror acquired public text.' );
+		}
+	} finally {
+		remove_filter( 'siteorigin_panels_portable_mirror', $mirrorSource, 100 );
+	}
+
 	// Old Widgets Bundle blocks can hold the public fields in the comment alone.
 	$button   = '{"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"Harbour trips","url":"https://example.org/ferry/"},"widgetMarkup":"Stale preview"}';
 	$generic  = '<!-- wp:sowb/widget-block ' . $button . ' /-->';

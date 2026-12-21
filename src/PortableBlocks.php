@@ -3,6 +3,8 @@ namespace SiteOrigin\Panels;
 
 /** Core Block widgets can mix saved HTML with results that exist only at render time. */
 final class PortableBlocks {
+	const MIRROR = 'siteorigin-premium/mirror';
+
 	/** Core adds rendering callbacks to some ordinary saved blocks to refine
 	 * their markup. The text, links and media are still in the document. */
 	const SAVED_MARKUP = array(
@@ -54,7 +56,7 @@ final class PortableBlocks {
 			if ( ! is_string( $name ) || ! is_array( $attrs ) || ! empty( $attrs['metadata']['bindings'] ) ) {
 				return true;
 			}
-			if ( in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part' ), true ) ) {
+			if ( in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part', self::MIRROR ), true ) ) {
 				return true;
 			}
 			if ( ! empty( $attrs['useFeaturedImage'] ) && in_array( $name, array( 'core/cover', 'core/media-text' ), true ) ) {
@@ -126,6 +128,17 @@ final class PortableBlocks {
 		if ( $depth > 96 || ! is_string( $name ) || ( $name !== '' && ! is_array( $block['attrs'] ?? null ) ) ) {
 			return '';
 		}
+		if ( $name === self::MIRROR ) {
+			$attrs = $block['attrs'];
+			if ( $level >= Layout::MAX_DEPTH || ! is_string( $attrs['mirror'] ?? null ) || trim( $attrs['mirror'] ) === '' || ! empty( $attrs['metadata']['bindings'] ) || Audience::contains( $attrs ) ) {
+				return '';
+			}
+			// A Mirror can be unpublished after a preview was saved. Only its
+			// provider can resolve the current public source for this site.
+			unset( $attrs['fallback'] );
+			$copy = apply_filters( 'siteorigin_panels_portable_mirror', '', $attrs, $level + 1 );
+			return is_string( $copy ) ? $copy : '';
+		}
 		if ( strpos( $name, 'sowb/' ) === 0 && Audience::contains( $block['attrs'] ) ) {
 			return '';
 		}
@@ -154,7 +167,7 @@ final class PortableBlocks {
 
 	/** Called after visibility filtering and before the final static HTML cleanup. */
 	public static function content( string $content, int $level = 0 ): string {
-		if ( ( strpos( $content, 'latest-posts' ) === false && strpos( $content, 'wp:sowb/' ) === false ) || ! Sources::hasBlocks( $content ) ) {
+		if ( ( strpos( $content, 'latest-posts' ) === false && strpos( $content, 'wp:sowb/' ) === false && strpos( $content, self::MIRROR ) === false ) || ! Sources::hasBlocks( $content ) ) {
 			return $content;
 		}
 		$html = '';
