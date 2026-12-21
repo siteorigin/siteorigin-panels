@@ -26,6 +26,10 @@ final class Widgets {
 		if ( isset( $instances[ $key ] ) && $instances[ $key ] instanceof \WP_Widget ) {
 			return $instances[ $key ];
 		}
+		if ( $key === 'AMP_Widget_Text' && isset( $instances['WP_Widget_Text'] ) ) {
+			// AMP 2 retired its Text subclass. Modern AMP processes core output.
+			return $instances['WP_Widget_Text'];
+		}
 		foreach ( $instances as $instance ) {
 			if ( $instance instanceof \WP_Widget && strcasecmp( $key, get_class( $instance ) ) === 0 ) {
 				return $instance;
@@ -137,6 +141,7 @@ final class Widgets {
 		unset( $input['cpt_widget_edited'], $previous['cpt_widget_edited'] );
 		$widget  = self::resolve( $class, $input );
 		$edited += AdvancedFields::take( $widget, $input, $previous );
+		$options = self::widgetOptions( $input, $previous );
 		if ( $limit ) {
 			$input = self::clean( $input );
 		}
@@ -147,7 +152,12 @@ final class Widgets {
 		$changed = self::isolated(
 			$widget,
 			static function () use ( $widget, $input, $previous ) {
-				return apply_filters( 'widget_update_callback', $widget->update( $input, $previous ), $input, $previous, $widget );
+				$updated = $widget->update( $input, $previous );
+				if ( isset( $input['extended_widget_opts'] ) && class_exists( 'WP_Widget_Options' ) ) {
+					// Widget Options distinguishes a layout update from a sidebar by this flag.
+					$input['siteorigin'] = true;
+				}
+				return apply_filters( 'widget_update_callback', $updated, $input, $previous, $widget );
 			}
 		);
 		if ( $changed === false ) {
@@ -156,7 +166,30 @@ final class Widgets {
 		if ( ! is_array( $changed ) ) {
 			throw new \InvalidArgumentException( __( 'The widget did not return any settings.', 'siteorigin-panels' ) );
 		}
+		$changed += $options;
 		return $edited + ( $limit ? self::clean( $changed ) : $changed );
+	}
+
+	/** Core widget updates omit extension fields when a provider is inactive. */
+	private static function widgetOptions( array &$input, array $previous ): array {
+		$old    = $previous['extended_widget_opts'] ?? null;
+		$values = $input['extended_widget_opts'] ?? $old;
+		if ( ! is_array( $values ) ) {
+			unset( $input['extended_widget_opts'] );
+			return array();
+		}
+		if ( is_array( $values['class'] ?? null ) ) {
+			// Never introduce legacy display code from an imported widget form.
+			unset( $values['class']['logic'] );
+			if ( ! current_user_can( 'edit_theme_options' ) ) {
+				unset( $values['class']['logic_snippet_id'] );
+				if ( isset( $old['class']['logic_snippet_id'] ) ) {
+					$values['class']['logic_snippet_id'] = $old['class']['logic_snippet_id'];
+				}
+			}
+		}
+		$input['extended_widget_opts'] = self::clean( $values );
+		return array( 'extended_widget_opts' => $input['extended_widget_opts'] );
 	}
 
 	/**
@@ -255,6 +288,7 @@ final class Widgets {
 			unset( $values['cpt_widget_edited'], $saved['cpt_widget_edited'] );
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
 				$state                += AdvancedFields::take( self::registered( $class ), $values, $saved );
+				$state                += self::widgetOptions( $values, $saved );
 				$nested                = Layout::decode( $values['panels_data'] ?? null );
 				$values['panels_data'] = StyleFields::forSave( self::prepare( $nested, $saved['panels_data'] ?? null, $limit, 1 + $depth ), $limit );
 				if ( empty( $values['builder_id'] ) || ! is_string( $values['builder_id'] ) ) {

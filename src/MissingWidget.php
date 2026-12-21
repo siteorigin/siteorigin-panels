@@ -44,6 +44,8 @@ final class MissingWidget {
 	public static function body( string $class, array $data, int $depth ): string {
 		$body = '';
 		switch ( $class ) {
+			case 'LSOW_Button_Widget':
+				return self::link( $data, 'text', 'href' );
 			case 'SiteOrigin_Widget_Button_Grid_Widget':
 				return self::buttons( $data );
 			case 'SiteOrigin_Widget_Cta_Widget':

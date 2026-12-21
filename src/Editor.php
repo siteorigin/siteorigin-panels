@@ -214,7 +214,7 @@ final class Editor {
 			'legacyOptions'     => array(
 				'user'                      => get_current_user_id(),
 				'ajaxurl'                   => add_query_arg( '_panelsnonce', wp_create_nonce( 'panels_action' ), admin_url( 'admin-ajax.php' ) ),
-				'text_widget'               => 'WP_Widget_Text',
+				'text_widget'               => apply_filters( 'siteorigin_panels_text_widget_class', Widgets::registered( 'SiteOrigin_Widget_Editor_Widget' ) ? 'SiteOrigin_Widget_Editor_Widget' : 'WP_Widget_Text' ),
 				'widget_dialog_tabs'        => apply_filters( 'siteorigin_panels_widget_dialog_tabs', array() ),
 				'row_layouts'               => apply_filters( 'siteorigin_panels_row_layouts', array() ),
 				'directory_enabled'         => LayoutDirectory::enabled(),

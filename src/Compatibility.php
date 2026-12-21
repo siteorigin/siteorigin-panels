@@ -18,8 +18,45 @@ final class Compatibility {
 	}
 
 	public function init() {
+		require_once __DIR__ . '/integrations.php';
 		Seo::register();
 		Backgrounds::register();
+		if ( is_admin() ) {
+			AdminAssets::single();
+		}
+		if ( defined( 'DITTY_VERSION' ) ) {
+			new Ditty();
+		}
+		if ( defined( 'PAGELAYER_VERSION' ) ) {
+			PageLayer::single();
+		}
+		if ( class_exists( 'PUM_Site' ) ) {
+			add_filter( 'pum_popup_content', 'siteorigin_popup_maker', 12, 2 );
+		}
+		if ( class_exists( 'WP_Widget_Options' ) ) {
+			add_filter( 'siteorigin_panels_data', 'siteorigin_panels_widget_options_compat_panels_data', 8 );
+		}
+		if ( class_exists( 'GFCommon' ) ) {
+			add_filter( 'siteorigin_panels_widget_instance', 'siteorigin_gravity_forms_override_disable_print_scripts', 10, 3 );
+		}
+		if ( defined( 'LSOW_VERSION' ) ) {
+			add_action( 'update_option_lsow_settings', 'siteorigin_panels_lsow_settings_update', 10, 3 );
+		}
+		if ( function_exists( 'amp_bootstrap_plugin' ) ) {
+			add_filter( 'siteorigin_panels_core_js_widgets', 'siteorigin_panels_add_amp_text' );
+		}
+		if ( class_exists( 'YIKES_Custom_Product_Tabs' ) ) {
+			add_filter( 'yikes_woo_use_the_content_filter', '__return_false', 11 );
+		}
+		if ( class_exists( 'Jetpack' ) ) {
+			add_action( 'jetpack_copy_post', 'siteorigin_panels_jetpack_copy_post', 10, 2 );
+		}
+		if ( get_template() === 'vantage' ) {
+			add_filter( 'siteorigin_panels_row_style_attributes', 'siteorigin_panels_vantage_row_style_attributes', 10, 2 );
+			if ( ! is_admin() ) {
+				add_filter( 'siteorigin_panels_data', 'siteorigin_panels_vantage_full_width_stretch', 9, 2 );
+			}
+		}
 		if ( function_exists( 'rocket_widget_update_callback' ) ) {
 			require_once __DIR__ . '/rocket.php';
 			siteorigin_panels_wp_rocket_skip_preview_purge();
@@ -56,6 +93,23 @@ final class Compatibility {
 
 	public static function analysis() {
 		wp_enqueue_script( 'so-panels-seo-compat' );
+	}
+
+	/** Only the Gravity Forms widget should suppress the older embedded script printer. */
+	public static function display( \WP_Widget $widget, array $args, array $values ) {
+		if ( $widget->id_base !== 'gform_widget' || empty( $values['disable_scripts'] ) ) {
+			$widget->widget( $args, $values );
+			return;
+		}
+		$disable = static function () {
+			return true;
+		};
+		add_filter( 'gform_disable_print_form_scripts', $disable );
+		try {
+			$widget->widget( $args, $values );
+		} finally {
+			remove_filter( 'gform_disable_print_form_scripts', $disable );
+		}
 	}
 
 	/** REST validation runs the widget update filters but never commits a page. */

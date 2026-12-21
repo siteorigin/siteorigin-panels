@@ -119,6 +119,7 @@ final class Portable {
 					$output = $text( 'content' );
 					break;
 				case 'SiteOrigin_Widget_Editor_Widget':
+				case 'AMP_Widget_Text':
 				case 'WP_Widget_Text':
 					$output = $title . ( ! empty( $data['autop'] ) || ! empty( $data['filter'] ) ? wpautop( $text( 'text' ) ) : $text( 'text' ) );
 					break;

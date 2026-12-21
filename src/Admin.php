@@ -102,7 +102,19 @@ final class Admin {
 	}
 
 	public static function is_admin() {
-		return is_admin() || wp_doing_ajax();
+		$screen  = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$builder = $screen && ( ( $screen->base === 'post' && in_array( $screen->post_type, Settings::single()->types(), true ) ) ||
+			in_array( $screen->base, array( 'widgets', 'customize', 'appearance_page_so_panels_home_page' ), true ) || self::is_block_editor() );
+		return (bool) apply_filters( 'siteorigin_panels_is_admin_page', $builder );
+	}
+
+	public function is_core_js_widget( $widget ) {
+		$classes = array( 'WP_Widget_Text', 'WP_Widget_Custom_HTML' );
+		foreach ( array( 'Audio', 'Gallery', 'Image', 'Video' ) as $kind ) {
+			$classes[] = 'WP_Widget_Media_' . $kind;
+		}
+		$classes = apply_filters( 'siteorigin_panels_core_js_widgets', $classes );
+		return is_object( $widget ) && method_exists( $widget, 'render_control_template_scripts' ) && in_array( get_class( $widget ), (array) $classes, true );
 	}
 
 	public static function is_block_editor() {
@@ -148,7 +160,17 @@ final class Admin {
 	}
 
 	public function generate_panels_preview( $post_id, $panels_data ) {
-		return self::render_and_restore_post_globals( $post_id, false, $panels_data, $tree, true );
+		$previous                                    = $GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] ?? null;
+		$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = true;
+		try {
+			return self::render_and_restore_post_globals( $post_id, false, $panels_data, $tree, true );
+		} finally {
+			if ( $previous === null ) {
+				unset( $GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] );
+			} else {
+				$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = $previous;
+			}
+		}
 	}
 
 	public static function render_and_restore_post_globals( $post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = array(), $is_preview = false ) {

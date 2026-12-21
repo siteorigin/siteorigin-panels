@@ -265,7 +265,7 @@ class Renderer {
 					Widgets::isolated(
 						$object,
 						static function () use ( $object, $args, $instance ) {
-							$object->widget( $args, $instance );
+							Compatibility::display( $object, $args, $instance );
 						}
 					);
 				}
