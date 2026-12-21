@@ -3,13 +3,14 @@ import { orderForBlock } from './block-order.ts';
 import { permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
-import { asGroup, canMakeGroup, transforms } from './blocks.ts';
+import { asGroup, canMakeGroup, conversionSupport, transforms } from './blocks.ts';
+import type { Attachments } from './block-media.ts';
 import { inheritedAudience, restrictedLayout } from './audience.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, display, libraryLabel } from './config.ts';
 import { exportStem } from './transfer.ts';
 import { layoutPostId, PostContext, postNumber } from './context.ts';
-import { bool, readStored, targets, type Data, type Layout } from './layout.ts';
+import { bool, readStored, targets, type Data, type Layout, type Page } from './layout.ts';
 import { Icon } from './ui.tsx';
 import type { ValidationHost } from './validation.ts';
 
@@ -182,6 +183,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 				supports.revertToEditor &&
 				!!stats?.portable &&
 				!protectedContent &&
+				conversionSupport(blocks).grid &&
 				!inheritedAudience(blocks, clientId) &&
 				blocks.canRemoveBlock?.(clientId) !== false &&
 				blocks.canInsertBlockType?.('core/group', root) !== false
@@ -189,6 +191,10 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		},
 		[clientId, supports.revertToEditor, protectedContent, stats?.portable],
 	);
+	function convert(page: Page, images?: Attachments) {
+		const support = conversionSupport(registry.select('core/block-editor'));
+		controls.replaceBlocks(clientId, [asGroup(page, attributes, images, support)]);
+	}
 	return (
 		<div {...props} data-so-layout-owner={clientId}>
 			{stats && (
@@ -306,14 +312,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					edit={activate}
 					save={canSave ? savePost : undefined}
 					validationHost={validationHost}
-					toBlocks={
-						canConvert
-							? (page, images) =>
-									controls.replaceBlocks(clientId, [
-										asGroup(page, attributes, images),
-									])
-							: undefined
-					}
+					toBlocks={canConvert ? convert : undefined}
 				/>
 			</PostContext.Provider>
 		</div>

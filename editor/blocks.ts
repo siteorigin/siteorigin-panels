@@ -41,7 +41,29 @@ export function canMakeGroup(page: Page, attributes: Data) {
 	);
 }
 
-function convertRows(page: Page, depth: number, attachments?: Attachments): Block[] {
+// Gutenberg checks the insertion point of the outer Group. Check the
+// descendants too, including the contents of a saved Block widget.
+export function conversionSupport(store = wp.data?.select?.('core/block-editor')) {
+	const allowed = store?.getSettings?.()?.allowedBlockTypes;
+	const enabled = (name: string) =>
+		name !== 'core/missing' &&
+		allowed !== false &&
+		(!Array.isArray(allowed) || allowed.includes(name)) &&
+		!!wp.blocks.getBlockType(name);
+	const accepts = (block: Block): boolean =>
+		enabled(block.name) && block.innerBlocks.every(accepts);
+	return {
+		grid: ['core/group', 'core/columns', 'core/column'].every(enabled),
+		accepts,
+	};
+}
+
+function convertRows(
+	page: Page,
+	depth: number,
+	accepts: (block: Block) => boolean,
+	attachments?: Attachments,
+): Block[] {
 	// A nested Layout Builder with additional settings must remain a
 	// complete widget, including its builder ID and the original instance.
 	if (depth && hasLayoutSettings(page)) return [];
@@ -69,19 +91,22 @@ function convertRows(page: Page, depth: number, attachments?: Attachments): Bloc
 		const style = fields(row.fields.style);
 		const columns = row.columns.map((column, i) => {
 			const children = column.widgets.flatMap((widget) => {
-				const inner = convertWidget(
-					widget,
-					depth < 10
-						? (data) =>
-								convertRows(
-									readStored(data, widget.nestedOrder),
-									depth + 1,
-									attachments,
-								)
-						: undefined,
-					attachments,
-				);
-				if (!inner.length) return [standalone(widget)];
+				const nested = (data: unknown) =>
+					convertRows(
+						readStored(data, widget.nestedOrder),
+						depth + 1,
+						accepts,
+						attachments,
+					);
+				let inner: Block[];
+				try {
+					inner = convertWidget(widget, depth < 10 ? nested : undefined, attachments);
+					if (!inner.length || !inner.every(accepts)) return [standalone(widget)];
+				} catch {
+					// Older WordPress versions throw when creating a block whose
+					// registration was removed. Keep all of this widget's fields.
+					return [standalone(widget)];
+				}
 				const attrs = nativeStyles(fields(widget.info.style));
 				if (widget.info.label) attrs.metadata = { name: widget.info.label };
 				if (!Object.keys(attrs).length) return inner;
@@ -129,26 +154,36 @@ function inheritedByAttributes(attributes: Data) {
 			blocks.getBlockAttributes?.(id) === attributes && inheritedAudience(blocks, id),
 	);
 }
-export function asGroup(page: Page, attributes: Data = {}, attachments?: Attachments): Block {
+export function asGroup(
+	page: Page,
+	attributes: Data = {},
+	attachments?: Attachments,
+	support = conversionSupport(),
+): Block {
 	// Public callers can bypass the transform picker. A restricted layout
 	// must remain a dynamic block even when the rule provider is disabled.
 	const data = write(page);
+	const original = () => make(blockName, detached({ ...attributes, panelsData: data }));
 	if (
+		!support.grid ||
 		!canMakeGroup(page, attributes) ||
 		restrictedLayout(data, attributes.siteoriginPremium) ||
 		inheritedByAttributes(attributes)
 	)
-		return make(blockName, detached({ ...attributes, panelsData: data }));
+		return original();
 	// An older Group schema may have nowhere to store these settings.
 	// Keep the original block until that schema is registered again.
 	if (
 		attributes.siteoriginPremium !== undefined &&
 		!wp.blocks.getBlockType('core/group')?.attributes?.siteoriginPremium
-	)
-		return make('core/group', {}, [
-			make(blockName, detached({ ...attributes, panelsData: data })),
-		]);
-	return make('core/group', sharedAttributes(attributes), convertRows(page, 0, attachments));
+	) {
+		const layout = original();
+		return support.accepts(layout) ? make('core/group', {}, [layout]) : layout;
+	}
+	const rows = convertRows(page, 0, support.accepts, attachments);
+	// Even a child Layout may be unavailable on a page with new restrictions.
+	if (!rows.every(support.accepts)) return original();
+	return make('core/group', sharedAttributes(attributes), rows);
 }
 
 function fromBlock(block: Block): Widget {
@@ -315,6 +350,7 @@ export const transforms = {
 					const page = readStored(attributes.panelsData);
 					return (
 						permissions(config.builderSupports).revertToEditor &&
+						conversionSupport().grid &&
 						canMakeGroup(page, attributes) &&
 						(!block?.clientId ||
 							!inheritedAudience(

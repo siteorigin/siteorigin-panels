@@ -51,6 +51,8 @@ The conversion dialog checks the Media Library for each attached image. It uses 
 
 Simple text widget titles retain their heading color. Core blocks can also preserve a simple button’s link settings. Headings inside the body with their own styling, linked headlines, buttons with icons, responsive styles and custom widget fields may need a Widgets Bundle or Layout block.
 
+Conversion uses the block types available in the current editor. It needs Group, Columns and Column. If a widget would create a disabled block, the widget stays in a Layout. If the site also disallows the replacement Layout, the original block stays intact.
+
 Conversion keeps the layout’s anchor, alignment, CSS class and supported block metadata. A document with extra settings from an extension stays in its Layout block. This also applies when the destination cannot represent an attribute named by a block binding. An affected nested layout stays editable inside its Layout Builder widget.
 
 If a Premium rule limits readers by account, role or date, Page Builder keeps the layout dynamic. The conversion command is unavailable for a restricted Layout, a child of a restricted Group or a layout containing restricted widgets. WordPress may still let you wrap the existing Layout in a Group. Device visibility and animation settings alone allow conversion.

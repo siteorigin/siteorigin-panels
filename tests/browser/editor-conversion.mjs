@@ -250,3 +250,88 @@ test(
 		assert.equal(kept[0].attributes.panelsData.widgets[0].size, 'old-theme-crop');
 	},
 );
+
+test(
+	'Native conversion respects block restrictions and preserves widgets when a block type is removed',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const group = await page.evaluate(() => {
+			const { createBlock, serialize } = wp.blocks;
+			return serialize([
+				createBlock('core/group', {}, [
+					createBlock('core/heading', { content: 'Inside a Group' }),
+				]),
+			]);
+		});
+		const panelsData = layout([
+			{ title: 'Keep this title', text: 'Keep this text', panels_info: info(text, 0) },
+			{
+				content: '<p>Keep <code>this</code> markup.</p>',
+				panels_info: info('WP_Widget_Custom_HTML', 1),
+			},
+			{ content: group, panels_info: info('WP_Widget_Block', 2) },
+			{ text: 'This is a plain paragraph.', panels_info: info(text, 3) },
+		]);
+		await insert(page, { panelsData });
+		const allowed = [blockName, 'core/group', 'core/columns', 'core/column', 'core/paragraph'];
+		await review(board);
+		// Set the restriction and confirm together. The post editor can
+		// refresh its child's settings between two browser events.
+		await control(dialog(page), 'Convert to blocks').evaluate((button, allowedBlockTypes) => {
+			wp.data.dispatch('core/block-editor').updateSettings({ allowedBlockTypes });
+			button.click();
+		}, allowed);
+		await dialog(page).waitFor({ state: 'hidden' });
+		const contents = flatten(await getBlocks(page));
+		assert.deepEqual(
+			contents.map((b) => b.name),
+			[
+				'core/group',
+				'core/columns',
+				'core/column',
+				blockName,
+				blockName,
+				blockName,
+				'core/paragraph',
+			],
+		);
+		const kept = contents
+			.filter((b) => b.name === blockName)
+			.map((b) => b.attributes.panelsData.widgets[0]);
+		assert.equal(kept[0].title, panelsData.widgets[0].title);
+		assert.equal(kept[1].content, panelsData.widgets[1].content);
+		assert.equal(kept[2].content, group);
+		await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		for (const removed of ['core/column', blockName]) {
+			const unchanged = await page.evaluate(
+				({ data, allowedBlockTypes }) => {
+					wp.data.dispatch('core/block-editor').updateSettings({ allowedBlockTypes });
+					return window.SiteOriginPanels.asGroup(window.SiteOriginPanels.read(data));
+				},
+				{ data: panelsData, allowedBlockTypes: allowed.filter((name) => name !== removed) },
+			);
+			assert.equal(unchanged.name, blockName);
+			assert.deepEqual(unchanged.attributes.panelsData, panelsData);
+		}
+
+		// Older versions throw when asked to create an unregistered block.
+		// Newer versions can return an empty core/missing placeholder.
+		const output = await page.evaluate((data) => {
+			wp.data.dispatch('core/block-editor').updateSettings({ allowedBlockTypes: true });
+			wp.blocks.unregisterBlockType('core/html');
+			const api = window.SiteOriginPanels;
+			return api.asGroup(api.read(data));
+		}, panelsData);
+		const saved = flatten([output]);
+		assert.equal(
+			saved.some((b) => b.name === 'core/missing'),
+			false,
+		);
+		assert.equal(
+			saved.find((b) => b.name === blockName)?.attributes.panelsData.widgets[0].content,
+			panelsData.widgets[1].content,
+		);
+	},
+);
