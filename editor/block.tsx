@@ -1,0 +1,201 @@
+import { asGroup, transforms } from './blocks.ts';
+import { Builder, type Commands } from './builder.tsx';
+import { blockName, config } from './config.ts';
+import { bool, read, targets, type Data, type Layout } from './layout.ts';
+import { Icon } from './ui.tsx';
+
+const { useRef, useState } = wp.element;
+const { __, _n, sprintf } = wp.i18n;
+type Attributes = Data & { panelsData?: Layout; contentPreview?: string; soFallback?: string };
+type Edit = {
+	attributes: Attributes;
+	setAttributes: (changes: Partial<Attributes>) => void;
+	clientId: string;
+	toggleSelection?: (enabled: boolean) => void;
+};
+function describe(value: unknown) {
+	try {
+		const page = read(value);
+		return { rows: page.rows.length, widgets: targets(page).length };
+	} catch {
+		return null;
+	}
+}
+
+function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection }: Edit) {
+	const { BlockControls, InspectorControls, useBlockProps } = wp.blockEditor;
+	const { Button, ToolbarButton, ToolbarGroup, PanelBody } = wp.components;
+	const props = useBlockProps({
+		className: 'siteorigin-panels-layout-block-container',
+		contentEditable: false,
+	});
+	const api = useRef<Commands | null>(null);
+	const data = attributes.panelsData ?? false;
+	const stats = describe(data);
+	const filled = !!stats?.rows;
+	const [editing, switchEditor] = useState(
+		!filled || config.settings['layout-block-default-mode'] === 'edit',
+	);
+	const editingNow = editing || !filled;
+	const activate = () => switchEditor(true);
+	const toggle = () => switchEditor(!editingNow);
+	function update(layout: Layout) {
+		// Save the new structure synchronously. Previews are read-only and
+		// cannot race a post save, autosave, site edit or external undo.
+		setAttributes({ panelsData: layout, contentPreview: undefined, soFallback: undefined });
+	}
+	const controls = wp.data.dispatch('core/block-editor');
+	const editor = wp.data.select('core/editor');
+	const canSave = !!editor?.getCurrentPostId?.() && !!wp.data.dispatch('core/editor')?.savePost;
+	return (
+		<div {...props}>
+			{stats && (
+				<>
+					<BlockControls group="block">
+						<ToolbarGroup>
+							<ToolbarButton
+								icon={<Icon name={editingNow ? 'preview' : 'edit'} size={20} />}
+								label={
+									editingNow
+										? __('Preview layout', 'siteorigin-panels')
+										: __('Edit layout', 'siteorigin-panels')
+								}
+								disabled={!filled}
+								onClick={toggle}
+							/>
+							<ToolbarButton
+								icon={<Icon name="add" size={20} />}
+								label={__('Add widget', 'siteorigin-panels')}
+								onClick={() => api.current?.addWidget()}
+							/>
+							<ToolbarButton
+								icon={<Icon name="row" size={20} />}
+								label={__('Add row', 'siteorigin-panels')}
+								onClick={() => api.current?.addRow()}
+							/>
+							<ToolbarButton
+								icon={<Icon name="expand" size={20} />}
+								label={__('Live editor', 'siteorigin-panels')}
+								disabled={!filled}
+								onClick={() => api.current?.openLive()}
+							/>
+						</ToolbarGroup>
+					</BlockControls>
+					<InspectorControls>
+						<PanelBody title={__('SiteOrigin Layout', 'siteorigin-panels')} initialOpen>
+							<div className="sop sop-stack sop-inspector">
+								<p>
+									{sprintf(
+										_n('%d row', '%d rows', stats.rows, 'siteorigin-panels'),
+										stats.rows,
+									)}{' '}
+									·{' '}
+									{sprintf(
+										_n(
+											'%d widget',
+											'%d widgets',
+											stats.widgets,
+											'siteorigin-panels',
+										),
+										stats.widgets,
+									)}
+								</p>
+								<Button variant="primary" disabled={!filled} onClick={toggle}>
+									{editingNow
+										? __('Preview layout', 'siteorigin-panels')
+										: __('Edit layout', 'siteorigin-panels')}
+								</Button>
+								<Button
+									variant="secondary"
+									onClick={() => api.current?.showLibrary()}
+								>
+									{__('Layouts and import', 'siteorigin-panels')}
+								</Button>
+								<Button
+									variant="secondary"
+									onClick={() => api.current?.showHistory()}
+								>
+									{__('Layout history', 'siteorigin-panels')}
+								</Button>
+								<Button
+									variant="secondary"
+									disabled={!filled}
+									onClick={() => api.current?.openLive()}
+								>
+									{__('Open live editor', 'siteorigin-panels')}
+								</Button>
+								<Button
+									variant="tertiary"
+									disabled={!filled}
+									onClick={() => api.current?.convert()}
+								>
+									{__('Convert to WordPress blocks', 'siteorigin-panels')}
+								</Button>
+							</div>
+						</PanelBody>
+					</InspectorControls>
+				</>
+			)}
+			<Builder
+				value={data}
+				onChange={update}
+				commands={api}
+				kind="block"
+				toggleSelection={toggleSelection}
+				preview={!editingNow}
+				edit={activate}
+				save={canSave ? () => wp.data.dispatch('core/editor').savePost() : undefined}
+				toBlocks={(page) => controls.replaceBlocks(clientId, [asGroup(page, attributes)])}
+			/>
+		</div>
+	);
+}
+
+function QuickAdd() {
+	const Entry = wp.editor?.PluginMoreMenuItem || wp.editPost?.PluginMoreMenuItem;
+	if (!Entry || !wp.data.select('core/block-editor')) return null;
+	return (
+		<Entry
+			icon={<Icon name="logo" size={20} />}
+			onClick={() =>
+				wp.data.dispatch('core/block-editor').insertBlocks(wp.blocks.createBlock(blockName))
+			}
+		>
+			{__('Add SiteOrigin Layout', 'siteorigin-panels')}
+		</Entry>
+	);
+}
+
+export function registerBlock() {
+	if (!wp.blocks || !wp.blockEditor || wp.blocks.getBlockType(blockName)) return;
+	wp.blocks.registerBlockType(blockName, {
+		apiVersion: 3,
+		title: __('SiteOrigin Layout', 'siteorigin-panels'),
+		description: __(
+			'Arrange rows, columns and widgets in a responsive layout.',
+			'siteorigin-panels',
+		),
+		category: 'design',
+		icon: <Icon name="logo" size={24} />,
+		keywords: [
+			__('Page Builder', 'siteorigin-panels'),
+			__('Grid', 'siteorigin-panels'),
+			__('Columns', 'siteorigin-panels'),
+		],
+		attributes: {
+			panelsData: { type: 'object' },
+			contentPreview: { type: 'string' },
+			soFallback: { type: 'string', source: 'html' },
+			anchor: { type: 'string' },
+		},
+		supports: { html: false, anchor: true, align: ['wide', 'full'] },
+		edit: LayoutBlock,
+		save: ({ attributes }: { attributes: Attributes }) =>
+			attributes.soFallback ? (
+				<wp.element.RawHTML>{attributes.soFallback}</wp.element.RawHTML>
+			) : null,
+		transforms,
+	});
+	if (bool(config.settings['layout-block-quick-add']) && wp.plugins?.registerPlugin)
+		wp.plugins.registerPlugin('siteorigin-layout-quick-add', { render: QuickAdd });
+}

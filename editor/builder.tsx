@@ -1,0 +1,808 @@
+import { Canvas } from './canvas.tsx';
+import { config, failure, type BuilderInput, type LayoutInput } from './config.ts';
+import { commit, current, jump, restore, start, type History } from './history.ts';
+import {
+	addresses,
+	cloneRow,
+	cloneWidget,
+	columnAt,
+	createWidget,
+	emptyPage,
+	merge,
+	newRow,
+	read,
+	rowEdit,
+	rowInsert,
+	targets,
+	widgetAt,
+	widgetEdit,
+	widgetInsert,
+	widgetMove,
+	write,
+	type Address,
+	type Layout,
+	type Page,
+	type Row,
+	type Target,
+	type Widget,
+} from './layout.ts';
+import { LayoutLibrary, HistoryDialog, MoveDialog } from './library.tsx';
+import { Devices, Preview, type Device } from './preview.tsx';
+import { ColumnDialog, RowDialog } from './row.tsx';
+import { classicPage, copy, download, downloadSource } from './transfer.ts';
+import { Actions, Button, Confirm, Dialog, Icon, Message, Tool, type MenuAction } from './ui.tsx';
+import { WidgetDialog, WidgetLibrary } from './widget.tsx';
+
+const { __, sprintf } = wp.i18n;
+const { useEffect, useState, useMemo, useRef, useLayoutEffect } = wp.element;
+
+type Modal =
+	| { kind: 'row'; index?: number; styles?: boolean }
+	| { kind: 'column'; where: Address }
+	| { kind: 'pick'; to: Target }
+	| { kind: 'widget'; to: Target; widget: Widget; create: boolean; styles?: boolean }
+	| { kind: 'move'; from: Target }
+	| { kind: 'history' }
+	| { kind: 'paste' | 'library'; to?: Target }
+	| { kind: 'delete'; label: string; action: () => void }
+	| { kind: 'convert'; intent: 'block' | 'classic' }
+	| { kind: 'existing'; content: string }
+	| { kind: 'core' };
+
+export type Commands = {
+	getData: () => Layout;
+	setData: (value: unknown) => void;
+	addRow: () => void;
+	addWidget: () => void;
+	showHistory: () => void;
+	showLibrary: () => void;
+	openEditor: () => void;
+	openLive: () => void;
+	convert: () => void;
+	undo: () => void;
+	redo: () => void;
+};
+type Host = {
+	kind?: 'classic' | 'block' | 'field' | 'home';
+	commands?: React.MutableRefObject<Commands | null>;
+	preview?: boolean;
+	edit?: () => void;
+	convert?: (intent: 'block' | 'classic' | 'cancel', layout: Layout) => void;
+	source?: () => string;
+	toBlocks?: (layout: Page) => void;
+	save?: () => void | Promise<void>;
+	toggleSelection?: (enabled: boolean) => void;
+	live?: boolean;
+};
+export type BuilderProps = BuilderInput & Host;
+function input(value: unknown): History | null {
+	try {
+		return start(read(value));
+	} catch {
+		return null;
+	}
+}
+
+function downloadable(value: unknown): string {
+	try {
+		return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+	} catch {
+		return '';
+	}
+}
+
+function InvalidLayout({ value }: { value: unknown }) {
+	const original = downloadable(value);
+	return (
+		<div className="sop sop-protected">
+			<Message error>
+				<strong>
+					{__('This layout could not be opened safely.', 'siteorigin-panels')}
+				</strong>
+				<p>
+					{__(
+						'The saved layout is unchanged. Download a copy before repairing any missing rows, columns or widget references.',
+						'siteorigin-panels',
+					)}
+				</p>
+				{original && (
+					<Button
+						icon="download"
+						onClick={() => downloadSource(original, 'siteorigin-original')}
+					>
+						{__('Download original data', 'siteorigin-panels')}
+					</Button>
+				)}
+			</Message>
+		</div>
+	);
+}
+class Guard extends wp.element.Component<
+	{ value: unknown; children: React.ReactNode },
+	{ failed: boolean }
+> {
+	state = { failed: false };
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+	componentDidCatch(error: Error) {
+		wp.hooks?.doAction('siteorigin.panels.editorError', error);
+	}
+	render() {
+		return this.state.failed ? <InvalidLayout value={this.props.value} /> : this.props.children;
+	}
+}
+export function Builder(props: BuilderProps) {
+	return (
+		<Guard value={props.value}>
+			<Editor {...props} />
+		</Guard>
+	);
+}
+
+export function LayoutField({ value, onChange }: LayoutInput) {
+	// Empty strings represent a new, unconfigured *nested* field only.
+	const empty = value === '' || value === '""' || value === undefined;
+	return (
+		<Builder
+			kind="field"
+			value={empty ? false : value}
+			onChange={(layout) =>
+				onChange(typeof value === 'string' ? JSON.stringify(layout) : layout)
+			}
+		/>
+	);
+}
+
+function Editor({
+	value,
+	onChange,
+	commands,
+	kind = 'field',
+	preview = false,
+	edit,
+	convert,
+	source,
+	toBlocks,
+	save,
+	toggleSelection,
+	live: initialLive = false,
+}: BuilderProps) {
+	const [history, render] = useState<History | null>(() => input(value));
+	const [modal, open] = useState<Modal | null>(null);
+	const [active, choose] = useState<Address | undefined>(undefined);
+	const [live, expand] = useState(initialLive);
+	const [device, setDevice] = useState<Device>('desktop');
+	const [info, say] = useState('');
+	const [error, fail] = useState('');
+	const [saving, busy] = useState(false);
+	const [intent, plan] = useState<'classic' | 'block' | null>(null);
+	const [collapsed, collapse] = useState(false);
+	const hostState = useRef(history);
+	const changed = useRef('');
+	const fingerprint = useMemo(() => downloadable(value), [value]);
+	const incoming = useRef(fingerprint);
+	const liveLock = useRef(false);
+
+	function close() {
+		open(null);
+	}
+	function invalid(message: string) {
+		fail(message);
+	}
+
+	// An undo, pattern update, or form reset outside this editor can replace
+	// the complete document. Acknowledge our own controlled writes without a
+	// second change. Other writes invalidate dialogs based on stale addresses.
+	useLayoutEffect(() => {
+		if (fingerprint === incoming.current) return;
+		incoming.current = fingerprint;
+		if (fingerprint === changed.current) return;
+		changed.current = '';
+		const fresh = input(value);
+		const previous = hostState.current;
+		let next = fresh;
+		if (previous && fresh) {
+			const found = previous.entries.findIndex(
+				(entry) => downloadable(write(entry.page)) === fingerprint,
+			);
+			if (found !== -1) next = jump(previous, found);
+		}
+		hostState.current = next;
+		render(next);
+		choose(undefined);
+		close();
+		say('');
+	}, [fingerprint, value]);
+
+	useEffect(() => {
+		if (!info) return;
+		const timer = window.setTimeout(() => say(''), 4500);
+		return () => window.clearTimeout(timer);
+	}, [info]);
+
+	function publish(next: History, label: string) {
+		if (!hostState.current || hostState.current === next) return;
+		const data = write(current(next));
+		changed.current = typeof value === 'string' ? JSON.stringify(data) : downloadable(data);
+		onChange(data);
+		hostState.current = next;
+		render(next);
+		say(label);
+		fail('');
+		close();
+		wp.hooks?.doAction('siteorigin.panels.changed', data, { kind, label });
+	}
+	function apply(next: Page, label: string, group?: string) {
+		if (!history || hostState.current !== history) {
+			invalid(
+				__('The layout changed. Reopen the settings to continue.', 'siteorigin-panels'),
+			);
+			close();
+			return;
+		}
+		publish(commit(history, next, label, group), label);
+	}
+	function step(delta: number) {
+		const timeline = hostState.current;
+		if (!timeline) return;
+		publish(
+			jump(timeline, timeline.cursor + delta),
+			delta > 0 ? __('Redo', 'siteorigin-panels') : __('Undo', 'siteorigin-panels'),
+		);
+	}
+	function destination(page: Page): Target {
+		const slots = addresses(page);
+		const address = active && page.rows[active.row]?.columns[active.column] ? active : slots[0];
+		if (!address) return { row: page.rows.length, column: 0, position: 0 };
+		return { ...address, position: columnAt(page, address).widgets.length };
+	}
+	function openRow(index?: number, styles = false) {
+		edit?.();
+		open({ kind: 'row', index, styles });
+	}
+	function begin(target?: Target) {
+		edit?.();
+		if (history) open({ kind: 'pick', to: target || destination(current(history)) });
+	}
+	function editWidget(to: Target, styles = false) {
+		if (!history) return;
+		open({ kind: 'widget', to, widget: widgetAt(current(history), to), create: false, styles });
+	}
+	function openLive() {
+		collapse(false);
+		expand(true);
+	}
+	useLayoutEffect(() => {
+		if (!commands || !history) return;
+		commands.current = {
+			getData: () => write(current(hostState.current || history)),
+			setData: (data) => apply(read(data), __('Change layout', 'siteorigin-panels')),
+			addRow: () => openRow(),
+			addWidget: () => begin(),
+			showHistory: () => open({ kind: 'history' }),
+			showLibrary: () => open({ kind: 'library' }),
+			openEditor: () => edit?.(),
+			openLive,
+			convert: () => open({ kind: 'core' }),
+			undo: () => step(-1),
+			redo: () => step(1),
+		};
+		return () => {
+			commands.current = null;
+		};
+	});
+	useEffect(() => {
+		if (!live || !toggleSelection) return;
+		toggleSelection(false);
+		return () => toggleSelection(true);
+	}, [live, toggleSelection]);
+	if (!history) return <InvalidLayout value={value} />;
+	const page = current(history);
+	const count = targets(page).length;
+	function insertWidget(to: Target, widget: Widget) {
+		let updated = page;
+		if (to.row === page.rows.length) updated = rowInsert(page, page.rows.length, newRow());
+		choose({ row: to.row, column: to.column });
+		apply(widgetInsert(updated, to, widget), __('Add widget', 'siteorigin-panels'));
+	}
+	async function copyItem(item: Widget | Row | Page) {
+		try {
+			say(
+				(await copy(item))
+					? __('Copied to the clipboard.', 'siteorigin-panels')
+					: __('Copied in this editor. Choose Paste to use it.', 'siteorigin-panels'),
+			);
+		} catch (reason) {
+			fail(failure(reason));
+		}
+	}
+	function addExisting() {
+		const content = source?.() || '';
+		if (!content.trim()) {
+			fail(__('The WordPress editor is empty.', 'siteorigin-panels'));
+			return;
+		}
+		open({ kind: 'existing', content });
+	}
+
+	function renderModal(state: Modal, timeline: History) {
+		switch (state.kind) {
+			case 'row':
+				return (
+					<RowDialog
+						row={state.index === undefined ? undefined : page.rows[state.index]}
+						initialStyles={state.styles}
+						close={close}
+						apply={(row) => {
+							if (state.index === undefined) {
+								choose({ row: page.rows.length, column: 0 });
+								apply(
+									rowInsert(page, page.rows.length, row),
+									__('Add row', 'siteorigin-panels'),
+								);
+							} else
+								apply(
+									rowEdit(page, state.index, row),
+									__('Edit row', 'siteorigin-panels'),
+								);
+						}}
+					/>
+				);
+			case 'column':
+				return (
+					<ColumnDialog
+						row={page.rows[state.where.row]}
+						index={state.where.column}
+						close={close}
+						apply={(row) =>
+							apply(
+								rowEdit(page, state.where.row, row),
+								__('Style column', 'siteorigin-panels'),
+							)
+						}
+					/>
+				);
+			case 'pick':
+				return (
+					<WidgetLibrary
+						close={close}
+						pick={(name) => {
+							const widget = createWidget(name);
+							if (
+								config.settings['instant-open-widgets'] === false &&
+								name !== 'SiteOrigin_Panels_Widgets_Layout'
+							)
+								insertWidget(state.to, widget);
+							else open({ kind: 'widget', to: state.to, widget, create: true });
+						}}
+					/>
+				);
+			case 'widget':
+				return (
+					<WidgetDialog
+						key={state.widget.key}
+						Nested={LayoutField}
+						widget={state.widget}
+						create={state.create}
+						close={close}
+						initialStyles={state.styles}
+						back={state.create ? () => begin(state.to) : undefined}
+						apply={(widget) =>
+							state.create
+								? insertWidget(state.to, widget)
+								: apply(
+										widgetEdit(page, state.to, widget),
+										__('Edit widget', 'siteorigin-panels'),
+									)
+						}
+					/>
+				);
+			case 'move':
+				return (
+					<MoveDialog
+						page={page}
+						from={state.from}
+						close={close}
+						apply={(to) => {
+							choose(to);
+							apply(
+								widgetMove(page, state.from, to),
+								__('Move widget', 'siteorigin-panels'),
+							);
+						}}
+					/>
+				);
+			case 'history':
+				return (
+					<HistoryDialog
+						history={timeline}
+						close={close}
+						restore={(i) =>
+							publish(
+								restore(timeline, i, __('Restore layout', 'siteorigin-panels')),
+								__('Restored the selected layout.', 'siteorigin-panels'),
+							)
+						}
+					/>
+				);
+			case 'library':
+			case 'paste':
+				return (
+					<LayoutLibrary
+						page={page}
+						paste={state.kind === 'paste'}
+						close={close}
+						receive={(item, side) => {
+							const point = state.to || destination(page);
+							if (item.kind === 'widget')
+								insertWidget(
+									point,
+									cloneWidget(
+										widgetAt(item.page, { row: 0, column: 0, position: 0 }),
+									),
+								);
+							else if (item.kind === 'row')
+								apply(
+									rowInsert(
+										page,
+										state.to
+											? Math.min(page.rows.length, state.to.row + 1)
+											: page.rows.length,
+										cloneRow(item.page.rows[0]),
+									),
+									__('Paste row', 'siteorigin-panels'),
+								);
+							else
+								apply(
+									merge(page, item.page, side),
+									__('Import layout', 'siteorigin-panels'),
+								);
+						}}
+					/>
+				);
+			case 'delete':
+				return (
+					<Confirm
+						warning
+						title={sprintf(__('Delete %s?', 'siteorigin-panels'), state.label)}
+						ok={state.action}
+						cancel={close}
+						accept={__('Delete', 'siteorigin-panels')}
+					>
+						<p>
+							{__(
+								'Use Undo or History to restore the deleted content.',
+								'siteorigin-panels',
+							)}
+						</p>
+					</Confirm>
+				);
+			case 'existing':
+				return (
+					<Confirm
+						title={__('Use the existing content?', 'siteorigin-panels')}
+						ok={() =>
+							apply(
+								classicPage(state.content),
+								__('Import existing content', 'siteorigin-panels'),
+							)
+						}
+						cancel={close}
+						accept={__('Import content', 'siteorigin-panels')}
+					>
+						<p>
+							{__(
+								'The existing WordPress content will become a Text widget. Review it before saving the page.',
+								'siteorigin-panels',
+							)}
+						</p>
+					</Confirm>
+				);
+			case 'convert':
+				return (
+					<Confirm
+						title={
+							state.intent === 'block'
+								? __('Convert to a Layout block?', 'siteorigin-panels')
+								: __('Return to the classic editor?', 'siteorigin-panels')
+						}
+						ok={() => {
+							convert?.(state.intent, write(page));
+							plan(state.intent);
+							close();
+						}}
+						cancel={close}
+						accept={__('Prepare conversion', 'siteorigin-panels')}
+					>
+						<p>
+							{state.intent === 'block'
+								? __(
+										'Your next page save will move this layout into the WordPress block editor. The original will be backed up.',
+										'siteorigin-panels',
+									)
+								: __(
+										'Your next page save will replace the layout with a readable HTML copy. Dynamic features and some styles will no longer be editable.',
+										'siteorigin-panels',
+									)}
+						</p>
+						<Button icon="download" tone="plain" onClick={() => download(page)}>
+							{__('Download a backup', 'siteorigin-panels')}
+						</Button>
+					</Confirm>
+				);
+			case 'core':
+				return (
+					<Confirm
+						title={__('Convert to WordPress blocks?', 'siteorigin-panels')}
+						ok={() => {
+							close();
+							expand(false);
+							toBlocks?.(page);
+						}}
+						cancel={close}
+						accept={__('Convert to blocks', 'siteorigin-panels')}
+					>
+						<p>
+							{__(
+								'Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return.',
+								'siteorigin-panels',
+							)}
+						</p>
+						<Button icon="download" tone="plain" onClick={() => download(page)}>
+							{__('Download a backup', 'siteorigin-panels')}
+						</Button>
+					</Confirm>
+				);
+		}
+	}
+	const actions: MenuAction[] = [
+		{
+			label: __('Layouts and import', 'siteorigin-panels'),
+			icon: 'grid',
+			run: () => open({ kind: 'library' }),
+		},
+		{
+			label: __('Export layout', 'siteorigin-panels'),
+			icon: 'download',
+			run: () => download(page),
+			disabled: !page.rows.length,
+		},
+		{
+			label: __('Copy layout', 'siteorigin-panels'),
+			icon: 'copy',
+			run: () => copyItem(page),
+			disabled: !page.rows.length,
+		},
+		{
+			label: __('Paste', 'siteorigin-panels'),
+			icon: 'paste',
+			run: () => open({ kind: 'paste' }),
+		},
+	];
+	if (convert && page.rows.length)
+		actions.push(
+			{
+				label: __('Convert to Layout block', 'siteorigin-panels'),
+				icon: 'convert',
+				run: () => open({ kind: 'convert', intent: 'block' }),
+			},
+			{
+				label: __('Return to classic editor', 'siteorigin-panels'),
+				icon: 'left',
+				run: () => open({ kind: 'convert', intent: 'classic' }),
+			},
+		);
+	if (toBlocks)
+		actions.push({
+			label: __('Convert to WordPress blocks', 'siteorigin-panels'),
+			icon: 'convert',
+			run: () => open({ kind: 'core' }),
+			disabled: !count,
+		});
+	function tools(timeline: History, compact = false) {
+		return (
+			<div
+				className="sop-toolbar so-builder-toolbar"
+				role="group"
+				aria-label={__('Layout tools', 'siteorigin-panels')}
+			>
+				<div className="sop-actions sop-toolbar__insert">
+					<Button tone="primary" icon="add" onClick={() => begin()}>
+						{__('Add widget', 'siteorigin-panels')}
+					</Button>
+					<Button icon="row" onClick={() => openRow()}>
+						{__('Add row', 'siteorigin-panels')}
+					</Button>
+					{!compact && (
+						<Button
+							icon="grid"
+							className="sop-toolbar__layouts"
+							onClick={() => open({ kind: 'library' })}
+						>
+							{__('Layouts', 'siteorigin-panels')}
+						</Button>
+					)}
+				</div>
+				<div className="sop-actions sop-toolbar__edit">
+					<Tool
+						icon="undo"
+						label={__('Undo', 'siteorigin-panels')}
+						disabled={timeline.cursor === 0}
+						onClick={() => step(-1)}
+					/>
+					<Tool
+						icon="redo"
+						label={__('Redo', 'siteorigin-panels')}
+						disabled={timeline.cursor === timeline.entries.length - 1}
+						onClick={() => step(1)}
+					/>
+					<Tool
+						icon="history"
+						label={__('History', 'siteorigin-panels')}
+						onClick={() => open({ kind: 'history' })}
+					/>
+					{!compact && (
+						<Tool
+							icon="preview"
+							label={__('Live editor', 'siteorigin-panels')}
+							onClick={openLive}
+							disabled={!page.rows.length}
+						/>
+					)}
+					<Actions
+						label={__('More layout actions', 'siteorigin-panels')}
+						actions={actions}
+					/>
+				</div>
+			</div>
+		);
+	}
+	const canvas = (
+		<Canvas
+			page={page}
+			apply={apply}
+			editRow={openRow}
+			editColumn={(where) => open({ kind: 'column', where })}
+			addWidget={begin}
+			editWidget={editWidget}
+			moveWidget={(from) => open({ kind: 'move', from })}
+			copy={copyItem}
+			paste={(to) => open({ kind: 'paste', to })}
+			remove={(label, action) => open({ kind: 'delete', label, action })}
+			active={active}
+			choose={choose}
+			toggleSelection={live ? undefined : toggleSelection}
+			fromContent={source ? addExisting : undefined}
+		/>
+	);
+
+	const notifications = (
+		<>
+			{error && (
+				<Message error onClose={() => fail('')}>
+					{error}
+				</Message>
+			)}
+			{intent && (
+				<Message>
+					{intent === 'block'
+						? __('Save this page to open it in the block editor.', 'siteorigin-panels')
+						: __('Save this page to switch to HTML.', 'siteorigin-panels')}{' '}
+					<Button
+						tone="plain"
+						onClick={() => {
+							convert?.('cancel', write(page));
+							plan(null);
+						}}
+					>
+						{__('Cancel conversion', 'siteorigin-panels')}
+					</Button>
+				</Message>
+			)}
+			{info && (
+				<div className="sop-feedback" role="status">
+					<Icon name="check" size={14} />
+					{info}
+				</div>
+			)}
+		</>
+	);
+	async function saveHost() {
+		if (!save || liveLock.current) return;
+		liveLock.current = true;
+		busy(true);
+		try {
+			await save();
+		} catch (reason) {
+			fail(failure(reason));
+		} finally {
+			busy(false);
+			liveLock.current = false;
+		}
+	}
+	return (
+		<div
+			className={'sop sop-builder sop-host--' + kind + (preview ? ' is-preview' : '')}
+			data-so-editor={kind}
+			onKeyDown={(event) => {
+				if (
+					modal ||
+					kind === 'block' ||
+					!(event.metaKey || event.ctrlKey) ||
+					event.key.toLowerCase() !== 'z' ||
+					(event.target as Element).closest('input,textarea,[contenteditable="true"]')
+				)
+					return;
+				event.preventDefault();
+				event.stopPropagation();
+				step(event.shiftKey ? 1 : -1);
+			}}
+		>
+			{!live &&
+				(preview && page.rows.length ? (
+					<div className="sop-block-preview">
+						<Preview page={page} edit={editWidget} device={device} />
+						<Button icon="edit" className="sop-preview-edit" onClick={edit}>
+							{__('Edit layout', 'siteorigin-panels')}
+						</Button>
+					</div>
+				) : (
+					<div className="sop-board">
+						{tools(history)}
+						{notifications}
+						{canvas}
+					</div>
+				))}
+			{live && (
+				<Dialog
+					size="fullscreen"
+					title={__('Live editor', 'siteorigin-panels')}
+					close={() => expand(false)}
+					aside={
+						<>
+							<Tool
+								icon="columns"
+								label={__('Toggle editing panel', 'siteorigin-panels')}
+								aria-pressed={!collapsed}
+								onClick={() => collapse(!collapsed)}
+							/>
+							<Devices device={device} set={setDevice} />
+						</>
+					}
+					actions={
+						<>
+							<Button onClick={() => expand(false)}>
+								{__('Close', 'siteorigin-panels')}
+							</Button>
+							{save && (
+								<Button
+									icon="save"
+									tone="primary"
+									disabled={saving}
+									onClick={saveHost}
+								>
+									{__('Save changes', 'siteorigin-panels')}
+								</Button>
+							)}
+						</>
+					}
+				>
+					<div className={'sop-live' + (collapsed ? ' sop-live--full' : '')}>
+						{!collapsed && (
+							<aside className="sop-live-editor sop-builder">
+								{tools(history, true)}
+								{notifications}
+								{canvas}
+							</aside>
+						)}
+						<div className="sop-live-preview">
+							<Preview page={page} device={device} live edit={editWidget} />
+						</div>
+					</div>
+				</Dialog>
+			)}
+			{modal && renderModal(modal, history)}
+		</div>
+	);
+}

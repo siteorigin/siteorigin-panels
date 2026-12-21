@@ -1,0 +1,305 @@
+import { registerBlock } from './block.tsx';
+import { Builder, LayoutField, type Commands } from './builder.tsx';
+import { config } from './config.ts';
+import { bool, read, write, type Layout } from './layout.ts';
+import { classicPage } from './transfer.ts';
+import { Button, Message } from './ui.tsx';
+
+const { useState, useLayoutEffect } = wp.element;
+const { __ } = wp.i18n;
+
+type EventHandler = (...values: unknown[]) => void;
+function eventHub() {
+	const map = new Map<string, Set<EventHandler>>();
+	return {
+		on(name: string, fn: EventHandler) {
+			for (const action of name.split(/\s+/)) {
+				if (!map.has(action)) map.set(action, new Set());
+				map.get(action)?.add(fn);
+			}
+			return this;
+		},
+		off(name?: string, fn?: EventHandler) {
+			if (!name) map.clear();
+			else if (!fn) map.delete(name);
+			else map.get(name)?.delete(fn);
+			return this;
+		},
+		trigger(name: string, ...args: unknown[]) {
+			for (const listener of map.get(name) || []) listener(...args);
+			return this;
+		},
+	};
+}
+
+type Options = { value?: unknown; onChange?: (next: Layout) => void; live?: boolean };
+const hub = eventHub();
+const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
+
+function sourceContent() {
+	const visual = window.tinymce?.get('content');
+	if (visual && !visual.isHidden()) return String(visual.getContent() || '');
+	return document.querySelector<HTMLTextAreaElement>('#content')?.value || '';
+}
+function hasRows(value: unknown) {
+	try {
+		return read(value).rows.length > 0;
+	} catch {
+		return true;
+	}
+}
+function saveForm(form: HTMLFormElement) {
+	const button = form.querySelector<HTMLButtonElement>(
+		'#save-post:not([disabled]),#publish:not([disabled])',
+	);
+	if (button) {
+		button.click();
+		return;
+	}
+	form.requestSubmit?.();
+}
+function intent(container: HTMLElement, next: 'classic' | 'block' | 'cancel') {
+	let field = container.querySelector<HTMLInputElement>('input[name="so_panels_intent"]');
+	if (next === 'cancel') {
+		field?.remove();
+		return;
+	}
+	if (!field) {
+		field = document.createElement('input');
+		field.type = 'hidden';
+		field.name = 'so_panels_intent';
+		container.append(field);
+	}
+	field.value = next;
+}
+function initialize(container: HTMLElement, options: Options) {
+	const source = container.querySelector<HTMLTextAreaElement>(':scope > textarea');
+	const isPost = container.hasAttribute('data-so-post');
+	const home = container.hasAttribute('data-so-home');
+	const initial = options.value !== undefined ? options.value : source ? source.value : false;
+	const blank = container.hasAttribute('data-so-nested') && (initial === '' || initial === '""');
+	const commands: { current: Commands | null } = { current: null };
+	const queue: ((api: Commands) => void)[] = [];
+	const element = document.createElement('div');
+	element.dataset.soRoot = '';
+	// WordPress copies widget form HTML. Replace any copied rendering, retaining
+	// only the named textarea as the authoritative form value.
+	container.querySelectorAll(':scope > [data-so-root]').forEach((copy) => copy.remove());
+	container.append(element);
+	const parentForm = container.closest<HTMLFormElement>('form');
+	const events = eventHub();
+	const classic = isPost ? document.getElementById('postdivrich') : null;
+	const previousHidden = classic?.hidden;
+	const setOriginal = (hidden: boolean) => {
+		if (classic) classic.hidden = hidden;
+	};
+	const query = new URLSearchParams(location.search);
+	const live =
+		options.live ??
+		(isPost &&
+			(query.get('so_live_editor') === '1' ||
+				query.get('siteorigin_panels_live_editor') === '1'));
+
+	function publish(layout: Layout) {
+		if (source) {
+			source.value = JSON.stringify(layout);
+			source.disabled = false;
+			source.dispatchEvent(new Event('input', { bubbles: true }));
+			source.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+		options.onChange?.(layout);
+		events.trigger('content_change', layout);
+		events.trigger('change:data', layout);
+		hub.trigger('content_change', layout);
+		wp.hooks?.doAction('siteorigin.panels.fieldChanged', container, layout);
+	}
+	function run(fn: (api: Commands) => void) {
+		if (commands.current) fn(commands.current);
+		else queue.push(fn);
+	}
+	const root = wp.element.createRoot?.(element);
+	const bridge = {
+		...events,
+		el: element,
+		$el: window.jQuery?.(element),
+		config: { editorType: isPost ? 'tinyMCE' : 'standalone', postId: config.postId },
+		getData: () => commands.current?.getData() ?? write(read(blank ? false : initial)),
+		setData: (value: unknown) => run((api) => api.setData(value)),
+		displayAddRowDialog: () => run((api) => api.addRow()),
+		displayAddWidgetDialog: () => run((api) => api.addWidget()),
+		displayAddPrebuiltDialog: () => run((api) => api.showLibrary()),
+		displayLiveEditor: () => run((api) => api.openLive()),
+		displayHistoryDialog: () => run((api) => api.showHistory()),
+		undo: () => run((api) => api.undo()),
+		redo: () => run((api) => api.redo()),
+		remove: () => {
+			events.off();
+			if (root) root.unmount();
+			else (wp.element as any).unmountComponentAtNode?.(element);
+			element.remove();
+			mounted.delete(container);
+			setOriginal(!!previousHidden);
+			wp.hooks?.doAction('siteorigin.panels.unmounted', container);
+		},
+	};
+	const model = { ...events, getPanelsData: bridge.getData, loadPanelsData: bridge.setData };
+	const controller = { ...bridge, model };
+	function Host() {
+		const [value, update] = useState(blank ? false : initial);
+		const [active, activate] = useState(
+			!isPost ||
+				hasRows(initial) ||
+				!sourceContent().trim() ||
+				bool(config.settings['load-on-attach']),
+		);
+		const [existing, original] = useState(false);
+		useLayoutEffect(() => {
+			setOriginal(active);
+			if (active && commands.current) {
+				const api = commands.current;
+				queue.splice(0).forEach((fn) => fn(api));
+			}
+		}, [active]);
+		useLayoutEffect(() => {
+			window.jQuery?.(container).data('builderView', controller);
+			window.jQuery?.(document).trigger('panels_setup', [controller, api]);
+			wp.hooks?.doAction('siteorigin.panels.mounted', container, controller);
+			events.trigger('builder_attached');
+		}, []);
+		if (!active)
+			return (
+				<div className="sop sop-stack sop-start">
+					<Message>
+						{__(
+							'This page has WordPress content. Choose how to start before editing it with Page Builder. The original content will be backed up on save.',
+							'siteorigin-panels',
+						)}
+					</Message>
+					<div className="sop-actions">
+						<Button
+							tone="primary"
+							icon="convert"
+							onClick={() => {
+								activate(true);
+								original(true);
+							}}
+						>
+							{__('Use existing content', 'siteorigin-panels')}
+						</Button>
+						<Button onClick={() => activate(true)}>
+							{__('Start with an empty layout', 'siteorigin-panels')}
+						</Button>
+					</div>
+				</div>
+			);
+		return (
+			<>
+				<Builder
+					kind={isPost ? 'classic' : home ? 'home' : 'field'}
+					commands={commands}
+					value={value}
+					live={!!live}
+					onChange={(layout) => {
+						publish(layout);
+						update(layout);
+					}}
+					source={isPost ? sourceContent : undefined}
+					convert={
+						isPost
+							? (next, layout) => {
+									intent(container, next);
+									if (next !== 'cancel') publish(layout);
+								}
+							: undefined
+					}
+					save={parentForm && (isPost || home) ? () => saveForm(parentForm) : undefined}
+				/>
+				{existing && <ImportExisting commands={commands} done={() => original(false)} />}
+			</>
+		);
+	}
+	window.jQuery?.(document).trigger('before_panels_setup', [controller]);
+	if (root) root.render(<Host />);
+	else wp.element.render?.(<Host />, element);
+	return controller;
+}
+function ImportExisting({
+	commands,
+	done,
+}: {
+	commands: { current: Commands | null };
+	done: () => void;
+}) {
+	useLayoutEffect(() => {
+		if (commands.current) {
+			const source = sourceContent();
+			commands.current.setData(write(classicPage(source)));
+			done();
+		}
+	}, [commands, done]);
+	return null;
+}
+
+function mount(container: HTMLElement, options: Options = {}) {
+	const active = mounted.get(container);
+	if (active) return active;
+	const handle = initialize(container, options);
+	mounted.set(container, handle);
+	return handle;
+}
+function discover(node: Element) {
+	if (!node.matches('[data-so-builder]')) return;
+	const field = node.querySelector<HTMLTextAreaElement>(':scope > textarea');
+	if (
+		!field ||
+		field.name.includes('__i__') ||
+		field.name.includes('__number__') ||
+		node.closest('#widgets-left,#available-widgets,.widget-template')
+	)
+		return;
+	mount(node as HTMLElement);
+}
+
+export const api = {
+	Builder,
+	LayoutField,
+	mount,
+	events: hub,
+	get: (container: HTMLElement) => mounted.get(container),
+	read,
+	write,
+};
+declare global {
+	interface Window {
+		SiteOriginPanels: typeof api;
+		siteoriginPanels?: typeof api;
+		panels?: typeof api;
+	}
+}
+window.SiteOriginPanels = api;
+window.siteoriginPanels ??= api;
+window.panels ??= api;
+registerBlock();
+wp.domReady(() => {
+	document.querySelectorAll('[data-so-builder]').forEach(discover);
+	const observe = new MutationObserver((changes) => {
+		for (const mutation of changes) {
+			for (const item of mutation.addedNodes) {
+				if (item.nodeType !== 1) continue;
+				const node = item as Element;
+				discover(node);
+				node.querySelectorAll('[data-so-builder]').forEach(discover);
+			}
+			for (const item of mutation.removedNodes) {
+				if (item.nodeType !== 1 || item.isConnected) continue;
+				const node = item as HTMLElement;
+				mounted.get(node)?.remove();
+				node.querySelectorAll<HTMLElement>('[data-so-builder]').forEach((entry) =>
+					mounted.get(entry)?.remove(),
+				);
+			}
+		}
+	});
+	observe.observe(document.body, { childList: true, subtree: true });
+	wp.hooks?.doAction('siteorigin.panels.ready', api);
+});
