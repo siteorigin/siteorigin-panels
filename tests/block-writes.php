@@ -1,0 +1,167 @@
+<?php
+/** Run with wp eval-file tests/block-writes.php --user=<administrator> on a disposable install. */
+
+use SiteOrigin\Panels\BlockInputs;
+use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Widgets;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'This test writes temporary posts on a local site.' );
+}
+
+class SiteOrigin_Test_Query_Widget extends WP_Widget {
+	public $updates = 0;
+	public function __construct() {
+		parent::__construct( 'so-query-fixture', 'Query fixture' );
+	}
+
+	public function update( $new_instance, $old_instance ) {
+		++$this->updates;
+		return $new_instance;
+	}
+}
+
+class Panels_Test_Manager {
+	public $values  = array();
+	public $changes = array();
+	public function unsanitized_post_values( $args ) {
+		if ( empty( $args['exclude_changeset'] ) ) {
+			throw new RuntimeException( 'Stored changeset must be excluded when identifying the submitter.' );
+		}
+		return $this->values;
+	}
+
+	public function changeset_data() {
+		return $this->changes;
+	}
+}
+
+$checks  = 0;
+$expect  = static function ( $condition, $note ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $note );
+	}
+	++$checks;
+};
+$query   = 'post_type=post&tax_query=category:forest&orderby=date';
+$escaped = str_replace( '&', '&amp;', $query );
+$fields  = array(
+	'posts'       => $query,
+	'info'        => 'An authored description',
+	'plain'       => 'AT&T',
+	'number'      => 0,
+	'bool'        => true,
+	'other'       => array(
+		'q'       => 'a=1&b=two',
+		'content' => '<p>Salt &amp; pepper</p>',
+	),
+	'panels_info' => array(
+		'class' => SiteOrigin_Test_Query_Widget::class,
+		'grid'  => 0,
+		'cell'  => 0,
+	),
+);
+$doc     = array(
+	'grids'      => array( array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array( $fields ),
+);
+$expect( Widgets::clean( $fields ) === $fields, 'Bare ampersands, native types and rich text survive the write filter' );
+$expect( Widgets::clean( "Cape\0Town" ) === 'CapeTown', 'Nul characters are removed from plain strings' );
+$expect( BlockInputs::repair( $escaped ) === $query, 'Undo one core ampersand pass' );
+$expect( BlockInputs::repair( $escaped, $escaped ) === $escaped, 'Authored entities survive unchanged' );
+$expect( BlockInputs::repair( '<p>Salt &amp; pepper</p>' ) === '<p>Salt &amp; pepper</p>', 'Never decode HTML in a rich text field' );
+$expect( BlockInputs::repair( 'A &amp;amp; B' ) === 'A &amp; B', 'Undo only a single pass' );
+$make   = static function ( $data ) {
+	return get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $data ), '' );
+};
+$left   = "<!-- wp:group { \"className\" : \"unrelated\" } -->\n<div class=\"wp-block-group unrelated\">\n<!-- wp:paragraph { \"align\" : \"left\" } -->\n<p>Sand &amp; sea</p>\n<!-- /wp:paragraph -->\n";
+$right  = "\n<!-- wp:separator  { \"opacity\" : \"css\" } /-->\n</div>\n<!-- /wp:group -->";
+$widget = new SiteOrigin_Test_Query_Widget();
+register_widget( $widget );
+$owner     = get_current_user_id();
+$id        = wp_insert_post(
+	array(
+		'post_type'   => 'page',
+		'post_title'  => 'Block input regression',
+		'post_status' => 'draft',
+	)
+);
+$block_api = Blocks::single();
+$read      = static function ( $body ) {
+	$nodes  = parse_blocks( $body );
+	$layout = $nodes[0]['blockName'] === Editor::BLOCK ? $nodes[0] : $nodes[0]['innerBlocks'][1];
+	return $layout['attrs']['panelsData']['widgets'][0];
+};
+try {
+	$body  = $left . $make( $doc ) . $right;
+	$clean = Blocks::sanitizeContent( $body );
+	$expect( substr( $clean, 0, strlen( $left ) ) === $left && substr( $clean, -strlen( $right ) ) === $right, 'Nested save is byte-preserving outside the Layout block' );
+	$expect( $widget->updates === 1, 'The changed widget is prepared exactly once' );
+	$expect( $read( $clean )['posts'] === $query, 'Query survives a nested save' );
+	$changed = str_replace( 'Sand &amp; sea', 'Sand and glass', $clean );
+	$expect( Blocks::sanitizeContent( $changed, $clean ) === $changed && $widget->updates === 1, 'Neighbor edits leave an unchanged widget untouched' );
+	$payload = wp_json_encode( array( 'widget_block[4]' => array( 'value' => array( 'content' => $body ) ) ) );
+	$record  = array(
+		'post_type'    => 'customize_changeset',
+		'post_content' => wp_slash( $payload ),
+	);
+	$expect( Blocks::post( $record, array() ) === $record, 'Changeset JSON is opaque' );
+	$doc['widgets'][0]['posts'] = $escaped;
+	$encoded                    = $make( $doc );
+	$expect( $read( Blocks::sanitizeContent( $encoded ) )['posts'] === $escaped, 'An unrestricted editor can author ampersand entities' );
+	$setting                                   = (object) array(
+		'id'      => 'widget_block[4]',
+		'manager' => new Panels_Test_Manager(),
+	);
+	$setting->manager->changes[ $setting->id ] = array( 'user_id' => $owner );
+	$expect( BlockInputs::author( $setting ), 'The recorded changeset author is checked' );
+	$setting->manager->changes[ $setting->id ] = array( 'user_id' => 0 );
+	$expect( ! BlockInputs::author( $setting ), 'An unknown changeset author does not gain the viewer’s privileges' );
+	$setting->manager->values[ $setting->id ] = array( 'raw_instance' => array( 'content' => $body ) );
+	$expect( BlockInputs::author( $setting ), 'A current submission takes precedence' );
+	$callback  = static function ( $input ) {
+		return $input;
+	};
+	$non_block = $block_api->customizer_widget_block_setting_args( array( 'sanitize_callback' => $callback ), 'widget_text[4]' );
+	$expect( $non_block['sanitize_callback'] === $callback, 'Traditional widgets keep their callbacks' );
+	$wrapped = $block_api->customizer_widget_block_setting_args( array( 'sanitize_callback' => $callback ), 'widget_block[4]' );
+	$error   = new WP_Error( 'example' );
+	$expect( $wrapped['sanitize_callback']( $error, $setting ) === $error, 'Core validation errors pass through' );
+	$count = $widget->updates;
+	wp_set_current_user( 0 );
+	$instance = array( 'content' => $encoded );
+	$classic  = $block_api->floor_customizer_widget_block( $instance, $setting, false );
+	$expect( $read( $classic['content'] )['posts'] === $escaped, 'No correction when Customizer did not apply KSES' );
+	$core = $block_api->floor_customizer_widget_block( $instance, $setting, true );
+	$expect( $read( $core['content'] )['posts'] === $query && $widget->updates === $count, 'Customizer preview restores query parameters without running an update' );
+	$option = Blocks::widgetAreas( array( 4 => $instance ), array() );
+	$expect( $read( $option[4]['content'] )['posts'] === $query, 'Widget block option retains filters' );
+	$doc['widgets'][0]['posts'] = $query;
+	$wp_body                    = $make( $doc );
+	$count                      = $widget->updates;
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $id,
+				'post_content' => $wp_body,
+			)
+		)
+	);
+	$stored = get_post_field( 'post_content', $id, 'raw' );
+	$row    = $read( $stored );
+	wp_parse_str( $row['posts'], $arguments );
+	$expect( $row['posts'] === $query && ( $arguments['tax_query'] ?? null ) === 'category:forest', 'Core save retains exact query parameter keys' );
+	$expect( $widget->updates === $count + 1, 'One update for a core post write' );
+} finally {
+	wp_set_current_user( $owner );
+	unregister_widget( $widget );
+	wp_delete_post( $id, true );
+}
+WP_CLI::success( "$checks block write checks passed." );

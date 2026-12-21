@@ -99,7 +99,10 @@ final class Widgets {
 			return $value;
 		}
 		if ( is_string( $value ) ) {
-			return wp_kses_post( $value );
+			// A query string is structured data. Running a bare ampersand through
+			// KSES here changes the name of the following argument.
+			return preg_match( '/[<>]|&(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));/i', $value )
+				? wp_kses_post( $value ) : wp_kses_no_null( $value );
 		}
 		return is_scalar( $value ) ? $value : null;
 	}

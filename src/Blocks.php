@@ -38,7 +38,8 @@ final class Blocks {
 	}
 
 	public static function register() {
-		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 2 );
+		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 3 );
+		add_filter( 'widget_customizer_setting_args', array( self::single(), 'customizer_widget_block_setting_args' ), 10, 2 );
 		add_filter( 'pre_update_option_widget_block', array( self::class, 'widgetAreas' ), 30, 2 );
 		add_action( 'rest_api_init', array( self::class, 'rest' ) );
 	}
@@ -109,8 +110,8 @@ final class Blocks {
 		);
 	}
 
-	public static function post( $data, $postarr ) {
-		if ( self::$saving || empty( $data['post_content'] ) || ( $data['post_type'] ?? '' ) === 'revision' ) {
+	public static function post( $data, $postarr, $unfiltered = array() ) {
+		if ( self::$saving || empty( $data['post_content'] ) || in_array( $data['post_type'] ?? '', array( 'revision', 'customize_changeset' ), true ) ) {
 			return $data;
 		}
 		$content = wp_unslash( $data['post_content'] );
@@ -124,7 +125,8 @@ final class Blocks {
 		}
 		self::$saving = true;
 		try {
-			$normalized = self::sanitizeContent( $content, $old );
+			$original   = is_string( $unfiltered['post_content'] ?? null ) ? wp_unslash( $unfiltered['post_content'] ) : '';
+			$normalized = self::sanitizeContent( $content, $old, ! current_user_can( 'unfiltered_html' ), $original );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {
@@ -150,7 +152,7 @@ final class Blocks {
 				continue;
 			}
 			try {
-				$new[ $id ]['content'] = self::sanitizeContent( $content, $before );
+				$new[ $id ]['content'] = self::sanitizeContent( $content, $before, ! current_user_can( 'unfiltered_html' ) );
 			} catch ( \InvalidArgumentException $error ) {
 				return $old;
 			}
@@ -158,14 +160,15 @@ final class Blocks {
 		return $new;
 	}
 
-	public static function sanitizeContent( string $content, string $before = '' ): string {
+	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '' ): string {
 		$previous = $before && has_block( self::BLOCK_NAME, $before ) ? parse_blocks( $before ) : array();
 		$blocks   = parse_blocks( $content );
-		$next     = self::map( $blocks, false, $previous );
-		return $blocks === $next ? $content : serialize_blocks( $next );
+		$input    = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
+		$next     = self::map( $blocks, false, $previous, $repair, $input );
+		return BlockSpans::rewrite( $content, $blocks, $next );
 	}
 
-	private static function map( array $blocks, bool $verify, array $previous ): array {
+	private static function map( array $blocks, bool $verify, array $previous, bool $repair = false, array $submitted = array() ): array {
 		foreach ( $blocks as $index => $node ) {
 			$old = $previous[ $index ] ?? array();
 			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
@@ -180,14 +183,71 @@ final class Blocks {
 				if ( $verify ) {
 					continue;
 				}
+				if ( $node === $old ) {
+					continue;
+				}
+				if ( $repair ) {
+					$input = BlockInputs::repair( $input, $submitted[ $index ]['attrs']['panelsData'] ?? null );
+				}
 				$prior            = ( $old['blockName'] ?? '' ) === self::BLOCK_NAME ? ( $old['attrs']['panelsData'] ?? null ) : null;
 				$input            = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
 				$next             = Widgets::prepare( $input, $prior );
 				$blocks[ $index ] = self::block( $next, $attrs );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
-				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $verify, $old['innerBlocks'] ?? array() );
+				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $verify, $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array() );
 			}
 		}
 		return $blocks;
+	}
+
+	public function customizer_widget_block_setting_args( $args, $id ) {
+		if ( ! is_string( $id ) || ! preg_match( '/^widget_block\[[0-9]+\]\z/', $id ) || ! is_callable( $args['sanitize_callback'] ?? null ) ) {
+			return $args;
+		}
+		$core                      = $args['sanitize_callback'];
+		$args['sanitize_callback'] = function ( $incoming, $setting = null ) use ( $core ) {
+			$clean = call_user_func( $core, $incoming, $setting );
+			$kses  = is_array( $incoming ) && isset( $incoming['raw_instance'] ) && wp_use_widgets_block_editor() && ! current_user_can( 'unfiltered_html' );
+			return $this->floor_customizer_widget_block( $clean, $setting, $kses );
+		};
+		return $args;
+	}
+
+	public function floor_customizer_widget_block( $value, $setting = null, $core_kses = false ) {
+		if ( ! is_array( $value ) || ! is_string( $value['content'] ?? null ) || ! has_block( self::BLOCK_NAME, $value['content'] ) ||
+			( current_user_can( 'unfiltered_html' ) && BlockInputs::author( $setting ) ) ) {
+			return $value;
+		}
+		$nodes = parse_blocks( $value['content'] );
+		try {
+			$value['content'] = BlockSpans::rewrite( $value['content'], $nodes, BlockInputs::preview( $nodes, $core_kses ) );
+		} catch ( \InvalidArgumentException $failure ) {
+			return new \WP_Error( 'siteorigin_invalid_preview', $failure->getMessage() );
+		}
+		return $value;
+	}
+
+	public function validate_post_data( $data, $postarr = array(), $unsanitized_postarr = array() ) {
+		return self::post( $data, $postarr, $unsanitized_postarr );
+	}
+
+	public function validate_widget_block_option( $value ) {
+		return self::widgetAreas( $value, get_option( 'widget_block', array() ) );
+	}
+
+	public function server_side_validation( $prepared_post, $request ) {
+		return self::check( $prepared_post, $request );
+	}
+
+	public function sanitize_blocks( $block ) {
+		return self::map( array( $block ), false, array() )[0];
+	}
+
+	public function sanitize_block( $block ) {
+		return $this->sanitize_blocks( $block );
+	}
+
+	public function find_layout_block( $block ) {
+		return is_array( $block ) && ( $block['blockName'] ?? null ) === self::BLOCK_NAME;
 	}
 }

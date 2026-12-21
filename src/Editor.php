@@ -160,16 +160,23 @@ final class Editor {
 			}
 		}
 		$config = array(
-			'postId'        => $id,
-			'widgets'       => self::widgets(),
-			'styles'        => $styles,
-			'styleGroups'   => $groups,
-			'rowColors'     => self::colors(),
-			'settings'      => siteorigin_panels_setting(),
-			'layouts'       => (object) $layouts,
-			'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
-			'nonce'         => wp_create_nonce( 'so-panels-admin' ),
-			'previewStyles' => array_values(
+			'postId'            => $id,
+			'widgets'           => self::widgets(),
+			'styles'            => $styles,
+			'styleGroups'       => $groups,
+			'rowColors'         => self::colors(),
+			'contextualActions' => apply_filters(
+				'siteorigin_panels_contextual_menu_actions',
+				array(
+					'row'    => array(),
+					'widget' => array(),
+				)
+			),
+			'settings'          => siteorigin_panels_setting(),
+			'layouts'           => (object) $layouts,
+			'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
+			'nonce'             => wp_create_nonce( 'so-panels-admin' ),
+			'previewStyles'     => array_values(
 				array_unique(
 					array_filter(
 						apply_filters(

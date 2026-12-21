@@ -202,11 +202,12 @@ final class Abilities {
 		$index          = $entry['block_index'];
 		$key            = $entry['block_key'];
 		$blocks         = parse_blocks( $post->post_content );
+		$before         = $blocks;
 		$attrs          = $blocks[ $key ]['attrs'];
 		$kept           = array();
 		$data           = LayoutChanges::prepare( $next, $attrs['panelsData'], $post, 'block', $kept );
 		$blocks[ $key ] = Blocks::block( $data, $attrs );
-		$serialized     = serialize_blocks( $blocks );
+		$serialized     = BlockSpans::rewrite( $post->post_content, $before, $blocks );
 		if ( ! current_user_can( 'unfiltered_html' ) ) {
 			$guarded = parse_blocks( wp_kses_post( $serialized ) );
 			foreach ( $kept as $i => $widget ) {
