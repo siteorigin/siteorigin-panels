@@ -38,7 +38,7 @@ final class Drafts {
 	}
 
 	public static function version( int $id ): string {
-		return $id ? hash( 'sha256', serialize( Documents::read( $id ) ) ) : '';
+		return $id ? hash( 'sha256', serialize( array( get_current_blog_id(), $id, Documents::read( $id ) ) ) ) : '';
 	}
 
 	private static function key( int $id ): string {

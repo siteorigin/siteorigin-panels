@@ -83,7 +83,7 @@ final class Conversion {
 		} else {
 			self::inspect( $layout, $warnings );
 		}
-		$token = hash( 'sha256', serialize( array( $state, $backup, $post->post_modified_gmt ) ) );
+		$token = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt ) ) );
 		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction' );
 	}
 

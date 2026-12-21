@@ -5,6 +5,7 @@ namespace SiteOrigin\Panels;
 final class Sidebars {
 	private $groups  = array();
 	private $options = array();
+	private $sites   = array();
 
 	public static function single(): self {
 		static $instance;
@@ -17,13 +18,27 @@ final class Sidebars {
 	public function __construct() {
 		add_action( 'widgets_init', array( $this, 'early' ), 90 );
 		add_action( 'wp', array( $this, 'register_widgets' ), 1 );
-		add_action( 'switch_blog', array( $this, 'reset' ) );
+		add_action( 'switch_blog', array( $this, 'switchSite' ), 10, 3 );
 		add_filter( 'sidebars_widgets', array( $this, 'add_widgets_to_sidebars' ) );
 	}
 
 	public function reset() {
 		$this->groups  = array();
 		$this->options = array();
+	}
+
+	public function switchSite( $next, $previous, $context ) {
+		if ( (int) $next === (int) $previous ) {
+			return;
+		}
+		if ( $context === 'restore' && $this->sites ) {
+			list( $this->groups, $this->options ) = array_pop( $this->sites );
+		} else {
+			if ( $context === 'switch' ) {
+				$this->sites[] = array( $this->groups, $this->options );
+			}
+			$this->reset();
+		}
 	}
 
 	/** WP_Widget_Factory enumerates widget options before the main query runs. */

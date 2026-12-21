@@ -35,6 +35,7 @@ final class Plugin {
 		add_action( 'after_setup_theme', array( Settings::single(), 'clear_cache' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'generate_post_css' ), 20 );
 		add_action( 'wp_head', array( self::renderer(), 'print_inline_css' ), 99 );
+		add_action( 'switch_blog', array( self::renderer(), 'switchSite' ), 10, 3 );
 		add_action( 'wp_footer', array( self::renderer(), 'print_inline_css' ), 19 );
 		add_action( 'dynamic_sidebar_before', array( self::renderer(), 'enter_widget_area' ), 10, 0 );
 		add_action( 'dynamic_sidebar_after', array( self::renderer(), 'leave_widget_area' ), 10, 0 );

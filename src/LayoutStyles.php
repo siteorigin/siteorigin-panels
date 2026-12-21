@@ -5,7 +5,28 @@ namespace SiteOrigin\Panels;
 trait LayoutStyles {
 	private $printed   = array();
 	private $sequence  = array();
+	private $siteStack = array();
 	public $inline_css = array();
+
+	/** Other sites in a network can have the same layout IDs and different CSS. */
+	public function switchSite( $next, $previous, $context ) {
+		if ( (int) $next === (int) $previous ) {
+			return;
+		}
+		if ( $context === 'restore' && $this->siteStack ) {
+			list( $this->inline_css, $this->printed, $this->sequence, $this->area, $this->preview, $this->container ) = array_pop( $this->siteStack );
+			return;
+		}
+		if ( $context === 'switch' ) {
+			$this->siteStack[] = array( $this->inline_css, $this->printed, $this->sequence, $this->area, $this->preview, $this->container );
+		}
+		$this->inline_css = array();
+		$this->printed    = array();
+		$this->sequence   = array();
+		$this->area       = 0;
+		$this->preview    = false;
+		$this->container  = array();
+	}
 
 	public function enqueue_styles() {
 		wp_enqueue_style( 'siteorigin-panels-front' );

@@ -14,7 +14,7 @@ final class Blocks {
 			return new \WP_Error( 'siteorigin_panels_cannot_update_layout', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
 		}
 		$previous       = self::$prepared;
-		self::$prepared = array( $id => $body );
+		self::$prepared = array( self::writer( $id ) => $body );
 		try {
 			return wp_update_post(
 				wp_slash(
@@ -76,7 +76,7 @@ final class Blocks {
 	}
 
 	private static function writer( int $id ): string {
-		return $id . ':' . get_current_user_id() . ':' . (int) current_user_can( 'unfiltered_html' );
+		return get_current_blog_id() . ':' . $id . ':' . get_current_user_id() . ':' . (int) current_user_can( 'unfiltered_html' );
 	}
 
 	/** Decode imported attributes before core applies the block.json object schema. */
@@ -169,7 +169,7 @@ final class Blocks {
 			return $data;
 		}
 		$submitted = $original ?: $content;
-		$validated = ( self::$prepared[ $id ] ?? null ) === $submitted || ( self::$restWrites[ $key ] ?? null ) === hash( 'sha256', $submitted );
+		$validated = ( self::$prepared[ $key ] ?? null ) === $submitted || ( self::$restWrites[ $key ] ?? null ) === hash( 'sha256', $submitted );
 		unset( self::$restWrites[ $key ] );
 		$report                  = new BlockReport();
 		self::$saving[ $active ] = true;

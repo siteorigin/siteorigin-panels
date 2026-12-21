@@ -1,0 +1,222 @@
+<?php
+/**
+ * Run on an isolated network as super admin with WP_SECOND_SITE set to another blog ID.
+ * Exercises the same numeric page ID on two sites, including nested switch_to_blog calls.
+ */
+use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\BlockStyles;
+use SiteOrigin\Panels\Conversion;
+use SiteOrigin\Panels\Drafts;
+use SiteOrigin\Panels\Plugin;
+use SiteOrigin\Panels\Rollback;
+use SiteOrigin\Panels\Settings;
+use SiteOrigin\Panels\Sidebars;
+
+$first  = (int) get_current_blog_id();
+$second = (int) getenv( 'WP_SECOND_SITE' );
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! is_multisite() || ! is_super_admin() || ! $second || $first === $second ||
+	! get_site( $second ) || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
+	throw new RuntimeException( 'Select two different test sites and a super administrator on a disposable network.' );
+}
+$checks   = 0;
+$expect   = static function ( $condition, $note ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $note );
+	}
+	++$checks;
+};
+$visit    = static function ( $site, $callback ) {
+	switch_to_blog( $site );
+	try {
+		return $callback();
+	} finally {
+		restore_current_blog();
+	}
+};
+$admin    = get_current_user_id();
+$user     = 0;
+$created  = array();
+$settings = array();
+$sites    = array( $first, $second );
+$top      = static function () {
+	global $wpdb;
+	return (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" );
+};
+$id       = max( $top(), $visit( $second, $top ) ) + 2;
+$doc      = array(
+	'grids'      => array( array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array(
+		array(
+			'panels_info' => array(
+				'class' => 'WP_Widget_Text',
+				'grid'  => 0,
+				'cell'  => 0,
+			),
+			'text'        => 'One network, separate sites',
+			'visual'      => true,
+		),
+	),
+);
+$raw      = serialize_block( Blocks::block( $doc ) );
+$draft    = static function ( $save = null ) use ( $id ) {
+	$request           = new WP_REST_Request( $save ? 'POST' : 'GET' );
+	$request['postId'] = $id;
+	if ( $save ) {
+		$request['base']       = Drafts::version( $id );
+		$request['panelsData'] = $save;
+	}
+	return Drafts::handle( $request );
+};
+try {
+	foreach ( $sites as $blog ) {
+		$visit(
+			$blog,
+			static function () use ( $id, $blog, $raw, $expect, &$created, &$settings ) {
+				$post = wp_insert_post(
+					array(
+						'import_id'   => $id,
+						'post_type'   => 'page',
+						'post_status' => 'draft',
+						'post_title'  => 'Network fixture ' . $blog,
+						'post_name'   => 'network-example',
+					)
+				);
+				if ( $post ) {
+					$created[ $blog ] = $post;
+				}
+				$expect( $post === $id && Blocks::storePrepared( $id, $raw ) === $id, 'Create equivalent pages.' );
+				$settings[ $blog ] = get_option( Settings::OPTION, null );
+				Settings::single()->set( 'margin-bottom', $blog + 22 );
+				$expect( siteorigin_panels_setting( 'margin-bottom' ) === $blog + 22, 'Store site-specific margins.' );
+				$local   = wp_parse_url( home_url( '/network-example/' ), PHP_URL_PATH );
+				$located = Sidebars::single()->lookup( $local );
+				$expect( $located && $located->ID === $id && $located->post_title === 'Network fixture ' . $blog, 'Resolve subdirectory paths on the current site.' );
+			}
+		);
+	}
+	$expect( siteorigin_panels_setting( 'margin-bottom' ) === $first + 22, 'Re-entering the original site restores its settings.' );
+	$version    = Drafts::version( $id );
+	$rollback   = Rollback::inspect( $id );
+	$conversion = Conversion::describe( $id );
+	$expect( $rollback['count'] === 1 && $conversion['source'] === 'block', 'Both tools recognized the first page.' );
+	$sheet = Plugin::renderer();
+	$sheet->add_inline_css( $id, '.first-site{padding:1px}' );
+	$instance = static function () {
+		return BlockStyles::forRender( array( 'builder_id' => 'shared-layout' ), array(), null );
+	};
+	$expect( $instance() === 'shared-layout', 'Open a block style scope.' );
+	Settings::single()->set( 'sidebars-emulator', true );
+	$sidebar   = Sidebars::single();
+	$classic   = wp_insert_post(
+		array(
+			'post_type'   => 'page',
+			'post_title'  => 'Sidebar test',
+			'post_status' => 'draft',
+		)
+	);
+	$old_query = $GLOBALS['wp_query'];
+	try {
+		$local            = $doc;
+		$local['widgets'] = $sidebar->generate_sidebar_widget_ids( $doc['widgets'], $classic );
+		update_post_meta( $classic, 'panels_data', $local );
+		$GLOBALS['wp_query']                    = new WP_Query();
+		$GLOBALS['wp_query']->is_singular       = true;
+		$GLOBALS['wp_query']->queried_object    = get_post( $classic );
+		$GLOBALS['wp_query']->queried_object_id = $classic;
+		$sidebar->register_widgets();
+		$key = 'sidebar-siteorigin_panels-post-' . $classic;
+		$expect( isset( wp_get_sidebars_widgets()[ $key ] ), 'Register a page-specific widget group.' );
+		$visit(
+			$second,
+			static function () use ( $expect, $key, $instance ) {
+				$expect( ! isset( wp_get_sidebars_widgets()[ $key ] ), 'Projected widgets do not cross sites.' );
+				$expect( $instance() === 'shared-layout', 'Another site can reuse the same builder ID.' );
+			}
+		);
+		$expect( isset( wp_get_sidebars_widgets()[ $key ] ), 'Restore the original sidebar registration.' );
+		$expect( $instance() === 'shared-layout-so-2', 'Resume the previous block style scope.' );
+	} finally {
+		$GLOBALS['wp_query'] = $old_query;
+		$sidebar->reset();
+		if ( $classic ) {
+			wp_delete_post( $classic, true );
+		}
+	}
+	$user = wp_insert_user(
+		array(
+			'user_login' => 'network_' . wp_generate_uuid4(),
+			'user_pass'  => wp_generate_password(),
+			'role'       => 'editor',
+		)
+	);
+	$expect( is_int( $user ) && is_user_member_of_blog( $user, $first ) && ! is_user_member_of_blog( $user, $second ), 'Create an editor on just the first site.' );
+	wp_set_current_user( $user );
+	$expect( ! current_user_can( 'unfiltered_html' ), 'Ordinary network editors have filtered HTML.' );
+	$copy = $draft( $doc );
+	$expect( $copy instanceof WP_REST_Response, 'An editor can save a recovery draft on their site.' );
+	$token = $copy->get_data()['draft']['token'];
+	$visit(
+		$second,
+		static function () use ( $admin, $user, $id, $draft, $version, $rollback, $conversion, $expect, $visit, $first, $second, $sheet ) {
+			$expect( is_wp_error( $draft() ) && is_wp_error( Conversion::describe( $id ) ), 'An editor from another site cannot access the same page ID.' );
+			wp_set_current_user( $admin );
+			$expect( siteorigin_panels_setting( 'margin-bottom' ) === $second + 22, 'Settings follow switch_to_blog.' );
+			$expect( Drafts::version( $id ) !== $version, 'A recovery version belongs to one site even for identical documents.' );
+			$expect( Rollback::inspect( $id )['token'] !== $rollback['token'] && Conversion::describe( $id )['token'] !== $conversion['token'], 'Review tokens include site identity.' );
+			$expect( is_wp_error( Rollback::apply( $id, false, $rollback['token'] ) ) && ! Rollback::saved( $id ), 'A different site cannot reuse a review.' );
+			$expect( strpos( $sheet->pending_css(), '.first-site' ) === false, 'Pending CSS stays on the originating site.' );
+			$sheet->add_inline_css( $id, '.second-site{padding:2px}' );
+			$visit(
+				$first,
+				static function () use ( $sheet, $expect ) {
+					$expect( strpos( $sheet->pending_css(), '.second-site' ) === false, 'A nested switch does not inherit the parent queue.' );
+				}
+			);
+			$expect( strpos( $sheet->pending_css(), '.second-site' ) !== false, 'Restoring the middle site preserves its CSS.' );
+			wp_set_current_user( $user );
+		}
+	);
+	$expect( get_current_blog_id() === $first && get_current_user_id() === $user, 'Blog and editor restored.' );
+	$expect( $draft()->get_data()['draft']['token'] === $token && Drafts::clear( $id, $token ), 'The original recovery copy remains available.' );
+	wp_set_current_user( $admin );
+	$expect( strpos( $sheet->pending_css(), '.first-site' ) !== false && strpos( $sheet->pending_css(), '.second-site' ) === false, 'Only the original CSS is pending.' );
+	$expect( Rollback::apply( $id, false, $rollback['token'] ) === 1, 'Prepare the original only.' );
+	$visit(
+		$second,
+		static function () use ( $id, $raw, $expect ) {
+			$expect( ! Rollback::saved( $id ) && get_post( $id )->post_content === $raw, 'The neighbor stayed byte identical and has no snapshot.' );
+		}
+	);
+	$expect( Rollback::apply( $id, true, Rollback::inspect( $id, true )['token'] ) === 1 && get_post( $id )->post_content === $raw, 'The original can be restored independently.' );
+} finally {
+	wp_set_current_user( $admin );
+	foreach ( $created as $blog => $post ) {
+		$visit(
+			$blog,
+			static function () use ( $post, $settings, $blog, $user ) {
+				if ( is_int( $user ) ) {
+					delete_transient( 'so_panels_draft_' . $user . '_' . $post );
+				}
+				wp_delete_post( $post, true );
+				if ( array_key_exists( $blog, $settings ) ) {
+					if ( $settings[ $blog ] === null ) {
+						delete_option( Settings::OPTION );
+					} else {
+						update_option( Settings::OPTION, $settings[ $blog ] );
+					}
+				}
+			}
+		);
+	}
+	if ( is_int( $user ) && $user ) {
+		require_once ABSPATH . 'wp-admin/includes/ms.php';
+		wpmu_delete_user( $user );
+	}
+}
+WP_CLI::success( "$checks multisite checks passed." );

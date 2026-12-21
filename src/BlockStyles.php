@@ -9,11 +9,28 @@ namespace SiteOrigin\Panels;
 final class BlockStyles {
 	private static $context;
 	private static $stack = array();
+	private static $sites = array();
 	private $used         = array();
 
 	public static function register() {
 		add_filter( 'the_content', array( self::class, 'open' ), 8 );
 		add_filter( 'the_content', array( self::class, 'close' ), 10 );
+		add_action( 'switch_blog', array( self::class, 'switchSite' ), 10, 3 );
+	}
+
+	public static function switchSite( $next, $previous, $context ) {
+		if ( (int) $next === (int) $previous ) {
+			return;
+		}
+		if ( $context === 'restore' && self::$sites ) {
+			list( self::$context, self::$stack ) = array_pop( self::$sites );
+		} else {
+			if ( $context === 'switch' ) {
+				self::$sites[] = array( self::$context, self::$stack );
+			}
+			self::$context = null;
+			self::$stack   = array();
+		}
 	}
 
 	public static function open( $content ) {

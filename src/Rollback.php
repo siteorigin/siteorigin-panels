@@ -93,7 +93,7 @@ final class Rollback {
 			$backup  = get_option( self::AREAS );
 		}
 		$exists = self::saved( $id );
-		$token  = self::digest( array( $id, $restore, $current, $backup ) );
+		$token  = self::digest( array( get_current_blog_id(), $id, $restore, $current, $backup ) );
 		$next   = $current;
 		$count  = 0;
 		try {

@@ -8,7 +8,7 @@ final class Revisions {
 	/** Only a matching WordPress restore event may replay the exact stored bytes. */
 	public static function note( int $id, string $input, string $output ) {
 		if ( $id && $input !== $output ) {
-			self::$transformed[ $id ] = array( hash( 'sha256', $input ), hash( 'sha256', $output ) );
+			self::$transformed[ get_current_blog_id() ][ $id ] = array( hash( 'sha256', $input ), hash( 'sha256', $output ) );
 		}
 	}
 
@@ -44,9 +44,10 @@ final class Revisions {
 			return;
 		}
 		Admin::restore( $id, $revision );
-		if ( isset( self::$transformed[ $id ] ) && current_user_can( 'unfiltered_html' ) ) {
-			$pair = self::$transformed[ $id ];
-			unset( self::$transformed[ $id ] );
+		$blog = get_current_blog_id();
+		if ( isset( self::$transformed[ $blog ][ $id ] ) && current_user_can( 'unfiltered_html' ) ) {
+			$pair = self::$transformed[ $blog ][ $id ];
+			unset( self::$transformed[ $blog ][ $id ] );
 			$original = (string) get_post_field( 'post_content', $revision, 'raw' );
 			$stored   = (string) get_post_field( 'post_content', $id, 'raw' );
 			if ( $pair === array( hash( 'sha256', $original ), hash( 'sha256', $stored ) ) ) {
