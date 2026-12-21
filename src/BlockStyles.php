@@ -108,7 +108,7 @@ final class BlockStyles {
 				continue;
 			}
 			$attributes = $block['attrs'] ?? array();
-			$doc        = Layout::validate( Layout::decode( $attributes['panelsData'] ?? null ), true );
+			$doc        = Layout::forDisplay( $attributes['panelsData'] ?? null );
 			if ( ! $doc || ! $doc['grids'] ) {
 				continue;
 			}

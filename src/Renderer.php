@@ -49,7 +49,7 @@ class Renderer {
 	}
 
 	public function get_panels_layout_data( $panels_data ) {
-		$data = Layout::validate( $panels_data, true );
+		$data = Layout::forDisplay( $panels_data );
 		return $data ? Layout::tree( $data ) : array();
 	}
 

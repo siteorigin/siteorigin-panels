@@ -72,6 +72,15 @@ final class Layout {
 		);
 	}
 
+	/** Compare numeric strings before indexing. A corrupt column can exceed PHP_INT_MAX. */
+	private static function placed( array $widget, array $counts, bool $historical ): bool {
+		$info   = self::info( $widget );
+		$row    = $info['grid'] ?? null;
+		$column = $info['cell'] ?? null;
+		return self::reference( $row, $historical ) && self::reference( $column, false ) &&
+			isset( $counts[ $row ] ) && $column < $counts[ $row ] && self::widgetClass( $info['class'] ?? '' ) !== '';
+	}
+
 	/**
 	 * New writes use dense lists. The reader can address rows by their original
 	 * string keys. Accept that representation on save only for an existing map.
@@ -105,16 +114,97 @@ final class Layout {
 			++$counts[ $key ];
 		}
 		foreach ( $document['widgets'] as $widget ) {
-			$address = self::info( $widget );
-			$row     = $address['grid'] ?? null;
-			$column  = $address['cell'] ?? null;
-			if ( ! self::reference( $row, $historical ) || ! self::reference( $column, false ) ||
-				! isset( $counts[ $row ] ) || (int) $column >= $counts[ $row ] ||
-				self::widgetClass( $address['class'] ?? '' ) === '' ) {
+			if ( ! self::placed( $widget, $counts, $historical ) ) {
 				return null;
 			}
 		}
 		return $document;
+	}
+
+	/**
+	 * Read-only projection for a legacy document with broken references.
+	 * Never use this projection for a save, export, migration or public copy.
+	 * A damaged cell must not move a widget across a visibility boundary.
+	 */
+	public static function forDisplay( $source ) {
+		$doc   = self::decode( $source );
+		$valid = self::validate( $doc, true );
+		if ( $valid || ! is_array( $doc['grids'] ?? null ) || ! $doc['grids'] ||
+			! is_array( $doc['grid_cells'] ?? null ) || ! is_array( $doc['widgets'] ?? null ) ||
+			Audience::contains( $doc ) ) {
+			return $valid;
+		}
+
+		// Older renderers appended rows in storage order, even when their
+		// array keys were sparse. Use ordinals only if the whole map agrees.
+		$rows = $doc['grids'];
+		if ( $rows !== array_values( $rows ) ) {
+			$ordinal          = $doc;
+			$ordinal['grids'] = array_values( $rows );
+			if ( self::validate( $ordinal, true ) ) {
+				return $ordinal;
+			}
+		}
+		foreach ( $rows as $key => $row ) {
+			if ( ! self::reference( $key, true ) || ! is_array( $row ) ) {
+				return null;
+			}
+		}
+		$counts    = array_fill_keys( array_keys( $rows ), 0 );
+		$cells     = array();
+		$positions = self::cellPositions( $rows, $doc['grid_cells'] );
+		foreach ( $doc['grid_cells'] as $key => $cell ) {
+			if ( ! is_array( $cell ) ) {
+				continue;
+			}
+			$grid = $cell['grid'] ?? null;
+			if ( ! self::reference( $grid, true ) || ! isset( $counts[ $grid ] ) ) {
+				if ( ! isset( $positions[ $key ] ) ) {
+					continue;
+				}
+				$grid         = $positions[ $key ];
+				$cell['grid'] = $grid;
+			}
+			++$counts[ $grid ];
+			$cells[] = $cell;
+		}
+		$widgets = array();
+		foreach ( $doc['widgets'] as $key => $item ) {
+			if ( is_array( $item ) && self::reference( $key, true ) && self::placed( $item, $counts, true ) ) {
+				$widgets[ $key ] = $item;
+			}
+		}
+		if ( ! $widgets ) {
+			return null;
+		}
+		$doc['grid_cells'] = $cells;
+		$doc['widgets']    = $widgets;
+		return self::validate( $doc, true );
+	}
+
+	/** Recover a missing grid reference only if every row size and cell index agrees. */
+	private static function cellPositions( array $rows, array $cells ): array {
+		$keys      = array_keys( $cells );
+		$positions = array();
+		foreach ( $rows as $id => $row ) {
+			$size = $row['cells'] ?? null;
+			if ( ! self::reference( $size, false ) || $size > count( $cells ) - count( $positions ) ) {
+				return array();
+			}
+			for ( $i = 0; $i < $size; ++$i ) {
+				$key  = $keys[ count( $positions ) ];
+				$cell = $cells[ $key ];
+				if ( ! is_array( $cell ) || ! in_array( $cell['index'] ?? null, array( $i, (string) $i ), true ) ) {
+					return array();
+				}
+				$grid = $cell['grid'] ?? null;
+				if ( self::reference( $grid, true ) && isset( $rows[ $grid ] ) && (string) $grid !== (string) $id ) {
+					return array();
+				}
+				$positions[ $key ] = $id;
+			}
+		}
+		return count( $positions ) === count( $cells ) ? $positions : array();
 	}
 
 	/**
@@ -223,6 +313,6 @@ final class Layout {
 		if ( $value === null ) {
 			return null;
 		}
-		return self::validate( apply_filters( 'siteorigin_panels_data', $value, $id ), true );
+		return self::forDisplay( apply_filters( 'siteorigin_panels_data', $value, $id ) );
 	}
 }

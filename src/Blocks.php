@@ -143,8 +143,11 @@ class Blocks {
 			Audience::conditional( $attributes['siteoriginPremium'] ?? null ) || Audience::document( (int) ( $block->context['postId'] ?? get_the_ID() ) ) ) ) {
 			return '';
 		}
-		$data = Layout::validate( Layout::decode( $attributes['panelsData'] ?? null ), true );
+		$data = Layout::forDisplay( $attributes['panelsData'] ?? null );
 		if ( ! $data || ! $data['grids'] || self::$depth >= Layout::MAX_DEPTH ) {
+			if ( Audience::contains( $attributes['panelsData'] ?? null ) ) {
+				return '';
+			}
 			return Portable::safe( (string) $content );
 		}
 		if ( $static ) {

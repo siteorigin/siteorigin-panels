@@ -210,6 +210,9 @@ class Plugin {
 				return '';
 			}
 			$html = self::renderer()->render( $post->ID, true, $source );
+			if ( $html === '' && Audience::contains( $source ) ) {
+				return '';
+			}
 			return $html !== '' ? Excerpts::more( $html, $post ) : $content;
 		} finally {
 			$GLOBALS['post'] = $post;
