@@ -1,3 +1,4 @@
+import { hasOtherLayouts, otherLayouts } from './block-transfer.ts';
 import { permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
@@ -91,6 +92,11 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 				),
 			);
 	}
+	const shared = wp.data.useSelect(
+		(select: (store: string) => any) =>
+			hasOtherLayouts(select('core/block-editor'), clientId, supports),
+		[clientId, config.builderSupports],
+	);
 	const canConvert = wp.data.useSelect(
 		(select: (store: string) => any) => {
 			const blocks = select('core/block-editor');
@@ -203,6 +209,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					commands={api}
 					owner={owner}
 					kind="block"
+					otherLayouts={shared ? otherLayouts(registry, clientId, supports) : undefined}
 					toggleSelection={toggleSelection}
 					preview={!editingNow}
 					edit={activate}

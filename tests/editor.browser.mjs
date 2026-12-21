@@ -3110,3 +3110,117 @@ test(
 		}
 	},
 );
+
+test(
+	'Gutenberg moves across Layout blocks share one WordPress undo and a changed destination cancels the transfer',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		let board = await gutenberg(page);
+		const sample = (title) => ({
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1, style: { padding: '6px' } }],
+			widgets: [
+				{
+					title,
+					text: 'View from the ' + title,
+					filter: true,
+					panels_info: {
+						grid: 0,
+						cell: 0,
+						id: 0,
+						class: 'WP_Widget_Text',
+						widget_id: 'route-' + title,
+						style: { font_color: '#115577' },
+					},
+				},
+			],
+		});
+		await page.evaluate(
+			({ first, second, name }) => {
+				wp.data.dispatch('core/editor').editPost({ title: 'Between layouts' });
+				wp.data
+					.dispatch('core/block-editor')
+					.insertBlocks([
+						wp.blocks.createBlock(name, { panelsData: first, builder_id: 'trail' }),
+						wp.blocks.createBlock('core/paragraph', { content: 'Interlude' }),
+						wp.blocks.createBlock(name, { panelsData: second, builder_id: 'road' }),
+					]);
+			},
+			{ first: sample('Hill'), second: sample('Sea'), name: blockName },
+		);
+		const blocks = async () => (await getBlocks(page)).filter((b) => b.name === blockName);
+		const summarize = async () =>
+			(await blocks()).map((b) => b.attributes.panelsData.widgets.map((w) => w.title));
+		const modal = dialog(page);
+		const choices = modal.getByRole('combobox', { name: 'Layout block', exact: true });
+		async function choose(controlName, item) {
+			await menu(board, controlName, item);
+			assert.equal(await choices.locator('option').count(), 2);
+			await choices.selectOption({ index: 1 });
+		}
+		const edit = async () => {
+			await board.waitFor();
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+		};
+		const undo = async () => page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		const original = [['Hill'], ['Sea']];
+		await edit();
+		await choose('Text actions', 'Move to…');
+		assert.deepEqual(await summarize(), original);
+		await apply(page);
+		assert.deepEqual(await summarize(), [[], ['Sea', 'Hill']]);
+		await undo();
+		assert.deepEqual(await summarize(), original);
+		await page.evaluate(() => wp.data.dispatch('core/editor').redo());
+		assert.deepEqual(await summarize(), [[], ['Sea', 'Hill']]);
+		await undo();
+
+		await choose('Row 1, Column 1 actions', 'Move column…');
+		await modal.getByRole('checkbox', { name: 'Keep a copy in this layout' }).check();
+		await apply(page);
+		assert.deepEqual(await summarize(), [['Hill'], ['Sea', 'Hill']]);
+		const copied = (await blocks())[1].attributes.panelsData;
+		assert.equal(copied.grids[0].cells, 2);
+		assert.equal(copied.grid_cells[1].style.padding, '6px');
+		assert.notEqual(copied.widgets[1].panels_info.widget_id, 'route-Hill');
+		await undo();
+		assert.deepEqual(await summarize(), original);
+		await choose('Row 1 actions', 'Move row to…');
+		const destination = (await blocks())[1].clientId;
+		await page.evaluate(
+			({ id, data }) => {
+				wp.data
+					.dispatch('core/block-editor')
+					.updateBlockAttributes(id, { panelsData: data });
+			},
+			{ id: destination, data: sample('Bay') },
+		);
+		await apply(page);
+		await modal.getByText(/could not be updated together/).waitFor();
+		assert.deepEqual(await summarize(), [['Hill'], ['Bay']]);
+		await control(modal, 'Cancel').click();
+		await choose('Row 1 actions', 'Move row to…');
+		await modal.getByRole('combobox', { name: 'Position' }).selectOption('0');
+		await apply(page);
+		assert.deepEqual(await summarize(), [[], ['Hill', 'Bay']]);
+		assert.equal((await blocks())[0].attributes.panelsData.grids.length, 0);
+		await undo();
+		assert.deepEqual(await summarize(), [['Hill'], ['Bay']]);
+		await page.evaluate(() => wp.data.dispatch('core/editor').redo());
+		const id = await saveBlock(page);
+		board = await gutenberg(page, id);
+		await board.waitFor();
+		assert.equal((await getBlocks(page))[1].attributes.content, 'Interlude');
+		assert.deepEqual(
+			(await blocks()).map((block) => block.attributes.builder_id),
+			['trail', 'road'],
+		);
+		assert.deepEqual(await summarize(), [[], ['Hill', 'Bay']]);
+		assert.equal(
+			(await blocks())[1].attributes.panelsData.widgets[0].panels_info.widget_id,
+			'route-Hill',
+		);
+	},
+);

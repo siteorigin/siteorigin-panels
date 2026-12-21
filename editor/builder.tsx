@@ -44,7 +44,8 @@ import {
 	type Target,
 	type Widget,
 } from './layout.ts';
-import { MoveDialog, type Piece } from './placement.tsx';
+import { MoveDialog } from './placement.tsx';
+import type { Piece, OtherLayouts } from './exchange.ts';
 import { LayoutLibrary, HistoryDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
@@ -95,6 +96,7 @@ type Host = {
 	convert?: (intent: 'block' | 'classic' | 'cancel', layout: Layout) => void;
 	source?: () => string;
 	toBlocks?: (layout: Page) => void;
+	otherLayouts?: OtherLayouts;
 	save?: () => void | Promise<void>;
 	toggleSelection?: (enabled: boolean) => void;
 	live?: boolean;
@@ -191,6 +193,7 @@ function Editor({
 	convert,
 	source,
 	toBlocks,
+	otherLayouts,
 	save,
 	toggleSelection,
 	live: initialLive = false,
@@ -530,6 +533,7 @@ function Editor({
 			case 'move':
 				return (
 					<MoveDialog
+						otherLayouts={otherLayouts}
 						page={page}
 						from={state.from}
 						kind={state.piece}
@@ -816,6 +820,7 @@ function Editor({
 	}
 	const canvas = (
 		<Canvas
+			hasOtherLayouts={!!otherLayouts}
 			container={scope.grid}
 			supports={supports}
 			page={page}

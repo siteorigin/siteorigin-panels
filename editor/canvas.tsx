@@ -45,6 +45,7 @@ const { __, sprintf } = wp.i18n;
 type Props = {
 	container: React.MutableRefObject<HTMLDivElement | null>;
 	supports: Supports;
+	hasOtherLayouts: boolean;
 	page: Page;
 	apply: (page: Page, label: string, group?: string) => void;
 	editRow: (index?: number, styles?: boolean) => void;
@@ -66,6 +67,7 @@ type Props = {
 export function Canvas({
 	container,
 	supports,
+	hasOtherLayouts,
 	page,
 	apply,
 	editRow,
@@ -482,7 +484,7 @@ export function Canvas({
 											label: __('Move row to…', 'siteorigin-panels'),
 											hidden: !supports.moveRow,
 											icon: 'row',
-											disabled: page.rows.length < 2,
+											disabled: page.rows.length < 2 && !hasOtherLayouts,
 											run: () => moveRow(ri),
 										},
 										{

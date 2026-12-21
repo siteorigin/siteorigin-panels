@@ -1,10 +1,11 @@
+import type { Piece, OtherLayouts } from './exchange.ts';
 import { widgetTitle } from './config.ts';
 import { addresses, columnAt, sameColumn, type Page, type Target } from './layout.ts';
 import { Button, Dialog, Message, columnName, rowName } from './ui.tsx';
 
 const { __, sprintf } = wp.i18n;
 const { useState } = wp.element;
-export type Piece = 'widget' | 'row' | 'column';
+
 type Options = {
 	kind: Piece;
 	page: Page;
@@ -144,6 +145,7 @@ export function MoveDialog({
 	page,
 	from,
 	allowNewRow,
+	otherLayouts,
 	close,
 	apply,
 }: {
@@ -151,10 +153,42 @@ export function MoveDialog({
 	page: Page;
 	from: Target;
 	allowNewRow: boolean;
+	otherLayouts?: OtherLayouts;
 	close: () => void;
 	apply: (to: Target) => void;
 }) {
 	const [selected, choose] = useState(from);
+	const [options] = useState(() => otherLayouts?.(page, kind, from) ?? []);
+	const [id, open] = useState('');
+	const [copy, keep] = useState(false);
+	const [failed, fail] = useState(false);
+	const other = options.find((layout) => layout.id === id);
+	function selectLayout(next: string) {
+		const layout = options.find((item) => item.id === next)?.page;
+		open(next);
+		keep(false);
+		fail(false);
+		if (!layout) return choose(from);
+		if (kind === 'row') return choose({ row: layout.rows.length, column: 0, position: 0 });
+		if (kind === 'column')
+			return choose({ row: 0, column: layout.rows[0]?.columns.length || 0, position: 0 });
+		const first = addresses(layout)[0];
+		choose(
+			first
+				? { ...first, position: columnAt(layout, first).widgets.length }
+				: { row: layout.rows.length, column: 0, position: 0 },
+		);
+	}
+	function confirm() {
+		if (!other) return apply(selected);
+		try {
+			if (other.place(selected, copy)) return close();
+		} catch {
+			// Leave the original positions visible if another editor changed them.
+		}
+		fail(true);
+	}
+
 	const title =
 		kind === 'row'
 			? __('Move row', 'siteorigin-panels')
@@ -175,16 +209,80 @@ export function MoveDialog({
 					<Button
 						tone="primary"
 						icon="check"
-						disabled={sameColumn(from, selected) && selected.position === from.position}
-						onClick={() => apply(selected)}
+						disabled={
+							failed ||
+							(!other &&
+								sameColumn(from, selected) &&
+								selected.position === from.position)
+						}
+						onClick={confirm}
 					>
-						{__('Move', 'siteorigin-panels')}
+						{copy ? __('Copy', 'siteorigin-panels') : __('Move', 'siteorigin-panels')}
 					</Button>
 				</>
 			}
 		>
 			<div className="sop-inset sop-stack">
-				<Placement {...{ kind, page, from, allowNewRow, selected, choose }} />
+				{options.length > 0 && (
+					<label className="sop-field">
+						<span>{__('Layout block', 'siteorigin-panels')}</span>
+						<select
+							value={id}
+							onChange={(event) => selectLayout(event.currentTarget.value)}
+						>
+							<option value="">{__('This layout', 'siteorigin-panels')}</option>
+							{options.map((item) => (
+								<option key={item.id} value={item.id}>
+									{item.title}
+								</option>
+							))}
+						</select>
+					</label>
+				)}
+				<Placement
+					kind={kind}
+					page={other?.page ?? page}
+					from={other ? undefined : from}
+					allowNewRow={allowNewRow}
+					selected={selected}
+					choose={choose}
+				/>
+				{other && (
+					<>
+						<label className="sop-check">
+							<input
+								type="checkbox"
+								checked={copy}
+								onChange={(event) => keep(event.currentTarget.checked)}
+							/>
+							{__('Keep a copy in this layout', 'siteorigin-panels')}
+						</label>
+						{!copy && kind === 'column' && page.rows[from.row].columns.length === 1 && (
+							<Message>
+								{__(
+									'The original row will keep one empty column.',
+									'siteorigin-panels',
+								)}
+							</Message>
+						)}
+						{!failed && (
+							<Message>
+								{__(
+									'Use WordPress Undo to restore both layouts together.',
+									'siteorigin-panels',
+								)}
+							</Message>
+						)}
+					</>
+				)}
+				{failed && (
+					<Message error>
+						{__(
+							'The layouts could not be updated together. Check both layouts and try again.',
+							'siteorigin-panels',
+						)}
+					</Message>
+				)}
 			</div>
 		</Dialog>
 	);

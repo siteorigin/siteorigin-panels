@@ -1,0 +1,160 @@
+import { blockName, widgetSubtitle, widgetTitle } from './config.ts';
+import { exchange, locked, type OtherLayout, type OtherLayouts } from './exchange.ts';
+import { detached, fields, read, string, write, type Data, type Page } from './layout.ts';
+import { allowedChange, type Supports } from './supports.ts';
+
+const { __, sprintf } = wp.i18n;
+const store = 'core/block-editor';
+type Block = {
+	clientId: string;
+	name: string;
+	attributes: Data;
+	isValid?: boolean;
+};
+type Selectors = {
+	getBlockRootClientId: (id: string) => string | null;
+	getBlockOrder: (root: string) => string[];
+	getBlockName: (id: string) => string;
+	getBlock: (id: string) => Block | null;
+	getBlockParents?: (id: string) => string[];
+	getTemplateLock?: (root: string) => false | string;
+	getBlockEditingMode?: (id: string) => string;
+	areInnerBlocksControlled?: (id: string) => boolean;
+	canEditBlock?: (id: string) => boolean;
+	canMoveBlock?: (id: string) => boolean;
+	canRemoveBlock?: (id: string) => boolean;
+};
+type Registry = {
+	select: (store: string) => Selectors;
+	dispatch: (store: string) => {
+		updateBlockAttributes: (
+			ids: string[],
+			changes: Record<string, Data>,
+			uniqueByBlock: boolean,
+		) => void;
+	};
+};
+
+/** Only direct siblings in a single editable block list share an undo stack.
+ * Avoid synced patterns, query templates and separately controlled entities.
+ */
+function editable(blocks: Selectors, id: string, root: string) {
+	if (blocks.getBlockRootClientId(id) !== root || blocks.getBlockName(id) !== blockName)
+		return false;
+	const mode = blocks.getBlockEditingMode?.(id);
+	if (mode && mode !== 'default') return false;
+	if (
+		blocks.canEditBlock?.(id) === false ||
+		blocks.canMoveBlock?.(id) === false ||
+		blocks.canRemoveBlock?.(id) === false
+	)
+		return false;
+	const block = blocks.getBlock(id);
+	if (!block || block.isValid === false) return false;
+	const lock = fields(block.attributes.lock);
+	const bindings = fields(fields(block.attributes.metadata).bindings);
+	return !lock.move && !lock.remove && !lock.edit && !bindings.panelsData;
+}
+function shared(blocks: Selectors, id: string, root: string | null): root is string {
+	if (root === null || blocks.getTemplateLock?.(root) || !editable(blocks, id, root))
+		return false;
+	return !(blocks.getBlockParents?.(id) || []).some(
+		(parent) =>
+			blocks.areInnerBlocksControlled?.(parent) ||
+			[
+				'core/block',
+				'core/template-part',
+				'core/post-template',
+				'core/query',
+				'core/post-content',
+			].includes(blocks.getBlockName(parent)),
+	);
+}
+export function hasOtherLayouts(blocks: Selectors, id: string, supports: Supports) {
+	if (
+		!supports.addWidget ||
+		!supports.moveWidget ||
+		!supports.deleteWidget ||
+		!supports.addRow ||
+		!supports.editRow ||
+		!supports.moveRow ||
+		!supports.deleteRow
+	)
+		return false;
+	const root = blocks.getBlockRootClientId(id);
+	return (
+		shared(blocks, id, root) &&
+		blocks.getBlockOrder(root).some((other) => other !== id && editable(blocks, other, root))
+	);
+}
+function describe(block: Block, page: Page, index: number) {
+	const title = sprintf(__('Layout %d', 'siteorigin-panels'), index + 1);
+	const widget = page.rows[0]?.columns.find((column) => column.widgets.length)?.widgets[0];
+	const name =
+		string(fields(block.attributes.metadata).name).trim() ||
+		string(page.rows[0]?.fields.label).trim() ||
+		(widget && (widgetSubtitle(widget) || widgetTitle(widget))) ||
+		(!page.rows.length ? __('Empty layout', 'siteorigin-panels') : '');
+	return name ? title + ' · ' + name.slice(0, 72) : title;
+}
+function fingerprint(block: Block | null) {
+	return JSON.stringify(block?.attributes.panelsData ?? false);
+}
+function attributes(page: Page) {
+	return { panelsData: detached(write(page)), soFallback: undefined, contentPreview: undefined };
+}
+
+/** Capture the displayed choices once, then recheck identity, permissions and
+ * both snapshots just before applying the single Gutenberg action. */
+export function otherLayouts(registry: Registry, id: string, supports: Supports): OtherLayouts {
+	return (source, kind, from) => {
+		const blocks = registry.select(store);
+		const root = blocks.getBlockRootClientId(id);
+		if (!shared(blocks, id, root)) return [];
+		const start = fingerprint(blocks.getBlock(id));
+		const options: OtherLayout[] = [];
+		const ids = blocks
+			.getBlockOrder(root)
+			.filter((other) => blocks.getBlockName(other) === blockName);
+		if (locked(source, kind, from)) return [];
+		ids.forEach((other, index) => {
+			if (other === id || !editable(blocks, other, root)) return;
+			const target = blocks.getBlock(other)!;
+			let page: Page;
+			try {
+				page = read(target.attributes.panelsData ?? false);
+			} catch {
+				return;
+			}
+			const original = fingerprint(target);
+			options.push({
+				id: other,
+				title: describe(target, page, index),
+				page,
+				place(to, copy) {
+					const current = registry.select(store);
+					if (
+						!shared(current, id, root) ||
+						!editable(current, other, root) ||
+						start !== fingerprint(current.getBlock(id)) ||
+						original !== fingerprint(current.getBlock(other))
+					)
+						return false;
+					const pair = exchange(source, page, kind, from, to, copy);
+					if (
+						!allowedChange(source, pair.source, supports) ||
+						!allowedChange(page, pair.recipient, supports)
+					)
+						return false;
+					const changes: Record<string, Data> = { [other]: attributes(pair.recipient) };
+					if (!copy) changes[id] = attributes(pair.source);
+					registry
+						.dispatch(store)
+						.updateBlockAttributes(Object.keys(changes), changes, true);
+					return true;
+				},
+			});
+		});
+		return options;
+	};
+}
