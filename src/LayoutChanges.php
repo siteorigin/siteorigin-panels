@@ -74,7 +74,7 @@ final class LayoutChanges {
 		if ( $storage === 'block' ) {
 			$input = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
 		}
-		$data = Layout::validate( $input, true );
+		$data = Layout::forWrite( $input, $old );
 		if ( ! $data ) {
 			throw new \InvalidArgumentException( __( 'A layout requires grids and grid_cells with a valid row and cell for each widget.', 'siteorigin-panels' ) );
 		}

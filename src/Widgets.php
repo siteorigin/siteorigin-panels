@@ -130,8 +130,13 @@ final class Widgets {
 		return $limit ? self::clean( $changed ) : $changed;
 	}
 
+	/** An extension may supply a full replacement. Only update changed instances. */
+	public static function fromFilter( $data, array $prior ): array {
+		return self::clean( self::prepare( self::clean( $data ), $prior ) );
+	}
+
 	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array() ): array {
-		$doc = Layout::validate( $data, true );
+		$doc = Layout::forWrite( $data, $old );
 		if ( $doc === null || $depth > Layout::MAX_DEPTH ) {
 			throw new \InvalidArgumentException( __( 'This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels' ) );
 		}

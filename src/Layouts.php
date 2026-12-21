@@ -57,7 +57,11 @@ final class Layouts {
 			if ( ( $node['blockName'] ?? '' ) !== Editor::BLOCK || empty( $node['attrs']['panelsData'] ) ) {
 				continue;
 			}
-			$layout = apply_filters( 'siteorigin_panels_data', $node['attrs']['panelsData'], (int) $post->ID );
+			$data = Layout::decode( $node['attrs']['panelsData'] );
+			if ( ! $data ) {
+				continue;
+			}
+			$layout = apply_filters( 'siteorigin_panels_data', $data, (int) $post->ID );
 			if ( is_array( $layout ) && $layout ) {
 				$list[] = array(
 					'block_index' => count( $list ),

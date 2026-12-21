@@ -1,0 +1,177 @@
+<?php
+/**
+ * Exercise both generations of the page editor against a disposable WordPress site.
+ */
+use SiteOrigin\Panels\Admin;
+use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\Conversion;
+use SiteOrigin\Panels\Documents;
+use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\Layouts;
+use SiteOrigin\Panels\Routes;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'This test requires an administrator on a local WordPress site.' );
+}
+
+class Panels_Test_Saved_Note extends WP_Widget {
+	public $calls = 0;
+
+	public function __construct() {
+		parent::__construct( 'so-note', 'Saved note' );
+	}
+
+	public function update( $new_instance, $old_instance ) {
+		++$this->calls;
+		$new_instance['text'] .= '!';
+		return $new_instance;
+	}
+
+	public function widget( $args, $instance ) {
+		echo $args['before_widget'], esc_html( $instance['text'] ), $args['after_widget'];
+	}
+}
+
+$checks = 0;
+$expect = static function ( $test, $reason ) use ( &$checks ) {
+	if ( ! $test ) {
+		throw new RuntimeException( $reason );
+	}
+	++$checks;
+};
+$widget = new Panels_Test_Saved_Note();
+register_widget( $widget );
+$doc      = array(
+	'grids'      => array( array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array(
+		array(
+			'panels_info' => array(
+				'grid'  => 0,
+				'cell'  => 0,
+				'class' => get_class( $widget ),
+				'raw'   => true,
+			),
+			'text'        => 'Cape trail',
+		),
+	),
+);
+$previous = $_POST;
+$id       = wp_insert_post(
+	array(
+		'post_type'   => 'page',
+		'post_status' => 'draft',
+		'post_title'  => 'Saved note',
+	)
+);
+$admin    = Admin::single();
+try {
+	$expect( Admin::decode_panels_data( 'false' ) === array( 'widgets' => array() ) + Layout::emptyLayout(), 'Only the old explicit revert signal means an empty document' );
+	$expect( Admin::decode_panels_data( 'null' ) === null && Admin::decode_panels_data( false ) === null, 'No implicit revert' );
+	$expect( Admin::decode_panels_data( wp_json_encode( $doc ) ) === $doc, 'Classic form decoder retains widget metadata' );
+
+	$preview               = new WP_REST_Request( 'POST', '/' . Routes::API . '/preview' );
+	$preview['postId']     = $id;
+	$preview['panelsData'] = $doc;
+	$result                = rest_do_request( $preview );
+	$expect( $result->get_status() === 200 && strpos( $result->get_data()['html'], 'Cape trail' ) !== false, 'Preview can display the submitted settings' );
+	$expect( ! $widget->calls && get_post_meta( $id, 'panels_data', true ) === '', 'Preview has no widget update or document write' );
+
+	$seen    = array();
+	$filter  = static function ( $data, $post, $target ) use ( &$seen ) {
+		$seen[]                    = array( $target, $post->ID, $data['widgets'][0]['text'] );
+		$data['grids'][0]['label'] = 'Edited';
+		return $data;
+	};
+	$capture = static function ( $data, $post, $target ) use ( &$seen ) {
+		$seen[] = array( $target, $post->ID, $data['grids'][0]['label'] );
+	};
+	add_filter( 'siteorigin_panels_ai_layout_pre_save', $filter, 10, 3 );
+	add_action( 'siteorigin_panels_ai_layout_saved_pre', $capture, 10, 3 );
+	$_POST = array(
+		'_sopanels_nonce' => wp_create_nonce( 'save' ),
+		'post_ID'         => (string) $id,
+		'panels_data'     => wp_slash( wp_json_encode( $doc ) ),
+	);
+	wp_update_post(
+		array(
+			'ID'           => $id,
+			'post_content' => 'From the hidden editor',
+		)
+	);
+	remove_filter( 'siteorigin_panels_ai_layout_pre_save', $filter, 10 );
+	remove_action( 'siteorigin_panels_ai_layout_saved_pre', $capture, 10 );
+	$stored = Documents::read( $id );
+	$expect( $seen === array( array( $id, $id, 'Cape trail!' ), array( $id, $id, 'Edited' ) ), 'Hooks receive canonical widget values, post object and ID in order' );
+	$expect( $widget->calls === 1 && $stored['layout']['widgets'][0]['text'] === 'Cape trail!', 'A row filter does not run a widget update twice' );
+	$expect( strpos( $stored['content'], 'Cape trail!' ) !== false, 'Classic form refreshes the portable body' );
+	$broken            = $doc;
+	$broken['widgets'] = array( 2 => $doc['widgets'][0] );
+	foreach ( array( 'null', '{}', '{', '[]', '""', wp_json_encode( $broken ), array( 'confused' ) ) as $raw ) {
+		$_POST['panels_data'] = wp_slash( $raw );
+		wp_update_post(
+			array(
+				'ID'           => $id,
+				'post_content' => 'Stale',
+			)
+		);
+		$expect( Documents::read( $id ) === $stored, 'Incomplete input cannot replace either document' );
+	}
+	$_POST['panels_data'] = 'false';
+	$_POST['post_ID']     = (string) ( $id + 1 );
+	$admin->save_post( $id );
+	$expect( Documents::read( $id ) === $stored, 'Old editor nonce must match this form and post' );
+	$_POST['post_ID'] = (string) $id;
+	wp_update_post(
+		array(
+			'ID'           => $id,
+			'post_content' => '<p>Handmade</p>',
+		)
+	);
+	$_POST    = array();
+	$reverted = Documents::read( $id );
+	$expect( $reverted['layout'] === '' && $reverted['content'] === '<p>Handmade</p>', 'Revert returns to the authored body' );
+	$expect( ! is_wp_error( Documents::restore( $id ) ) && Documents::read( $id ) === $stored, 'Revert keeps a complete recovery snapshot' );
+
+	delete_post_meta( $id, 'panels_data' );
+	$encoded = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => wp_json_encode( $doc ) ), '' );
+	$expect( strpos( do_blocks( $encoded ), 'Cape trail' ) !== false, 'Imported JSON-valued block renders before it is edited' );
+	$expect( $widget->calls === 1, 'Reading the imported document does not update it' );
+	$parsed = parse_blocks( $encoded )[0];
+	$expect( Blocks::normalize( $parsed )['attrs']['panelsData'] === $doc, 'Importer JSON decodes at the block boundary' );
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $id,
+				'post_content' => $encoded,
+			)
+		)
+	);
+	$imported = Documents::read( $id )['content'];
+	$data     = parse_blocks( $imported )[0]['attrs']['panelsData'];
+	$expect( is_array( $data ) && $data['widgets'][0]['text'] === 'Cape trail!', 'Imported settings normalize to the native Gutenberg schema on write' );
+	$expect( $widget->calls === 2, 'One widget update per write, including imports' );
+	$expect( Conversion::describe( $id )['layout'] === $data, 'The conversion tool reads the same imported settings' );
+	$expect( Layouts::single()->read_layouts( $id )['layouts'][0]['panels_data']['widgets'][0]['text'] === 'Cape trail!', 'The layout API reads the imported settings' );
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $id,
+				'post_content' => $imported,
+			)
+		)
+	);
+	$expect( $widget->calls === 2, 'Saving an unchanged block is idempotent' );
+} finally {
+	$_POST = $previous;
+	unregister_widget( $widget );
+	delete_transient( 'so_panels_message_' . get_current_user_id() );
+	wp_delete_post( $id, true );
+}
+WP_CLI::success( "$checks editor save checks passed." );

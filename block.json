@@ -10,7 +10,7 @@
   "textdomain": "siteorigin-panels",
   "usesContext": ["postId", "postType"],
   "attributes": {
-    "panelsData": { "type": "object" },
+    "panelsData": { "type": ["object", "string"] },
     "contentPreview": { "type": "string" },
     "soFallback": { "type": "string", "source": "html" },
     "anchor": { "type": "string" }

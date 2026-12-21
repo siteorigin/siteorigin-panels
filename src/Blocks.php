@@ -38,6 +38,7 @@ final class Blocks {
 	}
 
 	public static function register() {
+		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 3 );
 		add_filter( 'widget_customizer_setting_args', array( self::single(), 'customizer_widget_block_setting_args' ), 10, 2 );
 		add_filter( 'pre_update_option_widget_block', array( self::class, 'widgetAreas' ), 30, 2 );
@@ -55,15 +56,28 @@ final class Blocks {
 			return $post;
 		}
 		try {
-			self::map( parse_blocks( $post->post_content ), true, array() );
+			$id     = (int) ( $post->ID ?? $request['id'] ?? 0 );
+			$before = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
+			self::map( parse_blocks( $post->post_content ), true, $before ? parse_blocks( $before ) : array() );
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'invalid_panels_layout', $error->getMessage(), array( 'status' => 400 ) );
 		}
 		return $post;
 	}
 
+	/** Decode imported attributes before core applies the block.json object schema. */
+	public static function normalize( $block ) {
+		if ( ( $block['blockName'] ?? null ) === self::BLOCK_NAME && is_string( $block['attrs']['panelsData'] ?? null ) ) {
+			$data = Layout::decode( $block['attrs']['panelsData'] );
+			if ( $data !== null ) {
+				$block['attrs']['panelsData'] = $data;
+			}
+		}
+		return $block;
+	}
+
 	public static function render( $attributes, $content = '', $block = null ) {
-		$data = Layout::validate( $attributes['panelsData'] ?? null, true );
+		$data = Layout::validate( Layout::decode( $attributes['panelsData'] ?? null ), true );
 		if ( ! $data || ! $data['grids'] || self::$depth >= Layout::MAX_DEPTH ) {
 			return Portable::safe( (string) $content );
 		}
@@ -176,22 +190,22 @@ final class Blocks {
 				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() ) {
 					continue;
 				}
-				$input = Layout::validate( $attrs['panelsData'], true );
+				if ( $node === $old ) {
+					continue;
+				}
+				$prior = ( $old['blockName'] ?? '' ) === self::BLOCK_NAME ? Layout::decode( $old['attrs']['panelsData'] ?? null ) : null;
+				$input = Layout::forWrite( Layout::decode( $attrs['panelsData'] ), $prior );
 				if ( ! $input ) {
 					throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
 				}
 				if ( $verify ) {
 					continue;
 				}
-				if ( $node === $old ) {
-					continue;
-				}
 				if ( $repair ) {
-					$input = BlockInputs::repair( $input, $submitted[ $index ]['attrs']['panelsData'] ?? null );
+					$input = BlockInputs::repair( $input, Layout::decode( $submitted[ $index ]['attrs']['panelsData'] ?? null ) );
 				}
-				$prior            = ( $old['blockName'] ?? '' ) === self::BLOCK_NAME ? ( $old['attrs']['panelsData'] ?? null ) : null;
-				$input            = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
-				$next             = Widgets::prepare( $input, $prior );
+				$filtered         = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
+				$next             = $filtered === $input ? Widgets::prepare( $input, $prior ) : Widgets::prepare( $filtered, $prior, true );
 				$blocks[ $index ] = self::block( $next, $attrs );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
 				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $verify, $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array() );

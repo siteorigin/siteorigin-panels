@@ -103,6 +103,29 @@ final class Layout {
 		return $document;
 	}
 
+	/**
+	 * Preserve an existing keyed collection on edits. A newly submitted list
+	 * with gaps might be only part of the document, so never infer its order.
+	 */
+	public static function forWrite( $document, $previous = null ) {
+		$valid = self::validate( $document );
+		if ( $valid || ! $previous ) {
+			return $valid;
+		}
+		$stored = self::validate( self::decode( $previous ), true );
+		$valid  = self::validate( $document, true );
+		if ( ! $stored || ! $valid ) {
+			return null;
+		}
+		foreach ( array( 'grids', 'grid_cells', 'widgets' ) as $key ) {
+			$indexes = array_keys( $valid[ $key ] );
+			if ( $indexes !== array_keys( $indexes ) && $indexes !== array_keys( $stored[ $key ] ) ) {
+				return null;
+			}
+		}
+		return $valid;
+	}
+
 	/** Resolve positions in three linear passes, preserving the flat widget index. */
 	public static function tree( array $data ): array {
 		$rows = array();

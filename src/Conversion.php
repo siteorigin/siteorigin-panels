@@ -32,7 +32,7 @@ final class Conversion {
 			if ( count( $items ) === 1 && $items[0]['blockName'] === Editor::BLOCK ) {
 				$source = 'block';
 				$attrs  = $items[0]['attrs'] ?? array();
-				$layout = Layout::validate( $attrs['panelsData'] ?? null, true );
+				$layout = Layout::validate( Layout::decode( $attrs['panelsData'] ?? null ), true );
 			} else {
 				$source = 'mixed';
 			}

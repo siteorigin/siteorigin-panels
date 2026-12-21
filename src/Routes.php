@@ -48,8 +48,8 @@ final class Routes {
 	public static function preview( $request ) {
 		$id    = (int) $request['postId'];
 		$key   = $id ?: 'preview';
-		$input = Layout::decode( $request['panelsData'] );
-		if ( ! Layout::validate( $input, true ) ) {
+		$input = Layout::validate( Layout::decode( $request['panelsData'] ), true );
+		if ( ! $input ) {
 			return self::error( __( 'Could not preview an incomplete layout.', 'siteorigin-panels' ) );
 		}
 		$old      = $GLOBALS['post'] ?? null;
@@ -59,10 +59,12 @@ final class Routes {
 				$GLOBALS['post'] = get_post( $id );
 			}
 			$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = true;
-			$data                                        = Widgets::prepare( $input, null, true );
-			$renderer                                    = Renderer::single();
-			$html                                        = $renderer->render( $key, false, $data, $tree, true );
-			$css = $renderer->generate_css( $key, $data, $tree ) . $renderer->print_inline_css( true );
+			// Updating a widget can send notifications or consume an old value.
+			// A preview only needs the submitted values with unsafe markup removed.
+			$data     = Widgets::clean( $input );
+			$renderer = Renderer::single();
+			$html     = $renderer->render( $key, false, $data, $tree, true );
+			$css      = $renderer->generate_css( $key, $data, $tree ) . $renderer->print_inline_css( true );
 			return array(
 				'html'           => $html,
 				'css'            => $css,

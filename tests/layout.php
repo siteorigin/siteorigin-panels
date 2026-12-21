@@ -50,5 +50,11 @@ $keyed = array(
 	'grid_cells' => array( array( 'grid' => '旧' ) ),
 );
 expectLayout( Layout::validate( $keyed ) === null && Layout::validate( $keyed, true ) !== null, 'Historical row IDs' );
+expectLayout( Layout::forWrite( $keyed ) === null, 'No new arbitrary indexes' );
+expectLayout( Layout::forWrite( $keyed, $keyed ) !== null, 'Allow a known layout to retain keys' );
+$sparse = $example;
+unset( $sparse['widgets'][0] );
+expectLayout( Layout::forWrite( $sparse, $example ) === null, 'Never treat a partial submission as a widget deletion' );
+expectLayout( Layout::forWrite( $sparse, $sparse ) === $sparse, 'Keep the numbering on an older sparse layout' );
 expectLayout( Layout::identifier( 'a-b_4/東京' ) === 'a-b_4東京', 'Preserve Unicode selectors' );
 echo "Layout tests passed\n";

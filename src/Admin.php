@@ -5,6 +5,7 @@ namespace SiteOrigin\Panels;
 final class Admin {
 	private static $lock = 0;
 	private $observer;
+	private $reverted = array();
 
 	public static function single(): self {
 		static $controller;
@@ -71,7 +72,14 @@ final class Admin {
 	}
 
 	public static function decode_panels_data( $json ) {
-		return Layout::decode( $json );
+		if ( ! is_string( $json ) ) {
+			return null;
+		}
+		if ( trim( $json ) === 'false' ) {
+			// Old Revert to Editor forms used a literal JSON boolean.
+			return array( 'widgets' => array() ) + Layout::emptyLayout();
+		}
+		return Layout::validate( json_decode( $json, true, 256, JSON_BIGINT_AS_STRING ) );
 	}
 
 	public static function validate_layout_structure( $layout ) {
@@ -201,28 +209,46 @@ final class Admin {
 		}
 	}
 
+	private static function submitted( int $id ): bool {
+		if ( self::$lock || ! $id || ! isset( $_POST['panels_data'] ) || ! is_string( $_POST['_sopanels_nonce'] ?? null ) ||
+			( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $id ) ||
+			wp_is_post_autosave( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			return false;
+		}
+		$nonce = wp_unslash( $_POST['_sopanels_nonce'] );
+		return wp_verify_nonce( $nonce, 'so-panels-' . $id ) ||
+			( (string) $id === ( $_POST['post_ID'] ?? null ) && wp_verify_nonce( $nonce, 'save' ) );
+	}
+
 	/** The classic editor also submits a hidden, possibly stale, content field. */
 	public function preserveSource( $data, $postarr ) {
 		$id = (int) ( $postarr['ID'] ?? 0 );
-		if ( self::$lock || ! $id || ! isset( $_POST['panels_data'] ) || ! is_string( $_POST['_sopanels_nonce'] ?? null ) ||
-			! wp_verify_nonce( wp_unslash( $_POST['_sopanels_nonce'] ), 'so-panels-' . $id ) ||
-			! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {
+		if ( ! self::submitted( $id ) ) {
 			return $data;
+		}
+		if ( is_string( $_POST['panels_data'] ) && trim( wp_unslash( $_POST['panels_data'] ) ) === 'false' ) {
+			// Retain core's already filtered editor content until the previous layout is backed up.
+			$this->reverted[ $id ] = wp_unslash( $data['post_content'] );
 		}
 		$data['post_content'] = wp_slash( get_post_field( 'post_content', $id, 'raw' ) );
 		return $data;
 	}
 
 	public function save_post( $id ) {
-		if ( self::$lock || ! isset( $_POST['panels_data'], $_POST['_sopanels_nonce'] ) || ! is_string( $_POST['_sopanels_nonce'] ) ||
-			wp_is_post_autosave( $id ) || wp_is_post_revision( $id ) || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) ||
-			! wp_verify_nonce( wp_unslash( $_POST['_sopanels_nonce'] ), 'so-panels-' . $id ) || ! current_user_can( 'edit_post', $id ) ) {
+		if ( ! self::submitted( $id ) || ! is_string( $_POST['panels_data'] ) ) {
 			return;
 		}
 		$raw    = wp_unslash( $_POST['panels_data'] );
 		$intent = is_string( $_POST['so_panels_intent'] ?? null ) ? sanitize_key( wp_unslash( $_POST['so_panels_intent'] ) ) : '';
 		try {
-			$result = $this->save( $id, Layout::decode( $raw ), $intent );
+			if ( trim( $raw ) === 'false' ) {
+				$result = Documents::write( $id, null, $this->reverted[ $id ] ?? null, true );
+				if ( is_wp_error( $result ) ) {
+					self::notice( $result->get_error_message() );
+				}
+			} else {
+				$result = $this->save( $id, json_decode( $raw, true, 256, JSON_BIGINT_AS_STRING ), $intent );
+			}
 			if ( ! is_wp_error( $result ) && ( $_POST['so_live_editor'] ?? '' ) === '1' && siteorigin_panels_setting( 'live-editor-quick-link-close-after' ) ) {
 				add_filter(
 					'redirect_post_location',
@@ -238,6 +264,8 @@ final class Admin {
 			}
 		} catch ( \InvalidArgumentException $error ) {
 			self::notice( $error->getMessage() );
+		} finally {
+			unset( $this->reverted[ $id ] );
 		}
 	}
 
@@ -247,11 +275,14 @@ final class Admin {
 			return new \WP_Error( 'cannot_edit', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
 		}
 		$stored = get_post_meta( $id, 'panels_data', true );
-		if ( ! Layout::validate( $input, true ) ) {
+		if ( ! Layout::forWrite( $input, $stored ) ) {
 			throw new \InvalidArgumentException( __( 'The saved layout was kept because the submitted layout was incomplete.', 'siteorigin-panels' ) );
 		}
-		$input    = apply_filters( 'siteorigin_panels_ai_layout_pre_save', $input, $post, $id );
 		$prepared = Widgets::prepare( $input, $stored );
+		$filtered = apply_filters( 'siteorigin_panels_ai_layout_pre_save', $prepared, $post, $id );
+		if ( $filtered !== $prepared ) {
+			$prepared = Widgets::fromFilter( $filtered, $prepared );
+		}
 		if ( $intent !== 'block' && siteorigin_panels_setting( 'sidebars-emulator' ) ) {
 			$prepared['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $prepared['widgets'], $id );
 		}
@@ -259,6 +290,7 @@ final class Admin {
 		if ( $prepared !== $data ) {
 			$data = Widgets::prepare( $data, $prepared );
 		}
+		do_action( 'siteorigin_panels_ai_layout_saved_pre', $data, $post, $id );
 		$convert = in_array( $intent, array( 'block', 'classic' ), true );
 		$content = null;
 		if ( $intent === 'block' ) {

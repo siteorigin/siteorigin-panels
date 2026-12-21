@@ -159,8 +159,12 @@ final class Editor {
 				);
 			}
 		}
+		$source = $id ? Layout::decode( get_post_meta( $id, 'panels_data', true ) ) : null;
+		$doc    = $source ?: Layout::emptyLayout();
 		$config = array(
 			'postId'            => $id,
+			'builderType'       => $id ? apply_filters( 'siteorigin_panels_post_builder_type', 'editor_attached', $post, $doc ) : 'editor_attached',
+			'builderSupports'   => $id ? (object) apply_filters( 'siteorigin_panels_builder_supports', array(), $post, $doc ) : (object) array(),
 			'widgets'           => self::widgets(),
 			'styles'            => $styles,
 			'styleGroups'       => $groups,

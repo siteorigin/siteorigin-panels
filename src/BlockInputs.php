@@ -47,7 +47,9 @@ final class BlockInputs {
 	public static function preview( array $blocks, bool $repair ): array {
 		foreach ( $blocks as $i => $node ) {
 			if ( ( $node['blockName'] ?? '' ) === Editor::BLOCK ) {
-				$fields = $node['attrs']['panelsData']['widgets'] ?? null;
+				$node         = Blocks::normalize( $node );
+				$blocks[ $i ] = $node;
+				$fields       = $node['attrs']['panelsData']['widgets'] ?? null;
 				if ( is_array( $fields ) ) {
 					$blocks[ $i ]['attrs']['panelsData']['widgets'] = Widgets::clean( $repair ? self::repair( $fields ) : $fields );
 				}

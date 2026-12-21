@@ -109,7 +109,7 @@ final class Home {
 		}
 		$doc = null;
 		if ( isset( $_POST['panels_data'] ) ) {
-			$doc = Layout::validate( Layout::decode( wp_unslash( $_POST['panels_data'] ) ), true );
+			$doc = Layout::forWrite( Layout::decode( wp_unslash( $_POST['panels_data'] ) ), $this->source( $id ) );
 		} elseif ( isset( $_POST['so_home_id'] ) ) {
 			// With no edits the editor deliberately leaves the textarea disabled.
 			$doc = $this->source( $id );
