@@ -198,7 +198,7 @@ final class Settings {
 	}
 
 	public static function width( string $device ): int {
-		$raw = self::single()->get( $device . '-width' );
+		$raw = siteorigin_panels_setting( $device . '-width' );
 		return is_numeric( $raw ) && $raw > 0 ? min( 10000, (int) $raw ) : self::defaults()[ $device . '-width' ];
 	}
 }

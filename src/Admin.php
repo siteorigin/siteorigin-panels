@@ -213,7 +213,7 @@ final class Admin {
 	public static function render_and_restore_post_globals( $post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = array(), $is_preview = false ) {
 		return Html::capture(
 			function () use ( $post_id, $enqueue_css, $panels_data, &$layout_data, $is_preview ) {
-				echo Renderer::single()->render( $post_id, $enqueue_css, $panels_data, $layout_data, $is_preview );
+				echo Plugin::renderer()->render( $post_id, $enqueue_css, $panels_data, $layout_data, $is_preview );
 			}
 		);
 	}

@@ -37,11 +37,13 @@ final class Plugin {
 		add_action( 'widgets_init', array( $this, 'widgets_init' ) );
 		add_action( 'after_setup_theme', array( Settings::single(), 'clear_cache' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'generate_post_css' ), 20 );
-		add_action( 'wp_head', array( self::renderer(), 'print_inline_css' ), 99 );
-		add_action( 'switch_blog', array( self::renderer(), 'switchSite' ), 10, 3 );
-		add_action( 'wp_footer', array( self::renderer(), 'print_inline_css' ), 19 );
-		add_action( 'dynamic_sidebar_before', array( self::renderer(), 'enter_widget_area' ), 10, 0 );
-		add_action( 'dynamic_sidebar_after', array( self::renderer(), 'leave_widget_area' ), 10, 0 );
+		// Bind once, before theme support or multisite settings choose the rendering mode.
+		$output = Renderer::single();
+		add_action( 'wp_head', array( $output, 'print_inline_css' ), 99 );
+		add_action( 'switch_blog', array( $output, 'switchSite' ), 10, 3 );
+		add_action( 'wp_footer', array( $output, 'print_inline_css' ), 19 );
+		add_action( 'dynamic_sidebar_before', array( $output, 'enter_widget_area' ), 10, 0 );
+		add_action( 'dynamic_sidebar_after', array( $output, 'leave_widget_area' ), 10, 0 );
 		add_filter( 'the_content', array( $this, 'generate_post_content' ), 12 );
 		add_filter( 'get_the_excerpt', array( $this, 'generate_post_excerpt' ), 9, 2 );
 		add_filter( 'body_class', array( $this, 'body_class' ) );
@@ -50,7 +52,32 @@ final class Plugin {
 	}
 
 	public static function renderer() {
-		return Renderer::single();
+		$mode = siteorigin_panels_setting( 'legacy-layout' );
+		return $mode === 'always' || ( $mode !== 'never' && self::is_legacy_browser() )
+			? LegacyRenderer::single() : Renderer::single();
+	}
+
+	public static function is_legacy_browser() {
+		$ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+		if ( ! is_string( $ua ) || $ua === '' ) {
+			return false;
+		}
+		$bounds = array(
+			'trident' => 7,
+			'chrome'  => 25,
+			'firefox' => 21,
+		);
+		if ( stripos( $ua, 'Safari/' ) !== false ) {
+			$bounds['version'] = 6;
+		}
+		preg_match_all( '~\b(trident|chrome|firefox|version)/([0-9]+)~i', $ua, $tokens, PREG_SET_ORDER );
+		foreach ( $tokens as $token ) {
+			$engine = strtolower( $token[1] );
+			if ( isset( $bounds[ $engine ] ) && (int) $token[2] <= $bounds[ $engine ] ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static function is_home() {

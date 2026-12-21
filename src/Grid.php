@@ -2,23 +2,30 @@
 namespace SiteOrigin\Panels;
 
 final class Grid {
-	public static function compile( $id, array $data, array $rows, $theme = null ): string {
+	public static function reverse( array $style ): bool {
+		$order = $style['collapse_order'] ?? '';
+		return $order === 'right-top' || ( $order === '' && is_rtl() );
+	}
+
+	public static function compile( $id, array $data, array $rows, $theme = null, bool $legacy = false ): string {
 		$sheet     = new Css( true );
-		$options   = Settings::single()->get();
+		$options   = siteorigin_panels_setting();
 		$base      = '#pl-' . $id;
 		$margin    = Styles::length( $options['margin-bottom'], '30px' );
 		$widgetGap = apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $margin, false, false, $data, $id );
 		$lastGap   = Styles::length( apply_filters( 'siteorigin_panels_css_cell_last_margin_bottom', '0px', false, false, $data, $id ) );
-		$sheet->add_css(
-			$base,
-			array(
-				'--so-widget-gap' => Styles::length( $widgetGap, $margin ),
-				'--so-last-gap'   => $lastGap !== '0px' ? $lastGap : '',
-			)
-		);
+		if ( ! $legacy ) {
+			$sheet->add_css(
+				$base,
+				array(
+					'--so-widget-gap' => Styles::length( $widgetGap, $margin ),
+					'--so-last-gap'   => $lastGap !== '0px' ? $lastGap : '',
+				)
+			);
+		}
 		$mobile = Settings::width( 'mobile' );
 		$tablet = Settings::width( 'tablet' );
-		if ( $options['responsive'] ) {
+		if ( ! $legacy && $options['responsive'] ) {
 			$sheet->add_css( $base, array( '--so-widget-gap' => Styles::length( $options['widget-mobile-margin-bottom'] ) ), Css::maximum( $mobile ) );
 		}
 		$count = count( $rows );
@@ -34,28 +41,31 @@ final class Grid {
 			$weights  = array();
 			foreach ( $cells as $ci => $cell ) {
 				// These two historical CSS callbacks receive the preceding column index.
-				$weight    = apply_filters( 'siteorigin_panels_css_cell_weight', $cell['weight'] ?? 1, $row, $ri, $cell, (int) $ci - 1, $data, $id );
-				$weights[] = is_numeric( $weight ) && is_finite( (float) $weight ) && $weight > 0 ? min( 1000000, (float) $weight ) : 1;
+				$weight         = apply_filters( 'siteorigin_panels_css_cell_weight', $cell['weight'] ?? 1, $row, $ri, $cell, (int) $ci - 1, $data, $id );
+				$weights[ $ci ] = is_numeric( $weight ) && is_finite( (float) $weight ) && $weight > 0 ? min( 1000000, (float) $weight ) : 1;
 			}
-			$rules = array(
-				'--so-tracks'   => self::tracks( $weights, $gap ),
-				'--so-gap'      => count( $weights ) > 1 ? $gap : '',
-				'--so-align'    => self::alignment( $style['cell_alignment'] ?? '' ),
-				'margin-bottom' => $options['inline-styles'] ? '' : $space,
+			$rules                  = $legacy ? array() : array(
+				'--so-tracks' => self::tracks( $weights, $gap ),
+				'--so-gap'    => count( $weights ) > 1 ? $gap : '',
+				'--so-align'  => self::alignment( $style['cell_alignment'] ?? '' ),
 			);
+			$rules['margin-bottom'] = $options['inline-styles'] ? '' : $space;
 			$sheet->add_css( $selector, $rules );
 			Styles::add( $sheet, $selector, 'row', $style );
 			$stack   = ( $style['collapse_behaviour'] ?? '' ) !== 'no_collapse';
-			$reverse = ( $style['collapse_order'] ?? '' ) === 'right-top';
+			$reverse = self::reverse( $style );
 			$break   = $mobile;
 			if ( $options['responsive'] ) {
 				$point = apply_filters( 'siteorigin_panels_css_row_collapse_point', '', $row, $ri, $data );
 				$break = is_numeric( $point ) && (int) $point > 0 ? (int) $point : $mobile;
 			}
 			$pairs = $options['responsive'] && $options['tablet-layout'] && $tablet > $break;
+			if ( $legacy ) {
+				LegacyGrid::row( $sheet, $id, $ri, $row, $weights, $gap, $reverse, $options['responsive'] && $stack ? $break : 0 );
+			}
 			if ( $pairs ) {
 				$rules = array( 'margin-bottom' => Styles::responsiveLength( $style['tablet_bottom_margin'] ?? '' ) );
-				if ( $stack && count( $cells ) > 2 ) {
+				if ( ! $legacy && $stack && count( $cells ) > 2 ) {
 					$rules['--so-tracks']  = 'repeat(2,minmax(0,1fr))';
 					$rules['--so-row-gap'] = $space !== '' ? $space : $margin;
 				}
@@ -66,10 +76,13 @@ final class Grid {
 				$mobileSpace = apply_filters( 'siteorigin_panels_css_row_mobile_margin_bottom', $mobileSpace, $row, $ri, $data, $id );
 				$rules       = array( 'margin-bottom' => Styles::responsiveLength( $mobileSpace ) );
 				if ( $stack && count( $cells ) > 1 ) {
-					$rules['--so-tracks']  = 'minmax(0,1fr)';
-					$rules['--so-row-gap'] = self::mobileGap( $sheet, $options, $row, $ri, $reverse, $data, $id, $break );
-					$rules['--so-empty']   = 'none';
-					$rules['--so-align']   = 'stretch';
+					$rowGap = self::mobileGap( $sheet, $options, $row, $ri, $reverse, $data, $id, $break, $legacy );
+					if ( ! $legacy ) {
+						$rules['--so-tracks']  = 'minmax(0,1fr)';
+						$rules['--so-row-gap'] = $rowGap;
+						$rules['--so-empty']   = 'none';
+						$rules['--so-align']   = 'stretch';
+					}
 				}
 				$sheet->add_css( $selector, $rules, Css::maximum( $break ) );
 			}
@@ -77,9 +90,13 @@ final class Grid {
 				$key       = $id . '-' . Layout::identifier( $ri ) . '-' . Layout::identifier( $ci );
 				$cellId    = '#pgc-' . $key;
 				$cellStyle = (array) ( $cell['style'] ?? array() );
-				$sheet->add_css( $cellId, array( 'align-self' => self::alignment( $cellStyle['vertical_alignment'] ?? '' ) ) );
+				if ( ! $legacy ) {
+					$sheet->add_css( $cellId, array( 'align-self' => self::alignment( $cellStyle['vertical_alignment'] ?? '' ) ) );
+				} else {
+					LegacyGrid::headings( $sheet, $cellId, 'cell', $cellStyle );
+				}
 				Styles::add( $sheet, $cellId, 'cell', $cellStyle );
-				if ( $pairs && $stack && $reverse && count( $cells ) > 2 ) {
+				if ( ! $legacy && $pairs && $stack && $reverse && count( $cells ) > 2 ) {
 					// Keep the original pairs together if the leading line has one item.
 					$sheet->add_css(
 						$cellId,
@@ -90,14 +107,22 @@ final class Grid {
 						$tablet . ':' . ( $break + 1 )
 					);
 				}
-				if ( $options['responsive'] && $stack && $reverse && count( $cells ) > 1 ) {
+				if ( ! $legacy && $options['responsive'] && $stack && $reverse && count( $cells ) > 1 ) {
 					$sheet->add_css( $cellId, array( 'order' => count( $cells ) - (int) $ci ), Css::maximum( $break ) );
 				}
+				$remaining = count( $cell['widgets'] ?? array() );
 				foreach ( ( $cell['widgets'] ?? array() ) as $wi => $widget ) {
+					--$remaining;
 					$target      = '#panel-' . $key . '-' . Layout::identifier( $wi );
 					$widgetStyle = (array) ( Layout::info( $widget )['style'] ?? array() );
 					Styles::add( $sheet, $target, 'widget', $widgetStyle );
-					$rules = apply_filters( 'siteorigin_panels_css_widget_css', array(), $widgetStyle, $row, $ri, $cell, (int) $ci - 1, $widget, $wi, $data, $id );
+					$rules = (array) apply_filters( 'siteorigin_panels_css_widget_css', array(), $widgetStyle, $row, $ri, $cell, (int) $ci - 1, $widget, $wi, $data, $id );
+					if ( $legacy ) {
+						LegacyGrid::headings( $sheet, $target, 'widget', $widgetStyle );
+						if ( ! isset( $rules['margin'] ) && ! isset( $rules['margin-bottom'] ) ) {
+							$rules['margin-bottom'] = $remaining ? Styles::length( $widgetGap, $margin ) : $lastGap;
+						}
+					}
 					$sheet->add_css( $target, $rules );
 					if ( $options['responsive'] ) {
 						if ( $options['tablet-layout'] && $tablet > $mobile ) {
@@ -106,6 +131,9 @@ final class Grid {
 						}
 						$phoneMargin = apply_filters( 'siteorigin_panels_css_widget_mobile_margin', $widgetStyle['mobile_margin'] ?? false, $widget, $wi, $data, $id );
 						$sheet->add_css( $target, array( 'margin' => Styles::responsiveLength( $phoneMargin ) ), Css::maximum( $mobile ) );
+						if ( $legacy && $remaining && Styles::length( $phoneMargin ) === '' ) {
+							$sheet->add_css( $target, array( 'margin-bottom' => Styles::responsiveLength( $options['widget-mobile-margin-bottom'] ) ), Css::maximum( $mobile ) );
+						}
 					}
 				}
 			}
@@ -119,7 +147,7 @@ final class Grid {
 	}
 
 	/** Keep one grid gap for a uniform stack. Extensions can vary it between individual columns. */
-	private static function mobileGap( Css $sheet, $options, $row, $ri, $reverse, $data, $id, $break ): string {
+	private static function mobileGap( Css $sheet, $options, $row, $ri, $reverse, $data, $id, $break, $legacy ): string {
 		$visible = array_filter(
 			$row['cells'],
 			static function ( $column ) {
@@ -140,7 +168,7 @@ final class Grid {
 			return '';
 		}
 		$first = reset( $spaces );
-		if ( count( array_unique( $spaces ) ) === 1 && strpos( $first, '-' ) !== 0 && $first !== 'auto' ) {
+		if ( ! $legacy && count( array_unique( $spaces ) ) === 1 && strpos( $first, '-' ) !== 0 && $first !== 'auto' ) {
 			return $first;
 		}
 		foreach ( $spaces as $ci => $space ) {

@@ -21,6 +21,7 @@ foreach ( array(
 	'SiteOrigin_Panels_Post_Content_Filters'         => 'PostContentFilters',
 	'SiteOrigin_Panels_Revisions'                    => 'Revisions',
 	'SiteOrigin_Panels_Renderer'                     => 'Renderer',
+	'SiteOrigin_Panels_Renderer_Legacy'              => 'LegacyRenderer',
 	'SiteOrigin_Panels_Css_Builder'                  => 'Css',
 	'SiteOrigin_Panels_Styles'                       => 'Styles',
 	'SiteOrigin_Panels_Styles_Admin'                 => 'StyleFields',

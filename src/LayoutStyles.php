@@ -8,6 +8,17 @@ trait LayoutStyles {
 	private $siteStack = array();
 	public $inline_css = array();
 
+	/** Float and grid layouts rendered on a single request have one stylesheet and sidebar context. */
+	protected function shareOutput( Renderer $owner ) {
+		$this->inline_css =& $owner->inline_css;
+		$this->printed    =& $owner->printed;
+		$this->sequence   =& $owner->sequence;
+		$this->siteStack  =& $owner->siteStack;
+		$this->area       =& $owner->area;
+		$this->preview    =& $owner->preview;
+		$this->container  =& $owner->container;
+	}
+
 	/** Other sites in a network can have the same layout IDs and different CSS. */
 	public function switchSite( $next, $previous, $context ) {
 		if ( (int) $next === (int) $previous ) {

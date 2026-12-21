@@ -56,6 +56,35 @@
 :where(.panel-layout) .panel-grid-cell-empty {
 	display: var(--so-empty);
 }
+/* Sites that select the historic float renderer also need pre-Grid selectors. */
+.panel-grid.panel-legacy-grid.panel-no-style,
+.panel-grid.panel-legacy-grid > .panel-row-style,
+.panel-grid.panel-legacy-grid > .panel-row-style > .so-panels-full-wrapper {
+	display: block;
+	box-sizing: border-box;
+}
+.panel-legacy-grid:after,
+.panel-legacy-grid > .panel-row-style:after,
+.panel-legacy-grid > .panel-row-style > .so-panels-full-wrapper:after {
+	display: table;
+	content: '';
+	clear: both;
+}
+.panel-legacy-grid .panel-grid-cell {
+	box-sizing: border-box;
+	min-height: 1em;
+}
+.panel-legacy-grid .widget-title {
+	margin-top: 0;
+}
+.panel-legacy-grid img,
+.panel-legacy-grid video {
+	max-width: 100%;
+	height: auto;
+}
+.panel-legacy-grid .so-full-height {
+	min-height: 100vh;
+}
 :where(.panel-layout) .panel-grid-cell > .panel-cell-style {
 	min-block-size: 100%;
 }

@@ -121,7 +121,9 @@ final class StyleFields {
 		if ( $scope === 'row' ) {
 			$put( 'gutter', __( 'Column gap', 'siteorigin-panels' ), 'layout' );
 			$put( 'bottom_margin', __( 'Bottom margin', 'siteorigin-panels' ), 'layout' );
-			$put( 'cell_alignment', __( 'Column alignment', 'siteorigin-panels' ), 'layout', 'select', array( 'options' => array( '' => __( 'Default', 'siteorigin-panels' ) ) + $align ) );
+			if ( siteorigin_panels_setting( 'legacy-layout' ) !== 'always' ) {
+				$put( 'cell_alignment', __( 'Column alignment', 'siteorigin-panels' ), 'layout', 'select', array( 'options' => array( '' => __( 'Default', 'siteorigin-panels' ) ) + $align ) );
+			}
 			$put(
 				'row_stretch',
 				__( 'Row width', 'siteorigin-panels' ),
@@ -167,7 +169,9 @@ final class StyleFields {
 			$put( 'tablet_bottom_margin', __( 'Bottom margin', 'siteorigin-panels' ), 'tablet_layout' );
 		}
 		if ( $scope === 'cell' ) {
-			$put( 'vertical_alignment', __( 'Vertical alignment', 'siteorigin-panels' ), 'layout', 'select', array( 'options' => array( 'auto' => __( 'Auto', 'siteorigin-panels' ) ) + $align ) );
+			if ( siteorigin_panels_setting( 'legacy-layout' ) !== 'always' ) {
+				$put( 'vertical_alignment', __( 'Vertical alignment', 'siteorigin-panels' ), 'layout', 'select', array( 'options' => array( 'auto' => __( 'Auto', 'siteorigin-panels' ) ) + $align ) );
+			}
 		}
 		foreach ( array(
 			''        => 'layout',

@@ -54,7 +54,11 @@ class Renderer {
 		}
 		$id    = $this->canonicalize_layout_id( $post_id );
 		$theme = ThemeContainer::fromRows( $rows, $this->container, $id, $this->area > 0 );
-		return Grid::compile( $id, $data, $rows, $theme );
+		return Grid::compile( $id, $data, $rows, $theme, $this instanceof LegacyRenderer );
+	}
+
+	protected function modify_row_cells( $cells, $row ) {
+		return $cells;
 	}
 
 	public function render( $post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = array(), $is_preview = false ) {
@@ -127,10 +131,13 @@ class Renderer {
 	}
 
 	private function row( array $row, $index, $id, array $data, $theme, $last ) {
-		$key      = $id . '-' . Layout::identifier( $index );
-		$style    = (array) ( $row['style'] ?? array() );
-		$wrapper  = Styles::wrapper( 'row', $style, $key );
-		$classes  = array( 'panel-grid', $wrapper ? 'panel-has-style' : 'panel-no-style' );
+		$key     = $id . '-' . Layout::identifier( $index );
+		$style   = (array) ( $row['style'] ?? array() );
+		$wrapper = Styles::wrapper( 'row', $style, $key );
+		$classes = array( 'panel-grid', $wrapper ? 'panel-has-style' : 'panel-no-style' );
+		if ( $this instanceof LegacyRenderer ) {
+			$classes[] = 'panel-legacy-grid';
+		}
 		$allEmpty = ! array_filter( array_column( $row['cells'] ?? array(), 'widgets' ) );
 		if ( $allEmpty && siteorigin_panels_setting( 'display-empty-rows-with-background' ) &&
 			( ! empty( $style['background'] ) || ! empty( $style['background_image_attachment'] ) ) ) {
@@ -158,7 +165,7 @@ class Renderer {
 			echo '<div class="so-panels-full-wrapper">';
 		}
 		echo apply_filters( 'siteorigin_panels_inside_row_before', '', $row );
-		foreach ( ( $row['cells'] ?? array() ) as $column => $cell ) {
+		foreach ( $this->modify_row_cells( $row['cells'] ?? array(), $row ) as $column => $cell ) {
 			if ( ! is_array( $cell ) ) {
 				continue;
 			}

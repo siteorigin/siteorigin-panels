@@ -77,7 +77,7 @@ try {
 	foreach ( $sites as $blog ) {
 		$visit(
 			$blog,
-			static function () use ( $id, $blog, $raw, $expect, &$created, &$settings ) {
+			static function () use ( $id, $blog, $raw, $expect, &$created, &$settings, $first ) {
 				$post = wp_insert_post(
 					array(
 						'import_id'   => $id,
@@ -93,6 +93,7 @@ try {
 				$expect( $post === $id && Blocks::storePrepared( $id, $raw ) === $id, 'Create equivalent pages.' );
 				$settings[ $blog ] = get_option( Settings::OPTION, null );
 				Settings::single()->set( 'margin-bottom', $blog + 22 );
+				Settings::single()->set( 'legacy-layout', $blog === $first ? 'never' : 'always' );
 				$expect( siteorigin_panels_setting( 'margin-bottom' ) === $blog + 22, 'Store site-specific margins.' );
 				$local   = wp_parse_url( home_url( '/network-example/' ), PHP_URL_PATH );
 				$located = Sidebars::single()->lookup( $local );
@@ -106,6 +107,7 @@ try {
 	$conversion = Conversion::describe( $id );
 	$expect( $rollback['count'] === 1 && $conversion['source'] === 'block', 'Both tools recognized the first page.' );
 	$sheet = Plugin::renderer();
+	$expect( ! ( $sheet instanceof SiteOrigin_Panels_Renderer_Legacy ), 'Original site selected grid.' );
 	$sheet->add_inline_css( $id, '.first-site{padding:1px}' );
 	$instance = static function () {
 		return BlockStyles::forRender( array( 'builder_id' => 'shared-layout' ), array(), null );
@@ -171,11 +173,12 @@ try {
 			$expect( Rollback::inspect( $id )['token'] !== $rollback['token'] && Conversion::describe( $id )['token'] !== $conversion['token'], 'Review tokens include site identity.' );
 			$expect( is_wp_error( Rollback::apply( $id, false, $rollback['token'] ) ) && ! Rollback::saved( $id ), 'A different site cannot reuse a review.' );
 			$expect( strpos( $sheet->pending_css(), '.first-site' ) === false, 'Pending CSS stays on the originating site.' );
-			$sheet->add_inline_css( $id, '.second-site{padding:2px}' );
+			$expect( Plugin::renderer() instanceof SiteOrigin_Panels_Renderer_Legacy, 'The second site selected floats.' );
+			Plugin::renderer()->add_inline_css( $id, '.second-site{padding:2px}' );
 			$visit(
 				$first,
 				static function () use ( $sheet, $expect ) {
-					$expect( strpos( $sheet->pending_css(), '.second-site' ) === false, 'A nested switch does not inherit the parent queue.' );
+					$expect( Plugin::renderer() === $sheet && strpos( $sheet->pending_css(), '.second-site' ) === false, 'A nested switch does not inherit the parent queue or layout mode.' );
 				}
 			);
 			$expect( strpos( $sheet->pending_css(), '.second-site' ) !== false, 'Restoring the middle site preserves its CSS.' );

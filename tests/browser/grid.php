@@ -4,11 +4,12 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || wp_get_environment_type() !== 'local' 
 	throw new RuntimeException( 'Use an isolated local WordPress site.' );
 }
 
-$mode      = $args[0] ?? 'standard';
-$inStyle   = strpos( $mode, 'inline' ) !== false;
-$oldGrid   = strpos( $mode, 'legacy' ) !== false;
-$rtl       = strpos( $mode, 'rtl' ) !== false;
-$overrides = array(
+$mode                                 = $args[0] ?? 'standard';
+$inStyle                              = strpos( $mode, 'inline' ) !== false;
+$oldGrid                              = strpos( $mode, 'legacy' ) !== false;
+$rtl                                  = strpos( $mode, 'rtl' ) !== false;
+$GLOBALS['wp_locale']->text_direction = $rtl ? 'rtl' : 'ltr';
+$overrides                            = array(
 	'tablet-layout'      => true,
 	'mobile-width'       => 600,
 	'tablet-width'       => 960,
@@ -41,7 +42,7 @@ $data  = array(
 				'tablet_bottom_margin' => '36px',
 				'mobile_bottom_margin' => '21px',
 				'mobile_cell_margin'   => '23px',
-				'collapse_order'       => 'right-top',
+				'collapse_order'       => $rtl ? '' : 'right-top',
 			),
 		),
 		array(

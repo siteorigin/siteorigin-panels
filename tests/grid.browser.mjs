@@ -81,6 +81,10 @@ test(
 			'addons-inline',
 			'zero-rtl',
 			'inline-rtl',
+			'legacy',
+			'legacy-rtl',
+			'legacy-inline',
+			'legacy-addons',
 		]) {
 			await t.test(mode, async () => {
 				const html = documentFor(mode);
@@ -89,6 +93,8 @@ test(
 				const addons = mode.includes('addons');
 				const zero = mode.includes('zero');
 				const rtl = mode.includes('rtl');
+				const legacy = mode.includes('legacy');
+				assert.equal(html.includes('panel-legacy-grid'), legacy);
 				const gutter = zero ? 0 : 18;
 				for (const width of [1320, 961, 960, 601, 600, 390, 320]) {
 					const phone = width <= 600,
@@ -144,6 +150,18 @@ test(
 						);
 						near(left.width, width - 68, 'Collapsed width');
 						near(left.x, right.x, 'Collapsed alignment');
+					} else if (legacy) {
+						const available = width - 60 - (tablet ? 24 : 40) + gutter;
+						assert.equal(outer.mode, 'block');
+						near(left.width, available / 4, 'Legacy quarter, including half gutters');
+						near(right.width, available / 2, 'Legacy half, including half gutters');
+						near(left.y, right.y, 'Legacy desktop columns share a line');
+						near(left.y, middle.y, 'Legacy desktop pairs share a line');
+						near(
+							rtl ? left.x - middle.x : middle.x - left.x,
+							left.width,
+							'Legacy column order',
+						);
 					} else {
 						near(left.y, middle.y, 'First two on a line');
 						near(
