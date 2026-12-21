@@ -99,6 +99,15 @@ test(
 		assert.equal(await page.locator('#postdivrich').evaluate((el) => el.hidden), false);
 		assert.equal(await page.locator('.sop-modal').count(), 0);
 		assert.equal(await page.locator('[data-so-post] .sop-toolbar').count(), 0);
+		// Once the builder releases the original editor, TinyMCE can finish
+		// initialization a frame before its iframe takes up space. Wait for
+		// that layout change so a click cannot end inside the restored editor.
+		await page.waitForLoadState('load');
+		await page.waitForFunction(() => {
+			if (!window.tinymce || !document.querySelector('#wp-content-wrap.tmce-active'))
+				return true;
+			return document.getElementById('content_ifr')?.getBoundingClientRect().height > 0;
+		});
 		const downloaded = page.waitForEvent('download');
 		await control(page, 'Download original data').click();
 		assert.equal(await readFile(await (await downloaded).path(), 'utf8'), raw);
