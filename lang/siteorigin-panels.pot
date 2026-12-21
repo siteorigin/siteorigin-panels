@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T19:16:14+00:00\n"
+"POT-Creation-Date: 2026-12-21T19:33:32+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -595,26 +595,26 @@ msgstr ""
 msgid "Open editor"
 msgstr ""
 
-#: src/CssMode.php:57
+#: src/CssMode.php:91
 msgid "Classic"
 msgstr ""
 
-#: src/CssMode.php:57
+#: src/CssMode.php:91
 #: src/Preferences.php:89
 msgid "Modern"
 msgstr ""
 
 #. translators: %s is the name of the default style, Classic or Modern.
-#: src/CssMode.php:63
+#: src/CssMode.php:97
 #, php-format
 msgid "Automatic (%s)"
 msgstr ""
 
-#: src/CssMode.php:69
+#: src/CssMode.php:103
 msgid "SiteOrigin styles"
 msgstr ""
 
-#: src/CssMode.php:75
+#: src/CssMode.php:109
 msgid "Classic keeps the layout and widget styles used before the upgrade. Modern uses CSS Grid. You can switch back here at any time without changing your pages."
 msgstr ""
 
@@ -775,7 +775,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:106
-#: src/Editor.php:478
+#: src/Editor.php:479
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -796,47 +796,47 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:403
+#: src/Editor.php:404
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:445
+#: src/Editor.php:446
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:449
+#: src/Editor.php:450
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:453
+#: src/Editor.php:454
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:457
+#: src/Editor.php:458
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:461
+#: src/Editor.php:462
 msgid "Gold"
 msgstr ""
 
-#: src/EditorDefaults.php:76
+#: src/EditorDefaults.php:108
 msgid "soft-blue"
 msgstr ""
 
-#: src/EditorDefaults.php:77
+#: src/EditorDefaults.php:109
 msgid "soft-red"
 msgstr ""
 
-#: src/EditorDefaults.php:78
+#: src/EditorDefaults.php:110
 msgid "grayish-violet"
 msgstr ""
 
-#: src/EditorDefaults.php:79
+#: src/EditorDefaults.php:111
 msgid "lime-green"
 msgstr ""
 
-#: src/EditorDefaults.php:80
+#: src/EditorDefaults.php:112
 msgid "desaturated-yellow"
 msgstr ""
 
@@ -1292,7 +1292,7 @@ msgstr ""
 msgid "The post could not be found."
 msgstr ""
 
-#: src/LayoutValues.php:134
+#: src/LayoutValues.php:147
 msgid "The layout contains a value that cannot be saved by a layout update."
 msgstr ""
 
@@ -2452,6 +2452,47 @@ msgid "Cancel"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Duplicate widget"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Duplicate row"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Create a copy with these settings. The original stays unchanged."
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Delete widget"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Delete row"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Delete this widget?"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Delete this row and all its widgets?"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Delete"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Any changes in this dialog will be discarded."
+msgstr ""
+
+#: assets/editor.js:1
 msgid "Change who can see this content?"
 msgstr ""
 
@@ -3443,10 +3484,6 @@ msgstr ""
 msgid "Move widget"
 msgstr ""
 
-#: assets/editor.js:5
-msgid "Duplicate widget"
-msgstr ""
-
 #. translators: %s: Name of the item to move.
 #: assets/editor.js:5
 #, js-format
@@ -3484,14 +3521,6 @@ msgid "Paste below"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Delete widget"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Duplicate row"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Drag or use the up and down arrow keys"
 msgstr ""
 
@@ -3507,10 +3536,6 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Copy row"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Delete row"
 msgstr ""
 
 #. translators: %s: Name of the item being styled.
@@ -3997,10 +4022,6 @@ msgstr ""
 #: assets/editor.js:5
 #, js-format
 msgid "Delete %s?"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Delete"
 msgstr ""
 
 #: assets/editor.js:5
