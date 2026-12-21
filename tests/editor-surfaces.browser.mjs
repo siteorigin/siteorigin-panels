@@ -13,10 +13,18 @@ import {
 	checkClonedOrder,
 	checkDuplicateOrder,
 	checkInterruptedOrder,
+	checkNumberedRows,
 	checkStoredOrder,
 } from './browser/editor-order.mjs';
 
 if (process.env.WP_TEST_EDITOR_ORDER === '1') {
+	for (const block of [false, true])
+		test(
+			(block ? 'Gutenberg' : 'Classic') +
+				' follows numeric positions in a full set of reversed rows after an edit and reload',
+			{ skip, timeout: 90000 },
+			(t) => checkNumberedRows(t, block),
+		);
 	for (const block of [false, true])
 		test(
 			(block ? 'Gutenberg' : 'Classic') +

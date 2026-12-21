@@ -27,7 +27,7 @@ const nested = ['Lighthouse', 'Crossing', 'Railway', 'Disused road'];
 // Use PHP to construct the original document. JSON stringification in JS
 // would already move the numeric keys ahead of the named ones. Skip plugins
 // only during fixture creation so that no 3.x save filters normalize it.
-function seed(t, block, empty = false) {
+function seed(t, block, mode = 'keyed') {
 	const marker = randomUUID();
 	const id = Number(
 		cli(
@@ -64,6 +64,13 @@ function seed(t, block, empty = false) {
 			),
 			'custom' => array('language'=>'fr','code'=>'007','empty'=>''),
 		);
+		if (${mode === 'numbered' ? 'true' : 'false'}) {
+			$doc = array(
+				'grids'=>array(1=>array('cells'=>1,'label'=>'Hill'),0=>array('cells'=>1,'label'=>'Shore')),
+				'grid_cells'=>array(1=>array('grid'=>1,'weight'=>1),0=>array('grid'=>0,'weight'=>1)),
+				'widgets'=>array(2=>$make('High ground',1),1=>$make('Rising tide',0),0=>$make('Bright morning',0)),
+			);
+		}
 		$named = array(
 			'grids'=>array('hill'=>array('cells'=>1)),
 			'grid_cells'=>array(9=>array('grid'=>'hill','weight'=>1)),
@@ -82,7 +89,7 @@ function seed(t, block, empty = false) {
 		)));
 		if ($id) {
 			update_post_meta($id,'_so_order_fixture','${marker}');
-			if (!$use_blocks && ${empty ? 'false' : 'true'}) update_post_meta($id,'panels_data',wp_slash($doc));
+			if (!$use_blocks && ${mode === 'empty' ? 'false' : 'true'}) update_post_meta($id,'panels_data',wp_slash($doc));
 		}
 		echo $id;
 	`,
@@ -147,6 +154,37 @@ async function editFromPreview(page, board, index, before, after) {
 	await apply(page);
 	await item.getByText(after, { exact: true }).waitFor();
 	await control(modal, 'Close').last().click();
+}
+
+export async function checkNumberedRows(t, block) {
+	localSite('');
+	const page = await session(t);
+	const id = seed(t, block, 'numbered');
+	const activate = async () => {
+		if (!block) {
+			await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+			return classic(page);
+		}
+		const board = await gutenberg(page, id);
+		await board.waitFor();
+		const edit = board.locator('.sop-preview-edit');
+		if (await edit.count()) await edit.click();
+		return board;
+	};
+	const board = await activate();
+	await checkCards(board, ['Rising tide', 'Bright morning', 'High ground']);
+	await board.locator('.sop-card-main').first().click();
+	assert.equal(await textbox(page, 'Title').inputValue(), 'Rising tide');
+	await textbox(page, 'Title').fill('Shallow pool');
+	await apply(page);
+	if (block) await saveBlock(page);
+	else await saveClassic(page);
+	await checkCards(await activate(), ['Shallow pool', 'Bright morning', 'High ground']);
+	const { doc } = inspect(id, block)[0];
+	for (const item of Object.values(doc.widgets)) {
+		const row = doc.grids[item.panels_info.grid];
+		assert.equal(row.label, item.title === 'High ground' ? 'Hill' : 'Shore');
+	}
 }
 
 export async function checkStoredOrder(t, block) {
@@ -466,7 +504,7 @@ export async function checkClonedOrder(t) {
 	localSite('');
 	const page = await session(t);
 	const id = seed(t, false);
-	const destination = seed(t, false, true);
+	const destination = seed(t, false, 'empty');
 	const title = cli('post', 'get', String(id), '--field=post_title');
 	const before = inspect(id, false);
 	await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');

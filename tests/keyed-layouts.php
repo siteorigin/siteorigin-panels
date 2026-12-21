@@ -6,6 +6,8 @@ use SiteOrigin\Panels\Sidebars;
 use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\EditorCopy;
+use SiteOrigin\Panels\Portable;
 use SiteOrigin\Panels\Library;
 use SiteOrigin\Panels\Drafts;
 use SiteOrigin\Panels\Routes;
@@ -133,6 +135,48 @@ $mount = SiteOrigin\Panels\Html::capture(
 );
 $expect( strpos( $mount, 'data-so-order="' . esc_attr( wp_json_encode( $order ) ) . '"' ) !== false, 'The classic mount omitted the exact order of a nested map.' );
 $expect( ! Layout::order( Layout::emptyLayout() ), 'Ordinary lists included redundant order data.' );
+// In Page Builder 2 row positions were numbered independently of array order.
+// Cells and widgets, on the other hand, are appended in the order encountered.
+$numbered = array(
+	'grids'      => array(
+		1 => array(
+			'cells' => 1,
+			'label' => 'Cliffs',
+		),
+		0 => array(
+			'cells' => 1,
+			'label' => 'Beach',
+		),
+	),
+	'grid_cells' => array(
+		1 => array( 'grid' => 1 ),
+		0 => array( 'grid' => 0 ),
+	),
+	'widgets'    => array(
+		2 => $make( 1, 'Evening' ),
+		1 => $make( 0, 'Morning' ),
+		0 => $make( 0, 'Afternoon' ),
+	),
+);
+$slots    = Layout::order( $numbered );
+$expect( $slots['grids'] === array( '0', '1' ) && $slots['widgets'] === array( '2', '1', '0' ) && $slots['grid_cells'] === array( '1', '0' ), 'Only positional row references should follow numeric order.' );
+foreach ( array( $numbered, EditorCopy::layout( $numbered ) ) as $variant ) {
+	$rows = Layout::tree( $variant );
+	$expect( array_column( $rows, 'label' ) === array( 'Beach', 'Cliffs' ), 'A widget inherited the wrong row label.' );
+	$expect( array_column( $rows[0]['cells'][0]['widgets'], 'text' ) === array( 'Morning', 'Afternoon' ), 'Rows reversed the order of their children.' );
+	$portable = Portable::layout( $variant );
+	$expect( strpos( $portable, 'Morning' ) !== false && strpos( $portable, 'Morning' ) < strpos( $portable, 'Afternoon' ) && strpos( $portable, 'Afternoon' ) < strpos( $portable, 'Evening' ), 'The portable copy changed reading order.' );
+}
+$expect( array_keys( $numbered['grids'] ) === array( 1, 0 ), 'The saved layout must keep its exact keys.' );
+$numbered['grids'][0]['style']['disable_logged_out'] = true;
+$portable = Portable::layout( $numbered );
+$expect( strpos( $portable, 'Morning' ) === false && strpos( $portable, 'Evening' ) !== false, 'Reordering rows moved an audience condition.' );
+$sparse          = $numbered;
+$sparse['grids'] = array(
+	7 => array(),
+	0 => array(),
+);
+$expect( Layout::order( $sparse )['grids'] === array( '7', '0' ), 'Sparse rows lost their saved sequence.' );
 $assigned = Sidebars::single()->generate_sidebar_widget_ids( $prepared['widgets'], 38 );
 $child    = $assigned['details']['panels_data']['widgets'];
 $ids      = array_column( $child, 'so_sidebar_emulator_id' );

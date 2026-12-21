@@ -258,6 +258,31 @@ final class Layout {
 		return $valid;
 	}
 
+	/**
+	 * Page Builder 2 visited rows by position but appended cells and widgets
+	 * in storage order. Only a complete set of numbered rows is positional.
+	 * Keep labels, styles and restrictions on the row with that number.
+	 */
+	public static function displayRows( array $rows ): array {
+		if ( function_exists( 'array_is_list' ) && array_is_list( $rows ) ) {
+			return $rows;
+		}
+		$size    = count( $rows );
+		$next    = 0;
+		$ordered = true;
+		foreach ( $rows as $key => $row ) {
+			if ( ! is_int( $key ) || $key < 0 || $key >= $size ) {
+				return $rows;
+			}
+			$ordered = $ordered && $key === $next;
+			++$next;
+		}
+		if ( ! $ordered ) {
+			ksort( $rows, SORT_NUMERIC );
+		}
+		return $rows;
+	}
+
 	/** Supply order separately because numeric keys move during JSON.parse. */
 	public static function order( $input, int $depth = 0 ): array {
 		$doc = self::decode( $input );
@@ -268,6 +293,9 @@ final class Layout {
 		foreach ( array( 'grids', 'grid_cells', 'widgets' ) as $key ) {
 			$keys = array_keys( (array) ( $doc[ $key ] ?? array() ) );
 			if ( $keys !== array_keys( $keys ) ) {
+				if ( $key === 'grids' ) {
+					$keys = array_keys( self::displayRows( (array) $doc[ $key ] ) );
+				}
 				$order[ $key ] = array_map( 'strval', $keys );
 			}
 		}
@@ -289,7 +317,7 @@ final class Layout {
 	/** Resolve positions in three linear passes, preserving the flat widget index. */
 	public static function tree( array $data ): array {
 		$rows = array();
-		foreach ( $data['grids'] as $id => $row ) {
+		foreach ( self::displayRows( $data['grids'] ) as $id => $row ) {
 			$row         += array(
 				'label'           => '',
 				'ratio'           => '',

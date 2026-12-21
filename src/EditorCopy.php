@@ -11,7 +11,8 @@ final class EditorCopy {
 		if ( ! $data ) {
 			return null;
 		}
-		$indexes = array();
+		$data['grids'] = Layout::displayRows( $data['grids'] );
+		$indexes       = array();
 		foreach ( $data['grids'] as $key => $row ) {
 			$indexes[ $key ] = count( $indexes );
 		}

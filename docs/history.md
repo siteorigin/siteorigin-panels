@@ -107,6 +107,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 2d8b572d | Keep the bare support flag distinct from a theme supplying options. Let WordPress parse the first argument, preserve explicit null, object and query-string declarations, then apply saved choices and the final settings filter. Recursive reads during discovery see defaults. | `tests/preferences.php` |
 | 55da3d74, 58fdceac | An old integer cast can move a named widget to the first row. If an export reset the grid keys, match names only when every cell in exactly one complete row confirms the mapping. Reject ambiguous and conditional projections. | `tests/damaged-layouts.php` |
 | 4cc27a85, f29d48b1, 4903f4e5, 51cb5e65 | Independent translations keep their layouts. Consult the current Polylang term after the WPML config filter, and require one language per source and destination. A duplicate ID in the term must never let array order choose the sync group. | `tests/polylang.php` |
+| 158ef25a, 55da3d74 | The renderer visited numbered rows by position. When a full set of numeric row keys is stored out of order, display those rows in numerical order and keep the labels and restrictions with each row ID. Preserve storage order for sparse rows, cells and widgets. | `tests/keyed-layouts.php`, `tests/browser/editor-order.mjs` |
 
 ## Reviewing changes
 
