@@ -1,3 +1,5 @@
+import { editorMessages } from './messages.mjs';
+
 // WordPress extracts messages from the shipped JS. esbuild removes ordinary
 // comments, so attach the notes to the calls after bundling and minification.
 const notes = new Map([
@@ -45,8 +47,13 @@ const notes = new Map([
 ]);
 
 export function withTranslatorNotes(source) {
-	return source.replace(/wp\.i18n\.(?:__|_n)\(\s*("(?:[^"\\]|\\.)*")/g, (call, raw) => {
-		const note = notes.get(JSON.parse(raw));
-		return note ? '/* translators: ' + note + ' */' + call : call;
-	});
+	let output = '';
+	let offset = 0;
+	for (const { start, id } of editorMessages(source)) {
+		const note = notes.get(id);
+		if (!note) continue;
+		output += source.slice(offset, start) + '/* translators: ' + note + ' */';
+		offset = start;
+	}
+	return output + source.slice(offset);
 }

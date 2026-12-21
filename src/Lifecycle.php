@@ -6,12 +6,18 @@ trait Lifecycle {
 	private $upgrading = array();
 
 	private function lifecycle() {
+		add_action( 'init', array( $this, 'init' ), 0 );
 		add_action( 'plugins_loaded', array( $this, 'version_check' ) );
 		add_action( 'activated_plugin', array( $this, 'activated_plugin' ), 10, 2 );
 		add_action( 'deactivated_plugin', array( $this, 'deactivated_plugin' ) );
 		add_action( 'siteorigin_panels_save_settings', array( $this, 'clear_widget_cache' ) );
 		add_action( 'after_switch_theme', array( $this, 'clear_widget_cache' ) );
 		add_action( 'admin_notices', array( $this, 'activation_do_redirect' ) );
+	}
+
+	public function init() {
+		$folder = dirname( plugin_basename( SITEORIGIN_PANELS_BASE_FILE ) );
+		load_plugin_textdomain( 'siteorigin-panels', false, $folder . '/lang' );
 	}
 
 	public static function activate() {

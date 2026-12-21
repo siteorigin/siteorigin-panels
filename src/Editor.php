@@ -42,7 +42,7 @@ final class Editor {
 		}
 		wp_register_script( self::SCRIPT, siteorigin_panels_url( 'assets/editor.js' ), $deps, self::version( 'editor.js' ), true );
 		wp_register_script( 'so-panels-seo-compat', false, array( self::SCRIPT ), SITEORIGIN_PANELS_VERSION, true );
-		wp_set_script_translations( self::SCRIPT, 'siteorigin-panels' );
+		wp_set_script_translations( self::SCRIPT, 'siteorigin-panels', dirname( SITEORIGIN_PANELS_BASE_FILE ) . '/lang' );
 		wp_register_style( self::SCRIPT, siteorigin_panels_url( 'assets/editor.css' ), array( 'wp-components', 'dashicons' ), self::version( 'editor.css' ) );
 		wp_register_style( 'siteorigin-panels-front', siteorigin_panels_url( 'assets/front.css' ), array(), self::version( 'front.css' ) );
 		wp_register_script( 'siteorigin-panels-front', siteorigin_panels_url( 'assets/front.js' ), array(), self::version( 'front.js' ), true );

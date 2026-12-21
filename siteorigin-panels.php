@@ -10,6 +10,7 @@
  * Author URI: https://siteorigin.com/
  * License: GPL-3.0-or-later
  * Text Domain: siteorigin-panels
+ * Domain Path: /lang
  */
 
 defined( 'ABSPATH' ) || exit;

@@ -17,6 +17,7 @@ for (const field of ['Requires PHP', 'Requires at least']) {
 }
 
 const paths = [main, 'readme.txt', 'changelog.txt', 'license.txt', 'wpml-config.xml', 'block.json'];
+paths.push('lang/siteorigin-panels.pot');
 for (const [base, pattern] of [
 	['assets', /\.(?:css|js)$/],
 	['src', /\.php$/],

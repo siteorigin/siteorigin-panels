@@ -1,0 +1,3506 @@
+# Copyright (C) 2026 SiteOrigin
+# This file is distributed under the GPL-3.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-21T09:52:42+00:00\n"
+"Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
+"X-Domain: siteorigin-panels\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: siteorigin-panels.php:3
+#: src/Abilities.php:25
+#: src/Dashboard.php:28
+msgid "Page Builder by SiteOrigin"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: siteorigin-panels.php:4
+msgid "https://siteorigin.com/page-builder/"
+msgstr ""
+
+#. Description of the plugin
+#: siteorigin-panels.php:5
+msgid "Build responsive pages with widgets in WordPress and keep a portable copy of the content."
+msgstr ""
+
+#. Author of the plugin
+#: siteorigin-panels.php:9
+#: src/Patterns.php:35
+msgid "SiteOrigin"
+msgstr ""
+
+#. Author URI of the plugin
+#: siteorigin-panels.php:10
+msgid "https://siteorigin.com/"
+msgstr ""
+
+#: src/Abilities.php:26
+msgid "Read and edit responsive page layouts."
+msgstr ""
+
+#: src/Abilities.php:90
+msgid "Get a layout"
+msgstr ""
+
+#: src/Abilities.php:90
+msgid "Update a layout"
+msgstr ""
+
+#: src/Abilities.php:92
+msgid "Read the post layout and each top-level SiteOrigin Layout Block in order."
+msgstr ""
+
+#: src/Abilities.php:93
+msgid "Replace one layout. Use the block index from layout-get when there is more than one layout."
+msgstr ""
+
+#: src/Abilities.php:115
+msgid "You need editing access to this post."
+msgstr ""
+
+#: src/Abilities.php:149
+msgid "Provide a post and a layout object."
+msgstr ""
+
+#: src/Abilities.php:165
+msgid "Choose a valid block_index from layout-get."
+msgstr ""
+
+#: src/Abilities.php:172
+msgid "Select an existing top-level layout."
+msgstr ""
+
+#: src/Abilities.php:218
+msgid "This update would alter existing markup. Ask an administrator to save the layout."
+msgstr ""
+
+#: src/Admin.php:328
+msgid "This layout changed in another editor. The newer layout was kept."
+msgstr ""
+
+#: src/Admin.php:365
+#: src/Blocks.php:14
+msgid "You cannot edit this post."
+msgstr ""
+
+#: src/Admin.php:369
+msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
+msgstr ""
+
+#: src/Admin.php:372
+msgid "The saved layout was kept because the submitted layout was incomplete."
+msgstr ""
+
+#: src/AdvancedFields.php:75
+msgid "The custom fields are nested too deeply."
+msgstr ""
+
+#: src/AdvancedFields.php:95
+msgid "Expected a collection of custom fields."
+msgstr ""
+
+#. translators: %s is an Advanced Custom Fields label.
+#: src/AdvancedFields.php:111
+#, php-format
+msgid "Check the custom field “%s”."
+msgstr ""
+
+#: src/BeforeWrite.php:10
+msgid "The layout update was stopped before it was saved."
+msgstr ""
+
+#: src/BlockInputs.php:12
+msgid "A widget has too many nested fields."
+msgstr ""
+
+#: src/Blocks.php:241
+msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
+msgstr ""
+
+#: src/BlockSpans.php:15
+msgid "The structure of the page changed during the save."
+msgstr ""
+
+#: src/BlockSpans.php:71
+msgid "An incomplete Layout block prevented this save."
+msgstr ""
+
+#: src/BlockSpans.php:83
+msgid "Could not verify the Layout block delimiter."
+msgstr ""
+
+#: src/BlockSpans.php:94
+msgid "Unable to identify all Layout blocks. The original page was kept."
+msgstr ""
+
+#: src/builtins.php:19
+msgid "Layout Builder"
+msgstr ""
+
+#: src/builtins.php:21
+msgid "Nest a responsive layout inside a widget."
+msgstr ""
+
+#: src/builtins.php:66
+msgid "Post Content"
+msgstr ""
+
+#: src/builtins.php:68
+msgid "Display the current title, featured image or content."
+msgstr ""
+
+#: src/builtins.php:77
+#: assets/editor.js:5
+msgid "None"
+msgstr ""
+
+#: src/builtins.php:78
+#: src/builtins.php:193
+#: src/Historic.php:67
+#: src/loop-helper.php:17
+#: assets/editor.js:5
+msgid "Title"
+msgstr ""
+
+#: src/builtins.php:79
+msgid "Featured image"
+msgstr ""
+
+#: src/builtins.php:80
+#: src/Preferences.php:124
+#: assets/editor.js:5
+msgid "Content"
+msgstr ""
+
+#: src/builtins.php:109
+msgid "Display"
+msgstr ""
+
+#: src/builtins.php:134
+#: src/loop-helper.php:34
+msgid "Post Loop"
+msgstr ""
+
+#: src/builtins.php:136
+msgid "Show a list of posts using a template from this theme."
+msgstr ""
+
+#: src/builtins.php:186
+#: src/loop-helper.php:21
+#: assets/editor.js:5
+msgid "Template"
+msgstr ""
+
+#: src/builtins.php:187
+#: src/loop-helper.php:22
+#: assets/editor.js:5
+msgid "Title and excerpt"
+msgstr ""
+
+#: src/builtins.php:194
+#: src/loop-helper.php:27
+msgid "Posts query"
+msgstr ""
+
+#: src/builtins.php:195
+#: assets/editor.js:5
+msgid "Additional query arguments"
+msgstr ""
+
+#: src/builtins.php:209
+#: src/loop-helper.php:31
+#: assets/editor.js:5
+msgid "Follow the more tag"
+msgstr ""
+
+#: src/BundleInstaller.php:23
+msgid "Install Page Builder Plugin"
+msgstr ""
+
+#: src/BundleInstaller.php:33
+msgid "Page Builder plugins"
+msgstr ""
+
+#: src/BundleInstaller.php:35
+msgid "Review plugin details and permissions in WordPress before continuing."
+msgstr ""
+
+#: src/BundleInstaller.php:36
+msgid "Continue in WordPress"
+msgstr ""
+
+#: src/BundleInstaller.php:38
+msgid "View installed plugins"
+msgstr ""
+
+#: src/Conversion.php:14
+msgid "Select an editable page or post."
+msgstr ""
+
+#: src/Conversion.php:46
+msgid "Recover the older layout as a new draft"
+msgstr ""
+
+#: src/Conversion.php:49
+#: src/Tools.php:196
+msgid "SiteOrigin Layout block"
+msgstr ""
+
+#: src/Conversion.php:52
+msgid "Classic Page Builder layout"
+msgstr ""
+
+#: src/Conversion.php:55
+msgid "Refresh the portable copy"
+msgstr ""
+
+#: src/Conversion.php:56
+msgid "Static HTML only"
+msgstr ""
+
+#: src/Conversion.php:61
+msgid "Restore the previous conversion"
+msgstr ""
+
+#: src/Conversion.php:70
+msgid "Rebuild rows and widgets in a separate draft"
+msgstr ""
+
+#. translators: 1: rows detected, 2: widgets detected.
+#: src/Conversion.php:72
+#, php-format
+msgid "The HTML copy contains %1$d rows and %2$d widgets. Choose Rebuild to review them in a new draft. Other conversions keep the HTML together."
+msgstr ""
+
+#: src/Conversion.php:77
+msgid "WordPress content is displayed on this page. Recovering its older Page Builder layout creates a separate draft and leaves the original untouched."
+msgstr ""
+
+#: src/Conversion.php:80
+msgid "This page mixes a layout with other blocks. Open it in the block editor to convert individual layouts."
+msgstr ""
+
+#: src/Conversion.php:82
+msgid "This layout is incomplete. Recover a previous version before converting."
+msgstr ""
+
+#: src/Conversion.php:122
+msgid "One of the nested layouts needs to be recovered."
+msgstr ""
+
+#. translators: %s is a WordPress widget class name.
+#: src/Conversion.php:126
+#, php-format
+msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
+msgstr ""
+
+#. translators: %s is a WordPress widget class name.
+#: src/Conversion.php:129
+#, php-format
+msgid "The widget %s has no static content. Its live output requires the widget plugin."
+msgstr ""
+
+#: src/Conversion.php:140
+msgid "The page has changed since you reviewed it. Review the latest version first."
+msgstr ""
+
+#: src/Conversion.php:143
+msgid "This conversion is unavailable for the selected page."
+msgstr ""
+
+#: src/Conversion.php:146
+msgid "You can recover an older layout only as a separate draft."
+msgstr ""
+
+#: src/Conversion.php:149
+msgid "Another user is editing this page."
+msgstr ""
+
+#: src/Conversion.php:152
+msgid "Restore must be applied to the original page."
+msgstr ""
+
+#: src/Conversion.php:155
+msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
+msgstr ""
+
+#: src/Conversion.php:160
+msgid "You cannot create a draft of this post type."
+msgstr ""
+
+#: src/Conversion.php:179
+msgid "There is no readable static content to save."
+msgstr ""
+
+#. translators: %s is the original post title.
+#: src/Conversion.php:188
+#, php-format
+msgid "%s (conversion draft)"
+msgstr ""
+
+#: src/Dashboard.php:41
+msgid "You cannot change this dashboard preference."
+msgstr ""
+
+#: src/Dashboard.php:55
+msgid "Convert layouts"
+msgstr ""
+
+#: src/Dashboard.php:58
+#: src/Preferences.php:189
+msgid "Settings"
+msgstr ""
+
+#: src/Dashboard.php:61
+msgid "Manage widgets"
+msgstr ""
+
+#: src/Dashboard.php:66
+msgid "Get Widgets Bundle"
+msgstr ""
+
+#: src/Dashboard.php:70
+msgid "Blog"
+msgstr ""
+
+#: src/Dashboard.php:72
+msgid "Email support"
+msgstr ""
+
+#: src/Dashboard.php:74
+msgid "Support forum"
+msgstr ""
+
+#: src/Dashboard.php:77
+#: src/Preferences.php:194
+msgid "Premium add-ons"
+msgstr ""
+
+#: src/Dashboard.php:97
+msgid "Hide SiteOrigin news"
+msgstr ""
+
+#: src/Dashboard.php:97
+msgid "Load news from siteorigin.com"
+msgstr ""
+
+#: src/Ditty.php:24
+msgid "View the live page to see this Ditty ticker."
+msgstr ""
+
+#: src/Documents.php:35
+msgid "You cannot change this document."
+msgstr ""
+
+#: src/Documents.php:38
+msgid "Check the layout before saving."
+msgstr ""
+
+#: src/Documents.php:52
+msgid "Could not store the previous document. Conversion stopped."
+msgstr ""
+
+#: src/Documents.php:61
+msgid "WordPress could not save the layout."
+msgstr ""
+
+#: src/Documents.php:85
+msgid "WordPress could not update the post."
+msgstr ""
+
+#: src/Documents.php:111
+msgid "You cannot restore this page."
+msgstr ""
+
+#: src/Documents.php:115
+msgid "This page has no saved conversion to restore."
+msgstr ""
+
+#: src/Documents.php:119
+msgid "The saved layout is incomplete. The current page was left untouched."
+msgstr ""
+
+#: src/Documents.php:123
+msgid "An administrator must restore this page to preserve its original markup."
+msgstr ""
+
+#: src/Drafts.php:60
+msgid "A newer version is available. Check the latest changes before saving again."
+msgstr ""
+
+#: src/Drafts.php:67
+msgid "You cannot edit this document."
+msgstr ""
+
+#: src/Drafts.php:89
+msgid "The recovery copy is incomplete."
+msgstr ""
+
+#: src/Drafts.php:98
+msgid "Could not save a recovery copy."
+msgstr ""
+
+#: src/Editor.php:92
+#: src/Editor.php:375
+#: src/Patterns.php:45
+#: src/PostList.php:25
+#: src/Settings.php:160
+#: src/Settings.php:161
+#: src/Tools.php:26
+#: src/WidgetDialog.php:62
+#: assets/editor.js:5
+msgid "Page Builder"
+msgstr ""
+
+#: src/Editor.php:115
+msgid "This post uses WordPress blocks. Its older Page Builder layout is still available."
+msgstr ""
+
+#: src/Editor.php:116
+msgid "Review recovery options"
+msgstr ""
+
+#: src/Editor.php:300
+msgid "Untitled Widget"
+msgstr ""
+
+#: src/Editor.php:342
+msgid "Blue"
+msgstr ""
+
+#: src/Editor.php:346
+msgid "Coral"
+msgstr ""
+
+#: src/Editor.php:350
+msgid "Violet"
+msgstr ""
+
+#: src/Editor.php:354
+msgid "Green"
+msgstr ""
+
+#: src/Editor.php:358
+msgid "Gold"
+msgstr ""
+
+#: src/EditorDefaults.php:44
+msgid "soft-blue"
+msgstr ""
+
+#: src/EditorDefaults.php:45
+msgid "soft-red"
+msgstr ""
+
+#: src/EditorDefaults.php:46
+msgid "grayish-violet"
+msgstr ""
+
+#: src/EditorDefaults.php:47
+msgid "lime-green"
+msgstr ""
+
+#: src/EditorDefaults.php:48
+msgid "desaturated-yellow"
+msgstr ""
+
+#: src/EditorRequests.php:30
+msgid "Open this page again before saving the layout."
+msgstr ""
+
+#: src/EditorRequests.php:35
+msgid "Another editor changed the page. Review it before saving."
+msgstr ""
+
+#: src/EditorRequests.php:63
+msgid "You cannot edit this content."
+msgstr ""
+
+#: src/EditorRequests.php:89
+msgid "Choose a widget and check its settings."
+msgstr ""
+
+#: src/EditorRequests.php:146
+#: src/EditorRequests.php:169
+msgid "Choose a valid layout to preview."
+msgstr ""
+
+#: src/Excerpts.php:101
+msgid "Read More"
+msgstr ""
+
+#: src/Historic.php:44
+msgid "Animated Image (PB)"
+msgstr ""
+
+#: src/Historic.php:45
+msgid "Button (PB)"
+msgstr ""
+
+#: src/Historic.php:46
+msgid "Call to Action (PB)"
+msgstr ""
+
+#: src/Historic.php:47
+msgid "List (PB)"
+msgstr ""
+
+#: src/Historic.php:48
+msgid "Price Box (PB)"
+msgstr ""
+
+#: src/Historic.php:49
+msgid "Testimonial (PB)"
+msgstr ""
+
+#: src/Historic.php:50
+msgid "Gallery (PB)"
+msgstr ""
+
+#: src/Historic.php:51
+msgid "Image (PB)"
+msgstr ""
+
+#: src/Historic.php:52
+msgid "Embedded Video (PB)"
+msgstr ""
+
+#: src/Historic.php:53
+msgid "Video (PB)"
+msgstr ""
+
+#: src/Historic.php:59
+#: src/Historic.php:99
+#: assets/editor.js:3
+msgid "Link"
+msgstr ""
+
+#: src/Historic.php:60
+#: src/Historic.php:65
+msgid "Open in a new window"
+msgstr ""
+
+#: src/Historic.php:63
+#: src/Historic.php:75
+msgid "Button text"
+msgstr ""
+
+#: src/Historic.php:64
+msgid "Button URL"
+msgstr ""
+
+#: src/Historic.php:68
+#: src/Historic.php:98
+#: assets/editor.js:1
+msgid "Image URL"
+msgstr ""
+
+#: src/Historic.php:69
+#: src/StyleFields.php:125
+#: src/StyleFields.php:161
+#: assets/editor.js:1
+msgid "Default"
+msgstr ""
+
+#: src/Historic.php:74
+msgid "Entrance"
+msgstr ""
+
+#: src/Historic.php:76
+msgid "Alignment"
+msgstr ""
+
+#: src/Historic.php:77
+msgid "Subtitle"
+msgstr ""
+
+#: src/Historic.php:78
+msgid "List items, one per line"
+msgstr ""
+
+#: src/Historic.php:80
+msgid "Price"
+msgstr ""
+
+#: src/Historic.php:81
+msgid "Per"
+msgstr ""
+
+#: src/Historic.php:82
+msgid "Information"
+msgstr ""
+
+#: src/Historic.php:83
+msgid "Features, one per line"
+msgstr ""
+
+#: src/Historic.php:86
+msgid "Name"
+msgstr ""
+
+#: src/Historic.php:87
+msgid "Location"
+msgstr ""
+
+#: src/Historic.php:88
+msgid "Quote"
+msgstr ""
+
+#: src/Historic.php:91
+msgid "Media IDs"
+msgstr ""
+
+#: src/Historic.php:92
+msgid "Gallery type"
+msgstr ""
+
+#: src/Historic.php:93
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Columns"
+msgstr ""
+
+#: src/Historic.php:94
+msgid "Size"
+msgstr ""
+
+#: src/Historic.php:95
+#: assets/editor.js:5
+msgid "Link to"
+msgstr ""
+
+#: src/Historic.php:101
+#: src/Historic.php:103
+msgid "Video URL"
+msgstr ""
+
+#: src/Historic.php:104
+msgid "Poster"
+msgstr ""
+
+#: src/Historic.php:105
+#: assets/editor.js:5
+msgid "Autoplay"
+msgstr ""
+
+#: src/Historic.php:122
+msgid "Style"
+msgstr ""
+
+#: src/Historic.php:129
+msgid "Button style"
+msgstr ""
+
+#: src/Historic.php:240
+#: src/MissingWidget.php:146
+msgid "Watch video"
+msgstr ""
+
+#: src/Home.php:28
+#: src/Home.php:193
+msgid "Home Page Builder"
+msgstr ""
+
+#: src/Home.php:29
+msgid "Home Page"
+msgstr ""
+
+#: src/Home.php:103
+msgid "You cannot edit or publish this home page."
+msgstr ""
+
+#: src/Home.php:107
+msgid "The home page changed while you were editing. Reload and try again."
+msgstr ""
+
+#: src/Home.php:118
+msgid "The home page layout is incomplete. No changes were saved."
+msgstr ""
+
+#: src/Home.php:125
+msgid "Home"
+msgstr ""
+
+#: src/Home.php:195
+msgid "This layout needs to be recovered before it can be edited."
+msgstr ""
+
+#: src/Home.php:199
+msgid "Home page saved."
+msgstr ""
+
+#: src/Home.php:205
+msgid "Publish this page as the site home page"
+msgstr ""
+
+#: src/Home.php:207
+msgid "Edit page details"
+msgstr ""
+
+#: src/Home.php:209
+msgid "Disabling this home page saves it as a draft and restores the previous front page when available."
+msgstr ""
+
+#: src/Home.php:211
+msgid "Save home page"
+msgstr ""
+
+#: src/LayoutChanges.php:43
+msgid "A layout requires grids and grid_cells with a valid row and cell for each widget."
+msgstr ""
+
+#: src/LayoutChanges.php:64
+msgid "The updated layout cannot be loaded."
+msgstr ""
+
+#: src/LayoutDirectory.php:29
+msgid "Enable the layouts directory before requesting layouts from it."
+msgstr ""
+
+#: src/LayoutDirectory.php:33
+msgid "The layouts directory needs an HTTPS address."
+msgstr ""
+
+#: src/LayoutDirectory.php:40
+msgid "The directory address is unavailable."
+msgstr ""
+
+#: src/LayoutDirectory.php:61
+msgid "The layouts directory is unavailable. Try again later."
+msgstr ""
+
+#: src/LayoutDirectory.php:66
+msgid "The layouts directory did not return a usable response."
+msgstr ""
+
+#: src/LayoutDirectory.php:143
+msgid "Choose a layout from this directory."
+msgstr ""
+
+#: src/Layouts.php:37
+msgid "You need editing access to view this layout."
+msgstr ""
+
+#: src/Layouts.php:80
+msgid "The post could not be found."
+msgstr ""
+
+#: src/LayoutValues.php:134
+msgid "The layout contains a value that cannot be saved by a layout update."
+msgstr ""
+
+#: src/legacy-widgets.php:97
+msgid "Simple"
+msgstr ""
+
+#: src/Library.php:37
+msgid "Layouts Directory"
+msgstr ""
+
+#: src/Library.php:88
+msgid "This file does not contain a layout."
+msgstr ""
+
+#: src/Library.php:164
+msgid "This layout is unavailable or cannot be edited."
+msgstr ""
+
+#: src/Library.php:193
+msgid "Theme Defined Layouts"
+msgstr ""
+
+#: src/Library.php:253
+#: assets/editor.js:5
+msgid "Untitled"
+msgstr ""
+
+#: src/Library.php:305
+msgid "The imported widget has too many nested fields."
+msgstr ""
+
+#: src/LibraryRequests.php:90
+#: src/StyleForms.php:51
+msgid "You cannot edit this layout."
+msgstr ""
+
+#: src/LibraryRequests.php:140
+msgid "Choose a layout export to import."
+msgstr ""
+
+#: src/LibraryRequests.php:143
+msgid "The selected layout exceeds the size limit."
+msgstr ""
+
+#: src/LibraryRequests.php:162
+msgid "Choose a complete layout to export."
+msgstr ""
+
+#: src/Lifecycle.php:84
+msgid "Page Builder is ready."
+msgstr ""
+
+#: src/Lifecycle.php:85
+msgid "Add a SiteOrigin Layout block to a page, or open an existing layout in the classic editor."
+msgstr ""
+
+#: src/Lifecycle.php:87
+msgid "Review settings"
+msgstr ""
+
+#: src/LiveEditor.php:46
+msgid "Open the preview again from the editor."
+msgstr ""
+
+#: src/LiveEditor.php:58
+msgid "The preview and the requested page do not match."
+msgstr ""
+
+#: src/LiveEditor.php:62
+msgid "Open the current layout in its editor to preview it."
+msgstr ""
+
+#: src/Mirror.php:24
+msgid "Could not update the readable copy of this layout."
+msgstr ""
+
+#: src/Mirror.php:32
+msgid "WordPress could not update the readable copy."
+msgstr ""
+
+#: src/MirrorImport.php:29
+msgid "Some content lies outside the recognized layout or has lost its original settings. Keep this page as HTML."
+msgstr ""
+
+#: src/MirrorImport.php:109
+msgid "This static copy retains visible HTML. Review the widget types and any dynamic content before publishing."
+msgstr ""
+
+#: src/MirrorImport.php:205
+msgid "The saved widget wrapper was incomplete. Its settings were recovered separately. Check links, quotes and formatting."
+msgstr ""
+
+#: src/MirrorImport.php:244
+msgid "Some widgets only retain rendered HTML. Check those items before publishing."
+msgstr ""
+
+#: src/Patterns.php:11
+msgid "Editorial feature"
+msgstr ""
+
+#: src/Patterns.php:12
+msgid "An opening statement, a pull quote and a short reading list."
+msgstr ""
+
+#: src/Patterns.php:15
+msgid "Services"
+msgstr ""
+
+#: src/Patterns.php:16
+msgid "Three service cards and a guided first step for new clients."
+msgstr ""
+
+#: src/Patterns.php:19
+msgid "Event programme"
+msgstr ""
+
+#: src/Patterns.php:20
+msgid "A workshop introduction and a schedule with times in a separate column."
+msgstr ""
+
+#: src/Patterns.php:23
+msgid "Creative profile"
+msgstr ""
+
+#: src/Patterns.php:24
+msgid "A biography, selected projects and a contact section."
+msgstr ""
+
+#. translators: %s is the localized number of widgets.
+#: src/PostList.php:68
+#, php-format
+msgid "%s Widget"
+msgid_plural "%s Widgets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/PostList.php:114
+msgid "Add in block editor"
+msgstr ""
+
+#: src/PostList.php:114
+msgid "Add in Page Builder"
+msgstr ""
+
+#: src/PostPreview.php:29
+msgid "Preview could not store the unsaved layout. The saved page is unchanged."
+msgstr ""
+
+#: src/Preferences.php:12
+#: assets/editor.js:5
+msgid "Post types"
+msgstr ""
+
+#: src/Preferences.php:12
+msgid "Choose where to offer Page Builder."
+msgstr ""
+
+#: src/Preferences.php:14
+msgid "Start new posts in the classic editor"
+msgstr ""
+
+#: src/Preferences.php:16
+msgid "Existing Page Builder pages keep their editor until you convert them."
+msgstr ""
+
+#: src/Preferences.php:19
+msgid "Layout block opens in"
+msgstr ""
+
+#: src/Preferences.php:23
+#: assets/editor.js:5
+msgid "Preview"
+msgstr ""
+
+#: src/Preferences.php:24
+msgid "Edit"
+msgstr ""
+
+#: src/Preferences.php:27
+msgid "Quickly add a layout block"
+msgstr ""
+
+#: src/Preferences.php:28
+msgid "Show Live Editor in the toolbar"
+msgstr ""
+
+#: src/Preferences.php:29
+msgid "Return to the page after saving in Live Editor"
+msgstr ""
+
+#: src/Preferences.php:30
+msgid "Label Page Builder posts in lists"
+msgstr ""
+
+#: src/Preferences.php:31
+msgid "Show widget counts"
+msgstr ""
+
+#: src/Preferences.php:32
+msgid "Load the builder on attachment"
+msgstr ""
+
+#: src/Preferences.php:34
+msgid "Expose widgets to themes and plugins"
+msgstr ""
+
+#: src/Preferences.php:36
+msgid "Lets plugins that check active sidebars detect widgets in a layout."
+msgstr ""
+
+#: src/Preferences.php:38
+msgid "Show Premium recommendations"
+msgstr ""
+
+#: src/Preferences.php:39
+msgid "Show the SiteOrigin installer"
+msgstr ""
+
+#: src/Preferences.php:42
+msgid "Title markup"
+msgstr ""
+
+#: src/Preferences.php:42
+msgid "Use {{title}} where the widget title belongs."
+msgstr ""
+
+#: src/Preferences.php:43
+msgid "Apply theme widget styles"
+msgstr ""
+
+#: src/Preferences.php:44
+msgid "Open new widgets for editing"
+msgstr ""
+
+#: src/Preferences.php:45
+msgid "Offer the original Page Builder widgets"
+msgstr ""
+
+#: src/Preferences.php:46
+msgid "Suggest additional widgets"
+msgstr ""
+
+#: src/Preferences.php:49
+msgid "Stack columns on small screens"
+msgstr ""
+
+#: src/Preferences.php:50
+msgid "Mobile breakpoint (px)"
+msgstr ""
+
+#: src/Preferences.php:51
+msgid "Use a tablet layout"
+msgstr ""
+
+#: src/Preferences.php:52
+msgid "Tablet breakpoint (px)"
+msgstr ""
+
+#: src/Preferences.php:53
+msgid "Column gap (px)"
+msgstr ""
+
+#: src/Preferences.php:54
+msgid "Row and widget spacing (px)"
+msgstr ""
+
+#: src/Preferences.php:55
+msgid "Keep space after the last row"
+msgstr ""
+
+#: src/Preferences.php:56
+msgid "Mobile column gap (px)"
+msgstr ""
+
+#: src/Preferences.php:57
+msgid "Mobile row spacing (px)"
+msgstr ""
+
+#: src/Preferences.php:57
+msgid "Leave blank to inherit row spacing."
+msgstr ""
+
+#: src/Preferences.php:58
+msgid "Mobile widget spacing (px)"
+msgstr ""
+
+#: src/Preferences.php:58
+msgid "Leave blank to inherit widget spacing."
+msgstr ""
+
+#: src/Preferences.php:59
+msgid "Show empty rows with a background"
+msgstr ""
+
+#: src/Preferences.php:60
+msgid "Full-width container"
+msgstr ""
+
+#: src/Preferences.php:60
+msgid "CSS selector defining the available width for stretched rows."
+msgstr ""
+
+#: src/Preferences.php:62
+msgid "Legacy layout"
+msgstr ""
+
+#: src/Preferences.php:66
+msgid "Detect automatically"
+msgstr ""
+
+#: src/Preferences.php:67
+msgid "Always"
+msgstr ""
+
+#: src/Preferences.php:68
+msgid "Never"
+msgstr ""
+
+#: src/Preferences.php:72
+msgid "Print layout styles in"
+msgstr ""
+
+#: src/Preferences.php:76
+msgid "Automatic"
+msgstr ""
+
+#: src/Preferences.php:77
+msgid "Header"
+msgstr ""
+
+#: src/Preferences.php:78
+msgid "Footer"
+msgstr ""
+
+#: src/Preferences.php:81
+msgid "Use inline style attributes"
+msgstr ""
+
+#: src/Preferences.php:85
+msgid "Parallax effect"
+msgstr ""
+
+#: src/Preferences.php:89
+msgid "Modern"
+msgstr ""
+
+#: src/Preferences.php:90
+msgid "Legacy"
+msgstr ""
+
+#: src/Preferences.php:93
+msgid "Enable parallax on mobile"
+msgstr ""
+
+#: src/Preferences.php:94
+msgid "Legacy motion"
+msgstr ""
+
+#: src/Preferences.php:95
+msgid "Delay"
+msgstr ""
+
+#: src/Preferences.php:96
+msgid "Image scale"
+msgstr ""
+
+#: src/Preferences.php:100
+msgid "Keep a readable copy in post content"
+msgstr ""
+
+#: src/Preferences.php:102
+msgid "When saving a classic layout, also store its content for feeds, search and visitors if Page Builder is deactivated."
+msgstr ""
+
+#: src/Preferences.php:104
+msgid "Include layout styles in the copy"
+msgstr ""
+
+#: src/Preferences.php:108
+msgid "General"
+msgstr ""
+
+#: src/Preferences.php:112
+msgid "Widgets"
+msgstr ""
+
+#: src/Preferences.php:116
+#: src/StyleFields.php:64
+#: assets/editor.js:1
+msgid "Layout"
+msgstr ""
+
+#: src/Preferences.php:120
+msgid "Motion"
+msgstr ""
+
+#: src/Preferences.php:192
+msgid "Support"
+msgstr ""
+
+#: src/Preferences.php:215
+msgid "Page Builder settings"
+msgstr ""
+
+#: src/Preferences.php:216
+#: assets/editor.js:1
+msgid "Search settings"
+msgstr ""
+
+#: src/Preferences.php:219
+msgid "Settings saved."
+msgstr ""
+
+#: src/Preferences.php:221
+msgid "Settings sections"
+msgstr ""
+
+#: src/Preferences.php:234
+msgid "No matching settings. Try another search."
+msgstr ""
+
+#: src/Preferences.php:236
+#: assets/editor.js:5
+msgid "Save changes"
+msgstr ""
+
+#: src/Revisions.php:68
+msgid "Page Builder layout"
+msgstr ""
+
+#: src/Rollback.php:11
+msgid "This document has too many nested groups to verify."
+msgstr ""
+
+#: src/Rollback.php:29
+msgid "A Layout block contains unrecognized or edited HTML. Review the page before downgrading."
+msgstr ""
+
+#: src/Rollback.php:56
+msgid "The block widgets option is not in the expected format."
+msgstr ""
+
+#: src/Rollback.php:74
+msgid "Only a site administrator can prepare a downgrade."
+msgstr ""
+
+#: src/Rollback.php:81
+msgid "Select an editable post, page, pattern or template."
+msgstr ""
+
+#: src/Rollback.php:84
+msgid "Another user is editing this post."
+msgstr ""
+
+#: src/Rollback.php:90
+msgid "You cannot change widget areas."
+msgstr ""
+
+#: src/Rollback.php:107
+msgid "The document changed after preparation. Undo other plugin conversions in reverse order and review any newer edits."
+msgstr ""
+
+#: src/Rollback.php:195
+msgid "This document changed. Review it again."
+msgstr ""
+
+#: src/Rollback.php:201
+msgid "The original could not be backed up. No block was changed."
+msgstr ""
+
+#: src/Rollback.php:207
+msgid "The database rejected the change or another writer saved first. Review the latest content."
+msgstr ""
+
+#: src/Rollback.php:210
+msgid "The original was restored but the downgrade snapshot could not be removed."
+msgstr ""
+
+#: src/Routes.php:51
+msgid "Provide the original HTML to check for a layout."
+msgstr ""
+
+#: src/Routes.php:62
+msgid "Provide up to 20 layouts at a time."
+msgstr ""
+
+#: src/Routes.php:68
+msgid "Check the layouts before analyzing this page."
+msgstr ""
+
+#: src/Routes.php:82
+msgid "Could not preview an incomplete layout."
+msgstr ""
+
+#: src/Routes.php:113
+msgid "Widget unavailable."
+msgstr ""
+
+#: src/Routes.php:132
+msgid "Choose a registered widget."
+msgstr ""
+
+#: src/StyleFields.php:21
+msgid "A style extension returned an incomplete layout. The saved document was kept."
+msgstr ""
+
+#: src/StyleFields.php:65
+msgid "Design"
+msgstr ""
+
+#: src/StyleFields.php:66
+#: assets/editor.js:5
+msgid "Tablet"
+msgstr ""
+
+#: src/StyleFields.php:67
+#: assets/editor.js:5
+msgid "Mobile"
+msgstr ""
+
+#: src/StyleFields.php:68
+msgid "Attributes"
+msgstr ""
+
+#: src/StyleFields.php:69
+msgid "Theme"
+msgstr ""
+
+#: src/StyleFields.php:116
+msgid "Top"
+msgstr ""
+
+#: src/StyleFields.php:117
+#: src/StyleFields.php:217
+msgid "Center"
+msgstr ""
+
+#: src/StyleFields.php:118
+msgid "Bottom"
+msgstr ""
+
+#: src/StyleFields.php:119
+msgid "Stretch"
+msgstr ""
+
+#: src/StyleFields.php:122
+#: src/StyleFields.php:167
+msgid "Column gap"
+msgstr ""
+
+#: src/StyleFields.php:123
+#: src/StyleFields.php:168
+#: src/StyleFields.php:169
+msgid "Bottom margin"
+msgstr ""
+
+#: src/StyleFields.php:125
+msgid "Column alignment"
+msgstr ""
+
+#: src/StyleFields.php:129
+msgid "Row width"
+msgstr ""
+
+#: src/StyleFields.php:134
+msgid "Standard"
+msgstr ""
+
+#: src/StyleFields.php:135
+msgid "Full width background"
+msgstr ""
+
+#: src/StyleFields.php:136
+msgid "Full width content"
+msgstr ""
+
+#: src/StyleFields.php:140
+msgid "Full height"
+msgstr ""
+
+#: src/StyleFields.php:141
+msgid "Column CSS class"
+msgstr ""
+
+#: src/StyleFields.php:144
+msgid "Stack columns"
+msgstr ""
+
+#: src/StyleFields.php:149
+msgid "Automatically"
+msgstr ""
+
+#: src/StyleFields.php:150
+msgid "Keep columns side by side"
+msgstr ""
+
+#: src/StyleFields.php:156
+msgid "Column order"
+msgstr ""
+
+#: src/StyleFields.php:162
+msgid "Left first"
+msgstr ""
+
+#: src/StyleFields.php:163
+msgid "Right first"
+msgstr ""
+
+#: src/StyleFields.php:173
+msgid "Vertical alignment"
+msgstr ""
+
+#: src/StyleFields.php:173
+#: assets/editor.js:5
+msgid "Auto"
+msgstr ""
+
+#: src/StyleFields.php:181
+msgid "Padding"
+msgstr ""
+
+#: src/StyleFields.php:183
+msgid "Margin"
+msgstr ""
+
+#: src/StyleFields.php:187
+msgid "Background color"
+msgstr ""
+
+#: src/StyleFields.php:188
+msgid "Text color"
+msgstr ""
+
+#: src/StyleFields.php:189
+msgid "Link color"
+msgstr ""
+
+#: src/StyleFields.php:190
+msgid "Link hover color"
+msgstr ""
+
+#: src/StyleFields.php:191
+msgid "Border color"
+msgstr ""
+
+#: src/StyleFields.php:198
+msgid "Heading Color"
+msgstr ""
+
+#: src/StyleFields.php:204
+msgid "Background image"
+msgstr ""
+
+#: src/StyleFields.php:205
+msgid "Image description"
+msgstr ""
+
+#: src/StyleFields.php:206
+#: assets/editor.js:5
+msgid "Image size"
+msgstr ""
+
+#: src/StyleFields.php:209
+msgid "Image position"
+msgstr ""
+
+#: src/StyleFields.php:214
+msgid "Tile"
+msgstr ""
+
+#: src/StyleFields.php:215
+msgid "Cover"
+msgstr ""
+
+#: src/StyleFields.php:216
+msgid "Contain"
+msgstr ""
+
+#: src/StyleFields.php:218
+msgid "Fixed"
+msgstr ""
+
+#: src/StyleFields.php:219
+msgid "Parallax"
+msgstr ""
+
+#: src/StyleFields.php:225
+msgid "Image opacity"
+msgstr ""
+
+#: src/StyleFields.php:234
+msgid "Border width"
+msgstr ""
+
+#: src/StyleFields.php:235
+msgid "Corner radius"
+msgstr ""
+
+#: src/StyleFields.php:237
+msgid "Shadow"
+msgstr ""
+
+#: src/StyleFields.php:238
+msgid "Hover shadow"
+msgstr ""
+
+#: src/StyleFields.php:249
+msgid "Color"
+msgstr ""
+
+#: src/StyleFields.php:253
+msgid "Inset"
+msgstr ""
+
+#: src/StyleFields.php:257
+msgid "Horizontal offset"
+msgstr ""
+
+#: src/StyleFields.php:261
+msgid "Vertical offset"
+msgstr ""
+
+#: src/StyleFields.php:265
+msgid "Blur"
+msgstr ""
+
+#: src/StyleFields.php:269
+msgid "Spread"
+msgstr ""
+
+#: src/StyleFields.php:275
+msgid "HTML ID"
+msgstr ""
+
+#: src/StyleFields.php:276
+msgid "CSS classes"
+msgstr ""
+
+#: src/StyleFields.php:277
+msgid "CSS declarations"
+msgstr ""
+
+#: src/StyleFields.php:278
+msgid "Mobile CSS"
+msgstr ""
+
+#: src/StyleForms.php:9
+msgid "Full"
+msgstr ""
+
+#: src/StyleForms.php:10
+msgid "Thumbnail (Theme-defined)"
+msgstr ""
+
+#: src/StyleForms.php:55
+msgid "Choose a row, column or widget."
+msgstr ""
+
+#: src/Tools.php:23
+#: src/Tools.php:175
+msgid "Page Builder conversions"
+msgstr ""
+
+#: src/Tools.php:53
+msgid "Edit in Page Builder"
+msgstr ""
+
+#: src/Tools.php:55
+msgid "Convert layout"
+msgstr ""
+
+#: src/Tools.php:71
+msgid "Live Editor"
+msgstr ""
+
+#: src/Tools.php:86
+msgid "Edit home page"
+msgstr ""
+
+#: src/Tools.php:99
+msgid "Conversion saved. Review the page before publishing."
+msgstr ""
+
+#: src/Tools.php:100
+msgid "Conversion tools"
+msgstr ""
+
+#: src/Tools.php:110
+msgid "Select a page you can edit."
+msgstr ""
+
+#: src/Tools.php:126
+msgid "Choose a page or widget areas as a site administrator."
+msgstr ""
+
+#: src/Tools.php:156
+msgid "Page Builder 2 compatibility for this post"
+msgstr ""
+
+#: src/Tools.php:156
+msgid "Page Builder 2 compatibility for widget areas"
+msgstr ""
+
+#. translators: %d is the number of affected Layout blocks.
+#: src/Tools.php:159
+#, php-format
+msgid "%d Layout block will change."
+msgid_plural "%d Layout blocks will change."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Tools.php:161
+msgid "Restore the exact HTML saved during preparation. If you also prepared Widgets Bundle blocks, reverse the changes in the opposite order."
+msgstr ""
+
+#: src/Tools.php:162
+msgid "Use only before reinstalling Page Builder 2. The older editor requires a dynamic block. This removes the readable copy shown when Page Builder is disabled and saves a separate backup. Close other editors first."
+msgstr ""
+
+#: src/Tools.php:168
+msgid "Restore readable copies"
+msgstr ""
+
+#: src/Tools.php:168
+msgid "Prepare for Page Builder 2"
+msgstr ""
+
+#: src/Tools.php:177
+msgid "Page or post ID"
+msgstr ""
+
+#: src/Tools.php:178
+msgid "Review page"
+msgstr ""
+
+#. translators: %d is the number of Layout blocks changed.
+#: src/Tools.php:181
+#, php-format
+msgid "%d Layout block updated."
+msgid_plural "%d Layout blocks updated."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Tools.php:185
+msgid "Choose Convert layout from any page or post in the WordPress list, or enter its ID here."
+msgstr ""
+
+#: src/Tools.php:195
+msgid "Classic Page Builder"
+msgstr ""
+
+#: src/Tools.php:197
+msgid "Mixed block page"
+msgstr ""
+
+#: src/Tools.php:198
+msgid "Older Page Builder layout"
+msgstr ""
+
+#: src/Tools.php:199
+msgid "WordPress content"
+msgstr ""
+
+#. translators: %d is the number of layout rows.
+#: src/Tools.php:203
+#: assets/editor.js:5
+#, js-format,php-format
+msgid "%d row"
+msgid_plural "%d rows"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d is the number of widgets.
+#: src/Tools.php:205
+#: assets/editor.js:5
+#, js-format,php-format
+msgid "%d widget"
+msgid_plural "%d widgets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Tools.php:206
+msgid "Open editor"
+msgstr ""
+
+#: src/Tools.php:215
+msgid "Conversion"
+msgstr ""
+
+#: src/Tools.php:222
+msgid "Create recovery draft"
+msgstr ""
+
+#: src/Tools.php:225
+msgid "Update the original page"
+msgstr ""
+
+#: src/Tools.php:226
+msgid "By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original."
+msgstr ""
+
+#: src/Tools.php:227
+msgid "Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor."
+msgstr ""
+
+#: src/Tools.php:228
+msgid "Apply conversion"
+msgstr ""
+
+#: src/WidgetDialog.php:54
+#: assets/editor.js:5
+msgid "All widgets"
+msgstr ""
+
+#: src/WidgetDialog.php:61
+#: assets/editor.js:5
+msgid "Widgets Bundle"
+msgstr ""
+
+#: src/WidgetDialog.php:81
+msgid "Enable more widgets under Plugins → SiteOrigin Widgets."
+msgstr ""
+
+#: src/WidgetDialog.php:83
+msgid "Find SiteOrigin Widgets Bundle under Plugins → Add Plugin."
+msgstr ""
+
+#: src/Widgets.php:189
+msgid "The widget declined the update."
+msgstr ""
+
+#: src/Widgets.php:192
+msgid "The widget did not return any settings."
+msgstr ""
+
+#: src/Widgets.php:273
+msgid "An imported WordPress widget contains an invalid field."
+msgstr ""
+
+#: src/Widgets.php:295
+msgid "This layout is incomplete. The last saved layout has been kept."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Could not complete the request. Please try again."
+msgstr ""
+
+#. translators: %d: Position of the layout block on this page, starting at 1.
+#: assets/editor.js:1
+#, js-format
+msgid "Layout %d"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Empty layout"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Edit widget"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "This layout could not be read."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Save all changes to this page when you apply."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Save all changes now"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Dismiss"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Loading…"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:3
+#: assets/editor.js:5
+msgid "Cancel"
+msgstr ""
+
+#. translators: %d: Row number, starting at 1.
+#: assets/editor.js:1
+#, js-format
+msgid "Row %d"
+msgstr ""
+
+#. translators: %d: Column number within the row, starting at 1.
+#: assets/editor.js:1
+#, js-format
+msgid "Column %d"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Move row"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Move widget"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Use selection"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "The media library could not be opened."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Replace image"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Choose image"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Remove image"
+msgstr ""
+
+#. translators: %s: Color field label. Opens the color picker.
+#: assets/editor.js:1
+#, js-format
+msgid "Pick %s"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Inherit"
+msgstr ""
+
+#. translators: %s: Color field label. Removes the selected color.
+#: assets/editor.js:1
+#, js-format
+msgid "Clear %s"
+msgstr ""
+
+#. translators: %s: Color field label.
+#: assets/editor.js:1
+#, js-format
+msgid "Palette for %s"
+msgstr ""
+
+#. translators: 1: Color name or value. 2: Color field label.
+#: assets/editor.js:1
+#, js-format
+msgid "Use %1$s for %2$s"
+msgstr ""
+
+#. translators: %s: Name of the measurement setting.
+#: assets/editor.js:1
+#, js-format
+msgid "%s unit"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "No settings match your search."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Reset styles"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Reset styles?"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Restore the defaults for all editable settings, including tablet and mobile styles? Hidden fields and settings from unavailable extensions will be kept."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Equal"
+msgstr ""
+
+#. translators: 1 and 2: Numbers of two adjacent columns.
+#: assets/editor.js:1
+#, js-format
+msgid "Resize columns %1$d and %2$d"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Edit row"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Add row"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Apply and save"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Apply changes"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Row settings"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Row styles"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Column styles"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Remove a column"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Number of columns"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Add a column"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Widgets in removed columns move to the last remaining column. Styles on removed columns will be discarded."
+msgstr ""
+
+#. translators: 1: Column name. 2: Column width as a percentage.
+#: assets/editor.js:1
+#, js-format
+msgid "Edit %1$s styles, %2$s%%"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Edit column styles"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Drag a divider or use its arrow keys. Select a column to change its styles."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Exact widths and ratios"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Ratio"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Reverse ratio"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Apply ratio"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Row label"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Optional"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Label color"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "No color"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Choose column"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Discard changes to this row?"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Keep editing"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Discard changes"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Changes made in this dialog have not been applied yet."
+msgstr ""
+
+#. translators: %d: Column number within the row.
+#: assets/editor.js:1
+#, js-format
+msgid "Column %d styles"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Add widget below…"
+msgstr ""
+
+#. translators: %s: Widget type to insert below the current widget.
+#: assets/editor.js:1
+#, js-format
+msgid "Add %s below"
+msgstr ""
+
+#. translators: %s: Widget type.
+#: assets/editor.js:1
+#: assets/editor.js:5
+#, js-format
+msgid "Add %s"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Continue"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Apply this action to the selected content?"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Undo block change"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Redo block change"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "This block needs the full WordPress editor. Your widget has not changed."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Block editor"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Blocks"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Markup"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "This widget needs the full WordPress editor for visual changes. Edit the original markup here or convert the layout to WordPress blocks."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Block markup"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:3
+msgid "Bold"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:3
+msgid "Italic"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Strikethrough"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Inline code"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Text formatting"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Unlink"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:5
+msgid "Link URL"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Apply link"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Text editor"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Visual"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "HTML"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "This text includes markup best edited in HTML. Your original formatting is preserved."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "List"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Add media"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Thumbnail"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Medium"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Large"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Full size"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Text"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Automatically add paragraphs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Select images"
+msgstr ""
+
+#. translators: %d: Number of media items selected.
+#: assets/editor.js:5
+#, js-format
+msgid "%d selected"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Clear"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Attachment page"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Media file"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Random order"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Choose media"
+msgstr ""
+
+#. translators: %d: WordPress attachment ID.
+#: assets/editor.js:5
+#, js-format
+msgid "Attachment %d"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Media URL"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Alternative text"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Caption"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Custom"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Custom URL"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Width"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Height"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Open link in a new tab"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Loop"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Preload"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Metadata"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "More options"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget Options"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This widget is unavailable. Its saved settings have been kept."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Loading widget settings…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Retry"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Preview width"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Desktop"
+msgstr ""
+
+#. translators: 1: Preview width in pixels. 2: Zoom percentage.
+#: assets/editor.js:5
+#, js-format
+msgid "%1$d px · %2$d%%"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The preview is taking longer than expected. You can continue editing."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The preview returned an unexpected response."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Layout preview"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Open the WordPress preview to view embedded media."
+msgstr ""
+
+#. translators: 1: Widget number. 2: Widget label.
+#: assets/editor.js:5
+#, js-format
+msgid "Edit widget %1$d · %2$s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Preparing preview…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Updating preview…"
+msgstr ""
+
+#. translators: 1: Selection action. 2: Search result title.
+#: assets/editor.js:5
+#, js-format
+msgid "%1$s %2$s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "No matches found."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "All public types"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "All searchable types"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The saved query uses a custom format. Its original value will be preserved."
+msgstr ""
+
+#. translators: %s: List of query parameters with complex values.
+#: assets/editor.js:5
+#, js-format
+msgid "Advanced rules are preserved as supplied for %s."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Posts per page"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Enter −1 to show every matching post."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Site default"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Skip posts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Order by"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Publish date"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Last modified"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Author"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Slug"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Parent"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Comment count"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Menu order"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Order of included posts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Random"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Post ID"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Custom field text"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Custom field number"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Order"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Descending"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Ascending"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Custom field key"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Sticky posts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Show first"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Keep normal order"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Only sticky posts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Exclude sticky posts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Search keywords"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Include or exclude posts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Find posts by title"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Include"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Exclude"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Included post IDs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Excluded post IDs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Separate IDs with commas. When you include specific posts, other posts are hidden."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Categories, tags and authors"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Taxonomy"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Match terms"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Any term"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Every term"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Find terms"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Select"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Taxonomy terms"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use comma-separated taxonomy and slug pairs, such as category:news,post_tag:music."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Find authors"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Author IDs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Author slug"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Advanced query settings"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Parent post ID"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Category filter"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Included category IDs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Excluded category IDs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Included tag IDs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Excluded tag IDs"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Category slug"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Tag slug"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Custom field value"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Year"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Month number"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Day of month"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "These arguments override matching fields above."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Recent"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Recommended"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Add widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Search widgets"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget group"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "No matching widgets. Try a different search or group."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Could not validate this widget."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The widget could not be saved. Check its settings."
+msgstr ""
+
+#. translators: %s: Name of the row or widget to edit.
+#: assets/editor.js:5
+#, js-format
+msgid "Edit %s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Close"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Stop waiting"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Applying…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Choose another widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget settings"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Styles"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Label"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This widget is read-only."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget label"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget preview"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Discard widget changes?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "No rows in this template."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "One column"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Two columns"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Narrow left"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Narrow right"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Three columns"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Four columns"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Choose columns for your first row"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Custom row"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use existing content"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Move column…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Duplicate column"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Copy column"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Paste"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Delete column"
+msgstr ""
+
+#. translators: %s: Row or column name in the delete dialog.
+#: assets/editor.js:5
+#, js-format
+msgid "%s and all its widgets"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget unavailable"
+msgstr ""
+
+#. translators: %s: Name of the item to move.
+#: assets/editor.js:5
+#, js-format
+msgid "Move %s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Read-only widget"
+msgstr ""
+
+#. translators: %s: Row or widget name.
+#: assets/editor.js:5
+#, js-format
+msgid "%s actions"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget styles"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Move to…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Move up"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Move down"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Duplicate"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Duplicate widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Copy"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Paste below"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Delete widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Drag or use the up and down arrow keys"
+msgstr ""
+
+#. translators: %s: Name of the item being styled.
+#: assets/editor.js:5
+#, js-format
+msgid "Styles for %s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Move row to…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Duplicate row"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Copy row"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Delete row"
+msgstr ""
+
+#. translators: %s: Name of the item being styled.
+#: assets/editor.js:5
+#, js-format
+msgid "Edit %s styles"
+msgstr ""
+
+#. translators: 1: Row name. 2: Column name.
+#: assets/editor.js:5
+#, js-format
+msgid "%1$s, %2$s actions"
+msgstr ""
+
+#. translators: 1: Row name. 2: Column name.
+#: assets/editor.js:5
+#, js-format
+msgid "Add widget to %1$s, %2$s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Resize columns"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Add columns"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "At the start"
+msgstr ""
+
+#. translators: %s: Item preceding the insertion point.
+#: assets/editor.js:5
+#, js-format
+msgid "After %s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Position"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Destination"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "New row at the end"
+msgstr ""
+
+#. translators: %s: Name of the row losing its last column.
+#: assets/editor.js:5
+#, js-format
+msgid "%s will keep one empty column."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Move column"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Move"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Layout block"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Keep a copy in this layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The original row will keep one empty column."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use WordPress Undo to restore both layouts together."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The layouts could not be updated together. Check both layouts and try again."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Starter layouts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "No matching layouts."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The layout list could not be read."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Finding layouts…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Previous"
+msgstr ""
+
+#. translators: 1: Current page number. 2: Total number of pages.
+#: assets/editor.js:5
+#, js-format
+msgid "Page %1$d of %2$d"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Next"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "No matching layouts found."
+msgstr ""
+
+#. translators: %s: Layout name.
+#: assets/editor.js:5
+#, js-format
+msgid "Preview %s in a new tab"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The directory preference could not be saved."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Browse layouts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Saved and starter layouts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Search layouts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Browse"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Search"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Online layout searches use the selected directory."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Allow this site to contact the online layout directory for listings and search results. This preference applies to your account. You can turn it off here."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Disable online layouts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Enable and browse"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Choose a JSON file smaller than 16 MB."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Layouts"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Export layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Replace layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Insert"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Layout source"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Library"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Import file"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Clipboard"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Choose another"
+msgstr ""
+
+#. translators: %d: Number of widgets in the column.
+#: assets/editor.js:5
+#, js-format
+msgid "Column with %d widget"
+msgid_plural "Column with %d widgets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/editor.js:5
+msgid "Insertion position"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Insert before"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Insert after"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Replace"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Replace the current layout, including all rows and widgets."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Drop a Page Builder JSON file here"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Choose file"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use the last item copied in this editor"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Clear saved copy"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Review the Page Builder 2 clipboard"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Clipboard access is unavailable. Paste the data into the field below."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Read device clipboard"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Paste a copied row, column, widget or layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Review before inserting"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "History"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Restore"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Current"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Original"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The layout was empty at this point."
+msgstr ""
+
+#. translators: 1: Row count with label. 2: Widget count with label.
+#: assets/editor.js:5
+#, js-format
+msgid "Review %1$s and %2$s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Empty column"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The recovered layout is incomplete."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use the existing content?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Import layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Import content"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Choose how to import this page."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Keep the original HTML together"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Place all the WordPress content in a single widget."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Recover rows and widgets"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Rebuild the layout from the settings found in the HTML. Review it before saving."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The existing WordPress content will become a single widget. Review it before saving the page."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Checking the HTML for a layout…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Try again"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "No complete layout was found. Keep the HTML together to preserve the page."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This layout could not be opened safely."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The saved layout is unchanged. Download a copy before repairing any missing rows, columns or widget references."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Download original data"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The layout changed. Reopen the settings to continue."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This change is restricted by the layout template."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Redo"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Undo"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Change layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Restore recovery copy"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The copy does not match this layout. Download it to keep a copy of your work."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget pasted"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Copied to the clipboard."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Copied for this tab. Choose Paste on another page to use it."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Copied in this editor. Choose Paste to use it."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The WordPress editor is empty."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Style column"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Widget applied. Use WordPress to finish saving."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Restore layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Restored the selected layout."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Paste row"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Paste column"
+msgstr ""
+
+#. translators: %s: Item or group of items to delete.
+#: assets/editor.js:5
+#, js-format
+msgid "Delete %s?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Delete"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use Undo or History to restore the deleted content."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Import existing content"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert to a Layout block?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Return to the classic editor?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Prepare conversion"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Your next page save will move this layout into the WordPress block editor. The original will be backed up."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Your next page save will replace the layout with a readable HTML copy. Dynamic features and some styles will no longer be editable."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Download a backup"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert to WordPress blocks?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert to blocks"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Layouts and import"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Copy layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert to Layout block"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Return to classic editor"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert to WordPress blocks"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Layout tools"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Live editor"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "More layout actions"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This layout could not be read. Your existing layout has not changed."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Save this page to open it in the block editor."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Save this page to switch to HTML."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Cancel conversion"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Changes saved."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Edit layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Toggle editing panel"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Fit preview to window"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Saving…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use WordPress’s Update button to finish saving widgets."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Use WordPress’s page controls to finish saving this post."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "WordPress could not save this post. Review the page notices and try again."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Preview layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "SiteOrigin Layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Layout history"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Open live editor"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Add SiteOrigin Layout"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This page uses WordPress blocks. You can recover an older Page Builder layout in a separate draft."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "View recovery options"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Arrange rows, columns and widgets in a responsive layout."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Grid"
+msgstr ""
+
+#. translators: %s: Local time when the recovery copy was saved.
+#: assets/editor.js:5
+#, js-format
+msgid "Recovery copy saved at %s"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The page or its recovery copy changed elsewhere. Download your layout before reloading this page."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Page Builder could not save a recovery copy. Save this page to keep your work."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Check again"
+msgstr ""
+
+#. translators: %s: Local date and time of the recovery copy.
+#: assets/editor.js:5
+#, js-format
+msgid "An unsaved layout is available from %s."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This page has changed since then."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Recovery is paused until you restore or discard this copy."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The copy could not be discarded. Please try again."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Download copy"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Discard copy"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Replace the current layout?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The page changed after this copy was saved. Restoring it replaces the layout in the editor and may undo newer edits."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Restoring this copy replaces the content currently in the editor."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Review the result before saving the page."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Discard the recovery copy?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This permanently deletes the recovery copy. The content in the editor stays as it is."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Close the live editor and use the page save controls to save your changes."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This page has WordPress content. Choose how to start before editing it with Page Builder. The original content will be backed up on save."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Start with an empty layout"
+msgstr ""
+
+#: block.json
+msgctxt "block title"
+msgid "SiteOrigin Layout"
+msgstr ""
+
+#: block.json
+msgctxt "block description"
+msgid "Arrange widgets in a responsive layout, with a readable copy saved in the page."
+msgstr ""
+
+#: block.json
+msgctxt "block keyword"
+msgid "page builder"
+msgstr ""
+
+#: block.json
+msgctxt "block keyword"
+msgid "grid"
+msgstr ""
+
+#: block.json
+msgctxt "block keyword"
+msgid "columns"
+msgstr ""

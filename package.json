@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "node build.mjs --watch",
-    "translations": "node tools/translations.mjs",
+    "translations": "node tools/translations.mjs && npm run build && node tools/pot.mjs",
+    "check:translations": "npm run build && node tools/pot.mjs --check",
     "check": "tsc --noEmit && node tools/translations.mjs --check",
     "build": "npm run check && node build.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@types/react": "19.3.4",
+    "acorn": "8.19.2",
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
     "playwright": "1.66.1",
