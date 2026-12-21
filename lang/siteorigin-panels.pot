@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T19:33:32+00:00\n"
+"POT-Creation-Date: 2026-12-21T19:37:02+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -779,8 +779,8 @@ msgstr ""
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
-#: src/Settings.php:196
 #: src/Settings.php:197
+#: src/Settings.php:198
 #: src/Tools.php:25
 #: src/WidgetDialog.php:62
 #: assets/editor.js:5
@@ -1940,15 +1940,15 @@ msgstr ""
 msgid "Choose a registered widget."
 msgstr ""
 
-#: src/Settings.php:220
+#: src/Settings.php:221
 msgid "Page Builder Settings"
 msgstr ""
 
-#: src/Settings.php:221
+#: src/Settings.php:222
 msgid "Choose the post types that offer Page Builder and the preferred editor for new pages. These settings leave saved layouts in their current format."
 msgstr ""
 
-#: src/Settings.php:222
+#: src/Settings.php:223
 msgid "To convert a specific page, open Tools → Page Builder. Preview the result in a draft before publishing it."
 msgstr ""
 
