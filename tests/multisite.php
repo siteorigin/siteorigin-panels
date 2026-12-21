@@ -102,6 +102,21 @@ try {
 				$local   = wp_parse_url( home_url( '/network-example/' ), PHP_URL_PATH );
 				$located = Sidebars::single()->lookup( $local );
 				$expect( $located && $located->ID === $id && $located->post_title === 'Network fixture ' . $blog, 'Resolve subdirectory paths on the current site.' );
+				$localized = static function ( $url ) {
+					return trailingslashit( $url ) . 'network-example/';
+				};
+				$language  = static function () {
+					return 'network-example';
+				};
+				add_filter( 'home_url', $localized );
+				add_filter( 'wpml_current_language', $language );
+				try {
+					$translated = Sidebars::single()->lookup( $local . 'network-example/' );
+					$expect( $translated && $translated->ID === $id && $translated->post_title === $located->post_title, 'Resolve a slug that repeats the language after a site prefix.' );
+				} finally {
+					remove_filter( 'wpml_current_language', $language );
+					remove_filter( 'home_url', $localized );
+				}
 			}
 		);
 	}

@@ -165,6 +165,29 @@ try {
 	add_filter( 'wpml_object_id', $map );
 	$expect( (int) $simulation->lookup( '/de-de/' . $slug . '/' )->ID === $other, 'WPML’s translated object ID was ignored.' );
 	remove_filter( 'wpml_object_id', $map );
+	// A language can be part of home_url() before we resolve the page path.
+	// Give it the same segment as a real page to expose a second removal.
+	$prefixes   = array( 'de' => $slug );
+	$base       = 'https://example.test/coast';
+	$home       = static function () use ( &$base ) {
+		return $base;
+	};
+	$translated = static function () use ( $slug ) {
+		return 'https://example.test/coast/' . $slug . '/';
+	};
+	add_filter( 'pre_option_home', $home, 999 );
+	add_filter( 'home_url', $translated, 999 );
+	try {
+		$path = '/coast/' . $slug . '/';
+		$expect( ( $simulation->lookup( $path . $slug . '/' )->ID ?? 0 ) === $id, 'The localized home URL consumed the page slug too.' );
+		$expect( ( $simulation->lookup( $path . $slug . '-other/' )->ID ?? 0 ) === $other, 'A translated subdirectory missed its normal page.' );
+		$base .= '/' . $slug;
+		$expect( ( $simulation->lookup( $path . $slug . '/' . $slug . '-other/' )->ID ?? 0 ) === $other, 'The actual site directory may share a name with the language.' );
+	} finally {
+		remove_filter( 'home_url', $translated, 999 );
+		remove_filter( 'pre_option_home', $home, 999 );
+		$prefixes = array( 'de' => 'de-de' );
+	}
 	$text             = array(
 		'panels_info' => array(
 			'class' => 'WP_Widget_Text',

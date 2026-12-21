@@ -85,7 +85,7 @@ class Translations {
 	}
 
 	/** Strip just the URL segment selected by WPML. The directory can differ from the language code. */
-	public static function path( string $path ): string {
+	public static function path( string $path, string $removedBase = '' ): string {
 		$language = apply_filters( 'wpml_current_language', null );
 		if ( ! is_string( $language ) || $language === '' ) {
 			return $path;
@@ -95,6 +95,12 @@ class Translations {
 		$segment = is_string( $prefix ) && $prefix !== '' ? $prefix : $language;
 		$parts   = explode( '/', ltrim( $path, '/' ), 2 );
 		if ( rawurldecode( $parts[0] ) === $segment ) {
+			// A home_url filter may already have added this language to the
+			// site directory. Preserve the page slug when the names coincide.
+			if ( $removedBase !== '' && rawurldecode( basename( $removedBase ) ) === $segment &&
+				$removedBase !== trim( (string) wp_parse_url( get_option( 'home' ), PHP_URL_PATH ), '/' ) ) {
+				return $path;
+			}
 			return '/' . ( $parts[1] ?? '' );
 		}
 		return $path;

@@ -61,8 +61,10 @@ class Sidebars {
 		$base = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
 		if ( $base !== '' && strpos( $path . '/', '/' . $base . '/' ) === 0 ) {
 			$path = substr( $path, strlen( $base ) + 1 ) ?: '/';
+		} else {
+			$base = '';
 		}
-		$local = Translations::path( $path );
+		$local = Translations::path( $path, $base );
 		if ( trim( $local, '/' ) === '' ) {
 			$home = (int) get_option( 'page_on_front' );
 			$page = $home ? get_post( $home ) : null;
