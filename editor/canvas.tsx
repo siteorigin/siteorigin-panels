@@ -303,7 +303,10 @@ export function Canvas({
 		const title = widgetTitle(widget);
 		const subtitle = widgetSubtitle(widget);
 		const name = className(widget.info.class);
-		const missing = !widgetDefinition(name) && !window.SiteOriginWidgets?.hasWidget(name);
+		const missing =
+			!widgetDefinition(name) &&
+			!string(config.historicWidgets?.[name]) &&
+			!window.SiteOriginWidgets?.hasWidget(name);
 		const detail = missing ? wp.i18n.__('Widget unavailable', 'siteorigin-panels') : subtitle;
 		const locked = !editable(widget, supports);
 		const notice = indicator(

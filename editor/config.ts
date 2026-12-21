@@ -111,6 +111,7 @@ export type Config = {
 	>;
 	postId: number;
 	widgets: Record<string, WidgetDefinition>;
+	historicWidgets?: Record<string, string>;
 	styles: Record<Scope, Record<string, StyleField>>;
 	styleGroups: Record<Scope, Record<string, Group>>;
 	rowColors: Record<
@@ -250,11 +251,14 @@ export function display(value: string): string {
 	return el.value;
 }
 export function label(id: string) {
+	const key = className(id);
+	const widget = widgetDefinition(key);
 	return display(
-		string(widgetDefinition(id)?.name) ||
-			string(widgetDefinition(id)?.title) ||
-			window.SiteOriginWidgets?.widgets[className(id)]?.name ||
-			className(id),
+		string(widget?.name) ||
+			string(widget?.title) ||
+			window.SiteOriginWidgets?.widgets[key]?.name ||
+			string(config.historicWidgets?.[key]) ||
+			key,
 	);
 }
 export function widgetTitle(widget: Widget) {

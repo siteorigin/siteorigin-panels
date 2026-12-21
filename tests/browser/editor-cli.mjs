@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readlinkSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const { WP_CLI_PATH, WP_ROOT, WP_BASE_URL, WP_USER } = process.env;
 
@@ -40,4 +43,25 @@ export function classicSite(extra) {
 	const site = localSite(extra);
 	assert.equal(site.theme, false, 'Use a classic theme');
 	return site;
+}
+
+/** Mount one fixture only on the verified local install. Do not replace a
+ * prior fixture or remove a file if the target has changed since setup. */
+export function mountFixture(t, name, url) {
+	const { dir } = localSite("'dir' => WPMU_PLUGIN_DIR,");
+	const source = fileURLToPath(url);
+	const target = join(dir, name);
+	const exists = existsSync(dir);
+	if (!exists) mkdirSync(dir);
+	symlinkSync(source, target);
+	let active = true;
+	function remove() {
+		if (!active) return;
+		assert.equal(readlinkSync(target), source);
+		unlinkSync(target);
+		active = false;
+		if (!exists) rmdirSync(dir);
+	}
+	t.after(remove);
+	return remove;
 }

@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readlinkSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { localSite } from './editor-cli.mjs';
+import { mountFixture } from './editor-cli.mjs';
 import { session } from './session.mjs';
 import {
 	addText,
@@ -19,22 +16,12 @@ import {
 	saveClassic,
 } from './editor-page.mjs';
 
-function installStyles(t) {
-	const { dir } = localSite("'dir' => WPMU_PLUGIN_DIR,");
-	const fixture = fileURLToPath(new URL('./editor-style-fixture.php', import.meta.url));
-	const path = join(dir, 'so-panels-test-styles.php');
-	const existed = existsSync(dir);
-	if (!existed) mkdirSync(dir);
-	symlinkSync(fixture, path);
-	t.after(() => {
-		assert.equal(readlinkSync(path), fixture);
-		unlinkSync(path);
-		if (!existed) rmdirSync(dir);
-	});
-}
-
 export async function checkStyles(t) {
-	installStyles(t);
+	mountFixture(
+		t,
+		'so-panels-test-styles.php',
+		new URL('./editor-style-fixture.php', import.meta.url),
+	);
 	const page = await session(t);
 	const board = await draft(page);
 	const modal = dialog(page);

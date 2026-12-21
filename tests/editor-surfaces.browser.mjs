@@ -13,6 +13,7 @@ import { checkClassicFlex } from './browser/editor-flex.mjs';
 import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
 import { checkMediaWidgets } from './browser/editor-media.mjs';
+import { checkWidgetCatalog } from './browser/editor-catalog.mjs';
 import {
 	checkClonedOrder,
 	checkDelayedOrder,
@@ -35,6 +36,13 @@ if (process.env.WP_TEST_STYLE_FORMS === '1')
 		'Server style controls initialize in the right panel and keep edits on save',
 		{ skip, timeout: 120000 },
 		checkStyles,
+	);
+
+if (process.env.WP_TEST_EDITOR_CATALOG === '1')
+	test(
+		'Classic and Gutenberg keep stored widgets editable across settings and recommendation changes',
+		{ skip, timeout: 150000 },
+		checkWidgetCatalog,
 	);
 
 if (process.env.WP_TEST_CORE_MEDIA === '1')

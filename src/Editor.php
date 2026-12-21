@@ -323,6 +323,17 @@ final class Editor {
 		if ( $slider ) {
 			$config['styleOverrides']['layout_slider_builder'] = $slider;
 		}
+		// The legacy setting controls new insertions. Widgets::registered()
+		// can still resolve saved instances without adding them to the picker.
+		$dormant = array_diff_key( Historic::WIDGETS, $config['widgets'] );
+		if ( $dormant && class_exists( 'SiteOrigin_Panels_Widget', false ) ) {
+			$names = Historic::names();
+			foreach ( $dormant as $class => $slug ) {
+				if ( class_exists( $class, false ) ) {
+					$config['historicWidgets'][ $class ] = $names[ $slug ];
+				}
+			}
+		}
 		if ( Compatibility::optionFields() ) {
 			wp_enqueue_script( 'jquery-ui-tabs' );
 			$config['widgetFormAjax'] = array(
