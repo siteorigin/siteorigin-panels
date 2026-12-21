@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T14:12:11+00:00\n"
+"POT-Creation-Date: 2026-12-21T14:16:07+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -369,66 +369,71 @@ msgstr ""
 msgid "This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy."
 msgstr ""
 
-#: src/Conversion.php:162
+#: src/Conversion.php:163
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:166
+#: src/Conversion.php:167
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:169
+#: src/Conversion.php:170
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:180
+#: src/Conversion.php:181
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:183
+#: src/Conversion.php:184
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:186
+#: src/Conversion.php:187
 msgid "You can recover an older layout only as a separate draft."
 msgstr ""
 
-#: src/Conversion.php:189
+#: src/Conversion.php:190
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:192
+#: src/Conversion.php:193
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:195
+#: src/Conversion.php:196
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:200
+#: src/Conversion.php:201
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:221
+#: src/Conversion.php:222
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:230
+#: src/Conversion.php:231
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:245
-#: src/Conversion.php:286
+#: src/Conversion.php:246
+#: src/Conversion.php:291
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:262
+#: src/Conversion.php:250
+#: src/Conversion.php:294
+msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
+msgstr ""
+
+#: src/Conversion.php:267
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
