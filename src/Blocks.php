@@ -262,7 +262,7 @@ final class Blocks {
 		}
 		if ( has_block( self::BLOCK_NAME, $content ) && Sources::blocks( $content ) ) {
 			$blocks = parse_blocks( $content );
-			$next   = self::map( $blocks, $blocks, false, array(), null, false, (bool) $restricted, ! $restricted );
+			$next   = self::map( $blocks, new BlockHistory( $blocks, $blocks, ! $restricted ), false, array(), null, false, (bool) $restricted );
 			return BlockSpans::rewrite( $content, $blocks, $next );
 		}
 		if ( ! siteorigin_panels_setting( 'copy-content' ) || ( $content !== '' && ! preg_match( '/^\s*<div\b[^>]*\bclass\s*=\s*["\'][^"\']*\b(?:so-content|panel-layout)\b/i', $content ) ) ) {
@@ -276,14 +276,15 @@ final class Blocks {
 		$previous = $before && has_block( self::BLOCK_NAME, $before ) ? parse_blocks( $before ) : array();
 		$blocks   = parse_blocks( $content );
 		$input    = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
-		$next     = self::map( $blocks, $previous, $repair, $input, $report, false, $conditional, $conditional );
+		$history  = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
+		$next     = self::map( $blocks, $history, $repair, $input, $report, false, $conditional );
 		return BlockSpans::rewrite( $content, $blocks, $next );
 	}
 
-	private static function map( array $blocks, array $previous, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false, bool $hidden = false, bool $wasHidden = false ): array {
+	private static function map( array $blocks, $history = null, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false, bool $hidden = false ): array {
 		foreach ( $blocks as $index => $node ) {
-			$old = $previous[ $index ] ?? array();
 			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
+				list( $old, $priorHidden ) = $history ? $history->next() : array( array(), false );
 				if ( $report ) {
 					$report->next();
 				}
@@ -291,7 +292,7 @@ final class Blocks {
 				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() ) {
 					continue;
 				}
-				if ( $node === $old && $hidden === $wasHidden ) {
+				if ( $node === $old && $hidden === $priorHidden ) {
 					continue;
 				}
 				$prior = ( $old['blockName'] ?? '' ) === self::BLOCK_NAME ? Layout::decode( $old['attrs']['panelsData'] ?? null ) : null;
@@ -325,8 +326,7 @@ final class Blocks {
 				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $limit, $report ), $attrs, $hidden );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
 				$nextHidden                      = $hidden || Audience::conditional( $node['attrs']['siteoriginPremium'] ?? null );
-				$priorHidden                     = $wasHidden || Audience::conditional( $old['attrs']['siteoriginPremium'] ?? null );
-				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted, $nextHidden, $priorHidden );
+				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $history, $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted, $nextHidden );
 			}
 		}
 		return $blocks;
@@ -372,11 +372,11 @@ final class Blocks {
 	}
 
 	public function sanitize_blocks( $block ) {
-		return self::map( array( $block ), array() )[0];
+		return self::map( array( $block ) )[0];
 	}
 
 	public function sanitize_block_untrusted( $block ) {
-		return self::map( array( $block ), array(), false, array(), null, true )[0];
+		return self::map( array( $block ), null, false, array(), null, true )[0];
 	}
 
 	public static function prepareAbility( array $next, array $old, $post, int $index, array &$kept, array $objects = array() ): array {

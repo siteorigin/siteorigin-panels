@@ -1,0 +1,239 @@
+<?php
+/** A saved layout can carry named rows or gaps in the flat cell and widget arrays. */
+use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\Sidebars;
+use SiteOrigin\Panels\Widgets;
+use SiteOrigin\Panels\Admin;
+use SiteOrigin\Panels\Editor;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Use a local WordPress site and an administrator.' );
+}
+$checks    = 0;
+$expect    = static function ( $condition, $reason ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $reason );
+	}
+	++$checks;
+};
+$make      = static function ( $name, $text ) {
+	return array(
+		'text'        => $text,
+		'filter'      => true,
+		'panels_info' => array(
+			'class'     => 'WP_Widget_Text',
+			'grid'      => $name,
+			'cell'      => 0,
+			'widget_id' => 'role-' . $text,
+		),
+	);
+};
+$inner     = array(
+	'grids'      => array( '岬' => array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		7 => array(
+			'grid'   => '岬',
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array(
+		'tide'  => $make( '岬', 'High tide' ),
+		0       => $make( '岬', 'Low tide' ),
+		'flora' => $make( '岬', 'Wild flowers' ),
+		38      => $make( '岬', 'At the lighthouse' ),
+	),
+	'vendor'     => array(
+		'extension' => false,
+		'empty'     => '',
+		'code'      => '07',
+	),
+);
+$nested    = array(
+	'grids'      => array( 4 => array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		'main' => array(
+			'grid'   => 4,
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array(
+		'details' => array(
+			'panels_info' => array(
+				'class' => 'SiteOrigin_Panels_Widgets_Layout',
+				'grid'  => 4,
+				'cell'  => 0,
+			),
+			'panels_data' => $inner,
+			'builder_id'  => 'nested-bay',
+		),
+		10000     => $make( 4, 'Outer text' ),
+	),
+);
+$body      = static function ( array $data, $key = 'layout-main' ) {
+	$attrs = array( 'panelsData' => $data );
+	if ( $key ) {
+		$attrs['builder_id'] = $key;
+	}
+	return get_comment_delimited_block_content( Editor::BLOCK, $attrs, '' );
+};
+$paragraph = '<!-- wp:paragraph --><p>Added ahead of the layout.</p><!-- /wp:paragraph -->';
+$group     = static function ( $block, $hide = false ) {
+	$attrs = $hide ? array( 'siteoriginPremium' => array( 'disable_logged_out' => true ) ) : array();
+	return get_comment_delimited_block_content( 'core/group', $attrs, '<div class="wp-block-group">' . $block . '</div>' );
+};
+$expect( Layout::validate( $inner ) === null && Layout::validate( $inner, true ) === $inner, 'Historic and new writes were confused.' );
+$changed = $nested;
+$changed['widgets']['details']['panels_data']['widgets']['flora']['text'] = 'Cape fynbos';
+$changed['grid_cells']['main']['style']                                   = array( 'background' => '#ffffff' );
+$old                                      = $nested;
+$old['widgets']['details']['panels_data'] = wp_json_encode( $inner );
+$prepared                                 = Widgets::prepare( $changed, $old );
+$check                                    = static function ( $stored ) use ( $expect, $inner ) {
+	$expect( array_keys( $stored['grids'] ) === array( 4 ) && array_keys( $stored['grid_cells'] ) === array( 'main' ), 'Outer grid references changed.' );
+	$expect( array_keys( $stored['widgets'] ) === array( 'details', 10000 ), 'Outer widget order changed.' );
+	$child = $stored['widgets']['details']['panels_data'];
+	$expect( array_keys( $child['widgets'] ) === array_keys( $inner['widgets'] ) && array_keys( $child['grid_cells'] ) === array( 7 ), 'Nested keys changed.' );
+	$expect( $child['widgets']['flora']['text'] === 'Cape fynbos' && $child['widgets']['tide']['text'] === 'High tide', 'Edited the wrong named widget.' );
+	$expect( $child['vendor'] === $inner['vendor'], 'Nested extension data lost.' );
+};
+$check( $prepared );
+$shuffled            = $changed;
+$shuffled['widgets'] = array_reverse( $shuffled['widgets'], true );
+$named               = $shuffled['widgets']['details']['panels_data']['widgets'];
+$shuffled['widgets']['details']['panels_data']['widgets'] = array_replace(
+	array(
+		0       => null,
+		38      => null,
+		'tide'  => null,
+		'flora' => null,
+	),
+	$named
+);
+$check( Widgets::prepare( $shuffled, $old ) );
+$dense                          = $changed;
+$dense['grids']                 = array_values( $dense['grids'] );
+$dense['grid_cells']            = array_values( $dense['grid_cells'] );
+$dense['grid_cells'][0]['grid'] = 0;
+$dense['widgets']               = array_values( $dense['widgets'] );
+foreach ( $dense['widgets'] as $key => $item ) {
+	$dense['widgets'][ $key ]['panels_info']['grid'] = 0;
+}
+$translated = Widgets::prepare( $dense, $old );
+$expect( $translated['widgets'][0]['panels_data'] === $prepared['widgets']['details']['panels_data'], 'Densifying an outer widget lost the previous nested map.' );
+$order = Layout::order( $old );
+$expect( $order['widgets'] === array( 'details', '10000' ) && $order['nested']->details['widgets'] === array( 'tide', '0', 'flora', '38' ), 'Numeric and named widget order is missing.' );
+$mount = SiteOrigin\Panels\Html::capture(
+	static function () use ( $old ) {
+		Editor::mount( 'panels_data', $old, 'data-so-post' );
+	}
+);
+$expect( strpos( $mount, 'data-so-order="' . esc_attr( wp_json_encode( $order ) ) . '"' ) !== false, 'The classic mount omitted the exact order of a nested map.' );
+$expect( ! Layout::order( Layout::emptyLayout() ), 'Ordinary lists included redundant order data.' );
+$assigned = Sidebars::single()->generate_sidebar_widget_ids( $prepared['widgets'], 38 );
+$child    = $assigned['details']['panels_data']['widgets'];
+$ids      = array_column( $child, 'so_sidebar_emulator_id' );
+$ids[]    = $assigned[10000]['so_sidebar_emulator_id'];
+$expect( count( array_unique( $ids ) ) === 5, 'Sparse keys assigned duplicate sidebar IDs.' );
+$expect( $child[0]['so_sidebar_emulator_id'] === 'text-3820000' && $child[38]['so_sidebar_emulator_id'] === 'text-3820038', 'Valid numeric IDs changed.' );
+$expect( $assigned === Sidebars::single()->generate_sidebar_widget_ids( $assigned, 38 ), 'Repeated saves reassigned a sidebar.' );
+$classic = wp_insert_post(
+	array(
+		'post_type'   => 'page',
+		'post_status' => 'draft',
+		'post_title'  => 'Sparse saved layout',
+	)
+);
+$page    = wp_insert_post(
+	array(
+		'post_type'   => 'page',
+		'post_status' => 'draft',
+		'post_title'  => 'Old layout in blocks',
+	)
+);
+try {
+	update_post_meta( $classic, 'panels_data', wp_slash( $old ) );
+	Admin::single()->save( $classic, $changed );
+	$current = get_post_meta( $classic, 'panels_data', true );
+	$check( $current );
+	$html = SiteOrigin_Panels::renderer()->render( $classic, false, $current );
+	$expect( strpos( $html, 'Cape fynbos' ) !== false && strpos( $html, 'High tide' ) !== false && strpos( $html, 'Outer text' ) !== false, 'Named rows failed to render.' );
+	$short = $changed;
+	unset( $short['widgets']['details']['panels_data']['widgets']['tide'] );
+	$rejected = false;
+	try {
+		Admin::single()->save( $classic, $short );
+	} catch ( InvalidArgumentException $error ) {
+		$rejected = true;
+	}
+	$expect( $rejected && get_post_meta( $classic, 'panels_data', true ) === $current, 'Partial nested submission changed saved data.' );
+	// Seed bytes written by an earlier version without turning them into a new import.
+	$store = static function ( $content ) use ( $page ) {
+		global $wpdb;
+		$wpdb->update( $wpdb->posts, array( 'post_content' => $content ), array( 'ID' => $page ) );
+		clean_post_cache( $page );
+	};
+	$write = static function ( $content ) use ( $page ) {
+		$request = new WP_REST_Request( 'POST', '/wp/v2/pages/' . $page );
+		$request->set_param( 'content', $content );
+		return rest_do_request( $request )->get_status();
+	};
+	$read  = static function () use ( $page ) {
+		return (string) get_post_field( 'post_content', $page, 'raw' );
+	};
+	$store( $body( $old ) );
+	$expect( $write( $body( $changed ) ) === 200, 'REST edit on the original block failed.' );
+	$check( parse_blocks( $read() )[0]['attrs']['panelsData'] );
+	$expect( $write( $body( $shuffled ) ) === 200, 'Round trip from JavaScript rejected a complete collection.' );
+	$check( parse_blocks( $read() )[0]['attrs']['panelsData'] );
+	$before = $read();
+	$expect( $write( $body( $short ) ) === 400 && $before === $read(), 'Incomplete nested REST save succeeded.' );
+	$expect( $write( $paragraph . $before ) === 200, 'A new sibling broke an existing keyed block.' );
+	$expect( $read() === $paragraph . $before, 'An unchanged block was rewritten when moved.' );
+	$store( $body( $old ) );
+	$expect( $write( $paragraph . $group( $body( $changed ) ) ) === 200, 'Moved and edited keyed block failed.' );
+	$check( parse_blocks( $read() )[1]['innerBlocks'][0]['attrs']['panelsData'] );
+	$expect( $write( $group( $body( $changed ), true ) ) === 200 && strpos( $read(), 'wp-block-group' ) !== false, 'Restricted group rejected.' );
+	$stored = parse_blocks( $read() )[0]['innerBlocks'][0];
+	$expect( $stored['innerHTML'] === '' && empty( $stored['attrs']['contentPreview'] ), 'Moving to a restricted group retained public HTML.' );
+	$expect( $write( serialize_block( $stored ) ) === 200 && strpos( parse_blocks( $read() )[0]['innerHTML'], 'Cape fynbos' ) !== false, 'Public copy did not return on leaving a group.' );
+	$store( $body( $old, '' ) );
+	$expect( $write( $paragraph . $body( $changed, '' ) ) === 200, 'An older block without an ID could not move with its fields.' );
+	$check( parse_blocks( $read() )[1]['attrs']['panelsData'] );
+	$store( $paragraph );
+	$expect( $write( $body( $changed ) ) === 400 && $read() === $paragraph, 'An unrecognized keyed import was accepted.' );
+	$area = Blocks::widgetAreas( array( 13 => array( 'content' => $paragraph . $body( $changed ) ) ), array( 13 => array( 'content' => $body( $old ) ) ) );
+	$expect( strpos( $area[13]['content'], $paragraph ) === 0, 'Widget area lost a sibling.' );
+	$check( parse_blocks( $area[13]['content'] )[1]['attrs']['panelsData'] );
+	$store( $body( $old, 'first' ) . $body( $old, 'second' ) );
+	$expect( $write( $body( $changed, 'second' ) . $paragraph . $body( $old, 'first' ) ) === 200, 'Two keyed blocks could not swap positions.' );
+	$swapped = parse_blocks( $read() );
+	$check( $swapped[0]['attrs']['panelsData'] );
+	$expect( $swapped[2]['attrs']['builder_id'] === 'first' && $swapped[2]['attrs']['panelsData'] === $old, 'Unedited sibling settings changed during a swap.' );
+	$store( $body( $old, 'first' ) );
+	$expect( $write( $body( $changed, 'different' ) ) === 400, 'An unrelated block borrowed a historical map from the same slot.' );
+	$expect( $write( $body( $changed, 'first' ) . $body( $changed, 'first' ) ) === 400, 'Two changed blocks reused the same saved keys.' );
+	$prior = $GLOBALS['post'] ?? null;
+	$store( $body( Layout::emptyLayout(), 'empty' ) . $group( $body( $old ) ) );
+	$GLOBALS['post'] = get_post( $page );
+	try {
+		Editor::enqueue();
+		$config   = implode( "\n", (array) wp_scripts()->get_data( Editor::SCRIPT, 'before' ) );
+		$expected = wp_json_encode(
+			array(
+				null,
+				array(
+					'order'     => $order,
+					'builderId' => 'layout-main',
+				),
+			)
+		);
+		$expect( strpos( $config, '"layoutOrders":' . $expected ) !== false, 'Gutenberg order data did not account for dense layouts.' );
+	} finally {
+		$GLOBALS['post'] = $prior;
+	}
+	WP_CLI::success( "$checks keyed layout checks passed." );
+} finally {
+	wp_delete_post( $classic, true );
+	wp_delete_post( $page, true );
+}

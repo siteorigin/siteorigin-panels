@@ -85,7 +85,12 @@ final class Sidebars {
 		if ( $depth >= Layout::MAX_DEPTH ) {
 			return $items;
 		}
-		$base = 10000 * $sequence++;
+		// Preserve the original numeric IDs, including gaps. Keep enough room
+		// for this level before assigning its children a new range.
+		$base      = 10000 * $sequence;
+		$segments  = max( 1, intdiv( count( $items ) + 9999, 10000 ) );
+		$sequence += $segments;
+		$next      = 0;
 		foreach ( $items as $i => $item ) {
 			if ( ! is_array( $item ) ) {
 				continue;
@@ -93,7 +98,14 @@ final class Sidebars {
 			$name   = Layout::info( $item )['class'] ?? '';
 			$widget = Widgets::resolve( $name );
 			if ( $widget ) {
-				$items[ $i ]['so_sidebar_emulator_id'] = $widget->id_base . '-' . $id . ( $base + (int) $i );
+				$offset = $i;
+				if ( ! is_int( $i ) || $i < 0 || $i >= $segments * 10000 ) {
+					while ( array_key_exists( $next, $items ) ) {
+						++$next;
+					}
+					$offset = $next++;
+				}
+				$items[ $i ]['so_sidebar_emulator_id'] = $widget->id_base . '-' . $id . ( $base + $offset );
 				$items[ $i ]['option_name']            = $widget->option_name;
 			}
 			if ( $name === 'SiteOrigin_Panels_Widgets_Layout' && is_array( $item['panels_data']['widgets'] ?? null ) ) {

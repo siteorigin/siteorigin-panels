@@ -133,11 +133,46 @@ final class Layout {
 		}
 		foreach ( array( 'grids', 'grid_cells', 'widgets' ) as $key ) {
 			$indexes = array_keys( $valid[ $key ] );
-			if ( $indexes !== array_keys( $indexes ) && $indexes !== array_keys( $stored[ $key ] ) ) {
+			if ( $indexes === array_keys( $stored[ $key ] ) ) {
+				continue;
+			}
+			if ( count( $stored[ $key ] ) === count( $indexes ) && ! array_diff_key( $stored[ $key ], $valid[ $key ] ) ) {
+				// JavaScript enumerates integer keys before names, including on a
+				// label-only edit. Preserve the saved order of the complete map.
+				$valid[ $key ] = array_replace( $stored[ $key ], $valid[ $key ] );
+			} elseif ( $indexes !== array_keys( $indexes ) ) {
 				return null;
 			}
 		}
 		return $valid;
+	}
+
+	/** Supply order separately because numeric keys move during JSON.parse. */
+	public static function order( $input, int $depth = 0 ): array {
+		$doc = self::decode( $input );
+		if ( ! $doc || $depth > self::MAX_DEPTH ) {
+			return array();
+		}
+		$order = array();
+		foreach ( array( 'grids', 'grid_cells', 'widgets' ) as $key ) {
+			$keys = array_keys( (array) ( $doc[ $key ] ?? array() ) );
+			if ( $keys !== array_keys( $keys ) ) {
+				$order[ $key ] = array_map( 'strval', $keys );
+			}
+		}
+		$nested = array();
+		foreach ( (array) ( $doc['widgets'] ?? array() ) as $key => $item ) {
+			if ( is_array( $item ) && isset( $item['panels_data'] ) && ( self::info( $item )['class'] ?? '' ) === 'SiteOrigin_Panels_Widgets_Layout' ) {
+				$child = self::order( $item['panels_data'], $depth + 1 );
+				if ( $child ) {
+					$nested[ $key ] = $child;
+				}
+			}
+		}
+		if ( $nested ) {
+			$order['nested'] = (object) $nested;
+		}
+		return $order;
 	}
 
 	/** Resolve positions in three linear passes, preserving the flat widget index. */

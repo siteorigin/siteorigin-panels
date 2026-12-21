@@ -128,9 +128,11 @@ final class Editor {
 		if ( $encoded === false ) {
 			$encoded = 'null';
 		}
+		$order = Layout::order( $data );
 		printf(
-			'<div data-so-builder %s%s><textarea hidden disabled name="%s">%s</textarea></div>',
+			'<div data-so-builder %s%s%s><textarea hidden disabled name="%s">%s</textarea></div>',
 			in_array( $context, array( 'data-so-post', 'data-so-home', 'data-so-nested' ), true ) ? $context : '',
+			$order ? Html::attributes( array( 'data-so-order' => wp_json_encode( $order ) ) ) : '',
 			$supports === null ? '' : Html::attributes( array( 'data-builder-supports' => wp_json_encode( $supports, JSON_HEX_AMP | JSON_HEX_TAG ) ) ),
 			esc_attr( $name ),
 			esc_textarea( $encoded )
@@ -277,6 +279,13 @@ final class Editor {
 				'editorUrl' => get_edit_post_link( $id, 'raw' ),
 			);
 		}
+		if ( $id && has_block( self::BLOCK, $post ) ) {
+			$orders = array();
+			self::orders( parse_blocks( $post->post_content ), $orders );
+			if ( array_filter( $orders ) ) {
+				$config['layoutOrders'] = $orders;
+			}
+		}
 		$config = apply_filters( 'siteorigin_panels_editor_config', $config );
 		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( $json !== false ) {
@@ -297,6 +306,23 @@ final class Editor {
 		}
 		do_action( 'siteorigin_panel_enqueue_admin_scripts' );
 		do_action( 'siteorigin_panel_enqueue_admin_styles' );
+	}
+
+	/** Match the client block traversal, including empty slots before any keyed layout. */
+	private static function orders( array $blocks, array &$orders ) {
+		foreach ( $blocks as $block ) {
+			if ( ( $block['blockName'] ?? null ) === self::BLOCK ) {
+				$attrs = $block['attrs'] ?? array();
+				$order = Layout::order( $attrs['panelsData'] ?? null );
+				$entry = $order ? array( 'order' => $order ) : null;
+				if ( $entry && is_string( $attrs['builder_id'] ?? null ) ) {
+					$entry['builderId'] = $attrs['builder_id'];
+				}
+				$orders[] = $entry;
+			} elseif ( ! empty( $block['innerBlocks'] ) ) {
+				self::orders( $block['innerBlocks'], $orders );
+			}
+		}
 	}
 
 	public static function widgets(): array {

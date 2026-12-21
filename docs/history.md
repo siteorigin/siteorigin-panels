@@ -82,6 +82,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 2b0641b0, b208660b, 180bfd44 | Twenty Sixteen needs the widget class disabled by default, with explicit preferences preserved. A theme can load the Layout block and editor callback a second time without changing the registered block or its configuration. | tests/extension-screens.php, tests/preferences.browser.mjs |
 | 3f66dc9a, dea7f666, de9268ac | Live Editor should return only its own saved post, editor selection must respect the document and the author’s explicit choice, and a dismissed classic-editor notice must stay dismissed. | tests/classic-choice.php and tests/classic-hint.browser.mjs |
 | a9ed3629 | The Yoast Open Graph excerpt must bypass the layout only for the nested head request. Keep the historical filter removable and preserve any independent decision to disable page rendering. | tests/seo.php checks a live Yoast image parser, video indexing, the excerpt and the following body. |
+| 09782d70, 0cc9a4a4, 950ce6bb | A sparse or named grid may already exist and two widgets must not share a sidebar ID. Adding a sibling in Gutenberg needs to preserve the original document and its inherited visibility. | tests/keyed-layouts.php checks classic forms, nested widgets, layout moves, mixed numeric keys, REST saves and widget areas. |
 
 ## Reviewing changes
 
