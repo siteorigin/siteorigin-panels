@@ -24,7 +24,15 @@ The old background opacity slider treated values 1 through 9 as tenths. A value 
 
 The existing **Legacy layout** option selects the much older float renderer. Leave it at the site's previous value. Forcing floats overrides the choice of flexbox or CSS Grid. **Classic** keeps the old float spacing and mobile breakpoint. **Modern** applies the newer spacing, right-to-left order and row-specific collapse settings while keeping the floats.
 
-One known exception affects some right-to-left pages. When the window changes width, a full-width background can extend past the viewport in Page Builder 2. The new renderer keeps that background inside the viewport in both modes.
+Check narrow columns, long URLs and full-width backgrounds. Page Builder 3 lets a long word break inside the column in both modes. On themes that previously allowed text to extend outside a column, the row can become taller. To compare the old word wrapping, add the following rule to the theme’s Additional CSS on the test site. Remove the rule if long words overlap nearby text or cause sideways scrolling on a phone.
+
+```css
+.panel-layout {
+	overflow-wrap: inherit;
+}
+```
+
+When the window changes width, a full-width background can extend past the viewport on some right-to-left pages in Page Builder 2. The new renderer keeps that background inside the viewport in both modes. With JavaScript disabled, the background may also cover a different width.
 
 Developers can query `siteorigin_panels_css_mode()` for `legacy` or `modern` and `siteorigin_panels_is_css_preview()` for a private preview. If you cache generated output, include the site ID and effective mode in the key and skip the cache in previews. The shared `siteorigin_css_mode` filter can set the normal display mode. A signed administrator preview takes precedence. These APIs change rendering only. Saved layout and block formats are independent of the styling choice.
 

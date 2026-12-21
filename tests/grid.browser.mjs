@@ -74,6 +74,25 @@ test(
 				? route.continue()
 				: route.abort(),
 		);
+		await t.test('Long words stay within Classic cells unless the theme opts out', async () => {
+			for (const mode of ['classic', 'legacy-classic']) {
+				await page.setContent(documentFor(mode));
+				await page.setViewportSize({ width: 390, height: 800 });
+				const widget = page.locator('#panel-317-0-0-0');
+				await widget.evaluate((node) => {
+					document.body.style.overflowWrap = 'normal';
+					node.textContent = 'LongWordWithoutSpaces'.repeat(16);
+				});
+				const wrap = () =>
+					widget.evaluate((node) => ({
+						wrapping: getComputedStyle(node).overflowWrap,
+						inside: node.scrollWidth <= node.clientWidth + 1,
+					}));
+				assert.deepEqual(await wrap(), { wrapping: 'break-word', inside: true });
+				await page.addStyleTag({ content: '.panel-layout { overflow-wrap: inherit; }' });
+				assert.deepEqual(await wrap(), { wrapping: 'normal', inside: false });
+			}
+		});
 		await t.test(
 			'Classic leaves the cell box model to the theme and keeps margin-only widgets unwrapped',
 			async () => {
