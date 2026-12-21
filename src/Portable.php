@@ -213,7 +213,7 @@ final class Portable {
 					$output = $title . ( ! empty( $data['autop'] ) || ! empty( $data['filter'] ) ? wpautop( $text( 'text' ) ) : $text( 'text' ) );
 					break;
 				default:
-					$output = $title . MissingWidget::body( $class, $data, $depth );
+					$output = MissingWidget::body( $class, $data, $depth, $title );
 			}
 		}
 		return self::safe( (string) apply_filters( 'siteorigin_panels_portable_widget', $output, $class, $data ) );

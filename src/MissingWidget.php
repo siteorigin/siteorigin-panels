@@ -41,15 +41,15 @@ final class MissingWidget {
 		return $layout && $depth < Layout::MAX_DEPTH ? Portable::layout( $layout, $depth + 1 ) : '';
 	}
 
-	public static function body( string $class, array $data, int $depth ): string {
+	public static function body( string $class, array $data, int $depth, string $heading = '' ): string {
 		$body = '';
 		switch ( $class ) {
 			case 'LSOW_Button_Widget':
-				return self::link( $data, 'text', 'href' );
+				return $heading . self::link( $data, 'text', 'href' );
 			case 'SiteOrigin_Widget_Button_Grid_Widget':
-				return self::buttons( $data );
+				return $heading . self::buttons( $data );
 			case 'SiteOrigin_Widget_Cta_Widget':
-				return wpautop( self::text( $data, 'sub_title' ) ) . self::link( (array) ( $data['button'] ?? array() ) );
+				return $heading . wpautop( self::text( $data, 'sub_title' ) ) . self::link( (array) ( $data['button'] ?? array() ) );
 			case 'SiteOrigin_Widget_Accordion_Widget':
 			case 'SiteOrigin_Widget_Anything_Carousel_Widget':
 			case 'SiteOrigin_Widget_Tabs_Widget':
@@ -152,8 +152,10 @@ final class MissingWidget {
 			case 'SiteOrigin_Widgets_ContactForm_Widget':
 				break;
 			default:
-				$body = wpautop( self::text( $data, 'text' ) ?: self::text( $data, 'content_text' ) );
+				// An arbitrary widget's title and text may be configuration, not page content.
+				// Its provider can opt into the portable or missing-widget filters.
+				return '';
 		}
-		return $body;
+		return $heading . $body;
 	}
 }

@@ -4,6 +4,8 @@ use SiteOrigin\Panels\Abilities;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Events;
 use SiteOrigin\Panels\Layouts;
+use SiteOrigin\Panels\Portable;
+use SiteOrigin\Panels\Renderer;
 use SiteOrigin\Panels\Sources;
 use SiteOrigin\Panels\Widgets;
 
@@ -49,13 +51,16 @@ $layout = array(
 			'extra'       => array( 'archive' => 'One\\Two\\Three' ),
 		),
 		array(
-			'panels_info' => array(
+			'panels_info'  => array(
 				'class'     => 'Unavailable_Chart_Widget',
 				'widget_id' => 'chart',
 				'grid'      => 0,
 				'cell'      => 0,
 			),
-			'data'        => array(
+			'title'        => 'Internal chart label',
+			'text'         => 'Draft legend',
+			'content_text' => 'Unused series',
+			'data'         => array(
 				'path'  => 'île/水',
 				'label' => 'High & low',
 			),
@@ -69,6 +74,35 @@ $parent = (object) array( 'post_id' => $id );
 $child  = (object) array( 'post_id' => $target );
 try {
 	$expect( $id && $target && $target !== $id, 'Create distinct disposable posts.' );
+	$empty       = false;
+	$placeholder = static function ( $html, $class, $args, $instance ) use ( &$empty ) {
+		if ( $class !== 'Unavailable_Chart_Widget' ) {
+			return $html;
+		}
+		$empty = $html === $args['before_widget'] . $args['after_widget'] && $instance['title'] === 'Internal chart label';
+		return $args['before_widget'] . 'Chart temporarily unavailable' . $args['after_widget'];
+	};
+	add_filter( 'siteorigin_panels_missing_widget', $placeholder, 10, 4 );
+	try {
+		$view = Renderer::single()->render( $id, false, $layout );
+		$expect( $empty && strpos( $view, 'Chart temporarily unavailable' ) !== false, 'A missing widget gives the original wrapper and settings to its provider.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_missing_widget', $placeholder );
+	}
+	$public = Renderer::single()->render( $id, false, $layout );
+	$copy   = Portable::layout( $layout );
+	foreach ( array( $public, $copy ) as $body ) {
+		$expect( strpos( $body, 'Tide at noon' ) !== false && ! preg_match( '/Internal chart label|Draft legend|Unused series/', $body ), 'Keep surrounding content without inventing a public fallback.' );
+	}
+	$chart = static function ( $html, $class, $values ) {
+		return $class === 'Unavailable_Chart_Widget' ? esc_html( $values['data']['label'] ) : $html;
+	};
+	add_filter( 'siteorigin_panels_portable_widget', $chart, 10, 3 );
+	try {
+		$expect( strpos( Portable::layout( $layout ), 'High &amp; low' ) !== false, 'A provider can identify the public caption explicitly.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_portable_widget', $chart );
+	}
 	foreach ( array( $layout, $single, $double ) as $value ) {
 		update_post_meta( $id, 'panels_data', wp_slash( $value ) );
 		$expect( Editor::document( $id )['widgets'][0]['extra'] === $layout['widgets'][0]['extra'], 'The editor lost an extension value.' );
