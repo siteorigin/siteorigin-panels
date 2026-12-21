@@ -1,4 +1,4 @@
-import { bool, string, fields, type Data } from './layout.ts';
+import { bool, detached, record, string, fields, type Data } from './layout.ts';
 import {
 	config,
 	display,
@@ -197,9 +197,12 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 		spec,
 		name,
 		label,
-		style,
-		value: raw,
-		onChange: set,
+		style: context.style,
+		value: context.style[name] ?? detached(spec.default),
+		onChange: (input: unknown) => set(detached(input)),
+		onChangeStyle: (next: Data) => {
+			if (record(next)) onChange(detached(next));
+		},
 		context,
 	});
 	if (custom) return custom;
@@ -400,7 +403,9 @@ export function Styles({
 	widgetClass,
 	onChange,
 }: StyleContext & { onChange: (next: Data) => void }) {
-	const context = { type, style, widgetClass };
+	// A control may update several related values at once. Never expose the
+	// shared row, cell or widget draft to a third-party callback.
+	const context = { type, style: detached(style), widgetClass };
 	const specs =
 		wp.hooks?.applyFilters(
 			'siteorigin.panels.styleFields',

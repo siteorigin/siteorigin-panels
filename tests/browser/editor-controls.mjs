@@ -179,8 +179,30 @@ test(
 								options: { soft: 'Soft', square: 'Square' },
 								default: 'soft',
 							},
+							clip: { label: 'Custom clip', type: 'text' },
 						},
 			);
+			wp.hooks.addFilter('siteorigin.panels.styleControl', 'test/clip', (control, field) => {
+				if (field.name !== 'clip') return control;
+				return wp.element.createElement(
+					'button',
+					{
+						type: 'button',
+						onClick: () => {
+							const proposal = {
+								...field.style,
+								clip: 213,
+								clip_fallback: 'movie.mp4',
+							};
+							field.onChangeStyle(proposal);
+							// Extensions can keep references after the callback returns.
+							proposal.clip = 0;
+							field.style.cuts.print = 'changed';
+						},
+					},
+					'Use sample clip',
+				);
+			});
 		});
 		await control(board, 'Add row').first().click();
 		await control(dialog(page), 'Row styles').click();
@@ -198,11 +220,14 @@ test(
 		assert.equal(await radio('Soft').isChecked(), true);
 		await radio('Soft').press('ArrowRight');
 		assert.equal(await radio('Square').isChecked(), true);
+		await control(dialog(page), 'Use sample clip').click();
 		await apply(page);
 		const result = (await layout(page)).grids[0].style;
 		assert.equal(result.background_image_size, 'thumbnail');
 		assert.deepEqual(result.cuts, { print: 'print', mobile: 'mobile' });
 		assert.equal(result.corner, 'square');
+		assert.equal(result.clip, 213);
+		assert.equal(result.clip_fallback, 'movie.mp4');
 	},
 );
 

@@ -13,6 +13,7 @@ import {
 	getBlocks,
 	gutenberg,
 	layout,
+	menu,
 	open,
 	post,
 	saveBlock,
@@ -468,10 +469,36 @@ export async function checkClonedOrder(t) {
 	const destination = seed(t, false, true);
 	const title = cli('post', 'get', String(id), '--field=post_title');
 	const before = inspect(id, false);
-	await open(page, 'post.php?post=' + destination + '&action=edit&siteorigin_panels=1');
+	await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
 	const board = classic(page);
-	await control(board, 'Layouts').click();
 	const modal = dialog(page);
+	await page.evaluate(() => {
+		wp.hooks.addFilter(
+			'siteorigin.panels.libraryActions',
+			'test/portable',
+			(node, { layout }) => {
+				window.exportedCopy = structuredClone(layout);
+				layout.custom.code = 'changed';
+				return node;
+			},
+		);
+	});
+	await menu(board, 'More layout actions', 'Layouts and import');
+	await control(modal, 'Cancel').click();
+	const exported = await page.evaluate(() => window.exportedCopy);
+	assert.equal(exported.custom.code, '007');
+	assert.deepEqual(
+		exported.widgets.map((widget) => widget.title || widget.panels_info.label),
+		names,
+	);
+	assert.deepEqual(
+		exported.widgets[2].panels_data.widgets.map((widget) => widget.title),
+		nested,
+	);
+	assert.equal((await layout(page)).custom.code, '007');
+	assert.ok(await form(page).isDisabled());
+	await open(page, 'post.php?post=' + destination + '&action=edit&siteorigin_panels=1');
+	await control(board, 'Layouts').click();
 	await control(modal, 'Import file').click();
 	const incomplete = structuredClone(before[0].doc);
 	delete incomplete.widgets.details;

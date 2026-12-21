@@ -1,7 +1,15 @@
 import { failure, label, layoutTab } from './config.ts';
 import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
-import { detached, targets, widgetAt, write, type Page, type Side, type Target } from './layout.ts';
+import {
+	detached,
+	portable,
+	targets,
+	widgetAt,
+	type Page,
+	type Side,
+	type Target,
+} from './layout.ts';
 import { Placement } from './placement.tsx';
 import { Preview } from './preview.tsx';
 import { copied, discardCopied, previousCopy } from './clipboard.ts';
@@ -45,7 +53,7 @@ export function LayoutLibrary({
 	const [view, changeView] = useState(localView);
 	const fileLabel = layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels'));
 	const libraryActions = wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
-		layout: detached(write(page)),
+		layout: detached(portable(page)),
 		onImport: pick,
 	}) as React.ReactNode;
 	const [section, setSection] = useState<Section>(paste ? 'clipboard' : 'layouts');

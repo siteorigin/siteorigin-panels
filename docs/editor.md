@@ -93,8 +93,8 @@ Use `wp.hooks` with your own namespace. Every action and filter in the following
 | Filter | Initial value and arguments |
 | --- | --- |
 | `styleFields` | Field definitions and `{ type, style, widgetClass }`. The scope is `row`, `cell` or `widget`. Return a new field map. |
-| `styleControl` | `null` and `{ spec, name, label, style, value, onChange, context }`. Return a React control or keep the provided value. |
-| `libraryActions` | `null` and `{ layout, onImport }`. Return React controls. Pass the chosen layout to `onImport` for insertion through normal history. |
+| `styleControl` | `null` and `{ spec, name, label, style, value, onChange, onChangeStyle, context }`. Return a React control or keep the provided value. Use `onChange(value)` for a single field. To change related fields together, pass the complete next style to `onChangeStyle({ ...style, image, image_size })`. |
+| `libraryActions` | `null` and `{ layout, onImport }`. The layout is a detached, portable copy. Return React controls. Pass the chosen layout to `onImport` for insertion through normal history. |
 | `menuActions` | An action list and `{ context, subject, element, getTransfer }`. An entry has `label` and `run` with optional `priority` and `confirm`. |
 | `beforeApplyWidget` | The proposed widget, original widget and a Boolean for new widgets. Return a widget containing `info` and `instance`. |
 | `convertWidget` | `null`, normalized class name, instance and widget metadata. Return a nonempty array of Gutenberg blocks only if the conversion retains the required data. |
