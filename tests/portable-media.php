@@ -33,6 +33,161 @@ $expect( false !== strpos( $sound, '/original.mp3' ), 'A nested source replaced 
 $closed = Portable::safe( '<video></video><audio><source src="/sound.mp3"></audio>' );
 $expect( false === strpos( strstr( $closed, '</video>', true ), '/sound.mp3' ), 'An earlier player acquired a sibling URL.' );
 
+$video = Portable::widget(
+	'WP_Widget_Media_Video',
+	array(
+		'title'   => 'Hike & swim',
+		'url'     => '/tour.HD.MP4?x=3&y=5',
+		'content' => '<track kind="captions" srclang="en" src="/tour.vtt"><span></span>',
+		'loop'    => true,
+	)
+);
+$expect( false !== strpos( $video, '<h3>Hike &amp; swim</h3>' ) && false !== strpos( $video, '<video ' ) && false !== strpos( $video, '/tour.HD.MP4?' ) && false !== strpos( $video, 'controls' ) && false !== strpos( $video, 'loop=' ), 'Direct video must be playable.' );
+$expect( false !== strpos( $video, '/tour.vtt' ) && false === strpos( $video, '<span' ) && false === strpos( $video, 'autoplay' ), 'Preserve video captions, without starting playback.' );
+$link = Portable::widget( 'WP_Widget_Media_Video', array( 'url' => 'https://vimeo.com/123456' ) );
+$expect( false !== strpos( $link, '<a href="https://vimeo.com/123456">' ) && false === strpos( $link, '<video' ), 'Use a real link for a hosted player.' );
+$audio = Portable::widget(
+	'WP_Widget_Media_Audio',
+	array(
+		'mp3'     => '/interview.mp3',
+		'loop'    => 'false',
+		'preload' => 'none',
+	)
+);
+$expect( false !== strpos( $audio, '<audio ' ) && false !== strpos( $audio, '/interview.mp3' ) && false !== strpos( $audio, 'preload="none"' ) && false === strpos( $audio, 'loop' ), 'Alternative audio format and settings must survive.' );
+$external = Portable::widget(
+	'WP_Widget_Media_Image',
+	array(
+		'url'       => '/outside.jpg',
+		'caption'   => 'Outside <em>town</em>',
+		'width'     => 350,
+		'link_type' => 'none',
+		'link_url'  => '/old-link/',
+	)
+);
+$expect( false !== strpos( $external, 'width="350"' ) && false !== strpos( $external, 'alt=""' ) && false !== strpos( $external, '<figcaption>Outside <em>town</em></figcaption>' ) && false === strpos( $external, '/old-link/' ), 'Respect custom image dimensions, caption and explicit no-link selection.' );
+
+$attachments = array();
+$parent      = 0;
+$photo       = static function ( string $slug ) use ( &$attachments ): int {
+	$file = wp_upload_bits( 'so-' . $slug . '.png', null, file_get_contents( ABSPATH . WPINC . '/images/media/default.png' ) );
+	if ( $file['error'] ) {
+		throw new RuntimeException( $file['error'] );
+	}
+	$id = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'image/png',
+			'post_title'     => $slug,
+			'post_excerpt'   => 'Caption ' . $slug . ' [coast]',
+			'post_status'    => 'inherit',
+		),
+		$file['file']
+	);
+	if ( ! $id ) {
+		wp_delete_file( $file['file'] );
+		throw new RuntimeException( 'Could not add an image to the media library.' );
+	}
+	$attachments[] = $id;
+	update_post_meta( $id, '_wp_attachment_image_alt', 'Alt ' . $slug );
+	list( $width, $height ) = getimagesize( $file['file'] );
+	wp_update_attachment_metadata(
+		$id,
+		array(
+			'width'  => $width,
+			'height' => $height,
+			'file'   => get_post_meta( $id, '_wp_attached_file', true ),
+		)
+	);
+	return $id;
+};
+try {
+	$one    = $photo( 'beach' );
+	$two    = $photo( 'lagoon' );
+	$custom = array(
+		'attachment_id'     => $one,
+		'size'              => 'custom',
+		'width'             => 12,
+		'height'            => 12,
+		'caption'           => 'Edited caption',
+		'alt'               => 'Edited alt',
+		'link_type'         => 'custom',
+		'link_url'          => '/location/',
+		'link_target_blank' => true,
+		'link_rel'          => 'nofollow',
+	);
+	$image  = Portable::widget( 'WP_Widget_Media_Image', $custom );
+	$expect( false !== strpos( $image, 'Edited alt' ) && false !== strpos( $image, 'Edited caption' ) && false === strpos( $image, 'Caption beach' ), 'An edited image must keep its own text.' );
+	$expect( false !== strpos( $image, 'href="/location/"' ) && false !== strpos( $image, 'rel="nofollow noopener"' ) && false !== strpos( $image, 'target="_blank"' ), 'Keep the link, relationship and target.' );
+	$custom['link_type'] = 'post';
+	$image               = Portable::widget( 'WP_Widget_Media_Image', $custom );
+	$expect( false !== strpos( $image, 'href="' . esc_url( get_attachment_link( $one ) ) . '"' ) && false === strpos( $image, '/location/' ), 'Switching to the attachment page left a stale link.' );
+	$gallery = array(
+		'ids'       => array( $two, '0', $one, $one, array( $one ), -$one ),
+		'columns'   => 2,
+		'link_type' => 'file',
+	);
+	$view    = Portable::widget( 'WP_Widget_Media_Gallery', $gallery );
+	$expect( substr_count( $view, '<img ' ) === 2 && false !== strpos( $view, 'Alt lagoon' ) && strpos( $view, 'Alt lagoon' ) < strpos( $view, 'Alt beach' ) && false !== strpos( $view, 'Caption lagoon &#91;coast&#93;' ), 'Retain the authored order and captions once per image.' );
+	$expect( false !== strpos( $view, 'href="' . esc_url( wp_get_attachment_url( $one ) ) . '"' ) && substr_count( $view, 'max-width:100%' ) === 2, 'Use linked, responsive gallery images.' );
+	$gallery['ids'] = "$two, $one";
+	$expect( false !== strpos( Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Alt lagoon' ), 'Read comma-separated gallery selections.' );
+	$expect( '' === Portable::widget( 'WP_Widget_Media_Gallery', array( 'ids' => array() ) ), 'An empty gallery cannot include unrelated attachments.' );
+	update_post_meta(
+		$two,
+		'siteorigin_premium_meta',
+		array(
+			'toggle_visibility' => array(
+				'target' => 'content',
+				'action' => 'disabled',
+			),
+		)
+	);
+	$view = Portable::widget( 'WP_Widget_Media_Gallery', $gallery );
+	$expect( false === strpos( $view, 'lagoon' ) && false !== strpos( $view, 'Alt beach' ), 'Skip a restricted image without losing a public neighbor.' );
+	$custom['attachment_id'] = $two;
+	$custom['url']           = wp_get_attachment_url( $two );
+	$expect( '' === Portable::widget( 'WP_Widget_Media_Image', $custom ), 'Do not fall back to a cached address for a restricted attachment.' );
+	$parent = wp_insert_post(
+		array(
+			'post_title'    => 'Staff itinerary',
+			'post_status'   => 'publish',
+			'post_password' => 'coast',
+		)
+	);
+	$expect(
+		$parent && wp_update_post(
+			array(
+				'ID'          => $one,
+				'post_parent' => $parent,
+			)
+		) === $one,
+		'Could not attach the image to its parent.'
+	);
+	$expect( '' === Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'The gallery included a picture from a password-protected post.' );
+	wp_update_post(
+		array(
+			'ID'            => $parent,
+			'post_status'   => 'private',
+			'post_password' => '',
+		)
+	);
+	$expect( '' === Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Do not save private attachments in a public gallery.' );
+	wp_update_post(
+		array(
+			'ID'          => $parent,
+			'post_status' => 'publish',
+		)
+	);
+	$expect( false !== strpos( Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Alt beach' ), 'Check the current publication status of an attachment parent.' );
+} finally {
+	foreach ( $attachments as $attachment_id ) {
+		wp_delete_attachment( $attachment_id, true );
+	}
+	if ( $parent ) {
+		wp_delete_post( $parent, true );
+	}
+}
+
 $sample = array(
 	'grids'      => array( array( 'cells' => 2 ) ),
 	'grid_cells' => array(),

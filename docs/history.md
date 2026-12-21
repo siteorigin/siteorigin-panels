@@ -133,6 +133,7 @@ This record links older commits on the develop branch to observable behavior in 
 | Widgets Bundle 578f4b3b, a5b2a1c7 | Bundle 1 used its base file constant for individual assets. Only request the shared canvas stylesheet when the active package ships it. Both the AJAX frame and editor preview use the same check. | `tests/editor-defaults.php` |
 | f5d22a7d, 2b0641b0, 1a40dee9, 8ad9c928, 3f66dc9a | Sites with separate display and post-type options still depend on the old mobile spacing, parallax mode and editor. Use the same stored values for defaults and the first explicit save. Reading preferences must not migrate them. | `tests/lifecycle.php`, `tests/preferences.php` |
 | 17a61a4f, 0a5ad378, ad137b67, f21f2416 | Extension callers rely on optional arguments, public data and the distinction between a loop that has never run and a completed query. Check defaults as well as names, types, access and inheritance. Verify markup capture groups separately. | `tests/public-contract.php`, `tests/post-loop.php` |
+| 51dc9df6, f64cc7fb | The WordPress media widgets are valid saved layout data. Keep attachment selections, order and links when generating plain HTML without a gallery shortcode or a player script. | `tests/portable-media.php` covers Media Library images, captions, private attachments, hosted links and native audio and video. |
 
 ## Reviewing changes
 

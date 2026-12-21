@@ -54,6 +54,8 @@ Open **Tools → Page Builder → Check saved copies** as a site administrator. 
 
 The report checks stored HTML without calling widgets or shortcodes. A copy can be stale even when HTML is present. A page with only a preview in the block attributes can be empty once Page Builder is off.
 
+Check the captions and links in the WordPress Image and Gallery widgets. A refreshed copy keeps selected, public images in their saved order, including galleries set to shuffle. Attachments on private, password-protected or restricted posts can be left out. Direct audio and video files use browser controls. A hosted video such as Vimeo becomes a link. Check playback in a browser that supports the file format.
+
 On a mixed page, Page Builder refreshes only its own Layout blocks. The report also counts separate Widgets Bundle blocks, including blocks inside Groups, in `bundle_blocks`. With the companion tool active, administrators can choose **Review widget blocks** to check that page in Widgets Bundle. Check synced patterns on their own editing screens. When you use both tools on the same page, review the result after each change and undo the changes in reverse order.
 
 | Report status | What to check |

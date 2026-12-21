@@ -191,15 +191,21 @@ final class Portable {
 						}
 					}
 					break;
-				case 'SiteOrigin_Widget_Image_Widget':
+				case 'WP_Widget_Media_Gallery':
+				case 'WP_Widget_Media_Audio':
+				case 'WP_Widget_Media_Video':
 				case 'WP_Widget_Media_Image':
+					$media  = PortableMedia::render( $class, $data );
+					$output = $media !== '' ? $title . $media : '';
+					break;
+				case 'SiteOrigin_Widget_Image_Widget':
 					$media = $data['image'] ?? $data['attachment_id'] ?? '';
 					$image = is_numeric( $media ) ? wp_get_attachment_image( (int) $media, 'large', false, array( 'alt' => $text( 'alt' ) ) ) : '';
-					$src   = $text( 'image_fallback' ) ?: $text( 'url' );
-					if ( ! $image && $src && ( $class === 'WP_Widget_Media_Image' || $text( 'image_fallback' ) ) ) {
+					$src   = $text( 'image_fallback' );
+					if ( ! $image && $src ) {
 						$image = '<img src="' . esc_url( $src ) . '" alt="' . esc_attr( $text( 'alt' ) ) . '">';
 					}
-					$output = $title . self::link( $class === 'WP_Widget_Media_Image' ? $text( 'link_url' ) : $text( 'url' ), $image ?: '' );
+					$output = $title . self::link( $text( 'url' ), $image ?: '' );
 					break;
 				case 'WP_Widget_Custom_HTML':
 					$output = $title . $text( 'content' );
