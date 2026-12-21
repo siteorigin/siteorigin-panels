@@ -259,6 +259,35 @@ if (process.env.WP_TEST_POLYLANG === '1')
 				await board.locator('.sop-card-main').first().waitFor();
 				await addText(page, board, heading, body);
 				await board.locator('.sop-card-main').nth(1).waitFor();
+				// The editor account is English. A new draft already knows the
+				// page language before it has been saved to the database.
+				const request = page.waitForRequest((request) => {
+					if (
+						request.method() !== 'POST' ||
+						!/siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i.test(request.url())
+					)
+						return false;
+					return request.postDataJSON().panelsData.widgets.length === 2;
+				});
+				await control(board, 'Live editor').click();
+				assert.equal((await request).postDataJSON().previewLanguage, language);
+				const checkFrame = async (frame) => {
+					await frame.getByText(body).waitFor();
+					assert.equal(
+						await frame.locator('html').getAttribute('dir'),
+						block ? 'ltr' : 'rtl',
+					);
+					assert.match(
+						await frame.locator('html').getAttribute('lang'),
+						block ? /^fr(?:-|$)/ : /^ar(?:-|$)/,
+					);
+					assert.equal(
+						await frame.locator('body').evaluate((el) => el.classList.contains('rtl')),
+						!block,
+					);
+				};
+				await checkFrame(dialog(page).frameLocator('iframe.sop-frame'));
+				await control(dialog(page), 'Close').last().click();
 				let id;
 				// A widget restriction can differ from the document language.
 				// Changing or clearing it should affect that instance alone.
@@ -272,8 +301,10 @@ if (process.env.WP_TEST_POLYLANG === '1')
 					id = block ? await saveBlock(page) : await saveClassic(page);
 					if (block) board = await gutenberg(page, id);
 					await board.waitFor();
-					if (await board.locator('.sop-preview-edit').count())
+					if (await board.locator('.sop-preview-edit').count()) {
+						await checkFrame(board.frameLocator('iframe.sop-frame'));
 						await board.locator('.sop-preview-edit').click();
+					}
 					await board.locator('.sop-card-main').nth(1).waitFor();
 					assert.equal(await page.locator('#post_lang_choice').inputValue(), language);
 					assert.deepEqual(await switcher(), names);

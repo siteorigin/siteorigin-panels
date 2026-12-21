@@ -8,6 +8,7 @@ import { checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkSiteEditor } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
+import { checkRtl } from './browser/editor-rtl.mjs';
 
 if (process.env.WP_TEST_EDITOR_PREMIUM === '1')
 	test(
@@ -35,4 +36,11 @@ if (process.env.WP_TEST_EDITOR_SIDEBARS === '1')
 		'Classic and block widgets, the Customizer and the frontend agree on a registered widget instance',
 		{ skip, timeout: 180000 },
 		checkSidebars,
+	);
+
+if (process.env.WP_TEST_EDITOR_RTL === '1')
+	test(
+		'An Arabic WordPress account can resize from the keyboard, use narrow menus and save bidirectional content across editors',
+		{ skip, timeout: 120000 },
+		checkRtl,
 	);

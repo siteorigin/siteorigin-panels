@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from '../editor/layout.ts';
-import { viewport, plainLayout, previewExtent } from '../editor/preview-document.ts';
+import { viewport, plainLayout, previewExtent, shell } from '../editor/preview-document.ts';
+
+test('Preview shells carry the resolved document language and the WordPress RTL body class', () => {
+	const arabic = shell([], true, 'rtl', 'ar_EG');
+	assert.match(arabic, /<html lang="ar-EG" dir="rtl">/);
+	assert.match(arabic, /<body class="rtl">/);
+	const english = shell([], false, 'ltr', 'en-US');
+	assert.match(english, /<html lang="en-US" dir="ltr">/);
+	assert.match(english, /<body>/);
+	assert.match(shell([], false, 'auto', ''), /<html lang="en" dir="ltr">/);
+});
 
 test('Fitting a passive preview keeps viewport heights stable and limits very tall documents', () => {
 	const style = { height: '147px' };

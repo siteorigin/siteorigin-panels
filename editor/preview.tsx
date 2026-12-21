@@ -15,7 +15,13 @@ const { useEffect, useRef, useState, useLayoutEffect } = wp.element;
 const { sprintf } = wp.i18n;
 
 export type { Device } from './preview-document.ts';
-type Response = { html: string; css: string; contentPreview?: string };
+type Response = {
+	html: string;
+	css: string;
+	contentPreview?: string;
+	previewLang?: string;
+	previewDir?: 'ltr' | 'rtl';
+};
 type Snapshot = {
 	page: Page;
 	response: Response;
@@ -55,6 +61,29 @@ export function Devices({ device, set }: { device: Device; set: (device: Device)
 	);
 }
 
+// The language picker belongs to the current post, not every referenced
+// record shown in a template or queried by a block. A new translation can
+// have a selection before Polylang has attached anything to its draft.
+function usePreviewLanguage(postId: number) {
+	const current = postId === config.postId;
+	const [language, select] = useState(
+		() => document.querySelector<HTMLSelectElement>('select#post_lang_choice')?.value,
+	);
+	useEffect(() => {
+		if (!current) return;
+		function changed() {
+			select(document.querySelector<HTMLSelectElement>('select#post_lang_choice')?.value);
+		}
+		function listen(event: Event) {
+			if ((event.target as HTMLElement | null)?.id === 'post_lang_choice') changed();
+		}
+		changed();
+		document.addEventListener('change', listen, true);
+		return () => document.removeEventListener('change', listen, true);
+	}, [current]);
+	return current ? language || undefined : undefined;
+}
+
 export function Preview({
 	page,
 	edit,
@@ -68,6 +97,7 @@ export function Preview({
 	supports,
 }: Props) {
 	const postId = usePostId();
+	const previewLanguage = usePreviewLanguage(postId);
 	const frame = useRef<HTMLIFrameElement>(null);
 	const holder = useRef<HTMLDivElement>(null);
 	const [space, resize] = useState({ width: 0, height: 0, canvas: 0 });
@@ -145,7 +175,7 @@ export function Preview({
 				);
 		}, 20000);
 		const request = window.setTimeout(() => {
-			post<Response>('preview', { postId, panelsData: write(page) }, signal)
+			post<Response>('preview', { postId, panelsData: write(page), previewLanguage }, signal)
 				.then((reply) => {
 					if (signal.aborted) return;
 					if (!reply || typeof reply.html !== 'string' || typeof reply.css !== 'string')
@@ -160,8 +190,8 @@ export function Preview({
 					const source = shell(
 						config.previewStyles || [],
 						interactive,
-						document.documentElement.dir,
-						document.documentElement.lang,
+						reply.previewDir || document.documentElement.dir,
+						reply.previewLang || document.documentElement.lang,
 					);
 					const reuse = plainLayout(page, reply.html, legacy().live_editor_swap_widgets);
 					const frameKey = [postId, source, reuse ? 'static' : ++generation.current].join(
@@ -185,7 +215,7 @@ export function Preview({
 			window.clearTimeout(request);
 			window.clearTimeout(timeout);
 		};
-	}, [page, session, postId, interactive]);
+	}, [page, session, postId, previewLanguage, interactive]);
 	// A static update reuses the document and swaps its managed content.
 	// A new shell is populated only once the fresh frame has finished loading.
 	useLayoutEffect(() => {

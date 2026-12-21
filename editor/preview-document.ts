@@ -76,7 +76,9 @@ export function shell(
 		(interactive
 			? '<style>[data-so-edit]{cursor:pointer}[data-so-edit]:is(:hover,:focus-visible){outline:2px solid #1574b9!important;outline-offset:-2px;box-shadow:0 0 0 3px #fff8}[data-so-edit] :is(a,button,input,textarea,select){pointer-events:none!important}</style>'
 			: '') +
-		'</head><body><main data-so-preview></main></body></html>'
+		'</head><body' +
+		(direction === 'rtl' ? ' class="rtl"' : '') +
+		'><main data-so-preview></main></body></html>'
 	);
 }
 

@@ -179,6 +179,9 @@ test(
 		await page.route(previewRequest, async (route) => {
 			const response = await route.fetch();
 			const data = await response.json();
+			// The page has a right-to-left locale independent of the admin.
+			data.previewDir = 'rtl';
+			data.previewLang = 'ar';
 			data.html = data.html.replace(
 				'Look back over the bay.',
 				'Look back over the bay.<iframe width="600" height="320" title="Coast map" src="' +
