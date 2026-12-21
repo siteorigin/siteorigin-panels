@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T23:19:29+00:00\n"
+"POT-Creation-Date: 2026-12-21T23:38:32+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -769,19 +769,19 @@ msgstr ""
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
-#: src/Drafts.php:60
+#: src/Drafts.php:56
 msgid "A newer version is available. Check the latest changes before saving again."
 msgstr ""
 
-#: src/Drafts.php:96
+#: src/Drafts.php:92
 msgid "You cannot edit this document."
 msgstr ""
 
-#: src/Drafts.php:118
+#: src/Drafts.php:114
 msgid "The recovery copy is incomplete."
 msgstr ""
 
-#: src/Drafts.php:135
+#: src/Drafts.php:131
 msgid "Could not save a recovery copy."
 msgstr ""
 
@@ -1295,11 +1295,11 @@ msgstr ""
 msgid "The original document is unavailable."
 msgstr ""
 
-#: src/Layouts.php:41
+#: src/Layouts.php:37
 msgid "You need editing access to view this layout."
 msgstr ""
 
-#: src/Layouts.php:115
+#: src/Layouts.php:111
 msgid "The post could not be found."
 msgstr ""
 
@@ -1405,61 +1405,61 @@ msgstr ""
 msgid "Additional arguments"
 msgstr ""
 
-#: src/Library.php:40
+#: src/Library.php:41
 msgid "Layouts Directory"
 msgstr ""
 
-#: src/Library.php:105
+#: src/Library.php:106
 msgid "Prebuilt Layouts"
 msgstr ""
 
-#: src/Library.php:114
+#: src/Library.php:115
 msgid "Import/Export"
 msgstr ""
 
 #. translators: %s is a plural post type label such as Pages.
-#: src/Library.php:118
+#: src/Library.php:119
 #, php-format
 msgid "Clone: %s"
 msgstr ""
 
-#: src/Library.php:155
-#: src/LibraryRequests.php:155
+#: src/Library.php:156
+#: src/LibraryRequests.php:147
 msgid "This file does not contain a layout."
 msgstr ""
 
-#: src/Library.php:241
+#: src/Library.php:242
 msgid "This layout is unavailable or cannot be edited."
 msgstr ""
 
-#: src/Library.php:270
+#: src/Library.php:271
 msgid "Theme Defined Layouts"
 msgstr ""
 
-#: src/Library.php:330
+#: src/Library.php:331
 #: assets/editor.js:5
 msgid "Untitled"
 msgstr ""
 
-#: src/Library.php:383
+#: src/Library.php:384
 msgid "The imported widget has too many nested fields."
 msgstr ""
 
-#: src/LibraryRequests.php:150
-#: src/LibraryRequests.php:255
+#: src/LibraryRequests.php:142
+#: src/LibraryRequests.php:253
 msgid "The selected layout exceeds the size limit."
 msgstr ""
 
-#: src/LibraryRequests.php:202
+#: src/LibraryRequests.php:196
 #: src/StyleForms.php:51
 msgid "You cannot edit this layout."
 msgstr ""
 
-#: src/LibraryRequests.php:252
+#: src/LibraryRequests.php:250
 msgid "Choose a layout export to import."
 msgstr ""
 
-#: src/LibraryRequests.php:276
+#: src/LibraryRequests.php:274
 msgid "Choose a complete layout to export."
 msgstr ""
 
@@ -1921,47 +1921,51 @@ msgstr ""
 msgid "The original was restored but the downgrade snapshot could not be removed."
 msgstr ""
 
-#: src/Routes.php:52
+#: src/Routes.php:15
+msgid "Enter a whole number within the allowed range."
+msgstr ""
+
+#: src/Routes.php:72
 msgid "Provide the styles for a row, column or widget."
 msgstr ""
 
-#: src/Routes.php:59
+#: src/Routes.php:79
 msgid "Choose a valid widget."
 msgstr ""
 
-#: src/Routes.php:64
+#: src/Routes.php:84
 msgid "Choose a valid column."
 msgstr ""
 
-#: src/Routes.php:73
+#: src/Routes.php:93
 msgid "Check the field values and try again."
 msgstr ""
 
-#: src/Routes.php:75
+#: src/Routes.php:95
 msgid "Could not load the additional style controls."
 msgstr ""
 
-#: src/Routes.php:83
+#: src/Routes.php:103
 msgid "Provide the original HTML to check for a layout."
 msgstr ""
 
-#: src/Routes.php:94
+#: src/Routes.php:114
 msgid "Provide up to 20 layouts at a time."
 msgstr ""
 
-#: src/Routes.php:101
+#: src/Routes.php:121
 msgid "Check the layouts before analyzing this page."
 msgstr ""
 
-#: src/Routes.php:115
+#: src/Routes.php:135
 msgid "Could not preview an incomplete layout."
 msgstr ""
 
-#: src/Routes.php:153
+#: src/Routes.php:173
 msgid "Widget unavailable."
 msgstr ""
 
-#: src/Routes.php:184
+#: src/Routes.php:204
 msgid "Choose a registered widget."
 msgstr ""
 
