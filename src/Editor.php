@@ -157,6 +157,18 @@ final class Editor {
 		}
 	}
 
+	/** The sandbox inherits neither global theme rules nor the font faces printed by core in wp_head. */
+	private static function themeCss(): string {
+		$css = function_exists( 'wp_get_global_stylesheet' ) ? (string) wp_get_global_stylesheet() : '';
+		if ( function_exists( 'wp_print_font_faces' ) ) {
+			$markup = Html::capture( 'wp_print_font_faces' );
+			if ( preg_match_all( '~<style\b[^>]*>([^<]*)</style>~i', $markup, $matches ) ) {
+				$css .= "\n" . implode( "\n", $matches[1] );
+			}
+		}
+		return $css;
+	}
+
 	public static function enqueue() {
 		if ( self::$configured || ! wp_script_is( self::SCRIPT, 'registered' ) ) {
 			return;
@@ -228,7 +240,7 @@ final class Editor {
 				'cache'                     => (object) array(),
 			),
 			'nonce'             => wp_create_nonce( 'so-panels-admin' ),
-			'previewThemeCss'   => function_exists( 'wp_get_global_stylesheet' ) ? (string) wp_get_global_stylesheet() : '',
+			'previewThemeCss'   => self::themeCss(),
 			'previewStyles'     => array_values(
 				array_unique(
 					array_filter(

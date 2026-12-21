@@ -53,7 +53,12 @@ try {
 	remove_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
 	$expect( isset( $settings['previewStyles'] ) && in_array( get_stylesheet_uri(), $settings['previewStyles'], true ), 'Theme CSS missing from preview.' );
 	$expected = function_exists( 'wp_get_global_stylesheet' ) ? wp_get_global_stylesheet() : '';
-	$expect( isset( $settings['previewThemeCss'] ) && $settings['previewThemeCss'] === $expected, 'Global styles missing from the editor frame.' );
+	$expect( isset( $settings['previewThemeCss'] ) && substr( $settings['previewThemeCss'], 0, strlen( $expected ) ) === $expected, 'Global styles missing from the editor frame.' );
+	if ( function_exists( 'wp_print_font_faces' ) ) {
+		$fonts = SiteOrigin\Panels\Html::capture( 'wp_print_font_faces' );
+		$extra = substr( $settings['previewThemeCss'], strlen( $expected ) );
+		$expect( strpos( $extra, '<' ) === false && substr_count( $extra, '@font-face' ) === substr_count( $fonts, '@font-face' ), 'The preview must receive only font rules, with no HTML wrapper.' );
+	}
 	WP_CLI::success( "$checks editor default checks passed." );
 } finally {
 	foreach ( $filters as $key => $callback ) {
