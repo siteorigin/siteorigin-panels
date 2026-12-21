@@ -97,10 +97,22 @@ function details(
 		change = (value) => apply(rowEdit(page, subject, { ...row, fields: value }), label);
 	} else if ('position' in subject) {
 		const widget = widgetAt(page, subject);
-		data = { ...widget.info, values: widget.instance };
+		data = {
+			...widget.info,
+			grid: page.rows[subject.row].id ?? subject.row,
+			cell: subject.column,
+			cell_index: subject.position,
+			values: widget.instance,
+		};
 		change = (value) => {
 			const { values, ...info } = value;
 			if (!record(values)) return;
+			// Layout operations own placement. Displaying the current position
+			// must not add derived fields when an extension only changes a label.
+			for (const key of ['grid', 'cell', 'cell_index']) {
+				if (key in widget.info) info[key] = widget.info[key];
+				else delete info[key];
+			}
 			apply(
 				widgetEdit(page, subject, {
 					...widget,

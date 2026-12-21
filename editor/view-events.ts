@@ -43,6 +43,7 @@ function widgetView(scope: Scope, key: string) {
 				...item.info,
 				grid: page.rows[address.row].id ?? address.row,
 				cell: address.column,
+				cell_index: address.position,
 				id: item.info.id ?? address.position,
 				values: item.instance,
 			};

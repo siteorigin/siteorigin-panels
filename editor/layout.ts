@@ -286,7 +286,7 @@ export function write(page: Page, snapshot = false): Layout {
 				grid: sameIndex(fields.grid, id),
 				index: sameIndex(fields.index, ci),
 			});
-			for (const widget of column.widgets) {
+			for (const [position, widget] of column.widgets.entries()) {
 				const info = widget.info;
 				const location: Data = {
 					...info,
@@ -295,7 +295,17 @@ export function write(page: Page, snapshot = false): Layout {
 					id: sameIndex(info.id, widgets.length),
 				};
 				if ('widget_index' in location) location.widget_index = widgets.length;
-				if ('cell_index' in location) location.cell_index = ci;
+				// A widget's cell_index is its position within a column. Leave
+				// optional saved metadata alone when the widget did not move.
+				const original = page.initial?.[ri]?.columns[ci]?.widgets[position];
+				if (
+					'cell_index' in info &&
+					(original?.key !== widget.key ||
+						info.grid !== location.grid ||
+						info.cell !== location.cell ||
+						info.id !== location.id)
+				)
+					location.cell_index = sameIndex(info.cell_index, position);
 				widgets.push({
 					...nestedFields(widget.instance, widget.nestedOrder),
 					[widget.placement]: location,

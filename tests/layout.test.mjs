@@ -154,6 +154,41 @@ test('widget edits preserve storage order until the user also changes the layout
 	assert.equal(graph.write(update).grids[0].label, 'New');
 });
 
+test('A moved widget uses its position in the destination cell, independently of the column number', () => {
+	const data = seed();
+	data.widgets = [0, 0, 1, 1, 2].map((slot, id) => ({
+		text: String(id),
+		panels_info: {
+			class: 'WP_Widget_Text',
+			grid: slot === 2 ? 1 : 0,
+			cell: slot % 2,
+			id,
+			cell_index: [0, 1, 0, 1, 84][id],
+		},
+	}));
+	const page = graph.read(data);
+	const from = { row: 0, column: 0, position: 0 };
+	const to = { row: 0, column: 1, position: 2 };
+	const moved = graph.widgetMove(page, from, to);
+	const positions = (value) =>
+		graph
+			.write(value)
+			.widgets.map(({ text, panels_info: info }) => [text, info.cell, info.cell_index]);
+	assert.deepEqual(positions(moved), [
+		['1', 0, 0],
+		['2', 1, 0],
+		['3', 1, 1],
+		['0', 1, 2],
+		['4', 0, 84],
+	]);
+	const copy = graph.widgetInsert(moved, to, graph.cloneWidget(graph.widgetAt(moved, to)));
+	assert.deepEqual(positions(copy).slice(3, 5), [
+		['0', 1, 2],
+		['0', 1, 3],
+	]);
+	assert.deepEqual(graph.write(page), data);
+});
+
 test('moving widgets and rows is atomic even when source and destination coincide', () => {
 	const seedData = seed();
 	const page = graph.read(seedData);

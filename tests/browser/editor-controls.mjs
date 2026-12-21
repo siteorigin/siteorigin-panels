@@ -33,7 +33,12 @@ test(
 			window.SiteOriginPanels.events.on(
 				'contextual_menu_action',
 				({ context, model, action }) => {
-					window.contextActions.push([context, model.get('class'), action]);
+					window.contextActions.push([
+						context,
+						model.get('class'),
+						action,
+						model.get('cell_index'),
+					]);
 					if (action === 'tag') model.set('label', 'Tagged widget');
 				},
 			);
@@ -54,7 +59,7 @@ test(
 		await page.keyboard.press('Enter');
 		await control(dialog(page), 'Continue').click();
 		assert.deepEqual(await page.evaluate(() => window.contextActions), [
-			['widget', 'WP_Widget_Text', 'tag'],
+			['widget', 'WP_Widget_Text', 'tag', 0],
 		]);
 		await board.getByText('Tagged widget', { exact: true }).waitFor();
 		await card.press('Shift+F10');
@@ -606,11 +611,12 @@ test(
 			assert.deepEqual(
 				await page.evaluate(() => [
 					window.firstCard.model.get('cell'),
+					window.firstCard.model.get('cell_index'),
 					window.firstCard.cell.el.dataset.soColumnIndex,
 					window.firstCard.el.isConnected,
 					window.activeBoard.model.get('data').widgets[0].panels_info.cell,
 				]),
-				[1, '1', true, 1],
+				[1, 0, '1', true, 1],
 			);
 			await page.evaluate(() => {
 				window.firstCard.model.set('label', 'Moved caption');
