@@ -1,0 +1,75 @@
+<?php
+/**
+ * Public, unnamespaced extension API. Keep logic in the new services so editing
+ * and programmatic clients see the same data and rendering behavior.
+ */
+use SiteOrigin\Panels\Plugin;
+use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\Settings;
+use SiteOrigin\Panels\Renderer;
+use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Widgets;
+
+defined('ABSPATH') || exit;
+
+foreach ([
+	'SiteOrigin_Panels' => 'Plugin',
+	'SiteOrigin_Panels_Settings' => 'Settings',
+	'SiteOrigin_Panels_Renderer' => 'Renderer',
+	'SiteOrigin_Panels_Css_Builder' => 'Css',
+	'SiteOrigin_Panels_Styles' => 'Styles',
+	'SiteOrigin_Panels_Styles_Admin' => 'StyleFields',
+	'SiteOrigin_Panels_Admin' => 'Admin',
+	'SiteOrigin_Panels_Compat_Layout_Block' => 'Blocks',
+] as $alias => $name) {
+	class_alias('SiteOrigin\\Panels\\' . $name, $alias);
+}
+
+function siteorigin_panels_url($path = '') {
+	return plugins_url(ltrim((string) $path, '/'), SITEORIGIN_PANELS_BASE_FILE);
+}
+
+function siteorigin_panels_setting($key = '') {
+	return Settings::single()->get($key);
+}
+
+function siteorigin_panels_is_home() {
+	return Plugin::is_home();
+}
+
+function siteorigin_panels_is_panel($can_edit = false) {
+	return Plugin::is_panel($can_edit);
+}
+
+function siteorigin_panels_get_home_page_data() {
+	return Plugin::single()->get_home_page_data();
+}
+
+function siteorigin_panels_render($post_id = false, $enqueue_css = true, $panels_data = false) {
+	return Plugin::renderer()->render($post_id, $enqueue_css, $panels_data);
+}
+
+function siteorigin_panels_generate_css($post_id, $panels_data = false) {
+	return Plugin::renderer()->generate_css($post_id, $panels_data);
+}
+
+function siteorigin_panels_process_raw_widgets($widgets, $old_widgets = false, $escape_classes = false) {
+	return SiteOrigin_Panels_Admin::single()->process_raw_widgets($widgets, $old_widgets, $escape_classes);
+}
+
+function siteorigin_panels_the_widget($widget_info, $instance, $grid, $cell, $panel, $is_first, $is_last, $post_id = false, $style_wrapper = '') {
+	Plugin::renderer()->the_widget($widget_info, $instance, $grid, $cell, $panel, $is_first, $is_last, $post_id, $style_wrapper);
+}
+
+function siteorigin_panels_activate() {
+	Plugin::activate();
+}
+
+function siteorigin_panels_plugin_activation_install_url($plugin, $plugin_name, $source = false) {
+	$slug = sanitize_key(basename(dirname($plugin)));
+	if (current_user_can('activate_plugins') && file_exists(WP_PLUGIN_DIR . '/' . $slug . '/' . $slug . '.php')) {
+		$path = $slug . '/' . $slug . '.php';
+		return wp_nonce_url(add_query_arg(['action' => 'activate', 'plugin' => $path], admin_url('plugins.php')), 'activate-plugin_' . $path);
+	}
+	return add_query_arg(['s' => $slug, 'tab' => 'search'], admin_url('plugin-install.php'));
+}

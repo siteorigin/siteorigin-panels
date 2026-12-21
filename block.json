@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "siteorigin-panels/layout-block",
+  "title": "SiteOrigin Layout",
+  "category": "design",
+  "icon": "layout",
+  "description": "Arrange widgets in a responsive layout, with a readable copy saved in the page.",
+  "keywords": ["page builder", "grid", "columns"],
+  "textdomain": "siteorigin-panels",
+  "attributes": {
+    "panelsData": { "type": "object" },
+    "contentPreview": { "type": "string" },
+    "soFallback": { "type": "string", "source": "html" },
+    "anchor": { "type": "string" }
+  },
+  "supports": {
+    "html": false,
+    "anchor": true,
+    "align": ["wide", "full"]
+  }
+}

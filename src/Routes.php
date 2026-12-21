@@ -1,0 +1,87 @@
+<?php
+namespace SiteOrigin\Panels;
+
+final class Routes {
+	const API = 'siteorigin-panels/v3';
+
+	public static function register() {
+		foreach (['preview','form','widget','layouts/(?P<slug>[a-zA-Z0-9_-]+)'] as $endpoint) {
+			$layout = strpos($endpoint, 'layouts/') === 0;
+			register_rest_route(self::API, '/' . $endpoint, [
+				'methods' => $layout ? 'GET' : 'POST',
+				'permission_callback' => [self::class, 'allowed'],
+				'callback' => [self::class, $layout ? 'layout' : $endpoint],
+				'args' => [
+					'postId' => ['type' => 'integer', 'minimum' => 0, 'default' => 0],
+				],
+			]);
+		}
+	}
+
+	public static function allowed($request) {
+		$id = (int) $request->get_param('postId');
+		if ($id) {
+			return current_user_can('edit_post', $id);
+		}
+		return current_user_can('edit_posts') || current_user_can('edit_pages') || current_user_can('edit_theme_options');
+	}
+
+	private static function error($message) {
+		return new \WP_Error('siteorigin_panels_invalid', $message, ['status' => 400]);
+	}
+
+	public static function layout($request) {
+		$layouts = (array) apply_filters('siteorigin_panels_prebuilt_layouts', []);
+		$spec = $layouts[$request['slug']] ?? null;
+		$data = $spec ? Layout::validate(apply_filters('siteorigin_panels_prebuilt_layout', $spec, $request['slug']), true) : null;
+		return $data ? ['panelsData' => $data] : self::error(__('Layout unavailable.', 'siteorigin-panels'));
+	}
+
+	public static function preview($request) {
+		$id = (int) $request['postId'];
+		$key = $id ?: 'preview';
+		$input = Layout::decode($request['panelsData']);
+		if (!Layout::validate($input, true)) {
+			return self::error(__('Could not preview an incomplete layout.', 'siteorigin-panels'));
+		}
+		$old = $GLOBALS['post'] ?? null;
+		$previous = $GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] ?? false;
+		try {
+			if ($id) {
+				$GLOBALS['post'] = get_post($id);
+			}
+			$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = true;
+			$data = Widgets::prepare($input, null, true);
+			$renderer = Renderer::single();
+			$html = $renderer->render($key, false, $data, $tree, true);
+			$css = $renderer->generate_css($key, $data, $tree) . $renderer->print_inline_css(true);
+			return ['html' => $html, 'css' => $css, 'contentPreview' => Portable::layout($data)];
+		} catch (\InvalidArgumentException $error) {
+			return self::error($error->getMessage());
+		} finally {
+			$GLOBALS['post'] = $old;
+			$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = $previous;
+		}
+	}
+
+	public static function form($request) {
+		$class = Layout::widgetClass($request['widgetClass']);
+		if (!$class || !is_array($request['instance']) || !Widgets::resolve($class)) {
+			return self::error(__('Widget unavailable.', 'siteorigin-panels'));
+		}
+		$values = Widgets::clean($request['instance']);
+		return Widgets::form($class, $values);
+	}
+
+	public static function widget($request) {
+		$class = Layout::widgetClass($request['widgetClass']);
+		if (!$class || !is_array($request['instance']) || !Widgets::resolve($class)) {
+			return self::error(__('Choose a registered widget.', 'siteorigin-panels'));
+		}
+		try {
+			return ['instance' => Widgets::update($class, $request['instance'], [], !current_user_can('unfiltered_html'))];
+		} catch (\InvalidArgumentException $error) {
+			return self::error($error->getMessage());
+		}
+	}
+}

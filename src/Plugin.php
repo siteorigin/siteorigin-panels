@@ -1,0 +1,168 @@
+<?php
+namespace SiteOrigin\Panels;
+
+final class Plugin {
+	public $container = [];
+	private $inContent = false;
+
+	public static function single(): self {
+		static $plugin;
+		return $plugin ?? ($plugin = new self());
+	}
+
+	public function __construct() {
+		StyleFields::register();
+		Editor::register();
+		Blocks::register();
+		Admin::single();
+		add_action('widgets_init', [$this, 'widgets_init']);
+		add_action('after_setup_theme', [Settings::single(), 'clear_cache'], 100);
+		add_action('update_option_' . Settings::OPTION, [Settings::single(), 'clear_cache']);
+		add_action('wp_enqueue_scripts', [$this, 'generate_post_css'], 20);
+		add_action('wp_head', [self::renderer(), 'print_inline_css'], 99);
+		add_action('wp_footer', [self::renderer(), 'print_inline_css'], 19);
+		add_action('dynamic_sidebar_before', [self::renderer(), 'enter_widget_area'], 10, 0);
+		add_action('dynamic_sidebar_after', [self::renderer(), 'leave_widget_area'], 10, 0);
+		add_filter('the_content', [$this, 'generate_post_content'], 12);
+		add_filter('body_class', [$this, 'body_class']);
+		add_filter('siteorigin_panels_data', [$this, 'process_panels_data'], 5);
+		add_filter('siteorigin_panels_widget_class', [Layout::class, 'widgetClass'], 5);
+	}
+
+	public static function activate() {
+		add_option('siteorigin_panels_initial_version', SITEORIGIN_PANELS_VERSION, '', false);
+	}
+
+	public static function renderer() {
+		return Renderer::single();
+	}
+
+	public static function is_home() {
+		return is_front_page() && (bool) siteorigin_panels_setting('home-page');
+	}
+
+	public static function is_panel($can_edit = false) {
+		$id = get_the_ID();
+		return $id && (!$can_edit || current_user_can('edit_post', $id)) && (get_post_meta($id, 'panels_data', true) || has_block(Editor::BLOCK, $id));
+	}
+
+	public static function is_live_editor() {
+		return !empty($_GET['siteorigin_panels_live_editor']) && current_user_can('edit_post', get_the_ID());
+	}
+
+	public static function preview_url() {
+		return add_query_arg('siteorigin_panels_live_editor', '1', get_preview_post_link() ?: home_url('/'));
+	}
+
+	public static function container_settings() {
+		return (array) apply_filters('siteorigin_panels_container_settings', ['css_override' => false, 'container' => siteorigin_panels_setting('full-width-container')]);
+	}
+
+	public function get_home_page_data() {
+		$id = get_option('siteorigin_panels_home_page_id') ?: get_option('page_on_front');
+		$data = $id ? get_post_meta($id, 'panels_data', true) : false;
+		if (!$data && siteorigin_panels_setting('home-page-default')) {
+			$available = apply_filters('siteorigin_panels_prebuilt_layouts', []);
+			$data = $available[siteorigin_panels_setting('home-page-default')] ?? [];
+		}
+		return $data ?: [];
+	}
+
+	public function generate_post_content($content) {
+		$post = $GLOBALS['post'] ?? null;
+		if (!$post instanceof \WP_Post || $this->inContent || post_password_required($post) || is_feed() ||
+			(defined('REST_REQUEST') && REST_REQUEST && ($_GET['context'] ?? '') === 'edit') ||
+			!apply_filters('siteorigin_panels_filter_content_enabled', true, $post)) {
+			return $content;
+		}
+		$source = get_post_meta($post->ID, 'panels_data', true);
+		if (!$source) {
+			return $content;
+		}
+		$this->inContent = true;
+		try {
+			$html = self::renderer()->render($post->ID, true, $source);
+			return $html !== '' ? $html : $content;
+		} finally {
+			$this->inContent = false;
+		}
+	}
+
+	public function generate_post_css() {
+		$post = get_queried_object();
+		if (!$post instanceof \WP_Post || post_password_required($post)) {
+			return;
+		}
+		$layout = get_post_meta($post->ID, 'panels_data', true);
+		if (!$layout && !has_block(Editor::BLOCK, $post)) {
+			return;
+		}
+		$renderer = self::renderer();
+		$renderer->enqueue_styles();
+		if ($layout && siteorigin_panels_setting('output-css-header') !== 'never') {
+			$renderer->add_inline_css($post->ID, $renderer->generate_css($post->ID, $layout));
+		}
+	}
+
+	public function get_post_id() {
+		return get_the_ID() ?: get_queried_object_id();
+	}
+
+	public function body_class($classes) {
+		if (self::is_panel()) {
+			$classes[] = 'siteorigin-panels';
+			$classes[] = 'siteorigin-panels-before-js';
+		}
+		if (self::is_home()) {
+			$classes[] = 'siteorigin-panels-home';
+		}
+		return $classes;
+	}
+
+	public function widgets_init() {
+		require_once __DIR__ . '/builtins.php';
+		foreach (['Layout', 'PostContent', 'PostLoop'] as $widget) {
+			register_widget('SiteOrigin_Panels_Widgets_' . $widget);
+		}
+	}
+
+	public function process_panels_data($data) {
+		if (!is_array($data) || !is_array($data['widgets'] ?? null)) {
+			return $data;
+		}
+		$counter = [];
+		foreach ($data['widgets'] as $index => $widget) {
+			if (!is_array($widget)) {
+				continue;
+			}
+			$meta = Layout::info($widget);
+			if (!is_scalar($meta['grid'] ?? null) || !is_scalar($meta['cell'] ?? null)) {
+				continue;
+			}
+			$key = $meta['grid'] . ':' . $meta['cell'];
+			$meta['cell_index'] = $counter[$key] ?? 0;
+			$counter[$key] = $meta['cell_index'] + 1;
+			if (!isset($widget['panels_info'])) {
+				unset($data['widgets'][$index]['info']);
+			}
+			$data['widgets'][$index]['panels_info'] = $meta;
+		}
+		return $data;
+	}
+
+	public static function front_css_url() {
+		return self::renderer()->front_css_url();
+	}
+
+	public static function get_widget_instance($class_or_hash) {
+		return Widgets::registered($class_or_hash);
+	}
+
+	public static function display_premium_teaser() {
+		return apply_filters('siteorigin_premium_upgrade_teaser', false);
+	}
+
+	public static function premium_url($featured_addon = false) {
+		return 'https://siteorigin.com/premium/' . ($featured_addon ? '#' . sanitize_title($featured_addon) : '');
+	}
+}

@@ -1,0 +1,279 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/**
+ * Render against the WordPress widget registry. The renderer does not mutate the
+ * saved layout or share widget state between instances, posts or nested layouts.
+ */
+class Renderer {
+	private static $depth = 0;
+	private $styles = [];
+	private $printed = [];
+	private $area = 0;
+	private $preview = false;
+	public $inline_css = [];
+	public $container = [];
+
+	public static function single() {
+		static $renderers = [];
+		$class = static::class;
+		if (!isset($renderers[$class])) {
+			$renderers[$class] = new static();
+		}
+		return $renderers[$class];
+	}
+
+	public function canonicalize_layout_id($id) {
+		if (is_int($id) || (is_string($id) && preg_match('/^[a-z0-9_-]{1,200}\z/i', $id))) {
+			return $id;
+		}
+		$text = is_string($id) ? $id : json_encode($id);
+		return 'gb_c' . substr(hash('sha256', gettype($id) . '|' . $text), 0, 20);
+	}
+
+	public function enter_widget_area() {
+		++$this->area;
+	}
+
+	public function leave_widget_area() {
+		$this->area = max(0, $this->area - 1);
+	}
+
+	public function get_panels_layout_data($panels_data) {
+		$data = Layout::validate($panels_data, true);
+		return $data ? Layout::tree($data) : [];
+	}
+
+	public function generate_css($post_id, $panels_data = false, $layout_data = false) {
+		$data = is_array($layout_data) && is_array($panels_data) ? $panels_data : Layout::get($post_id, $panels_data);
+		if (!$data) {
+			return '';
+		}
+		$rows = is_array($layout_data) ? $layout_data : apply_filters('siteorigin_panels_layout_data', Layout::tree($data), $post_id);
+		return $rows ? Grid::compile($this->canonicalize_layout_id($post_id), $data, $rows) : '';
+	}
+
+	public function enqueue_styles() {
+		wp_enqueue_style('siteorigin-panels-front');
+		wp_enqueue_script('siteorigin-panels-front');
+	}
+
+	public function add_inline_css($post_id, $css) {
+		if (!is_string($css) || !$css || strpos($css, '<') !== false) {
+			return false;
+		}
+		$id = $this->canonicalize_layout_id($post_id);
+		$this->inline_css[$id] = $css;
+		if (!isset($this->printed[$id]) || $this->printed[$id] !== $css) {
+			$this->styles[$id] = $css;
+		}
+		return did_action('wp_footer') > 0;
+	}
+
+	public function print_inline_css($return_css = false) {
+		$css = (string) apply_filters('siteorigin_panels_inline_styles', implode('', $this->styles));
+		if (strpos($css, '<') !== false || $css === '') {
+			return '';
+		}
+		if ($return_css) {
+			return $css;
+		}
+		$this->printed = $this->styles + $this->printed;
+		$this->styles = [];
+		if (wp_style_is('siteorigin-panels-front', 'enqueued') && !wp_style_is('siteorigin-panels-front', 'done')) {
+			wp_print_styles(['siteorigin-panels-front']);
+		}
+		printf('<style id="%s">%s</style>' . "\n", esc_attr(wp_unique_id('siteorigin-panels-layouts-')), $css);
+		return '';
+	}
+
+	public function render($post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = [], $is_preview = false) {
+		$post_id = $post_id ?: get_the_ID();
+		if (self::$depth >= Layout::MAX_DEPTH) {
+			return '';
+		}
+		$previous = $GLOBALS['siteorigin_panels_current_post'] ?? null;
+		if ($previous === $post_id && apply_filters('siteorigin_panels_renderer_current_post_check', true)) {
+			return '';
+		}
+		$oldPreview = $this->preview;
+		$this->preview = $oldPreview || $is_preview;
+		$GLOBALS['siteorigin_panels_current_post'] = $post_id;
+		++self::$depth;
+		try {
+			$data = Layout::get($post_id, $panels_data);
+			if (!$data || !$data['grids']) {
+				return '';
+			}
+			$id = $this->canonicalize_layout_id($post_id);
+			do_action('siteorigin_panels_ai_layout_loaded', $data, $post_id);
+			$layout_data = apply_filters('siteorigin_panels_layout_data', Layout::tree($data), $post_id);
+			if (!is_array($layout_data) || !$layout_data) {
+				return '';
+			}
+			$classes = apply_filters('siteorigin_panels_layout_classes', ['panel-layout'], $post_id, $data);
+			$attrs = apply_filters('siteorigin_panels_layout_attributes', [
+				'id' => 'pl-' . $id, 'class' => Html::tokens($classes),
+			], $post_id, $data);
+
+			$html = Html::capture(function () use ($attrs, $layout_data, $id, $data) {
+				echo Html::div($attrs);
+				echo apply_filters('siteorigin_panels_before_content', '', $data, $id);
+				foreach ($layout_data as $index => $row) {
+					if (is_array($row) && apply_filters('siteorigin_panels_output_row', true, $row, $index, $data, $id)) {
+						$this->row($row, $index, $id, $data);
+					}
+				}
+				echo apply_filters('siteorigin_panels_after_content', '', $data, $id);
+				echo '</div>';
+				do_action('siteorigin_panels_after_render', $data, $id);
+			});
+
+			if ($enqueue_css) {
+				$this->enqueue_styles();
+				$css = $this->generate_css($id, $data, $layout_data);
+				if ($this->add_inline_css($id, $css)) {
+					$html = Html::capture(function () { $this->print_inline_css(); }) . $html;
+				}
+			}
+			return apply_filters('siteorigin_panels_render', $html, $post_id, $GLOBALS['post'] ?? null);
+		} finally {
+			--self::$depth;
+			$this->preview = $oldPreview;
+			$GLOBALS['siteorigin_panels_current_post'] = $previous;
+		}
+	}
+
+	private function row(array $row, $index, $id, array $data) {
+		$key = $id . '-' . Layout::identifier($index);
+		$style = (array) ($row['style'] ?? []);
+		$wrapper = Styles::wrapper('row', $style, $key);
+		$classes = ['panel-grid', $wrapper ? 'panel-has-style' : 'panel-no-style'];
+		$allEmpty = !array_filter(array_column($row['cells'] ?? [], 'widgets'));
+		if ($allEmpty && siteorigin_panels_setting('display-empty-rows-with-background') &&
+			(!empty($style['background']) || !empty($style['background_image_attachment']))) {
+			$classes[] = 'panel-empty-row-has-background';
+		}
+		if (Styles::has_overlay($row)) {
+			$classes[] = 'panel-has-overlay';
+		}
+		$attrs = [
+			'id' => 'pg-' . $key, 'data-so-row' => $index,
+			'class' => Html::tokens(apply_filters('siteorigin_panels_row_classes', $classes, $row)),
+		];
+		$attrs = apply_filters('siteorigin_panels_row_attributes', $attrs, $row);
+		echo apply_filters('siteorigin_panels_before_row', '', $row, $attrs);
+		echo Html::div($attrs), $wrapper;
+		echo apply_filters('siteorigin_panels_inside_row_before', '', $row);
+		foreach (($row['cells'] ?? []) as $column => $cell) {
+			if (!is_array($cell)) {
+				continue;
+			}
+			if (empty($cell['style']['class']) && !empty($style['cell_class'])) {
+				$cell['style']['class'] = $style['cell_class'];
+			}
+			$this->cell($cell, $index, $column, $id, $data);
+		}
+		echo apply_filters('siteorigin_panels_inside_row_after', '', $row);
+		echo $wrapper ? '</div></div>' : '</div>';
+		echo apply_filters('siteorigin_panels_after_row', '', $row, $attrs);
+	}
+
+	private function cell(array $cell, $row, $column, $id, array $data) {
+		$key = $id . '-' . Layout::identifier($row) . '-' . Layout::identifier($column);
+		$classes = ['panel-grid-cell'];
+		if (empty($cell['widgets'])) {
+			$classes[] = 'panel-grid-cell-empty';
+		}
+		if (Styles::has_overlay($cell)) {
+			$classes[] = 'panel-has-overlay';
+		}
+		$classes = apply_filters('siteorigin_panels_cell_classes', $classes, $cell);
+		$classes = apply_filters('siteorigin_panels_row_cell_classes', $classes, $data, $cell);
+		$attrs = ['id' => 'pgc-' . $key, 'class' => Html::tokens($classes), 'data-so-cell' => $column];
+		$attrs = apply_filters('siteorigin_panels_cell_attributes', $attrs, $cell);
+		$attrs = apply_filters('siteorigin_panels_row_cell_attributes', $attrs, $data, $cell);
+		$wrapper = Styles::wrapper('cell', (array) ($cell['style'] ?? []), $key);
+		echo apply_filters('siteorigin_panels_before_cell', '', $cell, $attrs);
+		echo Html::div($attrs), $wrapper;
+		echo apply_filters('siteorigin_panels_inside_cell_before', '', $cell);
+		$widgets = (array) ($cell['widgets'] ?? []);
+		$count = count($widgets);
+		$offset = 0;
+		foreach ($widgets as $index => $widget) {
+			$first = $offset++ === 0;
+			if (!is_array($widget) || !apply_filters('siteorigin_panels_output_widget', true, $widget, $row, $column, $index, $data, $id)) {
+				continue;
+			}
+			$position = Layout::info($widget);
+			$decor = Styles::wrapper('widget', (array) ($position['style'] ?? []), $key . '-' . Layout::identifier($index));
+			$this->the_widget($position, Widgets::values($widget), $row, $column, $index, $first, $offset === $count, $id, $decor);
+		}
+		echo apply_filters('siteorigin_panels_inside_cell_after', '', $cell);
+		echo $wrapper ? '</div></div>' : '</div>';
+		echo apply_filters('siteorigin_panels_after_cell', '', $cell, $attrs);
+	}
+
+	public function the_widget($widget_info, $instance, $grid_index, $cell_index, $widget_index, $is_first, $is_last, $post_id = false, $style_wrapper = '') {
+		$class = Layout::widgetClass($widget_info['class'] ?? '');
+		$object = Widgets::resolve($class, (array) $instance);
+		$instance = apply_filters('siteorigin_panels_widget_instance', $instance, $object, $class);
+		if (!is_array($instance)) {
+			return;
+		}
+		$position = implode('-', array_map([Layout::class, 'identifier'], [$grid_index, $cell_index, $widget_index]));
+		$key = 'panel-' . $this->canonicalize_layout_id($post_id ?: get_the_ID()) . '-' . $position;
+		$classes = ['so-panel'];
+		if (siteorigin_panels_setting('add-widget-class')) {
+			$classes[] = 'widget';
+		}
+		if ($object) {
+			$classes[] = 'widget_' . $object->id_base;
+			$classes[] = $object->widget_options['classname'] ?? '';
+		}
+		if ($is_first) {
+			$classes[] = 'panel-first-child';
+		}
+		if ($is_last) {
+			$classes[] = 'panel-last-child';
+		}
+		if (Styles::has_overlay($widget_info)) {
+			$classes[] = 'panel-has-overlay';
+		}
+		$classes = apply_filters('siteorigin_panels_widget_classes', $classes, $class, $instance, $widget_info);
+		$attributes = apply_filters('siteorigin_panels_widget_attributes', [
+			'id' => $key,
+			'class' => Html::tokens($classes),
+			'data-index' => $widget_info['widget_index'] ?? $widget_info['id'] ?? $widget_index,
+		], $widget_info);
+		$parts = explode('{{title}}', wp_kses_post((string) siteorigin_panels_setting('title-html')), 2);
+		$args = apply_filters('siteorigin_panels_widget_args', [
+			'widget_id' => 'widget-' . $position,
+			'before_widget' => Html::div($attributes), 'after_widget' => '</div>',
+			'before_title' => count($parts) === 2 ? $parts[0] : '<h3 class="widget-title">',
+			'after_title' => $parts[1] ?? '</h3>',
+		]);
+		$args['before_widget'] .= $style_wrapper . apply_filters('siteorigin_panels_inside_widget_before', '', $widget_info);
+		$args['after_widget'] = apply_filters('siteorigin_panels_inside_widget_after', '', $widget_info) . ($style_wrapper ? '</div>' : '') . $args['after_widget'];
+		$replacement = apply_filters('siteorigin_panels_the_widget_html', '', $object, $args, $instance);
+		if ($replacement !== '') {
+			echo $replacement;
+		} elseif ($object) {
+			// Keep a secondary query or a form widget from changing the outer loop.
+			echo Html::capture(function () use ($object, $args, $instance) {
+				$object->widget($args, $instance);
+			});
+		} else {
+			$fallback = $args['before_widget'] . Portable::widget($class, $instance) . $args['after_widget'];
+			echo apply_filters('siteorigin_panels_missing_widget', $fallback, $class, $args, $instance);
+		}
+	}
+
+	public function front_css_url() {
+		return siteorigin_panels_url('assets/front.css');
+	}
+
+	public function sanitize_attribute_key($attr = null) {
+		return Html::key($attr);
+	}
+}
