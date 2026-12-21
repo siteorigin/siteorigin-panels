@@ -42,7 +42,12 @@ try {
 	$expect( 10 === has_action( 'enqueue_block_editor_assets', array( $blocks, 'enqueue_layout_block_editor_assets' ) ), 'Missing assets callback.' );
 
 	set_current_screen( 'dashboard' );
-	$expect( '.shell' === apply_filters( 'siteorigin_panels_full_width_container', '.shell' ), 'A non-editor screen lost its theme container.' );
+	// Vantage also registers a callback at priority 10 and legitimately returns #main.
+	$expect( 10 === has_filter( 'siteorigin_panels_full_width_container', array( $blocks, 'override_container' ) ), 'Missing block editor width callback.' );
+	$expect( '.shell' === $blocks->override_container( '.shell' ), 'A non-editor screen lost its theme container.' );
+	if ( function_exists( 'vantage_panels_add_full_width_container' ) ) {
+		$expect( '#main' === apply_filters( 'siteorigin_panels_full_width_container', '.shell' ), 'Vantage theme container was ignored.' );
+	}
 	foreach ( array( 'post', 'page', 'wp_block' ) as $type ) {
 		$expect( 10 === has_filter( 'rest_pre_insert_' . $type, array( $blocks, 'server_side_validation' ) ), 'Layout write callback missing for ' . $type );
 	}
@@ -64,7 +69,13 @@ try {
 
 	set_current_screen( 'page' );
 	get_current_screen()->is_block_editor( true );
-	$expect( '.editor-styles-wrapper' === apply_filters( 'siteorigin_panels_full_width_container', '.shell' ), 'The block editor must size stretched rows against the canvas.' );
+	$expect( 0 === has_action( 'enqueue_block_editor_assets', array( Editor::class, 'blockAttributes' ) ), 'The block schema must be available at registration time.' );
+	Editor::blockAttributes();
+	Editor::blockAttributes();
+	$hook = 'siteorigin-block-attributes-v1';
+	$expect( array( 'wp-hooks' ) === wp_scripts()->registered[ $hook ]->deps, 'The block schema depends on wp-blocks or on a later bundle.' );
+	$expect( 1 === count( array_keys( wp_scripts()->registered['wp-blocks']->deps, $hook, true ) ), 'Expected one shared schema for the editor.' );
+	$expect( '.editor-styles-wrapper' === $blocks->override_container( '.shell' ), 'The block editor must size stretched rows against the canvas.' );
 	$blocks->enqueue_layout_block_editor_assets();
 	$expect( wp_script_is( Editor::SCRIPT ) && wp_style_is( Editor::SCRIPT ), 'Editor controls missing in a block context.' );
 	$before = wp_scripts()->get_data( Editor::SCRIPT, 'before' );

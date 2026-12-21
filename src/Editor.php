@@ -12,9 +12,23 @@ final class Editor {
 		add_action( 'init', array( Patterns::class, 'register' ), 32 );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'admin' ) );
 		add_action( 'customize_controls_enqueue_scripts', array( self::class, 'enqueue' ) );
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'blockAttributes' ), 0 );
 		add_action( 'enqueue_block_assets', array( self::class, 'canvas' ) );
 		add_filter( 'use_block_editor_for_post', array( self::class, 'choose' ), 20, 2 );
 		add_filter( 'display_post_states', array( self::class, 'state' ), 10, 2 );
+	}
+
+	/** Run before core registers deprecated block versions. The first SiteOrigin host supplies this file. */
+	public static function blockAttributes() {
+		$handle = 'siteorigin-block-attributes-v1';
+		$core   = wp_scripts()->registered['wp-blocks'] ?? null;
+		if ( ! $core || in_array( $handle, $core->deps, true ) ) {
+			return;
+		}
+		if ( ! wp_script_is( $handle, 'registered' ) ) {
+			wp_register_script( $handle, siteorigin_panels_url( 'assets/block-attributes.js' ), array( 'wp-hooks' ), self::version( 'block-attributes.js' ) );
+		}
+		$core->deps[] = $handle;
 	}
 
 	public static function assets() {

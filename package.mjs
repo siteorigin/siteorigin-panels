@@ -48,6 +48,10 @@ for (const path of paths.sort()) {
 }
 assert.ok(files[name + '/assets/dashboard.css'], 'Missing dashboard styles');
 assert.ok(files[name + '/assets/classic-notice.js'], 'Missing classic notice control');
+assert.ok(files[name + '/assets/block-attributes.js'], 'Missing block attribute registration');
+for (const installer of ['Admin', 'Loader', 'Products']) {
+	assert.ok(files[name + '/src/Installer/' + installer + '.php'], 'Missing Installer ' + installer);
+}
 assert.equal(paths.filter((file) => file.startsWith('widgets/img/')).length, 13);
 for (const entry of ['editor', 'front', 'preferences', 'post-list']) {
 	for (const extension of ['js', 'css']) {

@@ -1,0 +1,1 @@
+"use strict";(()=>{function t(e){if(!e||typeof e!="object")return e;let r=e.attributes??{};return Object.prototype.hasOwnProperty.call(r,"siteoriginPremium")?e:{...e,attributes:{...r,siteoriginPremium:{type:"object"}}}}wp.hooks.addFilter("blocks.registerBlockType","siteorigin/block-attributes",t);})();

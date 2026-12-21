@@ -11,6 +11,7 @@ const job = await context({
 		'editor/front.css',
 		'admin/preferences.ts',
 		'admin/classic-notice.ts',
+		'admin/block-attributes.ts',
 		'admin/preferences.css',
 		'admin/post-list.ts',
 		'admin/post-list.css',
