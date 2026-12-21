@@ -145,6 +145,7 @@ class Renderer {
 	}
 
 	private function outputLayout( $id, $post_id, array $data, array $layout_data, $enqueue_css ) {
+		MediaCache::prime( $layout_data );
 		$theme   = ThemeContainer::fromRows( $layout_data, $this->container, $id, $this->area > 0 );
 		$classes = $theme ? array( 'panel-layout', 'so-panels-css-width' ) : array( 'panel-layout' );
 		$classes = apply_filters( 'siteorigin_panels_layout_classes', $classes, $post_id, $data );

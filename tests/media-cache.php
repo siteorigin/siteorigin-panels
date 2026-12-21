@@ -1,0 +1,167 @@
+<?php
+/** Image-heavy pages should load the selected records together, leaving their rendering to each provider. */
+use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\MediaCache;
+use SiteOrigin\Panels\Portable;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Local administrator required.' );
+}
+
+$checks = 0;
+$expect = static function ( $condition, $why ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $why );
+	}
+	++$checks;
+};
+$files  = array();
+$folder = 'so-media-cache-' . wp_generate_uuid4();
+try {
+	for ( $i = 0; $i < 13; ++$i ) {
+		$file       = $folder . '/harbour-' . $i . '.png';
+		$attachment = wp_insert_attachment(
+			array(
+				'post_status'    => 'inherit',
+				'post_title'     => 'At the harbour ' . $i,
+				'post_mime_type' => 'image/png',
+			),
+			$file,
+			0,
+			true
+		);
+		if ( is_wp_error( $attachment ) || ! $attachment ) {
+			throw new RuntimeException( 'The photo fixture could not be created.' );
+		}
+		$files[] = $attachment;
+		wp_update_attachment_metadata(
+			$attachment,
+			array(
+				'width'  => 320,
+				'height' => 200,
+				'file'   => $file,
+				'sizes'  => array(),
+			)
+		);
+		update_post_meta( $attachment, '_wp_attachment_image_alt', 'Seabird ' . $i );
+	}
+	$clear      = static function () use ( $files ) {
+		foreach ( $files as $id ) {
+			wp_cache_delete( $id, 'posts' );
+			wp_cache_delete( $id, 'post_meta' );
+		}
+	};
+	$selected   = array_reverse( array_slice( $files, 0, 12 ) );
+	$selected[] = $selected[0];
+	$layout     = array(
+		'grids'      => array( array( 'cells' => 1 ) ),
+		'grid_cells' => array(
+			array(
+				'grid'   => 0,
+				'weight' => 1,
+			),
+		),
+		'widgets'    => array(),
+	);
+	$widget     = static function ( $class, $key ) {
+		return array(
+			'class' => $class,
+			'grid'  => 0,
+			'cell'  => 0,
+			'id'    => $key,
+		);
+	};
+	$check      = static function () use ( $expect, $files, $selected ) {
+		foreach ( array_unique( $selected ) as $file ) {
+			$expect( wp_cache_get( $file, 'posts' ) !== false && wp_cache_get( $file, 'post_meta' ) !== false, 'The first widget ran before the selected files were loaded together.' );
+		}
+		$expect( wp_cache_get( end( $files ), 'posts' ) === false && wp_cache_get( end( $files ), 'post_meta' ) === false, 'An unrelated widget setting was treated as a media selection.' );
+	};
+	foreach ( array( 'WP_Widget_Media_Image', 'SiteOrigin_Widget_Image_Widget' ) as $class ) {
+		$data              = $layout;
+		$data['widgets'][] = array(
+			'panels_info'   => $widget( 'WP_Widget_Text', 0 ),
+			'text'          => 'The walk starts here',
+			'image'         => end( $files ),
+			'attachment_id' => end( $files ),
+		);
+		foreach ( $selected as $index => $file ) {
+			$data['widgets'][] = array(
+				'panels_info' => $widget( $class, $index + 1 ),
+				( $class === 'WP_Widget_Media_Image' ? 'attachment_id' : 'image' ) => $index % 2 ? (string) $file : $file,
+				'size'        => 'full',
+				'alt'         => 'Seabird ' . $index,
+			);
+		}
+		$rows = Layout::tree( $data );
+		$clear();
+		$queries = get_num_queries();
+		$bundle  = MediaCache::prime( $rows, true );
+		$expect( get_num_queries() - $queries <= 2, 'At most one grouped query each for the photos and their metadata.' );
+		$expect( $bundle === ( $class === 'WP_Widget_Media_Image' ? array() : array_values( array_unique( $selected ) ) ), 'The Bundle received unrelated IDs or duplicates.' );
+		$queries = get_num_queries();
+		MediaCache::prime( $rows );
+		$expect( get_num_queries() === $queries, 'Warm images were read again.' );
+		$clear();
+		$previous = wp_suspend_cache_addition();
+		wp_suspend_cache_addition( true );
+		try {
+			$queries = get_num_queries();
+			MediaCache::prime( $rows );
+			$expect( get_num_queries() === $queries, 'A suspended cache should not be warmed.' );
+		} finally {
+			wp_suspend_cache_addition( $previous );
+		}
+		foreach ( array( 'render', 'copy' ) as $mode ) {
+			$clear();
+			$seen  = 0;
+			$watch = static function ( $value ) use ( $check, &$seen ) {
+				if ( $seen++ === 0 ) {
+					$check();
+				}
+				return $value;
+			};
+			$hook  = $mode === 'render' ? 'siteorigin_panels_widget_instance' : 'siteorigin_panels_portable_widget';
+			add_filter( $hook, $watch, 1 );
+			try {
+				$html = $mode === 'render' ? SiteOrigin_Panels::renderer()->render( 'shoreline', false, $data ) : Portable::layout( $data );
+			} finally {
+				remove_filter( $hook, $watch, 1 );
+			}
+			$expect( $seen > 0 && strpos( $html, 'The walk starts here' ) !== false, 'A neighbouring text widget disappeared.' );
+			$expect( substr_count( $html, '<img' ) === count( $selected ), 'Repeated or imported images were dropped from ' . $class . ' ' . $mode );
+			$expect( strpos( $html, 'harbour-11.png' ) < strpos( $html, 'harbour-0.png' ) && substr_count( $html, 'harbour-11.png' ) >= 2, 'Attachment order changed.' );
+		}
+		// A save hook can change which files are public after cache priming.
+		$restrict = static function ( $html ) use ( $selected ) {
+			update_post_meta(
+				$selected[0],
+				'siteorigin_premium_meta',
+				array(
+					'toggle_visibility' => array(
+						'target' => 'content',
+						'action' => 'disabled',
+					),
+				)
+			);
+			return $html;
+		};
+		add_filter( 'siteorigin_panels_portable_widget', $restrict );
+		try {
+			$html = Portable::layout( $data );
+			$expect( strpos( $html, 'harbour-11.png' ) === false && substr_count( $html, '<img' ) === 11, 'Warming records must not freeze the visibility decision.' );
+		} finally {
+			remove_filter( 'siteorigin_panels_portable_widget', $restrict );
+			delete_post_meta( $selected[0], 'siteorigin_premium_meta' );
+		}
+		$expect( substr_count( Portable::layout( $data ), '<img' ) === 13, 'A restored photo stayed hidden in the next copy.' );
+	}
+	foreach ( array( true, false, -2, '3px', '1.5', '/images/23.png', array( 'id' => 4 ) ) as $value ) {
+		$expect( MediaCache::selection( 'WP_Widget_Media_Image', array( 'attachment_id' => $value ) ) === 0, 'An invalid attachment selection was coerced to an ID.' );
+	}
+} finally {
+	foreach ( $files as $id ) {
+		wp_delete_attachment( $id, true );
+	}
+}
+WP_CLI::success( "$checks checks for grouped media reads and unchanged image order." );

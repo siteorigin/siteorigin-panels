@@ -24,9 +24,23 @@ final class Portable {
 		if ( $depth > Layout::MAX_DEPTH || ! $data ) {
 			return '';
 		}
+		$rows  = Layout::tree( Audience::publicLayout( $data ) );
+		$files = MediaCache::prime( $rows, true );
+		if ( count( $files ) > 1 && is_callable( array( \SiteOrigin\Widgets\UploadLookup::class, 'withAttachments' ) ) ) {
+			return \SiteOrigin\Widgets\UploadLookup::withAttachments(
+				$files,
+				static function () use ( $rows, $depth ) {
+					return self::columns( $rows, $depth );
+				}
+			);
+		}
+		return self::columns( $rows, $depth );
+	}
+
+	private static function columns( array $rows, int $depth ): string {
 		$decorate = siteorigin_panels_setting( 'copy-styles' );
 		$content  = '';
-		foreach ( Layout::tree( Audience::publicLayout( $data ) ) as $row ) {
+		foreach ( $rows as $row ) {
 			$cells = '';
 			foreach ( $row['cells'] as $cell ) {
 				$items = '';

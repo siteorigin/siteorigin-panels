@@ -30,16 +30,17 @@ final class MediaReview {
 				}
 				continue;
 			}
-			switch ( Widgets::displayClass( $name ) ) {
+			$class = Widgets::displayClass( $name );
+			$file  = MediaCache::selection( $class, $widget );
+			if ( $file ) {
+				$ids[ $file ] = true;
+				continue;
+			}
+			switch ( $class ) {
 				case 'WP_Widget_Block':
 					if ( Sources::hasBlocks( $widget['content'] ?? null ) ) {
 						self::blocks( $widget['content'], $ids );
 					}
-					break;
-				case 'WP_Widget_Media_Audio':
-				case 'WP_Widget_Media_Video':
-				case 'WP_Widget_Media_Image':
-					self::add( $ids, $widget['attachment_id'] ?? 0 );
 					break;
 				case 'SiteOrigin_Panels_Widgets_Gallery':
 				case 'WP_Widget_Media_Gallery':
@@ -47,9 +48,6 @@ final class MediaReview {
 					foreach ( is_string( $list ) ? preg_split( '/[\s,]+/', $list ) : (array) $list as $id ) {
 						self::add( $ids, $id );
 					}
-					break;
-				case 'SiteOrigin_Widget_Image_Widget':
-					self::add( $ids, $widget['image'] ?? $widget['attachment_id'] ?? 0 );
 					break;
 				case 'SiteOrigin_Widgets_ImageGrid_Widget':
 				case 'SiteOrigin_Widget_Simple_Masonry_Widget':
