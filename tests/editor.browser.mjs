@@ -2452,3 +2452,126 @@ test(
 		}
 	},
 );
+
+test(
+	'Classic HTML recovery shows a row outline and waits for consent before changing the builder',
+	{ skip, timeout: 68000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const old =
+			'<div class="panel-layout"><div class="panel-grid" data-label="Bridges • 川" data-style="{&quot;bottom_margin&quot;:&quot;18px&quot;}">' +
+			'<div class="panel-grid-cell" data-weight="0.6"><div class="so-panel" data-label="Footbridge" data-index="1">' +
+			'<h3 class="widget-title">Estuary</h3><div class="textwidget"><p>Wade at low tide.</p></div></div></div>' +
+			'<div class="panel-grid-cell" data-weight="0.4"><div class="so-panel" data-index="0">' +
+			'<div class="panel-layout"><div class="panel-grid"><div class="panel-grid-cell"><div class="so-panel">' +
+			'<div class="textwidget">Inside the crossing</div></div></div></div></div></div></div></div></div>';
+		const id = await page.evaluate(
+			async (content) =>
+				(
+					await wp.apiFetch({
+						path: '/wp/v2/pages',
+						method: 'POST',
+						data: { title: 'Crossing', content, status: 'draft' },
+					})
+				).id,
+			old,
+		);
+		await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+		const modal = dialog(page);
+		const recover = modal.getByRole('radio', { name: /Recover rows and widgets/ });
+		const raw = modal.getByRole('radio', { name: /Keep the original HTML together/ });
+		await control(page, 'Use existing content').click();
+		await recover.waitFor();
+		assert.equal(await raw.isChecked(), true);
+		await modal.getByText('Review 1 row and 2 widgets', { exact: true }).click();
+		await modal.getByText('Bridges • 川', { exact: true }).waitFor();
+		await modal.getByText('Footbridge', { exact: true }).waitFor();
+		await recover.check();
+		assert.equal(await form(page).isDisabled(), true);
+		await control(modal, 'Cancel').click();
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal(await board.count(), 0);
+		await control(page, 'Use existing content').click();
+		await recover.check();
+		await control(modal, 'Import layout').click();
+		await board.locator('.sop-card-main').first().waitFor();
+		const check = async () => {
+			const data = await layout(page);
+			assert.equal(data.grids[0].label, 'Bridges • 川');
+			assert.equal(data.grids[0].style.bottom_margin, '18px');
+			assert.deepEqual(
+				data.grid_cells.map((col) => col.weight),
+				[0.6, 0.4],
+			);
+			assert.equal(data.widgets[0].panels_info.class, 'SiteOrigin_Panels_Widgets_Layout');
+			assert.equal(data.widgets[0].panels_data.widgets[0].text, 'Inside the crossing');
+			assert.equal(data.widgets[1].title, 'Estuary');
+			assert.equal(data.widgets[1].panels_info.label, 'Footbridge');
+		};
+		await check();
+		assert.equal((await post(page, id)).content.raw, old);
+		await control(board, 'Undo').click();
+		await control(board, 'Use existing content').click();
+		await recover.waitFor();
+		await control(modal, 'Import content').click();
+		assert.equal((await layout(page)).widgets[0].text, old);
+		await control(board, 'Undo').click();
+		await control(board, 'Use existing content').click();
+		await recover.check();
+		await control(modal, 'Import layout').click();
+		await check();
+		await saveClassic(page);
+		await board.locator('.sop-card-main').first().waitFor();
+		await check();
+		assert.equal((await post(page, id)).status, 'draft');
+	},
+);
+
+test(
+	'Portable HTML can be reviewed while mixed content stays together and failed checks are retryable',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const text =
+			'<div class="so-content"><div class="so-content-row"><div class="so-content-column" style="flex:1 1 0%"><div class="so-content-item"><p>Archive view</p></div></div></div></div>';
+		const mixed = '<p>Introductory note</p>' + text;
+		const modal = dialog(page);
+		const recover = modal.getByRole('radio', { name: /Recover rows and widgets/ });
+		const begin = async (content) => {
+			await page.evaluate((value) => {
+				const editor = window.tinymce?.get('content');
+				editor?.setDirty(false);
+				document.querySelector('#content').value = value;
+			}, content);
+			await control(board, 'Use existing content').click();
+		};
+		await begin(mixed);
+		await modal.getByText(/Some content lies outside/).waitFor();
+		assert.equal(await recover.count(), 0);
+		await control(modal, 'Import content').click();
+		assert.equal((await layout(page)).widgets[0].text, mixed);
+		await control(board, 'Undo').click();
+		await page.route(
+			/siteorigin-panels(?:\/|%2F)v3(?:\/|%2F)reconstruct/i,
+			(route) =>
+				route.fulfill({
+					status: 503,
+					contentType: 'application/json',
+					body: JSON.stringify({ code: 'busy', message: 'Try the check again.' }),
+				}),
+			{ times: 1 },
+		);
+		await begin(text);
+		await modal.getByText(/Try the check again/).waitFor();
+		assert.equal(await recover.count(), 0);
+		await control(modal, 'Try again').click();
+		await modal.getByText(/This static copy/).waitFor();
+		await recover.check();
+		await control(modal, 'Import layout').click();
+		const [item] = (await layout(page)).widgets;
+		assert.equal(item.panels_info.class, 'WP_Widget_Custom_HTML');
+		assert.equal(item.content, '<p>Archive view</p>');
+	},
+);

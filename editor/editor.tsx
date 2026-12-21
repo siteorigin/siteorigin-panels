@@ -7,7 +7,8 @@ import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config, textWidget } from './config.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { fieldPortal } from './field-portals.tsx';
-import { bool, detached, read, write, type Layout } from './layout.ts';
+import { bool, detached, read, write, type Layout, type Page } from './layout.ts';
+import { ExistingContent, mayContainLayout } from './reconstruct.tsx';
 import { classicPage } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
 
@@ -205,7 +206,12 @@ function initialize(container: HTMLElement, options: Options) {
 				!sourceContent().trim() ||
 				bool(config.settings['load-on-attach']),
 		);
-		const [existing, original] = useState(false);
+		const [existing, original] = useState<string | null>(null);
+		function importPage(page: Page) {
+			run((api) => api.setData(write(page)));
+			original(null);
+			activate(true);
+		}
 		const recovery = useRecovery(
 			container,
 			isPost && loaded !== 'locked' && !home && !pane,
@@ -251,8 +257,9 @@ function initialize(container: HTMLElement, options: Options) {
 							tone="primary"
 							icon="convert"
 							onClick={() => {
-								activate(true);
-								original(true);
+								const content = sourceContent();
+								if (mayContainLayout(content)) original(content);
+								else importPage(classicPage(content, textWidget()));
 							}}
 						>
 							{__('Use existing content', 'siteorigin-panels')}
@@ -261,38 +268,42 @@ function initialize(container: HTMLElement, options: Options) {
 							{__('Start with an empty layout', 'siteorigin-panels')}
 						</Button>
 					</div>
+					{existing !== null && (
+						<ExistingContent
+							content={existing}
+							accept={importPage}
+							cancel={() => original(null)}
+						/>
+					)}
 				</div>
 			);
 		return (
-			<>
-				<Builder
-					kind={isPost ? 'classic' : home ? 'home' : 'field'}
-					commands={commands}
-					value={value}
-					live={!!live}
-					recovery={notice}
-					onChange={(layout) => {
-						recovery.change(layout);
-						publish(layout);
-						update(layout);
-					}}
-					source={isPost ? sourceContent : undefined}
-					convert={
-						isPost
-							? (next, layout) => {
-									intent(container, next);
-									if (next !== 'cancel') publish(layout);
-								}
-							: undefined
-					}
-					save={
-						parentForm && (isPost || home)
-							? () => saveForm(parentForm, home, !!live)
-							: undefined
-					}
-				/>
-				{existing && <ImportExisting commands={commands} done={() => original(false)} />}
-			</>
+			<Builder
+				kind={isPost ? 'classic' : home ? 'home' : 'field'}
+				commands={commands}
+				value={value}
+				live={!!live}
+				recovery={notice}
+				onChange={(layout) => {
+					recovery.change(layout);
+					publish(layout);
+					update(layout);
+				}}
+				source={isPost ? sourceContent : undefined}
+				convert={
+					isPost
+						? (next, layout) => {
+								intent(container, next);
+								if (next !== 'cancel') publish(layout);
+							}
+						: undefined
+				}
+				save={
+					parentForm && (isPost || home)
+						? () => saveForm(parentForm, home, !!live)
+						: undefined
+				}
+			/>
 		);
 	}
 	window.jQuery?.(document).trigger('before_panels_setup', [controller]);
@@ -300,23 +311,6 @@ function initialize(container: HTMLElement, options: Options) {
 	else wp.element.render?.(<Host />, element);
 	return controller;
 }
-function ImportExisting({
-	commands,
-	done,
-}: {
-	commands: { current: Commands | null };
-	done: () => void;
-}) {
-	useLayoutEffect(() => {
-		if (commands.current) {
-			const source = sourceContent();
-			commands.current.setData(write(classicPage(source, textWidget())));
-			done();
-		}
-	}, [commands, done]);
-	return null;
-}
-
 function mount(container: HTMLElement, options: Options = {}) {
 	const active = mounted.get(container);
 	if (active && container.contains(active.el)) return active;

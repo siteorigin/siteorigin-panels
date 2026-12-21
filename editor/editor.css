@@ -1861,3 +1861,52 @@
 	color: var(--sop-muted);
 	font-size: 12px;
 }
+
+.sop .sop-import .sop-choice {
+	padding: 12px;
+	gap: 10px;
+}
+.sop .sop-import .sop-choice.is-selected {
+	border-color: var(--sop-accent);
+	background: var(--sop-accent-light);
+}
+.sop .sop-import legend {
+	margin-block-end: 10px;
+}
+.sop .sop-import .sop-choice input {
+	flex: none;
+	margin: 2px 0 0;
+}
+.sop .sop-import .sop-choice small {
+	display: block;
+	overflow: visible;
+}
+.sop .sop-outline ol {
+	margin: 0;
+	list-style: none;
+}
+.sop .sop-outline li + li {
+	margin-block-start: 12px;
+}
+.sop .sop-outline-cells {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-block-start: 4px;
+}
+.sop .sop-outline-cells > div {
+	flex: 1 1 110px;
+	background: var(--sop-tint);
+	padding: 6px;
+	border-radius: var(--sop-radius);
+	min-width: 0;
+}
+.sop .sop-outline-cells > div > div {
+	padding: 3px 6px;
+	background: var(--sop-white);
+	border: 1px solid var(--sop-border);
+	border-radius: 4px;
+}
+.sop .sop-outline-cells > div > div + div {
+	margin-block-start: 4px;
+}

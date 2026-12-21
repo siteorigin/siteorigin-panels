@@ -4,6 +4,8 @@
 
 In the block editor, insert **SiteOrigin Layout**. Start with a column preset, choose a layout, or import a JSON export. In a classic page, open Page Builder. When the page already has classic content, review the import before saving. The classic import reads the original source unless the visual editor has unsaved changes.
 
+If the HTML contains a saved Page Builder layout, **Use existing content** checks whether the entire page can be recovered. **Keep the original HTML together** is selected by default. To inspect the structure, expand the row and widget outline. Choose **Recover rows and widgets** and **Import layout** to edit the recovered rows. Review any warnings about static copies or missing widget settings. You can undo the import. Mixed pages stay together so that surrounding content is preserved.
+
 Select a widget to edit its content and styles. **Apply changes** updates the layout. A surrounding dialog can still be canceled, including a parent widget that contains a nested layout. Save the page, template, template part or widget area through its WordPress controls. The optional **Save all changes now** control uses the active editor's save path. Use WordPress’s Publish control when the page is ready for publication.
 
 | Focus | Keyboard action |

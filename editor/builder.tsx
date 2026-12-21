@@ -1,6 +1,6 @@
 import { permissions, allowedChange, editable, recoveryPage } from './supports.ts';
 import { Canvas } from './canvas.tsx';
-import { config, failure, textWidget, type BuilderInput, type LayoutInput } from './config.ts';
+import { config, failure, type BuilderInput, type LayoutInput } from './config.ts';
 import { commit, current, jump, restore, start, type History } from './history.ts';
 import {
 	addresses,
@@ -31,7 +31,8 @@ import {
 import { LayoutLibrary, HistoryDialog, MoveDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
-import { classicPage, copy, download, downloadSource } from './transfer.ts';
+import { ExistingContent } from './reconstruct.tsx';
+import { copy, download, downloadSource } from './transfer.ts';
 import { Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
 import { WidgetDialog, WidgetLibrary } from './widget.tsx';
@@ -547,24 +548,13 @@ function Editor({
 				);
 			case 'existing':
 				return (
-					<Confirm
-						title={__('Use the existing content?', 'siteorigin-panels')}
-						ok={() =>
-							apply(
-								classicPage(state.content, textWidget()),
-								__('Import existing content', 'siteorigin-panels'),
-							)
+					<ExistingContent
+						content={state.content}
+						accept={(page) =>
+							apply(page, __('Import existing content', 'siteorigin-panels'))
 						}
 						cancel={close}
-						accept={__('Import content', 'siteorigin-panels')}
-					>
-						<p>
-							{__(
-								'The existing WordPress content will become a single widget. Review it before saving the page.',
-								'siteorigin-panels',
-							)}
-						</p>
-					</Confirm>
+					/>
 				);
 			case 'convert':
 				return (
