@@ -9,6 +9,31 @@ import { checkSiteEditor } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
+import {
+	checkClonedOrder,
+	checkDuplicateOrder,
+	checkStoredOrder,
+} from './browser/editor-order.mjs';
+
+if (process.env.WP_TEST_EDITOR_ORDER === '1') {
+	for (const block of [false, true])
+		test(
+			(block ? 'Gutenberg' : 'Classic') +
+				' keeps historical row, cell and widget keys and remaps nested records after a move',
+			{ skip, timeout: 120000 },
+			(t) => checkStoredOrder(t, block),
+		);
+	test(
+		'Gutenberg duplicates a historic block and keeps deep changes separate across saves',
+		{ skip, timeout: 120000 },
+		checkDuplicateOrder,
+	);
+	test(
+		'The library clones a complete stored map with nested content while refusing a partial upload',
+		{ skip, timeout: 90000 },
+		checkClonedOrder,
+	);
+}
 
 if (process.env.WP_TEST_EDITOR_PREMIUM === '1')
 	test(
