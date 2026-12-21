@@ -1,5 +1,34 @@
 import type { FocusEvent as ReactFocusEvent, RefObject } from 'react';
 import type { DialogKind } from './extensions.ts';
+import { composing } from './locale.ts';
+
+// React portal events can reach a parent widget even when another dialog
+// owns the keyboard. Use the DOM to identify the innermost editor first.
+const shortcutScope = [
+	'[data-so-editor]',
+	'[data-so-dialog]',
+	'.sop-widget-form',
+	'.sop-native-host',
+	'dialog',
+	'[role="dialog"]',
+	'[role="alertdialog"]',
+	'.components-popover',
+	'[popover]',
+].join(',');
+
+export function ownsShortcut(event: React.KeyboardEvent, live = false) {
+	if (
+		event.defaultPrevented ||
+		event.nativeEvent.defaultPrevented ||
+		!(event.metaKey || event.ctrlKey) ||
+		event.altKey ||
+		composing(event.nativeEvent)
+	)
+		return false;
+	const owner = (event.target as Element).closest?.(shortcutScope);
+	// The full-screen workspace is the builder's own WordPress modal.
+	return owner === event.currentTarget || (live && owner?.matches('[data-so-dialog="builder"]'));
+}
 
 const field = [
 	'input:not([type="hidden"],[type="file"])',
@@ -14,6 +43,33 @@ function available(node: HTMLElement) {
 		!node.closest('[hidden],[inert],[aria-hidden="true"]') &&
 		node.getClientRects().length > 0
 	);
+}
+
+/** Enter finishes an editable row or widget label. Keep the old keyboard
+ * path to the following control, even when optional fields are absent. */
+export function advanceLabel(event: React.KeyboardEvent<HTMLInputElement>) {
+	if (
+		event.key !== 'Enter' ||
+		event.defaultPrevented ||
+		composing(event.nativeEvent) ||
+		event.ctrlKey ||
+		event.metaKey ||
+		event.altKey ||
+		event.shiftKey
+	)
+		return;
+	const input = event.currentTarget;
+	const dialog = input.closest('[data-so-dialog]');
+	if (!dialog) return;
+	event.preventDefault();
+	event.stopPropagation();
+	const controls = Array.from(
+		dialog.querySelectorAll<HTMLElement>(field + ',button,a[href],summary,[tabindex]'),
+	);
+	controls
+		.slice(controls.indexOf(input) + 1)
+		.find(available)
+		?.focus();
 }
 
 /** A provider may flag a field or move focus itself. If it does neither,

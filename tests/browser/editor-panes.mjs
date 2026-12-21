@@ -23,6 +23,93 @@ import {
 } from './editor-page.mjs';
 
 test(
+	'Apply and Undo stay inside the active nested builder and widget dialog',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const modal = dialog(page);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		await modal.locator('[data-so-widget="SiteOrigin_Panels_Widgets_Layout"]').click();
+		const nested = modal.locator('[data-so-editor="field"]').first();
+		await control(nested, 'One column').click();
+		const inner = nested.locator('.sop-add-widget');
+		await inner.evaluate((field) =>
+			field.addEventListener('keydown', (event) => event.preventDefault(), { once: true }),
+		);
+		await inner.dispatchEvent('keydown', {
+			key: 'z',
+			ctrlKey: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		assert.ok(await inner.isVisible(), 'A handled command does not undo the row');
+		await inner.press('ControlOrMeta+z');
+		await control(nested, 'One column').press('ControlOrMeta+Shift+z');
+		await inner.waitFor();
+		// Dispatch without the button's default action. Only the parent
+		// handler could mistakenly interpret this as Apply on the outer form.
+		await inner.dispatchEvent('keydown', {
+			key: 'Enter',
+			ctrlKey: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		assert.equal(await inner.isVisible(), true);
+		assert.equal((await layout(page)).widgets.length, 0);
+		await inner.click();
+		await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+		const title = textbox(page, 'Title');
+		await control(modal, 'Label').click();
+		const label = textbox(page, 'Widget label');
+		await label.fill('Morning ferry');
+		await label.press('Enter');
+		assert.ok(await title.evaluate((field) => field.ownerDocument.activeElement === field));
+		await title.fill('Tide tables');
+		// An extension can use the same key for its local suggestions.
+		await title.evaluate((field) =>
+			field.addEventListener('keydown', (e) => e.preventDefault(), { once: true }),
+		);
+		await title.dispatchEvent('keydown', {
+			key: 'Enter',
+			metaKey: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		assert.equal(await title.isVisible(), true);
+		await title.press('ControlOrMeta+Enter');
+		await nested.getByText('Morning ferry', { exact: true }).waitFor();
+		assert.equal((await layout(page)).widgets.length, 0);
+		await apply(page);
+		assert.equal((await layout(page)).widgets[0].panels_data.widgets[0].title, 'Tide tables');
+		// The Live Editor itself is also a portal. Its builder still owns
+		// history when no child dialog is in front.
+		await control(board, 'Live editor').click();
+		const live = modal.locator('.sop-live-editor');
+		const addRow = control(live, 'Add row').first();
+		await addRow.press('ControlOrMeta+z');
+		assert.equal((await layout(page)).widgets.length, 0);
+		await addRow.press('ControlOrMeta+Shift+z');
+		assert.equal((await layout(page)).widgets.length, 1);
+		await addRow.click();
+		const rowLabel = textbox(page, 'Row label');
+		await rowLabel.press('Enter');
+		const next = control(modal, 'No color');
+		if (await next.count())
+			assert.ok(
+				await next.evaluate((button) => button.ownerDocument.activeElement === button),
+			);
+		else
+			assert.ok(
+				await rowLabel.evaluate((field) => field.ownerDocument.activeElement !== field),
+			);
+		await page.keyboard.press('Escape');
+		await live.waitFor();
+	},
+);
+
+test(
 	'Nested layouts and extension fields work on a phone and survive a page reload',
 	{ skip, timeout: 80000 },
 	async (t) => {

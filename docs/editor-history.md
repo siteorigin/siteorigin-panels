@@ -97,6 +97,8 @@ The [editor controls tests](../tests/browser/editor-controls.mjs) use Turkish na
 
 ### Dialog focus
 
+In `35a2a80b`, Enter finished editing a label. The Escape handlers in `19075f0d` and `b1c59219` dismissed the frontmost dialog or live editor. [Nested keyboard tests](../tests/browser/editor-panes.mjs) check label focus, independent history and an extension that consumes Enter. React also bubbles events across portals. [The real Widgets Bundle picker](../tests/browser/editor-bundle-flush.mjs) must let the user search, dismiss or choose an icon without applying the unfinished Button widget.
+
 The previous and next actions from `e50e5e65` follow visible board order across columns and rows and skip read-only entries. Navigation applies the current widget to the layout, waits for validation and leaves the WordPress document save for an explicit request. [Widget checks](../tests/browser/editor-widgets.mjs) cover keyboard navigation, an asynchronous veto, unchanged reviews and Undo in both Classic and Gutenberg.
 
 `07d58041`, `d376382b` and `05a60fe8` exposed actions on the current row and widget and respected the host’s permitted operations. Duplicate in a settings dialog validates the draft and inserts a separate copy immediately after the original. Delete asks for confirmation while the form stays mounted. Cancel retains pending edits. Neither command saves the whole post. The [dialog checks](../tests/browser/editor-widgets.mjs) cover validation, separate identities, read-only children, canceled deletion and Undo. The [row checks](../tests/browser/editor-authoring.mjs) require a second confirmation before a copy can lose a column’s visibility rules.

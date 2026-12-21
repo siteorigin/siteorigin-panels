@@ -17,6 +17,46 @@ import {
 } from './editor-page.mjs';
 
 if (process.env.WP_TEST_BUNDLE_FLUSH === '1') {
+	test(
+		'The Widgets Bundle icon picker owns its shortcuts while a Page Builder widget is open',
+		{ skip, timeout: 55000 },
+		async (t) => {
+			const page = await session(t);
+			const board = await draft(page);
+			const modal = dialog(page);
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').click();
+			await modal.locator('[data-so-widget="SiteOrigin_Widget_Button_Widget"]').click();
+			const text = modal.getByRole('textbox', { name: 'Button Text', exact: true });
+			await text.fill('Coastal walk');
+			await modal
+				.locator('summary')
+				.filter({ hasText: /^Icon$/ })
+				.click();
+			const choose = control(modal, 'Choose icon');
+			await choose.click();
+			const picker = page.locator('.sowb-icon-modal');
+			const search = picker.getByRole('searchbox', { name: 'Search icons' });
+			await search.fill('anchor');
+			await picker.locator('.sowb-glyphs button').first().waitFor();
+			await search.press('ControlOrMeta+Enter');
+			assert.equal((await layout(page)).widgets.length, 0);
+			assert.ok(await search.isVisible());
+			await search.press('Escape');
+			await picker.waitFor({ state: 'hidden' });
+			assert.equal(await text.inputValue(), 'Coastal walk');
+			await choose.click();
+			await search.fill('anchor');
+			await picker.locator('.sowb-glyphs button').first().click();
+			await picker.waitFor({ state: 'hidden' });
+			assert.equal((await layout(page)).widgets.length, 0);
+			await text.press('ControlOrMeta+Enter');
+			await modal.waitFor({ state: 'hidden' });
+			const widget = (await layout(page)).widgets[0];
+			assert.equal(widget.text, 'Coastal walk');
+			assert.match(JSON.stringify(widget), /anchor/);
+		},
+	);
 	for (const block of [false, true]) {
 		const mode = block ? 'Gutenberg' : 'Classic';
 		test(

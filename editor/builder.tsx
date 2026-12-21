@@ -1,7 +1,7 @@
 import { announce } from './hooks.ts';
 import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
 import { useViewEvents } from './view-events.ts';
-import { historyFocus, useBoardFocus } from './focus.ts';
+import { historyFocus, ownsShortcut, useBoardFocus } from './focus.ts';
 import type { LayoutOrder } from './collections.ts';
 import {
 	permissions,
@@ -1277,9 +1277,11 @@ function Editor({
 					if (
 						modal ||
 						kind === 'block' ||
-						!(event.metaKey || event.ctrlKey) ||
 						event.key.toLowerCase() !== 'z' ||
-						(event.target as Element).closest('input,textarea,[contenteditable="true"]')
+						!ownsShortcut(event, live) ||
+						(event.target as Element).closest(
+							'input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"]',
+						)
 					)
 						return;
 					event.preventDefault();

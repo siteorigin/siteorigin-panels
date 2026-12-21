@@ -1,5 +1,6 @@
 import { config, legacy, rowColor, rowColorKey } from './config.ts';
 import { composing } from './locale.ts';
+import { advanceLabel } from './focus.ts';
 import { columnCounts, configuredPresets, initialRow } from './presets.ts';
 import {
 	fields,
@@ -602,6 +603,7 @@ export function RowDialog({
 									type="text"
 									placeholder={wp.i18n.__('Optional', 'siteorigin-panels')}
 									value={string(current.fields.label)}
+									onKeyDown={advanceLabel}
 									onChange={(e) => editMeta({ label: e.target.value })}
 								/>
 							</label>

@@ -17,7 +17,7 @@ import {
 } from './config.ts';
 import { groupWidgets, plainLabel, searchWords, widgetVisible } from './widget-catalog.ts';
 import type { DialogView } from './extensions.ts';
-import { useValidationFocus } from './focus.ts';
+import { advanceLabel, ownsShortcut, useValidationFocus } from './focus.ts';
 import { holdSave, validateDialog, type ValidationHost } from './validation.ts';
 import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
@@ -699,6 +699,7 @@ export function WidgetDialog({
 						<input
 							type="text"
 							value={string(draft.info.label)}
+							onKeyDown={advanceLabel}
 							onChange={(event) => metadata({ label: event.target.value })}
 							placeholder={wpName}
 							disabled={readOnly}
@@ -711,9 +712,10 @@ export function WidgetDialog({
 					data-so-widget-form={name}
 					onKeyDown={(event) => {
 						if (
-							(event.ctrlKey || event.metaKey) &&
 							event.key === 'Enter' &&
-							!composing(event.nativeEvent)
+							!event.shiftKey &&
+							!event.repeat &&
+							ownsShortcut(event)
 						) {
 							event.preventDefault();
 							event.stopPropagation();

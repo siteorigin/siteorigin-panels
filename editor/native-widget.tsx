@@ -1,5 +1,6 @@
 import { widgetBlocks } from './block-source.ts';
 import { announce } from './hooks.ts';
+import { ownsShortcut } from './focus.ts';
 import { Message, Switch, Tool } from './ui.tsx';
 
 const { useRef, useState } = wp.element;
@@ -157,7 +158,8 @@ function Canvas({ value, change, initial }: { initial: Block[] } & Props) {
 		edit(next, true);
 	}
 	function keys(event: React.KeyboardEvent) {
-		if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+		if (!ownsShortcut(event) || (event.target as Element).closest('input,textarea,select'))
+			return;
 		const key = event.key.toLowerCase();
 		if (key !== 'z' && key !== 'y') return;
 		event.preventDefault();
