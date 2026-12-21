@@ -302,48 +302,23 @@ class Admin {
 		if ( $hasLayout && ! metadata_exists( 'post', $revision, Sources::ARCHIVED ) && get_post_meta( $parent, Sources::ARCHIVED, true ) ) {
 			update_metadata( 'post', $revision, Sources::ARCHIVED, 1 );
 		}
-		if ( $hasLayout && ! metadata_exists( 'post', $revision, ClassicMaps::KEY ) ) {
+		if ( $hasLayout && metadata_exists( 'post', $revision, ClassicMaps::KEY ) ) {
+			update_metadata( 'post', $revision, '_so_layout_revision', 3 );
+		} elseif ( $hasLayout ) {
 			$layout = get_post_meta( $revision, 'panels_data', true );
 			$maps   = ClassicMaps::read( $parent, $layout );
 			if ( $maps ) {
+				// A layout with ambiguous JSON containers requires both fields.
+				update_metadata( 'post', $revision, '_so_layout_revision', 3 );
 				ClassicMaps::store( $revision, $layout, $maps );
 			}
 		}
 	}
 
 	public static function restore( $id, $revision ) {
-		if ( ! current_user_can( 'edit_post', $id ) || (int) wp_is_post_revision( $revision ) !== (int) $id ) {
-			return;
-		}
-		$marker  = (int) get_post_meta( $revision, '_so_layout_revision', true );
-		$present = metadata_exists( 'post', $revision, 'panels_data' );
-		if ( ! $present && $marker === 1 ) {
-			delete_post_meta( $id, 'panels_data' );
-			if ( ! metadata_exists( 'post', $id, 'panels_data' ) ) {
-				delete_post_meta( $id, Sources::ARCHIVED );
-			} else {
-				self::notice( __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
-			}
-			return;
-		}
-		if ( ! $present && ! $marker ) {
-			return;
-		}
-		$value = get_post_meta( $revision, 'panels_data', true );
-		if ( ! Layout::validate( Layout::decode( $value ), true ) ) {
-			self::notice( __( 'The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout.', 'siteorigin-panels' ) );
-			return;
-		}
-		update_post_meta( $id, 'panels_data', wp_slash( $value ) );
-		if ( get_post_meta( $id, 'panels_data', true ) !== $value ||
-			! ClassicMaps::store( $id, $value, ClassicMaps::read( $revision, $value ) ) ) {
-			self::notice( __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
-			return;
-		}
-		if ( get_post_meta( $revision, Sources::ARCHIVED, true ) ) {
-			update_post_meta( $id, Sources::ARCHIVED, 1 );
-		} else {
-			delete_post_meta( $id, Sources::ARCHIVED );
+		$result = Documents::restoreRevision( (int) $id, (int) $revision );
+		if ( is_wp_error( $result ) ) {
+			self::notice( $result->get_error_message() );
 		}
 	}
 

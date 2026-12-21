@@ -50,6 +50,49 @@ final class Documents {
 		return get_post_meta( $id, self::BACKUP, true ) === $value;
 	}
 
+	private static function archive( int $id, bool $archived ): bool {
+		if ( $archived ) {
+			update_post_meta( $id, Sources::ARCHIVED, 1 );
+		} else {
+			delete_post_meta( $id, Sources::ARCHIVED );
+		}
+		return (bool) get_post_meta( $id, Sources::ARCHIVED, true ) === $archived;
+	}
+
+	/** Core already restored the post fields. Never create another revision in this hook. */
+	public static function restoreRevision( int $id, int $revision ) {
+		if ( ! $id || ! current_user_can( 'edit_post', $id ) || (int) wp_is_post_revision( $revision ) !== $id ) {
+			return;
+		}
+		$marker  = (int) get_post_meta( $revision, '_so_layout_revision', true );
+		$present = metadata_exists( 'post', $revision, 'panels_data' );
+		if ( ! $present && ! $marker ) {
+			return;
+		}
+		$value = $present ? get_post_meta( $revision, 'panels_data', true ) : null;
+		$maps  = $present ? ClassicMaps::read( $revision, $value ) : array();
+		if ( ( ! $present && $marker !== 1 ) || ( $marker === 3 && ! $maps ) ||
+			( $present && ! Layout::validate( Layout::decode( $value ), true ) ) ) {
+			return new \WP_Error( 'so_incomplete_revision', __( 'The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout.', 'siteorigin-panels' ) );
+		}
+		$before   = self::read( $id );
+		$archived = (bool) get_post_meta( $id, Sources::ARCHIVED, true );
+		$ok       = false;
+		try {
+			$ok = self::meta( $id, $value ) && ClassicMaps::store( $id, $value, $maps ) &&
+				self::archive( $id, $present && get_post_meta( $revision, Sources::ARCHIVED, true ) );
+			if ( ! $ok ) {
+				return new \WP_Error( 'so_restore_failed', __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
+			}
+		} finally {
+			if ( ! $ok ) {
+				self::meta( $id, $before['layout'] );
+				ClassicMaps::store( $id, $before['layout'], $before['maps'] ?? array() );
+				self::archive( $id, $archived );
+			}
+		}
+	}
+
 	/** $body === null leaves post_content alone. $layout === null removes classic metadata. */
 	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false, bool $restoring = false, $maps = null ) {
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {

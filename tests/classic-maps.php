@@ -141,8 +141,39 @@ try {
 	$untyped = $latest( $id );
 	$expect( $untyped > $typed && ! metadata_exists( 'post', $id, ClassicMaps::KEY ), 'A type-only edit did not create a clean revision.' );
 	$expect( Documents::read( $id )['layout'] === $first['layout'] && Drafts::version( $id ) !== $version, 'Version token ignored a type-only edit.' );
+	// Block only the second metadata write while restoring a different
+	// document. The previous array must never acquire the next revision's types.
+	$other                      = $first['layout'];
+	$other['extension']['name'] = 'Village';
+	$submit( $id, $other );
+	$refuse = static function ( $result, $target, $key ) use ( $id ) {
+		return $target === $id && $key === ClassicMaps::KEY ? false : $result;
+	};
+	add_filter( 'update_post_metadata', $refuse, 10, 3 );
+	try {
+		Admin::restore( $id, $typed );
+		$expect( get_post_meta( $id, 'panels_data', true ) === $other && ! metadata_exists( 'post', $id, ClassicMaps::KEY ), 'A failed revision write replaced the previous layout.' );
+	} finally {
+		remove_filter( 'update_post_metadata', $refuse, 10 );
+	}
+	$denyArchive = static function ( $result, $target, $key ) use ( $id ) {
+		return $target === $id && $key === Sources::ARCHIVED ? false : $result;
+	};
+	update_metadata( 'post', $typed, Sources::ARCHIVED, 1 );
+	add_filter( 'update_post_metadata', $denyArchive, 10, 3 );
+	try {
+		Admin::restore( $id, $typed );
+		$expect( get_post_meta( $id, 'panels_data', true ) === $other && ! metadata_exists( 'post', $id, ClassicMaps::KEY ) && ! get_post_meta( $id, Sources::ARCHIVED, true ), 'A failed archive write left a partial revision.' );
+	} finally {
+		remove_filter( 'update_post_metadata', $denyArchive, 10 );
+		delete_metadata( 'post', $typed, Sources::ARCHIVED );
+	}
 	wp_restore_post_revision( $typed );
 	$expect( $matches( $view( $id ) ), 'WordPress could not restore the typed revision.' );
+	delete_metadata( 'post', $typed, ClassicMaps::KEY );
+	Admin::restore( $id, $typed );
+	$expect( $matches( $view( $id ) ), 'A damaged revision silently flattened the current layout.' );
+	ClassicMaps::store( $typed, $first['layout'], $first['maps'] );
 	$submit( $id, $view( $id ) );
 	$expect( Documents::read( $id ) === $first, 'Opening and saving a typed document changed the source.' );
 
