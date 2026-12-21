@@ -1,8 +1,29 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collect, pathFor } from '../editor/controls.ts';
+import { collect, pathFor, widgetOptionsName } from '../editor/controls.ts';
 
 const prefix = 'widget-repeater[991]';
+test('Widget Options shares only the marked settings group for this exact form number', () => {
+	const marker = { name: 'widgets[991][siteorigin]', value: '1', type: 'hidden' };
+	const map = widgetOptionsName(prefix, 'repeater', [marker]);
+	assert.equal(widgetOptionsName(prefix, 'other', [marker]), undefined);
+	assert.equal(widgetOptionsName(prefix, 'repeater', []), undefined);
+	assert.equal(widgetOptionsName(prefix, 'repeater', [{ ...marker, value: '0' }]), undefined);
+	assert.equal(widgetOptionsName(prefix, 'repeater', [{ ...marker, type: 'text' }]), undefined);
+	assert.equal(widgetOptionsName('widget-repeater[12]', 'repeater', [marker]), undefined);
+	const group = 'widgets[991][extended_widget_opts]';
+	assert.equal(
+		map(group + '[devices][mobile]'),
+		prefix + '[extended_widget_opts][devices][mobile]',
+	);
+	for (const name of [
+		'widgets[991][title]',
+		'widgets[991][extended_widget_opts_name]',
+		'widgets[12][extended_widget_opts][devices]',
+		marker.name,
+	])
+		assert.equal(pathFor(map(name), prefix), null);
+});
 test('widget form fields use only their own exact prefix and structural names', () => {
 	assert.deepEqual(pathFor(prefix + '[tabs][1][content]', prefix), ['tabs', '1', 'content']);
 	assert.deepEqual(pathFor(prefix + '[selected][]', prefix), ['selected', '']);

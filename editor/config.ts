@@ -11,6 +11,7 @@ export type WidgetDefinition = {
 	id_base: string;
 	isBundle?: boolean;
 	acf?: boolean;
+	formExtensions?: boolean;
 	groups?: string[];
 };
 export type Scope = 'row' | 'cell' | 'widget';
@@ -36,6 +37,7 @@ export type BuilderInput = { value: unknown; onChange: (layout: Layout) => void 
 export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) => void };
 export type Config = {
 	legacyLayout?: { toolsUrl: string; editorUrl: string };
+	widgetFormAjax?: { url: string; nonce: string };
 	seo?: { yoast?: boolean; rankMath?: boolean; aioseo?: boolean; seopress?: boolean };
 	documentVersion?: string;
 	layoutSources?: Record<string, { title: string; external: boolean }>;
@@ -107,6 +109,20 @@ export function className(id: string) {
 		.replace(/\\+/g, '\\')
 		.replace(/^\\/, '');
 }
+/** Match the server's replacement classes without changing the saved class
+ * or showing duplicate choices in the widget library. */
+const calendars = [
+	'WP_Widget_Calendar',
+	'PLL_Widget_Calendar',
+	'WP_Syntex\\Polylang\\Widgets\\Calendar',
+];
+export function widgetDefinition(id: string): WidgetDefinition | undefined {
+	const key = className(id);
+	if (Object.prototype.hasOwnProperty.call(config.widgets, key)) return config.widgets[key];
+	if (key === 'AMP_Widget_Text') return config.widgets.WP_Widget_Text;
+	if (calendars.includes(key))
+		return Object.values(config.widgets).find((w) => w.id_base === 'calendar');
+}
 export function display(value: string): string {
 	// Decode text entities occasionally returned by older widget registries.
 	if (!value.includes('&')) return value;
@@ -116,7 +132,7 @@ export function display(value: string): string {
 }
 export function label(id: string) {
 	return display(
-		config.widgets[className(id)]?.name ||
+		widgetDefinition(id)?.name ||
 			window.SiteOriginWidgets?.widgets[className(id)]?.name ||
 			className(id),
 	);

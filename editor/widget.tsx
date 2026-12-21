@@ -6,6 +6,7 @@ import {
 	label,
 	layoutClass,
 	post,
+	widgetDefinition,
 	type WidgetDefinition,
 	type LayoutInput,
 } from './config.ts';
@@ -69,7 +70,7 @@ const icons: Record<string, string> = {
 	search: 'search',
 };
 export function WidgetIcon({ name }: { name: string }) {
-	const definition = config.widgets[className(name)];
+	const definition = widgetDefinition(name);
 	const base = definition?.id_base || '';
 	const icon =
 		icons[base] || (definition?.icon || '').match(/dashicons-([\w-]+)/)?.[1] || 'screenoptions';
@@ -246,7 +247,8 @@ export function WidgetDialog({
 	const isLayout = name === layoutClass;
 	const isCore = coreWidgets.has(name);
 	const isCustom = !isBundle && !isLayout && !isCore;
-	const hasFields = !!config.widgets[name]?.acf;
+	const definition = widgetDefinition(name);
+	const hasFields = !!(definition?.acf || definition?.formExtensions);
 	const [ready, status] = useState(!isCustom && !hasFields);
 	const [preview, setPreview] = useState<Widget | null>(null);
 	const lockedLayout = useMemo(() => {
@@ -313,9 +315,15 @@ export function WidgetDialog({
 					(!record(response.instance) && !Array.isArray(response.instance))
 				)
 					throw Error(__('Could not validate this widget.', 'siteorigin-panels'));
+				const normalized = fields(response.instance);
+				// Polylang removes its field for “All languages”. Keep the
+				// deliberate clear until the page save can compare it with the
+				// original widget. A missing picker preserves that old setting.
+				if (next.instance.pll_lang === '0' && normalized.pll_lang === undefined)
+					normalized.pll_lang = '0';
 				next = {
 					...next,
-					instance: fields(response.instance),
+					instance: normalized,
 					info: { ...next.info, raw: false },
 				};
 			}

@@ -2114,6 +2114,7 @@ test(
 				],
 			}),
 		);
+		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
 		await board.locator('.sop-card-main').first().click();
 		await textbox(page, 'Title').fill('Summit');
 		await textbox(page, 'Text').fill('A new trail.');
@@ -2130,5 +2131,52 @@ test(
 		assert.equal(saved.panels_info.class, 'AMP_Widget_Text');
 		assert.equal(saved.text, 'A new trail.');
 		assert.deepEqual(saved.amp, { custom: 'café' });
+	},
+);
+
+test(
+	'Core and Polylang Calendar widgets use the active form and retain their saved class names',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const names = [
+			'WP_Widget_Calendar',
+			'PLL_Widget_Calendar',
+			'WP_Syntex\\Polylang\\Widgets\\Calendar',
+		];
+		await page.evaluate((list) => {
+			window.soPanelsBuilderView.setData({
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: list.map((name, id) => ({
+					title: 'Week ' + id,
+					panels_info: { class: name, grid: 0, cell: 0, id },
+				})),
+			});
+		}, names);
+		const items = board.locator('.sop-card-main');
+		await items.nth(2).waitFor();
+		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
+		for (const i of names.keys()) {
+			await items.nth(i).click();
+			const title = dialog(page).locator('.sop-legacy-form input[name$="[title]"]');
+			assert.equal(await title.inputValue(), 'Week ' + i);
+			await title.fill('Calendar ' + i);
+			await apply(page);
+			await dialog(page).waitFor({ state: 'hidden' });
+		}
+		await saveClassic(page);
+		await items.nth(2).waitFor();
+		const saved = (await layout(page)).widgets;
+		assert.deepEqual(
+			saved.map((w) => w.panels_info.class),
+			names,
+		);
+		assert.deepEqual(
+			saved.map((w) => w.title),
+			['Calendar 0', 'Calendar 1', 'Calendar 2'],
+		);
+		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
 	},
 );

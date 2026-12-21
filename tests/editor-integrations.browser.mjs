@@ -8,6 +8,7 @@ import { session, skip } from './browser/session.mjs';
 import {
 	addText,
 	apply,
+	classic,
 	control,
 	dialog,
 	draft,
@@ -15,6 +16,7 @@ import {
 	gutenberg,
 	insert,
 	layout,
+	open,
 	post,
 	saveBlock,
 	saveClassic,
@@ -198,6 +200,218 @@ if (process.env.WP_TEST_ACF === '1')
 							? JSON.parse(current.widgets[4].panels_data)
 							: current.widgets[4].panels_data;
 					assert.equal(inner.widgets[0].title, 'Moisture');
+				}
+			}
+		},
+	);
+
+if (process.env.WP_TEST_POLYLANG === '1')
+	test(
+		'Polylang keeps each draft language, switcher identity and accented or RTL content',
+		{ skip, timeout: 110000 },
+		async (t) => {
+			const page = await session(t);
+			for (const block of [false, true]) {
+				const language = block ? 'fr' : 'ar';
+				const heading = block ? 'Balade à la côte' : 'المسار الساحلي';
+				const body = block ? 'L’orpin et le pin.' : 'زُهور وغيوم عند الغروب.';
+				let board;
+				if (block) {
+					board = await gutenberg(page, null, language);
+					await insert(page);
+					await page.evaluate(
+						(title) => wp.data.dispatch('core/editor').editPost({ title }),
+						heading,
+					);
+				} else {
+					await open(
+						page,
+						'post-new.php?post_type=page&siteorigin_panels=1&new_lang=' + language,
+					);
+					board = classic(page);
+					await board.waitFor();
+					await page.locator('#title').fill(heading);
+				}
+				assert.equal(await page.locator('#post_lang_choice').inputValue(), language);
+				const switcher = async () =>
+					page.evaluate(() =>
+						Object.keys(SiteOriginPanelsConfig.widgets).filter(
+							(c) => SiteOriginPanelsConfig.widgets[c].id_base === 'polylang',
+						),
+					);
+				const names = await switcher();
+				assert.equal(names.length, 1);
+				assert.doesNotMatch(names[0], /^(spl_object_id:)?\d+$/);
+				const select = () => dialog(page).locator('select[name$="[pll_lang]"]');
+				const title = () => dialog(page).locator('input[name$="[title]"]');
+				const flags = () => dialog(page).locator('input[name$="[show_flags]"]');
+				await control(board, 'One column').click();
+				await board.locator('.sop-add-widget').first().click();
+				await dialog(page)
+					.locator('[data-so-widget]')
+					.filter({ hasText: 'Language switcher' })
+					.click();
+				await title().fill(heading);
+				await flags().check();
+				const picker = await select().count();
+				if (picker) await select().selectOption(language);
+				await apply(page);
+				await board.locator('.sop-card-main').first().waitFor();
+				await addText(page, board, heading, body);
+				await board.locator('.sop-card-main').nth(1).waitFor();
+				let id;
+				// A widget restriction can differ from the document language.
+				// Changing or clearing it should affect that instance alone.
+				for (const choice of picker ? [language, 'de', '0'] : [language]) {
+					if (choice !== language) {
+						await board.locator('.sop-card-main').first().click();
+						await select().selectOption(choice);
+						await apply(page);
+						await dialog(page).waitFor({ state: 'hidden' });
+					}
+					id = block ? await saveBlock(page) : await saveClassic(page);
+					if (block) board = await gutenberg(page, id);
+					await board.waitFor();
+					if (await board.locator('.sop-preview-edit').count())
+						await board.locator('.sop-preview-edit').click();
+					await board.locator('.sop-card-main').nth(1).waitFor();
+					assert.equal(await page.locator('#post_lang_choice').inputValue(), language);
+					assert.deepEqual(await switcher(), names);
+					const current = block
+						? (await getBlocks(page))[0].attributes.panelsData
+						: await layout(page);
+					const [first, second] = current.widgets;
+					assert.equal(first.panels_info.class, names[0]);
+					assert.equal(first.title, heading);
+					assert.equal(second.title, heading);
+					assert.equal(second.text, body);
+					if (picker) assert.equal(first.pll_lang || '0', choice);
+					await board.locator('.sop-card-main').first().click();
+					assert.equal(await title().inputValue(), heading);
+					assert.equal(await flags().isChecked(), true);
+					if (picker) assert.equal(await select().inputValue(), choice);
+					await control(dialog(page), 'Cancel').click();
+				}
+				const saved = await post(page, id);
+				assert.equal(saved.status, 'draft');
+				assert.equal(saved.title.raw, heading);
+				assert.ok(saved.content.raw.includes(body));
+				await page.goto(saved.link);
+				assert.ok((await page.locator('body').innerText()).includes(body));
+			}
+		},
+	);
+if (process.env.WP_TEST_WIDGET_OPTIONS === '1')
+	test(
+		'Widget Options keeps visibility and class controls scoped to native, legacy and bundle widgets',
+		{ skip, timeout: 160000 },
+		async (t) => {
+			const page = await session(t);
+			const types = [
+				'WP_Widget_Text',
+				'WP_Widget_Archives',
+				'SiteOrigin_Widget_Button_Widget',
+			];
+			const section = dialog(page).locator('.sop-widget-options');
+			const mobile = section.locator('input[name$="[devices][mobile]"]');
+			const classes = section.locator('[name$="[class][classes]"]');
+			const tab = (name) => section.getByRole('tab', { name, exact: true });
+			const display = async () => {
+				await section.locator('summary').first().click();
+				await tab('Devices').click();
+			};
+			const appearance = async () => {
+				await tab('Misc & Class,ID').click();
+				await tab('Class & ID').click();
+			};
+			for (const block of [false, true]) {
+				let board = block ? await gutenberg(page) : await draft(page);
+				if (block) await insert(page);
+				await control(board, 'One column').click();
+				for (const [i, type] of types.entries()) {
+					await board.locator('.sop-add-widget').first().click();
+					await dialog(page)
+						.locator('[data-so-widget="' + type + '"]')
+						.click();
+					if (i === 0) {
+						await textbox(page, 'Title').fill('Wind');
+						await textbox(page, 'Text').fill('Along the coast.');
+					}
+					if (i === 1)
+						await dialog(page)
+							.locator('.sop-legacy-form input[id$="-title"]')
+							.first()
+							.fill('Archive');
+					if (i === 2) {
+						await textbox(page, 'Button Text').fill('Start');
+						await textbox(page, 'Destination URL').fill('/walks/');
+					}
+					await display();
+					assert.equal(await mobile.isChecked(), false);
+					await tab('Devices').press('Home');
+					assert.equal(
+						await tab('Page Visibility').getAttribute('aria-selected'),
+						'true',
+					);
+					await tab('Devices').click();
+					await mobile.check();
+					await appearance();
+					await classes.fill('coast-' + i);
+					await apply(page);
+					await board.locator('.sop-card-main').nth(i).waitFor();
+				}
+				for (const changed of [false, true]) {
+					const id = block ? await saveBlock(page) : await saveClassic(page);
+					const data = await post(page, id);
+					await page.goto(data.link);
+					const panels = await page
+						.locator('.so-panel')
+						.evaluateAll((items) => items.map((item) => [...item.classList]));
+					assert.equal(panels.length, 3);
+					panels.forEach((names, i) => {
+						const enabled = !(changed && i === 0);
+						assert.equal(names.includes('extendedwopts-mobile'), enabled);
+						assert.equal(
+							names.includes(enabled ? 'coast-' + i : 'revised-coast'),
+							true,
+						);
+					});
+
+					if (block) board = await gutenberg(page, id);
+					else {
+						await open(
+							page,
+							'post.php?post=' + id + '&action=edit&siteorigin_panels=1',
+						);
+						board = classic(page);
+					}
+					await board.waitFor();
+					if (await board.locator('.sop-preview-edit').count())
+						await board.locator('.sop-preview-edit').click();
+					await board.locator('.sop-card-main').nth(2).waitFor();
+					const current = block
+						? (await getBlocks(page))[0].attributes.panelsData
+						: await layout(page);
+					assert.equal(current.widgets.length, 3);
+					for (const [i, type] of types.entries()) {
+						const widget = current.widgets[i];
+						const options = widget.extended_widget_opts;
+						const enabled = !(changed && i === 0);
+						const label = enabled ? 'coast-' + i : 'revised-coast';
+						assert.equal(widget.panels_info.class, type);
+						assert.equal(!!options.devices.mobile, enabled);
+						assert.equal(options.class.classes, label);
+						await board.locator('.sop-card-main').nth(i).click();
+						await display();
+						assert.equal(await mobile.isChecked(), enabled);
+						if (!changed && i === 0) await mobile.uncheck();
+						await appearance();
+						assert.equal(await classes.inputValue(), label);
+						if (!changed && i === 0) {
+							await classes.fill('revised-coast');
+							await apply(page);
+						} else await control(dialog(page), 'Cancel').click();
+					}
 				}
 			}
 		},

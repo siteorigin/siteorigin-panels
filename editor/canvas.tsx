@@ -1,5 +1,12 @@
 import { editable, type Supports } from './supports.ts';
-import { className, config, label, rowColor, widgetSubtitle, widgetTitle } from './config.ts';
+import {
+	className,
+	label,
+	rowColor,
+	widgetDefinition,
+	widgetSubtitle,
+	widgetTitle,
+} from './config.ts';
 import { useReorder } from './drag.ts';
 import {
 	bool,
@@ -137,7 +144,7 @@ export function Canvas({
 		const title = widgetTitle(widget);
 		const subtitle = widgetSubtitle(widget);
 		const name = className(widget.info.class);
-		const missing = !config.widgets[name] && !window.SiteOriginWidgets?.hasWidget(name);
+		const missing = !widgetDefinition(name) && !window.SiteOriginWidgets?.hasWidget(name);
 		const detail = missing ? __('Widget unavailable', 'siteorigin-panels') : subtitle;
 		const locked = !editable(widget, supports);
 		const movable = supports.moveWidget && !bool(widget.info.read_only);

@@ -861,6 +861,58 @@
 	width: 100%;
 	margin-top: 4px;
 }
+.sop .sop-widget-options {
+	margin-block: 14px 4px;
+	border: 1px solid var(--sop-border);
+	border-radius: var(--sop-radius);
+}
+.sop .sop-widget-options > summary {
+	padding: 12px 14px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.sop .sop-widget-options :is(summary, button[role='tab']):focus-visible {
+	outline: var(--sop-focus);
+	outline-offset: 1px;
+}
+.sop .sop-widget-options .extended-widget-opts-form {
+	margin: 0;
+	padding: 0 14px 14px;
+	max-width: 100%;
+}
+.sop .sop-widget-options [role='tabpanel']:not([hidden]) {
+	display: block;
+	max-width: 100%;
+	padding: 5px 1px;
+	overflow: auto;
+}
+.sop .sop-addon-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-block: 0 10px;
+	padding: 6px;
+	border-radius: 6px;
+	background: var(--sop-tint);
+}
+.sop .sop-addon-tabs > button {
+	min-height: 32px;
+	padding: 4px 9px;
+	cursor: pointer;
+	border-radius: 4px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--sop-muted);
+}
+.sop .sop-addon-tabs > button:hover {
+	color: var(--sop-accent-strong);
+}
+.sop .sop-addon-tabs > button[aria-selected='true'] {
+	background: var(--sop-white);
+	border-color: var(--sop-border);
+	color: var(--sop-ink);
+	font-weight: 600;
+}
 
 /* Sandboxed rendering uses the same HTML response for every host. */
 .sop .sop-preview {

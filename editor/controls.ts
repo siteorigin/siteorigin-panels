@@ -71,13 +71,38 @@ export function collect(initial: Data, prefix: string, values: ControlValue[]): 
 	return out;
 }
 
-export function readForm(form: HTMLElement, prefix: string, initial: Data): Data {
+/** Widget Options uses a second namespace for SiteOrigin. Limit it to the
+ * numbered form carrying its marker. Other widgets can share this dialog. */
+export function widgetOptionsName(
+	prefix: string,
+	idBase: string,
+	controls: Iterable<{ name: string; value: string; type: string }>,
+) {
+	const number = prefix.match(/\[(\d+)\]$/)?.[1];
+	if (!idBase || !number || prefix !== 'widget-' + idBase + '[' + number + ']') return;
+	const alternate = 'widgets[' + number + ']';
+	for (const field of controls) {
+		if (
+			field.type !== 'hidden' ||
+			field.value !== '1' ||
+			field.name !== alternate + '[siteorigin]'
+		)
+			continue;
+		return (name: string) =>
+			name.startsWith(alternate + '[extended_widget_opts]')
+				? prefix + name.slice(alternate.length)
+				: name;
+	}
+}
+
+export function readForm(form: HTMLElement, prefix: string, initial: Data, idBase = ''): Data {
 	const controls = form.querySelectorAll<
 		HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 	>('input[name],textarea[name],select[name]');
+	const map = widgetOptionsName(prefix, idBase, controls);
 	const values: ControlValue[] = [];
 	controls.forEach((element) => {
-		const { name } = element;
+		const name = map ? map(element.name) : element.name;
 		const path = pathFor(name, prefix);
 		if (!path || element.matches(':disabled')) return;
 		// ACF's render-time field lists and repeater templates are not values.

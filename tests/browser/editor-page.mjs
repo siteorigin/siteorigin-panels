@@ -65,9 +65,15 @@ async function dismissNotices(page) {
 	// Close it on demand without intercepting Page Builder or media dialogs.
 	if (!guided.has(page)) {
 		const starter = page
-			.locator('.editor-start-page-options__modal .components-modal__header button')
+			.locator(
+				'.components-modal__screen-overlay:not(.is-animating-out) .editor-start-page-options__modal .components-modal__header button',
+			)
 			.first();
-		await page.addLocatorHandler(starter, (button) => button.click());
+		// Third-party meta boxes can remount the chooser after a close.
+		// Allow the next action to dismiss the new instance too.
+		await page.addLocatorHandler(starter, (button) => button.click(), {
+			noWaitAfter: true,
+		});
 		guided.add(page);
 	}
 	const close = page
@@ -77,12 +83,13 @@ async function dismissNotices(page) {
 		.first();
 	if (await close.isVisible()) await close.click();
 }
-export async function gutenberg(page, postId) {
+export async function gutenberg(page, postId, language) {
+	const locale = language ? '&new_lang=' + encodeURIComponent(language) : '';
 	await open(
 		page,
 		postId
 			? 'post.php?post=' + postId + '&action=edit'
-			: 'post-new.php?post_type=page&block-editor=1',
+			: 'post-new.php?post_type=page&block-editor=1' + locale,
 	);
 	await dismissNotices(page);
 	await page.waitForFunction(() => wp.blocks.getBlockType('siteorigin-panels/layout-block'));

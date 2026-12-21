@@ -1,9 +1,10 @@
-import { className, failure, post } from './config.ts';
+import { className, config, failure, post, widgetDefinition } from './config.ts';
 import { usePostId } from './context.ts';
 import { readForm } from './controls.ts';
 import { useFieldPortals } from './field-portals.tsx';
 import { detached, type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
+import { widgetOptions } from './widget-options.ts';
 
 const { useEffect, useRef, useState } = wp.element;
 const { __ } = wp.i18n;
@@ -18,6 +19,42 @@ type LegacyProps = {
 	status: (ready: boolean) => void;
 	dirty: () => void;
 };
+
+async function widgetForm(
+	postId: number,
+	widgetClass: string,
+	instance: Data,
+	extensionsOnly: boolean,
+	signal: AbortSignal,
+): Promise<FormResult> {
+	const ajax = config.widgetFormAjax;
+	if (!ajax)
+		return post<FormResult>('form', { postId, widgetClass, instance, extensionsOnly }, signal);
+	// Some widget plugins only register their form hooks inside wp-admin.
+	// Send the same input to the admin endpoint only when PHP requires it.
+	const body = new FormData();
+	body.set('action', 'so_panels_widget_input');
+	body.set('_panelsnonce', ajax.nonce);
+	body.set('postId', String(postId));
+	body.set('widgetClass', widgetClass);
+	body.set('extensionsOnly', extensionsOnly ? '1' : '0');
+	body.set('instance', JSON.stringify(instance));
+	const response = await fetch(ajax.url, {
+		method: 'POST',
+		body,
+		signal,
+		credentials: 'same-origin',
+		mode: 'same-origin',
+		redirect: 'error',
+	});
+	const result = await response.json().catch(() => null);
+	if (!response.ok || !result || result.success === false)
+		throw {
+			message: result?.message || result?.data?.message,
+			data: { status: response.status },
+		};
+	return result;
+}
 
 // The server runs the registered widget's form() and in_widget_form filters.
 // Only insert passive controls. Integrations initialize via panelsopen or the
@@ -148,16 +185,7 @@ export function LegacyForm({
 		busy(true);
 		setProblem('');
 		callbacks.current.status(false);
-		post<FormResult>(
-			'form',
-			{
-				postId,
-				widgetClass: className(widgetClass),
-				instance: initial.current,
-				extensionsOnly,
-			},
-			abort.signal,
-		)
+		widgetForm(postId, className(widgetClass), initial.current, !!extensionsOnly, abort.signal)
 			.then((result) => {
 				if (abort.signal.aborted) return;
 				if (typeof result?.html !== 'string' || !result.prefix)
@@ -168,6 +196,8 @@ export function LegacyForm({
 						),
 					);
 				mountForm(element, result.html);
+				const idBase = widgetDefinition(widgetClass)?.id_base || '';
+				widgetOptions(element, result.prefix, idBase);
 				const notify = () => {
 					if (!frame) return;
 					frame.touched = true;
@@ -177,7 +207,7 @@ export function LegacyForm({
 				frame = {
 					snapshot: (base) => {
 						extra?.flush();
-						return readForm(element, result.prefix, base);
+						return readForm(element, result.prefix, base, idBase);
 					},
 					touched: false,
 				};
