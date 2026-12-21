@@ -607,11 +607,39 @@ export async function checkDuplicateOrder(t) {
 	}
 }
 
+function attachCloneMaps(id) {
+	const result = cli(
+		'eval',
+		`
+		$id = ${id};
+		$doc = get_post_meta($id, 'panels_data', true);
+		$map = (object) array('fr' => (object) array(), 'en' => (object) array(0 => 'Coast'), 'ar' => array());
+		$doc['custom']['map'] = $map;
+		$doc['widgets']['dawn']['languages'] = $map;
+		$doc['widgets']['details']['panels_data']['widgets']['tower']['languages'] = $map;
+		$encoded = wp_json_encode($doc);
+		$plain = json_decode($encoded, true);
+		update_post_meta($id, 'panels_data', wp_slash($plain));
+		$types = SiteOrigin\\Panels\\ClassicMaps::capture($plain, $encoded);
+		if ($types && SiteOrigin\\Panels\\ClassicMaps::store($id, $plain, $types)) echo 'stored';
+	`,
+	);
+	assert.equal(result, 'stored');
+}
+
+function checkCloneMaps(doc) {
+	const maps = { fr: {}, en: { 0: 'Coast' }, ar: [] };
+	assert.deepEqual(doc.custom.map, maps);
+	assert.deepEqual(doc.widgets[0].languages, maps);
+	assert.deepEqual(doc.widgets[2].panels_data.widgets[0].languages, maps);
+}
+
 export async function checkClonedOrder(t) {
 	localSite('');
 	const page = await session(t);
 	const id = seed(t, false);
 	const destination = seed(t, false, 'empty');
+	attachCloneMaps(id);
 	const title = cli('post', 'get', String(id), '--field=post_title');
 	const before = inspect(id, false);
 	await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
@@ -632,6 +660,7 @@ export async function checkClonedOrder(t) {
 	await control(modal, 'Cancel').click();
 	const exported = await page.evaluate(() => window.exportedCopy);
 	assert.equal(exported.custom.code, '007');
+	checkCloneMaps(exported);
 	assert.deepEqual(
 		exported.widgets.map((widget) => widget.title || widget.panels_info.label),
 		names,
@@ -669,12 +698,14 @@ export async function checkClonedOrder(t) {
 		Array.isArray(data.grids) && Array.isArray(data.grid_cells) && Array.isArray(data.widgets),
 	);
 	assert.equal(data.widgets[2].builder_id, 'nested-waypoints');
+	checkCloneMaps(data);
 	assert.deepEqual(
 		data.widgets[2].panels_data.widgets.map((item) => item.title),
 		nested,
 	);
 	await saveClassic(page);
 	await checkCards(board, names);
+	checkCloneMaps(await layout(page));
 	assert.deepEqual(inspect(id, false), before);
 	assert.deepEqual(inspect(destination, false)[0].order, []);
 }
