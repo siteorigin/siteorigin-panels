@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T16:22:00+00:00\n"
+"POT-Creation-Date: 2026-12-21T16:40:49+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -849,7 +849,7 @@ msgstr ""
 msgid "Dismiss this notice"
 msgstr ""
 
-#: src/Excerpts.php:106
+#: src/Excerpts.php:109
 msgid "Read More"
 msgstr ""
 
