@@ -59,7 +59,7 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 	}
 
 	public function widget( $args, $instance ) {
-		$layout = Layout::decode( $instance['panels_data'] ?? null );
+		$layout = Layout::displaySource( $instance['panels_data'] ?? null );
 		if ( ! $layout || empty( $layout['grids'] ) || empty( $layout['widgets'] ) ) {
 			return;
 		}

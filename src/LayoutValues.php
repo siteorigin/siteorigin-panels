@@ -101,6 +101,19 @@ final class LayoutValues {
 
 	/** Rebuild containers with fresh value slots, retaining stdClass semantics. */
 	public static function copy( $value, bool $filter ) {
+		return self::rebuild( $value, $filter, false );
+	}
+
+	/** Project a plain JSON tree for display without asking objects to serialize themselves. */
+	public static function arrays( $value ) {
+		try {
+			return self::rebuild( $value, false, true );
+		} catch ( WriteAborted $error ) {
+			return null;
+		}
+	}
+
+	private static function rebuild( $value, bool $filter, bool $arrays ) {
 		$parents = array();
 		$group   = array();
 		try {
@@ -112,7 +125,7 @@ final class LayoutValues {
 					continue;
 				}
 				if ( $type === self::END ) {
-					$item  = $item ? (object) $group : $group;
+					$item  = $item && ! $arrays ? (object) $group : $group;
 					$group = array_pop( $parents );
 				} elseif ( ! $filter && ( is_object( $item ) || is_resource( $item ) ) ) {
 					self::unsupported();

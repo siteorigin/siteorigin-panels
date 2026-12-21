@@ -40,7 +40,7 @@ trait StyleValues {
 					$doc[ $key ][ $i ] = $edit( $item, $scope );
 				} elseif ( is_array( $item['panels_info'] ?? null ) ) {
 					$doc[ $key ][ $i ]['panels_info'] = $edit( $item['panels_info'], $scope );
-				} elseif ( isset( $item['info']['class'], $item['info']['grid'], $item['info']['cell'] ) ) {
+				} elseif ( is_array( $item['info'] ?? null ) && isset( $item['info']['class'], $item['info']['grid'], $item['info']['cell'] ) ) {
 					$doc[ $key ][ $i ]['info'] = $edit( $item['info'], $scope );
 				}
 			}
@@ -61,9 +61,9 @@ trait StyleValues {
 	}
 
 	public function convert_data( $panels_data ) {
-		if ( is_array( $panels_data['grids'] ?? null ) ) {
+		if ( is_array( $panels_data ) && is_array( $panels_data['grids'] ?? null ) ) {
 			foreach ( $panels_data['grids'] as $i => $row ) {
-				if ( is_string( $row['style'] ?? null ) && $row['style'] !== '' ) {
+				if ( is_array( $row ) && is_string( $row['style'] ?? null ) && $row['style'] !== '' ) {
 					$panels_data['grids'][ $i ]['style'] = array( $row['style'] );
 				}
 			}

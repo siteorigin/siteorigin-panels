@@ -69,6 +69,42 @@ $renderer = Plugin::renderer();
 try {
 	$GLOBALS['post'] = get_post( $id );
 	$expect( Layout::forDisplay( $original ) === $doc, 'A complete layout changed.' );
+	// PHP callers frequently decode only the outer layout as an associative array.
+	$objects                             = json_decode( $original );
+	$partial                             = (array) $objects;
+	$hybrid                              = $doc;
+	$hybrid['grid_cells'][2]['style']    = $objects->grid_cells[2]->style;
+	$hybrid['widgets'][2]['panels_info'] = $objects->widgets[2]->panels_info;
+	foreach ( array( $partial, $objects, $hybrid ) as $index => $input ) {
+		$before = wp_json_encode( $input );
+		$name   = 'provider-' . $index;
+		$view   = $renderer->render( $name, false, $input );
+		$expect( false !== strpos( $view, 'Rock pools' ) && false !== strpos( $view, 'Coastal birds' ), 'An object-backed layout lost a column.' );
+		$expect( false !== strpos( $renderer->generate_css( $name, $input ), '#142866' ), 'An object-backed layout lost its styles.' );
+		$expect( Layout::forDisplay( $input ) === $doc && wp_json_encode( $input ) === $before, 'Object conversion altered the PHP caller’s values.' );
+	}
+	$expect( ! Layout::validate( $partial, true ) && ! Layout::decode( $objects ), 'The read-only projection must not relax the write contract.' );
+	$nested               = $doc;
+	$nested['widgets'][0] = array(
+		'panels_info' => array(
+			'class' => 'SiteOrigin_Panels_Widgets_Layout',
+			'grid'  => 0,
+			'cell'  => 0,
+		),
+		'panels_data' => $objects,
+		'builder_id'  => 'shells',
+	);
+	$view                 = $renderer->render( 'collector', false, $nested );
+	$expect( false !== strpos( $view, 'Rock pools' ) && false !== strpos( $view, 'pl-wshells' ) && wp_json_encode( $objects ) === $original, 'A nested object must use the normal layout path.' );
+	$bridge = SiteOrigin\Panels\StyleFields::single();
+	$expect( $bridge->convert_data( $objects ) === $objects && $bridge->convert_data( $partial ) === $partial, 'The legacy style hook must leave other providers’ objects untouched.' );
+	$loop       = clone $objects;
+	$loop->self = $loop;
+	$expect( $renderer->render( 'cyclic', false, $loop ) === '', 'A cyclic object cannot represent JSON.' );
+	unset( $loop->self );
+	$unsupported             = $partial;
+	$unsupported['grids'][0] = new ArrayObject( array( 'cells' => 1 ) );
+	$expect( $renderer->render( 'unsupported', false, $unsupported ) === '', 'A provider class is not a JSON record.' );
 	$keyed          = $doc;
 	$keyed['grids'] = array(
 		0 => $doc['grids'][0],

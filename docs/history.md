@@ -142,6 +142,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 0c58cc0c, 91625df1, 82995e92 | A theme may ask the public renderer for the current layout while the shop loop points at a different post. Use the assigned store for implicit IDs and preserve explicit page and block IDs. Respect the page password and handle an unassigned shop. | tests/shop.php |
 | 569b5e2f, Widgets Bundle ddfa6a25 | A Layout Builder child can appear on several pages. Mark its live instance so Widgets Bundle 1.x uses one shared stylesheet. Leave top-level buttons page-specific and avoid adding runtime flags to stored data and portable copies. | tests/nested-recovery.php |
 | 5add38e4, c370f270, 57c42bd9, 7de446e5, 24c060d7, 442ad838 | Classic themes use direct-child selectors. A dormant image size, inactive extension or link color alone must not add a wrapper. Keep column and widget links on their original selectors, wait for a shadow color and allow tablet-only and mobile-only styles to create a target. | tests/style-hooks.php and tests/grid.browser.mjs |
+| fc13e91e, e08c5eaf, 6692962d, c4c49750 | A PHP extension can decode a JSON layout with object rows and pass it straight to the renderer. Use a detached array for display, allow only plain records and leave write, style migration and recovery rules unchanged. | tests/damaged-layouts.php and tests/snapshots.php |
 
 ## Reviewing changes
 

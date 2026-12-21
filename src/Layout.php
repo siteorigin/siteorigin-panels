@@ -147,12 +147,44 @@ final class Layout {
 	}
 
 	/**
+	 * Some PHP providers use json_decode without the associative flag or
+	 * cast only the root. Leave ordinary arrays and opaque widget fields
+	 * alone. Convert a JSON object tree before position and style filters.
+	 */
+	public static function displaySource( $source ) {
+		if ( is_object( $source ) ) {
+			return LayoutValues::arrays( $source );
+		}
+		if ( ! is_array( $source ) ) {
+			return self::decode( $source );
+		}
+		foreach ( array( 'grids', 'grid_cells', 'widgets' ) as $key ) {
+			$list = $source[ $key ] ?? null;
+			if ( is_object( $list ) ) {
+				return LayoutValues::arrays( $source );
+			}
+			if ( ! is_array( $list ) ) {
+				continue;
+			}
+			foreach ( $list as $entry ) {
+				if ( is_array( $entry ) && $key === 'widgets' ) {
+					$entry = $entry['panels_info'] ?? $entry['info'] ?? null;
+				}
+				if ( is_object( $entry ) || ( is_array( $entry ) && is_object( $entry['style'] ?? null ) ) ) {
+					return LayoutValues::arrays( $source );
+				}
+			}
+		}
+		return $source;
+	}
+
+	/**
 	 * Read-only projection for a legacy document with broken references.
 	 * Never use this projection for a save, export, migration or public copy.
 	 * A damaged cell must not move a widget across a visibility boundary.
 	 */
 	public static function forDisplay( $source ) {
-		$doc   = self::decode( $source );
+		$doc   = self::displaySource( $source );
 		$valid = self::validate( $doc, true );
 		if ( $valid || ! is_array( $doc['grids'] ?? null ) || ! $doc['grids'] ||
 			! is_array( $doc['grid_cells'] ?? null ) || ! is_array( $doc['widgets'] ?? null ) ||
@@ -383,7 +415,7 @@ final class Layout {
 				$value   = $catalog[ $key ] ?? null;
 			}
 		}
-		$value = self::decode( $value );
+		$value = self::displaySource( $value );
 		if ( $value === null ) {
 			return null;
 		}
