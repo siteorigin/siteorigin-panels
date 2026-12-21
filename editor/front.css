@@ -6,7 +6,7 @@
 	.panel-layout .so-panel,
 	.panel-layout .panel-row-style,
 	.panel-layout .panel-widget-style,
-	.panel-layout .panel-cell-style
+	.panel-layout:not([data-so-layout='classic']) .panel-cell-style
 ) {
 	box-sizing: border-box;
 	min-inline-size: 0;

@@ -74,6 +74,43 @@ test(
 				? route.continue()
 				: route.abort(),
 		);
+		await t.test(
+			'Classic leaves the cell box model to the theme and keeps margin-only widgets unwrapped',
+			async () => {
+				await page.setContent(documentFor('classic-inline-static-boxes'));
+				await page.setViewportSize({ width: 1280, height: 800 });
+				const cell = page.locator('#pgc-317-0-0');
+				const inner = cell.locator('> .panel-cell-style');
+				const widgets = inner.locator('> .so-panel');
+				assert.equal(await widgets.count(), 2);
+				assert.equal(await widgets.locator('.panel-widget-style').count(), 0);
+				assert.equal(
+					await widgets.first().evaluate((el) => getComputedStyle(el).marginBottom),
+					'29px',
+				);
+				assert.equal(
+					await widgets.last().evaluate((el) => getComputedStyle(el).marginBottom),
+					'0px',
+				);
+				assert.equal(
+					await inner.evaluate((el) => getComputedStyle(el).boxSizing),
+					'content-box',
+				);
+				await page.addStyleTag({ content: '*{box-sizing:border-box}' });
+				assert.equal(
+					await inner.evaluate((el) => getComputedStyle(el).boxSizing),
+					'border-box',
+				);
+				await page.setViewportSize({ width: 390, height: 800 });
+				const wrapper = page.locator('#pg-317-0 > .panel-row-style');
+				const [padding, direction] = await wrapper.evaluate((el) => [
+					getComputedStyle(el).paddingTop,
+					getComputedStyle(el).flexDirection,
+				]);
+				assert.equal(padding, '4px');
+				assert.equal(direction, 'row');
+			},
+		);
 		for (const mode of [
 			'standard',
 			'inline',

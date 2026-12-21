@@ -305,6 +305,14 @@ class Styles {
 				)
 			)
 		);
+		if ( $decoration && CssMode::current() === 'legacy' ) {
+			// Position metadata and outer margins never created a style wrapper.
+			// Direct-child selectors in themes rely on this distinction.
+			unset( $decoration[ $section . '_id' ] );
+			if ( $section === 'widget' ) {
+				unset( $decoration['margin'], $decoration['tablet_margin'], $decoration['mobile_margin'] );
+			}
+		}
 		if ( ! array_filter( $attrs ) && ! array_filter(
 			$decoration,
 			function ( $v ) {
@@ -378,11 +386,15 @@ class Styles {
 
 	private static function devices(): array {
 		$devices = array( '' => 1920 );
-		if ( siteorigin_panels_setting( 'responsive' ) && siteorigin_panels_setting( 'tablet-layout' ) && Settings::width( 'tablet' ) > Settings::width( 'mobile' ) ) {
-			$devices['tablet_'] = Settings::width( 'tablet' ) . ':' . ( Settings::width( 'mobile' ) + ( CssMode::current() === 'legacy' ? 0 : 1 ) );
-		}
-		if ( siteorigin_panels_setting( 'responsive' ) ) {
-			$devices['mobile_'] = Css::maximum( Settings::width( 'mobile' ) );
+		$classic = CssMode::current() === 'legacy';
+		// Turning off column stacking used to leave responsive padding active.
+		if ( $classic || siteorigin_panels_setting( 'responsive' ) ) {
+			$mobile = Settings::width( 'mobile' );
+			$tablet = Settings::width( 'tablet' );
+			if ( siteorigin_panels_setting( 'tablet-layout' ) && $tablet > $mobile ) {
+				$devices['tablet_'] = $tablet . ':' . ( $classic ? $mobile : $mobile + 1 );
+			}
+			$devices['mobile_'] = Css::maximum( $mobile );
 		}
 		return $devices;
 	}

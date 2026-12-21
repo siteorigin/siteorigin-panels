@@ -303,14 +303,15 @@ class Renderer {
 			'data-index' => $widget_info['widget_index'] ?? $widget_info['id'] ?? $widget_index,
 		);
 		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
-			$margin = Styles::length( $widget_info['style']['margin'] ?? null );
-			if ( $margin !== '' ) {
+			$margin  = Styles::length( $widget_info['style']['margin'] ?? null );
+			$classic = CssMode::current() === 'legacy';
+			if ( $margin !== '' && ( ! $classic || $margin !== '0' ) ) {
 				$attributes['style'] = 'margin:' . $margin;
 			} elseif ( ! $is_last ) {
 				$gap   = Styles::length( siteorigin_panels_setting( 'margin-bottom' ), '30px' );
 				$space = Styles::length( apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $gap, false, false, array(), $post_id ) );
 				if ( $space !== '' ) {
-					$attributes['style'] = 'margin-bottom:' . ( CssMode::current() === 'legacy' ? $space : 'var(--so-widget-gap,' . $space . ')' );
+					$attributes['style'] = 'margin-bottom:' . ( $classic ? $space : 'var(--so-widget-gap,' . $space . ')' );
 				}
 			}
 		}

@@ -19,7 +19,7 @@ $overrides                            = array(
 	'tablet-layout'      => true,
 	'mobile-width'       => 600,
 	'tablet-width'       => 960,
-	'responsive'         => true,
+	'responsive'         => strpos( $mode, 'static' ) === false,
 	'margin-bottom'      => 29,
 	'margin-sides'       => 24,
 	'inline-styles'      => $inStyle,
@@ -91,6 +91,15 @@ foreach ( array( array( 0.25, 0.25, 0.5 ), array( 0.4, 0.6 ), array( 1 ) ) as $r
 			);
 		}
 	}
+}
+if ( strpos( $mode, 'boxes' ) !== false ) {
+	$data['grid_cells'][0]['style']             = array(
+		'padding'          => '5px',
+		'border_color'     => '#000',
+		'border_thickness' => '2px',
+	);
+	$data['widgets'][0]['panels_info']['style'] = array( 'margin' => '0' );
+	$data['widgets'][1]['panels_info']['style'] = array( 'margin' => '0px' );
 }
 if ( strpos( $mode, 'addons' ) !== false ) {
 	add_filter(
