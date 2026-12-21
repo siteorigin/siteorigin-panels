@@ -25,21 +25,36 @@ export function builderModel(
 	events: EventHub,
 	getData: () => unknown,
 	setData: (value: unknown) => void,
+	locked = false,
 ) {
+	let failed = locked;
+	const recover = () => {
+		failed = locked;
+	};
+	events.on('load_panels_data_failed', () => {
+		failed = true;
+		events.off('change:data load_panels_data_recovered', recover);
+		events.once('change:data load_panels_data_recovered', recover);
+	});
+	const snapshot = () => (failed ? null : getData());
 	return {
 		...events,
-		getPanelsData: getData,
+		get loadFailed() {
+			return failed;
+		},
+		getPanelsData: snapshot,
 		loadPanelsData: setData,
-		get: (key: string) => (key === 'data' ? getData() : undefined),
+		get: (key: string) =>
+			key === 'data' ? snapshot() : key === 'loadFailed' ? failed : undefined,
 		set(key: string | Data, value?: unknown) {
 			if (key === 'data') setData(value);
 			else if (record(key) && Object.prototype.hasOwnProperty.call(key, 'data'))
 				setData(key.data);
 			return this;
 		},
-		toJSON: () => ({ data: getData() }),
+		toJSON: () => ({ data: snapshot() }),
 		refreshPanelsData: (args?: unknown) =>
-			events.trigger('refresh_panels_data', getData(), args),
+			events.trigger('refresh_panels_data', snapshot(), args),
 	};
 }
 

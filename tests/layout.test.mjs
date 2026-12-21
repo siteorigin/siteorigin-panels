@@ -379,3 +379,12 @@ test('Column moves keep the widgets, styles and usable row structure through rep
 		}
 	}
 });
+
+test('Only exact empty pane values are interpreted as an unconfigured nested editor', () => {
+	for (const input of [undefined, '', '""']) {
+		assert.equal(graph.emptyPane(input), true);
+		assert.throws(() => graph.read(input));
+	}
+	for (const input of ['" "', null, 'null', ' "" \n', '"\\"\\""', '0', '[]', false, {}, []])
+		assert.equal(graph.emptyPane(input), false);
+});

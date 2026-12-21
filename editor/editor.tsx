@@ -6,8 +6,9 @@ import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config, textWidget } from './config.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
+import { retainPane } from './controls.ts';
 import { fieldPortal } from './field-portals.tsx';
-import { bool, detached, read, write, type Layout, type Page } from './layout.ts';
+import { bool, detached, emptyPane, read, write, type Layout, type Page } from './layout.ts';
 import { ExistingContent, mayContainLayout } from './reconstruct.tsx';
 import { classicPage, decodeTransfer } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
@@ -93,9 +94,12 @@ function initialize(container: HTMLElement, options: Options) {
 		options.value !== undefined ? detached(options.value) : source ? source.value : false;
 	const legacy = container.classList.contains('siteorigin-page-builder-widget');
 	const pane = container.hasAttribute('data-so-nested') || legacy;
-	const blank = pane && (initial === '' || initial === '""');
+	const blank = pane && emptyPane(initial);
 	const loaded = loadState(blank ? false : initial);
 	if (loaded === 'locked' && source && isPost) source.disabled = true;
+	const release = loaded === 'locked' && source && pane ? retainPane(source) : undefined;
+	const alias = source && !source.classList.contains('siteorigin-panels-data-field');
+	if (alias) source.classList.add('siteorigin-panels-data-field');
 	const trigger = legacy
 		? container.querySelector<HTMLElement>('.siteorigin-panels-display-builder')
 		: null;
@@ -162,7 +166,9 @@ function initialize(container: HTMLElement, options: Options) {
 					? supports.addWidget || supports.editWidget || supports.deleteWidget
 					: supports[feature],
 		getData: () =>
-			commands.current?.getData() ?? detached(write(read(blank ? false : initial))),
+			loaded === 'locked'
+				? null
+				: (commands.current?.getData() ?? detached(write(read(blank ? false : initial)))),
 		setData: (value: unknown) => {
 			const input = commands.current ? value : detached(value);
 			run((api) => api.setData(input));
@@ -175,6 +181,10 @@ function initialize(container: HTMLElement, options: Options) {
 		undo: () => run((api) => api.undo()),
 		redo: () => run((api) => api.redo()),
 		remove: () => {
+			release?.();
+			if (alias) source.classList.remove('siteorigin-panels-data-field');
+			if (source && window.jQuery?.(source).data('builder') === controller)
+				window.jQuery?.(source).removeData('builder');
 			trigger?.removeEventListener('click', showPane);
 			window
 				.jQuery?.(container)
@@ -190,7 +200,7 @@ function initialize(container: HTMLElement, options: Options) {
 			wp.hooks?.doAction('siteorigin.panels.unmounted', container);
 		},
 	};
-	const model = builderModel(events, bridge.getData, bridge.setData);
+	const model = builderModel(events, bridge.getData, bridge.setData, loaded === 'locked');
 	const controller = { ...bridge, model };
 	function Host() {
 		const [value, update] = useState(blank ? false : initial);
@@ -232,6 +242,7 @@ function initialize(container: HTMLElement, options: Options) {
 		}, [active]);
 		useLayoutEffect(() => {
 			window.jQuery?.(container).data('builderView', controller);
+			if (source) window.jQuery?.(source).data('builder', controller);
 			if (legacy) window.jQuery?.(container).data('soPanelsBuilderWidgetInitialized', true);
 			if (isPost || home) window.soPanelsBuilderView = controller;
 			window.jQuery?.(document).trigger('panels_setup', [controller, api]);

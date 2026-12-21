@@ -19,6 +19,7 @@ import {
 	bool,
 	detached,
 	emptyPage,
+	emptyPane,
 	fields,
 	newRow,
 	read,
@@ -293,7 +294,7 @@ export function WidgetDialog({
 	const [preview, setPreview] = useState<Widget | null>(null);
 	const lockedLayout = useMemo(() => {
 		const nested = widget.instance.panels_data;
-		if (!isLayout || nested === undefined || nested === '') return false;
+		if (!isLayout || emptyPane(nested)) return false;
 		try {
 			read(nested);
 			return false;
@@ -337,7 +338,7 @@ export function WidgetDialog({
 			let next = snapshot();
 			if (isLayout) {
 				const inner = next.instance.panels_data;
-				if (inner === undefined || inner === '')
+				if (emptyPane(inner))
 					next = {
 						...next,
 						instance: { ...next.instance, panels_data: write(emptyPage()) },

@@ -24,6 +24,7 @@ import {
 	createWidget,
 	detached,
 	emptyPage,
+	emptyPane,
 	merge,
 	newRow,
 	read,
@@ -169,7 +170,7 @@ export function Builder(props: BuilderProps) {
 
 export function LayoutField({ value, onChange }: LayoutInput) {
 	// Empty strings represent a new, unconfigured *nested* field only.
-	const empty = value === '' || value === undefined;
+	const empty = emptyPane(value);
 	return (
 		<Builder
 			kind="field"
@@ -214,6 +215,7 @@ function Editor({
 	const [dimensions, measure] = useState('');
 	const [info, say] = useState('');
 	const [error, fail] = useState('');
+	const [rejected, reject] = useState(false);
 	const [saving, busy] = useState(false);
 	// Save Now is local to this editor session. It is never inherited by
 	// nested layout fields or a different post.
@@ -274,6 +276,7 @@ function Editor({
 		render(next);
 		say(label);
 		fail('');
+		reject(false);
 		close();
 		// A widget or old event listener may edit the object it receives in
 		// place. Changes must only enter the timeline through a real command.
@@ -370,7 +373,7 @@ function Editor({
 					next = read(detached(data));
 				} catch (reason) {
 					scope.emit('load_panels_data_failed', reason);
-					invalid(__('This layout could not be read.', 'siteorigin-panels'));
+					reject(true);
 					return;
 				}
 				scope.loading = true;
@@ -852,6 +855,22 @@ function Editor({
 	const notifications = (
 		<>
 			{recovery}
+			{rejected && (
+				<div className="so-panels-load-failed-notice">
+					<Message
+						error
+						onClose={() => {
+							reject(false);
+							scope.emit('load_panels_data_recovered');
+						}}
+					>
+						{__(
+							'This layout could not be read. Your existing layout has not changed.',
+							'siteorigin-panels',
+						)}
+					</Message>
+				</div>
+			)}
 			{error && (
 				<Message error onClose={() => fail('')}>
 					{error}

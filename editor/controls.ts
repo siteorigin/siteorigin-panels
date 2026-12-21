@@ -95,6 +95,20 @@ export function widgetOptionsName(
 	}
 }
 
+// A malformed nested value must not be submitted by the browser or replaced
+// by a partial rendering. Keep the original field for the parent widget's
+// own snapshot, even when a newly added repeater has no prior instance.
+const retained = new WeakMap<Element, string>();
+export function retainPane(input: HTMLInputElement | HTMLTextAreaElement) {
+	const disabled = input.disabled;
+	retained.set(input, input.value);
+	input.disabled = true;
+	return () => {
+		retained.delete(input);
+		input.disabled = disabled;
+	};
+}
+
 export function readForm(form: HTMLElement, prefix: string, initial: Data, idBase = ''): Data {
 	const controls = form.querySelectorAll<
 		HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -104,7 +118,8 @@ export function readForm(form: HTMLElement, prefix: string, initial: Data, idBas
 	controls.forEach((element) => {
 		const name = map ? map(element.name) : element.name;
 		const path = pathFor(name, prefix);
-		if (!path || element.matches(':disabled')) return;
+		const frozen = retained.get(element);
+		if (!path || (frozen === undefined && element.matches(':disabled'))) return;
 		// ACF's render-time field lists and repeater templates are not values.
 		if (
 			path[0] === '_acf_fields' ||
@@ -118,18 +133,19 @@ export function readForm(form: HTMLElement, prefix: string, initial: Data, idBas
 			return;
 		}
 		if (['file', 'button', 'submit', 'image', 'reset'].includes(element.type)) return;
+		const value = frozen ?? element.value;
 		if (element.dataset.panelsFilter === 'json_parse') {
 			try {
-				values.push({ name, value: JSON.parse(element.value) });
+				values.push({ name, value: JSON.parse(value) });
 			} catch {
 				// A malformed legacy value must survive an unrelated field edit.
-				values.push({ name, value: element.value });
+				values.push({ name, value });
 			}
 			return;
 		}
 		if (['radio', 'checkbox'].includes(element.type) && !(element as HTMLInputElement).checked)
 			values.push({ name });
-		else values.push({ name, value: element.value });
+		else values.push({ name, value });
 	});
 	return collect(initial, prefix, values);
 }

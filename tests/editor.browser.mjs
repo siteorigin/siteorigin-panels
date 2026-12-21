@@ -576,6 +576,15 @@ test(
 		await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
 		const roots = page.locator('.sop-legacy-form .siteorigin-page-builder-widget');
 		await roots.nth(2).locator('.so-panels-load-failed-notice').waitFor();
+		const bad = roots.nth(2).locator('input.panels-data');
+		assert.equal(await bad.isDisabled(), true);
+		assert.deepEqual(
+			await bad.evaluate((el) => {
+				const model = window.jQuery(el).data('builder').model;
+				return [model.loadFailed, model.getPanelsData()];
+			}),
+			[true, null],
+		);
 		await page.evaluate(
 			() =>
 				window
@@ -3320,5 +3329,173 @@ test(
 		await board.waitFor();
 		assert.equal(await element.count(), 0);
 		assert.equal(embeds, 0);
+	},
+);
+
+test(
+	'Only nested panes accept the historical JSON empty string across import, history and clipboard',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const modal = dialog(page);
+		const source = await form(page).inputValue();
+		for (const raw of ['', '""', null, 'null']) {
+			assert.deepEqual(
+				await page.evaluate((value) => {
+					const view = window
+						.jQuery('.siteorigin-panels-data-field')
+						.first()
+						.data('builder');
+					view.model.loadPanelsData(value);
+					return [view.model.loadFailed, view.model.getPanelsData()];
+				}, raw),
+				[true, null],
+			);
+			await control(board.locator('.so-panels-load-failed-notice'), 'Dismiss').click();
+			assert.equal(await form(page).inputValue(), source);
+			assert.equal(await form(page).isDisabled(), true);
+		}
+		await control(board, 'History').click();
+		assert.equal(await modal.locator('.sop-history__list button').count(), 1);
+		await modal.getByText('Current', { exact: true }).waitFor();
+		await modal.getByText('The layout was empty at this point.').waitFor();
+		await control(modal, 'Close').last().click();
+		const outer = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1 }],
+			widgets: [
+				{
+					panels_data: '""',
+					builder_id: 'route-example',
+					panels_info: {
+						class: 'SiteOrigin_Panels_Widgets_Layout',
+						label: 'Routes',
+						widget_id: 'routes',
+						grid: 0,
+						cell: 0,
+						id: 0,
+					},
+				},
+			],
+		};
+		await page.evaluate(
+			(data) =>
+				wp.hooks.addFilter(
+					'siteorigin.panels.libraryActions',
+					'editor-test/nested-empty',
+					(_, { onImport }) =>
+						wp.element.createElement(
+							'button',
+							{ type: 'button', onClick: () => onImport(data) },
+							'Import route',
+						),
+				),
+			outer,
+		);
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await control(modal, 'Import route').click();
+		await apply(page);
+		const item = board.locator('.sop-card-main');
+		const nested = modal.locator('[data-so-editor="field"]').first();
+		async function openBlank(index) {
+			await item.nth(index).click();
+			await control(nested, 'One column').waitFor();
+			assert.equal(await modal.locator('.so-panels-load-failed-notice').count(), 0);
+		}
+		await openBlank(0);
+		await control(modal, 'Cancel').click();
+		assert.equal((await layout(page)).widgets[0].panels_data, '""');
+		await control(board, 'History').click();
+		await modal.getByText('Original', { exact: true }).click();
+		await modal.getByText('The layout was empty at this point.').waitFor();
+		await control(modal, 'Restore').click();
+		assert.equal((await layout(page)).widgets.length, 0);
+		await control(board, 'Undo').click();
+		await openBlank(0);
+		await control(modal, 'Cancel').click();
+		await menu(board, 'Routes actions', 'Copy');
+		await menu(board, 'Routes actions', 'Paste below');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await apply(page);
+		await openBlank(1);
+		await control(nested, 'One column').click();
+		await addText(page, nested, 'Winter walks', 'The path to the rocks.');
+		await apply(page);
+		await saveClassic(page);
+		await item.first().waitFor();
+		assert.equal(await item.count(), 2);
+		await openBlank(0);
+		await control(modal, 'Cancel').click();
+		const saved = await layout(page);
+		const parse = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
+		assert.equal(parse(saved.widgets[1].panels_data).widgets[0].title, 'Winter walks');
+		await menu(board, 'Row 1 actions', 'Delete row');
+		await control(modal, 'Delete').click();
+		await control(board, 'History').click();
+		await modal.getByText('Original', { exact: true }).click();
+		await control(modal, 'Restore').click();
+		assert.deepEqual(await layout(page), saved);
+		await item.last().click();
+		await nested.getByText('Winter walks', { exact: true }).waitFor();
+	},
+);
+test(
+	'A broken inner layout retains all seven original widget records after copy and paste',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const inner = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1 }],
+			widgets: Array.from({ length: 7 }, (_, i) => ({
+				text: 'Stop ' + i,
+				panels_info: { class: 'WP_Widget_Text', grid: i === 2 ? 15 : 0, cell: 0, id: i },
+			})),
+		};
+		const outer = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, index: 0, weight: 1 }],
+			widgets: [
+				{
+					panels_data: inner,
+					builder_id: 'river',
+					panels_info: {
+						class: 'SiteOrigin_Panels_Widgets_Layout',
+						label: 'River',
+						grid: 0,
+						cell: 0,
+						id: 0,
+					},
+				},
+			],
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), outer);
+		const modal = dialog(page);
+		const cards = board.locator('.sop-card-main');
+		async function inspect(index) {
+			await cards.nth(index).click();
+			await modal.locator('.so-panels-load-failed-notice').waitFor();
+			assert.equal(await modal.locator('.sop-card-main').count(), 0);
+			assert.equal(await modal.locator('.sop-main-actions .sop-primary').count(), 0);
+			const received = page.waitForEvent('download');
+			await control(modal, 'Download original data').click();
+			assert.deepEqual(
+				JSON.parse(await readFile(await (await received).path(), 'utf8')),
+				inner,
+			);
+			await control(modal, 'Close').last().click();
+		}
+		await inspect(0);
+		await menu(board, 'River actions', 'Copy');
+		await menu(board, 'River actions', 'Paste below');
+		await control(modal, 'Use the last item copied in this editor').click();
+		await apply(page);
+		await inspect(1);
+		assert.deepEqual(
+			(await layout(page)).widgets.map((item) => item.panels_data),
+			[inner, inner],
+		);
 	},
 );

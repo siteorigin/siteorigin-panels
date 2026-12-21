@@ -89,6 +89,11 @@ export function decode(value: unknown): unknown {
 	return value;
 }
 
+/** Empty widget fields were saved both as an empty string and its JSON
+ * encoding. Only nested adapters can treat these exact values as unconfigured. */
+export function emptyPane(value: unknown) {
+	return value === undefined || value === '' || value === '""';
+}
 export function emptyPage(): Page {
 	return { rows: [], extra: {} };
 }
