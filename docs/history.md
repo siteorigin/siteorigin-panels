@@ -4,6 +4,7 @@ This record links older commits on the develop branch to observable behavior in 
 
 | Earlier change | What the original site needs | Where to check |
 | --- | --- | --- |
+| 1ddd872f | Theme support can change after the plugins load. Fetch the stored settings and version history together, but wait until the theme is ready before relying on its defaults. | tests/lifecycle.php checks non-autoloaded options, Automatic and explicit changes. tests/preferences.php checks theme support and option filters. |
 | 238113bd, 9633bfa8, 0a657ec3 | The Widgets API has used object hashes, integer IDs and prefixed IDs. A historical hash could sit inside a longer key. Integer and prefixed IDs need an exact identity match. Keep independent named instances and support metadata-only objects in the PHP catalog. | tests/legacy.php exercises the different registration forms, named aliases and picker behavior. |
 | 2a6179a0, 5317ed45, 6d66b976, a81a1dbb | A factory key can select an individual instance. Prefer the exact key, then resolve known PHP classes with their original capitalization and namespace escaping. Keep the stored name intact for the next edit, including AMP and calendar aliases. | tests/widget-identity.php covers registry collisions, nested builders, recovery, disabled providers and inactive copies. |
 | 103a925b | Theme changes and settings saves can change which widgets are available. A stale catalogue can list widgets that can no longer load. | Editor::widgets builds the catalogue from the current WordPress registry. It has no persistent catalogue cache. |

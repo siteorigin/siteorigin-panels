@@ -10,6 +10,8 @@ class Settings {
 	public $settings_saved = false;
 
 	public function __construct() {
+		// Both companion plugins look for shared upgrade history at priority -100.
+		add_action( 'plugins_loaded', array( self::class, 'prime' ), -101 );
 		add_filter( 'siteorigin_panels_settings_defaults', array( $this, 'settings_defaults' ) );
 		add_filter( 'siteorigin_panels_default_add_widget_class', array( $this, 'add_widget_class' ) );
 		add_filter( 'siteorigin_panels_settings_fields', array( $this, 'settings_fields' ) );
@@ -117,11 +119,26 @@ class Settings {
 		return $values;
 	}
 
+	/** Read the raw options together. Apply filters only when each value is used. */
+	public static function prime() {
+		if ( function_exists( 'wp_prime_option_caches' ) && ! wp_installing() && ! wp_suspend_cache_addition() ) {
+			wp_prime_option_caches(
+				array(
+					CssMode::MARKER,
+					CssMode::OPTION,
+					self::OPTION,
+					'siteorigin_panels_initial_version',
+					'siteorigin_panels_active_version',
+				)
+			);
+		}
+	}
+
 	private function collect(): array {
-		// The original version is usually non-autoloaded. The shared preference
-		// is absent in Automatic mode. Let WordPress fetch both in the same query.
-		if ( function_exists( 'wp_prime_option_caches' ) ) {
-			wp_prime_option_caches( array( self::OPTION, 'siteorigin_panels_initial_version', CssMode::OPTION ) );
+		// A network loop can switch through sites without rendering any layouts.
+		// Wait until settings are requested before loading a switched site's options.
+		if ( ! did_action( 'plugins_loaded' ) || did_action( 'switch_blog' ) ) {
+			self::prime();
 		}
 		$options = self::stored() ?? array();
 		// A declaration without arguments is true. Older themes also supply

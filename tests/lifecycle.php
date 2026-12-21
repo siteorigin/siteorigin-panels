@@ -41,6 +41,33 @@ try {
 	foreach ( $opts as $key => $value ) {
 		delete_option( $key );
 	}
+	if ( function_exists( 'wp_prime_option_caches' ) ) {
+		$history = array(
+			$initial         => '2.39.0',
+			$active          => SITEORIGIN_PANELS_VERSION,
+			CssMode::MARKER  => '1',
+			Settings::OPTION => array( 'mobile-width' => 790 ),
+		);
+		foreach ( $history as $key => $value ) {
+			add_option( $key, $value, '', false );
+			wp_cache_delete( $key, 'options' );
+		}
+		$callback = array( Settings::class, 'prime' );
+		$priority = has_action( 'plugins_loaded', $callback );
+		$expect( $priority !== false && $priority < -100, 'Style history must be ready before the companion plugins select a mode.' );
+		$before = get_num_queries();
+		call_user_func( $callback );
+		foreach ( $history as $key => $value ) {
+			$expect( get_option( $key ) === $value, 'The option changed during cache priming.' );
+		}
+		$expect( get_num_queries() - $before <= 1, 'The first mode check and the layout settings should share a read.' );
+		$expect( get_option( CssMode::OPTION ) === false && siteorigin_panels_css_mode() === 'legacy', 'Priming selected an explicit mode on an upgraded site.' );
+		add_option( CssMode::OPTION, 'modern', '', false );
+		$expect( siteorigin_panels_css_mode() === 'modern', 'A setting changed after the initial read stayed stale.' );
+		foreach ( array_keys( $history + array( CssMode::OPTION => null ) ) as $key ) {
+			delete_option( $key );
+		}
+	}
 	// A network-activated plugin can first load on a new site through plugins_loaded.
 	$settings = Settings::single();
 	$plugin->version_check();
