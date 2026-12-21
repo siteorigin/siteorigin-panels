@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T15:27:20+00:00\n"
+"POT-Creation-Date: 2026-12-21T15:50:28+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -146,32 +146,36 @@ msgstr ""
 msgid "The layout update was stopped before it was saved."
 msgstr ""
 
-#: src/BlockCopies.php:17
+#: src/BlockCopies.php:19
 msgid "No complete SiteOrigin Layout block was found."
 msgstr ""
 
-#: src/BlockCopies.php:36
+#: src/BlockCopies.php:38
 #: src/Rollback.php:11
 msgid "This document has too many nested groups to verify."
 msgstr ""
 
-#: src/BlockCopies.php:49
+#: src/BlockCopies.php:51
 msgid "Check incomplete or nested Layout blocks in the editor before refreshing."
 msgstr ""
 
-#: src/BlockCopies.php:54
+#: src/BlockCopies.php:61
 msgid "A Layout block has other HTML. Review it in the editor before replacing the saved copy."
 msgstr ""
 
-#: src/BlockCopies.php:57
+#: src/BlockCopies.php:64
 msgid "A user who can save the original widget markup must refresh this layout."
 msgstr ""
 
-#: src/BlockCopies.php:67
+#: src/BlockCopies.php:71
+msgid "A user who can save the original widget markup must restore this layout."
+msgstr ""
+
+#: src/BlockCopies.php:84
 msgid "A widget no longer has a readable copy. Check its plugin before removing the existing HTML."
 msgstr ""
 
-#: src/BlockCopies.php:108
+#: src/BlockCopies.php:125
 msgid "A save filter would have changed the page content. Check the blocks in the editor before refreshing."
 msgstr ""
 
@@ -199,30 +203,30 @@ msgstr ""
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
-#: src/builtins.php:20
+#: src/builtins.php:21
 msgid "Layout Builder"
 msgstr ""
 
-#: src/builtins.php:22
+#: src/builtins.php:23
 msgid "Nest a responsive layout inside a widget."
 msgstr ""
 
-#: src/builtins.php:79
+#: src/builtins.php:80
 msgid "Post Content"
 msgstr ""
 
-#: src/builtins.php:81
+#: src/builtins.php:82
 msgid "Display the current title, featured image or content."
 msgstr ""
 
-#: src/builtins.php:90
+#: src/builtins.php:91
 #: src/legacy-widgets.php:277
 #: assets/editor.js:5
 msgid "None"
 msgstr ""
 
-#: src/builtins.php:91
-#: src/builtins.php:210
+#: src/builtins.php:92
+#: src/builtins.php:211
 #: src/Historic.php:67
 #: src/legacy-widgets.php:281
 #: src/loop-helper.php:17
@@ -230,52 +234,52 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: src/builtins.php:92
+#: src/builtins.php:93
 msgid "Featured image"
 msgstr ""
 
-#: src/builtins.php:93
+#: src/builtins.php:94
 #: src/Preferences.php:124
 #: assets/editor.js:5
 msgid "Content"
 msgstr ""
 
-#: src/builtins.php:122
+#: src/builtins.php:123
 msgid "Display"
 msgstr ""
 
-#: src/builtins.php:151
+#: src/builtins.php:152
 #: src/loop-helper.php:34
 msgid "Post Loop"
 msgstr ""
 
-#: src/builtins.php:153
+#: src/builtins.php:154
 msgid "Show a list of posts using a template from this theme."
 msgstr ""
 
-#: src/builtins.php:203
+#: src/builtins.php:204
 #: src/loop-helper.php:21
 #: assets/editor.js:5
 msgid "Template"
 msgstr ""
 
-#: src/builtins.php:204
+#: src/builtins.php:205
 #: src/loop-helper.php:22
 #: assets/editor.js:5
 msgid "Title and excerpt"
 msgstr ""
 
-#: src/builtins.php:211
+#: src/builtins.php:212
 #: src/loop-helper.php:27
 msgid "Posts query"
 msgstr ""
 
-#: src/builtins.php:212
+#: src/builtins.php:213
 #: assets/editor.js:5
 msgid "Additional query arguments"
 msgstr ""
 
-#: src/builtins.php:226
+#: src/builtins.php:227
 #: src/loop-helper.php:31
 #: assets/editor.js:5
 msgid "Follow the more tag"
@@ -331,109 +335,117 @@ msgstr ""
 msgid "Refresh the portable copies"
 msgstr ""
 
-#: src/Conversion.php:82
+#: src/Conversion.php:83
+msgid "Restore hidden widgets in a new draft"
+msgstr ""
+
+#: src/Conversion.php:84
+msgid "Older versions skipped some widgets inside Layout Builder. They stay hidden when you update or convert this page. You can restore them in a separate draft for review."
+msgstr ""
+
+#: src/Conversion.php:91
 msgid "Restore the previous conversion"
 msgstr ""
 
-#: src/Conversion.php:90
+#: src/Conversion.php:99
 msgid "Rebuild rows and widgets in a separate draft"
 msgstr ""
 
 #. translators: 1: rows detected, 2: widgets detected.
-#: src/Conversion.php:92
+#: src/Conversion.php:101
 #, php-format
 msgid "The HTML copy contains %1$d rows and %2$d widgets. Choose Rebuild to review them in a new draft. Other conversions keep the HTML together."
 msgstr ""
 
-#: src/Conversion.php:97
+#: src/Conversion.php:106
 msgid "WordPress content is displayed on this page. Recovering its older Page Builder layout creates a separate draft and leaves the original untouched."
 msgstr ""
 
-#: src/Conversion.php:100
+#: src/Conversion.php:109
 msgid "A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts."
 msgstr ""
 
-#: src/Conversion.php:102
+#: src/Conversion.php:111
 msgid "This layout is incomplete. Recover a previous version before converting."
 msgstr ""
 
-#: src/Conversion.php:110
+#: src/Conversion.php:119
 msgid "Keep this Layout block to preserve its block visibility rules."
 msgstr ""
 
-#: src/Conversion.php:113
+#: src/Conversion.php:122
 msgid "The static copy omits conditional content. Keep the layout to preserve all visibility settings."
 msgstr ""
 
-#: src/Conversion.php:117
+#: src/Conversion.php:126
 msgid "This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy."
 msgstr ""
 
-#: src/Conversion.php:163
+#: src/Conversion.php:172
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:167
+#: src/Conversion.php:176
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:170
+#: src/Conversion.php:179
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:181
+#: src/Conversion.php:190
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:184
+#: src/Conversion.php:193
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:187
+#: src/Conversion.php:196
 msgid "You can recover an older layout only as a separate draft."
 msgstr ""
 
-#: src/Conversion.php:190
+#: src/Conversion.php:199
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:193
+#: src/Conversion.php:202
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:196
+#: src/Conversion.php:205
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:201
+#: src/Conversion.php:210
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:222
+#: src/Conversion.php:238
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:231
+#: src/Conversion.php:247
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:246
-#: src/Conversion.php:291
+#: src/Conversion.php:262
+#: src/Conversion.php:307
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:250
-#: src/Conversion.php:294
+#: src/Conversion.php:266
+#: src/Conversion.php:310
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:267
+#: src/Conversion.php:283
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
@@ -723,7 +735,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:98
-#: src/Editor.php:450
+#: src/Editor.php:455
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -743,27 +755,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:375
+#: src/Editor.php:380
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:417
+#: src/Editor.php:422
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:421
+#: src/Editor.php:426
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:425
+#: src/Editor.php:430
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:429
+#: src/Editor.php:434
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:433
+#: src/Editor.php:438
 msgid "Gold"
 msgstr ""
 
@@ -1444,6 +1456,14 @@ msgstr ""
 msgid "Some widgets only retain rendered HTML. Check those items before publishing."
 msgstr ""
 
+#: src/NestedPlacement.php:64
+msgid "This nested layout is incomplete. Check the source before restoring its widgets."
+msgstr ""
+
+#: src/NestedPlacement.php:74
+msgid "This nested layout is unreadable. No recovery draft was created."
+msgstr ""
+
 #: src/Patterns.php:11
 msgid "Editorial feature"
 msgstr ""
@@ -2115,13 +2135,13 @@ msgid "Choose a row, column or widget."
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:461
+#: src/Styles.php:473
 #, php-format
 msgid "%s ID"
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:467
+#: src/Styles.php:479
 #, php-format
 msgid "%s Class"
 msgstr ""
@@ -2241,27 +2261,27 @@ msgid_plural "%d widgets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Tools.php:239
+#: src/Tools.php:249
 msgid "Conversion"
 msgstr ""
 
-#: src/Tools.php:246
+#: src/Tools.php:256
 msgid "Create recovery draft"
 msgstr ""
 
-#: src/Tools.php:249
+#: src/Tools.php:259
 msgid "Update the original page"
 msgstr ""
 
-#: src/Tools.php:250
+#: src/Tools.php:260
 msgid "By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original."
 msgstr ""
 
-#: src/Tools.php:251
+#: src/Tools.php:261
 msgid "Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor."
 msgstr ""
 
-#: src/Tools.php:252
+#: src/Tools.php:262
 msgid "Apply conversion"
 msgstr ""
 
@@ -3705,6 +3725,18 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Download original data"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This layout includes nested widgets that were hidden in older versions. Their data is preserved."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The structure of this nested layout is locked."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Recover hidden widgets in a separate draft under Tools → Page Builder."
 msgstr ""
 
 #: assets/editor.js:5
