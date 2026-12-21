@@ -187,6 +187,7 @@ final class Conversion {
 			if ( siteorigin_panels_setting( 'sidebars-emulator' ) && ( $to !== 'refresh' || ! $inPlace ) ) {
 				$meta['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $meta['widgets'], $target );
 			}
+			$body = new Mirror( $meta );
 		} elseif ( $format === 'block' ) {
 			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'] ) );
 		}

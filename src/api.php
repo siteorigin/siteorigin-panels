@@ -29,6 +29,7 @@ foreach ( array(
 	'SiteOrigin_Panels_Compat_WooCommerce'      => 'Shop',
 	'SiteOrigin_Panels_Compatibility'           => 'Compatibility',
 	'SiteOrigin_Panels_Compat_Polylang'         => 'Translations',
+	'SiteOrigin_Panels_Compat_Events_Manager'   => 'Events',
 	'SiteOrigin_Panels_Abilities'               => 'Abilities',
 	'SiteOrigin_Panels_AI_Exposure'             => 'Layouts',
 	'SiteOrigin_Panels_Layout_Update_Pre_Write' => 'BeforeWrite',

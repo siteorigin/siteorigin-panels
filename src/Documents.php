@@ -37,6 +37,8 @@ final class Documents {
 		if ( $layout !== null && ! Layout::validate( $layout, true ) ) {
 			return new \WP_Error( 'so_write_invalid', __( 'Check the layout before saving.', 'siteorigin-panels' ) );
 		}
+		$mirror      = $body instanceof Mirror ? $body : null;
+		$body        = $mirror ? $mirror->html() : $body;
 		$before      = self::read( $id );
 		$metaChanged = $before['layout'] !== ( $layout ?? '' );
 		$bodyChanged = $body !== null && $body !== $before['content'];
@@ -60,7 +62,10 @@ final class Documents {
 			}
 			if ( $bodyChanged ) {
 				$result = Admin::single()->with_save_guard(
-					static function () use ( $id, $body, $prepared ) {
+					static function () use ( $id, $body, $prepared, $mirror ) {
+						if ( $mirror ) {
+							return $mirror->store( $id );
+						}
 						return $prepared ? Blocks::storePrepared( $id, $body ) :
 						wp_update_post(
 							wp_slash(

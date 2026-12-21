@@ -22,6 +22,13 @@ final class Compatibility {
 		if ( class_exists( 'Polylang' ) ) {
 			Translations::single();
 		}
+		if ( defined( 'EM_VERSION' ) && function_exists( 'em_content' ) && apply_filters( 'siteorigin_panels_compat_events_manager', true ) ) {
+			Events::single();
+		}
+		if ( class_exists( 'WP_Event_Manager' ) ) {
+			add_filter( 'display_event_description', array( Plugin::single(), 'generate_post_content' ), 11 );
+			add_filter( 'wpem_display_event_description', array( Plugin::single(), 'generate_post_content' ), 11 );
+		}
 	}
 
 	public function admin_init() {

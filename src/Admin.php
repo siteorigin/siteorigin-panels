@@ -306,8 +306,10 @@ final class Admin {
 		$content = null;
 		if ( $intent === 'block' ) {
 			$content = serialize_block( Blocks::block( $data ) );
-		} elseif ( $intent === 'classic' || siteorigin_panels_setting( 'copy-content' ) ) {
+		} elseif ( $intent === 'classic' ) {
 			$content = Portable::layout( $data );
+		} elseif ( siteorigin_panels_setting( 'copy-content' ) ) {
+			$content = new Mirror( $data );
 		}
 		$saved = Documents::write( $id, $convert ? null : $data, $content, $convert || ( ! $stored && $post->post_content !== '' ), $intent === 'block' );
 		if ( is_wp_error( $saved ) ) {
@@ -318,20 +320,16 @@ final class Admin {
 	}
 
 	public function copy_content_to_post( $post, $post_id, $panels_data ) {
-		if ( ! Layout::validate( $panels_data, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( ! siteorigin_panels_setting( 'copy-content' ) || ! Layout::validate( $panels_data, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return false;
 		}
 		return $this->with_save_guard(
-			function () use ( $post_id, $panels_data ) {
-				return wp_update_post(
-					wp_slash(
-						array(
-							'ID'           => $post_id,
-							'post_content' => Portable::layout( $panels_data ),
-						)
-					),
-					true
-				);
+			function () use ( $post, $post_id, $panels_data ) {
+				$copy = new Mirror( $panels_data );
+				if ( $post instanceof \WP_Post && $post->ID === (int) $post_id ) {
+					$post->post_content = $copy->html();
+				}
+				return $copy->store( $post_id );
 			}
 		);
 	}
