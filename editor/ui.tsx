@@ -148,6 +148,7 @@ export function Dialog({
 	};
 	return (
 		<Modal
+			overlayClassName="sop-screen-overlay"
 			className={'sop-modal sop-modal--' + size + ' ' + classname}
 			title={title}
 			shouldCloseOnClickOutside={false}

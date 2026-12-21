@@ -317,6 +317,11 @@
 }
 
 /* WordPress owns focus containment, the portal and the surrounding overlay. */
+/* Place the dialog above Customizer's fixed preview (500000), below the
+ * WordPress media backdrop (559900). Other admin modals keep core stacking. */
+.wp-customizer .components-modal__screen-overlay.sop-screen-overlay {
+	z-index: 520000;
+}
 .components-modal__frame.sop-modal {
 	margin: auto;
 	box-sizing: border-box;
@@ -1376,6 +1381,9 @@
 }
 .sop [data-so-insert='after']::after {
 	bottom: -6px;
+}
+.wp-customizer .sop.sop-drag-ghost {
+	z-index: 530000;
 }
 .sop.sop-drag-ghost {
 	position: fixed;
