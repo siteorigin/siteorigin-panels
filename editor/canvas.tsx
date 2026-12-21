@@ -98,11 +98,30 @@ export function Canvas({
 	useLayoutEffect(() => {
 		const grid = container.current;
 		if (!grid) return;
+		const host = grid.ownerDocument.defaultView || window;
+		const style = host.getComputedStyle(grid);
+		let measured = Math.floor(
+			grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+		);
+		updateWidth(measured);
+		let frame = 0;
 		const observer = new ResizeObserver(([entry]) => {
-			updateWidth(Math.floor(entry.contentRect.width));
+			const next = Math.floor(entry.contentRect.width);
+			if (next === measured) return;
+			measured = next;
+			// Wrapping columns changes this grid's height. Painting that
+			// change inside its observer can discard the next notification.
+			if (!frame)
+				frame = host.requestAnimationFrame(() => {
+					frame = 0;
+					updateWidth(measured);
+				});
 		});
 		observer.observe(grid);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			host.cancelAnimationFrame(frame);
+		};
 	}, [populated]);
 	if (!populated) {
 		if (!supports.addRow)

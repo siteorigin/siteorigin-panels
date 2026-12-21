@@ -1402,3 +1402,134 @@ test(
 		}
 	},
 );
+
+test(
+	'Divider cancellation, precise ratios and narrow columns respect focus in both editors',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t, {
+			viewport: { width: 1536, height: 974 },
+			reducedMotion: 'reduce',
+		});
+		const source = {
+			grids: [{ cells: 2, ratio: 2, ratio_direction: 'right' }, { cells: 2 }],
+			grid_cells: [
+				{ grid: 0, index: 0, weight: 1 / 3 },
+				{ grid: 0, index: 1, weight: 2 / 3 },
+				{ grid: 1, index: 0, weight: 0.01 },
+				{ grid: 1, index: 1, weight: 0.99 },
+			],
+			widgets: [],
+		};
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) {
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				if (await board.locator('.sop-preview-edit').count())
+					await board.locator('.sop-preview-edit').click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const read = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page);
+			const modal = dialog(page);
+			const value = async (item) => Number(await item.getAttribute('aria-valuenow'));
+			const resize = async (divider, cancel) => {
+				await divider.scrollIntoViewIfNeeded();
+				const box = await divider.boundingBox();
+				const x = box.x + box.width / 2;
+				const y = box.y + box.height / 2;
+				await page.mouse.move(x, y);
+				await page.mouse.down();
+				try {
+					await page.mouse.move(x + 50, y, { steps: 4 });
+					assert.ok((await value(divider)) > 33.33);
+					assert.equal(
+						await divider.evaluate((e) => e === e.ownerDocument.activeElement),
+						true,
+					);
+					assert.equal((await read()).grid_cells[0].weight, 1 / 3);
+					if (cancel) {
+						await page.keyboard.press('Escape');
+						assert.equal(await value(divider), 33.33);
+					}
+				} finally {
+					await page.mouse.up();
+				}
+			};
+			const handle = board.getByRole('separator').first();
+			await resize(handle, true);
+			assert.equal((await read()).grid_cells[0].weight, 1 / 3);
+			await control(board, 'Edit Row 1').click();
+			const preview = modal.getByRole('separator');
+			await resize(preview, true);
+			await modal.getByText('Exact widths and ratios', { exact: true }).click();
+			const field = modal.locator('.sop-width input').first();
+			await field.fill('17.25');
+			await field.press('Escape');
+			assert.equal(Number(await field.inputValue()), 33.33);
+			await field.fill('');
+			await field.fill('33.33');
+			await field.press('Enter');
+			assert.equal(await field.evaluate((e) => e === e.ownerDocument.activeElement), true);
+			await apply(page);
+			const saved = await read();
+			assert.deepEqual(
+				saved.grid_cells.map((cell) => cell.weight),
+				source.grid_cells.map((cell) => cell.weight),
+			);
+			assert.equal(saved.grids[0].ratio, 2);
+			assert.equal(saved.grids[0].ratio_direction, 'right');
+
+			await control(board, 'Edit Row 2').click();
+			assert.equal(await preview.getAttribute('aria-valuemin'), '1');
+			await preview.press('ArrowLeft');
+			assert.equal(await value(preview), 1);
+			await preview.press('ArrowRight');
+			assert.equal(await value(preview), 2);
+			await apply(page);
+			assert.equal((await read()).grid_cells[2].weight, 0.02);
+			await resize(handle, false);
+			assert.ok((await read()).grid_cells[0].weight > 1 / 3);
+		}
+	},
+);
+
+test(
+	'Five-column rows wrap and return to their measured widths as the editor pane resizes',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t, {
+			viewport: { width: 1550, height: 920 },
+			reducedMotion: 'reduce',
+		});
+		const board = await draft(page);
+		await page.evaluate(() =>
+			window.soPanelsBuilderView.setData({
+				grids: [{ cells: 5 }],
+				grid_cells: [0, 1, 2, 3, 4].map((index) => ({ grid: 0, index, weight: 0.2 })),
+				widgets: [0, 1, 2, 3, 4].map((cell) => ({
+					title: 'View ' + cell,
+					text: 'Weather',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell, id: cell },
+				})),
+			}),
+		);
+		const divider = board.getByRole('separator');
+		await divider.last().waitFor();
+		const original = await layout(page);
+		for (let i = 0; i < 4; i++) {
+			await board.evaluate((el) => {
+				el.style.maxWidth = '525px';
+			});
+			await board.locator('.sop-columns--wrapped').waitFor();
+			assert.equal(await divider.count(), 0);
+			await board.evaluate((el) => {
+				el.style.removeProperty('max-width');
+			});
+			await divider.last().waitFor();
+			assert.equal(await divider.count(), 4);
+			assert.equal(await board.locator('.sop-card-main').count(), 5);
+		}
+		assert.deepEqual(await layout(page), original);
+	},
+);

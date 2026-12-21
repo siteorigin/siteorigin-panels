@@ -6,6 +6,7 @@ import {
 	ratios,
 	resizeRow,
 	split,
+	splitRange,
 	string,
 	weights,
 	type Data,
@@ -90,16 +91,23 @@ export function Divider({
 	onChange: (row: Row) => void;
 }) {
 	const active = useRef<{
-		source: Row;
+		pointer: number;
+		source?: Row;
 		start: number;
-		fraction: number;
 		full: number;
 		next?: Row;
+		detach: () => void;
 	} | null>(null);
+	wp.element.useLayoutEffect(() => () => active.current?.detach(), []);
 	const styles = weights(row);
-	const total = styles[index] + styles[index + 1];
-	const floor = Math.min(0.05, total / 3);
+	const { total, min, max } = splitRange(styles, index);
+	function move(position: number) {
+		const next = split(row, index, position);
+		if (next !== row) onChange(next);
+	}
 	function cancel() {
+		if (!active.current) return;
+		active.current.detach();
 		active.current = null;
 		onDraft(null);
 	}
@@ -113,13 +121,13 @@ export function Divider({
 			)}
 			aria-orientation="vertical"
 			aria-valuenow={percentage(styles[index])}
-			aria-valuemin={percentage(floor)}
-			aria-valuemax={percentage(total - floor)}
+			aria-valuemin={percentage(min)}
+			aria-valuemax={percentage(max)}
 			aria-valuetext={percentage(styles[index]) + '%'}
 			tabIndex={0}
 			className="sop-divider"
 			onPointerDown={(event) => {
-				if (event.button !== 0 || !event.isPrimary) return;
+				if (event.button !== 0 || !event.isPrimary || active.current) return;
 				const container = event.currentTarget.parentElement;
 				if (!container) return;
 				const rect = container.getBoundingClientRect();
@@ -133,36 +141,58 @@ export function Divider({
 				if (!Number.isFinite(full) || full <= 0) return;
 				event.preventDefault();
 				event.stopPropagation();
+				event.currentTarget.focus({ preventScroll: true });
 				event.currentTarget.setPointerCapture(event.pointerId);
+				// Firefox can send Escape to Gutenberg's outer document even
+				// when the divider has focus inside its editor iframe.
+				const host =
+					event.currentTarget.ownerDocument.defaultView?.frameElement?.ownerDocument;
+				function escape(key: KeyboardEvent) {
+					if (key.key !== 'Escape' || composing(key)) return;
+					key.preventDefault();
+					key.stopPropagation();
+					cancel();
+				}
+				host?.addEventListener('keydown', escape, true);
 				active.current = {
-					source: row,
+					pointer: event.pointerId,
 					start: event.clientX,
-					fraction: styles[index],
 					full: full * (computed.direction === 'rtl' ? -1 : 1),
+					detach: () => host?.removeEventListener('keydown', escape, true),
 				};
 			}}
 			onPointerMove={(event) => {
 				const drag = active.current;
-				if (!drag) return;
+				if (!drag || drag.pointer !== event.pointerId) return;
 				event.preventDefault();
 				event.stopPropagation();
-				const width =
-					Math.round((drag.fraction + (event.clientX - drag.start) / drag.full) * 1000) /
-					1000;
-				drag.next = split(drag.source, index, width);
-				onDraft(drag.next);
+				// Moving focus to the divider can commit an exact width.
+				// Take that settled value as the origin for the entire drag.
+				drag.source ??= row;
+				const distance = event.clientX - drag.start;
+				const fraction = weights(drag.source)[index];
+				const width = Math.round((fraction + distance / drag.full) * 1000) / 1000;
+				const next =
+					Math.abs(distance) < 1 ? drag.source : split(drag.source, index, width);
+				drag.next = next === drag.source ? undefined : next;
+				onDraft(drag.next ?? null);
 			}}
-			onPointerCancel={cancel}
-			onLostPointerCapture={cancel}
+			onBlur={cancel}
+			onPointerCancel={(event) => {
+				if (active.current?.pointer === event.pointerId) cancel();
+			}}
+			onLostPointerCapture={(event) => {
+				if (active.current?.pointer === event.pointerId) cancel();
+			}}
 			onPointerUp={(event) => {
-				if (!active.current) return;
+				if (active.current?.pointer !== event.pointerId) return;
 				event.preventDefault();
 				event.stopPropagation();
 				const next = active.current.next;
 				cancel();
 				if (next) onChange(next);
 			}}
-			onDoubleClick={() => onChange(split(row, index, total / 2))}
+			onDoubleClick={() => move(total / 2)}
 			onKeyDown={(event) => {
 				if (event.key === 'Escape' && active.current) {
 					cancel();
@@ -173,16 +203,17 @@ export function Divider({
 				if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 				event.preventDefault();
 				event.stopPropagation();
+				if (active.current) return;
 				const scale =
 					(event.shiftKey ? 0.05 : 0.01) *
 					(getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1);
 				const position =
 					event.key === 'Home'
-						? floor
+						? min
 						: event.key === 'End'
-							? total - floor
+							? max
 							: styles[index] + (event.key === 'ArrowLeft' ? -scale : scale);
-				onChange(split(row, index, position));
+				move(position);
 			}}
 		/>
 	);
@@ -194,6 +225,9 @@ function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (ro
 	function commit() {
 		draft(null);
 		if (pending === null || pending.trim() === '' || !Number.isFinite(Number(pending))) return;
+		// The displayed percentage is rounded. Re-entering it should keep
+		// the precise stored weights and the row's original ratio.
+		if (Number(pending) === percentage(values[index])) return;
 		const fraction = Math.max(0.01, Math.min(0.99, Number(pending) / 100));
 		const remaining = 1 - values[index];
 		if (remaining > 0)
@@ -220,9 +254,15 @@ function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (ro
 					onChange={(event) => draft(event.target.value)}
 					onBlur={commit}
 					onKeyDown={(event) => {
-						if (event.key === 'Enter' && !composing(event.nativeEvent)) {
+						if (composing(event.nativeEvent)) return;
+						if (event.key === 'Enter') {
 							event.preventDefault();
-							event.currentTarget.blur();
+							event.stopPropagation();
+							commit();
+						} else if (event.key === 'Escape' && pending !== null) {
+							event.preventDefault();
+							event.stopPropagation();
+							draft(null);
 						}
 					}}
 				/>

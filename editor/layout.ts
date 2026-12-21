@@ -537,12 +537,25 @@ export function resizeRow(row: Row, values: number[]): Row {
 	return { ...row, columns };
 }
 
-export function split(row: Row, divider: number, first: number): Row {
-	const values = weights(row);
+export function splitRange(values: number[], divider: number) {
 	if (divider < 0 || divider >= values.length - 1) throw new LayoutError('divider');
 	const total = values[divider] + values[divider + 1];
 	const floor = Math.min(0.05, total / 3);
-	values[divider] = Math.max(floor, Math.min(total - floor, first));
+	// Exact widths and older layouts can already be narrower than the
+	// drag limit. A movement toward that edge must never reverse direction.
+	return {
+		total,
+		min: Math.min(floor, values[divider]),
+		max: Math.max(total - floor, values[divider]),
+	};
+}
+
+export function split(row: Row, divider: number, first: number): Row {
+	const values = weights(row);
+	const { total, min, max } = splitRange(values, divider);
+	const width = Math.max(min, Math.min(max, first));
+	if (width === values[divider]) return row;
+	values[divider] = width;
 	values[divider + 1] = total - values[divider];
 	return resizeRow(row, values);
 }

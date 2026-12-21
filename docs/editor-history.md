@@ -59,6 +59,8 @@ The [editor controls tests](../tests/browser/editor-controls.mjs) use Turkish na
 
 ### Dialog focus
 
+Commits `195bc24d`, `dd6e8b22` and `16585b37` cover column field focus and avoiding unintended resizes on blur. The [divider checks](../tests/browser/editor-controls.mjs) exercise both post editors. Re-entering the displayed 33.33% retains the original one-third weight and ratio. Escape cancels the current drag or pending number without leaving the row editor. A saved 1% width remains inside the accessible divider range, and an arrow key cannot move the divider in the opposite direction.
+
 The original editor work in `230e36ac`, `70a3aa18`, `07d58041`, `ac811cbc` and `701833b5` made the row and widget fields, history and live editor reachable from the keyboard. WordPress records the return target when a modal mounts. Focusing a search field too early can hide that target. Some older block editors also return focus only to the canvas iframe. Page Builder waits for WordPress to record the launcher and restores the control inside the iframe if focus would otherwise be lost.
 
 The [keyboard checks](../tests/browser/editor-controls.mjs) use the search box, results, title field, history and live editor in both post editors. A separate delayed WordPress form test confirms that a late response cannot take focus back after the author has moved to another control.
