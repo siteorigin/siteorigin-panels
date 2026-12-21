@@ -214,7 +214,10 @@ class Renderer {
 			}
 			$position = Layout::info( $widget );
 			$decor    = Styles::wrapper( 'widget', (array) ( $position['style'] ?? array() ), $key . '-' . Layout::identifier( $index ) );
-			$this->the_widget( $position, Widgets::values( $widget ), $row, $column, $index, $first, $offset === $count, $id, $decor );
+			// Widget render hooks, including Premium's video background, read
+			// panels_info from the instance as well as the position argument.
+			$widget['panels_info'] = $position;
+			$this->the_widget( $position, $widget, $row, $column, $index, $first, $offset === $count, $id, $decor );
 		}
 		echo apply_filters( 'siteorigin_panels_inside_cell_after', '', $cell );
 		echo $wrapper ? '</div></div>' : '</div>';

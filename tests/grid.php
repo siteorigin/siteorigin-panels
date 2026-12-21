@@ -83,8 +83,21 @@ $arguments = static function ( $css, $decor, $row, $ri, $cell, $ci, $widget, $wi
 	return $css;
 };
 try {
-	$renderer = Plugin::renderer();
-	$body     = $renderer->render( 'coast', false, $data );
+	$renderer  = Plugin::renderer();
+	$positions = array();
+	$classes   = static function ( $tokens, $class, $instance, $position ) use ( &$positions ) {
+		if ( $class === 'WP_Widget_Text' && ( $instance['panels_info'] ?? null ) === $position ) {
+			$positions[] = $position['cell'];
+		}
+		return $tokens;
+	};
+	add_filter( 'siteorigin_panels_widget_classes', $classes, 10, 4 );
+	try {
+		$body = $renderer->render( 'coast', false, $data );
+		$expect( $positions === array( 0, 1 ), 'Widget class callbacks receive the instance with its full placement and style.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_widget_classes', $classes );
+	}
 	$expect( substr_count( $body, 'Green &amp; gold hillside' ) === 3, 'Announce each background once.' );
 	$expect( strpos( $body, 'panel-background-overlay' ) === false, 'The image alone needs no additional overlay element.' );
 	add_filter( 'siteorigin_panels_overlay_content', $filter, 10, 3 );
