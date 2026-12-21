@@ -5,7 +5,7 @@ import { blockView } from './seo.ts';
 import { asGroup, transforms } from './blocks.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, libraryLabel } from './config.ts';
-import { PostContext, postNumber } from './context.ts';
+import { layoutPostId, PostContext, postNumber } from './context.ts';
 import { bool, read, targets, type Data, type Layout } from './layout.ts';
 import { Icon } from './ui.tsx';
 import type { ValidationHost } from './validation.ts';
@@ -65,8 +65,15 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	const registry = wp.data.useRegistry();
 	const controls = registry.dispatch('core/block-editor');
 	const editor = registry.select('core/editor');
-	const editorId = postNumber(editor?.getCurrentPostId?.());
-	const postId = postNumber(context?.postId ?? (editorId || config.postId));
+	const current = editor?.getCurrentPostId?.();
+	const editorId = postNumber(current);
+	const postId = layoutPostId(
+		registry.select('core/block-editor'),
+		clientId,
+		editor?.getCurrentPostType?.(),
+		current,
+		context?.postId,
+	);
 	const actions = registry.dispatch('core/editor');
 	const canSave = !!editorId && editorId === postId && !!actions?.savePost;
 	const widgets =

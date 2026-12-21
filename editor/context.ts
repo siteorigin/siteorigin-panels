@@ -11,3 +11,30 @@ export function postNumber(id: unknown) {
 	const value = Number(id);
 	return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
+
+/** Edit Template can reuse the page editor's boot data and post context.
+ * Resolve ownership from the closest entity boundary before considering
+ * that data. A template slug or a sidebar is never a post identifier. */
+export function layoutPostId(
+	blocks: {
+		getBlockParents?: (id: string, closestFirst: boolean) => string[];
+		getBlockName?: (id: string) => string | undefined;
+	},
+	clientId: string,
+	type: string | undefined,
+	editorId: unknown,
+	contextId: unknown,
+) {
+	for (const id of blocks.getBlockParents?.(clientId, true) || []) {
+		switch (blocks.getBlockName?.(id)) {
+			case 'core/post-content':
+				return postNumber(contextId);
+			case 'core/block':
+			case 'core/template-part':
+			case 'core/widget-area':
+				return 0;
+		}
+	}
+	if (type === 'wp_template' || type === 'wp_template_part') return 0;
+	return postNumber(contextId ?? editorId ?? config.postId);
+}

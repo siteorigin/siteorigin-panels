@@ -153,9 +153,9 @@ async function assertSaved(page, record, title) {
 	);
 }
 
-async function change(page, record, index, previous, next, inline = false) {
+async function change(page, record, index, previous, next, mode = 'board') {
 	const board = await preview(page, index, previous);
-	if (inline) {
+	if (mode === 'inline') {
 		await board.frameLocator('iframe.sop-frame').locator('[data-so-edit="0"]').click();
 	} else {
 		await board.locator('.sop-preview-edit').click();
@@ -168,6 +168,15 @@ async function change(page, record, index, previous, next, inline = false) {
 			0,
 		);
 	await textbox(page, 'Title').fill(next);
+	if (mode === 'template') {
+		// The post editor is still bootstrapped with a numeric page ID.
+		// The separately edited template must not claim that page.
+		await control(dialog(page), 'Preview').click();
+		await dialog(page)
+			.frameLocator('iframe.sop-frame')
+			.getByText(next, { exact: true })
+			.waitFor();
+	}
 	await apply(page);
 	// No layout response, timer or reopened dialog between Apply and Save.
 	await page.keyboard.press(command);
@@ -231,7 +240,7 @@ export async function checkSiteEditor(t) {
 		await editSite(page, template);
 		await preview(page, 0, 'Header notes');
 		await preview(page, 2, 'Shared notes');
-		await change(page, template, 1, 'Template notes', 'New template notes', true);
+		await change(page, template, 1, 'Template notes', 'New template notes', 'inline');
 		await editSite(page, part);
 		await change(page, part, 0, 'Header notes', 'New header notes');
 		await editOriginal(page, template, part, 'core/template-part');
@@ -252,7 +261,8 @@ export async function checkSiteEditor(t) {
 			.last()
 			.click();
 		await entityReady(page, template);
-		await change(page, template, 1, 'New template notes', 'Template from page');
+		await change(page, template, 1, 'New template notes', 'Template from page', 'template');
+		assert.ok(previews.some(([title, id]) => title === 'Template from page' && id === 0));
 		await assertSaved(page, entry, 'Page from site editor');
 		await assertSaved(page, pattern, 'Shared from template');
 		await assertSaved(page, part, 'Header from template');
