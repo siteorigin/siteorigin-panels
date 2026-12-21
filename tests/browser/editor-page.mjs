@@ -20,6 +20,16 @@ export async function open(page, path) {
 	await page.waitForFunction(() => !!window.SiteOriginPanels);
 }
 
+export async function classicEditorReady(page) {
+	// TinyMCE can finish initialization one frame before its iframe takes
+	// up space. Wait for that change before clicking underneath the editor.
+	await page.waitForLoadState('load');
+	await page.waitForFunction(() => {
+		if (!window.tinymce || !document.querySelector('#wp-content-wrap.tmce-active')) return true;
+		return document.getElementById('content_ifr')?.getBoundingClientRect().height > 0;
+	});
+}
+
 export async function draft(page) {
 	await page.goto(url(newClassic), { waitUntil: 'domcontentloaded' });
 	const board = classic(page);

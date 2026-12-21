@@ -12,6 +12,7 @@ import {
 	form,
 	layout,
 	classic,
+	classicEditorReady,
 	open,
 	draft,
 	saveClassic,
@@ -456,6 +457,7 @@ test(
 			);
 			await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
 			await control(page, 'Use existing content').waitFor();
+			await classicEditorReady(page);
 			assert.equal(await form(page).isDisabled(), true);
 			return id;
 		};
@@ -525,6 +527,29 @@ test(
 		await importSource();
 		assert.equal((await layout(page)).widgets[0].text, edited);
 		assert.equal((await post(page, third)).content.raw, content);
+
+		// Exercise the interval where the editor exists and has not loaded
+		// its content yet, without depending on a particular network speed.
+		await create();
+		await control(page, 'Use existing content').evaluate((button) => {
+			const get = window.tinymce.get;
+			window.tinymce.get = (id) =>
+				id === 'content'
+					? {
+							initialized: false,
+							isHidden: () => false,
+							isDirty: () => true,
+							getContent: () => '',
+						}
+					: get.call(window.tinymce, id);
+			try {
+				button.click();
+			} finally {
+				window.tinymce.get = get;
+			}
+		});
+		await board.locator('.sop-card-main').waitFor();
+		assert.equal((await layout(page)).widgets[0].text, content);
 	},
 );
 
@@ -557,6 +582,7 @@ test(
 		const modal = dialog(page);
 		const recover = modal.getByRole('radio', { name: /Recover rows and widgets/ });
 		const raw = modal.getByRole('radio', { name: /Keep the original HTML together/ });
+		await classicEditorReady(page);
 		await control(page, 'Use existing content').click();
 		await recover.waitFor();
 		assert.equal(await raw.isChecked(), true);
@@ -623,7 +649,9 @@ test(
 		const page = await session(t);
 		const board = await draft(page);
 		const text =
-			'<div class="so-content"><div class="so-content-row"><div class="so-content-column" style="flex:1 1 0%"><div class="so-content-item"><p>Archive view</p></div></div></div></div>';
+			'<div class="so-content"><div class="so-content-row"><div class="so-content-column" style="flex:1 1 0%"><div class="so-content-item"><p>Archive view</p></div></div></div>' +
+			'<div class="so-content-row"><div class="so-content-column" data-weight="0.72" style="flex:72 1 15rem"><div class="so-content-item"><p>Details</p></div></div>' +
+			'<div class="so-content-column" data-weight="0.28" style="flex:28 1 15rem"><div class="so-content-item"><p>Map</p></div></div></div></div>';
 		const mixed = '<p>Introductory note</p>' + text;
 		const modal = dialog(page);
 		const recover = modal.getByRole('radio', { name: /Recover rows and widgets/ });
@@ -661,6 +689,11 @@ test(
 		const [item] = (await layout(page)).widgets;
 		assert.equal(item.panels_info.class, 'WP_Widget_Custom_HTML');
 		assert.equal(item.content, '<p>Archive view</p>');
+		assert.deepEqual(
+			(await layout(page)).grid_cells.map((cell) => cell.weight),
+			[1, 0.72, 0.28],
+			'The saved weights take precedence over the display-only flex factors',
+		);
 	},
 );
 

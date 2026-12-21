@@ -57,7 +57,9 @@ function classicContent() {
 	return {
 		read() {
 			const visual = window.tinymce?.get('content');
-			if (visual && !visual.isHidden()) {
+			// An editor instance can exist before its iframe has loaded the
+			// document. The textarea remains authoritative during that gap.
+			if (visual?.initialized && !visual.isHidden()) {
 				if (!source || visual.isDirty?.() !== false)
 					return String(visual.getContent() || '');
 				// WordPress periodically flushes an unchanged TinyMCE document
@@ -67,7 +69,6 @@ function classicContent() {
 				if (
 					original &&
 					source.value !== original &&
-					visual.initialized &&
 					(!visual.undoManager?.hasUndo?.() ||
 						wp.editor?.removep?.(original) === source.value) &&
 					wp.editor?.removep?.(visual.getContent()) === source.value
