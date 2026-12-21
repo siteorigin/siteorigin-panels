@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T17:41:51+00:00\n"
+"POT-Creation-Date: 2026-12-21T17:58:43+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -314,7 +314,7 @@ msgid "Recover the older layout as a new draft"
 msgstr ""
 
 #: src/Conversion.php:53
-#: src/CopyTable.php:49
+#: src/CopyTable.php:56
 #: src/Tools.php:220
 msgid "SiteOrigin Layout block"
 msgstr ""
@@ -365,224 +365,236 @@ msgstr ""
 msgid "A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts."
 msgstr ""
 
-#: src/Conversion.php:124
+#: src/Conversion.php:130
 msgid "Review unplaced widgets in a new draft"
 msgstr ""
 
 #. translators: %d is the number of widgets with missing or invalid positions.
-#: src/Conversion.php:126
+#: src/Conversion.php:132
 #, php-format
 msgid "%d widget has lost its position. A recovery draft puts it in a row called “Review widget positions”. Check it before publishing."
 msgid_plural "%d widgets have lost their positions. A recovery draft puts them in a row called “Review widget positions” in each affected layout. Check these rows before publishing."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Conversion.php:128
+#: src/Conversion.php:134
 msgid "Reconnect columns in a new draft"
 msgstr ""
 
-#: src/Conversion.php:131
+#: src/Conversion.php:137
 msgid "Some columns have lost their row references. The row sizes and column numbers still agree. Check the reconnected columns in the draft before publishing."
 msgstr ""
 
-#: src/Conversion.php:134
+#: src/Conversion.php:140
 msgid "Some nested widgets will stay hidden. To review those too, open the recovery draft in Tools → Page Builder and choose Restore hidden widgets in a new draft."
 msgstr ""
 
-#: src/Conversion.php:139
+#: src/Conversion.php:145
 msgid "This layout is incomplete. Recover a previous version before converting."
 msgstr ""
 
-#: src/Conversion.php:145
+#: src/Conversion.php:151
 msgid "Keep this Layout block to preserve its block visibility rules."
 msgstr ""
 
-#: src/Conversion.php:148
+#: src/Conversion.php:154
 msgid "The static copy omits conditional content. Keep the layout to preserve all visibility settings."
 msgstr ""
 
-#: src/Conversion.php:152
+#: src/Conversion.php:158
 msgid "This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy."
 msgstr ""
 
-#: src/Conversion.php:198
+#: src/Conversion.php:204
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:202
+#: src/Conversion.php:208
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:205
+#: src/Conversion.php:211
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:216
+#: src/Conversion.php:222
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:219
+#: src/Conversion.php:225
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:222
+#: src/Conversion.php:228
 msgid "You can recover an older layout only as a separate draft."
 msgstr ""
 
-#: src/Conversion.php:225
+#: src/Conversion.php:231
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:228
+#: src/Conversion.php:234
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:231
+#: src/Conversion.php:237
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:236
+#: src/Conversion.php:242
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:272
+#: src/Conversion.php:278
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:281
+#: src/Conversion.php:287
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:296
-#: src/Conversion.php:341
+#: src/Conversion.php:302
+#: src/Conversion.php:347
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:300
-#: src/Conversion.php:344
+#: src/Conversion.php:306
+#: src/Conversion.php:350
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:317
+#: src/Conversion.php:323
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
-#: src/CopyReview.php:14
+#. translators: %d is the number of separate Widgets Bundle blocks in this document.
+#: src/CopyReview.php:30
+#, php-format
+msgid "This page also has %d separate Widgets Bundle block. Check its saved copy in Widgets Bundle."
+msgid_plural "This page also has %d separate Widgets Bundle blocks. Check their saved copies in Widgets Bundle."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/CopyReview.php:36
 msgid "Only site administrators can check saved copies across the site."
 msgstr ""
 
-#: src/CopyReview.php:17
+#: src/CopyReview.php:39
 msgid "Use a nonnegative starting ID and a batch size from 1 to 100."
 msgstr ""
 
-#: src/CopyReview.php:36
+#: src/CopyReview.php:58
 msgid "The saved copies could not be read. Try again."
 msgstr ""
 
-#: src/CopyTable.php:23
+#: src/CopyTable.php:9
+msgid "Review widget blocks"
+msgstr ""
+
+#: src/CopyTable.php:30
 msgid "Saved copies"
 msgstr ""
 
-#: src/CopyTable.php:24
+#: src/CopyTable.php:31
 msgid "When Page Builder is off, visitors may see only the HTML saved in each page. This check reads editable posts on this site without changing them. Test a copy of the site with the plugins off before relying on the result."
 msgstr ""
 
-#: src/CopyTable.php:25
+#: src/CopyTable.php:32
 msgid "Use Review page to try a refresh on a draft first. On a mixed page this refreshes copies inside Layout blocks together. Check forms, live queries and visibility rules separately."
 msgstr ""
 
-#: src/CopyTable.php:27
+#: src/CopyTable.php:34
 msgid "Automatic copying is off for classic layouts. Check the Page Builder settings before refreshing a copy."
 msgstr ""
 
-#: src/CopyTable.php:32
+#: src/CopyTable.php:39
 msgid "No editable Page Builder layouts in this batch."
 msgstr ""
 
-#: src/CopyTable.php:36
+#: src/CopyTable.php:43
 msgid "Start again"
 msgstr ""
 
-#: src/CopyTable.php:39
+#: src/CopyTable.php:46
 msgid "Check next batch"
 msgstr ""
 
-#: src/CopyTable.php:41
+#: src/CopyTable.php:48
 msgid "End of the post list."
 msgstr ""
 
-#: src/CopyTable.php:48
+#: src/CopyTable.php:55
 #: src/Tools.php:219
 msgid "Classic Page Builder"
 msgstr ""
 
-#: src/CopyTable.php:50
+#: src/CopyTable.php:57
 #: src/Tools.php:221
 msgid "Mixed block page"
 msgstr ""
 
-#: src/CopyTable.php:51
+#: src/CopyTable.php:58
 #: src/Tools.php:222
 msgid "Older Page Builder layout"
 msgstr ""
 
-#: src/CopyTable.php:54
+#: src/CopyTable.php:61
 msgid "Review the layout data before making changes."
 msgstr ""
 
-#: src/CopyTable.php:55
+#: src/CopyTable.php:62
 msgid "A layout has no readable HTML."
 msgstr ""
 
-#: src/CopyTable.php:56
+#: src/CopyTable.php:63
 msgid "Compare the existing content before replacing it."
 msgstr ""
 
-#: src/CopyTable.php:57
+#: src/CopyTable.php:64
 msgid "Check visibility rules. An empty or partial copy can be intentional."
 msgstr ""
 
-#: src/CopyTable.php:58
+#: src/CopyTable.php:65
 msgid "Saved HTML found. Check the result on a test site."
 msgstr ""
 
-#: src/CopyTable.php:59
+#: src/CopyTable.php:66
 msgid "No widgets in the layout."
 msgstr ""
 
-#: src/CopyTable.php:60
+#: src/CopyTable.php:67
 msgid "WordPress content is active. Keep the older layout for recovery."
 msgstr ""
 
-#: src/CopyTable.php:63
+#: src/CopyTable.php:70
 msgid "Page or post"
 msgstr ""
 
-#: src/CopyTable.php:63
+#: src/CopyTable.php:70
 msgid "Source"
 msgstr ""
 
-#: src/CopyTable.php:63
+#: src/CopyTable.php:70
 msgid "Saved copy"
 msgstr ""
 
-#: src/CopyTable.php:63
+#: src/CopyTable.php:70
 #: src/Installer/Admin.php:191
 msgid "Actions"
 msgstr ""
 
-#: src/CopyTable.php:78
+#: src/CopyTable.php:88
 #: src/Tools.php:192
 msgid "Review page"
 msgstr ""
 
-#: src/CopyTable.php:81
+#: src/CopyTable.php:94
 #: src/Tools.php:230
 msgid "Open editor"
 msgstr ""
@@ -2310,27 +2322,27 @@ msgid_plural "%d widgets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Tools.php:252
+#: src/Tools.php:257
 msgid "Conversion"
 msgstr ""
 
-#: src/Tools.php:259
+#: src/Tools.php:264
 msgid "Create recovery draft"
 msgstr ""
 
-#: src/Tools.php:262
+#: src/Tools.php:267
 msgid "Update the original page"
 msgstr ""
 
-#: src/Tools.php:263
+#: src/Tools.php:268
 msgid "By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original."
 msgstr ""
 
-#: src/Tools.php:264
+#: src/Tools.php:269
 msgid "Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor."
 msgstr ""
 
-#: src/Tools.php:265
+#: src/Tools.php:270
 msgid "Apply conversion"
 msgstr ""
 
@@ -2720,6 +2732,10 @@ msgstr ""
 #: assets/editor.js:1
 #, js-format
 msgid "Column %d styles"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Discard changes to this column?"
 msgstr ""
 
 #: assets/editor.js:1
@@ -3223,11 +3239,11 @@ msgid "No matching widgets. Try a different search or group."
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Could not validate this widget."
+msgid "The widget could not be saved. Check its settings."
 msgstr ""
 
 #: assets/editor.js:5
-msgid "The widget could not be saved. Check its settings."
+msgid "Could not validate this widget."
 msgstr ""
 
 #. translators: %s: Name of the row or widget to edit.
