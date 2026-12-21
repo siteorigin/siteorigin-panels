@@ -16,6 +16,7 @@ final class Plugin {
 	public function __construct() {
 		Styles::single();
 		StyleFields::register();
+		Library::single();
 		Editor::register();
 		Home::single();
 		Tools::register();

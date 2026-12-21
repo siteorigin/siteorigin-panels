@@ -191,7 +191,21 @@ final class Editor {
 			),
 			'settings'          => siteorigin_panels_setting(),
 			'layouts'           => (object) $layouts,
+			'layoutSources'     => (object) Library::single()->sources(),
+			'directoryEnabled'  => LayoutDirectory::enabled(),
 			'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
+			'legacyOptions'     => array(
+				'user'                      => get_current_user_id(),
+				'ajaxurl'                   => add_query_arg( '_panelsnonce', wp_create_nonce( 'panels_action' ), admin_url( 'admin-ajax.php' ) ),
+				'text_widget'               => 'WP_Widget_Text',
+				'widget_dialog_tabs'        => apply_filters( 'siteorigin_panels_widget_dialog_tabs', array() ),
+				'row_layouts'               => apply_filters( 'siteorigin_panels_row_layouts', array() ),
+				'directory_enabled'         => LayoutDirectory::enabled(),
+				'copy_content'              => siteorigin_panels_setting( 'copy-content' ),
+				'instant_open'              => siteorigin_panels_setting( 'instant-open-widgets' ),
+				'live_editor_inline_styles' => (bool) siteorigin_panels_setting( 'inline-styles' ),
+				'cache'                     => (object) array(),
+			),
 			'nonce'             => wp_create_nonce( 'so-panels-admin' ),
 			'previewStyles'     => array_values(
 				array_unique(
@@ -207,7 +221,12 @@ final class Editor {
 		$config = apply_filters( 'siteorigin_panels_editor_config', $config );
 		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( $json !== false ) {
-			wp_add_inline_script( self::SCRIPT, 'window.SiteOriginPanelsConfig=' . $json . ';', 'before' );
+			wp_add_inline_script(
+				self::SCRIPT,
+				'window.SiteOriginPanelsConfig=' . $json . ';' .
+				'window.panelsOptions=Object.assign({widgets:window.SiteOriginPanelsConfig.widgets},window.SiteOriginPanelsConfig.legacyOptions,window.panelsOptions);',
+				'before'
+			);
 		}
 		do_action( 'siteorigin_panel_enqueue_admin_scripts' );
 		do_action( 'siteorigin_panel_enqueue_admin_styles' );

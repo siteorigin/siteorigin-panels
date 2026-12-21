@@ -85,3 +85,73 @@ test(
 		}, check.id);
 	},
 );
+test(
+	'Classic upload, layout export and style controls work through WordPress AJAX',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		await page.goto(url('wp-admin/post-new.php?post_type=page&siteorigin_panels=1'), {
+			waitUntil: 'domcontentloaded',
+		});
+		await page.waitForFunction(
+			() => window.SiteOriginPanelsConfig?.postId && window.panelsOptions?.ajaxurl,
+		);
+		const result = await page.evaluate(async () => {
+			const send = async (action, fields) => {
+				const body = new FormData();
+				body.append('action', 'so_panels_' + action);
+				body.append('postId', String(SiteOriginPanelsConfig.postId));
+				for (const [key, value] of Object.entries(fields)) body.append(key, value);
+				const res = await fetch(panelsOptions.ajaxurl, {
+					method: 'POST',
+					body,
+					credentials: 'same-origin',
+				});
+				if (!res.ok) throw new Error(action + ' failed with HTTP ' + res.status);
+				return res;
+			};
+			const text = 'Surf & sand, "a walk" and C:\\Trail';
+			const doc = {
+				name: 'My coastline',
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						text,
+						title: '',
+						filter: false,
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+					},
+				],
+			};
+			const download = await send('export_layout', {
+				panels_export_data: JSON.stringify(doc),
+			});
+			const filename = download.headers.get('content-disposition');
+			const exported = await download.json();
+			const file = new File([JSON.stringify(JSON.stringify(exported))], 'saved.json', {
+				type: 'application/json',
+			});
+			const uploaded = await (
+				await send('import_layout', { panels_import_data: file })
+			).json();
+			const list = await (await send('layouts_query', { type: 'prebuilt' })).json();
+			const styles = await (
+				await send('style_form', { type: 'cell', 'style[background_image_size]': 'thumb' })
+			).text();
+			const dom = new DOMParser().parseFromString(styles, 'text/html');
+			return {
+				filename,
+				exported: exported.widgets[0].text === text,
+				imported: uploaded.widgets[0].text === text,
+				listed: Array.isArray(list.items),
+				selected: dom.querySelector('select[name="style[background_image_size]"]')?.value,
+			};
+		});
+		assert.match(result.filename, /my-coastline\.json/);
+		assert.equal(result.exported, true);
+		assert.equal(result.imported, true);
+		assert.equal(result.listed, true);
+		assert.equal(result.selected, 'thumb');
+	},
+);

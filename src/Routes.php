@@ -39,10 +39,8 @@ final class Routes {
 	}
 
 	public static function layout( $request ) {
-		$layouts = (array) apply_filters( 'siteorigin_panels_prebuilt_layouts', array() );
-		$spec    = $layouts[ $request['slug'] ] ?? null;
-		$data    = $spec ? Layout::validate( apply_filters( 'siteorigin_panels_prebuilt_layout', $spec, $request['slug'] ), true ) : null;
-		return $data ? array( 'panelsData' => $data ) : self::error( __( 'Layout unavailable.', 'siteorigin-panels' ) );
+		$data = Library::single()->item( 'prebuilt', $request['slug'] );
+		return is_wp_error( $data ) ? $data : array( 'panelsData' => $data );
 	}
 
 	public static function preview( $request ) {

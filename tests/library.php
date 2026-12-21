@@ -1,0 +1,252 @@
+<?php
+/** Import and discovery through real WordPress REST callbacks. No external requests. */
+use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\LayoutDirectory;
+use SiteOrigin\Panels\Library;
+use SiteOrigin\Panels\Routes;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'This test creates temporary data on a local installation.' );
+}
+$count   = 0;
+$expect  = static function ( $ok, $note ) use ( &$count ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $note );
+	}
+	++$count;
+};
+$api     = static function ( $suffix, $args ) {
+	$request = new WP_REST_Request( $suffix === '/directory' ? 'POST' : 'GET', '/' . Routes::API . '/library' . $suffix );
+	foreach ( $args as $key => $value ) {
+		$request[ $key ] = $value;
+	}
+	return rest_do_request( $request );
+};
+$doc     = array(
+	'grids'      => array( array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array(
+		array(
+			'panels_info'         => array(
+				'class' => 'Local_Example',
+				'grid'  => 0,
+				'cell'  => 0,
+			),
+			'_sow_form_id'        => 'edit-screen',
+			'_sow_form_timestamp' => 1234,
+			'subgroup'            => array( 'so_field_container_state' => 'open' ),
+			'text'                => 'Next Thursday',
+		),
+	),
+	'vendor'     => array( 'version' => 3 ),
+);
+$library = Library::single();
+$actor   = get_current_user_id();
+$old     = get_user_meta( $actor, LayoutDirectory::PREFERENCE, true );
+$existed = metadata_exists( 'user', $actor, LayoutDirectory::PREFERENCE );
+$slug    = 'so-example-' . wp_generate_uuid4();
+$dir     = trailingslashit( get_temp_dir() ) . $slug;
+if ( ! wp_mkdir_p( $dir ) ) {
+	throw new RuntimeException( 'Unable to create the temporary fixture folder.' );
+}
+$folder    = static function () use ( $dir ) {
+	return array( $dir );
+};
+$source    = static function ( $directories ) use ( $slug ) {
+	$directories['fixture'] = array(
+		'title' => 'Test directory',
+		'url'   => 'https://directory.invalid/',
+		'args'  => array( 'locale' => $slug ),
+	);
+	return $directories;
+};
+$activity  = array();
+$transport = static function ( $response, $options, $url ) use ( &$activity, $doc ) {
+	if ( wp_parse_url( $url, PHP_URL_HOST ) !== 'directory.invalid' ) {
+		return new WP_Error( 'local_only', 'Network access is disabled for this test.' );
+	}
+	parse_str( wp_parse_url( $url, PHP_URL_QUERY ), $args );
+	$activity[] = array( $args, $options['reject_unsafe_urls'] ?? false );
+	if ( ( $args['action'] ?? '' ) === 'download' ) {
+		$body = wp_json_encode( wp_json_encode( $doc ) );
+	} elseif ( ( $args['search'] ?? '' ) === 'offline' ) {
+		return new WP_Error( 'offline', 'No connection' );
+	} elseif ( ( $args['search'] ?? '' ) === 'invalid' ) {
+		$body = 'invalid';
+	} else {
+		$body = wp_json_encode(
+			array(
+				'items'         => array(
+					array(
+						'slug'     => 'walk',
+						'title'    => 'Coastal walk',
+						'category' => 'Travel',
+						'niches'   => '["Local Guides","Hiking"]',
+						'access'   => 'Free',
+						'preview'  => 'https://directory.invalid/layout/walk/',
+					),
+					array(
+						'slug'  => 'event',
+						'title' => 'Studio evening',
+					),
+				),
+				'max_num_pages' => 4,
+				'categories'    => array( 'so-travel' => 'Travel' ),
+				'niches'        => array( 'so-hiking' => 'Hiking' ),
+			)
+		);
+	}
+	return array(
+		'response' => array( 'code' => 200 ),
+		'body'     => $body,
+		'headers'  => array(),
+		'cookies'  => array(),
+	);
+};
+$ids       = array();
+$path      = $dir . '/trail.json';
+$broken    = $dir . '/broken.json';
+add_filter( 'siteorigin_panels_local_layouts_directories', $folder );
+add_filter( 'siteorigin_panels_external_layout_directories', $source );
+add_filter( 'pre_http_request', $transport, 999, 3 );
+try {
+	$presets = array(
+		'name'        => 'Walking guide',
+		'description' => 'A day out',
+	) + $doc;
+	$json    = wp_json_encode( $presets );
+	file_put_contents( $path, wp_json_encode( $json ) );
+	file_put_contents( $broken, '{"widgets"' );
+	$expect( $library->decode_panels_data( wp_json_encode( wp_json_encode( $json ) ) ) === $presets, 'Three levels of encoding are readable' );
+	$local = $library->get_local_layouts( array( 'plugin-example' => array() ) );
+	$expect( count( $local ) === 2 && isset( $local['walking-guide'] ), 'Read valid local files and preserve other providers' );
+	$expect( $library->load_layout( 'file', 'Alternative title', $path )['name'] === 'Walking guide', 'Retain a bundled title' );
+	$list = $api(
+		'',
+		array(
+			'source' => 'prebuilt',
+			'search' => 'Guide',
+		)
+	)->get_data();
+	$expect( in_array( 'walking-guide', array_column( $list['items'], 'id' ), true ), 'Discover a local theme preset through REST' );
+	$item = $api(
+		'/item',
+		array(
+			'source' => 'prebuilt',
+			'id'     => 'walking-guide',
+		)
+	)->get_data()['panelsData'];
+	$expect( ! isset( $item['filename'], $item['name'] ) && $item['vendor']['version'] === 3, 'Only catalog metadata is omitted on import' );
+	$expect( $item['widgets'][0]['subgroup']['so_field_container_state'] === 'closed' && ! isset( $item['widgets'][0]['_sow_form_id'] ), 'Reset containers and form state' );
+	$expect(
+		$api(
+			'/item',
+			array(
+				'source' => 'prebuilt',
+				'id'     => 'missing',
+			)
+		)->get_status() === 404,
+		'Unknown local presets return a useful error'
+	);
+	$expect( is_wp_error( Library::normalize( null, true, true ) ), 'An invalid filter result cannot create a document' );
+
+	$draft = array(
+		'post_title'  => $slug,
+		'post_status' => 'draft',
+		'post_type'   => 'page',
+	);
+	$ids[] = wp_insert_post( $draft );
+	update_post_meta( $ids[0], 'panels_data', wp_slash( $doc ) );
+	$block    = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $doc ), '' );
+	$ids[]    = wp_insert_post( wp_slash( $draft + array( 'post_content' => $block . $block ) ) );
+	$ids[]    = wp_insert_post( $draft + array( 'post_content' => 'Just an ordinary page.' ) );
+	$params   = array(
+		'source' => 'clone_page',
+		'search' => $slug,
+	);
+	$response = $api( '', $params )->get_data();
+	$expect( count( $response['items'] ) === 3, 'List classic and individual block layouts, omitting ordinary pages' );
+	$expect( in_array( $ids[1] . ':1', array_column( $response['items'], 'id' ), true ), 'A second Gutenberg layout is independently selectable' );
+	$clone = $api(
+		'/item',
+		array(
+			'source' => 'clone_page',
+			'id'     => $ids[0],
+		)
+	)->get_data()['panelsData'];
+	$expect( ! isset( $clone['widgets'][0]['_sow_form_timestamp'] ) && $clone['widgets'][0]['text'] === 'Next Thursday', 'Copies omit stale edit timestamps' );
+	$expect( get_post_meta( $ids[0], 'panels_data', true ) === $doc, 'Cloning never updates the source' );
+	$expect(
+		$api(
+			'/item',
+			array(
+				'source' => 'clone_post',
+				'id'     => (string) $ids[0],
+			)
+		)->get_status() === 404,
+		'Require a matching source type'
+	);
+	$expect(
+		$api(
+			'/item',
+			array(
+				'source' => 'clone_page',
+				'id'     => $ids[1] . ':1',
+			)
+		)->get_status() === 200,
+		'A selected block loads through REST'
+	);
+	wp_set_current_user( 0 );
+	$expect( $api( '', $params )->get_status() === 401, 'The library is private to editors' );
+	wp_set_current_user( $actor );
+
+	$external = array(
+		'source' => 'directory-fixture',
+		'page'   => 2,
+	);
+	$download = array(
+		'source' => 'directory-fixture',
+		'id'     => 'walk',
+	);
+	$api( '/directory', array( 'enabled' => false ) );
+	$expect( $api( '', $external )->get_status() === 403 && ! $activity, 'The catalog stays offline until enabled' );
+	$expect( $api( '/item', $download )->get_status() === 403 && ! $activity, 'Consent also applies to individual downloads' );
+	$expect( $api( '/directory', array( 'enabled' => true ) )->get_data()['enabled'] === true, 'A signed-in editor can enable the directory' );
+	$result = $api( '', $external )->get_data();
+	$expect( $result['max_num_pages'] === 4 && count( $result['items'] ) === 2, 'Directory keeps server pagination intact' );
+	$expect( $result['items'][0]['class'] === 'so-travel so-local-guides so-hiking' && $result['categories']['so-travel'] === 'Travel', 'Preserve filter terms with their prefixes' );
+	$expect( $activity[0][0]['page'] === '2' && $activity[0][0]['locale'] === $slug && $activity[0][1], 'Pass provider options and pagination through the WordPress safe HTTP client' );
+	$expect( $api( '', $external )->get_data() === $result && count( $activity ) === 1, 'Unfiltered pages have an editor-specific cache' );
+	$api( '', $external + array( 'search' => 'rain & sea' ) );
+	$expect( $activity[1][0]['search'] === 'rain & sea', 'Multiword searches retain their separators' );
+	$expect( $api( '', $external + array( 'search' => 'offline' ) )->get_status() === 502, 'A failed directory request reports the outage' );
+	$expect( $api( '', $external + array( 'search' => 'invalid' ) )->get_status() === 502, 'A broken directory response does not look like an empty result' );
+	$remote = $api( '/item', $download )->get_data()['panelsData'];
+	$expect( $remote['widgets'][0]['text'] === 'Next Thursday', 'Decode historical directory downloads' );
+	$expect( ! $api( '/directory', array( 'enabled' => false ) )->get_data()['enabled'] && $api( '', $external )->get_status() === 403, 'Opting out prevents use of previously cached listings' );
+} finally {
+	wp_set_current_user( $actor );
+	remove_filter( 'pre_http_request', $transport, 999 );
+	remove_filter( 'siteorigin_panels_local_layouts_directories', $folder );
+	remove_filter( 'siteorigin_panels_external_layout_directories', $source );
+	if ( $existed ) {
+		update_user_meta( $actor, LayoutDirectory::PREFERENCE, $old );
+	} else {
+		delete_user_meta( $actor, LayoutDirectory::PREFERENCE );
+	}
+	foreach ( $ids as $id ) {
+		wp_delete_post( $id, true );
+	}
+	foreach ( array( $path, $broken ) as $file ) {
+		if ( is_file( $file ) ) {
+			unlink( $file );
+		}
+	}
+	rmdir( $dir );
+}
+WP_CLI::success( "$count library checks passed." );
