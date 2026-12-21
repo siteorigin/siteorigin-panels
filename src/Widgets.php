@@ -105,7 +105,7 @@ final class Widgets {
 		return $limit ? self::clean($changed) : $changed;
 	}
 
-	public static function prepare($data, $old = null, bool $restrict = false, int $depth = 0): array {
+	public static function prepare($data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = []): array {
 		$doc = Layout::validate($data, true);
 		if ($doc === null || $depth > Layout::MAX_DEPTH) {
 			throw new \InvalidArgumentException(__('This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels'));
@@ -129,6 +129,9 @@ final class Widgets {
 			$doc = self::clean($structure) + ['widgets' => $doc['widgets']];
 		}
 		foreach ($doc['widgets'] as $i => $widget) {
+			if (isset($unchanged[$i]) && $unchanged[$i] === $widget) {
+				continue;
+			}
 			$meta = Layout::info($widget);
 			$class = Layout::widgetClass($meta['class']);
 			$ref = $meta['widget_id'] ?? null;

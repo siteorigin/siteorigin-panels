@@ -210,6 +210,9 @@ final class Admin {
 		}
 		$input = apply_filters('siteorigin_panels_ai_layout_pre_save', $input, $post, $id);
 		$prepared = Widgets::prepare($input, $stored);
+		if ($intent !== 'block' && siteorigin_panels_setting('sidebars-emulator')) {
+			$prepared['widgets'] = Sidebars::single()->generate_sidebar_widget_ids($prepared['widgets'], $id);
+		}
 		$data = apply_filters('siteorigin_panels_data_pre_save', $prepared, $post, $id);
 		if ($prepared !== $data) {
 			$data = Widgets::prepare($data, $prepared);

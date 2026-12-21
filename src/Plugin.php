@@ -15,6 +15,9 @@ final class Plugin {
 		Editor::register();
 		Blocks::register();
 		Admin::single();
+		Sidebars::single();
+		Abilities::single();
+		add_action('rest_api_init', [Layouts::single(), 'register_routes']);
 		add_action('widgets_init', [$this, 'widgets_init']);
 		add_action('after_setup_theme', [Settings::single(), 'clear_cache'], 100);
 		add_action('update_option_' . Settings::OPTION, [Settings::single(), 'clear_cache']);

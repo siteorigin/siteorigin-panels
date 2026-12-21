@@ -21,6 +21,11 @@ foreach ([
 	'SiteOrigin_Panels_Styles_Admin' => 'StyleFields',
 	'SiteOrigin_Panels_Admin' => 'Admin',
 	'SiteOrigin_Panels_Compat_Layout_Block' => 'Blocks',
+	'SiteOrigin_Panels_Abilities' => 'Abilities',
+	'SiteOrigin_Panels_AI_Exposure' => 'Layouts',
+	'SiteOrigin_Panels_Layout_Update_Pre_Write' => 'BeforeWrite',
+	'SiteOrigin_Panels_Layout_Update_Aborted' => 'WriteAborted',
+	'SiteOrigin_Panels_Sidebars_Emulator' => 'Sidebars',
 ] as $alias => $name) {
 	class_alias('SiteOrigin\\Panels\\' . $name, $alias);
 }

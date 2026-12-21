@@ -5,6 +5,21 @@ final class Blocks {
 	const BLOCK_NAME = Editor::BLOCK;
 	private static $depth = 0;
 	private static $saving = false;
+	private static $prepared = [];
+
+	/** Recognize only the exact final document that already passed the ability filters. */
+	public static function storePrepared(int $id, string $body) {
+		if (!current_user_can('edit_post', $id)) {
+			return new \WP_Error('siteorigin_panels_cannot_update_layout', __('You cannot edit this post.', 'siteorigin-panels'));
+		}
+		$previous = self::$prepared;
+		self::$prepared = [$id => $body];
+		try {
+			return wp_update_post(wp_slash(['ID' => $id, 'post_content' => $body]), true);
+		} finally {
+			self::$prepared = $previous;
+		}
+	}
 
 	public static function single() {
 		static $instance;
@@ -90,7 +105,7 @@ final class Blocks {
 		}
 		$id = (int) ($postarr['ID'] ?? 0);
 		$old = $id ? (string) get_post_field('post_content', $id, 'raw') : '';
-		if ($content === $old) {
+		if ($content === $old || (self::$prepared[$id] ?? null) === $content) {
 			return $data;
 		}
 		self::$saving = true;
