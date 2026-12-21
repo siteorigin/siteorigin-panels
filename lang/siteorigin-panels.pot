@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T19:37:02+00:00\n"
+"POT-Creation-Date: 2026-12-21T19:52:10+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -217,7 +217,7 @@ msgstr ""
 
 #: src/builtins.php:91
 #: src/legacy-widgets.php:278
-#: assets/editor.js:5
+#: assets/editor.js:3
 msgid "None"
 msgstr ""
 
@@ -779,8 +779,8 @@ msgstr ""
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
-#: src/Settings.php:197
-#: src/Settings.php:198
+#: src/Settings.php:202
+#: src/Settings.php:203
 #: src/Tools.php:25
 #: src/WidgetDialog.php:62
 #: assets/editor.js:5
@@ -1016,6 +1016,7 @@ msgstr ""
 
 #: src/Historic.php:89
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:5
 msgid "Columns"
 msgstr ""
@@ -1025,7 +1026,7 @@ msgid "Size"
 msgstr ""
 
 #: src/Historic.php:91
-#: assets/editor.js:5
+#: assets/editor.js:3
 msgid "Link to"
 msgstr ""
 
@@ -1039,7 +1040,7 @@ msgid "Poster"
 msgstr ""
 
 #: src/Historic.php:101
-#: assets/editor.js:5
+#: assets/editor.js:3
 msgid "Autoplay"
 msgstr ""
 
@@ -1940,15 +1941,15 @@ msgstr ""
 msgid "Choose a registered widget."
 msgstr ""
 
-#: src/Settings.php:221
+#: src/Settings.php:226
 msgid "Page Builder Settings"
 msgstr ""
 
-#: src/Settings.php:222
+#: src/Settings.php:227
 msgid "Choose the post types that offer Page Builder and the preferred editor for new pages. These settings leave saved layouts in their current format."
 msgstr ""
 
-#: src/Settings.php:223
+#: src/Settings.php:228
 msgid "To convert a specific page, open Tools → Page Builder. Preview the result in a draft before publishing it."
 msgstr ""
 
@@ -2063,7 +2064,7 @@ msgid "Vertical alignment"
 msgstr ""
 
 #: src/StyleFields.php:163
-#: assets/editor.js:5
+#: assets/editor.js:3
 msgid "Auto"
 msgstr ""
 
@@ -2108,7 +2109,7 @@ msgid "Image description"
 msgstr ""
 
 #: src/StyleFields.php:196
-#: assets/editor.js:5
+#: assets/editor.js:3
 msgid "Image size"
 msgstr ""
 
@@ -2209,13 +2210,13 @@ msgid "Choose a row, column or widget."
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:553
+#: src/Styles.php:579
 #, php-format
 msgid "%s ID"
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:559
+#: src/Styles.php:585
 #, php-format
 msgid "%s Class"
 msgstr ""
@@ -2529,11 +2530,13 @@ msgid "Widget Options"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:5
 msgid "Move up"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:5
 msgid "Move down"
 msgstr ""
@@ -2578,6 +2581,7 @@ msgid "Choose image"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 msgid "Remove image"
 msgstr ""
 
@@ -2876,7 +2880,6 @@ msgid "Unlink"
 msgstr ""
 
 #: assets/editor.js:3
-#: assets/editor.js:5
 msgid "Link URL"
 msgstr ""
 
@@ -2900,6 +2903,144 @@ msgstr ""
 msgid "This text includes markup best edited in HTML. Your original formatting is preserved."
 msgstr ""
 
+#. translators: %d: WordPress attachment ID.
+#: assets/editor.js:3
+#, js-format
+msgid "Attachment %d"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:5
+msgid "Previous"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:5
+msgid "Next"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Thumbnail"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Medium"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Large"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Full size"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Custom"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Media file"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Attachment page"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Custom URL"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Select images"
+msgstr ""
+
+#. translators: %d: Number of media items selected.
+#: assets/editor.js:3
+#, js-format
+msgid "%d selected"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Clear"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Random order"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Alternative text"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Caption"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Width"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Height"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Open link in a new tab"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Advanced image settings"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Image title attribute"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Image CSS classes"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Link CSS classes"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Link relationship"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Loop"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Preload"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Metadata"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Alternative sources"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Video tracks (HTML)"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Choose media"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Remove media"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Media URL"
+msgstr ""
+
 #: assets/editor.js:5
 msgid "List"
 msgstr ""
@@ -2909,107 +3050,11 @@ msgid "Add media"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Thumbnail"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Medium"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Large"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Full size"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Text"
 msgstr ""
 
 #: assets/editor.js:5
 msgid "Automatically add paragraphs"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Select images"
-msgstr ""
-
-#. translators: %d: Number of media items selected.
-#: assets/editor.js:5
-#, js-format
-msgid "%d selected"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Clear"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Attachment page"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Media file"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Random order"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Choose media"
-msgstr ""
-
-#. translators: %d: WordPress attachment ID.
-#: assets/editor.js:5
-#, js-format
-msgid "Attachment %d"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Media URL"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Alternative text"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Caption"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Custom"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Custom URL"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Width"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Height"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Open link in a new tab"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Loop"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Preload"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Metadata"
 msgstr ""
 
 #: assets/editor.js:5
@@ -3668,18 +3713,10 @@ msgstr ""
 msgid "Finding layouts…"
 msgstr ""
 
-#: assets/editor.js:5
-msgid "Previous"
-msgstr ""
-
 #. translators: 1: Current page number. 2: Total number of pages.
 #: assets/editor.js:5
 #, js-format
 msgid "Page %1$d of %2$d"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Next"
 msgstr ""
 
 #: assets/editor.js:5
