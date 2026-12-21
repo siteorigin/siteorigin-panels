@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T13:51:53+00:00\n"
+"POT-Creation-Date: 2026-12-21T13:57:19+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -17,7 +17,7 @@ msgstr ""
 #. Plugin Name of the plugin
 #: siteorigin-panels.php:3
 #: src/Abilities.php:25
-#: src/Dashboard.php:28
+#: src/Dashboard.php:29
 msgid "Page Builder by SiteOrigin"
 msgstr ""
 
@@ -94,24 +94,24 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:345
+#: src/Admin.php:349
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:372
+#: src/Admin.php:376
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:376
+#: src/Admin.php:380
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:379
+#: src/Admin.php:383
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:403
+#: src/Admin.php:407
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
@@ -533,49 +533,49 @@ msgstr ""
 msgid "Open editor"
 msgstr ""
 
-#: src/Dashboard.php:41
+#: src/Dashboard.php:46
 msgid "You cannot change this dashboard preference."
 msgstr ""
 
-#: src/Dashboard.php:55
+#: src/Dashboard.php:60
 msgid "Convert layouts"
 msgstr ""
 
-#: src/Dashboard.php:58
+#: src/Dashboard.php:63
 #: src/Preferences.php:189
 msgid "Settings"
 msgstr ""
 
-#: src/Dashboard.php:61
+#: src/Dashboard.php:66
 msgid "Manage widgets"
 msgstr ""
 
-#: src/Dashboard.php:66
+#: src/Dashboard.php:71
 msgid "Get Widgets Bundle"
 msgstr ""
 
-#: src/Dashboard.php:70
+#: src/Dashboard.php:75
 msgid "Blog"
 msgstr ""
 
-#: src/Dashboard.php:72
+#: src/Dashboard.php:77
 msgid "Email support"
 msgstr ""
 
-#: src/Dashboard.php:74
+#: src/Dashboard.php:79
 msgid "Support forum"
 msgstr ""
 
-#: src/Dashboard.php:77
+#: src/Dashboard.php:82
 #: src/Preferences.php:194
 msgid "Premium add-ons"
 msgstr ""
 
-#: src/Dashboard.php:97
+#: src/Dashboard.php:102
 msgid "Hide SiteOrigin news"
 msgstr ""
 
-#: src/Dashboard.php:97
+#: src/Dashboard.php:102
 msgid "Load news from siteorigin.com"
 msgstr ""
 
@@ -636,12 +636,12 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:98
-#: src/Editor.php:427
-#: src/EditorScreen.php:49
+#: src/Editor.php:450
+#: src/EditorScreen.php:53
 #: src/Patterns.php:45
-#: src/PostList.php:25
+#: src/PostList.php:31
+#: src/Settings.php:166
 #: src/Settings.php:167
-#: src/Settings.php:168
 #: src/Tools.php:25
 #: src/WidgetDialog.php:62
 #: assets/editor.js:5
@@ -656,27 +656,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:352
+#: src/Editor.php:375
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:394
+#: src/Editor.php:417
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:398
+#: src/Editor.php:421
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:402
+#: src/Editor.php:425
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:406
+#: src/Editor.php:429
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:410
+#: src/Editor.php:433
 msgid "Gold"
 msgstr ""
 
@@ -721,31 +721,31 @@ msgstr ""
 msgid "Choose a valid layout to preview."
 msgstr ""
 
-#: src/EditorScreen.php:56
+#: src/EditorScreen.php:60
 msgid "In the block editor, insert a SiteOrigin Layout block. In the classic editor, open Page Builder. Add a row, choose its columns, then add widgets to each column."
 msgstr ""
 
-#: src/EditorScreen.php:57
+#: src/EditorScreen.php:61
 msgid "Preview the page before saving. To try another format without changing the published page, create a draft from Tools → Page Builder."
 msgstr ""
 
-#: src/EditorScreen.php:58
+#: src/EditorScreen.php:62
 msgid "Page Builder documentation"
 msgstr ""
 
-#: src/EditorScreen.php:68
+#: src/EditorScreen.php:72
 msgid "Explore SiteOrigin Premium add-ons"
 msgstr ""
 
-#: src/EditorScreen.php:95
+#: src/EditorScreen.php:99
 msgid "Page Builder opens new posts in the classic editor on this site."
 msgstr ""
 
-#: src/EditorScreen.php:96
+#: src/EditorScreen.php:100
 msgid "Start a new draft in the block editor"
 msgstr ""
 
-#: src/EditorScreen.php:98
+#: src/EditorScreen.php:102
 #: src/Installer/Admin.php:77
 msgid "Dismiss this notice"
 msgstr ""
@@ -1370,18 +1370,18 @@ msgid "A biography, selected projects and a contact section."
 msgstr ""
 
 #. translators: %s is the localized number of widgets.
-#: src/PostList.php:68
+#: src/PostList.php:74
 #, php-format
 msgid "%s Widget"
 msgid_plural "%s Widgets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/PostList.php:114
+#: src/PostList.php:131
 msgid "Add in block editor"
 msgstr ""
 
-#: src/PostList.php:114
+#: src/PostList.php:131
 msgid "Add in Page Builder"
 msgstr ""
 
@@ -1739,15 +1739,15 @@ msgstr ""
 msgid "Choose a registered widget."
 msgstr ""
 
-#: src/Settings.php:191
+#: src/Settings.php:190
 msgid "Page Builder Settings"
 msgstr ""
 
-#: src/Settings.php:192
+#: src/Settings.php:191
 msgid "Choose the post types that offer Page Builder and the preferred editor for new pages. These settings leave saved layouts in their current format."
 msgstr ""
 
-#: src/Settings.php:193
+#: src/Settings.php:192
 msgid "To convert a specific page, open Tools → Page Builder. Preview the result in a draft before publishing it."
 msgstr ""
 
