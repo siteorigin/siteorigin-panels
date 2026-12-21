@@ -64,7 +64,9 @@ class Plugin {
 		add_action( 'wp_head', array( $output, 'print_inline_css' ), 99 );
 		add_action( 'switch_blog', array( $output, 'switchSite' ), 10, 3 );
 		add_action( 'wp_footer', array( $output, 'print_inline_css' ), 19 );
-		add_filter( 'the_content', array( $this, 'generate_post_content' ), 12 );
+		// Replace the stored copy before core expands shortcodes at 11. Themes
+		// also append to the rendered layout at the default priority.
+		add_filter( 'the_content', array( $this, 'generate_post_content' ) );
 		add_filter( 'get_the_excerpt', array( $this, 'generate_post_excerpt' ), 9, 2 );
 		add_filter( 'body_class', array( $this, 'body_class' ) );
 		add_filter( 'siteorigin_panels_data', array( $this, 'process_panels_data' ), 5 );
@@ -187,7 +189,7 @@ class Plugin {
 
 	public function generate_post_content( $content ) {
 		$post = $GLOBALS['post'] ?? null;
-		if ( ! $post instanceof \WP_Post || post_password_required( $post ) || is_feed() || doing_filter( 'get_the_excerpt' ) ||
+		if ( ! $post instanceof \WP_Post || post_password_required( $post ) || doing_filter( 'get_the_excerpt' ) ||
 			( defined( 'REST_REQUEST' ) && REST_REQUEST && ( $_GET['context'] ?? '' ) === 'edit' ) ) {
 			return $content;
 		}
