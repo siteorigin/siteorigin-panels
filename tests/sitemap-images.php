@@ -114,8 +114,37 @@ try {
 	ImageSitemaps::rankContent( '', $plain );
 	$expect( ImageSitemaps::rankImages( $items, $plain ) === $items, 'A provider list changed without a Layout.' );
 
-	$prior = array( $other );
-	$row   = (object) array( 'ID' => $classic );
+	$prior           = array( $other );
+	$row             = (object) array( 'ID' => $classic );
+	$beforePost      = $GLOBALS['post'] ?? null;
+	$beforeQuery     = $_GET;
+	$GLOBALS['post'] = get_post( $classic );
+	$_GET['post']    = (string) $classic;
+	set_error_handler(
+		static function ( $severity, $message ) {
+			throw new RuntimeException( $message );
+		},
+		E_WARNING
+	);
+	try {
+		foreach ( array( $classic . '.0', $classic . 'e0', '000', '+' . $classic, ' ' . $classic, true, (string) PHP_INT_MAX . '2', array( $classic ) ) as $invalid ) {
+			$expect( Seo::media( 'Original', $invalid ) === 'Original' && Seo::analysis( 'Original', $invalid ) === 'Original', 'A broken post reference selected a different document.' );
+			$expect( Seo::images( array(), $invalid ) === array() && ImageSitemaps::rankContent( 'Original', $invalid ) === 'Original', 'A non-ID selected an image from the loop.' );
+			$expect( ImageSitemaps::classicImages( $prior, (object) array( 'ID' => $invalid ) ) === $prior && ImageSitemaps::xmlImages( $prefix, $invalid ) === $prefix, 'A scheduled scan indexed an invalid reference.' );
+			ImageSitemaps::rankContent( '', $classic );
+			$expect( ImageSitemaps::rankImages( $items, $invalid ) === $items, 'An invalid list context reused an earlier image decision.' );
+		}
+		$expect( strpos( Seo::analysis( 'Original' ), 'Cliff' ) !== false, 'An older SEOPress callback lost the selected post.' );
+		$_GET['post'] = (string) PHP_INT_MAX . '9';
+		$expect( Seo::analysis( 'Original' ) === 'Original', 'An overflowing editor parameter should leave content unchanged.' );
+		foreach ( array( get_post( $classic ), '00' . $classic, $row ) as $reference ) {
+			$expect( strpos( Seo::media( '', $reference ), $image ) !== false && strpos( Seo::analysis( '', $reference ), 'Cliff' ) !== false, 'A supported provider reference was dropped.' );
+		}
+	} finally {
+		restore_error_handler();
+		$GLOBALS['post'] = $beforePost;
+		$_GET            = $beforeQuery;
+	}
 	$expect( ImageSitemaps::classicImages( $prior, $row ) === array( $other, $image ), 'A partial scheduled scan missed an old classic image.' );
 	$expect( ImageSitemaps::classicImages( array( $image ), $row ) === array( $image ), 'A mirrored classic image was repeated.' );
 	$expect( ImageSitemaps::classicImages( $prior, get_post( $changed ) ) === $prior, 'A rendered block was processed twice.' );

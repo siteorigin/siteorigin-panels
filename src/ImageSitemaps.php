@@ -21,7 +21,7 @@ final class ImageSitemaps {
 
 	/** Rank Math parses this HTML and calls the list filter immediately afterwards. */
 	public static function rankContent( $content, $id ) {
-		$page           = $id ? get_post( $id ) : null;
+		$page           = Seo::post( $id );
 		$markup         = Seo::media( null, $page );
 		self::$rankPost = $markup !== null ? (int) $page->ID : 0;
 		return $markup ?? $content;
@@ -31,8 +31,8 @@ final class ImageSitemaps {
 	public static function rankImages( $list, $id ) {
 		$rendered       = self::$rankPost;
 		self::$rankPost = 0;
-		$id             = $id->ID ?? $id;
-		if ( ! $rendered || ! is_numeric( $id ) || $rendered !== (int) $id || ! is_array( $list ) || count( $list ) < 2 ) {
+		$id             = Layout::positiveInt( $id->ID ?? $id, true );
+		if ( ! $rendered || $rendered !== $id || ! is_array( $list ) || count( $list ) < 2 ) {
 			return $list;
 		}
 		$seen = array();
@@ -113,12 +113,12 @@ final class ImageSitemaps {
 
 	/** AIOSEO already renders blocks. Supplement only a missing or partial classic mirror. */
 	public static function classicImages( $list, $row ) {
-		$id = $row->ID ?? null;
-		if ( ! is_array( $list ) || ! is_numeric( $id ) || $id <= 0 || ! Sources::classic( (int) $id ) ) {
+		$id = Layout::positiveInt( $row->ID ?? null, true );
+		if ( ! is_array( $list ) || ! $id || ! Sources::classic( $id ) ) {
 			return $list;
 		}
 		// Scheduled scans pass a partial row. Resolve the full post for visibility.
-		$urls = self::imageUrls( get_post( (int) $id ) );
+		$urls = self::imageUrls( get_post( $id ) );
 		if ( ! $urls ) {
 			return $list;
 		}
@@ -139,11 +139,11 @@ final class ImageSitemaps {
 
 	/** SEOPress sends the current URL fragment just before closing its <url> tag. */
 	public static function xmlImages( $xml, $page ) {
-		$id = $page->ID ?? $page;
-		if ( ! is_string( $xml ) || $xml === '' || ! is_numeric( $id ) || $id <= 0 || get_post_meta( (int) $id, '_seopress_robots_imageindex', true ) === 'yes' ) {
+		$id = Layout::positiveInt( $page->ID ?? $page, true );
+		if ( ! is_string( $xml ) || $xml === '' || ! $id || get_post_meta( $id, '_seopress_robots_imageindex', true ) === 'yes' ) {
 			return $xml;
 		}
-		$urls = self::imageUrls( get_post( (int) $id ) );
+		$urls = self::imageUrls( get_post( $id ) );
 		if ( ! $urls ) {
 			return $xml;
 		}
@@ -191,8 +191,8 @@ final class ImageSitemaps {
 	}
 
 	public static function yoast( $list, $id ) {
-		$post = $id ? get_post( $id ) : null;
-		if ( ! is_array( $list ) ) {
+		$post = Seo::post( $id );
+		if ( ! $post || ! is_array( $list ) ) {
 			return $list;
 		}
 		$seen = array();

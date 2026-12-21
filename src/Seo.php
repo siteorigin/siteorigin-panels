@@ -128,17 +128,24 @@ final class Seo {
 		}
 	}
 
+	/** Providers send full posts, partial database rows and decimal IDs.
+	 * Never let a missing or invalid selection resolve to the current loop. */
+	public static function post( $context ) {
+		$id = Layout::positiveInt( $context->ID ?? $context, true );
+		if ( ! $id ) {
+			return null;
+		}
+		return $context instanceof \WP_Post ? $context : get_post( $id );
+	}
+
 	public static function media( $content, $post ) {
-		$post = $post ? get_post( $post ) : null;
-		return self::document( $post, false ) ?? $content;
+		return self::document( self::post( $post ), false ) ?? $content;
 	}
 
 	public static function analysis( $content, $context = null ) {
-		$id = $context instanceof \WP_Post ? $context->ID : $context;
-		if ( ! is_numeric( $id ) ) {
-			$id = $_GET['post'] ?? $_GET['post_id'] ?? 0;
-		}
-		$post = is_numeric( $id ) && $id > 0 ? get_post( (int) $id ) : null;
+		// The older SEOPress hook supplied only content. Newer calls
+		// include the post and should never fall back to another page.
+		$post = self::post( $context->ID ?? $context ?? $_GET['post'] ?? $_GET['post_id'] ?? null );
 		$html = self::document( $post, true );
 		if ( $html === null ) {
 			return $content;
