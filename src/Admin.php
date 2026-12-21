@@ -112,6 +112,18 @@ final class Admin {
 		return $id ? get_post_meta($id, 'panels_data', true) : [];
 	}
 
+	public function home_page_saved() {
+		return Home::single()->saved();
+	}
+
+	public function save_home_page() {
+		Home::single()->save();
+	}
+
+	public function update_home_on_theme_change() {
+		Home::single()->template();
+	}
+
 	public function render_form($widget_class, $instance = [], $raw = false, $widget_number = '{$id}') {
 		$form = Widgets::form($widget_class, (array) $instance);
 		return $form['html'];

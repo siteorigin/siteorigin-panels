@@ -13,6 +13,7 @@ final class Plugin {
 	public function __construct() {
 		StyleFields::register();
 		Editor::register();
+		Home::single();
 		Blocks::register();
 		Admin::single();
 		Sidebars::single();
