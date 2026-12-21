@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T09:52:42+00:00\n"
+"POT-Creation-Date: 2026-12-21T11:18:04+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -82,21 +82,25 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:328
+#: src/Admin.php:341
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:365
+#: src/Admin.php:378
 #: src/Blocks.php:14
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:369
+#: src/Admin.php:382
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:372
+#: src/Admin.php:385
 msgid "The saved layout was kept because the submitted layout was incomplete."
+msgstr ""
+
+#: src/Admin.php:409
+msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
 #: src/AdvancedFields.php:75
@@ -121,7 +125,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:241
+#: src/Blocks.php:288
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -129,15 +133,15 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:71
+#: src/BlockSpans.php:197
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:83
+#: src/BlockSpans.php:211
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:94
+#: src/BlockSpans.php:222
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
@@ -149,73 +153,75 @@ msgstr ""
 msgid "Nest a responsive layout inside a widget."
 msgstr ""
 
-#: src/builtins.php:66
+#: src/builtins.php:78
 msgid "Post Content"
 msgstr ""
 
-#: src/builtins.php:68
+#: src/builtins.php:80
 msgid "Display the current title, featured image or content."
 msgstr ""
 
-#: src/builtins.php:77
+#: src/builtins.php:89
+#: src/legacy-widgets.php:277
 #: assets/editor.js:5
 msgid "None"
 msgstr ""
 
-#: src/builtins.php:78
-#: src/builtins.php:193
+#: src/builtins.php:90
+#: src/builtins.php:205
 #: src/Historic.php:67
+#: src/legacy-widgets.php:281
 #: src/loop-helper.php:17
 #: assets/editor.js:5
 msgid "Title"
 msgstr ""
 
-#: src/builtins.php:79
+#: src/builtins.php:91
 msgid "Featured image"
 msgstr ""
 
-#: src/builtins.php:80
+#: src/builtins.php:92
 #: src/Preferences.php:124
 #: assets/editor.js:5
 msgid "Content"
 msgstr ""
 
-#: src/builtins.php:109
+#: src/builtins.php:121
 msgid "Display"
 msgstr ""
 
-#: src/builtins.php:134
+#: src/builtins.php:146
 #: src/loop-helper.php:34
 msgid "Post Loop"
 msgstr ""
 
-#: src/builtins.php:136
+#: src/builtins.php:148
 msgid "Show a list of posts using a template from this theme."
 msgstr ""
 
-#: src/builtins.php:186
+#: src/builtins.php:198
 #: src/loop-helper.php:21
 #: assets/editor.js:5
 msgid "Template"
 msgstr ""
 
-#: src/builtins.php:187
+#: src/builtins.php:199
 #: src/loop-helper.php:22
 #: assets/editor.js:5
 msgid "Title and excerpt"
 msgstr ""
 
-#: src/builtins.php:194
+#: src/builtins.php:206
 #: src/loop-helper.php:27
 msgid "Posts query"
 msgstr ""
 
-#: src/builtins.php:195
+#: src/builtins.php:207
 #: assets/editor.js:5
 msgid "Additional query arguments"
 msgstr ""
 
-#: src/builtins.php:209
+#: src/builtins.php:221
 #: src/loop-helper.php:31
 #: assets/editor.js:5
 msgid "Follow the more tag"
@@ -292,58 +298,70 @@ msgstr ""
 msgid "This layout is incomplete. Recover a previous version before converting."
 msgstr ""
 
-#: src/Conversion.php:122
+#: src/Conversion.php:91
+msgid "Keep this Layout block to preserve its block visibility rules."
+msgstr ""
+
+#: src/Conversion.php:94
+msgid "The static copy omits conditional content. Keep the layout to preserve all visibility settings."
+msgstr ""
+
+#: src/Conversion.php:132
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:126
+#: src/Conversion.php:136
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:129
+#: src/Conversion.php:139
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:140
+#: src/Conversion.php:150
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:143
+#: src/Conversion.php:153
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:146
+#: src/Conversion.php:156
 msgid "You can recover an older layout only as a separate draft."
 msgstr ""
 
-#: src/Conversion.php:149
+#: src/Conversion.php:159
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:152
+#: src/Conversion.php:162
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:155
+#: src/Conversion.php:165
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:160
+#: src/Conversion.php:170
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:179
+#: src/Conversion.php:190
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:188
+#: src/Conversion.php:199
 #, php-format
 msgid "%s (conversion draft)"
+msgstr ""
+
+#: src/Conversion.php:226
+msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
 #: src/Dashboard.php:41
@@ -448,8 +466,8 @@ msgstr ""
 msgid "Could not save a recovery copy."
 msgstr ""
 
-#: src/Editor.php:92
-#: src/Editor.php:375
+#: src/Editor.php:91
+#: src/Editor.php:394
 #: src/Patterns.php:45
 #: src/PostList.php:25
 #: src/Settings.php:160
@@ -460,55 +478,55 @@ msgstr ""
 msgid "Page Builder"
 msgstr ""
 
-#: src/Editor.php:115
+#: src/Editor.php:114
 msgid "This post uses WordPress blocks. Its older Page Builder layout is still available."
 msgstr ""
 
-#: src/Editor.php:116
+#: src/Editor.php:115
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:300
+#: src/Editor.php:319
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:342
+#: src/Editor.php:361
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:346
+#: src/Editor.php:365
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:350
+#: src/Editor.php:369
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:354
+#: src/Editor.php:373
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:358
+#: src/Editor.php:377
 msgid "Gold"
 msgstr ""
 
-#: src/EditorDefaults.php:44
+#: src/EditorDefaults.php:76
 msgid "soft-blue"
 msgstr ""
 
-#: src/EditorDefaults.php:45
+#: src/EditorDefaults.php:77
 msgid "soft-red"
 msgstr ""
 
-#: src/EditorDefaults.php:46
+#: src/EditorDefaults.php:78
 msgid "grayish-violet"
 msgstr ""
 
-#: src/EditorDefaults.php:47
+#: src/EditorDefaults.php:79
 msgid "lime-green"
 msgstr ""
 
-#: src/EditorDefaults.php:48
+#: src/EditorDefaults.php:80
 msgid "desaturated-yellow"
 msgstr ""
 
@@ -528,12 +546,12 @@ msgstr ""
 msgid "Choose a widget and check its settings."
 msgstr ""
 
-#: src/EditorRequests.php:146
-#: src/EditorRequests.php:169
+#: src/EditorRequests.php:149
+#: src/EditorRequests.php:172
 msgid "Choose a valid layout to preview."
 msgstr ""
 
-#: src/Excerpts.php:101
+#: src/Excerpts.php:106
 msgid "Read More"
 msgstr ""
 
@@ -546,7 +564,7 @@ msgid "Button (PB)"
 msgstr ""
 
 #: src/Historic.php:46
-msgid "Call to Action (PB)"
+msgid "Call To Action (PB)"
 msgstr ""
 
 #: src/Historic.php:47
@@ -574,11 +592,11 @@ msgid "Embedded Video (PB)"
 msgstr ""
 
 #: src/Historic.php:53
-msgid "Video (PB)"
+msgid "Self Hosted Video (PB)"
 msgstr ""
 
 #: src/Historic.php:59
-#: src/Historic.php:99
+#: src/Historic.php:95
 #: assets/editor.js:3
 msgid "Link"
 msgstr ""
@@ -589,7 +607,7 @@ msgid "Open in a new window"
 msgstr ""
 
 #: src/Historic.php:63
-#: src/Historic.php:75
+#: src/Historic.php:71
 msgid "Button text"
 msgstr ""
 
@@ -598,114 +616,146 @@ msgid "Button URL"
 msgstr ""
 
 #: src/Historic.php:68
-#: src/Historic.php:98
+#: src/Historic.php:94
 #: assets/editor.js:1
 msgid "Image URL"
 msgstr ""
 
-#: src/Historic.php:69
-#: src/StyleFields.php:125
-#: src/StyleFields.php:161
-#: assets/editor.js:1
-msgid "Default"
-msgstr ""
-
-#: src/Historic.php:74
+#: src/Historic.php:70
 msgid "Entrance"
 msgstr ""
 
-#: src/Historic.php:76
+#: src/Historic.php:72
 msgid "Alignment"
 msgstr ""
 
-#: src/Historic.php:77
+#: src/Historic.php:73
 msgid "Subtitle"
 msgstr ""
 
-#: src/Historic.php:78
+#: src/Historic.php:74
 msgid "List items, one per line"
 msgstr ""
 
-#: src/Historic.php:80
+#: src/Historic.php:76
 msgid "Price"
 msgstr ""
 
-#: src/Historic.php:81
+#: src/Historic.php:77
 msgid "Per"
 msgstr ""
 
-#: src/Historic.php:82
+#: src/Historic.php:78
 msgid "Information"
 msgstr ""
 
-#: src/Historic.php:83
+#: src/Historic.php:79
 msgid "Features, one per line"
 msgstr ""
 
-#: src/Historic.php:86
+#: src/Historic.php:82
+#: src/legacy-widgets.php:280
 msgid "Name"
 msgstr ""
 
-#: src/Historic.php:87
+#: src/Historic.php:83
 msgid "Location"
 msgstr ""
 
-#: src/Historic.php:88
+#: src/Historic.php:84
 msgid "Quote"
 msgstr ""
 
-#: src/Historic.php:91
+#: src/Historic.php:87
 msgid "Media IDs"
 msgstr ""
 
-#: src/Historic.php:92
+#: src/Historic.php:88
 msgid "Gallery type"
 msgstr ""
 
-#: src/Historic.php:93
+#: src/Historic.php:89
 #: assets/editor.js:1
 #: assets/editor.js:5
 msgid "Columns"
 msgstr ""
 
-#: src/Historic.php:94
+#: src/Historic.php:90
 msgid "Size"
 msgstr ""
 
-#: src/Historic.php:95
+#: src/Historic.php:91
 #: assets/editor.js:5
 msgid "Link to"
 msgstr ""
 
-#: src/Historic.php:101
-#: src/Historic.php:103
+#: src/Historic.php:97
+#: src/Historic.php:99
 msgid "Video URL"
 msgstr ""
 
-#: src/Historic.php:104
+#: src/Historic.php:100
 msgid "Poster"
 msgstr ""
 
-#: src/Historic.php:105
+#: src/Historic.php:101
 #: assets/editor.js:5
 msgid "Autoplay"
 msgstr ""
 
-#: src/Historic.php:122
+#: src/Historic.php:118
+#: src/legacy-widgets.php:69
 msgid "Style"
 msgstr ""
 
-#: src/Historic.php:129
+#: src/Historic.php:124
 msgid "Button style"
 msgstr ""
 
-#: src/Historic.php:240
+#: src/Historic.php:130
+msgid "Feature list style"
+msgstr ""
+
+#: src/Historic.php:135
+msgid "Fade In"
+msgstr ""
+
+#: src/Historic.php:136
+msgid "Slide Up"
+msgstr ""
+
+#: src/Historic.php:137
+msgid "Slide Down"
+msgstr ""
+
+#: src/Historic.php:138
+msgid "Slide Left"
+msgstr ""
+
+#: src/Historic.php:139
+msgid "Slide Right"
+msgstr ""
+
+#: src/Historic.php:143
+#: src/legacy-widgets.php:53
+#: src/legacy-widgets.php:300
+#: src/StyleFields.php:116
+#: src/StyleFields.php:152
+#: assets/editor.js:1
+msgid "Default"
+msgstr ""
+
+#: src/Historic.php:144
+msgid "Attachment Page"
+msgstr ""
+
+#: src/Historic.php:294
 #: src/MissingWidget.php:146
 msgid "Watch video"
 msgstr ""
 
 #: src/Home.php:28
-#: src/Home.php:193
+#: src/Home.php:197
 msgid "Home Page Builder"
 msgstr ""
 
@@ -725,31 +775,31 @@ msgstr ""
 msgid "The home page layout is incomplete. No changes were saved."
 msgstr ""
 
-#: src/Home.php:125
+#: src/Home.php:126
 msgid "Home"
 msgstr ""
 
-#: src/Home.php:195
+#: src/Home.php:199
 msgid "This layout needs to be recovered before it can be edited."
 msgstr ""
 
-#: src/Home.php:199
+#: src/Home.php:203
 msgid "Home page saved."
 msgstr ""
 
-#: src/Home.php:205
+#: src/Home.php:209
 msgid "Publish this page as the site home page"
 msgstr ""
 
-#: src/Home.php:207
+#: src/Home.php:211
 msgid "Edit page details"
 msgstr ""
 
-#: src/Home.php:209
+#: src/Home.php:213
 msgid "Disabling this home page saves it as a draft and restores the previous front page when available."
 msgstr ""
 
-#: src/Home.php:211
+#: src/Home.php:215
 msgid "Save home page"
 msgstr ""
 
@@ -797,49 +847,157 @@ msgstr ""
 msgid "The layout contains a value that cannot be saved by a layout update."
 msgstr ""
 
-#: src/legacy-widgets.php:97
-msgid "Simple"
+#: src/legacy-widgets.php:32
+msgid "Button"
+msgstr ""
+
+#: src/legacy-widgets.php:35
+msgid "Feature List"
+msgstr ""
+
+#: src/legacy-widgets.php:268
+msgid "Post type"
+msgstr ""
+
+#: src/legacy-widgets.php:270
+#: assets/editor.js:5
+msgid "Posts per page"
+msgstr ""
+
+#: src/legacy-widgets.php:275
+#: assets/editor.js:5
+msgid "Order by"
+msgstr ""
+
+#: src/legacy-widgets.php:278
+#: assets/editor.js:5
+msgid "Post ID"
+msgstr ""
+
+#: src/legacy-widgets.php:279
+#: assets/editor.js:5
+msgid "Author"
+msgstr ""
+
+#: src/legacy-widgets.php:282
+msgid "Date"
+msgstr ""
+
+#: src/legacy-widgets.php:283
+msgid "Modified"
+msgstr ""
+
+#: src/legacy-widgets.php:284
+#: assets/editor.js:5
+msgid "Parent"
+msgstr ""
+
+#: src/legacy-widgets.php:285
+#: assets/editor.js:5
+msgid "Random"
+msgstr ""
+
+#: src/legacy-widgets.php:286
+#: assets/editor.js:5
+msgid "Comment count"
+msgstr ""
+
+#: src/legacy-widgets.php:287
+#: assets/editor.js:5
+msgid "Menu order"
+msgstr ""
+
+#: src/legacy-widgets.php:291
+#: assets/editor.js:5
+msgid "Order"
+msgstr ""
+
+#: src/legacy-widgets.php:293
+#: assets/editor.js:5
+msgid "Descending"
+msgstr ""
+
+#: src/legacy-widgets.php:294
+#: assets/editor.js:5
+msgid "Ascending"
+msgstr ""
+
+#: src/legacy-widgets.php:298
+#: assets/editor.js:5
+msgid "Sticky posts"
+msgstr ""
+
+#: src/legacy-widgets.php:301
+msgid "Ignore sticky status"
+msgstr ""
+
+#: src/legacy-widgets.php:302
+#: assets/editor.js:5
+msgid "Exclude sticky posts"
+msgstr ""
+
+#: src/legacy-widgets.php:303
+#: assets/editor.js:5
+msgid "Only sticky posts"
+msgstr ""
+
+#: src/legacy-widgets.php:308
+msgid "Additional arguments"
 msgstr ""
 
 #: src/Library.php:37
 msgid "Layouts Directory"
 msgstr ""
 
-#: src/Library.php:88
+#: src/Library.php:96
+msgid "Prebuilt Layouts"
+msgstr ""
+
+#: src/Library.php:105
+msgid "Import/Export"
+msgstr ""
+
+#. translators: %s is a plural post type label such as Pages.
+#: src/Library.php:109
+#, php-format
+msgid "Clone: %s"
+msgstr ""
+
+#: src/Library.php:146
 msgid "This file does not contain a layout."
 msgstr ""
 
-#: src/Library.php:164
+#: src/Library.php:222
 msgid "This layout is unavailable or cannot be edited."
 msgstr ""
 
-#: src/Library.php:193
+#: src/Library.php:251
 msgid "Theme Defined Layouts"
 msgstr ""
 
-#: src/Library.php:253
+#: src/Library.php:311
 #: assets/editor.js:5
 msgid "Untitled"
 msgstr ""
 
-#: src/Library.php:305
+#: src/Library.php:363
 msgid "The imported widget has too many nested fields."
 msgstr ""
 
-#: src/LibraryRequests.php:90
+#: src/LibraryRequests.php:88
 #: src/StyleForms.php:51
 msgid "You cannot edit this layout."
 msgstr ""
 
-#: src/LibraryRequests.php:140
+#: src/LibraryRequests.php:138
 msgid "Choose a layout export to import."
 msgstr ""
 
-#: src/LibraryRequests.php:143
+#: src/LibraryRequests.php:141
 msgid "The selected layout exceeds the size limit."
 msgstr ""
 
-#: src/LibraryRequests.php:162
+#: src/LibraryRequests.php:160
 msgid "Choose a complete layout to export."
 msgstr ""
 
@@ -867,11 +1025,11 @@ msgstr ""
 msgid "Open the current layout in its editor to preview it."
 msgstr ""
 
-#: src/Mirror.php:24
+#: src/Mirror.php:29
 msgid "Could not update the readable copy of this layout."
 msgstr ""
 
-#: src/Mirror.php:32
+#: src/Mirror.php:38
 msgid "WordPress could not update the readable copy."
 msgstr ""
 
@@ -1146,7 +1304,7 @@ msgid "Legacy"
 msgstr ""
 
 #: src/Preferences.php:93
-msgid "Enable parallax on mobile"
+msgid "Disable parallax on mobile"
 msgstr ""
 
 #: src/Preferences.php:94
@@ -1182,7 +1340,7 @@ msgid "Widgets"
 msgstr ""
 
 #: src/Preferences.php:116
-#: src/StyleFields.php:64
+#: src/StyleFields.php:55
 #: assets/editor.js:1
 msgid "Layout"
 msgstr ""
@@ -1281,19 +1439,19 @@ msgstr ""
 msgid "Provide up to 20 layouts at a time."
 msgstr ""
 
-#: src/Routes.php:68
+#: src/Routes.php:69
 msgid "Check the layouts before analyzing this page."
 msgstr ""
 
-#: src/Routes.php:82
+#: src/Routes.php:83
 msgid "Could not preview an incomplete layout."
 msgstr ""
 
-#: src/Routes.php:113
+#: src/Routes.php:120
 msgid "Widget unavailable."
 msgstr ""
 
-#: src/Routes.php:132
+#: src/Routes.php:139
 msgid "Choose a registered widget."
 msgstr ""
 
@@ -1301,243 +1459,243 @@ msgstr ""
 msgid "A style extension returned an incomplete layout. The saved document was kept."
 msgstr ""
 
-#: src/StyleFields.php:65
+#: src/StyleFields.php:56
 msgid "Design"
 msgstr ""
 
-#: src/StyleFields.php:66
+#: src/StyleFields.php:57
 #: assets/editor.js:5
 msgid "Tablet"
 msgstr ""
 
-#: src/StyleFields.php:67
+#: src/StyleFields.php:58
 #: assets/editor.js:5
 msgid "Mobile"
 msgstr ""
 
-#: src/StyleFields.php:68
+#: src/StyleFields.php:59
 msgid "Attributes"
 msgstr ""
 
-#: src/StyleFields.php:69
+#: src/StyleFields.php:60
 msgid "Theme"
 msgstr ""
 
-#: src/StyleFields.php:116
+#: src/StyleFields.php:107
 msgid "Top"
 msgstr ""
 
-#: src/StyleFields.php:117
-#: src/StyleFields.php:217
+#: src/StyleFields.php:108
+#: src/StyleFields.php:208
 msgid "Center"
 msgstr ""
 
-#: src/StyleFields.php:118
+#: src/StyleFields.php:109
 msgid "Bottom"
 msgstr ""
 
-#: src/StyleFields.php:119
+#: src/StyleFields.php:110
 msgid "Stretch"
 msgstr ""
 
-#: src/StyleFields.php:122
-#: src/StyleFields.php:167
+#: src/StyleFields.php:113
+#: src/StyleFields.php:158
 msgid "Column gap"
 msgstr ""
 
-#: src/StyleFields.php:123
-#: src/StyleFields.php:168
-#: src/StyleFields.php:169
+#: src/StyleFields.php:114
+#: src/StyleFields.php:159
+#: src/StyleFields.php:160
 msgid "Bottom margin"
 msgstr ""
 
-#: src/StyleFields.php:125
+#: src/StyleFields.php:116
 msgid "Column alignment"
 msgstr ""
 
-#: src/StyleFields.php:129
+#: src/StyleFields.php:120
 msgid "Row width"
 msgstr ""
 
-#: src/StyleFields.php:134
+#: src/StyleFields.php:125
 msgid "Standard"
 msgstr ""
 
-#: src/StyleFields.php:135
+#: src/StyleFields.php:126
 msgid "Full width background"
 msgstr ""
 
-#: src/StyleFields.php:136
+#: src/StyleFields.php:127
 msgid "Full width content"
 msgstr ""
 
-#: src/StyleFields.php:140
+#: src/StyleFields.php:131
 msgid "Full height"
 msgstr ""
 
-#: src/StyleFields.php:141
+#: src/StyleFields.php:132
 msgid "Column CSS class"
 msgstr ""
 
-#: src/StyleFields.php:144
+#: src/StyleFields.php:135
 msgid "Stack columns"
 msgstr ""
 
-#: src/StyleFields.php:149
+#: src/StyleFields.php:140
 msgid "Automatically"
 msgstr ""
 
-#: src/StyleFields.php:150
+#: src/StyleFields.php:141
 msgid "Keep columns side by side"
 msgstr ""
 
-#: src/StyleFields.php:156
+#: src/StyleFields.php:147
 msgid "Column order"
 msgstr ""
 
-#: src/StyleFields.php:162
+#: src/StyleFields.php:153
 msgid "Left first"
 msgstr ""
 
-#: src/StyleFields.php:163
+#: src/StyleFields.php:154
 msgid "Right first"
 msgstr ""
 
-#: src/StyleFields.php:173
+#: src/StyleFields.php:164
 msgid "Vertical alignment"
 msgstr ""
 
-#: src/StyleFields.php:173
+#: src/StyleFields.php:164
 #: assets/editor.js:5
 msgid "Auto"
 msgstr ""
 
-#: src/StyleFields.php:181
+#: src/StyleFields.php:172
 msgid "Padding"
 msgstr ""
 
-#: src/StyleFields.php:183
+#: src/StyleFields.php:174
 msgid "Margin"
 msgstr ""
 
-#: src/StyleFields.php:187
+#: src/StyleFields.php:178
 msgid "Background color"
 msgstr ""
 
-#: src/StyleFields.php:188
+#: src/StyleFields.php:179
 msgid "Text color"
 msgstr ""
 
-#: src/StyleFields.php:189
+#: src/StyleFields.php:180
 msgid "Link color"
 msgstr ""
 
-#: src/StyleFields.php:190
+#: src/StyleFields.php:181
 msgid "Link hover color"
 msgstr ""
 
-#: src/StyleFields.php:191
+#: src/StyleFields.php:182
 msgid "Border color"
 msgstr ""
 
-#: src/StyleFields.php:198
+#: src/StyleFields.php:189
 msgid "Heading Color"
 msgstr ""
 
-#: src/StyleFields.php:204
+#: src/StyleFields.php:195
 msgid "Background image"
 msgstr ""
 
-#: src/StyleFields.php:205
+#: src/StyleFields.php:196
 msgid "Image description"
 msgstr ""
 
-#: src/StyleFields.php:206
+#: src/StyleFields.php:197
 #: assets/editor.js:5
 msgid "Image size"
 msgstr ""
 
-#: src/StyleFields.php:209
+#: src/StyleFields.php:200
 msgid "Image position"
 msgstr ""
 
-#: src/StyleFields.php:214
+#: src/StyleFields.php:205
 msgid "Tile"
 msgstr ""
 
-#: src/StyleFields.php:215
+#: src/StyleFields.php:206
 msgid "Cover"
 msgstr ""
 
-#: src/StyleFields.php:216
+#: src/StyleFields.php:207
 msgid "Contain"
 msgstr ""
 
-#: src/StyleFields.php:218
+#: src/StyleFields.php:209
 msgid "Fixed"
 msgstr ""
 
-#: src/StyleFields.php:219
+#: src/StyleFields.php:210
 msgid "Parallax"
 msgstr ""
 
-#: src/StyleFields.php:225
+#: src/StyleFields.php:216
 msgid "Image opacity"
 msgstr ""
 
-#: src/StyleFields.php:234
+#: src/StyleFields.php:225
 msgid "Border width"
 msgstr ""
 
-#: src/StyleFields.php:235
+#: src/StyleFields.php:226
 msgid "Corner radius"
 msgstr ""
 
-#: src/StyleFields.php:237
+#: src/StyleFields.php:228
 msgid "Shadow"
 msgstr ""
 
-#: src/StyleFields.php:238
+#: src/StyleFields.php:229
 msgid "Hover shadow"
 msgstr ""
 
-#: src/StyleFields.php:249
+#: src/StyleFields.php:240
 msgid "Color"
 msgstr ""
 
-#: src/StyleFields.php:253
+#: src/StyleFields.php:244
 msgid "Inset"
 msgstr ""
 
-#: src/StyleFields.php:257
+#: src/StyleFields.php:248
 msgid "Horizontal offset"
 msgstr ""
 
-#: src/StyleFields.php:261
+#: src/StyleFields.php:252
 msgid "Vertical offset"
 msgstr ""
 
-#: src/StyleFields.php:265
+#: src/StyleFields.php:256
 msgid "Blur"
 msgstr ""
 
-#: src/StyleFields.php:269
+#: src/StyleFields.php:260
 msgid "Spread"
 msgstr ""
 
-#: src/StyleFields.php:275
+#: src/StyleFields.php:266
 msgid "HTML ID"
 msgstr ""
 
-#: src/StyleFields.php:276
+#: src/StyleFields.php:267
 msgid "CSS classes"
 msgstr ""
 
-#: src/StyleFields.php:277
+#: src/StyleFields.php:268
 msgid "CSS declarations"
 msgstr ""
 
-#: src/StyleFields.php:278
+#: src/StyleFields.php:269
 msgid "Mobile CSS"
 msgstr ""
 
@@ -1551,6 +1709,18 @@ msgstr ""
 
 #: src/StyleForms.php:55
 msgid "Choose a row, column or widget."
+msgstr ""
+
+#. translators: %s is the name of a layout element such as a row.
+#: src/Styles.php:459
+#, php-format
+msgid "%s ID"
+msgstr ""
+
+#. translators: %s is the name of a layout element such as a row.
+#: src/Styles.php:465
+#, php-format
+msgid "%s Class"
 msgstr ""
 
 #: src/Tools.php:23
@@ -1722,20 +1892,29 @@ msgstr ""
 msgid "Find SiteOrigin Widgets Bundle under Plugins → Add Plugin."
 msgstr ""
 
-#: src/Widgets.php:189
+#: src/Widgets.php:218
 msgid "The widget declined the update."
 msgstr ""
 
-#: src/Widgets.php:192
+#: src/Widgets.php:221
 msgid "The widget did not return any settings."
 msgstr ""
 
-#: src/Widgets.php:273
+#: src/Widgets.php:302
 msgid "An imported WordPress widget contains an invalid field."
 msgstr ""
 
-#: src/Widgets.php:295
+#: src/Widgets.php:324
 msgid "This layout is incomplete. The last saved layout has been kept."
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Layouts"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Layouts and import"
 msgstr ""
 
 #: assets/editor.js:1
@@ -1793,6 +1972,32 @@ msgstr ""
 #: assets/editor.js:1
 #, js-format
 msgid "Column %d"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "More options"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Widget Options"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "The available layout controls could not be loaded."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "This widget is unavailable. Its saved settings have been kept."
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Loading widget settings…"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:5
+msgid "Retry"
 msgstr ""
 
 #: assets/editor.js:1
@@ -2229,26 +2434,6 @@ msgid "Metadata"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "More options"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Widget Options"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "This widget is unavailable. Its saved settings have been kept."
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Loading widget settings…"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Retry"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Preview width"
 msgstr ""
 
@@ -2321,10 +2506,6 @@ msgid "Advanced rules are preserved as supplied for %s."
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Posts per page"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Enter −1 to show every matching post."
 msgstr ""
 
@@ -2337,10 +2518,6 @@ msgid "Skip posts"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Order by"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Publish date"
 msgstr ""
 
@@ -2349,35 +2526,11 @@ msgid "Last modified"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Author"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Slug"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Parent"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Comment count"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Menu order"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Order of included posts"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Random"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Post ID"
 msgstr ""
 
 #: assets/editor.js:5
@@ -2389,23 +2542,7 @@ msgid "Custom field number"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Order"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Descending"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Ascending"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Custom field key"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Sticky posts"
 msgstr ""
 
 #: assets/editor.js:5
@@ -2414,14 +2551,6 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Keep normal order"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Only sticky posts"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Exclude sticky posts"
 msgstr ""
 
 #: assets/editor.js:5
@@ -2669,6 +2798,14 @@ msgstr ""
 #: assets/editor.js:5
 msgid "Four columns"
 msgstr ""
+
+#. translators: %d is the number of equal-width columns in the available row layout.
+#: assets/editor.js:5
+#, js-format
+msgid "%d column"
+msgid_plural "%d columns"
+msgstr[0] ""
+msgstr[1] ""
 
 #: assets/editor.js:5
 msgid "Choose columns for your first row"
@@ -2921,11 +3058,11 @@ msgid "The directory preference could not be saved."
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Browse layouts"
+msgid "Saved and starter layouts"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Saved and starter layouts"
+msgid "Browse layouts"
 msgstr ""
 
 #: assets/editor.js:5
@@ -2957,15 +3094,15 @@ msgid "Enable and browse"
 msgstr ""
 
 #: assets/editor.js:5
+msgid "Import file"
+msgstr ""
+
+#: assets/editor.js:5
 msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
 msgstr ""
 
 #: assets/editor.js:5
 msgid "Choose a JSON file smaller than 16 MB."
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Layouts"
 msgstr ""
 
 #: assets/editor.js:5
@@ -2986,10 +3123,6 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Library"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Import file"
 msgstr ""
 
 #: assets/editor.js:5
@@ -3282,10 +3415,6 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return."
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Layouts and import"
 msgstr ""
 
 #: assets/editor.js:5

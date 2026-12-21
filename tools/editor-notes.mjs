@@ -39,6 +39,7 @@ const notes = new Map([
 	['Preview %s in a new tab', '%s: Layout name.'],
 	['Column with %d widget', '%d: Number of widgets in the column.'],
 	['%d row', '%d is the number of layout rows.'],
+	['%d column', '%d is the number of equal-width columns in the available row layout.'],
 	['%d widget', '%d is the number of widgets.'],
 	['Review %1$s and %2$s', '1: Row count with label. 2: Widget count with label.'],
 	['Delete %s?', '%s: Item or group of items to delete.'],
