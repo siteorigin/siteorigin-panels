@@ -10,6 +10,7 @@ import {
 	type Device,
 } from './preview-document.ts';
 import { editable, permissions, type Supports } from './supports.ts';
+import { restorePosition } from './preview-position.ts';
 import { Busy, Button, Message, Switch } from './ui.tsx';
 const { useEffect, useRef, useState, useLayoutEffect } = wp.element;
 const { sprintf } = wp.i18n;
@@ -312,16 +313,15 @@ export function Preview({
 					old.frame === next.frame && old.visible === next.visible ? old : next,
 				);
 			}
-			if (scroll.current > 0) {
-				frame.current?.contentWindow?.scrollTo(0, scroll.current);
-				scroll.current = 0;
-			}
 		}
 		const resize = !live ? new ResizeObserver(measure) : undefined;
 		resize?.observe(root);
 		if (!live) host?.addEventListener('resize', measure);
 		measure();
+		const cancelScroll = restorePosition(root, scroll.current);
+		scroll.current = 0;
 		cleanup.current = () => {
+			cancelScroll?.();
 			resize?.disconnect();
 			host?.removeEventListener('resize', measure);
 			doc.removeEventListener('click', activate, true);

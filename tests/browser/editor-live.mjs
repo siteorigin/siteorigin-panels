@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
+import './editor-preview-position.mjs';
 import {
 	control,
 	dialog,
