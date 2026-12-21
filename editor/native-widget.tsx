@@ -1,3 +1,4 @@
+import { widgetBlocks } from './block-source.ts';
 import { announce } from './hooks.ts';
 import { Message, Switch, Tool } from './ui.tsx';
 
@@ -44,28 +45,6 @@ function compatible(block: Block): boolean {
 	);
 }
 
-type CommentBlock = {
-	blockName: string | null;
-	attrs?: Record<string, unknown>;
-	innerBlocks: CommentBlock[];
-	innerHTML: string;
-};
-
-// The high-level block parser discards unknown comment attributes. Inspect
-// the raw tree first, keeping unsupported extensions in the source editor.
-function recognized(block: CommentBlock): boolean {
-	if (!block.blockName) return !block.innerHTML.trim();
-	const schema = wp.blocks.getBlockType(block.blockName)?.attributes;
-	return (
-		!!schema &&
-		allowed.includes(block.blockName) &&
-		Object.keys(block.attrs || {}).every((key) =>
-			Object.prototype.hasOwnProperty.call(schema, key),
-		) &&
-		block.innerBlocks.every(recognized)
-	);
-}
-
 function parse(value: string): Block[] | null {
 	if (
 		!wp.blockEditor?.BlockEditorProvider ||
@@ -75,10 +54,8 @@ function parse(value: string): Block[] | null {
 	)
 		return null;
 	try {
-		if (value.trim() && !wp.blockSerializationDefaultParser?.parse?.(value)?.every(recognized))
-			return null;
 		const blocks: Block[] = value.trim()
-			? wp.blocks.parse(value)
+			? (widgetBlocks(value, allowed) as Block[])
 			: [wp.blocks.createBlock('core/paragraph')];
 		return blocks.length && blocks.every(compatible) ? blocks : null;
 	} catch {
@@ -112,6 +89,26 @@ class Recovery extends wp.element.Component<
 
 function shape(blocks: Block[]): string {
 	return blocks.map((block) => block.clientId + '[' + shape(block.innerBlocks) + ']').join(',');
+}
+
+// In WordPress 5.9 WebKit can put the caret inside a noneditable placeholder
+// after Enter. Put it back on the paragraph's empty text node before input.
+function emptyCaret(event: React.SyntheticEvent<HTMLDivElement>) {
+	const root = event.currentTarget;
+	const selection = root.ownerDocument.getSelection();
+	const marker = selection?.anchorNode;
+	if (
+		!selection?.isCollapsed ||
+		marker?.nodeType !== 1 ||
+		marker.parentElement !== root.ownerDocument.activeElement ||
+		!root.contains(marker) ||
+		!(marker as Element).matches(
+			'[data-empty="true"] > [data-rich-text-placeholder][contenteditable="false"]',
+		)
+	)
+		return;
+	const empty = marker.previousSibling;
+	if (empty?.nodeType === 3 && empty.textContent === '\uFEFF') selection.collapse(empty, 0);
 }
 
 function Canvas({ value, change, initial }: { initial: Block[] } & Props) {
@@ -198,7 +195,12 @@ function Canvas({ value, change, initial }: { initial: Block[] } & Props) {
 							)}
 						</Message>
 					)}
-					<div className="sop-native editor-styles-wrapper">
+					<div
+						className="sop-native editor-styles-wrapper"
+						onKeyDownCapture={emptyCaret}
+						onCompositionStartCapture={emptyCaret}
+						onPasteCapture={emptyCaret}
+					>
 						<Tools>
 							<Flow>
 								<Typing>
@@ -248,7 +250,7 @@ export function BlockWidget({ value, change }: Props) {
 					{unavailable && (
 						<Message>
 							{wp.i18n.__(
-								'This widget needs the full WordPress editor for visual changes. Edit the original markup here or convert the layout to WordPress blocks.',
+								'The visual editor cannot keep all of this widget’s settings. You can still edit its original block markup.',
 								'siteorigin-panels',
 							)}
 						</Message>

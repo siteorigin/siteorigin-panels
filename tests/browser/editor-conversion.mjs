@@ -337,6 +337,86 @@ test(
 );
 
 test(
+	'Native conversion preserves entire Block widgets when Gutenberg would discard settings',
+	{ skip, timeout: 72000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const paragraph = (settings) =>
+			'<!-- wp:paragraph ' +
+			JSON.stringify(settings) +
+			' -->\n<p>Rock pools</p>\n<!-- /wp:paragraph -->';
+		const group = await page.evaluate(() => {
+			const { createBlock, serialize } = wp.blocks;
+			return serialize([
+				createBlock('core/group', {}, [
+					createBlock('core/paragraph', { content: 'Rock pools' }),
+				]),
+			]);
+		});
+		const nested = group.replace(
+			'<!-- wp:paragraph -->',
+			'<!-- wp:paragraph {"sunsetNotes":{"fr":{},"en":{"0":"Coast"},"ar":[]}} -->',
+		);
+		assert.notEqual(nested, group);
+		const original = [
+			nested,
+			paragraph({}) + '\n\n' + paragraph({ retiredField: false }),
+			paragraph({ dropCap: 'yes' }),
+			'<!-- wp:latest-posts {"postsToShow":3,"customLimit":9} /-->',
+			'<!-- wp:latest-posts {"postsToShow":3,} /-->',
+		];
+		if (
+			!(await page.evaluate(
+				() => !!wp.blocks.getBlockType('core/paragraph').attributes.metadata,
+			))
+		)
+			original.push(
+				paragraph({
+					metadata: {
+						bindings: {
+							content: { source: 'core/post-meta', args: { key: 'tide_note' } },
+						},
+					},
+				}),
+			);
+		const sources = [...original, group, '<!-- wp:latest-posts {"postsToShow":3} /-->'];
+		const panelsData = layout(
+			sources.map((content, index) => ({
+				content,
+				panels_info: info('WP_Widget_Block', index),
+			})),
+		);
+		await insert(page, { panelsData });
+		await review(board);
+		await apply(page);
+		const check = async () => {
+			const [outer] = await getBlocks(page);
+			assert.equal(outer.name, 'core/group');
+			assert.ok(flatten([outer]).every((item) => item.isValid !== false));
+			const items = outer.innerBlocks[0].innerBlocks[0].innerBlocks;
+			assert.deepEqual(
+				items.map((item) => item.name),
+				[...original.map(() => blockName), 'core/group', 'core/latest-posts'],
+			);
+			const retained = items.slice(0, original.length).map((item) => {
+				const [widget] = item.attributes.panelsData.widgets;
+				assert.equal(widget.panels_info.class, 'WP_Widget_Block');
+				return widget.content;
+			});
+			assert.deepEqual(retained, original);
+			assert.equal(items.at(-2).innerBlocks[0].name, 'core/paragraph');
+			assert.equal(items.at(-1).attributes.postsToShow, 3);
+		};
+		await check();
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await board.waitFor();
+		await check();
+	},
+);
+
+test(
 	'Configured heading markup keeps its level, classes and color or the complete widget',
 	{ skip, timeout: 45000 },
 	async (t) => {

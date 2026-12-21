@@ -1,6 +1,7 @@
 import { hex, portableStyle, widgetHeading } from './block-styles.ts';
 import { imageSource, type Attachments } from './block-media.ts';
 import { make, only, type Block } from './block-data.ts';
+import { widgetBlocks } from './block-source.ts';
 import { editorFilter } from './hooks.ts';
 import { blockName, className, config, layoutClass, display } from './config.ts';
 import {
@@ -230,11 +231,7 @@ export function convertWidget(
 			return [];
 		}
 	}
-	if (id === 'WP_Widget_Block') {
-		const result = wp.blocks.parse(string(data.content)) as Block[];
-		if (result.length && result.every((block) => block.isValid !== false)) return result;
-		return [];
-	}
+	if (id === 'WP_Widget_Block') return widgetBlocks(string(data.content));
 	if (
 		id === 'WP_Widget_Custom_HTML' ||
 		id === 'WP_Widget_Text' ||

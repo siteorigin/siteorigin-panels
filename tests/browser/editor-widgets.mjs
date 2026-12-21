@@ -296,12 +296,14 @@ test(
 		const board = await gutenberg(page);
 		const source = '<!-- wp:paragraph --><p>Early spring</p><!-- /wp:paragraph -->';
 		const dynamic = '<!-- wp:latest-posts {"postsToShow":3} /-->';
+		const oldType =
+			'<!-- wp:paragraph {"dropCap":"yes"} --><p>Original setting</p><!-- /wp:paragraph -->';
 		const extension =
 			'<!-- wp:paragraph {"futureOption":"keep"} --><p>Stored extension</p><!-- /wp:paragraph -->';
 		const data = {
 			grids: [{ cells: 1 }],
 			grid_cells: [{ grid: 0, weight: 1 }],
-			widgets: [source, dynamic, extension].map((content, id) => ({
+			widgets: [source, dynamic, extension, oldType].map((content, id) => ({
 				content,
 				panels_info: { grid: 0, cell: 0, id, class: 'WP_Widget_Block' },
 			})),
@@ -343,13 +345,19 @@ test(
 		await cards.nth(1).click();
 		assert.equal(await textbox(page, 'Block markup').inputValue(), dynamic);
 		await apply(page);
-		await cards.last().click();
+		await cards.nth(2).click();
 		assert.equal(await textbox(page, 'Block markup').inputValue(), extension);
+		await apply(page);
+		await cards.last().click();
+		assert.equal(await textbox(page, 'Block markup').inputValue(), oldType);
+		await control(modal, 'Blocks').click();
+		await modal.getByText(/can still edit its original block markup/).waitFor();
+		assert.equal(await textbox(page, 'Block markup').inputValue(), oldType);
 		await apply(page);
 		const updated = (await getBlocks(page))[0].attributes.panelsData;
 		assert.deepEqual(
 			updated.widgets.map((w) => w.content),
-			[markup, dynamic, extension],
+			[markup, dynamic, extension, oldType],
 		);
 		const id = await saveBlock(page);
 		await gutenberg(page, id);
@@ -359,6 +367,7 @@ test(
 		assert.match(saved.attributes.soFallback, /Late autumn/);
 		assert.equal(saved.attributes.panelsData.widgets[1].content, dynamic);
 		assert.equal(saved.attributes.panelsData.widgets[2].content, extension);
+		assert.equal(saved.attributes.panelsData.widgets[3].content, oldType);
 	},
 );
 
