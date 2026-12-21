@@ -1,0 +1,158 @@
+{
+	"name": "Services",
+	"description": "Three service cards and a guided first step for new clients.",
+	"panels_data": {
+		"grids": [
+			{
+				"label": "Welcome",
+				"color_label": "4",
+				"cells": 1,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "20px",
+					"background": "#eff4e8",
+					"font_color": "#234633",
+					"heading_color": "#234633",
+					"padding": "44px 38px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"label": "Ways to work together",
+				"color_label": "4",
+				"cells": 3,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "16px",
+					"cell_alignment": "stretch"
+				}
+			},
+			{
+				"label": "First step",
+				"color_label": "5",
+				"cells": 1,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "20px",
+					"background": "#ffffff",
+					"font_color": "#263947",
+					"heading_color": "#152b38",
+					"padding": "24px 8px",
+					"mobile_padding": "12px 0"
+				}
+			}
+		],
+		"grid_cells": [
+			{
+				"grid": 0,
+				"index": 0,
+				"weight": 1,
+				"style": {}
+			},
+			{
+				"grid": 1,
+				"index": 0,
+				"weight": 0.3333333333333333,
+				"style": {
+					"background": "#1e4736",
+					"font_color": "#ffffff",
+					"heading_color": "#ffffff",
+					"padding": "24px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 1,
+				"index": 1,
+				"weight": 0.3333333333333333,
+				"style": {
+					"background": "#cedeaa",
+					"font_color": "#203e31",
+					"heading_color": "#203e31",
+					"padding": "24px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 1,
+				"index": 2,
+				"weight": 0.3333333333333333,
+				"style": {
+					"background": "#f1e5cc",
+					"font_color": "#403825",
+					"heading_color": "#403825",
+					"padding": "24px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 2,
+				"index": 0,
+				"weight": 1,
+				"style": {}
+			}
+		],
+		"widgets": [
+			{
+				"title": "",
+				"text": "<p><strong>GARDEN DESIGN</strong></p><h2>Make room for the outdoors</h2><p>From a shady courtyard to a long, narrow lawn, we help you build a garden you’ll enjoy looking after.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 0,
+					"cell": 0,
+					"id": 0,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>01</strong></p><h3>Consultation</h3><p>Walk through your garden with a designer and leave with a practical list of next steps.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 0,
+					"id": 1,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>02</strong></p><h3>Garden plan</h3><p>See how planting, paths and places to sit can work together in a scaled drawing.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 1,
+					"id": 2,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>03</strong></p><h3>Planting day</h3><p>Work alongside our team to settle each plant into its new home.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 2,
+					"id": 3,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<h3>Where do we start?</h3><p>Send us a few photographs of your space and tell us how you’d like to use it. We’ll suggest a first visit.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 2,
+					"cell": 0,
+					"id": 4,
+					"style": {}
+				}
+			}
+		]
+	}
+}

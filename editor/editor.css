@@ -1503,3 +1503,86 @@
 		animation: none;
 	}
 }
+
+/* Local starters use small diagrams drawn from the same layout data. */
+.sop .sop-starters h3 {
+	margin-block: 2px 12px;
+}
+.sop .sop-starter-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+	gap: 14px;
+}
+.sop .sop-starter {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	text-align: start;
+	min-width: 0;
+	background: var(--sop-white);
+	padding: 0;
+	border: 1px solid var(--sop-border);
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 2px 4px #27395006;
+}
+.sop .sop-starter:hover,
+.sop .sop-starter:focus-visible {
+	border-color: var(--sop-accent);
+	box-shadow: 0 2px 7px #27395012;
+	background: var(--sop-accent-light);
+}
+.sop .sop-starter__caption {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 13px 15px;
+}
+.sop .sop-starter__caption strong {
+	font-weight: 600;
+	font-size: 14px;
+}
+.sop .sop-starter__caption small {
+	font-size: 12px;
+	color: var(--sop-muted);
+	line-height: 1.5;
+}
+.sop .sop-diagram {
+	display: grid;
+	grid-auto-rows: 1fr;
+	gap: 4px;
+	height: 130px;
+	background: var(--sop-tint);
+	padding: 12px 22%;
+	border-bottom: 1px solid var(--sop-border);
+}
+.sop .sop-diagram__row {
+	display: flex;
+	gap: 4px;
+	min-width: 0;
+}
+.sop .sop-diagram__column {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	padding-inline: 6px;
+	min-width: 0;
+	gap: 3px;
+	border-radius: 2px;
+	box-shadow: 0 0 0 1px #182c400a;
+}
+.sop .sop-diagram__column > span {
+	height: 1px;
+	width: 82%;
+	background: currentColor;
+	opacity: 0.45;
+}
+.sop .sop-diagram__column > span:first-child {
+	height: 3px;
+	width: 44%;
+	opacity: 0.8;
+}
+.sop .sop-diagram__column > span:last-child {
+	width: 66%;
+}

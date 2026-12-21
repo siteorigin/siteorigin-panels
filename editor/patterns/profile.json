@@ -1,0 +1,162 @@
+{
+	"name": "Creative profile",
+	"description": "A biography, selected projects and a contact section.",
+	"panels_data": {
+		"grids": [
+			{
+				"label": "About",
+				"color_label": "3",
+				"cells": 2,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "0px",
+					"cell_alignment": "stretch",
+					"mobile_cell_margin": "0px"
+				}
+			},
+			{
+				"label": "Recent projects",
+				"color_label": "5",
+				"cells": 2,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "24px",
+					"padding": "8px 0",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"label": "Contact",
+				"color_label": "1",
+				"cells": 1,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "20px",
+					"background": "#ffffff",
+					"font_color": "#263947",
+					"heading_color": "#152b38",
+					"padding": "12px 0",
+					"mobile_padding": "8px 0"
+				}
+			}
+		],
+		"grid_cells": [
+			{
+				"grid": 0,
+				"index": 0,
+				"weight": 0.4,
+				"style": {
+					"background": "#753c2d",
+					"font_color": "#ffffff",
+					"heading_color": "#ffffff",
+					"padding": "36px 26px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 0,
+				"index": 1,
+				"weight": 0.6,
+				"style": {
+					"background": "#f6eadd",
+					"font_color": "#40291e",
+					"heading_color": "#40291e",
+					"padding": "36px 26px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 1,
+				"index": 0,
+				"weight": 0.5,
+				"style": {
+					"background": "#f4f1eb",
+					"font_color": "#352e2a",
+					"heading_color": "#352e2a",
+					"padding": "26px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 1,
+				"index": 1,
+				"weight": 0.5,
+				"style": {
+					"background": "#e4ebe6",
+					"font_color": "#263d34",
+					"heading_color": "#263d34",
+					"padding": "26px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 2,
+				"index": 0,
+				"weight": 1,
+				"style": {}
+			}
+		],
+		"widgets": [
+			{
+				"title": "",
+				"text": "<p><strong>PRINTMAKER</strong></p><h2>Mara Reyes</h2>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 0,
+					"cell": 0,
+					"id": 0,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p>I’m an independent printmaker working with wood, ink and handmade paper. My prints begin as sketches of the streets around my studio.</p><p>Alongside my own work, I make illustrations for books and small publications.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 0,
+					"cell": 1,
+					"id": 1,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>WOODCUTS</strong></p><h3>Market mornings</h3><p>A series of two-colour prints about the quiet hour before the stalls open.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 0,
+					"id": 2,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>ARTIST’S BOOK</strong></p><h3>Along the river</h3><p>An accordion book tracing the walk from the railway bridge to the old mill.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 1,
+					"id": 3,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<h3>Studio enquiries</h3><p>For a commission, please share a few lines about the project, the size you have in mind and your preferred delivery date.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 2,
+					"cell": 0,
+					"id": 4,
+					"style": {}
+				}
+			}
+		]
+	}
+}

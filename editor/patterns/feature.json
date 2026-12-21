@@ -1,0 +1,133 @@
+{
+	"name": "Editorial feature",
+	"description": "An opening statement, a pull quote and a short reading list.",
+	"panels_data": {
+		"grids": [
+			{
+				"label": "Opening",
+				"color_label": "1",
+				"cells": 1,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "20px",
+					"background": "#163747",
+					"font_color": "#ffffff",
+					"heading_color": "#ffffff",
+					"padding": "46px 42px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"label": "Story",
+				"color_label": "1",
+				"cells": 2,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "20px",
+					"background": "#ffffff",
+					"font_color": "#263947",
+					"heading_color": "#152b38",
+					"padding": "18px 0",
+					"mobile_padding": "8px 0",
+					"cell_alignment": "flex-start"
+				}
+			},
+			{
+				"label": "Reading list",
+				"color_label": "4",
+				"cells": 1,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "20px",
+					"background": "#f2f5f4",
+					"font_color": "#163747",
+					"heading_color": "#163747",
+					"padding": "24px",
+					"mobile_padding": "20px"
+				}
+			}
+		],
+		"grid_cells": [
+			{
+				"grid": 0,
+				"index": 0,
+				"weight": 1,
+				"style": {}
+			},
+			{
+				"grid": 1,
+				"index": 0,
+				"weight": 0.6666666666666666,
+				"style": {}
+			},
+			{
+				"grid": 1,
+				"index": 1,
+				"weight": 0.3333333333333333,
+				"style": {
+					"background": "#dcefe9",
+					"font_color": "#153f3f",
+					"heading_color": "#153f3f",
+					"padding": "24px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"grid": 2,
+				"index": 0,
+				"weight": 1,
+				"style": {}
+			}
+		],
+		"widgets": [
+			{
+				"title": "",
+				"text": "<p><strong>FIELD NOTES · 01</strong></p><h2>A quieter coast</h2><p>At low tide the long walk to the lighthouse reveals a second shoreline. A local photographer follows it for a year.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 0,
+					"cell": 0,
+					"id": 0,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<h3>Before sunrise</h3><p>We meet at the old boat ramp, where a strip of wet sand reflects the sky. The path is still dark enough for a torch.</p><p>Every few steps we stop. A sandpiper finds breakfast among the rocks. Further out, the first ferry turns toward the harbour.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 0,
+					"id": 1,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<blockquote><p>“I come back to the same spot and the picture is different every time.”</p></blockquote><p>From the photographer’s journal</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 1,
+					"id": 2,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<h3>Further reading</h3><ul><li>Letters from the harbour</li><li>A guide to the tidal pools</li><li>Life at the light station</li></ul>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 2,
+					"cell": 0,
+					"id": 3,
+					"style": {}
+				}
+			}
+		]
+	}
+}

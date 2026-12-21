@@ -1,0 +1,221 @@
+{
+	"name": "Event programme",
+	"description": "A workshop introduction and a schedule with times in a separate column.",
+	"panels_data": {
+		"grids": [
+			{
+				"label": "Workshop",
+				"color_label": "2",
+				"cells": 1,
+				"style": {
+					"bottom_margin": "20px",
+					"gutter": "20px",
+					"background": "#2e2949",
+					"font_color": "#ffffff",
+					"heading_color": "#ffffff",
+					"padding": "40px 34px",
+					"mobile_padding": "20px"
+				}
+			},
+			{
+				"label": "Meet the tools",
+				"color_label": "3",
+				"cells": 2,
+				"style": {
+					"bottom_margin": "12px",
+					"gutter": "12px",
+					"cell_alignment": "stretch",
+					"mobile_cell_margin": "0px"
+				}
+			},
+			{
+				"label": "Carve a design",
+				"color_label": "3",
+				"cells": 2,
+				"style": {
+					"bottom_margin": "12px",
+					"gutter": "12px",
+					"cell_alignment": "stretch",
+					"mobile_cell_margin": "0px"
+				}
+			},
+			{
+				"label": "Pull your first print",
+				"color_label": "3",
+				"cells": 2,
+				"style": {
+					"bottom_margin": "12px",
+					"gutter": "12px",
+					"cell_alignment": "stretch",
+					"mobile_cell_margin": "0px"
+				}
+			}
+		],
+		"grid_cells": [
+			{
+				"grid": 0,
+				"index": 0,
+				"weight": 1,
+				"style": {}
+			},
+			{
+				"grid": 1,
+				"index": 0,
+				"weight": 0.25,
+				"style": {
+					"background": "#f4d6cf",
+					"font_color": "#34283d",
+					"heading_color": "#34283d",
+					"padding": "20px",
+					"mobile_padding": "14px 18px"
+				}
+			},
+			{
+				"grid": 1,
+				"index": 1,
+				"weight": 0.75,
+				"style": {
+					"background": "#f6f5f9",
+					"font_color": "#2e2949",
+					"heading_color": "#2e2949",
+					"padding": "20px",
+					"mobile_padding": "18px"
+				}
+			},
+			{
+				"grid": 2,
+				"index": 0,
+				"weight": 0.25,
+				"style": {
+					"background": "#decff0",
+					"font_color": "#34283d",
+					"heading_color": "#34283d",
+					"padding": "20px",
+					"mobile_padding": "14px 18px"
+				}
+			},
+			{
+				"grid": 2,
+				"index": 1,
+				"weight": 0.75,
+				"style": {
+					"background": "#f6f5f9",
+					"font_color": "#2e2949",
+					"heading_color": "#2e2949",
+					"padding": "20px",
+					"mobile_padding": "18px"
+				}
+			},
+			{
+				"grid": 3,
+				"index": 0,
+				"weight": 0.25,
+				"style": {
+					"background": "#f4d6cf",
+					"font_color": "#34283d",
+					"heading_color": "#34283d",
+					"padding": "20px",
+					"mobile_padding": "14px 18px"
+				}
+			},
+			{
+				"grid": 3,
+				"index": 1,
+				"weight": 0.75,
+				"style": {
+					"background": "#f6f5f9",
+					"font_color": "#2e2949",
+					"heading_color": "#2e2949",
+					"padding": "20px",
+					"mobile_padding": "18px"
+				}
+			}
+		],
+		"widgets": [
+			{
+				"title": "",
+				"text": "<p><strong>SATURDAY · STUDIO TWO</strong></p><h2>Make your first print</h2><p>Join us for a hands-on morning of lino cutting and printing. All tools, paper and inks are provided.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 0,
+					"cell": 0,
+					"id": 0,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>9 am</strong></p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 0,
+					"id": 1,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<h3>Meet the tools</h3><p>Try a few cuts on a practice block and see the marks each tool makes.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 1,
+					"cell": 1,
+					"id": 2,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>10 am</strong></p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 2,
+					"cell": 0,
+					"id": 3,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<h3>Carve a design</h3><p>Sketch a small design and transfer the lines to your block.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 2,
+					"cell": 1,
+					"id": 4,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<p><strong>11 am</strong></p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 3,
+					"cell": 0,
+					"id": 5,
+					"style": {}
+				}
+			},
+			{
+				"title": "",
+				"text": "<h3>Pull your first print</h3><p>Roll out the ink, try different papers and print a set of cards to take home.</p>",
+				"filter": false,
+				"panels_info": {
+					"class": "WP_Widget_Text",
+					"grid": 3,
+					"cell": 1,
+					"id": 6,
+					"style": {}
+				}
+			}
+		]
+	}
+}

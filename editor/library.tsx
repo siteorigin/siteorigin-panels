@@ -13,6 +13,7 @@ import {
 	type Target,
 } from './layout.ts';
 import { Preview } from './preview.tsx';
+import { Starters } from './patterns.tsx';
 import { copied, download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
 import { Busy, Button, Dialog, Icon, Message, Search, Switch, columnName, rowName } from './ui.tsx';
 
@@ -42,10 +43,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 		layout: write(page),
 		onImport: pick,
 	}) as React.ReactNode;
-	const hasLayouts = Object.keys(config.layouts).length > 0 || !!libraryActions;
-	const [section, setSection] = useState<Section>(
-		paste ? 'clipboard' : hasLayouts ? 'layouts' : 'file',
-	);
+	const [section, setSection] = useState<Section>(paste ? 'clipboard' : 'layouts');
 	const [selected, choose] = useState<Transfer | null>(null);
 	const [side, position] = useState<Side>(page.rows.length ? 'after' : 'replace');
 	const [text, change] = useState('');
@@ -156,7 +154,6 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 							id: 'layouts',
 							label: __('Library', 'siteorigin-panels'),
 							icon: 'grid',
-							disabled: !hasLayouts,
 						},
 						{
 							id: 'file',
@@ -238,16 +235,11 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 				) : section === 'layouts' ? (
 					<>
 						{libraryActions}
-						{Object.keys(config.layouts).length > 0 && (
-							<Search
-								placeholder={__('Search layouts', 'siteorigin-panels')}
-								value={search}
-								set={query}
-							/>
-						)}
-						{layouts.length === 0 && !!search.trim() && (
-							<Message>{__('No matching layouts.', 'siteorigin-panels')}</Message>
-						)}
+						<Search
+							placeholder={__('Search layouts', 'siteorigin-panels')}
+							value={search}
+							set={query}
+						/>
 						{layouts.map(([slug, entry]) => (
 							<button
 								type="button"
@@ -276,6 +268,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 								</span>
 							</button>
 						))}
+						<Starters query={search} onSelect={pick} otherResults={!!layouts.length} />
 					</>
 				) : section === 'file' ? (
 					<div

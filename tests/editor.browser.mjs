@@ -505,3 +505,50 @@ test(
 		assert.match(saved.attributes.soFallback, /Bring a warm coat/);
 	},
 );
+
+test(
+	'Starter layouts, extension picks and local clipboard use the same review step',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			wp.hooks.addFilter(
+				'siteorigin.panels.libraryActions',
+				'editor-test/example',
+				(previous, { layout, onImport }) =>
+					wp.element.createElement(
+						'button',
+						{ type: 'button', onClick: () => onImport(layout) },
+						'Review a copy',
+					),
+			);
+		});
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await dialog(page).getByRole('searchbox').fill('services');
+		assert.equal(await dialog(page).locator('.sop-starter').count(), 1);
+		await dialog(page).locator('.sop-starter').click();
+		await dialog(page)
+			.frameLocator('.sop-frame')
+			.getByText('Make room for the outdoors')
+			.waitFor();
+		assert.equal(await form(page).isDisabled(), true);
+		await apply(page);
+		const data = await layout(page);
+		const count = data.widgets.length;
+		assert.ok(count > 1);
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await control(dialog(page), 'Review a copy').click();
+		await apply(page);
+		assert.equal((await layout(page)).widgets.length, count * 2);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), data);
+		await menu(board, 'More layout actions', 'Copy layout');
+		await menu(board, 'More layout actions', 'Paste');
+		await control(dialog(page), 'Use the last item copied in this editor').click();
+		await apply(page);
+		const combined = await layout(page);
+		assert.equal(combined.widgets.length, count * 2);
+		assert.equal(new Set(combined.widgets.map((w) => w.panels_info.widget_id)).size, count * 2);
+	},
+);
