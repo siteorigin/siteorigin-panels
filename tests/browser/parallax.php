@@ -6,7 +6,14 @@ use SiteOrigin\Panels\Styles;
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || wp_get_environment_type() !== 'local' || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use an isolated local fixture.' );
 }
-$mode     = $args[0] ?? 'modern';
+$mode = $args[0] ?? 'modern';
+add_filter(
+	'siteorigin_css_mode',
+	static function () use ( $mode ) {
+		return strpos( $mode, 'classic' ) === 0 ? 'legacy' : 'modern';
+	},
+	100
+);
 $settings = array(
 	'parallax-mobile' => strpos( $mode, 'static' ) !== false,
 	'parallax-type'   => strpos( $mode, 'legacy' ) !== false ? 'legacy' : 'modern',

@@ -128,6 +128,20 @@ class Styles {
 			( ! empty( $style['background_image_attachment'] ) || ! empty( $style['background_image_attachment_fallback'] ) );
 	}
 
+	/** Keep the historical slider rendering on upgrades without rewriting its stored value. */
+	public static function imageOpacity( $percent, bool $photo = false ): float {
+		$value = is_numeric( $percent ) ? min( 100, max( 0, (float) $percent ) ) : 100;
+		if ( $value < 10 && CssMode::current() === 'legacy' ) {
+			// The CSS overlay skipped an empty value, whereas the parallax
+			// image set zero explicitly. A single digit represented tenths.
+			if ( ! $photo && empty( $percent ) ) {
+				return 1.0;
+			}
+			return (int) $value / 10;
+		}
+		return $value / 100;
+	}
+
 	public function add_overlay( $html, $context ) {
 		$custom = (bool) apply_filters( 'siteorigin_panels_overlay', false, $context );
 		if ( ! $custom && ! self::imageOverlay( $context['style'] ?? array() ) ) {
@@ -182,15 +196,30 @@ class Styles {
 			if ( ! $url ) {
 				return $css;
 			}
-			$mode  = $style['background_display'] ?? 'tile';
-			$image = 'url("' . $url . '")';
-			if ( self::imageOverlay( $style ) ) {
+			$mode    = $style['background_display'] ?? 'tile';
+			$image   = 'url("' . $url . '")';
+			$classic = CssMode::current() === 'legacy';
+			$overlay = self::imageOverlay( $style );
+			if ( $overlay ) {
 				$css['--so-image']   = $image;
-				$css['--so-opacity'] = max( 0, (float) $style['background_image_opacity'] ) / 100;
+				$css['--so-opacity'] = self::imageOpacity( $style['background_image_opacity'] );
 			} else {
 				$css['background-image'] = $image;
 			}
-			if ( $mode !== 'tile' ) {
+			if ( $mode === 'tile' ) {
+				$css['background-repeat'] = 'repeat';
+				if ( $classic && $overlay ) {
+					$css['background-position'] = '0% 0%';
+				}
+			} elseif ( $classic && $mode === 'contain' ) {
+				// A bare row inherits the theme's placement. The old overlay
+				// was a separate background with the browser defaults.
+				$css['background-size'] = 'contain';
+				if ( $overlay ) {
+					$css['background-position'] = '0% 0%';
+					$css['background-repeat']   = 'repeat';
+				}
+			} else {
 				$css['background-repeat']   = 'no-repeat';
 				$css['background-position'] = 'center';
 				if ( $mode !== 'center' ) {

@@ -65,9 +65,17 @@ test(
 	async (t) => {
 		const browser = await chromium.launch();
 		t.after(() => browser.close());
-		for (const mode of ['modern', 'modern-static', 'legacy', 'legacy-static'])
+		for (const mode of [
+			'modern',
+			'modern-static',
+			'legacy',
+			'legacy-static',
+			'classic-modern',
+			'classic-legacy',
+		])
 			await t.test(mode, async () => {
-				const modern = mode.startsWith('modern');
+				const classic = mode.startsWith('classic');
+				const modern = mode.includes('modern');
 				const disable = mode.endsWith('static');
 				const markup = documentFor(mode);
 				const page = await browser.newPage({ viewport: { width: 1120, height: 800 } });
@@ -87,6 +95,10 @@ test(
 					{ timeout: 4500 },
 				);
 				assert.equal(await page.locator('.so-parallax-layer').count(), modern ? 3 : 0);
+				assert.equal(
+					await page.locator('.so-parallax-layer[data-so-crop="classic"]').count(),
+					modern && classic ? 3 : 0,
+				);
 				assert.equal(await page.locator('.so-panels-background-alt').count(), 3);
 				assert.equal(
 					await page.locator('[data-soprem-motion] [data-so-motion]').count(),
@@ -100,11 +112,12 @@ test(
 				for (const [i, item] of next.entries()) {
 					assert.equal(item.type, modern ? 'image' : 'legacy');
 					assert.equal(item.loaded, true);
-					assert.equal(item.opacity, 0.05);
+					assert.equal(item.opacity, classic ? 0.5 : 0.05);
 					assert.ok(item.covered, JSON.stringify(item));
 					assert.notEqual(item.amount, first[i].amount);
 					if (modern) {
 						assert.equal(item.scale, 1.35);
+						assert.match(item.amount, classic ? /^-?\d+px$/ : /%$/);
 						assert.equal(item.delay, '0.075s');
 					}
 				}

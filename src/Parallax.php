@@ -130,7 +130,7 @@ final class Parallax {
 		);
 		$opacity = $style['background_image_opacity'] ?? 100;
 		if ( is_numeric( $opacity ) && (float) $opacity < 100 ) {
-			$attrs['style'] = 'opacity:' . ( max( 0, (float) $opacity ) / 100 );
+			$attrs['style'] = 'opacity:' . Styles::imageOpacity( $opacity, true );
 		}
 		$photo = '';
 		$id    = $style['background_image_attachment'] ?? 0;
@@ -152,6 +152,7 @@ final class Parallax {
 			$photo .= '>';
 		}
 		wp_enqueue_script( 'siteorigin-panels-front' );
-		return $before . '<span class="so-parallax-layer" aria-hidden="true">' . $photo . '</span>';
+		$crop = CssMode::current() === 'legacy' ? ' data-so-crop="classic"' : '';
+		return $before . '<span class="so-parallax-layer" aria-hidden="true"' . $crop . '>' . $photo . '</span>';
 	}
 }

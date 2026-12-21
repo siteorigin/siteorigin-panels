@@ -7,25 +7,29 @@ use SiteOrigin\Panels\Styles;
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a disposable WordPress installation.' );
 }
-$checks   = 0;
-$expect   = static function ( $result, $note ) use ( &$checks ) {
+$checks     = 0;
+$expect     = static function ( $result, $note ) use ( &$checks ) {
 	if ( ! $result ) {
 		throw new RuntimeException( $note );
 	}
 	++$checks;
 };
-$settings = array(
+$settings   = array(
 	'parallax-mobile' => true,
 	'parallax-type'   => 'modern',
 	'parallax-scale'  => 0.8,
 	'parallax-delay'  => 0,
 	'mobile-width'    => 699,
 );
-$filter   = static function ( $saved ) use ( &$settings ) {
+$filter     = static function ( $saved ) use ( &$settings ) {
 	return $settings + $saved;
 };
-$source   = home_url( '/sea-cliff.jpg' );
-$theme    = array(
+$mode       = 'modern';
+$appearance = static function () use ( &$mode ) {
+	return $mode;
+};
+$source     = home_url( '/sea-cliff.jpg' );
+$theme      = array(
 	'background_image_attachment'          => 985555600,
 	'background_image_attachment_fallback' => $source,
 	'background_image_alt'                 => 'Sea cliffs',
@@ -34,6 +38,7 @@ $theme    = array(
 	'background'                           => '#123456',
 );
 add_filter( 'siteorigin_panels_settings', $filter, 100 );
+add_filter( 'siteorigin_css_mode', $appearance, 100 );
 Settings::single()->clear_cache();
 try {
 	Styles::register_scripts();
@@ -79,7 +84,26 @@ try {
 	$expect( Styles::single()->add_parallax( 'original', array( 'style' => $theme ) ) === 'original', 'Legacy CSS uses no extra image.' );
 	$css = Styles::general_style_css( array(), $theme );
 	$expect( strpos( $css['--so-image'], $source ) !== false && $css['--so-opacity'] === 0.05 && strpos( $css['background-size'], 'cover' ) !== false, 'The CSS fallback works without JavaScript.' );
+	foreach ( array( 'legacy', 'modern' ) as $choice ) {
+		$mode    = $choice;
+		$classic = $mode === 'legacy';
+		foreach ( array( 0, '0', 1, 5, 9, 10, 11, 24, 75, 100 ) as $value ) {
+			$percent = $classic && $value < 10 ? $value / 10 : $value / 100;
+			$expect( Styles::imageOpacity( $value, true ) === (float) $percent, 'Unexpected parallax opacity.' );
+			$expect( Styles::imageOpacity( $value ) === ( $classic && ! $value ? 1.0 : (float) $percent ), 'Unexpected CSS image opacity.' );
+		}
+		$photo = array( 'background_display' => 'contain' ) + $theme;
+		$css   = Styles::general_style_css( array(), $photo );
+		$expect( $css['background-size'] === 'contain' && $css['background-repeat'] === ( $classic ? 'repeat' : 'no-repeat' ), 'Wrong contain overlay repeat mode.' );
+		unset( $photo['background_image_opacity'] );
+		$css = Styles::general_style_css( array(), $photo );
+		$expect( isset( $css['background-position'] ) === ! $classic && isset( $css['background-repeat'] ) === ! $classic, 'Allow classic themes to position contained backgrounds.' );
+		$photo['background_display'] = 'tile';
+		$css                         = Styles::general_style_css( array(), $photo );
+		$expect( $css['background-repeat'] === 'repeat', 'The tile setting overrides a theme’s no-repeat default.' );
+	}
 } finally {
+	remove_filter( 'siteorigin_css_mode', $appearance, 100 );
 	remove_filter( 'siteorigin_panels_settings', $filter, 100 );
 	Settings::single()->clear_cache();
 }

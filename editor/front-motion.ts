@@ -9,6 +9,7 @@ type Background = {
 	staticAt: number;
 	scale: number;
 	delay: number;
+	classicCrop: boolean;
 	legacy?: LegacyImage;
 };
 type Options = {
@@ -75,6 +76,7 @@ function read(container: HTMLElement): Background | null {
 		container,
 		image,
 		legacy,
+		classicCrop: image.parentElement?.dataset.soCrop === 'classic',
 		staticAt: bounded(data.soStaticAt ?? mobile, 0, 0, 10000),
 		scale: bounded(data.soScale ?? options?.scale, 1.2, 1.1, 10),
 		delay: bounded(data.soDelay ?? options?.delay, 0.4, 0, 10),
@@ -127,6 +129,7 @@ export function backgrounds(request: () => void) {
 			if (current.has(root) && item.image.isConnected) continue;
 			reset(item);
 			observer?.unobserve(root);
+			if (item.classicCrop) observer?.unobserve(item.image);
 			items.delete(root);
 		}
 		for (const root of current) {
@@ -136,9 +139,11 @@ export function backgrounds(request: () => void) {
 				reset(prior);
 				items.delete(root);
 				observer?.unobserve(root);
+				if (prior.classicCrop) observer?.unobserve(prior.image);
 			}
 			if (!item) continue;
 			if (!items.has(root)) observer?.observe(root);
+			if (item.classicCrop) observer?.observe(item.image);
 			items.set(root, item);
 		}
 	}
@@ -147,6 +152,7 @@ export function backgrounds(request: () => void) {
 		for (const [root, item] of items) {
 			if (!root.isConnected) {
 				observer?.unobserve(root);
+				if (item.classicCrop) observer?.unobserve(item.image);
 				items.delete(root);
 				continue;
 			}
@@ -158,6 +164,12 @@ export function backgrounds(request: () => void) {
 			if (box.height <= 0 || box.width <= 0 || box.bottom < 0 || box.top > innerHeight)
 				continue;
 			const progress = (innerHeight - box.top) / (innerHeight + box.height);
+			// Classic crops a full image at whole-pixel offsets. Read its
+			// untransformed height before any of the frame's style writes.
+			const distance = (0.5 - progress) * (item.scale - 1);
+			const position = item.classicCrop
+				? Math.round(distance * item.image.offsetHeight) + 'px'
+				: distance * 100 + '%';
 			writes.push(() => {
 				const { image, legacy, scale, delay } = item;
 				const { style } = image;
@@ -167,10 +179,7 @@ export function backgrounds(request: () => void) {
 				} else {
 					// The extra image height sets the maximum safe travel in both directions.
 					style.setProperty('--so-parallax-scale', String(scale));
-					style.setProperty(
-						'--so-parallax-y',
-						(0.5 - progress) * (scale - 1) * 100 + '%',
-					);
+					style.setProperty('--so-parallax-y', position);
 					style.setProperty('--so-parallax-delay', delay + 's');
 					image.dataset.soMotion = 'image';
 				}

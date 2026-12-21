@@ -134,7 +134,7 @@
 :where(.panel-layout) :is(img, video, iframe) {
 	max-inline-size: 100%;
 }
-:where(.panel-layout) :is(img, video) {
+:where(.panel-layout) :is(img, video):where(:not([data-siteorigin-parallax])) {
 	block-size: auto;
 }
 :where(.panel-layout) .so-panel .widget-title {
@@ -242,12 +242,22 @@
 	z-index: 0;
 	pointer-events: none;
 }
-:is(.panel-layout, .sow-slider-image-parallax) .so-parallax-layer img[data-siteorigin-parallax] {
+:is(.panel-layout, .sow-slider-image-parallax)
+	.so-parallax-layer:not([data-so-crop])
+	img[data-siteorigin-parallax] {
 	display: block;
 	width: 100%;
 	height: 100%;
 	max-width: none;
 	object-fit: cover;
+}
+/* Original layouts crop from the top and let the theme or image attributes
+ * set the height. The layer clips the image even when scripts are disabled. */
+.panel-layout .so-parallax-layer[data-so-crop='classic'] img[data-siteorigin-parallax] {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	min-height: 100%;
 }
 .so-parallax[data-siteorigin-parallax] {
 	--so-parallax-size: cover;
@@ -275,6 +285,7 @@
 	background-size: inherit;
 	background-repeat: inherit;
 	background-position: inherit;
+	background-attachment: inherit;
 	border-radius: inherit;
 	opacity: var(--so-opacity, 1);
 	pointer-events: none;
@@ -309,6 +320,9 @@
 	.sow-slider-image-parallax [data-so-motion='image'] {
 		transform: translateY(var(--so-parallax-y)) scale(var(--so-parallax-scale));
 		transition: transform var(--so-parallax-delay) ease-out;
+	}
+	.so-parallax-layer[data-so-crop='classic'] [data-so-motion='image'] {
+		transition-timing-function: cubic-bezier(0, 0, 0, 1);
 	}
 	:where(.panel-layout) .so-panel :is(.panel-row-style, .panel-widget-style, .panel-cell-style) {
 		transition: box-shadow 0.2s ease;

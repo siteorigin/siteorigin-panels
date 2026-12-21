@@ -18,6 +18,10 @@ Open **Settings → Page Builder → Layout → SiteOrigin styles**. **Automatic
 3. To change the whole site, choose **Modern** in settings and save. Clear any full-page caches and check the site while signed out.
 4. To restore the previous appearance, choose **Classic**, save and clear those caches again. No page conversion, edit or plugin downgrade is needed. **Automatic** returns to the default based on the site's upgrade history. An explicit choice survives subsequent upgrades.
 
+Check background photos during the preview. **Classic** keeps the original crop for parallax images and lets the theme position a contained background. **Modern** centers contained images without tiling and crops parallax photos to fill the layer.
+
+The old background opacity slider treated values 1 through 9 as tenths. A value of 5 displayed as 50%. Zero left ordinary background images fully visible but hid images in the newer parallax engine. **Classic** reproduces that behavior. **Modern** treats all values as percentages, so 5 displays as 5% and zero hides the image. The switch leaves every saved value intact.
+
 The existing **Legacy layout** option selects the much older float renderer. Leave it at the site's previous value. Forcing floats overrides the choice of flexbox or CSS Grid. **Classic** keeps the old float spacing and mobile breakpoint. **Modern** applies the newer spacing, right-to-left order and row-specific collapse settings while keeping the floats.
 
 One known exception affects some right-to-left pages. When the window changes width, a full-width background can extend past the viewport in Page Builder 2. The new renderer keeps that background inside the viewport in both modes.

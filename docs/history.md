@@ -117,6 +117,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 085ecc68, d5036579, 1f70e74f, 3cba803d | Sites that still force floats rely on physical column order, one collapse breakpoint and the original mobile gutter cascade. Classic matches those settings even on right-to-left pages. Modern can apply per-row controls without changing the site’s float selection. | tests/renderer-modes.php, tests/grid.browser.mjs |
 | 6c1c45d4, 2b7e49a6, 4d793716 | Before measurement the 2.39 stretch offsets left the column edges in place but widened an unclipped 320px page by 976px. Maintain those content edges in Classic and paint plain color outside the border without affecting scroll width. The center remains untouched for translucent fills. | tests/containers.browser.mjs, tests/containers.php |
 | a8c9b1e5, 6d1b0092 | The Site Editor loads a referenced pattern using a view request. Return its order hints only when WordPress already supplies raw content and the current user can edit that pattern. Keep template views and post views unchanged. | `tests/entity-order.php`, `tests/browser/editor-site.mjs` |
+| 6f3fa1cc, 74521dac, 31f5e1e4, e2761e82 | The two historic image paths had different zero-opacity behavior. Both used tenths for single digits. Keep the old crop, pixel offsets, overlay origins and theme control of Contain in Classic. Preserve literal percentages and a centered crop in Modern. | `tests/parallax.php`, `tests/parallax.browser.mjs` |
 
 ## Reviewing changes
 
