@@ -110,7 +110,7 @@ class Sidebars {
 				$items[ $i ]['so_sidebar_emulator_id'] = $widget->id_base . '-' . $id . ( $base + $offset );
 				$items[ $i ]['option_name']            = $widget->option_name;
 			}
-			if ( $name === 'SiteOrigin_Panels_Widgets_Layout' && is_array( $item['panels_data']['widgets'] ?? null ) ) {
+			if ( is_array( $item['panels_data']['widgets'] ?? null ) && Layout::isBuilderWidget( $name ) ) {
 				$items[ $i ]['panels_data']['widgets'] = $this->assign( $item['panels_data']['widgets'], $id, $sequence, $depth + 1 );
 			}
 		}
@@ -174,7 +174,7 @@ class Sidebars {
 				$this->groups[ 'sidebar-siteorigin_panels-post-' . $post ][] = $ref;
 				$this->options[ $widget->option_name ][ $match[1] ]          = $item;
 			}
-			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' && isset( $item['panels_data']['widgets'] ) ) {
+			if ( isset( $item['panels_data']['widgets'] ) && Layout::isBuilderWidget( $class ) ) {
 				$this->collect( (array) $item['panels_data']['widgets'], $post, $depth + 1 );
 			}
 		}

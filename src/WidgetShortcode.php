@@ -66,7 +66,7 @@ class WidgetShortcode {
 		}
 		// Custom HTML has a known two-field shape. A quoted link inside
 		// the last string can be recovered without guessing JSON boundaries.
-		if ( $class === 'WP_Widget_Custom_HTML' && preg_match( '/^\{"instance":\{"title":"([^"]*)","content":"(.*)"\}\}\z/s', $fragment, $parts ) ) {
+		if ( Widgets::displayClass( $class ) === 'WP_Widget_Custom_HTML' && preg_match( '/^\{"instance":\{"title":"([^"]*)","content":"(.*)"\}\}\z/s', $fragment, $parts ) ) {
 			return array(
 				'instance' => array(
 					'title'   => $parts[1],

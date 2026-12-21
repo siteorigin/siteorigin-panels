@@ -6,6 +6,46 @@ namespace SiteOrigin\Panels;
  * widget provider is inactive. Never expose arbitrary settings or form data.
  */
 final class MissingWidget {
+	/** There is no PHP declaration to consult after a provider is switched off.
+	 * Match only the widget types with a known public representation. */
+	public static function displayClass( string $class ): string {
+		static $known = array();
+		if ( ! $known ) {
+			foreach ( array_merge(
+				array_keys( Historic::WIDGETS ),
+				Widgets::CALENDARS,
+				array(
+					'AMP_Widget_Text',
+					'LSOW_Button_Widget',
+					'SiteOrigin_Widget_Accordion_Widget',
+					'SiteOrigin_Widget_Anything_Carousel_Widget',
+					'SiteOrigin_Widget_Button_Grid_Widget',
+					'SiteOrigin_Widget_Button_Widget',
+					'SiteOrigin_Widget_Cta_Widget',
+					'SiteOrigin_Widget_Editor_Widget',
+					'SiteOrigin_Widget_Features_Widget',
+					'SiteOrigin_Widget_GoogleMap_Widget',
+					'SiteOrigin_Widget_Headline_Widget',
+					'SiteOrigin_Widget_Hero_Widget',
+					'SiteOrigin_Widget_Image_Widget',
+					'SiteOrigin_Widget_LayoutSlider_Widget',
+					'SiteOrigin_Widget_PriceTable_Widget',
+					'SiteOrigin_Widget_Simple_Masonry_Widget',
+					'SiteOrigin_Widget_Slider_Widget',
+					'SiteOrigin_Widget_SocialMediaButtons_Widget',
+					'SiteOrigin_Widget_Tabs_Widget',
+					'SiteOrigin_Widget_Video_Widget',
+					'SiteOrigin_Widgets_ContactForm_Widget',
+					'SiteOrigin_Widgets_ImageGrid_Widget',
+					'SiteOrigin_Widgets_Testimonials_Widget',
+				)
+			) as $name ) {
+				$known[ strtolower( $name ) ] = $name;
+			}
+		}
+		return $known[ strtolower( $class ) ] ?? $class;
+	}
+
 	private static function text( $source, string $key ): string {
 		return is_array( $source ) && is_scalar( $source[ $key ] ?? null ) ? trim( (string) $source[ $key ] ) : '';
 	}

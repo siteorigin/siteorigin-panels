@@ -60,7 +60,7 @@ final class NestedPlacement {
 			if ( $depth && self::hidden( $widget ) ) {
 				return true;
 			}
-			if ( Layout::widgetClass( Layout::info( $widget )['class'] ?? '' ) === 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( Layout::isBuilderWidget( Layout::info( $widget )['class'] ?? '' ) ) {
 				$child = Layout::validate( Layout::decode( $widget['panels_data'] ?? null ), true );
 				if ( $child && self::available( $child, $depth + 1 ) ) {
 					return true;
@@ -81,7 +81,7 @@ final class NestedPlacement {
 				$widget['panels_info'] = $widget['info'];
 				unset( $widget['info'] );
 			}
-			if ( Layout::widgetClass( Layout::info( $widget )['class'] ) === 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( Layout::isBuilderWidget( Layout::info( $widget )['class'] ) ) {
 				$child = Layout::nested( $widget['panels_data'] ?? null );
 				if ( $child === null ) {
 					throw new \InvalidArgumentException( __( 'This nested layout is unreadable. No recovery draft was created.', 'siteorigin-panels' ) );

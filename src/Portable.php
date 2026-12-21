@@ -169,14 +169,16 @@ final class Portable {
 	}
 
 	public static function widget( string $class, array $data, int $depth = 0 ): string {
-		$data = Audience::widget( $class, $data );
+		$stored = $class;
+		$class  = Widgets::displayClass( $class );
+		$data   = Audience::widget( $class, $data );
 		if ( $data === null ) {
 			return '';
 		}
 		if ( isset( Historic::WIDGETS[ $class ] ) ) {
 			return self::safe( Historic::render( Historic::WIDGETS[ $class ], $data, true ) );
 		}
-		if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
+		if ( Layout::isBuilderWidget( $class ) ) {
 			$inner = Layout::decode( $data['panels_data'] ?? null );
 			return $inner ? self::layout( NestedPlacement::display( $inner, true ), $depth + 1 ) : '';
 		}
@@ -235,7 +237,7 @@ final class Portable {
 					$output = MissingWidget::body( $class, $data, $depth, $title );
 			}
 		}
-		return self::safe( (string) apply_filters( 'siteorigin_panels_portable_widget', $output, $class, $data ) );
+		return self::safe( (string) apply_filters( 'siteorigin_panels_portable_widget', $output, $stored, $data ) );
 	}
 
 	private static function link( string $url, string $body ): string {

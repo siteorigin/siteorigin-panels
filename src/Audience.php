@@ -211,7 +211,7 @@ final class Audience {
 				$values[ $field ] = self::text( self::markup( $values[ $field ] ) );
 			}
 		}
-		if ( strpos( $class, 'SiteOrigin_Widget_' ) === 0 || strpos( $class, 'SiteOrigin_Widgets_' ) === 0 ) {
+		if ( stripos( $class, 'SiteOrigin_Widget_' ) === 0 || stripos( $class, 'SiteOrigin_Widgets_' ) === 0 ) {
 			$hidden = is_callable( array( 'SiteOrigin\Widgets\Audience', 'restricted' ) )
 				? \SiteOrigin\Widgets\Audience::restricted( $values ) : self::contains( $values );
 			if ( $hidden ) {

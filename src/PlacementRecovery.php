@@ -97,7 +97,7 @@ final class PlacementRecovery {
 			if ( $class === '' ) {
 				self::decline();
 			}
-			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( Layout::isBuilderWidget( $class ) ) {
 				$child = Layout::nested( $item['panels_data'] ?? null );
 				$total = $this->changes();
 				$next  = $this->arrange( $child, $depth + 1 );

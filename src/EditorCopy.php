@@ -28,7 +28,7 @@ final class EditorCopy {
 			$info                    = Layout::info( $widget );
 			$slot                    = isset( $widget['panels_info'] ) ? 'panels_info' : 'info';
 			$widget[ $slot ]['grid'] = $indexes[ $info['grid'] ];
-			if ( Layout::widgetClass( $info['class'] ) === 'SiteOrigin_Panels_Widgets_Layout' && array_key_exists( 'panels_data', $widget ) ) {
+			if ( array_key_exists( 'panels_data', $widget ) && Layout::isBuilderWidget( $info['class'] ) ) {
 				$child = self::layout( Layout::nested( $widget['panels_data'] ), $depth + 1 );
 				if ( ! $child ) {
 					return null;

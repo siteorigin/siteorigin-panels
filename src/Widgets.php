@@ -21,6 +21,20 @@ final class Widgets {
 		return $key;
 	}
 
+	/** Recognize PHP class spelling for display only. Never autoload a saved name,
+	 * replace an exact factory key, or treat a class alias as another widget. */
+	public static function displayClass( string $key ): string {
+		global $wp_widget_factory;
+		if ( isset( $wp_widget_factory->widgets[ $key ] ) ) {
+			return $key;
+		}
+		if ( ! class_exists( $key, false ) ) {
+			return MissingWidget::displayClass( $key );
+		}
+		$name = ( new \ReflectionClass( $key ) )->getName();
+		return strcasecmp( $name, $key ) === 0 ? $name : $key;
+	}
+
 	public static function registered( $key ) {
 		global $wp_widget_factory;
 		if ( ( ! is_string( $key ) && ! is_int( $key ) ) || $key === '' ) {
@@ -30,7 +44,7 @@ final class Widgets {
 		if ( isset( $instances[ $key ] ) && $instances[ $key ] instanceof \WP_Widget ) {
 			return $instances[ $key ];
 		}
-		if ( $key === 'AMP_Widget_Text' && isset( $instances['WP_Widget_Text'] ) ) {
+		if ( strcasecmp( (string) $key, 'AMP_Widget_Text' ) === 0 && isset( $instances['WP_Widget_Text'] ) ) {
 			// AMP 2 retired its Text subclass. Modern AMP processes core output.
 			return $instances['WP_Widget_Text'];
 		}
@@ -39,7 +53,8 @@ final class Widgets {
 				return $instance;
 			}
 		}
-		if ( in_array( $key, self::CALENDARS, true ) ) {
+		$declared = self::displayClass( (string) $key );
+		if ( in_array( $declared, self::CALENDARS, true ) ) {
 			// Polylang unregisters the core widget to supply translated queries.
 			// Resolve both directions without changing the stored class.
 			foreach ( $instances as $instance ) {
@@ -50,7 +65,7 @@ final class Widgets {
 		}
 		// A dormant historic widget can still render stored instances without
 		// making it a choice in the picker on a new site.
-		return Historic::instance( $key );
+		return Historic::instance( $declared );
 	}
 
 	public static function resolve( $name, array $input = array(), &$resolved = null ) {
@@ -353,7 +368,7 @@ final class Widgets {
 			}
 			$state = self::templateState( $values );
 			unset( $values['cpt_widget_edited'], $saved['cpt_widget_edited'] );
-			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( Layout::isBuilderWidget( $class ) ) {
 				$state     += AdvancedFields::take( self::registered( $class ), $values, $saved );
 				$state     += self::widgetOptions( $values, $saved );
 				$state     += self::language( $values, $saved );

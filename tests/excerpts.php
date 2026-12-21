@@ -93,6 +93,8 @@ try {
 	$expect( get_the_excerpt( $classic ), 'The first notes. Another line from [more]', 'Use the requested post and WordPress length.' );
 	$expect( get_the_excerpt( $other ), 'Unrelated article.', 'Ordinary article unaffected.' );
 	$expect( Plugin::single()->generate_post_excerpt( 'Explicit words', $classic ), 'Explicit words', 'Respect authored excerpts.' );
+	$set( $widget( 0, 'Lower case', 'wp_widget_text' ) );
+	$expect( get_the_excerpt( $classic ), 'Lower case', 'A core widget class was stored in a different case.' );
 	$set( $widget( 2, 'Third' ), $widget( 1, 'Second' ), $widget( 2, 'Last' ) );
 	$expect( get_the_excerpt( $classic ), 'Second', 'Only the first two rows participate, including unsorted exports.' );
 	$set( $widget( 0, '<p>Blue sky</p><p>Green sea</p> [so_excerpt_test]' ) );

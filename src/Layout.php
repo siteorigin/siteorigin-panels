@@ -65,6 +65,17 @@ final class Layout {
 		return preg_match( '/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\\\\\x80-\xff]*\z/', $value ) ? $value : '';
 	}
 
+	/** The shape of a saved layout must be readable before widgets_init. */
+	public static function isBuilderWidget( $name ): bool {
+		if ( ! is_string( $name ) || $name === '' ) {
+			return false;
+		}
+		if ( $name[0] === '\\' || $name[0] === '&' ) {
+			$name = self::widgetClass( $name );
+		}
+		return strcasecmp( $name, 'SiteOrigin_Panels_Widgets_Layout' ) === 0;
+	}
+
 	private static function reference( $ref, $historical ): bool {
 		if ( is_int( $ref ) ) {
 			return $ref >= 0;
@@ -138,7 +149,7 @@ final class Layout {
 			return null;
 		}
 		foreach ( $layout['widgets'] as $widget ) {
-			if ( self::widgetClass( self::info( $widget )['class'] ) !== 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( ! self::isBuilderWidget( self::info( $widget )['class'] ) ) {
 				continue;
 			}
 			$child = self::nested( $widget['panels_data'] ?? null );
@@ -361,7 +372,7 @@ final class Layout {
 		}
 		$nested = array();
 		foreach ( (array) ( $doc['widgets'] ?? array() ) as $key => $item ) {
-			if ( is_array( $item ) && isset( $item['panels_data'] ) && ( self::info( $item )['class'] ?? '' ) === 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( is_array( $item ) && isset( $item['panels_data'] ) && self::isBuilderWidget( self::info( $item )['class'] ?? '' ) ) {
 				$child = self::order( $item['panels_data'], $depth + 1 );
 				if ( $child ) {
 					$nested[ $key ] = $child;

@@ -10,10 +10,10 @@ final class PortableBlocks {
 	public static function contains( array $doc, int $depth = 0 ): bool {
 		foreach ( $doc['widgets'] ?? array() as $widget ) {
 			$class = Layout::widgetClass( Layout::info( $widget )['class'] ?? '' );
-			if ( $class === 'WP_Widget_Block' && self::live( $widget['content'] ?? null ) ) {
+			if ( Widgets::displayClass( $class ) === 'WP_Widget_Block' && self::live( $widget['content'] ?? null ) ) {
 				return true;
 			}
-			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' && $depth < Layout::MAX_DEPTH ) {
+			if ( Layout::isBuilderWidget( $class ) && $depth < Layout::MAX_DEPTH ) {
 				$child = Layout::nested( $widget['panels_data'] ?? null );
 				if ( $child && self::contains( $child, $depth + 1 ) ) {
 					return true;

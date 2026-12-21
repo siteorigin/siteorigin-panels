@@ -48,6 +48,7 @@ $expect( $doc['widgets'][0]['panels_info']['cell'] === 1 && $doc['widgets'][0]['
 $expect( $doc['widgets'][1]['panels_data']['widgets'][0]['text'] === 'الساحل • 東京', 'Nested Unicode text changed.' );
 $expect( ! empty( $read['warnings'] ), 'A repaired wrapper needs an explicit warning.' );
 $expect( WidgetShortcode::decode_data( $hidden, 'WP_Widget_Custom_HTML' )['instance']['content'] === $link, 'Shortcode and mirror recovery disagree.' );
+$expect( WidgetShortcode::decode_data( $hidden, 'wp_widget_custom_html' )['instance']['content'] === $link, 'Recovery depended on the spelling of the widget class.' );
 $encoded = WidgetShortcode::encode_data( array( 'instance' => array( 'text' => 'A "quoted" word & a backslash \ in a path.' ) ) );
 $expect( WidgetShortcode::decode_data( $encoded )['instance']['text'] === 'A "quoted" word & a backslash \ in a path.', 'Intact data was treated as damaged.' );
 foreach ( array( 'Plain text', '<p>Keep</p>' . $source, $source . $source, '<!-- wp:html -->' . $source . '<!-- /wp:html -->', str_replace( $hidden, '', $source ), str_replace( 'data-weight="1"', 'data-weight="bad"', $source ) ) as $unsupported ) {

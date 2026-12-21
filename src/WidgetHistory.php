@@ -31,7 +31,7 @@ final class WidgetHistory {
 		// Some early nested builders only have a builder ID. They can move
 		// when a structural edit converts the outer map into a list.
 		$builder = $row['builder_id'] ?? null;
-		if ( ( $info['class'] ?? '' ) === 'SiteOrigin_Panels_Widgets_Layout' && is_string( $builder ) && $builder !== '' ) {
+		if ( is_string( $builder ) && $builder !== '' && Layout::isBuilderWidget( $info['class'] ?? '' ) ) {
 			return 'layout:' . $builder;
 		}
 		return '';

@@ -207,17 +207,17 @@ final class Conversion {
 	private static function inspect( array $doc, array &$warnings, int $depth = 0 ) {
 		foreach ( $doc['widgets'] as $widget ) {
 			$class = Layout::widgetClass( Layout::info( $widget )['class'] );
-			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( Layout::isBuilderWidget( $class ) ) {
 				$nested = Layout::validate( Layout::nested( $widget['panels_data'] ?? null ), true );
 				if ( $nested && $depth < Layout::MAX_DEPTH ) {
 					self::inspect( $nested, $warnings, $depth + 1 );
 				} else {
-					$warnings[ $class ] = __( 'One of the nested layouts needs to be recovered.', 'siteorigin-panels' );
+					$warnings['SiteOrigin_Panels_Widgets_Layout'] = __( 'One of the nested layouts needs to be recovered.', 'siteorigin-panels' );
 				}
 			} elseif ( ! Widgets::resolve( $class, $widget ) ) {
 				/* translators: %s is a WordPress widget class name. */
 				$warnings[ $class ] = sprintf( __( 'The widget %s is unavailable. Its settings will be kept in layout formats.', 'siteorigin-panels' ), $class );
-			} elseif ( $class === 'WP_Widget_Block' && PortableBlocks::live( $widget['content'] ?? null ) ) {
+			} elseif ( Widgets::displayClass( $class ) === 'WP_Widget_Block' && PortableBlocks::live( $widget['content'] ?? null ) ) {
 				$warnings['live-block'] = PortableBlocks::notice();
 			} elseif ( Portable::widget( $class, Widgets::values( $widget ) ) === '' ) {
 				/* translators: %s is a WordPress widget class name. */

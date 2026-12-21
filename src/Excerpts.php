@@ -59,8 +59,9 @@ final class Excerpts {
 			$rows  = array_slice( $doc['grids'], 0, 2, true );
 			$parts = array();
 			foreach ( $doc['widgets'] as $widget ) {
-				$info = Layout::info( $widget );
-				if ( ! isset( $rows[ $info['grid'] ] ) || ! in_array( Layout::widgetClass( $info['class'] ), $classes, true ) ||
+				$info  = Layout::info( $widget );
+				$class = Layout::widgetClass( $info['class'] );
+				if ( ! isset( $rows[ $info['grid'] ] ) || ( ! in_array( $class, $classes, true ) && ! in_array( Widgets::displayClass( $class ), $classes, true ) ) ||
 					! is_string( $widget['text'] ?? null ) || $widget['text'] === '' ) {
 					continue;
 				}

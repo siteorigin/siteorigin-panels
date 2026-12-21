@@ -104,7 +104,7 @@ trait LibraryRequests {
 			}
 		}
 		foreach ( $layout['widgets'] as $widget ) {
-			if ( Layout::widgetClass( Layout::info( $widget )['class'] ) === 'SiteOrigin_Panels_Widgets_Layout' &&
+			if ( Layout::isBuilderWidget( Layout::info( $widget )['class'] ) &&
 				! self::fileLists( Layout::nested( $widget['panels_data'] ?? null ), $depth + 1 ) ) {
 				return false;
 			}
@@ -134,7 +134,7 @@ trait LibraryRequests {
 		}
 		foreach ( $source->widgets as $widget ) {
 			$info = $widget->panels_info ?? $widget->info ?? null;
-			if ( Layout::widgetClass( $info->class ?? '' ) === 'SiteOrigin_Panels_Widgets_Layout' ) {
+			if ( Layout::isBuilderWidget( $info->class ?? '' ) ) {
 				$widget->panels_data = self::fileShape( $widget->panels_data ?? null, $depth + 1 );
 			}
 		}

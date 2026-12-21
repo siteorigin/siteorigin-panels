@@ -74,7 +74,7 @@ final class Drafts {
 		$widgets = new WidgetHistory( (array) ( $prior['widgets'] ?? array() ) );
 		foreach ( $doc['widgets'] as $key => $item ) {
 			$info = Layout::info( $item );
-			if ( Layout::widgetClass( $info['class'] ) !== 'SiteOrigin_Panels_Widgets_Layout' || ! array_key_exists( 'panels_data', $item ) ) {
+			if ( ! array_key_exists( 'panels_data', $item ) || ! Layout::isBuilderWidget( $info['class'] ) ) {
 				continue;
 			}
 			$before = $widgets->previous( $key, $item )['panels_data'] ?? null;
