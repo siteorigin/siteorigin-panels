@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T20:44:43+00:00\n"
+"POT-Creation-Date: 2026-12-21T21:00:57+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -403,60 +403,60 @@ msgid "The widget %s is unavailable. Its settings will be kept in layout formats
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:222
+#: src/Conversion.php:224
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:233
+#: src/Conversion.php:235
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:236
+#: src/Conversion.php:238
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:239
+#: src/Conversion.php:241
 msgid "You can recover an older layout only as a separate draft."
 msgstr ""
 
-#: src/Conversion.php:242
+#: src/Conversion.php:244
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:245
+#: src/Conversion.php:247
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:248
+#: src/Conversion.php:250
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:253
+#: src/Conversion.php:255
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:289
+#: src/Conversion.php:291
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:298
+#: src/Conversion.php:300
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:313
-#: src/Conversion.php:371
+#: src/Conversion.php:315
+#: src/Conversion.php:373
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:317
-#: src/Conversion.php:374
+#: src/Conversion.php:319
+#: src/Conversion.php:376
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:334
+#: src/Conversion.php:336
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
@@ -774,7 +774,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:106
-#: src/Editor.php:483
+#: src/Editor.php:486
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -795,27 +795,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:408
+#: src/Editor.php:411
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:450
+#: src/Editor.php:453
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:454
+#: src/Editor.php:457
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:458
+#: src/Editor.php:461
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:462
+#: src/Editor.php:465
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:466
+#: src/Editor.php:469
 msgid "Gold"
 msgstr ""
 
@@ -1546,6 +1546,14 @@ msgstr ""
 
 #: src/Portable.php:17
 msgid "A widget no longer has a readable copy. Check its plugin before removing the existing HTML."
+msgstr ""
+
+#: src/PortableBlocks.php:7
+msgid "This layout includes blocks that load content when the page opens. The HTML copy cannot keep their live results. Keep the layout or use the block editor."
+msgstr ""
+
+#: src/PortableBlocks.php:68
+msgid "View all posts"
 msgstr ""
 
 #: src/PortableMedia.php:149
@@ -2379,19 +2387,19 @@ msgstr ""
 msgid "Find SiteOrigin Widgets Bundle under Plugins → Add Plugin."
 msgstr ""
 
-#: src/Widgets.php:221
+#: src/Widgets.php:223
 msgid "The widget declined the update."
 msgstr ""
 
-#: src/Widgets.php:224
+#: src/Widgets.php:226
 msgid "The widget did not return any settings."
 msgstr ""
 
-#: src/Widgets.php:305
+#: src/Widgets.php:307
 msgid "An imported WordPress widget contains an invalid field."
 msgstr ""
 
-#: src/Widgets.php:328
+#: src/Widgets.php:330
 msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
@@ -3898,6 +3906,10 @@ msgstr ""
 msgid "The layout was empty at this point."
 msgstr ""
 
+#: assets/editor.js:5
+msgid "Keep the Block widget for live content such as the latest posts. A static HTML copy cannot update automatically."
+msgstr ""
+
 #. translators: 1: Row count with label. 2: Widget count with label.
 #: assets/editor.js:5
 #, js-format
@@ -3906,6 +3918,18 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Empty column"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "This page already includes a SiteOrigin Layout block. Edit it in the block editor to keep its settings and surrounding content."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "The WordPress Block widget is unavailable here. Use the block editor to keep all the blocks on this page."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Review conversion options"
 msgstr ""
 
 #: assets/editor.js:5
