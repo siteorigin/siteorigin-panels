@@ -77,6 +77,40 @@ test(
 );
 
 test(
+	'Duplicate commands copy a widget or a row in place and remain in menus on small screens',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Coastal path', 'Follow the bay.');
+		const original = await layout(page);
+		const widget = control(board, 'Duplicate widget · Text');
+		const row = control(board, 'Duplicate row · Row 1');
+		await widget.click();
+		const copied = (await layout(page)).widgets;
+		assert.equal(copied.length, 2);
+		assert.equal(copied[1].text, copied[0].text);
+		assert.notEqual(copied[1].panels_info.widget_id, copied[0].panels_info.widget_id);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), original);
+		await row.press('Enter');
+		const repeated = await layout(page);
+		assert.equal(repeated.grids.length, 2);
+		assert.equal(repeated.widgets[1].panels_info.grid, 1);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), original);
+		await page.setViewportSize({ width: 320, height: 680 });
+		await row.waitFor({ state: 'hidden' });
+		await widget.waitFor({ state: 'hidden' });
+		await menu(board, 'Text actions', 'Duplicate');
+		assert.equal((await layout(page)).widgets.length, 2);
+		await menu(board, 'Row 1 actions', 'Duplicate row');
+		assert.equal((await layout(page)).widgets.length, 4);
+	},
+);
+
+test(
 	'Template controls lock layout structure and metadata while allowing editable widget settings',
 	{ skip, timeout: 60000 },
 	async (t) => {
@@ -129,6 +163,7 @@ test(
 			0,
 		);
 		assert.equal(await control(board, 'Add widget').count(), 0);
+		assert.equal(await board.locator('.sop-duplicate').count(), 0);
 		assert.equal(await control(board, 'Layouts').count(), 0);
 		const widgets = board.locator('.sop-card-main');
 		assert.equal(await widgets.first().isDisabled(), true);

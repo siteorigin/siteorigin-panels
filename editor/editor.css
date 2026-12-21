@@ -1539,6 +1539,21 @@
 .sop .sop-live .sop-grid {
 	padding-bottom: 130px;
 }
+/* Keep Duplicate in the actions menu at every width. Give it a direct
+   target only when there is room alongside the item name. */
+.sop .sop-btn.sop-duplicate {
+	display: none;
+}
+@container sop-column (min-width:240px) {
+	.sop .sop-card > .sop-duplicate {
+		display: inline-flex;
+	}
+}
+@container sop-board (min-width:461px) {
+	.sop .sop-row-heading .sop-duplicate {
+		display: inline-flex;
+	}
+}
 @container sop-column (max-width:200px) {
 	.sop .sop-card .sop-widget-icon {
 		display: none;

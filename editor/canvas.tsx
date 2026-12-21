@@ -261,6 +261,9 @@ export function Canvas({
 				);
 		};
 		const after = { ...target, position: target.position + 1 };
+		const duplicateLabel = wp.i18n.__('Duplicate widget', 'siteorigin-panels');
+		const duplicate = () =>
+			apply(widgetInsert(page, after, cloneWidget(widget)), duplicateLabel);
 		return (
 			<div
 				key={widget.key}
@@ -308,6 +311,14 @@ export function Canvas({
 					</span>
 					{locked && <Icon name="lock" size={14} />}
 				</button>
+				{supports.addWidget && !locked && (
+					<Tool
+						className="sop-duplicate"
+						icon="copy"
+						label={[duplicateLabel, title].join(' · ')}
+						onClick={duplicate}
+					/>
+				)}
 				<Actions
 					page={page}
 					apply={apply}
@@ -352,11 +363,7 @@ export function Canvas({
 							label: wp.i18n.__('Duplicate', 'siteorigin-panels'),
 							hidden: !supports.addWidget,
 							icon: 'copy',
-							run: () =>
-								apply(
-									widgetInsert(page, after, cloneWidget(widget)),
-									wp.i18n.__('Duplicate widget', 'siteorigin-panels'),
-								),
+							run: duplicate,
 						},
 						{
 							label: wp.i18n.__('Copy', 'siteorigin-panels'),
@@ -408,6 +415,9 @@ export function Canvas({
 						(resizing !== source.key &&
 							weights(source).some((value) => value * available < 122)));
 				const menu = () => editRow(ri);
+				const duplicateLabel = wp.i18n.__('Duplicate row', 'siteorigin-panels');
+				const duplicate = () =>
+					apply(rowInsert(page, ri + 1, cloneRow(row)), duplicateLabel);
 				const move = (step: number) => {
 					if (ri + step >= 0 && ri + step < page.rows.length)
 						apply(
@@ -490,6 +500,14 @@ export function Canvas({
 										/>
 									</>
 								)}
+								{supports.addRow && (
+									<Tool
+										className="sop-duplicate"
+										icon="copy"
+										label={[duplicateLabel, name].join(' · ')}
+										onClick={duplicate}
+									/>
+								)}
 								<Actions
 									page={page}
 									apply={apply}
@@ -521,17 +539,10 @@ export function Canvas({
 											run: () => moveRow(ri),
 										},
 										{
-											label: wp.i18n.__('Duplicate row', 'siteorigin-panels'),
+											label: duplicateLabel,
 											hidden: !supports.addRow,
 											icon: 'copy',
-											run: () =>
-												apply(
-													rowInsert(page, ri + 1, cloneRow(row)),
-													wp.i18n.__(
-														'Duplicate row',
-														'siteorigin-panels',
-													),
-												),
+											run: duplicate,
 										},
 										{
 											label: wp.i18n.__('Copy row', 'siteorigin-panels'),

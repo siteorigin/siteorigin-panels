@@ -10,6 +10,8 @@ Select a widget to edit its content and styles. **Apply changes** updates the la
 
 In a Text widget, **Visual** handles plain text, simple inline formatting and a single plain paragraph. Editing the words keeps the original paragraph tags. **HTML** shows the source and remains available for richer markup, including multiple paragraphs, styles and custom attributes.
 
+Use **Duplicate widget** or **Duplicate row** to make a copy directly after the original. These buttons appear beside the item when there is enough space. The actions menu also offers **Duplicate** at any width. **Undo** removes the copy.
+
 Some WordPress widgets validate changes on the server. If you press Ctrl or Command with S during validation, the post or Widgets editor waits for the result. **Stop waiting** cancels the request and keeps the fields open. After a validation error, correct the input and apply the changes again.
 
 Choose **Move row to…**, **Move column…** or **Move to…** on a widget to select a destination and position. When other editable Layout blocks share the same Gutenberg parent, **Layout block** lets you move the item between them. **Keep a copy in this layout** leaves the original in place. One WordPress Undo reverses the whole transfer. Locked sections and separately managed documents such as synced patterns have their own editing boundaries. To reuse content across pages, use Copy and Paste.
