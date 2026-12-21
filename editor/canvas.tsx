@@ -1,4 +1,4 @@
-import { editable, type Supports } from './supports.ts';
+import { editable, rowCommands, type Supports } from './supports.ts';
 import { visibility } from './audience.ts';
 import { columnCounts, initialRow } from './presets.ts';
 import {
@@ -480,6 +480,7 @@ export function Canvas({
 						(resizing !== source.key &&
 							weights(source).some((value) => value * available < 122)));
 				const menu = () => editRow(ri);
+				const commands = rowCommands(row, supports);
 				const duplicateLabel = wp.i18n.__('Duplicate row', 'siteorigin-panels');
 				const duplicate = () =>
 					apply(rowInsert(page, ri + 1, cloneRow(row)), duplicateLabel);
@@ -574,7 +575,7 @@ export function Canvas({
 										/>
 									</>
 								)}
-								{supports.addRow && (
+								{commands.duplicate && (
 									<Tool
 										className="sop-duplicate"
 										icon="copy"
@@ -614,7 +615,7 @@ export function Canvas({
 										},
 										{
 											label: duplicateLabel,
-											hidden: !supports.addRow,
+											hidden: !commands.duplicate,
 											icon: 'copy',
 											run: duplicate,
 										},
@@ -635,7 +636,7 @@ export function Canvas({
 										},
 										{
 											label: wp.i18n.__('Delete row', 'siteorigin-panels'),
-											hidden: !supports.deleteRow,
+											hidden: !commands.remove,
 											icon: 'remove',
 											destructive: true,
 											run: () =>

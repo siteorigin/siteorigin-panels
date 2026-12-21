@@ -901,6 +901,24 @@ test(
 		assert.deepEqual(await location(), [0, 0]);
 		await control(board, 'Undo').click();
 		assert.deepEqual(await layout(page), current);
+		await control(board, 'Edit Row 1').click();
+		await pick('Number of columns', 1);
+		await control(modal, 'Duplicate row').click();
+		await control(modal, 'Copy anyway').waitFor();
+		assert.deepEqual(await layout(page), current);
+		await control(modal, 'Copy anyway').click();
+		assert.deepEqual(
+			(await layout(page)).widgets.map(({ panels_info }) => [
+				panels_info.grid,
+				panels_info.cell,
+			]),
+			[
+				[0, 1],
+				[1, 0],
+			],
+		);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), current);
 	},
 );
 test(

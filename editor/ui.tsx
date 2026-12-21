@@ -370,6 +370,79 @@ export function Confirm({
 	);
 }
 
+/** Keep the settings form mounted while asking about a deletion. Cancel
+ * must return to the same controls, including any uncommitted edits. */
+export function ItemActions({
+	kind,
+	duplicate,
+	remove,
+	disabled,
+}: {
+	kind: 'widget' | 'row';
+	duplicate?: () => void;
+	remove?: () => void;
+	disabled?: boolean;
+}) {
+	const [confirming, ask] = wp.element.useState(false);
+	const widget = kind === 'widget';
+	return (
+		<>
+			{duplicate && (
+				<Tool
+					icon="copy"
+					label={
+						widget
+							? wp.i18n.__('Duplicate widget', 'siteorigin-panels')
+							: wp.i18n.__('Duplicate row', 'siteorigin-panels')
+					}
+					title={wp.i18n.__(
+						'Create a copy with these settings. The original stays unchanged.',
+						'siteorigin-panels',
+					)}
+					disabled={disabled}
+					onClick={duplicate}
+				/>
+			)}
+			{remove && (
+				<Tool
+					icon="remove"
+					label={
+						widget
+							? wp.i18n.__('Delete widget', 'siteorigin-panels')
+							: wp.i18n.__('Delete row', 'siteorigin-panels')
+					}
+					disabled={disabled}
+					onClick={() => ask(true)}
+				/>
+			)}
+			{remove && confirming && (
+				<Confirm
+					warning
+					title={
+						widget
+							? wp.i18n.__('Delete this widget?', 'siteorigin-panels')
+							: wp.i18n.__(
+									'Delete this row and all its widgets?',
+									'siteorigin-panels',
+								)
+					}
+					accept={wp.i18n.__('Delete', 'siteorigin-panels')}
+					disabled={disabled}
+					cancel={() => ask(false)}
+					ok={remove}
+				>
+					<p>
+						{wp.i18n.__(
+							'Any changes in this dialog will be discarded.',
+							'siteorigin-panels',
+						)}
+					</p>
+				</Confirm>
+			)}
+		</>
+	);
+}
+
 export function ConfirmAudience({
 	copy,
 	ok,

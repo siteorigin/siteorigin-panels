@@ -48,6 +48,7 @@ import {
 	Confirm,
 	Dialog,
 	Icon,
+	ItemActions,
 	Message,
 	Search,
 	Switch,
@@ -277,7 +278,8 @@ declare global {
 type WidgetInput = {
 	widget: Widget;
 	create: boolean;
-	apply: (item: Widget, saveRequested: boolean, destination?: Target) => void;
+	apply: (item: Widget, saveRequested: boolean, destination?: Target | 'duplicate') => void;
+	remove?: () => void;
 	adjacent?: { previous?: Target; next?: Target };
 	validationHost?: ValidationHost;
 	close: () => void;
@@ -291,6 +293,7 @@ export function WidgetDialog({
 	widget,
 	create,
 	apply,
+	remove,
 	adjacent,
 	validationHost,
 	close,
@@ -376,8 +379,9 @@ export function WidgetDialog({
 		request.current?.abort();
 		busy(false);
 	}
-	async function submit(destination?: Target) {
+	async function submit(destination?: Target | 'duplicate') {
 		if (waiting || !ready || readOnly || savePreference?.busy) return;
+		if (destination === 'duplicate' && (create || contentOnly)) return;
 		request.current?.abort();
 		busy(true);
 		failed(null);
@@ -653,16 +657,26 @@ export function WidgetDialog({
 						},
 					]}
 				/>
-				{!contentOnly && (
-					<Button
-						tone="plain"
-						icon="edit"
-						aria-pressed={showLabel}
-						onClick={() => reveal(!showLabel)}
-					>
-						{wp.i18n.__('Label', 'siteorigin-panels')}
-					</Button>
-				)}
+				<div className="sop-actions">
+					{!contentOnly && (
+						<Button
+							tone="plain"
+							icon="edit"
+							aria-pressed={showLabel}
+							onClick={() => reveal(!showLabel)}
+						>
+							{wp.i18n.__('Label', 'siteorigin-panels')}
+						</Button>
+					)}
+					{!create && !readOnly && (
+						<ItemActions
+							kind="widget"
+							disabled={!ready || waiting || savePreference?.busy}
+							duplicate={contentOnly ? undefined : () => submit('duplicate')}
+							remove={remove}
+						/>
+					)}
+				</div>
 			</div>
 			<div className="sop-inset sop-stack" {...focus}>
 				{error && (

@@ -818,3 +818,140 @@ for (const mode of ['Classic', 'Gutenberg'])
 			assert.deepEqual(await read(), before);
 		},
 	);
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode +
+			' duplicates edited settings and deletes from the dialog without losing the original',
+		{ skip, timeout: 95000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			const board = block ? await gutenberg(page) : await draft(page);
+			const document = {
+				grids: [
+					{ cells: 1, label: 'Coast', style: { background: '#edf3f6' } },
+					{ cells: 1, label: 'Inland' },
+				],
+				grid_cells: [
+					{ grid: 0, weight: 1, style: { class: 'place' } },
+					{ grid: 1, weight: 1 },
+				],
+				widgets: [
+					{
+						title: 'Bay',
+						text: 'The bay',
+						panels_info: {
+							class: 'WP_Widget_Text',
+							grid: 0,
+							cell: 0,
+							widget_id: 'one',
+							style: { class: 'caption' },
+						},
+					},
+					{
+						title: 'Hill',
+						text: 'The hill',
+						panels_info: { class: 'WP_Widget_Text', grid: 1, cell: 0, read_only: true },
+					},
+				],
+			};
+			if (block) await insert(page, { panelsData: document });
+			else
+				await page.evaluate(
+					(record) => window.soPanelsBuilderView.setData(record),
+					document,
+				);
+			await board.waitFor();
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+			const read = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page);
+			const modal = dialog(page);
+			const rows = board.locator('.sop-row-label');
+			const widgets = board.locator('.sop-card-main');
+			const closed = () => modal.waitFor({ state: 'hidden' });
+			const title = textbox(page, 'Title');
+			const label = textbox(page, 'Row label');
+			const initial = page.url();
+			const original = await read();
+			await widgets.first().click();
+			await title.fill('Cove');
+			await modal.getByRole('checkbox', { name: 'Save all changes now' }).check();
+			await page.evaluate(() => {
+				jQuery(document).one('close_dialog_validation.copy', () => false);
+			});
+			await control(modal, 'Duplicate widget').press('Enter');
+			await modal.getByText(/widget could not be saved/).waitFor();
+			assert.deepEqual(await read(), original);
+			assert.equal(await title.inputValue(), 'Cove');
+			await control(modal, 'Duplicate widget').click();
+			await closed();
+			const pair = await read();
+			assert.deepEqual(
+				pair.widgets.map((widget) => widget.title),
+				['Bay', 'Cove', 'Hill'],
+			);
+			assert.equal(pair.widgets[0].panels_info.widget_id, 'one');
+			assert.notEqual(pair.widgets[1].panels_info.widget_id, 'one');
+			assert.deepEqual(pair.widgets[1].panels_info.style, { class: 'caption' });
+			await widgets.nth(1).click();
+			await title.fill('Pending');
+			await control(modal, 'Delete widget').click();
+			await control(modal, 'Cancel').click();
+			assert.equal(await title.inputValue(), 'Pending');
+			assert.deepEqual(await read(), pair);
+			await control(modal, 'Delete widget').press('Space');
+			await control(modal, 'Delete').click();
+			await closed();
+			assert.deepEqual(
+				(await read()).widgets.map((widget) => widget.title),
+				['Bay', 'Hill'],
+			);
+			await control(board, 'Undo').click();
+			assert.deepEqual(await read(), pair);
+			await rows.first().click();
+			await label.fill('Shore');
+			await control(modal, 'Duplicate row').click();
+			await closed();
+			const copy = await read();
+			assert.deepEqual(
+				copy.grids.map((row) => row.label),
+				['Coast', 'Shore', 'Inland'],
+			);
+			assert.deepEqual(copy.grids[1].style, copy.grids[0].style);
+			assert.deepEqual(copy.grid_cells[1].style, copy.grid_cells[0].style);
+			const inCopy = copy.widgets.filter((widget) => Number(widget.panels_info.grid) === 1);
+			assert.deepEqual(
+				inCopy.map((widget) => widget.title),
+				['Bay', 'Cove'],
+			);
+			assert.equal(
+				new Set(copy.widgets.slice(0, 4).map((widget) => widget.panels_info.widget_id))
+					.size,
+				4,
+			);
+			await rows.nth(1).click();
+			await label.fill('Still editing');
+			await control(modal, 'Delete row').click();
+			await control(modal, 'Cancel').click();
+			assert.equal(await label.inputValue(), 'Still editing');
+			assert.deepEqual(await read(), copy);
+			await control(modal, 'Delete row').click();
+			await control(modal, 'Delete').click();
+			await closed();
+			assert.deepEqual(await read(), pair);
+			await control(board, 'Undo').click();
+			assert.deepEqual(await read(), copy);
+			await rows.last().click();
+			await label.waitFor();
+			assert.equal(
+				await control(modal, 'Delete row').count(),
+				0,
+				'Protect read-only children',
+			);
+			await control(modal, 'Cancel').click();
+			await closed();
+			assert.equal(page.url(), initial, 'Only Apply and save should save the entire post');
+		},
+	);

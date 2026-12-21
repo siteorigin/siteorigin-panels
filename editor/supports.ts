@@ -1,4 +1,4 @@
-import { bool, fields, record, type Page, type Widget } from './layout.ts';
+import { bool, fields, record, type Page, type Row, type Widget } from './layout.ts';
 
 const features = [
 	'addRow',
@@ -51,6 +51,22 @@ export const readOnly = Object.fromEntries(features.map((key) => [key, false])) 
 
 export function editable(widget: Widget, supports: Supports): boolean {
 	return supports.editWidget && !bool(widget.info.read_only);
+}
+
+/** Inserting or deleting a populated row changes its widgets as well.
+ * Use the same permissions in the row dialog and on the canvas. */
+export function rowCommands(row: Row, supports: Supports) {
+	const empty = row.columns.every((column) => column.widgets.length === 0);
+	return {
+		duplicate: supports.addRow && (empty || supports.addWidget),
+		remove:
+			supports.deleteRow &&
+			(empty ||
+				(supports.deleteWidget &&
+					row.columns.every((column) =>
+						column.widgets.every((widget) => !bool(widget.info.read_only)),
+					))),
+	};
 }
 
 // Keep relative order when inserts or deletions alone are permitted.

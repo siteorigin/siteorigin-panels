@@ -8,6 +8,7 @@ import {
 	allowedChange,
 	editable,
 	recoveryPage,
+	rowCommands,
 	readOnly,
 	type Supports,
 } from './supports.ts';
@@ -46,11 +47,13 @@ import {
 	readStored,
 	recoveryLayout,
 	replacement,
+	rowDelete,
 	rowEdit,
 	rowInsert,
 	rowMove,
 	targets,
 	widgetAt,
+	widgetDelete,
 	widgetEdit,
 	widgetInsert,
 	widgetMove,
@@ -685,16 +688,37 @@ function Editor({
 	}
 	function renderModal(state: Modal, timeline: History) {
 		switch (state.kind) {
-			case 'row':
+			case 'row': {
+				const index = state.index;
+				const existing = index === undefined ? undefined : page.rows[index];
+				const commands = existing && rowCommands(existing, supports);
 				return (
 					<RowDialog
 						audience={audience}
 						savePreference={savePreference}
-						row={state.index === undefined ? undefined : page.rows[state.index]}
+						row={existing}
 						initialStyles={state.styles}
 						close={close}
+						duplicate={
+							index !== undefined && commands?.duplicate
+								? (row) =>
+										apply(
+											rowInsert(page, index + 1, cloneRow(row)),
+											wp.i18n.__('Duplicate row', 'siteorigin-panels'),
+										)
+								: undefined
+						}
+						remove={
+							index !== undefined && commands?.remove
+								? () =>
+										apply(
+											rowDelete(page, index),
+											wp.i18n.__('Delete row', 'siteorigin-panels'),
+										)
+								: undefined
+						}
 						apply={(row) => {
-							if (state.index === undefined) {
+							if (index === undefined) {
 								choose({ row: page.rows.length, column: 0 });
 								apply(
 									rowInsert(page, page.rows.length, row),
@@ -702,15 +726,11 @@ function Editor({
 									undefined,
 									'dialog',
 								);
-							} else
-								saveRow(
-									state.index,
-									row,
-									wp.i18n.__('Edit row', 'siteorigin-panels'),
-								);
+							} else saveRow(index, row, wp.i18n.__('Edit row', 'siteorigin-panels'));
 						}}
 					/>
 				);
+			}
 			case 'column':
 				return (
 					<ColumnDialog
@@ -743,20 +763,40 @@ function Editor({
 						close={close}
 						initialStyles={state.styles}
 						back={state.create ? () => begin(state.to) : undefined}
+						remove={
+							!state.create && supports.deleteWidget
+								? () =>
+										apply(
+											widgetDelete(page, state.to),
+											wp.i18n.__('Delete widget', 'siteorigin-panels'),
+										)
+								: undefined
+						}
 						apply={(widget, requested, destination) => {
-							const navigate = !requested && destination;
-							const accepted = state.create
-								? insertWidget(state.to, widget, true)
-								: apply(
-										JSON.stringify(widget) === JSON.stringify(state.widget)
-											? page
-											: widgetEdit(page, state.to, widget),
-										wp.i18n.__('Edit widget', 'siteorigin-panels'),
-										undefined,
-										navigate ? 'navigate' : 'dialog',
-									);
+							const copy = destination === 'duplicate';
+							const navigate = !requested && !copy && destination;
+							let accepted;
+							if (state.create) accepted = insertWidget(state.to, widget, true);
+							else if (copy)
+								accepted = apply(
+									widgetInsert(
+										page,
+										{ ...state.to, position: state.to.position + 1 },
+										cloneWidget(widget),
+									),
+									wp.i18n.__('Duplicate widget', 'siteorigin-panels'),
+								);
+							else
+								accepted = apply(
+									JSON.stringify(widget) === JSON.stringify(state.widget)
+										? page
+										: widgetEdit(page, state.to, widget),
+									wp.i18n.__('Edit widget', 'siteorigin-panels'),
+									undefined,
+									navigate ? 'navigate' : 'dialog',
+								);
 							if (accepted && navigate) editWidget(navigate);
-							if (requested && accepted && !(save && saveNow)) {
+							if (requested && accepted && (copy || !(save && saveNow))) {
 								if (validationHost?.save) void saveHost(validationHost.save);
 								else
 									say(

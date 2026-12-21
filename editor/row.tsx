@@ -19,6 +19,7 @@ import {
 	ConfirmAudience,
 	Dialog,
 	Icon,
+	ItemActions,
 	Message,
 	Switch,
 	Tool,
@@ -33,6 +34,8 @@ type RowInput = {
 	initialColumn?: number;
 	close: () => void;
 	apply: (row: Row) => void;
+	duplicate?: (row: Row) => void;
+	remove?: () => void;
 	savePreference?: SavePreference;
 	initialStyles?: boolean;
 };
@@ -280,6 +283,8 @@ export function RowDialog({
 	initialStyles = false,
 	close,
 	apply,
+	duplicate,
+	remove,
 }: RowInput) {
 	const limits = config.columnCount;
 	const [base, setBase] = useState<Row>(
@@ -299,7 +304,7 @@ export function RowDialog({
 	const [reverse, flip] = useState(base.fields.ratio_direction === 'right');
 	const [dirty, touched] = useState(false);
 	const [confirmExit, setExit] = useState(false);
-	const [review, warn] = useState(false);
+	const [review, warn] = useState<{ copy: boolean; accept: () => void } | null>(null);
 	const values = weights(current);
 	const labelColor = rowColorKey(current.fields.color_label);
 	const column = current.columns[selected];
@@ -346,6 +351,11 @@ export function RowDialog({
 	}
 	const narrowed = !!row && row.columns.length > count;
 	const validFactor = Number(customRatio) >= 1 && Number(customRatio) <= 5;
+	function submit(action: (row: Row) => void) {
+		if (row && narrowed && mergeChangesAudience(row, base, audience?.()))
+			warn({ copy: action === duplicate, accept: () => action(base) });
+		else action(base);
+	}
 	return (
 		<Dialog
 			type="row"
@@ -365,11 +375,7 @@ export function RowDialog({
 					<Button
 						icon={row ? 'check' : 'add'}
 						tone="primary"
-						onClick={() => {
-							if (row && narrowed && mergeChangesAudience(row, base, audience?.()))
-								warn(true);
-							else apply(base);
-						}}
+						onClick={() => submit(apply)}
 						disabled={count === 0 || savePreference?.busy}
 					>
 						{savePreference?.checked
@@ -405,6 +411,16 @@ export function RowDialog({
 						},
 					]}
 				/>
+				{row && (duplicate || remove) && (
+					<div className="sop-actions">
+						<ItemActions
+							kind="row"
+							disabled={count === 0 || savePreference?.busy}
+							duplicate={duplicate && (() => submit(duplicate))}
+							remove={remove}
+						/>
+					</div>
+				)}
 			</div>
 			<div className="sop-inset">
 				{tab === 'layout' && (
@@ -683,7 +699,9 @@ export function RowDialog({
 					</>
 				)}
 			</div>
-			{review && <ConfirmAudience cancel={() => warn(false)} ok={() => apply(base)} />}
+			{review && (
+				<ConfirmAudience copy={review.copy} cancel={() => warn(null)} ok={review.accept} />
+			)}
 			{confirmExit && (
 				<DiscardDialog
 					title={wp.i18n.__('Discard changes to this row?', 'siteorigin-panels')}
