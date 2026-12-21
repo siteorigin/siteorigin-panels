@@ -61,6 +61,7 @@ This record links older commits on the develop branch to observable behavior in 
 | ef0fa3bb, f702de7d, 8e06f413 | Preserve the Page Builder text domain and local lang directory. Keep gettext calls and their translator notes in the asset scanned by WordPress, including ordered placeholders and plurals. | npm run check:translations, tests/language-pack.browser.mjs |
 | 89cb4e70, 0002505a, 62d14ab4, 8cc26137, 6101aaec | Each Layout Builder can constrain a different child. Keep the Gutenberg shortcut optional per screen and expose initial classic analysis without running live forms. Notify the theme once after a new home page is saved. | tests/editor-hooks.php, tests/home.php |
 | 3c6483f8, b38974d5, e7382bb9 | Translate filtered column count constraints and menu choices into editor controls. Preserve registered directory names with spaces, plus signs and accents, including the historical encoded form. | tests/editor-hooks.php, tests/library.php |
+| bc8d008c, db27b3ef, b518023c | Existing presets use D65 Lab lightness scaled to one. Preserve component edits and theme functions, including fractional gray values and old shorthand shadow colors with zero opacity. | tests/colors.php, tests/styles.php |
 
 ## Reviewing changes
 

@@ -189,8 +189,8 @@ final class Styles {
 		}
 		$color = self::color( $style[ $key . '_color' ] ?? '' );
 		$alpha = $style[ $key . '_opacity' ] ?? null;
-		if ( is_numeric( $alpha ) && preg_match( '/^#([0-9a-f]{6})$/i', $color ) ) {
-			$rgb   = sscanf( $color, '#%02x%02x%02x' );
+		if ( is_numeric( $alpha ) && preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6})\z/i', $color ) ) {
+			$rgb   = Color::hex2rgb( $color );
 			$color = 'rgba(' . implode( ',', $rgb ) . ',' . ( max( 0, min( 100, $alpha ) ) / 100 ) . ')';
 		}
 		$parts[] = $color ?: ( $key === 'box_shadow' ? 'rgba(0,0,0,.15)' : 'rgba(0,0,0,.3)' );

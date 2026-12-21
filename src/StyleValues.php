@@ -75,11 +75,7 @@ trait StyleValues {
 		if ( ! is_numeric( $opacity ) || ! is_string( $color ) || ! preg_match( '/^#?([a-f0-9]{3}|[a-f0-9]{6})\z/i', $color, $parts ) ) {
 			return $color;
 		}
-		$hex = $parts[1];
-		if ( strlen( $hex ) === 3 ) {
-			$hex = preg_replace( '/(.)/', '$1$1', $hex );
-		}
-		$rgb   = array_map( 'hexdec', str_split( $hex, 2 ) );
+		$rgb   = Color::hex2rgb( '#' . $parts[1] );
 		$alpha = max( 0, min( 1, (float) $opacity / 100 ) );
 		return 'rgba(' . implode( ',', $rgb ) . ',' . $alpha . ')';
 	}

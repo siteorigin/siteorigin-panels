@@ -12,6 +12,14 @@ use SiteOrigin\Panels\Widgets;
 
 defined( 'ABSPATH' ) || exit;
 
+// Some themes already ship these optional helpers.
+if ( ! class_exists( 'SiteOrigin_Color', false ) ) {
+	class_alias( SiteOrigin\Panels\Color::class, 'SiteOrigin_Color' );
+}
+if ( ! class_exists( 'SiteOrigin_Color_Object', false ) ) {
+	class_alias( SiteOrigin\Panels\ColorValue::class, 'SiteOrigin_Color_Object' );
+}
+
 foreach ( array(
 	'SiteOrigin_Panels'                              => 'Plugin',
 	'SiteOrigin_Panels_Live_Editor'                  => 'LiveEditor',

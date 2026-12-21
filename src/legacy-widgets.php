@@ -10,6 +10,8 @@ use SiteOrigin\Panels\Html;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/legacy-color.php';
+
 abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	public $origin_id;
 	public $origin_form;
