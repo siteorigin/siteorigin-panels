@@ -54,13 +54,13 @@ final class Plugin {
 			'siteorigin_panels_is_home',
 			is_front_page() && is_page() &&
 			get_option( 'show_on_front' ) === 'page' && (int) get_option( 'page_on_front' ) === $id &&
-			( get_post_meta( $id, 'panels_data', true ) || has_block( Editor::BLOCK, $id ) )
+			( PostPreview::layout( $id ) || has_block( Editor::BLOCK, $id ) )
 		);
 	}
 
 	public static function is_panel( $can_edit = false ) {
 		$id = get_the_ID();
-		return $id && ( ! $can_edit || current_user_can( 'edit_post', $id ) ) && ( get_post_meta( $id, 'panels_data', true ) || has_block( Editor::BLOCK, $id ) );
+		return $id && ( ! $can_edit || current_user_can( 'edit_post', $id ) ) && ( PostPreview::layout( $id ) || has_block( Editor::BLOCK, $id ) );
 	}
 
 	public static function is_live_editor() {
@@ -103,7 +103,7 @@ final class Plugin {
 			! apply_filters( 'siteorigin_panels_filter_content_enabled', true, $post ) ) {
 			return $content;
 		}
-		$source = get_post_meta( $post->ID, 'panels_data', true );
+		$source = PostPreview::layout( $post->ID );
 		if ( ! $source ) {
 			return $content;
 		}
@@ -121,7 +121,7 @@ final class Plugin {
 		if ( ! $post instanceof \WP_Post || post_password_required( $post ) ) {
 			return;
 		}
-		$layout = get_post_meta( $post->ID, 'panels_data', true );
+		$layout = PostPreview::layout( $post->ID );
 		if ( ! $layout ) {
 			BlockStyles::preload( $post );
 			return;
@@ -137,7 +137,7 @@ final class Plugin {
 		if ( Shop::should_use_shop_page_id() ) {
 			return (int) wc_get_page_id( 'shop' );
 		}
-		return get_the_ID() ?: get_queried_object_id();
+		return PostPreview::postId( get_the_ID() ?: get_queried_object_id() );
 	}
 
 	public function body_class( $classes ) {

@@ -20,6 +20,7 @@ final class Admin {
 		add_action( 'save_post', array( $this, 'save_post' ), 20 );
 		Revisions::single();
 		add_filter( 'wp_insert_post_data', array( $this, 'preserveSource' ), 96, 2 );
+		add_filter( 'preview_post_link', array( PostPreview::class, 'link' ), 10, 2 );
 		add_action( 'admin_notices', array( self::class, 'notices' ) );
 		add_filter( 'map_meta_cap', array( self::class, 'protect' ), 15, 4 );
 		add_filter( 'is_protected_meta', array( self::class, 'protectedMeta' ), 10, 3 );
@@ -209,7 +210,7 @@ final class Admin {
 		}
 	}
 
-	private static function submitted( int $id ): bool {
+	public static function submitted( int $id ): bool {
 		if ( self::$lock || ! $id || ! isset( $_POST['panels_data'] ) || ! is_string( $_POST['_sopanels_nonce'] ?? null ) ||
 			( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $id ) ||
 			wp_is_post_autosave( $id ) || ! current_user_can( 'edit_post', $id ) ) {
@@ -235,7 +236,7 @@ final class Admin {
 	}
 
 	public function save_post( $id ) {
-		if ( ! self::submitted( $id ) || ! is_string( $_POST['panels_data'] ) ) {
+		if ( ! self::submitted( $id ) || ! is_string( $_POST['panels_data'] ) || PostPreview::requested( $id ) ) {
 			return;
 		}
 		$raw    = wp_unslash( $_POST['panels_data'] );
