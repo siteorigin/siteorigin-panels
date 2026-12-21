@@ -9,6 +9,27 @@ final class MissingWidget {
 	/** There is no PHP declaration to consult after a provider is switched off.
 	 * Match only the widget types with a known public representation. */
 	public static function displayClass( string $class ): string {
+		return self::known()[ strtolower( $class ) ] ?? $class;
+	}
+
+	/** The first Bundle block carried the class in its attributes. Later
+	 * versions named each block after its class and could omit that field. */
+	public static function bundleClass( string $name, array $attrs ): string {
+		$declared = Layout::widgetClass( $attrs['widgetClass'] ?? '' );
+		if ( $name === 'sowb/widget-block' ) {
+			$key = strtolower( $declared );
+		} elseif ( strpos( $name, 'sowb/siteorigin-widget' ) === 0 ) {
+			$key = str_replace( '-', '_', substr( $name, 5 ) );
+			if ( isset( $attrs['widgetClass'] ) && strtolower( $declared ) !== $key ) {
+				return '';
+			}
+		} else {
+			return '';
+		}
+		return strpos( $key, 'siteorigin_widget' ) === 0 ? self::known()[ $key ] ?? '' : '';
+	}
+
+	private static function known(): array {
 		static $known = array();
 		if ( ! $known ) {
 			foreach ( array_merge(
@@ -43,7 +64,7 @@ final class MissingWidget {
 				$known[ strtolower( $name ) ] = $name;
 			}
 		}
-		return $known[ strtolower( $class ) ] ?? $class;
+		return $known;
 	}
 
 	private static function text( $source, string $key ): string {

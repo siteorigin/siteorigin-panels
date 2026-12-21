@@ -214,7 +214,12 @@ $doc['widgets'][]    = array(
 		'grid'  => 0,
 		'cell'  => 0,
 	),
-	'content'     => '<!-- wp:paragraph --><p>From the journal</p><!-- /wp:paragraph --><!-- wp:latest-posts {"postsToShow":10} /-->',
+	'content'     => '<!-- wp:paragraph --><p>From the journal</p><!-- /wp:paragraph -->' .
+		'<!-- wp:group --><div class="wp-block-group">' .
+		'<!-- wp:sowb/siteorigin-widget-button-widget {"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"Harbour sailings","url":"/sailings/"},"widgetMarkup":"Old sailing preview"} /-->' .
+		'<!-- wp:sowb/widget-block {"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"Island walks","url":"/walks/"}} /-->' .
+		'<!-- wp:sowb/siteorigin-widget-button-widget {"siteoriginPremium":{"disable_logged_out":true},"widgetData":{"text":"Crew schedule","url":"/crew/"}} /-->' .
+		'</div><!-- /wp:group --><!-- wp:latest-posts {"postsToShow":10} /-->',
 );
 $classic             = wp_insert_post(
 	array(

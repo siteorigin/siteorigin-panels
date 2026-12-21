@@ -96,29 +96,70 @@ final class PortableBlocks {
 		return $url ? '<p><a href="' . $url . '">' . esc_html__( 'View all posts', 'siteorigin-panels' ) . '</a></p>' : '';
 	}
 
-	private static function fragment( array $block, int $depth ): string {
-		if ( $depth > 96 || ( ! empty( $block['blockName'] ) && ! is_array( $block['attrs'] ?? null ) ) ) {
+	/** Only inside the Block widget. An active provider owns its output,
+	 * including any intentional decision to return an empty string. */
+	public static function missing( $html, $block ) {
+		$name = $block['blockName'] ?? '';
+		if ( ! is_string( $name ) || strpos( $name, 'sowb/' ) !== 0 || \WP_Block_Type_Registry::get_instance()->is_registered( $name ) ) {
+			return $html;
+		}
+		if ( ! is_array( $block['attrs'] ?? null ) || ! empty( $block['_so_panels_conditional'] ) || Audience::contains( $block['attrs'] ) ) {
 			return '';
 		}
-		if ( ( $block['blockName'] ?? '' ) === 'core/latest-posts' && empty( $block['innerBlocks'] ) && trim( $block['innerHTML'] ) === '' ) {
-			return self::posts( (array) $block['attrs'] );
+		if ( $html !== '' || ! empty( $block['innerBlocks'] ) || ! empty( $block['innerHTML'] ) ) {
+			return $html;
+		}
+		return self::bundle( $name, $block['attrs'], 0 );
+	}
+
+	/** A preview can contain temporary results. Only use public widget data. */
+	private static function bundle( string $name, array $attrs, int $level ): string {
+		if ( $level >= Layout::MAX_DEPTH || ! is_array( $attrs['widgetData'] ?? null ) ) {
+			return '';
+		}
+		$class = MissingWidget::bundleClass( $name, $attrs );
+		return $class === '' ? '' : Portable::widget( $class, $attrs['widgetData'], $level + 1 );
+	}
+
+	private static function fragment( array $block, int $depth, int $level ): string {
+		$name = $block['blockName'] ?? '';
+		if ( $depth > 96 || ! is_string( $name ) || ( $name !== '' && ! is_array( $block['attrs'] ?? null ) ) ) {
+			return '';
+		}
+		if ( strpos( $name, 'sowb/' ) === 0 && Audience::contains( $block['attrs'] ) ) {
+			return '';
+		}
+		if ( empty( $block['innerBlocks'] ) && trim( $block['innerHTML'] ?? '' ) === '' ) {
+			if ( $name === 'core/latest-posts' ) {
+				return self::posts( $block['attrs'] );
+			}
+			if ( strpos( $name, 'sowb/' ) === 0 ) {
+				return self::bundle( $name, $block['attrs'], $level );
+			}
 		}
 		$next = 0;
 		$html = '';
-		foreach ( $block['innerContent'] as $part ) {
-			$html .= is_string( $part ) ? $part : self::fragment( $block['innerBlocks'][ $next++ ], $depth + 1 );
+		foreach ( $block['innerContent'] ?? array() as $part ) {
+			if ( is_string( $part ) ) {
+				$html .= $part;
+			} else {
+				$child = $block['innerBlocks'][ $next++ ] ?? null;
+				if ( is_array( $child ) ) {
+					$html .= self::fragment( $child, $depth + 1, $level );
+				}
+			}
 		}
 		return $html;
 	}
 
 	/** Called after visibility filtering and before the final static HTML cleanup. */
-	public static function content( string $content ): string {
-		if ( strpos( $content, 'latest-posts' ) === false || ! Sources::hasBlocks( $content ) ) {
+	public static function content( string $content, int $level = 0 ): string {
+		if ( ( strpos( $content, 'latest-posts' ) === false && strpos( $content, 'wp:sowb/' ) === false ) || ! Sources::hasBlocks( $content ) ) {
 			return $content;
 		}
 		$html = '';
 		foreach ( parse_blocks( $content ) as $block ) {
-			$html .= self::fragment( $block, 0 );
+			$html .= self::fragment( $block, 0, $level );
 		}
 		return $html;
 	}

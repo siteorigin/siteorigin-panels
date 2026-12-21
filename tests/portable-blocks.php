@@ -61,6 +61,22 @@ $settings  = static function ( $options ) {
 $html      = static function ( $body ) {
 	return Portable::widget( 'WP_Widget_Block', array( 'content' => $body ) );
 };
+$display   = static function ( $body ) {
+	ob_start();
+	try {
+		Compatibility::display(
+			new WP_Widget_Block(),
+			array(
+				'before_widget' => '<aside>',
+				'after_widget'  => '</aside>',
+			),
+			array( 'content' => $body )
+		);
+		return ob_get_contents();
+	} finally {
+		ob_end_clean();
+	}
+};
 $paragraph = '<!-- wp:paragraph --><p>Sea mist</p><!-- /wp:paragraph -->';
 $latest    = '<!-- wp:latest-posts {"postsToShow":2} /-->';
 $start     = '<!-- wp:group --><div class="wp-block-group">';
@@ -140,6 +156,60 @@ try {
 	$expect( $html( '<!-- wp:latest-posts {"categories":[{"id":7}]} /-->' ) === '' && $html( '<!-- wp:latest-posts {"selectedAuthor":7} /-->' ) === '', 'Filtered lists must not link to unrelated archives.' );
 	$expect( $html( '<!-- wp:group {"siteoriginPremium":{"disable_logged_out":true}} --><div>' . $latest . '</div>' . '<!-- /wp:group -->' ) === '', 'A conditional block should leave no link.' );
 	$expect( $html( '[toggle_visibility]' . $latest . '[/toggle_visibility]' ) === '', 'A hidden shortcode should leave no link.' );
+
+	// Old Widgets Bundle blocks can hold the public fields in the comment alone.
+	$button   = '{"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"Harbour trips","url":"https://example.org/ferry/"},"widgetMarkup":"Stale preview"}';
+	$generic  = '<!-- wp:sowb/widget-block ' . $button . ' /-->';
+	$specific = '<!-- wp:sowb/siteorigin-widget-button-widget ' . $button . ' /-->';
+	$withBody = '<!-- wp:sowb/siteorigin-widget-button-widget ' . $button . ' --><a href="/old/">Original link</a><!-- /wp:sowb/siteorigin-widget-button-widget -->';
+	$registry = WP_Block_Type_Registry::get_instance();
+	foreach ( array( $generic, $specific, str_replace( '"widgetClass":"SiteOrigin_Widget_Button_Widget",', '', $specific ) ) as $savedBlock ) {
+		$nested = $start . $paragraph . $savedBlock . '<p>Departures</p>' . $end;
+		$text   = $html( $nested );
+		$expect( substr_count( $text, 'Harbour trips' ) === 1 && strpos( $text, 'https://example.org/ferry/' ) !== false, 'The earlier block lost its saved button link.' );
+		$expect( strpos( $text, 'Sea mist' ) < strpos( $text, 'Harbour trips' ) && strpos( $text, 'Harbour trips' ) < strpos( $text, 'Departures' ) && strpos( $text, 'Stale preview' ) === false, 'The fallback lost its position or trusted a preview.' );
+		if ( ! $registry->is_registered( parse_blocks( $savedBlock )[0]['blockName'] ) ) {
+			$expect( substr_count( $display( $nested ), 'Harbour trips' ) === 1, 'A missing block provider left a gap in the public page.' );
+		}
+	}
+	$expect( strpos( $html( $withBody ), 'Original link' ) !== false && strpos( $html( $withBody ), 'Harbour trips' ) === false, 'Saved HTML takes precedence over an inferred link.' );
+	$hiddenGroup = '<!-- wp:group {"siteoriginPremium":{"disable_logged_out":true}} --><div>' . $specific . '</div><!-- /wp:group -->';
+	foreach ( array(
+		$hiddenGroup,
+		'[toggle_visibility]' . $specific . '[/toggle_visibility]',
+		str_replace( '"text":', '"siteoriginPremium":{"disable_logged_in":true},"text":', $specific ),
+		str_replace( '"text":', '"style":{"disable_widget":true},"text":', $withBody ),
+		str_replace( 'SiteOrigin_Widget_Button_Widget', 'SiteOrigin_Widget_Editor_Widget', $specific ),
+		str_replace( 'sowb/widget-block', 'sowb/unrelated', $generic ),
+		str_replace( 'SiteOrigin_Widget_Button_Widget', 'Company_Button', $generic ),
+	) as $excluded ) {
+		$expect( ! trim( wp_strip_all_tags( $html( $excluded ) ) ), 'An unrelated or restricted widget acquired a public copy.' );
+	}
+	if ( ! $registry->is_registered( 'sowb/siteorigin-widget-button-widget' ) ) {
+		$expect( strpos( $display( $hiddenGroup ), 'Harbour trips' ) === false, 'A hidden ancestor must also guard the live page.' );
+		$expect( strpos( $display( $withBody ), 'Original link' ) !== false && strpos( $display( $withBody ), 'Harbour trips' ) === false, 'An existing saved link changed without the provider.' );
+		register_block_type(
+			'coast/embedded',
+			array(
+				'render_callback' => static function () use ( $display, $specific ) {
+					return $display( $specific );
+				},
+			)
+		);
+		try {
+			$expect( substr_count( $display( '<!-- wp:coast/embedded /-->' . $specific ), 'Harbour trips' ) === 2, 'A nested render detached its parent’s fallback before the next sibling.' );
+			$expect( strpos( do_blocks( $specific ), 'Harbour trips' ) === false, 'A Page Builder fallback leaked into an independent post.' );
+		} finally {
+			unregister_block_type( 'coast/embedded' );
+		}
+		register_block_type( 'sowb/siteorigin-widget-button-widget', array( 'render_callback' => '__return_empty_string' ) );
+		try {
+			$expect( strpos( $display( $specific ), 'Harbour trips' ) === false, 'A registered provider can intentionally return empty output.' );
+		} finally {
+			unregister_block_type( 'sowb/siteorigin-widget-button-widget' );
+		}
+	}
+	$expect( strpos( $html( $specific . $latest ), 'Harbour trips' ) !== false && strpos( $html( $specific . $latest ), $home ) !== false, 'Recover each sibling using its own fallback.' );
 
 	$mode = 'page';
 	$expect( $html( $latest ) === '', 'A site without an assigned archive has no matching link.' );

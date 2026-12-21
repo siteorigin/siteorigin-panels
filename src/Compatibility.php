@@ -102,9 +102,20 @@ class Compatibility {
 				return $html === null && ! empty( $block['blockName'] ) && ! is_array( $block['attrs'] ?? null ) ? '' : $html;
 			};
 			add_filter( 'pre_render_block', $guard, 0, 2 );
+			// Nested Block widgets can already be inside this filter. Only
+			// the outermost caller that attached it may detach it.
+			$fallback = array( PortableBlocks::class, 'missing' );
+			$bundle   = is_string( $values['content'] ?? null ) && strpos( $values['content'], 'wp:sowb/' ) !== false &&
+				has_filter( 'render_block', $fallback ) === false;
+			if ( $bundle ) {
+				add_filter( 'render_block', $fallback, 0, 2 );
+			}
 			try {
 				$widget->widget( $args, $values );
 			} finally {
+				if ( $bundle ) {
+					remove_filter( 'render_block', $fallback, 0 );
+				}
 				remove_filter( 'pre_render_block', $guard, 0 );
 			}
 			return;

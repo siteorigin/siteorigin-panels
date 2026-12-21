@@ -54,6 +54,8 @@ const labels = [
 	'Path open',
 	'from sunrise.',
 	'From the journal',
+	'Harbour sailings',
+	'Island walks',
 ];
 
 test(
@@ -128,6 +130,14 @@ test(
 					});
 				}
 				const text = await content.textContent();
+				for (const link of ['/sailings/', '/walks/']) {
+					assert.equal(
+						await content.locator('a[href$="' + link + '"]').count(),
+						1,
+						'Expected one nested link ' + JSON.stringify({ pb, wb, id, link }),
+					);
+				}
+				assert.equal(await content.locator('a[href$="/crew/"]').count(), 0);
 				if (pb) {
 					assert.ok(
 						text.includes('High water ' + trace),
@@ -161,6 +171,8 @@ test(
 					'The club meeting point',
 					'Next season announcement',
 					'Team pass needed',
+					'Crew schedule',
+					'Old sailing preview',
 					'toggle_visibility',
 				]) {
 					assert.ok(
