@@ -13,7 +13,7 @@ final class Portable {
 		}
 		$decorate = siteorigin_panels_setting( 'copy-styles' );
 		$content  = '';
-		foreach ( Layout::tree( $data ) as $row ) {
+		foreach ( Layout::tree( Audience::publicLayout( $data ) ) as $row ) {
 			$cells = '';
 			foreach ( $row['cells'] as $cell ) {
 				$items = '';
@@ -65,12 +65,16 @@ final class Portable {
 	}
 
 	public static function safe( string $html ): string {
-		$html = preg_replace( '/<!--.*?-->/s', '', $html );
+		$html = preg_replace( '/<!--.*?-->/s', '', Audience::text( Audience::markup( $html ) ) );
 		// WordPress still processes shortcodes after the block callback goes away.
 		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), wp_kses_post( $html ) );
 	}
 
 	public static function widget( string $class, array $data, int $depth = 0 ): string {
+		$data = Audience::widget( $class, $data );
+		if ( $data === null ) {
+			return '';
+		}
 		if ( isset( Historic::WIDGETS[ $class ] ) ) {
 			return self::safe( Historic::render( Historic::WIDGETS[ $class ], $data, true ) );
 		}

@@ -403,8 +403,11 @@ final class Admin {
 		$convert = in_array( $intent, array( 'block', 'classic' ), true );
 		$content = null;
 		if ( $intent === 'block' ) {
-			$content = serialize_block( Blocks::block( $data ) );
+			$content = serialize_block( Blocks::block( $data, array(), Audience::document( $id ) ) );
 		} elseif ( $intent === 'classic' ) {
+			if ( Audience::document( $id ) || Audience::contains( $data ) ) {
+				throw new \InvalidArgumentException( __( 'Keep this layout in Page Builder or in a Layout block to preserve its visibility rules.', 'siteorigin-panels' ) );
+			}
 			$content = Portable::layout( $data );
 		} elseif ( siteorigin_panels_setting( 'copy-content' ) ) {
 			$content = new Mirror( $data );
@@ -425,7 +428,7 @@ final class Admin {
 			function () use ( $post, $post_id, $panels_data ) {
 				$copy = new Mirror( $panels_data );
 				if ( $post instanceof \WP_Post && $post->ID === (int) $post_id ) {
-					$post->post_content = $copy->html();
+					$post->post_content = $copy->html( $post_id );
 				}
 				return $copy->store( $post_id );
 			}

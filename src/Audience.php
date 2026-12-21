@@ -1,0 +1,223 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/**
+ * Portable HTML is shared by every reader, including when the rule provider
+ * has been removed. Recognize stored display conditions without deciding
+ * which readers match them or modifying the author's source document.
+ */
+final class Audience {
+	private static function on( $value ): bool {
+		return ! in_array( $value, array( false, 0, '0', 'false', 'off', 'no', '', null, array() ), true );
+	}
+
+	private static function active( $value ): bool {
+		$group = (array) $value;
+		return self::on( $group['enabled'] ?? $group['state'] ?? $value );
+	}
+
+	public static function conditional( $settings ): bool {
+		if ( ! $settings ) {
+			return false;
+		}
+		$style = (array) $settings;
+		foreach ( array( 'disable_logged_in', 'disable_logged_out', 'disable_widget', 'disable_row' ) as $key ) {
+			if ( self::on( $style[ $key ] ?? false ) ) {
+				return true;
+			}
+		}
+		$roles = (array) ( $style['toggle_user_role'] ?? array() );
+		if ( ( $roles['roles'] ?? $style['toggle_user_role_roles'] ?? false ) && self::active( $style['toggle_user_role'] ?? false ) ) {
+			return true;
+		}
+		if ( isset( $style['toggle_scheduling'] ) && ! self::active( $style['toggle_scheduling'] ) ) {
+			return false;
+		}
+		$schedule = (array) ( $style['toggle_scheduling'] ?? array() );
+		foreach ( array( 'toggle_date_from', 'toggle_date_to' ) as $field ) {
+			if ( $style[ 'toggle_scheduling_' . $field ] ?? $schedule[ $field ] ?? $style[ $field ] ?? false ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static function document( int $id ): bool {
+		if ( $id <= 0 ) {
+			return false;
+		}
+		if ( function_exists( 'siteorigin_premium_document_restricted' ) ) {
+			return (bool) siteorigin_premium_document_restricted( $id );
+		}
+		$meta = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+		$rule = (array) ( $meta['toggle_visibility'] ?? array() );
+		if ( ! in_array( $rule['target'] ?? null, array( 'page', 'content' ), true ) ) {
+			return false;
+		}
+		if ( 'show' !== ( $rule['status'] ?? $rule['action'] ?? 'disabled' ) ) {
+			return true;
+		}
+		$advanced = (array) ( $rule['advanced'] ?? array() );
+		$schedule = (array) ( $advanced['scheduling'] ?? array() );
+		if ( ! empty( $advanced['user_roles'] ) || ! empty( $schedule['toggle_date_from'] ) || ! empty( $schedule['toggle_date_to'] ) ) {
+			return true;
+		}
+		if ( ! isset( $rule['action'] ) || isset( $rule['status'] ) ) {
+			$roles = (array) ( $rule['toggle_user_roles_data'] ?? array() );
+			$dates = (array) ( $rule['toggle_scheduling_data'] ?? array() );
+			return ! empty( $roles['roles'] ) || ! empty( $dates['toggle_date_from'] ) || ! empty( $dates['toggle_date_to'] );
+		}
+		return false;
+	}
+
+	/** Does flattening a layout or compound widget discard a display condition? */
+	public static function contains( $value, int $depth = 0 ): bool {
+		if ( $depth > 96 ) {
+			return true;
+		}
+		if ( is_string( $value ) ) {
+			if ( self::text( $value ) !== $value ) {
+				return true;
+			}
+			if ( strpos( $value, 'toggle_' ) === false && strpos( $value, 'disable_' ) === false ) {
+				return false;
+			}
+			if ( has_blocks( $value ) ) {
+				return self::markup( $value ) !== $value;
+			}
+			$value = Layout::decode( $value );
+		}
+		if ( ! is_array( $value ) && ! ( $value instanceof \stdClass ) ) {
+			return false;
+		}
+		$values = (array) $value;
+		if ( self::conditional( $values['style'] ?? null ) || self::conditional( $values['siteoriginPremium'] ?? null ) ) {
+			return true;
+		}
+		foreach ( $values as $item ) {
+			if ( self::contains( $item, $depth + 1 ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Discard conditional ranges in a core Block widget without rendering dynamic blocks. */
+	public static function markup( string $html ): string {
+		if ( strpos( $html, 'siteoriginPremium' ) === false || ! has_blocks( $html ) ) {
+			return $html;
+		}
+		$blocks = parse_blocks( $html );
+		$public = self::stripBlocks( $blocks );
+		return $blocks === $public ? $html : serialize_blocks( $public );
+	}
+
+	private static function stripBlocks( array $blocks, int $depth = 0 ): array {
+		foreach ( $blocks as $index => $item ) {
+			if ( $depth >= 96 || self::conditional( $item['attrs']['siteoriginPremium'] ?? null ) ) {
+				$blocks[ $index ] = array(
+					'blockName'    => null,
+					'attrs'        => array(),
+					'innerBlocks'  => array(),
+					'innerHTML'    => '',
+					'innerContent' => array( '' ),
+				);
+			} elseif ( ! empty( $item['innerBlocks'] ) ) {
+				$blocks[ $index ]['innerBlocks'] = self::stripBlocks( $item['innerBlocks'], $depth + 1 );
+			}
+		}
+		return $blocks;
+	}
+
+	/** Work on a validated read-only copy. Preserve original widget indices and row keys. */
+	public static function publicLayout( array $data ): array {
+		$rows    = array();
+		$columns = array();
+		foreach ( $data['grids'] as $key => $row ) {
+			$rows[ $key ] = self::conditional( $row['style'] ?? null );
+			if ( $rows[ $key ] ) {
+				$data['grids'][ $key ]['style'] = array();
+			}
+		}
+		foreach ( $data['grid_cells'] as $key => $cell ) {
+			$row               = $cell['grid'];
+			$hidden            = $rows[ $row ] || self::conditional( $cell['style'] ?? null );
+			$columns[ $row ][] = $hidden;
+			if ( $hidden ) {
+				$data['grid_cells'][ $key ]['style'] = array();
+			}
+		}
+		foreach ( $data['widgets'] as $key => $widget ) {
+			$info = Layout::info( $widget );
+			if ( $columns[ $info['grid'] ][ $info['cell'] ] || self::conditional( $info['style'] ?? null ) || self::conditional( $widget['siteoriginPremium'] ?? null ) ) {
+				unset( $data['widgets'][ $key ] );
+			}
+		}
+		return $data;
+	}
+
+	/** Remove whole conditional ranges, including nested and unclosed wrappers. */
+	public static function text( string $value ): string {
+		if ( stripos( $value, 'toggle_visibility' ) === false ||
+			! preg_match_all( '~(?<!\[)\[(/?)toggle_visibility(?=[\s/\]])[^\]]*\]~i', $value, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) ) {
+			return $value;
+		}
+		$depth  = 0;
+		$cursor = 0;
+		$public = '';
+		foreach ( $matches as $match ) {
+			list( $tag, $offset ) = $match[0];
+			if ( ! $depth ) {
+				$public .= substr( $value, $cursor, $offset - $cursor );
+			}
+			if ( $match[1][0] !== '' ) {
+				$depth = max( 0, $depth - 1 );
+			} elseif ( substr( $tag, -2 ) !== '/]' ) {
+				++$depth;
+			}
+			$cursor = $offset + strlen( $tag );
+		}
+		return $depth ? $public : $public . substr( $value, $cursor );
+	}
+
+	/** Preserve dormant block settings on Group, Column and other ancestors. */
+	public static function schema( $args ) {
+		if ( ! isset( $args['attributes']['siteoriginPremium'] ) && ( ! isset( $args['attributes'] ) || is_array( $args['attributes'] ) ) ) {
+			$args['attributes']['siteoriginPremium'] = array( 'type' => 'object' );
+		}
+		return $args;
+	}
+
+	public static function inherited( $parent ): bool {
+		return $parent instanceof \WP_Block && ( ! empty( $parent->parsed_block['_so_panels_conditional'] ) ||
+			self::conditional( $parent->parsed_block['attrs']['siteoriginPremium'] ?? null ) );
+	}
+
+	public static function provider(): bool {
+		return has_filter( 'siteorigin_premium_block_visible' ) ||
+			( class_exists( 'SiteOrigin_Premium_Plugin_Toggle_Visibility_Page_Builder', false ) && shortcode_exists( 'toggle_visibility' ) );
+	}
+
+	/**
+	 * Keep both ends of a text field around a visibility shortcode. A compound
+	 * Bundle widget can hold another layout, so defer to its own rule reader.
+	 */
+	public static function widget( string $class, array $values ) {
+		if ( self::conditional( $values['siteoriginPremium'] ?? null ) ) {
+			return null;
+		}
+		foreach ( array( 'title', 'content', 'text' ) as $field ) {
+			if ( is_string( $values[ $field ] ?? null ) ) {
+				$values[ $field ] = self::text( self::markup( $values[ $field ] ) );
+			}
+		}
+		if ( strpos( $class, 'SiteOrigin_Widget_' ) === 0 || strpos( $class, 'SiteOrigin_Widgets_' ) === 0 ) {
+			$hidden = is_callable( array( 'SiteOrigin\Widgets\Audience', 'restricted' ) )
+				? \SiteOrigin\Widgets\Audience::restricted( $values ) : self::contains( $values );
+			if ( $hidden ) {
+				return null;
+			}
+		}
+		return $values;
+	}
+}

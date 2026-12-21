@@ -83,7 +83,17 @@ final class Conversion {
 		} else {
 			self::inspect( $layout, $warnings );
 		}
-		$token = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt ) ) );
+		$meta        = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+		$rule        = $meta['toggle_visibility'] ?? null;
+		$conditional = Audience::document( $id );
+		if ( Audience::conditional( $attrs['siteoriginPremium'] ?? null ) ) {
+			unset( $choices['builder'], $choices['portable'] );
+			$warnings[] = __( 'Keep this Layout block to preserve its block visibility rules.', 'siteorigin-panels' );
+		} elseif ( $conditional || ( $layout && Audience::contains( $layout ) ) ) {
+			unset( $choices['portable'] );
+			$warnings[] = __( 'The static copy omits conditional content. Keep the layout to preserve all visibility settings.', 'siteorigin-panels' );
+		}
+		$token = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule ) ) );
 		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction' );
 	}
 
@@ -174,7 +184,8 @@ final class Conversion {
 		if ( in_array( $to, array( 'recover', 'reconstruct' ), true ) ) {
 			$format = 'builder';
 		}
-		$portable = Portable::layout( $prepared );
+		$restricted = Audience::document( $id );
+		$portable   = $restricted ? '' : Portable::layout( $prepared );
 		if ( $to === 'portable' && trim( $portable ) === '' ) {
 			return new \WP_Error( 'so_conversion_empty', __( 'There is no readable static content to save.', 'siteorigin-panels' ) );
 		}
@@ -205,6 +216,16 @@ final class Conversion {
 				set_post_thumbnail( $target, get_post_thumbnail_id( $id ) );
 			}
 			update_post_meta( $target, '_so_converted_from', $id );
+			if ( $restricted ) {
+				$source                    = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+				$meta                      = (array) get_post_meta( $target, 'siteorigin_premium_meta', true );
+				$meta['toggle_visibility'] = Widgets::clean( $source['toggle_visibility'] ?? array() );
+				update_post_meta( $target, 'siteorigin_premium_meta', wp_slash( $meta ) );
+				if ( ! Audience::document( $target ) ) {
+					wp_delete_post( $target, true );
+					return new \WP_Error( 'so_conversion_visibility', __( 'The draft could not retain the original page visibility rules.', 'siteorigin-panels' ) );
+				}
+			}
 		}
 		$meta = null;
 		$body = $portable;
@@ -215,7 +236,7 @@ final class Conversion {
 			}
 			$body = new Mirror( $meta );
 		} elseif ( $format === 'block' ) {
-			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'] ) );
+			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'], $restricted ) );
 		}
 		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block' );
 		if ( is_wp_error( $result ) && ! $inPlace ) {

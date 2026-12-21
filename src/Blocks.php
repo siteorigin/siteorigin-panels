@@ -40,7 +40,9 @@ final class Blocks {
 
 	public static function register() {
 		BlockStyles::register();
-		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5 );
+		add_filter( 'register_block_type_args', array( Audience::class, 'schema' ), 5 );
+		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5, 3 );
+		add_filter( 'siteorigin_premium_document_visibility_content', array( self::class, 'visibility' ), 10, 3 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 3 );
 		add_filter( 'widget_customizer_setting_args', array( self::single(), 'customizer_widget_block_setting_args' ), 10, 2 );
 		add_filter( 'pre_update_option_widget_block', array( self::class, 'widgetAreas' ), 30, 2 );
@@ -65,7 +67,7 @@ final class Blocks {
 		$report = new BlockReport();
 		try {
 			$before             = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
-			$post->post_content = self::sanitizeContent( $post->post_content, $before, false, '', $report );
+			$post->post_content = self::sanitizeContent( $post->post_content, $before, false, '', $report, Audience::document( $id ) );
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'invalid_panels_layout', $error->getMessage(), array( 'status' => 400 ) );
 		} finally {
@@ -80,7 +82,10 @@ final class Blocks {
 	}
 
 	/** Decode imported attributes before core applies the block.json object schema. */
-	public static function normalize( $block ) {
+	public static function normalize( $block, $source = null, $parent = null ) {
+		if ( Audience::inherited( $parent ) ) {
+			$block['_so_panels_conditional'] = true;
+		}
 		if ( ( $block['blockName'] ?? null ) === self::BLOCK_NAME && is_string( $block['attrs']['panelsData'] ?? null ) ) {
 			$data = Layout::decode( $block['attrs']['panelsData'] );
 			if ( $data !== null ) {
@@ -91,11 +96,16 @@ final class Blocks {
 	}
 
 	public static function render( $attributes, $content = '', $block = null ) {
+		$static = doing_action( 'wpseo_head' );
+		if ( ( $static || ! has_filter( 'siteorigin_premium_block_visible' ) ) && ( ! empty( $block->parsed_block['_so_panels_conditional'] ) ||
+			Audience::conditional( $attributes['siteoriginPremium'] ?? null ) || Audience::document( (int) ( $block->context['postId'] ?? get_the_ID() ) ) ) ) {
+			return '';
+		}
 		$data = Layout::validate( Layout::decode( $attributes['panelsData'] ?? null ), true );
 		if ( ! $data || ! $data['grids'] || self::$depth >= Layout::MAX_DEPTH ) {
 			return Portable::safe( (string) $content );
 		}
-		if ( doing_action( 'wpseo_head' ) ) {
+		if ( $static ) {
 			return Portable::layout( $data );
 		}
 		++self::$depth;
@@ -137,8 +147,8 @@ final class Blocks {
 		return Admin::is_block_editor() ? '.editor-styles-wrapper' : $container;
 	}
 
-	public static function block( array $doc, array $attrs = array() ): array {
-		$portable                = Portable::layout( $doc );
+	public static function block( array $doc, array $attrs = array(), bool $conditional = false ): array {
+		$portable                = $conditional || Audience::conditional( $attrs['siteoriginPremium'] ?? null ) ? '' : Portable::layout( $doc );
 		$attrs['panelsData']     = $doc;
 		$attrs['contentPreview'] = $portable;
 		unset( $attrs['soFallback'] );
@@ -178,7 +188,7 @@ final class Blocks {
 			if ( ! has_block( self::BLOCK_NAME, $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
 				return $data;
 			}
-			$normalized = self::sanitizeContent( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $report );
+			$normalized = self::sanitizeContent( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $report, Audience::document( $id ) );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {
@@ -213,15 +223,32 @@ final class Blocks {
 		return $new;
 	}
 
-	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null ): string {
+	/** A Premium document rule can change independently of block and widget edits. */
+	public static function visibility( $content, $id, $restricted ) {
+		if ( ! is_string( $content ) || ! current_user_can( 'edit_post', $id ) ) {
+			return $content;
+		}
+		if ( has_block( self::BLOCK_NAME, $content ) && Sources::blocks( $content ) ) {
+			$blocks = parse_blocks( $content );
+			$next   = self::map( $blocks, $blocks, false, array(), null, false, (bool) $restricted, ! $restricted );
+			return BlockSpans::rewrite( $content, $blocks, $next );
+		}
+		if ( ! siteorigin_panels_setting( 'copy-content' ) || ( $content !== '' && ! preg_match( '/^\s*<div\b[^>]*\bclass\s*=\s*["\'][^"\']*\b(?:so-content|panel-layout)\b/i', $content ) ) ) {
+			return $content;
+		}
+		$data = Layout::validate( Layout::decode( Sources::classic( $id ) ), true );
+		return $data ? ( $restricted ? '' : Portable::layout( $data ) ) : $content;
+	}
+
+	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null, bool $conditional = false ): string {
 		$previous = $before && has_block( self::BLOCK_NAME, $before ) ? parse_blocks( $before ) : array();
 		$blocks   = parse_blocks( $content );
 		$input    = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
-		$next     = self::map( $blocks, $previous, $repair, $input, $report );
+		$next     = self::map( $blocks, $previous, $repair, $input, $report, false, $conditional, $conditional );
 		return BlockSpans::rewrite( $content, $blocks, $next );
 	}
 
-	private static function map( array $blocks, array $previous, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false ): array {
+	private static function map( array $blocks, array $previous, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false, bool $hidden = false, bool $wasHidden = false ): array {
 		foreach ( $blocks as $index => $node ) {
 			$old = $previous[ $index ] ?? array();
 			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
@@ -232,10 +259,19 @@ final class Blocks {
 				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() ) {
 					continue;
 				}
-				if ( $node === $old ) {
+				if ( $node === $old && $hidden === $wasHidden ) {
 					continue;
 				}
 				$prior = ( $old['blockName'] ?? '' ) === self::BLOCK_NAME ? Layout::decode( $old['attrs']['panelsData'] ?? null ) : null;
+				if ( $node === $old && ! $untrusted ) {
+					// Parent-only change. Refresh the mirror without migrating the
+					// stored layout or calling any widget's update method.
+					if ( Layout::validate( $prior, true ) ) {
+						$blocks[ $index ]                        = self::block( $prior, $attrs, $hidden );
+						$blocks[ $index ]['attrs']['panelsData'] = $attrs['panelsData'];
+					}
+					continue;
+				}
 				$input = Layout::forWrite( Layout::decode( $attrs['panelsData'] ), $prior );
 				if ( ! $input ) {
 					throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
@@ -245,7 +281,7 @@ final class Blocks {
 				}
 				unset( $input['sanitize_signature'] );
 				if ( $prior === $input && ! $untrusted ) {
-					$blocks[ $index ] = self::block( $input, $attrs );
+					$blocks[ $index ] = self::block( $input, $attrs, $hidden );
 					continue;
 				}
 				$filtered = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
@@ -254,9 +290,11 @@ final class Blocks {
 					$report->start( $filtered );
 				}
 				$next             = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $report );
-				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $limit, $report ), $attrs );
+				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $limit, $report ), $attrs, $hidden );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
-				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted );
+				$nextHidden                      = $hidden || Audience::conditional( $node['attrs']['siteoriginPremium'] ?? null );
+				$priorHidden                     = $wasHidden || Audience::conditional( $old['attrs']['siteoriginPremium'] ?? null );
+				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted, $nextHidden, $priorHidden );
 			}
 		}
 		return $blocks;

@@ -10,6 +10,9 @@ final class Excerpts {
 			return null;
 		}
 		foreach ( $blocks as $item ) {
+			if ( Audience::conditional( $item['attrs']['siteoriginPremium'] ?? null ) ) {
+				continue;
+			}
 			$name = $item['blockName'] ?? null;
 			if ( ! $name && trim( $item['innerHTML'] ?? '' ) === '' ) {
 				continue;
@@ -28,7 +31,7 @@ final class Excerpts {
 
 	public static function forPost( $text, $post ) {
 		if ( $text !== '' || ! $post instanceof \WP_Post || ! $post->ID || isset( self::$reading[ $post->ID ] ) ||
-			post_password_required( $post ) || $post->post_excerpt !== '' ) {
+			post_password_required( $post ) || $post->post_excerpt !== '' || Audience::document( $post->ID ) ) {
 			return $text;
 		}
 		self::$reading[ $post->ID ] = true;
@@ -41,6 +44,7 @@ final class Excerpts {
 			if ( ! $doc || empty( $doc['widgets'] ) ) {
 				return $text;
 			}
+			$doc     = Audience::publicLayout( $doc );
 			$classes = apply_filters(
 				'siteorigin_panels_excerpt_widgets',
 				array( 'SiteOrigin_Widget_Editor_Widget', 'WP_Widget_Text', 'WP_Widget_Black_Studio_TinyMCE' ),
@@ -57,9 +61,10 @@ final class Excerpts {
 					! is_string( $widget['text'] ?? null ) || $widget['text'] === '' ) {
 					continue;
 				}
-				$part    = get_extended( $widget['text'] );
+				$copy    = Audience::text( Audience::markup( $widget['text'] ) );
+				$part    = get_extended( $copy );
 				$parts[] = $part['main'];
-				if ( $part['extended'] !== '' || $part['more_text'] !== '' || strpos( $widget['text'], '<!--more-->' ) !== false ) {
+				if ( $part['extended'] !== '' || $part['more_text'] !== '' || strpos( $copy, '<!--more-->' ) !== false ) {
 					break;
 				}
 			}

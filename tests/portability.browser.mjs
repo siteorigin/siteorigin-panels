@@ -51,6 +51,8 @@ const labels = [
 	'We saw dolphins.',
 	'Nested note',
 	'Keep to the path.',
+	'Path open',
+	'from sunrise.',
 ];
 
 test(
@@ -108,6 +110,17 @@ test(
 					!text.includes('staff-only@example.test'),
 					'Private delivery details never become visible content',
 				);
+				for (const conditional of [
+					'The club meeting point',
+					'Next season announcement',
+					'Team pass needed',
+					'toggle_visibility',
+				]) {
+					assert.ok(
+						!text.includes(conditional),
+						'Conditional text surfaced in a public page',
+					);
+				}
 				if (!pb || !wb) {
 					assert.equal(
 						await content.locator('form input[type="hidden"][name*="nonce"]').count(),

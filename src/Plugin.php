@@ -153,6 +153,9 @@ final class Plugin {
 			if ( ! $source ) {
 				return $content;
 			}
+			if ( ! Audience::provider() && Audience::document( (int) $post->ID ) ) {
+				return '';
+			}
 			$html = self::renderer()->render( $post->ID, true, $source );
 			return $html !== '' ? Excerpts::more( $html, $post ) : $content;
 		} finally {

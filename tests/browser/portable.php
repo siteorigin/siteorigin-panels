@@ -174,7 +174,41 @@ foreach ( $specs as $key => $entry ) {
 	);
 	$doc['widgets'][]      = $widget;
 }
-$classic = wp_insert_post(
+$extra               = count( $doc['grids'] );
+$doc['grids'][]      = array(
+	'cells' => 1,
+	'style' => array( 'disable_logged_out' => true ),
+);
+$doc['grid_cells'][] = array(
+	'grid'   => $extra,
+	'weight' => 1,
+);
+$doc['widgets'][]    = array(
+	'panels_info' => array(
+		'class' => 'WP_Widget_Text',
+		'grid'  => $extra,
+		'cell'  => 0,
+	),
+	'text'        => 'The club meeting point',
+);
+$doc['widgets'][]    = array(
+	'panels_info' => array(
+		'class' => 'WP_Widget_Text',
+		'grid'  => 0,
+		'cell'  => 0,
+		'style' => array( 'toggle_scheduling_toggle_date_from' => '2099-10-12' ),
+	),
+	'text'        => 'Next season announcement',
+);
+$doc['widgets'][]    = array(
+	'panels_info' => array(
+		'class' => 'WP_Widget_Text',
+		'grid'  => 1,
+		'cell'  => 1,
+	),
+	'text'        => 'Path open [toggle_visibility logged="in"]Team pass needed[/toggle_visibility] from sunrise.',
+);
+$classic             = wp_insert_post(
 	array(
 		'post_type'   => 'page',
 		'post_title'  => 'Shoreline classic ' . $suffix,
@@ -186,7 +220,10 @@ if ( is_wp_error( $classic ) ) {
 	throw new RuntimeException( $classic->get_error_message() );
 }
 try {
-	Admin::single()->save( $classic, $doc );
+	$saved = Admin::single()->save( $classic, $doc );
+	if ( empty( $saved['grids'][ $extra ]['style']['disable_logged_out'] ) || empty( $saved['widgets'][ count( $specs ) + 1 ]['panels_info']['style']['toggle_scheduling_toggle_date_from'] ) ) {
+		throw new RuntimeException( 'The saved page lost a visibility setting.' );
+	}
 	$block = Conversion::run( $classic, 'block' );
 	if ( is_wp_error( $block ) ) {
 		throw new RuntimeException( $block->get_error_message() );

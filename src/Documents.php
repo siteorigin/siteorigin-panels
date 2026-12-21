@@ -38,7 +38,7 @@ final class Documents {
 			return new \WP_Error( 'so_write_invalid', __( 'Check the layout before saving.', 'siteorigin-panels' ) );
 		}
 		$mirror      = $body instanceof Mirror ? $body : null;
-		$body        = $mirror ? $mirror->html() : $body;
+		$body        = $mirror ? $mirror->html( $id ) : $body;
 		$before      = self::read( $id );
 		$metaChanged = $before['layout'] !== ( $layout ?? '' );
 		$bodyChanged = $body !== null && $body !== $before['content'];

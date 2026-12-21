@@ -11,10 +11,15 @@ final class Mirror {
 
 	public function __construct( array $layout ) {
 		$this->layout = $layout;
-		$this->html   = Portable::layout( $layout );
 	}
 
-	public function html(): string {
+	public function html( int $id = 0 ): string {
+		if ( $id && Audience::document( $id ) ) {
+			return '';
+		}
+		if ( ! isset( $this->html ) ) {
+			$this->html = Portable::layout( $this->layout );
+		}
 		return $this->html;
 	}
 
@@ -23,11 +28,12 @@ final class Mirror {
 		if ( ! $post || ! current_user_can( 'edit_post', $id ) || ! Layout::validate( $this->layout, true ) ) {
 			return new \WP_Error( 'so_mirror_denied', __( 'Could not update the readable copy of this layout.', 'siteorigin-panels' ) );
 		}
-		$post->post_content = $this->html;
+		$html               = $this->html( $id );
+		$post->post_content = $html;
 		$method             = apply_filters( 'siteorigin_panels_copy_content_update_method', 'wp_update_post', $post, $id, $this->layout );
 		if ( $method === 'direct_db' ) {
 			global $wpdb;
-			$written = $wpdb->update( $wpdb->posts, array( 'post_content' => $this->html ), array( 'ID' => $id ), array( '%s' ), array( '%d' ) );
+			$written = $wpdb->update( $wpdb->posts, array( 'post_content' => $html ), array( 'ID' => $id ), array( '%s' ), array( '%d' ) );
 			if ( $written === false ) {
 				return new \WP_Error( 'so_mirror_failed', __( 'WordPress could not update the readable copy.', 'siteorigin-panels' ) );
 			}
@@ -48,7 +54,7 @@ final class Mirror {
 				wp_slash(
 					array(
 						'ID'           => $id,
-						'post_content' => $this->html,
+						'post_content' => $html,
 					)
 				),
 				true

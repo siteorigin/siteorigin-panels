@@ -207,7 +207,7 @@ final class Abilities {
 		$attrs          = $blocks[ $key ]['attrs'];
 		$kept           = array();
 		$data           = Blocks::prepareAbility( $next, Layout::decode( $attrs['panelsData'] ) ?: array(), $post, $index, $kept );
-		$blocks[ $key ] = Blocks::block( $data, $attrs );
+		$blocks[ $key ] = Blocks::block( $data, $attrs, Audience::document( $id ) );
 		$serialized     = BlockSpans::rewrite( $post->post_content, $before, $blocks );
 		if ( ! current_user_can( 'unfiltered_html' ) ) {
 			$guarded = parse_blocks( wp_kses_post( $serialized ) );

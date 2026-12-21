@@ -5,6 +5,10 @@ namespace SiteOrigin\Panels;
 final class Seo {
 	private static $reading = array();
 
+	public static function indexing(): bool {
+		return ! empty( self::$reading );
+	}
+
 	public static function register() {
 		$providers = Compatibility::seo();
 		if ( ! in_array( true, $providers, true ) && ! function_exists( 'yoast_wpseo_video_seo_init' ) ) {
@@ -40,21 +44,22 @@ final class Seo {
 	}
 
 	/** Preserve non-layout siblings without firing unrelated dynamic block callbacks. */
-	private static function blocks( array $blocks, bool $static, int $level = 0 ): array {
+	private static function blocks( array $blocks, bool $static, int $level = 0, bool $conditional = false ): array {
 		if ( $level >= Layout::MAX_DEPTH ) {
 			return $blocks;
 		}
 		foreach ( $blocks as $index => $block ) {
+			$hidden = $conditional || Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null );
 			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
 				if ( ! empty( $block['innerBlocks'] ) ) {
-					$blocks[ $index ]['innerBlocks'] = self::blocks( $block['innerBlocks'], $static, $level + 1 );
+					$blocks[ $index ]['innerBlocks'] = self::blocks( $block['innerBlocks'], $static, $level + 1, $hidden );
 				}
 				continue;
 			}
 			$data = Layout::validate( Layout::decode( $block['attrs']['panelsData'] ?? null ), true );
-			if ( $data ) {
+			if ( $data || $hidden ) {
 				$key              = $block['attrs']['builder_id'] ?? wp_unique_id( 'seo-' );
-				$value            = self::layout( $data, $key, $static );
+				$value            = $hidden ? '' : self::layout( $data, $key, $static );
 				$blocks[ $index ] = array(
 					'blockName'    => null,
 					'attrs'        => array(),
@@ -84,6 +89,9 @@ final class Seo {
 		$classic = Layout::validate( Layout::decode( Sources::classic( $post->ID ) ), true );
 		if ( ! $classic && ! has_block( Editor::BLOCK, $post->post_content ) ) {
 			return null;
+		}
+		if ( Audience::document( $post->ID ) ) {
+			return '';
 		}
 		$bindings                   = array( 'post', 'SITEORIGIN_PANELS_PREVIEW_RENDER', 'siteorigin_widgets_inline_styles' );
 		$state                      = array_intersect_key( $GLOBALS, array_flip( $bindings ) );

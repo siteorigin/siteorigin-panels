@@ -32,6 +32,12 @@ Without `--write` the converter reports what it would do. With `--write` it crea
 
 For mixed block pages use the editor to change individual Layout blocks. Converting the whole page can remove surrounding content. A Gutenberg Group transform may simplify styles and interactive widgets, so review the result before publishing.
 
+### Visibility and deactivation
+
+Page Builder omits reader-specific and scheduled sections from shared HTML copies, generated excerpts and its search indexing output. A conditional Group also suppresses the nested Layout copy. Device-specific styling leaves the text available. A conditional section still exists in the editable data. Use WordPress permissions and appropriate content protection for private material. Display settings alone cannot provide access control.
+
+On staging, check a signed-out visit, an allowed reader and a reader outside the intended role or schedule. Check each language separately. Inspect pages that predate the upgrade, including any saved copies in external caches, and refresh their portable copies before deactivating plugins. Pages with block-level visibility settings must retain the Layout block. A converted draft inherits document-level visibility rules. Handwritten content outside the layout and copies managed by other plugins need their own checks.
+
 ## Reinstalling Page Builder 2
 
 The Page Builder 2 editor expects an empty dynamic block. It can flag the readable HTML written by 3 as invalid even though the front end renders. Prepare saved blocks **before** replacing 3 with 2. Skip this step for ordinary plugin deactivation. Deactivating Page Builder never starts a bulk rewrite.

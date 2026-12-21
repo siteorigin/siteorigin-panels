@@ -83,6 +83,9 @@ class Renderer {
 			if ( ! $data || ! $data['grids'] ) {
 				return '';
 			}
+			if ( $this->publicOnly() && is_numeric( $post_id ) && Audience::document( (int) $post_id ) ) {
+				return '';
+			}
 			$id = $this->canonicalize_layout_id( $post_id );
 			do_action( 'siteorigin_panels_ai_layout_loaded', $data, $post_id );
 			$layout_data = apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
@@ -109,7 +112,10 @@ class Renderer {
 					$remaining = count( $layout_data );
 					foreach ( $layout_data as $index => $row ) {
 						--$remaining;
-						if ( is_array( $row ) && apply_filters( 'siteorigin_panels_output_row', true, $row, $index, $data, $id ) ) {
+						if ( ! is_array( $row ) || ( Audience::conditional( $row['style'] ?? null ) && $this->publicOnly() ) ) {
+							continue;
+						}
+						if ( apply_filters( 'siteorigin_panels_output_row', true, $row, $index, $data, $id ) ) {
 							$this->row( $row, $index, $id, $data, $theme, $remaining === 0 );
 						}
 					}
@@ -133,6 +139,10 @@ class Renderer {
 			$this->preview                             = $oldPreview;
 			$GLOBALS['siteorigin_panels_current_post'] = $previous;
 		}
+	}
+
+	private function publicOnly(): bool {
+		return Seo::indexing() || ( ! $this->preview && ! Audience::provider() );
 	}
 
 	private function row( array $row, $index, $id, array $data, $theme, $last ) {
@@ -171,7 +181,8 @@ class Renderer {
 		}
 		echo apply_filters( 'siteorigin_panels_inside_row_before', '', $row );
 		foreach ( $this->modify_row_cells( $row['cells'] ?? array(), $row ) as $column => $cell ) {
-			if ( ! is_array( $cell ) ) {
+			if ( ! is_array( $cell ) || ( Audience::conditional( $cell['style'] ?? null ) && ( $this->publicOnly() ||
+				( ! $this->preview && ! apply_filters( 'siteorigin_premium_block_visible', true, $cell['style'], array() ) ) ) ) ) {
 				continue;
 			}
 			if ( empty( $cell['style']['class'] ) && ! empty( $style['cell_class'] ) ) {
@@ -214,7 +225,8 @@ class Renderer {
 		$offset  = 0;
 		foreach ( $widgets as $index => $widget ) {
 			$first = $offset++ === 0;
-			if ( ! is_array( $widget ) || ! apply_filters( 'siteorigin_panels_output_widget', true, $widget, $row, $column, $index, $data, $id ) ) {
+			if ( ! is_array( $widget ) || ( Audience::conditional( $widget['panels_info']['style'] ?? null ) && $this->publicOnly() ) ||
+				! apply_filters( 'siteorigin_panels_output_widget', true, $widget, $row, $column, $index, $data, $id ) ) {
 				continue;
 			}
 			$position = Layout::info( $widget );
@@ -232,8 +244,14 @@ class Renderer {
 		$instance                = (array) $instance;
 		$instance['panels_info'] = (array) $widget_info;
 		$class                   = Layout::widgetClass( $widget_info['class'] ?? '' );
-		$object                  = Widgets::resolve( $class, $instance, $class );
-		$instance                = apply_filters( 'siteorigin_panels_widget_instance', $instance, $object, $class );
+		if ( $this->publicOnly() ) {
+			$instance = Audience::widget( $class, $instance );
+			if ( $instance === null || Audience::conditional( $widget_info['style'] ?? null ) ) {
+				return;
+			}
+		}
+		$object   = Widgets::resolve( $class, $instance, $class );
+		$instance = apply_filters( 'siteorigin_panels_widget_instance', $instance, $object, $class );
 		if ( ! is_array( $instance ) ) {
 			return;
 		}
