@@ -1,9 +1,22 @@
 <?php
 namespace SiteOrigin\Panels;
 
-/** A small ordered declaration writer, shared with the public CSS filter. */
+/**
+ * WordPress extensions read and modify the public declaration map. The compact
+ * renderer also records rule positions so theme overrides retain their order.
+ */
 class Css {
-	public $css = array();
+	public $css    = array();
+	private $order = array();
+	private $compact;
+
+	public function __construct( bool $compact = false ) {
+		$this->compact = $compact;
+	}
+
+	public function compact(): bool {
+		return $this->compact;
+	}
 
 	public static function declarations( array $properties ): string {
 		$pairs = array();
@@ -25,86 +38,154 @@ class Css {
 		return implode( ';', $pairs );
 	}
 
+	private static function selector( $value ): bool {
+		return is_string( $value ) && trim( $value ) !== '' && ! preg_match( '/[<{};\x00]/', $value );
+	}
+
 	public function add_css( $selector, $attributes, $resolution = 1920 ) {
 		$body = self::declarations( (array) $attributes );
-		if ( ! is_string( $selector ) || trim( $selector ) === '' || ! $body || preg_match( '/[<{};\x00]/', $selector ) ) {
+		if ( ! self::selector( $selector ) || $body === '' ) {
 			return;
 		}
-		$screen = max( 1, (int) $resolution );
-		$rules  = $this->css[ $screen ] ?? array();
-		// Merge adjacent rules only. Reordering equal rules can change the cascade.
-		$last = count( $rules ) - 1;
-		if ( $last >= 0 && $rules[ $last ]['body'] === $body ) {
-			$this->css[ $screen ][ $last ]['selectors'][ $selector ] = true;
-		} else {
-			$this->css[ $screen ][] = array(
-				'body'      => $body,
-				'selectors' => array( $selector => true ),
-			);
+		$screen = (string) $resolution;
+		if ( ! preg_match( '/^(?:\d+|\d*:\d+)\z/', $screen ) ) {
+			return;
+		}
+		if ( $this->compact ) {
+			$this->order[ $screen ][] = array( $body, count( $this->css[ $screen ][ $body ] ?? array() ) );
+		}
+		$this->css[ $screen ][ $body ][] = $selector;
+	}
+
+	/**
+	 * For generated pages, group adjacent declarations only. Continue to honor
+	 * selectors added, edited or removed by a siteorigin_panels_css_object hook.
+	 */
+	private function rules( $screen, array $groups ): \Generator {
+		$last  = '';
+		$names = array();
+		foreach ( $this->order[ $screen ] ?? array() as $item ) {
+			list( $body, $index ) = $item;
+			$name                 = $groups[ $body ][ $index ] ?? null;
+			if ( ! self::selector( $name ) ) {
+				continue;
+			}
+			unset( $groups[ $body ][ $index ] );
+			if ( $names && $last !== $body ) {
+				yield $last => array_keys( $names );
+				$names = array();
+			}
+			$last           = $body;
+			$names[ $name ] = true;
+		}
+		if ( $names ) {
+			yield $last => array_keys( $names );
+		}
+		foreach ( $groups as $body => $selectors ) {
+			if ( is_array( $selectors ) && $selectors && is_string( $body ) && ! preg_match( '/[<>{}\x00]/', $body ) ) {
+				$selectors = array_filter( $selectors, array( self::class, 'selector' ) );
+				if ( $selectors ) {
+					yield $body => array_unique( $selectors );
+				}
+			}
 		}
 	}
 
+	/** Media keys may name a maximum, a maximum and minimum, or only a minimum. */
+	private function media( $width, string $body ): string {
+		$bounds = explode( ':', (string) $width, 2 );
+		$max    = (int) $bounds[0];
+		$min    = (int) ( $bounds[1] ?? 0 );
+		$query  = array();
+		if ( $max && $max < 1920 ) {
+			$query[] = '(max-width:' . $max . 'px)';
+		}
+		if ( $min ) {
+			$query[] = '(min-width:' . $min . 'px)';
+		}
+		if ( ! $query || $body === '' ) {
+			return $body;
+		}
+		return ( $this->compact ? '@media' : '@media ' ) . implode( ' and ', $query ) . ( $this->compact ? '{' : '{ ' ) . $body . ( $this->compact ? '}' : '} ' );
+	}
+
 	public function get_css(): string {
-		$groups = $this->css;
-		krsort( $groups, SORT_NUMERIC );
+		$screens = array_keys( $this->css );
+		usort(
+			$screens,
+			static function ( $a, $b ) {
+				return ( (int) $b ?: 1919 ) <=> ( (int) $a ?: 1919 );
+			}
+		);
 		$output = '';
-		foreach ( $groups as $width => $rules ) {
+		foreach ( $screens as $width ) {
+			if ( ! is_array( $this->css[ $width ] ) ) {
+				continue;
+			}
 			$css = '';
-			foreach ( $rules as $rule ) {
-				$css .= implode( ',', array_keys( $rule['selectors'] ) ) . '{' . $rule['body'] . '}';
+			foreach ( $this->rules( $width, $this->css[ $width ] ) as $body => $selectors ) {
+				$css .= $this->compact ? implode( ',', $selectors ) . '{' . $body . '}' :
+					implode( ' , ', $selectors ) . ' { ' . $body . ' } ';
 			}
-			if ( $width === 1920 ) {
-				$output = $css . $output;
-			} else {
-				$output .= '@media(max-width:' . (int) $width . 'px){' . $css . '}';
-			}
+			$output .= $this->media( $width, $css );
 		}
 		return $output;
 	}
 
+	/** CSS identifiers allow non-ASCII code points. Discard invalid byte sequences. */
+	private static function safe_selector_index( $index ) {
+		if ( ! is_string( $index ) || preg_match( '/^[a-zA-Z0-9_-]*\z/', $index ) ) {
+			return $index;
+		}
+		if ( ! preg_match( '//u', $index ) ) {
+			return preg_replace( '/[^a-z0-9_-]/i', '', $index );
+		}
+		return preg_replace( '/(?=[\x00-\x7f])[^a-zA-Z0-9_-]/', '', $index );
+	}
+
 	public static function id( $part ): string {
-		return Layout::identifier( $part );
+		return is_string( $part ) || is_int( $part ) ? (string) self::safe_selector_index( $part ) : '';
 	}
 
 	private function scope( $li, $ri, $ci, $wi, $kind, $full ): string {
 		$layout = self::id( $li );
-		$row    = self::id( $ri );
-		$cell   = self::id( $ci );
 		$prefix = $full || $ri === false ? '#pl-' . $layout . ' ' : '';
-		$rowId  = is_string( $ri ) && ! is_numeric( $ri ) ? '#' . $row : "#pg-$layout-$row";
-		if ( $kind === 'row' ) {
-			return $prefix . ( $ri === false ? '.panel-grid' : $rowId );
-		}
-		if ( $kind === 'cell' ) {
-			if ( $ri === false ) {
-				return $prefix . '.panel-grid-cell';
-			}
-			return $prefix . ( $ci === false ? $rowId . ' .panel-grid-cell' : "#pgc-$layout-$row-$cell" );
-		}
 		if ( $ri === false ) {
-			return $prefix . '.so-panel';
+			$all = array(
+				'row'    => '.panel-grid',
+				'cell'   => '.panel-grid-cell',
+				'widget' => '.so-panel',
+			);
+			return $prefix . $all[ $kind ];
+		}
+		$row    = self::id( $ri );
+		$target = $prefix . ( is_string( $ri ) ? '#' . $row : "#pg-$layout-$row" );
+		if ( $kind === 'row' ) {
+			return $target;
 		}
 		if ( $ci === false ) {
-			return $prefix . $rowId . ' .so-panel';
+			if ( $kind === 'widget' ) {
+				return $target . ' .so-panel';
+			}
+			return $target . ' > .panel-grid-cell , ' . $target . ' > .panel-row-style > .panel-grid-cell';
 		}
-		if ( $wi === false ) {
-			return $prefix . "#pgc-$layout-$row-$cell .so-panel";
+		$address = $layout . '-' . $row . '-' . self::id( $ci );
+		if ( $kind === 'widget' && $wi !== false ) {
+			return $prefix . '#panel-' . $address . '-' . self::id( $wi );
 		}
-		return $prefix . "#panel-$layout-$row-$cell-" . self::id( $wi );
+		return $prefix . '#pgc-' . $address . ( $kind === 'widget' ? ' .so-panel' : '' );
 	}
 
 	private function addTarget( $kind, $li, $ri, $ci, $wi, $sub, $values, $width, $full ) {
 		$selector = $this->scope( $li, $ri, $ci, $wi, $kind, $full );
 		if ( $sub ) {
 			$targets = array();
-			foreach ( (array) $sub as $item ) {
-				foreach ( explode( ',', $item ) as $part ) {
-					$part      = trim( $part );
-					$targets[] = strpos( $part, '&' ) !== false ? str_replace( '&', $selector, $part ) :
-						$selector . ( isset( $part[0] ) && in_array( $part[0], array( ':', '>', '+', '~' ), true ) ? '' : ' ' ) . $part;
+			foreach ( (array) $sub as $part ) {
+				if ( is_string( $part ) ) {
+					$targets[] = strpos( $part, '&' ) === false ? $selector . $part : str_replace( '&', $selector, $part );
 				}
 			}
-			$selector = implode( ',', $targets );
+			$selector = implode( $this->compact ? ',' : ', ', $targets );
 		}
 		$this->add_css( $selector, $values, $width );
 	}

@@ -179,12 +179,20 @@ final class StyleFields {
 		foreach ( array(
 			'background'       => __( 'Background color', 'siteorigin-panels' ),
 			'font_color'       => __( 'Text color', 'siteorigin-panels' ),
-			'heading_color'    => __( 'Heading color', 'siteorigin-panels' ),
 			'link_color'       => __( 'Link color', 'siteorigin-panels' ),
 			'link_color_hover' => __( 'Link hover color', 'siteorigin-panels' ),
 			'border_color'     => __( 'Border color', 'siteorigin-panels' ),
 		) as $key => $name ) {
 			$put( $key, $name, 'design', 'color' );
+		}
+		if ( $scope !== 'row' ) {
+			$result['link_color_hover']['priority'] = 17;
+			$result['heading_color']                = array(
+				'name'     => __( 'Heading Color', 'siteorigin-panels' ),
+				'type'     => 'color',
+				'group'    => 'design',
+				'priority' => 18,
+			);
 		}
 		$put( 'background_image_attachment', __( 'Background image', 'siteorigin-panels' ), 'design', 'image' );
 		$put( 'background_image_alt', __( 'Image description', 'siteorigin-panels' ), 'design', 'text' );

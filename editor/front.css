@@ -53,6 +53,13 @@
 :where(.panel-layout) .so-panel .widget-title {
 	margin-block-start: 0;
 }
+/* Keep theme and widget headings overridable. The nearest styled wrapper supplies the value. */
+:is(.panel-cell-style, .panel-widget-style).so-heading-color :is(h1, h2, h3, h4, h5, h6) {
+	color: var(--so-heading-color);
+}
+.so-heading-color :is(h1, h2, h3, h4, h5, h6) a {
+	color: inherit;
+}
 :where(.panel-layout) .so-panel::after {
 	clear: both;
 	content: '';

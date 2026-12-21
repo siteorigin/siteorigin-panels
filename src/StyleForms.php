@@ -11,7 +11,7 @@ trait StyleForms {
 		);
 		if ( function_exists( 'wp_get_registered_image_subsizes' ) ) {
 			$items += wp_get_registered_image_subsizes();
-		} else {
+		} elseif ( function_exists( 'get_intermediate_image_sizes' ) ) {
 			foreach ( get_intermediate_image_sizes() as $name ) {
 				if ( isset( $_wp_additional_image_sizes[ $name ] ) ) {
 					$items[ $name ] = $_wp_additional_image_sizes[ $name ];

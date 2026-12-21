@@ -6,6 +6,12 @@ namespace SiteOrigin\Panels;
  * a short track list. Existing theme and add-on selectors continue to work.
  */
 final class Styles {
+	public function __construct() {
+		foreach ( array( 'cell', 'widget' ) as $scope ) {
+			add_filter( 'siteorigin_panels_' . $scope . '_style_css', array( $this, 'heading_color_css' ), 10, 2 );
+		}
+	}
+
 	public static function single(): self {
 		static $instance;
 		if ( ! isset( $instance ) ) {
@@ -75,7 +81,7 @@ final class Styles {
 	}
 
 	public static function get_attachment_image_src( $image, $size = 'full' ) {
-		return is_numeric( $image ) ? wp_get_attachment_image_src( (int) $image, is_string( $size ) ? $size : 'full' ) : false;
+		return is_numeric( $image ) && (int) $image > 0 ? wp_get_attachment_image_src( (int) $image, is_string( $size ) ? $size : 'full' ) : false;
 	}
 
 	public static function is_background_parallax( $type ) {
@@ -185,6 +191,9 @@ final class Styles {
 
 	public static function wrapper( string $section, array $style, string $key ): string {
 		$attrs = self::general_style_attributes( array( 'class' => array() ), $style );
+		if ( $section !== 'row' && self::color( $style['heading_color'] ?? '' ) !== '' ) {
+			$attrs['class'][] = 'so-heading-color';
+		}
 		if ( $section === 'row' ) {
 			$attrs = self::row_style_attributes( $attrs, $style );
 		}
@@ -245,6 +254,14 @@ final class Styles {
 		return self::spacing( $css, $style, '' );
 	}
 
+	public static function heading_color_css( $css, $style ) {
+		$color = self::color( $style['heading_color'] ?? '' );
+		if ( $color !== '' ) {
+			$css['--so-heading-color'] = $color;
+		}
+		return $css;
+	}
+
 	private static function spacing( array $css, array $style, string $prefix ): array {
 		foreach ( array( 'padding', 'margin' ) as $key ) {
 			$value = self::length( $style[ $prefix . $key ] ?? '' );
@@ -269,7 +286,8 @@ final class Styles {
 				self::full_width_stretched_legacy_padding( $style, $field );
 			}
 		}
-		$target  = $selector . '>.panel-' . $scope . '-style';
+		$target  = $selector . ( $sheet->compact() ? '>' : '> ' ) . '.panel-' . $scope . '-style';
+		$heading = false;
 		$devices = array( '' => 1920 );
 		if ( siteorigin_panels_setting( 'tablet-layout' ) ) {
 			$devices['tablet_'] = Settings::width( 'tablet' );
@@ -282,26 +300,46 @@ final class Styles {
 			$props  = self::$method( array(), $style );
 			$custom = self::custom( $style[ $prefix ? $prefix . 'css' : $scope . '_css' ] ?? '' );
 			$props  = apply_filters( "siteorigin_panels_{$scope}_style_{$prefix}css", $custom + $props, $style );
-			$props  = apply_filters( 'siteorigin_panels_' . $method, $props, $style );
+			if ( $prefix === '' ) {
+				$heading = ! empty( $props['--so-heading-color'] );
+			}
+			$props = apply_filters( 'siteorigin_panels_' . $method, $props, $style );
 			$sheet->add_css( $target, $props, $width );
 		}
+		if ( $heading && ! $sheet->compact() ) {
+			// External renderers do not necessarily load Page Builder's global stylesheet.
+			$name   = $scope === 'cell' ? '.panel-grid-cell' : '.so-panel';
+			$inside = ':where(' . $selector . ') > .panel-' . $scope . '-style :is(h1,h2,h3,h4,h5,h6)';
+			$sheet->add_css( $name . $inside, array( 'color' => 'var(--so-heading-color)' ) );
+			$sheet->add_css( $inside . ' a', array( 'color' => 'inherit' ) );
+		}
 		foreach ( array(
-			'heading_color'    => ' :is(h1,h2,h3,h4,h5,h6)',
 			'link_color'       => ' a',
 			'link_color_hover' => ' a:hover',
 		) as $field => $suffix ) {
 			$color = self::color( $style[ $field ] ?? '' );
 			if ( $color !== '' ) {
-				$rule = $target . $suffix;
-				if ( $field === 'heading_color' && empty( $style['link_color'] ) ) {
-					$rule .= ',' . $rule . ' a';
-				}
-				$sheet->add_css( $rule, array( 'color' => $color ) );
+				$sheet->add_css( $target . $suffix, array( 'color' => $color ) );
 			}
 		}
 		if ( ! empty( $style['box_shadow_hover'] ) ) {
 			$sheet->add_css( $target . ':hover', array( 'box-shadow' => self::generate_box_shadow_css( 'box_shadow_hover', $style ) ) );
 		}
+	}
+
+	/** Compile styles for integrations that supply an already resolved layout. */
+	public static function filter_css_object( $builder, $panels_data, $post_id, $layout ) {
+		$id = Css::id( $post_id );
+		foreach ( (array) $layout as $row => $group ) {
+			self::add( $builder, '#pg-' . $id . '-' . Css::id( $row ), 'row', (array) ( $group['style'] ?? array() ) );
+			foreach ( $group['cells'] ?? array() as $cell => $column ) {
+				self::add( $builder, $builder->element_selector( $id, $row, $cell ), 'cell', (array) ( $column['style'] ?? array() ) );
+				foreach ( $column['widgets'] ?? array() as $i => $widget ) {
+					self::add( $builder, $builder->element_selector( $id, $row, $cell, $i ), 'widget', (array) ( $widget['panels_info']['style'] ?? array() ) );
+				}
+			}
+		}
+		return $builder;
 	}
 
 	public static function row_style_fields( $fields ) {

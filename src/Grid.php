@@ -3,7 +3,7 @@ namespace SiteOrigin\Panels;
 
 final class Grid {
 	public static function compile( $id, array $data, array $rows ): string {
-		$sheet     = new Css();
+		$sheet     = new Css( true );
 		$options   = Settings::single()->get();
 		$base      = '#pl-' . $id;
 		$margin    = Styles::length( $options['margin-bottom'], '30px' );
