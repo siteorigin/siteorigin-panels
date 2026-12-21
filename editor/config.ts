@@ -43,6 +43,7 @@ export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
 export type BuilderInput = { value: unknown; onChange: (layout: Layout) => void };
 export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) => void };
 export type LegacyOptions = {
+	user?: unknown;
 	default_columns?: unknown;
 	column_sizes?: Record<string, unknown>;
 	instant_open?: unknown;

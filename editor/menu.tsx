@@ -289,12 +289,21 @@ export function Actions(props: Props) {
 			if (box.contains(target) || root.current?.contains(target)) return;
 			open(null);
 		};
+		// A scroll event already queued by WordPress (or by revealing the
+		// trigger) can arrive just after the click. Keep the menu when its
+		// anchor did not move, including while scrolling unrelated controls.
+		const origin = anchor(trigger);
+		const scroll = (event: Event) => {
+			if (box.contains(event.target as Node)) return;
+			const next = anchor(trigger);
+			if (Math.abs(next.x - origin.x) > 1 || Math.abs(next.y - origin.y) > 1) open(null);
+		};
 		const resize = () => open(null);
 		const documents = new Set([document, trigger.ownerDocument]);
 		for (const doc of documents) {
 			doc.addEventListener('pointerdown', outside, true);
 			doc.addEventListener('focusin', outside, true);
-			doc.addEventListener('scroll', outside, true);
+			doc.addEventListener('scroll', scroll, true);
 		}
 		window.addEventListener('resize', resize);
 		enabled()[0]?.focus({ preventScroll: true });
@@ -302,7 +311,7 @@ export function Actions(props: Props) {
 			for (const doc of documents) {
 				doc.removeEventListener('pointerdown', outside, true);
 				doc.removeEventListener('focusin', outside, true);
-				doc.removeEventListener('scroll', outside, true);
+				doc.removeEventListener('scroll', scroll, true);
 			}
 			window.removeEventListener('resize', resize);
 		};

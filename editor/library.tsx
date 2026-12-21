@@ -14,7 +14,8 @@ import {
 	type Target,
 } from './layout.ts';
 import { Preview } from './preview.tsx';
-import { copied, download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
+import { copied, discardCopied, previousCopy } from './clipboard.ts';
+import { download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
 import { Busy, Button, Dialog, Icon, Message, Switch, columnName, rowName } from './ui.tsx';
 
 const { __, _n, sprintf } = wp.i18n;
@@ -47,6 +48,14 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 	const [selected, choose] = useState<Transfer | null>(null);
 	const [side, position] = useState<Side>(page.rows.length ? 'after' : 'replace');
 	const [text, change] = useState('');
+	const [saved, savedCopy] = useState('');
+	const [old, oldCopy] = useState('');
+	useEffect(() => {
+		if (section === 'clipboard') {
+			savedCopy(copied());
+			oldCopy(previousCopy());
+		}
+	}, [section]);
 
 	const [error, fail] = useState('');
 	const [pending, busy] = useState(false);
@@ -270,11 +279,53 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 					</div>
 				) : (
 					<>
-						{copied() && (
-							<Button icon="paste" onClick={() => pick(copied())}>
-								{__('Use the last item copied in this editor', 'siteorigin-panels')}
-							</Button>
-						)}
+						<div className="sop-actions">
+							{saved && (
+								<>
+									<Button icon="paste" onClick={() => pick(saved)}>
+										{__(
+											'Use the last item copied in this editor',
+											'siteorigin-panels',
+										)}
+									</Button>
+									<Button
+										tone="plain"
+										onClick={() => {
+											discardCopied();
+											savedCopy('');
+										}}
+									>
+										{__('Clear saved copy', 'siteorigin-panels')}
+									</Button>
+								</>
+							)}
+							{old && old !== saved && (
+								<Button icon="history" onClick={() => pick(old)}>
+									{__('Review the Page Builder 2 clipboard', 'siteorigin-panels')}
+								</Button>
+							)}
+							{typeof navigator.clipboard?.readText === 'function' && (
+								<Button
+									icon="paste"
+									onClick={() =>
+										load(async () => {
+											try {
+												return await navigator.clipboard.readText();
+											} catch {
+												throw Error(
+													__(
+														'Clipboard access is unavailable. Paste the data into the field below.',
+														'siteorigin-panels',
+													),
+												);
+											}
+										})
+									}
+								>
+									{__('Read device clipboard', 'siteorigin-panels')}
+								</Button>
+							)}
+						</div>
 						<label className="sop-field">
 							<span>
 								{__('Paste a copied row, widget or layout', 'siteorigin-panels')}

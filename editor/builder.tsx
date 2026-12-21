@@ -43,7 +43,8 @@ import { LayoutLibrary, HistoryDialog, MoveDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
 import { ExistingContent } from './reconstruct.tsx';
-import { copy, download, downloadSource } from './transfer.ts';
+import { copy } from './clipboard.ts';
+import { download, downloadSource } from './transfer.ts';
 import { Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
 import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
@@ -405,26 +406,36 @@ function Editor({
 	if (!history) return <InvalidLayout value={value} />;
 	const page = current(history);
 	const count = targets(page).length;
-	function insertWidget(to: Target, widget: Widget, fromDialog = false) {
+	function insertWidget(to: Target, widget: Widget, fromDialog = false, pasted = false) {
 		if (!supports.addWidget) return;
-		scope.emit('before_user_adds_widget');
-		scope.inserted.add(widget.key);
+		if (!pasted) {
+			scope.emit('before_user_adds_widget');
+			scope.inserted.add(widget.key);
+		}
 		let updated = page;
 		if (to.row === page.rows.length) updated = rowInsert(page, page.rows.length, newRow());
 		choose({ row: to.row, column: to.column });
 		apply(
 			widgetInsert(updated, to, widget),
-			__('Add widget', 'siteorigin-panels'),
+			pasted
+				? __('Widget pasted', 'siteorigin-panels')
+				: __('Add widget', 'siteorigin-panels'),
 			undefined,
 			fromDialog,
 		);
 	}
 	async function copyItem(item: Widget | Row | Page) {
 		try {
+			const where = await copy(item);
 			say(
-				(await copy(item))
+				where === 'system'
 					? __('Copied to the clipboard.', 'siteorigin-panels')
-					: __('Copied in this editor. Choose Paste to use it.', 'siteorigin-panels'),
+					: where === 'tab'
+						? __(
+								'Copied for this tab. Choose Paste on another page to use it.',
+								'siteorigin-panels',
+							)
+						: __('Copied in this editor. Choose Paste to use it.', 'siteorigin-panels'),
 			);
 		} catch (reason) {
 			fail(failure(reason));
@@ -553,6 +564,8 @@ function Editor({
 									cloneWidget(
 										widgetAt(item.page, { row: 0, column: 0, position: 0 }),
 									),
+									false,
+									true,
 								);
 							else if (item.kind === 'row')
 								apply(

@@ -56,3 +56,61 @@ test('export reader accepts classic JSON and refuses unsupported clipboard docum
 	])
 		assert.throws(() => unpack(value));
 });
+
+test('Earlier clipboard records recover row labels, custom fields and nested widget instances', () => {
+	const widget = {
+		class: 'SiteOrigin_Panels_Widgets_Layout',
+		values: { panels_data: write(page), foo: { bar: 5 } },
+		label: 'Story',
+		style: { padding: '8px' },
+		raw: false,
+		widget_id: 'legacy-id',
+		missing: false,
+	};
+	const legacy = {
+		thingType: 'row-model',
+		label: 'Estuary • 川',
+		color_label: 4,
+		style: { bottom_margin: '6px' },
+		ratio: 1.5,
+		cells: [
+			{ grid: 7, index: 0, weight: 0.35, style: { padding: '5%' }, widgets: [] },
+			{ grid: 7, index: 1, weight: 0.65, widgets: [widget] },
+		],
+	};
+	const copy = unpack(JSON.stringify(legacy));
+	assert.equal(copy.kind, 'row');
+	const data = write(copy.page);
+	assert.equal(data.grids[0].label, legacy.label);
+	assert.equal(data.grids[0].ratio, 1.5);
+	assert.equal(data.grid_cells[0].grid, 0);
+	assert.equal(data.grid_cells[0].style.padding, '5%');
+	assert.equal(data.widgets[0].panels_info.cell, 1);
+	assert.equal(data.widgets[0].panels_info.label, 'Story');
+	assert.equal(data.widgets[0].panels_info.style.padding, '8px');
+	assert.deepEqual(data.widgets[0].panels_data, widget.values.panels_data);
+	assert.deepEqual(data.widgets[0].foo, { bar: 5 });
+	assert.equal(Object.hasOwn(data.widgets[0].panels_info, 'missing'), false);
+	for (const raw of [widget, { ...widget, thingType: 'widget-model' }]) {
+		const parsed = unpack(raw);
+		assert.equal(parsed.kind, 'widget');
+		assert.equal(write(parsed.page).widgets[0].panels_info.cell, 0);
+	}
+	assert.equal(legacy.cells[0].grid, 7);
+});
+
+test('Incomplete older clipboard records never reduce to a partial row', () => {
+	const ok = { class: 'WP_Widget_Text', values: { text: 'Keep' } };
+	for (const bad of [
+		{ thingType: 'row-model', cells: [] },
+		{ thingType: 'row-model', cells: [{ widgets: [ok] }, null] },
+		{
+			thingType: 'row-model',
+			cells: [{ widgets: [ok] }, { widgets: [{ ...ok, values: 'broken' }] }],
+		},
+		{ thingType: 'widget-model', values: {} },
+		{ thingType: 'widget-model', class: 'WP_Widget_Text' },
+		{ thingType: 'unrecognized', cells: [{ widgets: [ok] }] },
+	])
+		assert.throws(() => unpack(bad));
+});

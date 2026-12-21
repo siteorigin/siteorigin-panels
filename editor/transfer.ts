@@ -35,6 +35,40 @@ export function encode(item: Widget | Row | Page): string {
 				: fromWidget(item);
 	return JSON.stringify({ siteorigin: kind, version: 1, content: write(page) });
 }
+// Page Builder 2 stored row and widget objects in the browser. Convert the
+// hierarchy to a layout first, so the ordinary import checks still apply.
+function fromLegacy(source: Data): Transfer {
+	const widget =
+		source.thingType === 'widget-model' ||
+		(!source.thingType && typeof source.class === 'string');
+	if (!widget && source.thingType !== 'row-model') throw new LayoutError('clipboard');
+	const { thingType: _kind, collection: _collection, cells, ...fields } = source;
+	const columns = widget ? [{ weight: 1, widgets: [source] }] : cells;
+	if (!Array.isArray(columns) || !columns.length) throw new LayoutError('column');
+	const widgets: Data[] = [];
+	const grid_cells = columns.map((column, index) => {
+		if (!record(column) || !Array.isArray(column.widgets)) throw new LayoutError('column');
+		const { widgets: items, thingType: _type, ...attributes } = column;
+		for (const item of items) {
+			if (!record(item) || typeof item.class !== 'string' || !item.class.trim())
+				throw new LayoutError('widget');
+			const { values, thingType: _kind, missing: _missing, ...options } = item;
+			const instance = Array.isArray(values) && !values.length ? {} : values;
+			if (!record(instance)) throw new LayoutError('widget');
+			widgets.push({
+				...instance,
+				panels_info: { ...options, grid: 0, cell: index, id: widgets.length },
+			});
+		}
+		return { ...attributes, grid: 0, index };
+	});
+	const page = read(
+		{ grids: [{ ...(widget ? {} : fields), cells: columns.length }], grid_cells, widgets },
+		false,
+	);
+	return { kind: widget ? 'widget' : 'row', page };
+}
+
 export function unpack(source: unknown): Transfer {
 	const data = decode(source);
 	if (record(data) && typeof data.siteorigin === 'string' && 'content' in data) {
@@ -50,23 +84,20 @@ export function unpack(source: unknown): Transfer {
 			throw new LayoutError('clipboard');
 		return { kind: kind as CopyKind, page };
 	}
+	if (
+		record(data) &&
+		!('grids' in data) &&
+		('thingType' in data || typeof data.class === 'string')
+	)
+		return fromLegacy(data);
 	return { kind: 'layout', page: read(data, false) };
 }
 
-let local = '';
-export function copied() {
-	return local;
+export function decodeTransfer(value: unknown) {
+	const { kind, page } = unpack(value);
+	return { siteorigin: kind, version: 1, content: write(page) };
 }
-export async function copy(item: Widget | Row | Page) {
-	const value = encode(item);
-	local = value;
-	try {
-		await navigator.clipboard.writeText(value);
-		return true;
-	} catch {
-		return false;
-	}
-}
+
 export function download(page: Page) {
 	downloadSource(JSON.stringify(write(page), null, 2), 'siteorigin-layout');
 }
@@ -80,10 +111,6 @@ export function downloadSource(text: string, filename: string) {
 	link.remove();
 	window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-export function discardCopied() {
-	local = '';
-}
-
 export function classicPage(content: string, widgetClass = 'WP_Widget_Text'): Page {
 	const instance: Data =
 		widgetClass === 'WP_Widget_Custom_HTML' || widgetClass === 'WP_Widget_Block'

@@ -9,7 +9,7 @@ import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { fieldPortal } from './field-portals.tsx';
 import { bool, detached, read, write, type Layout, type Page } from './layout.ts';
 import { ExistingContent, mayContainLayout } from './reconstruct.tsx';
-import { classicPage } from './transfer.ts';
+import { classicPage, decodeTransfer } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
 
 const { useState, useLayoutEffect } = wp.element;
@@ -336,6 +336,7 @@ export const api = {
 	LayoutField,
 	mount,
 	events: hub,
+	decodeTransfer,
 	dialog,
 	get: (container: HTMLElement) => mounted.get(container),
 	read,

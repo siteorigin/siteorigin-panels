@@ -2796,3 +2796,119 @@ test(
 		}
 	},
 );
+
+test(
+	'Same-tab clipboard crosses from classic to Gutenberg and restores a Page Builder 2 row only after review',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		await page.addInitScript(() => {
+			window.deviceReads = 0;
+			Object.defineProperty(navigator, 'clipboard', {
+				configurable: true,
+				value: {
+					writeText: async () => {
+						throw Error('Storage disabled for this test');
+					},
+					readText: async () => {
+						window.deviceReads++;
+						throw Error('Permission denied for this test');
+					},
+				},
+			});
+		});
+		const from = await draft(page);
+		await control(from, 'One column').click();
+		await addText(page, from, 'From the coast', 'Between sea and mountain.');
+		const id = await saveClassic(page);
+		await from.locator('.sop-card-main').waitFor();
+		const original = (await layout(page)).widgets[0];
+		await menu(from, 'Text actions', 'Copy');
+		const old = {
+			thingType: 'row-model',
+			label: 'Old route',
+			color_label: 3,
+			style: { bottom_margin: '18px' },
+			cells: [
+				{ weight: 0.3, style: { padding: '8px' }, widgets: [] },
+				{
+					weight: 0.7,
+					widgets: [
+						{
+							class: 'WP_Widget_Text',
+							style: { font_color: '#143c21' },
+							widget_id: 'archived',
+							values: { title: 'Trail map', text: 'A printed map', filter: true },
+						},
+					],
+				},
+			],
+		};
+		await page.evaluate(
+			(row) =>
+				localStorage.setItem(
+					'panels_clipboard_' + window.panelsOptions.user,
+					JSON.stringify(row),
+				),
+			old,
+		);
+		let board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'Two columns').click();
+		await menu(board, 'Row 1, Column 2 actions', 'Paste');
+		const modal = dialog(page);
+		const current = control(modal, 'Use the last item copied in this editor');
+		const previous = control(modal, 'Review the Page Builder 2 clipboard');
+		await current.waitFor();
+		assert.equal(await page.evaluate(() => window.deviceReads), 0);
+		await control(modal, 'Read device clipboard').click();
+		await modal.getByText(/Clipboard access is unavailable/).waitFor();
+		assert.equal(await page.evaluate(() => window.deviceReads), 1);
+		await current.click();
+		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
+		assert.equal((await data()).widgets.length, 0);
+		await apply(page);
+		const pasted = (await data()).widgets[0];
+		assert.equal(pasted.title, original.title);
+		assert.equal(pasted.panels_info.cell, 1);
+		assert.notEqual(pasted.panels_info.widget_id, original.panels_info.widget_id);
+		await control(board, 'History').click();
+		await modal.getByText('Widget pasted', { exact: true }).waitFor();
+		await control(modal, 'Close').last().click();
+		await menu(board, 'More layout actions', 'Paste');
+		await control(modal, 'Clear saved copy').click();
+		assert.equal(await current.count(), 0);
+		await previous.click();
+		await control(modal, 'Cancel').click();
+		assert.equal((await data()).grids.length, 1);
+		await menu(board, 'More layout actions', 'Paste');
+		await previous.click();
+		await apply(page);
+		const nextId = await saveBlock(page);
+		board = await gutenberg(page, nextId);
+		await board.waitFor();
+		const content = await data();
+		assert.deepEqual(
+			content.grid_cells.map((cell) => cell.weight),
+			[0.5, 0.5, 0.3, 0.7],
+		);
+		assert.equal(content.grids[1].label, 'Old route');
+		assert.equal(content.grids[1].style.bottom_margin, '18px');
+		assert.equal(content.widgets[1].panels_info.style.font_color, '#143c21');
+		assert.equal(content.widgets[1].title, 'Trail map');
+		assert.equal(content.widgets[1].panels_info.grid, 1);
+		assert.notEqual(content.widgets[1].panels_info.widget_id, 'archived');
+		assert.deepEqual(
+			await page.evaluate(() =>
+				JSON.parse(localStorage.getItem('panels_clipboard_' + window.panelsOptions.user)),
+			),
+			old,
+		);
+		assert.equal((await post(page, id)).status, 'draft');
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await menu(board, 'More layout actions', 'Paste');
+		await previous.waitFor();
+		assert.equal(await current.count(), 0);
+	},
+);
