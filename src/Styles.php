@@ -12,6 +12,7 @@ final class Styles {
 		$this->registerSpacing();
 		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
 			$hook = "siteorigin_panels_inside_{$scope}_before";
+			add_filter( $hook, array( $this, 'add_parallax' ), 10, 2 );
 			add_filter( $hook, array( $this, 'add_overlay' ), 10, 2 );
 			add_filter( $hook, array( $this, 'maybe_add_background_alt' ), 10, 2 );
 		}
@@ -96,6 +97,18 @@ final class Styles {
 		return in_array( $type, array( 'parallax', 'parallax-original' ), true );
 	}
 
+	public static function register_scripts() {
+		if ( ! wp_script_is( 'siteorigin-panels-front', 'registered' ) ) {
+			wp_register_script( 'siteorigin-panels-front', siteorigin_panels_url( 'assets/front.js' ), array(), Editor::version( 'front.js' ), true );
+			Parallax::globals();
+		}
+		Parallax::register();
+	}
+
+	public function add_parallax( $output, $context ) {
+		return Parallax::layer( $output, $context );
+	}
+
 	public static function has_overlay( $context ) {
 		return self::imageOverlay( $context['style'] ?? array() ) || apply_filters( 'siteorigin_panels_overlay', false, $context );
 	}
@@ -148,6 +161,11 @@ final class Styles {
 		if ( $color !== '' ) {
 			$css['background-color'] = $color;
 		}
+		// A separate responsive image handles modern parallax, including
+		// opacity. Avoid a second download of the full-size CSS background.
+		if ( self::is_background_parallax( $style['background_display'] ?? '' ) && ! Parallax::legacy() ) {
+			return $css;
+		}
 		$asset  = self::get_attachment_image_src( $style['background_image_attachment'] ?? 0, $style['background_image_size'] ?? 'full' );
 		$source = $asset[0] ?? ( $style['background_image_attachment_fallback'] ?? '' );
 		if ( is_string( $source ) && $source !== '' ) {
@@ -172,6 +190,10 @@ final class Styles {
 			}
 			if ( $mode === 'fixed' ) {
 				$css['background-attachment'] = 'fixed';
+			}
+			if ( self::is_background_parallax( $mode ) ) {
+				$css['background-size']     = 'var(--so-parallax-size, cover)';
+				$css['background-position'] = 'center var(--so-parallax-y, 50%)';
 			}
 		}
 		return $css;
@@ -211,11 +233,8 @@ final class Styles {
 		if ( self::has_overlay( array( 'style' => $style ) ) ) {
 			$classes[] = 'so-layered';
 		}
-		if ( self::is_background_parallax( $style['background_display'] ?? '' ) ) {
-			$classes[] = 'so-parallax';
-		}
 		$attrs['class'] = $classes;
-		return $attrs;
+		return Parallax::attributes( $attrs, $style );
 	}
 
 	public static function row_style_attributes( $attrs, $style ) {

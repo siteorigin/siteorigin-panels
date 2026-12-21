@@ -182,7 +182,7 @@
 	min-block-size: 100vh;
 	min-block-size: 100svh;
 }
-:where(.panel-layout) :is(.so-layered, .panel-has-overlay) {
+:where(.panel-layout) :is(.so-layered, .panel-has-overlay, .so-parallax) {
 	position: relative;
 	isolation: isolate;
 }
@@ -190,13 +190,35 @@
 	--so-image: none;
 	--so-opacity: 1;
 }
-:where(.panel-layout) .panel-background-overlay {
+:where(.panel-layout) :is(.panel-background-overlay, .so-parallax-layer) {
 	position: absolute;
 	inset: 0;
 	overflow: hidden;
 	z-index: -1;
 	pointer-events: none;
 	border-radius: inherit;
+}
+.sow-slider-image-parallax > .so-parallax-layer {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	z-index: 0;
+	pointer-events: none;
+}
+:is(.panel-layout, .sow-slider-image-parallax) .so-parallax-layer img[data-siteorigin-parallax] {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+}
+.so-parallax[data-siteorigin-parallax] {
+	--so-parallax-size: cover;
+	--so-parallax-y: 50%;
+}
+.sow-slider-image-parallax[data-so-motion='legacy'] {
+	background-size: var(--so-parallax-size, cover);
+	background-position: center var(--so-parallax-y, 50%);
 }
 :where(.panel-layout) .so-panels-background-alt {
 	position: absolute;
@@ -231,8 +253,10 @@
 	padding-right: calc(0px - var(--so-offset-right, 0px)) !important;
 }
 @media (prefers-reduced-motion: no-preference) {
-	:where(.panel-layout) .so-parallax {
-		background-position: center var(--so-shift, 50%);
+	.so-parallax-layer [data-so-motion='image'],
+	.sow-slider-image-parallax [data-so-motion='image'] {
+		transform: translateY(var(--so-parallax-y)) scale(var(--so-parallax-scale));
+		transition: transform var(--so-parallax-delay) ease-out;
 	}
 	:where(.panel-layout) .so-panel :is(.panel-row-style, .panel-widget-style, .panel-cell-style) {
 		transition: box-shadow 0.2s ease;

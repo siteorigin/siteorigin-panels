@@ -44,7 +44,7 @@ final class Editor {
 		wp_set_script_translations( self::SCRIPT, 'siteorigin-panels', dirname( SITEORIGIN_PANELS_BASE_FILE ) . '/lang' );
 		wp_register_style( self::SCRIPT, siteorigin_panels_url( 'assets/editor.css' ), array( 'wp-components', 'dashicons' ), self::version( 'editor.css' ) );
 		wp_register_style( 'siteorigin-panels-front', siteorigin_panels_url( 'assets/front.css' ), array(), self::version( 'front.css' ) );
-		wp_register_script( 'siteorigin-panels-front', siteorigin_panels_url( 'assets/front.js' ), array(), self::version( 'front.js' ), true );
+		Styles::register_scripts();
 		register_block_type(
 			dirname( SITEORIGIN_PANELS_BASE_FILE ),
 			array(
@@ -53,7 +53,7 @@ final class Editor {
 		);
 	}
 
-	private static function version( string $file ): string {
+	public static function version( string $file ): string {
 		$path = dirname( SITEORIGIN_PANELS_BASE_FILE ) . '/assets/' . $file;
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && is_file( $path ) ) {
 			return (string) filemtime( $path );

@@ -91,7 +91,8 @@ try {
 	$expect( substr_count( $footer, 'id="pl-sidebar"' ) === 2 && substr_count( $footer, '/* Layout sidebar */' ) === 1, 'Repeated layout printed duplicate styles.' );
 	$expect( strpos( $footer, '#A{color:blue}' ) === false && substr_count( $footer, '#A{color:red}' ) === 2, 'An obsolete queued change won the cascade.' );
 	$expect( 1 === substr_count( $footer, 'siteorigin-panels-front-css' ) && wp_style_is( 'siteorigin-panels-front', 'done' ), 'Late stylesheet did not print once.' );
-	$expect( 1 === substr_count( $footer, 'siteorigin-panels-front-js' ) && wp_script_is( 'siteorigin-panels-front', 'done' ), 'Late frontend script did not print once.' );
+	$expect( 1 === preg_match_all( '/\bid=["\x27]siteorigin-panels-front-js["\x27]/', $footer ) && wp_script_is( 'siteorigin-panels-front', 'done' ), 'Late frontend script did not print once.' );
+	$expect( 1 === substr_count( $footer, 'window.parallaxStyles=' ) && strpos( $footer, 'window.parallaxStyles=' ) < strpos( $footer, '/assets/front.js' ), 'Late settings print once, before the external script.' );
 	$expect( strpos( $returned, '/* Layout discarded */' ) !== false && strpos( $returned, 'visible' ) === false, 'Discarded layout consumed another layout’s rules.' );
 	$expect( strpos( $footer, '/* Layout visible */' ) !== false && strpos( $footer, 'discarded' ) === false, 'Max-priority callback lost an earlier layout.' );
 	preg_match_all( '/<style [^>]*id="(siteorigin-panels-layouts-footer[^"]*)"/', $footer . $returned, $ids );

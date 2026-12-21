@@ -90,7 +90,7 @@ final class Preferences {
 					'legacy' => __( 'Legacy', 'siteorigin-panels' ),
 				)
 			),
-			'parallax-mobile' => self::control( __( 'Enable parallax on mobile', 'siteorigin-panels' ) ),
+			'parallax-mobile' => self::control( __( 'Disable parallax on mobile', 'siteorigin-panels' ) ),
 			'parallax-motion' => self::control( __( 'Legacy motion', 'siteorigin-panels' ), 'float' ),
 			'parallax-delay'  => self::control( __( 'Delay', 'siteorigin-panels' ), 'float' ),
 			'parallax-scale'  => self::control( __( 'Image scale', 'siteorigin-panels' ), 'float' ),
