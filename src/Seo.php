@@ -81,7 +81,7 @@ final class Seo {
 		if ( ! self::readable( $post, $static ) ) {
 			return null;
 		}
-		$classic = Layout::validate( Layout::decode( get_post_meta( $post->ID, 'panels_data', true ) ), true );
+		$classic = Layout::validate( Layout::decode( Sources::classic( $post->ID ) ), true );
 		if ( ! $classic && ! has_block( Editor::BLOCK, $post->post_content ) ) {
 			return null;
 		}

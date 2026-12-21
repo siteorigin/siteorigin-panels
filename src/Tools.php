@@ -32,7 +32,7 @@ final class Tools {
 		}
 	}
 
-	private static function link( int $id ): string {
+	public static function link( int $id ): string {
 		return add_query_arg(
 			array(
 				'page' => self::SLUG,
@@ -63,7 +63,7 @@ final class Tools {
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
 			return;
 		}
-		if ( get_post_meta( $id, 'panels_data', true ) && siteorigin_panels_setting( 'live-editor-quick-link' ) ) {
+		if ( Sources::classic( $id ) && siteorigin_panels_setting( 'live-editor-quick-link' ) ) {
 			$bar->add_node(
 				array(
 					'id'    => 'siteorigin-panels-live-editor',
@@ -136,10 +136,11 @@ final class Tools {
 			return;
 		}
 		$labels = array(
-			'builder' => __( 'Classic Page Builder', 'siteorigin-panels' ),
-			'block'   => __( 'SiteOrigin Layout block', 'siteorigin-panels' ),
-			'mixed'   => __( 'Mixed block page', 'siteorigin-panels' ),
-			'content' => __( 'WordPress content', 'siteorigin-panels' ),
+			'builder'   => __( 'Classic Page Builder', 'siteorigin-panels' ),
+			'block'     => __( 'SiteOrigin Layout block', 'siteorigin-panels' ),
+			'mixed'     => __( 'Mixed block page', 'siteorigin-panels' ),
+			'secondary' => __( 'Older Page Builder layout', 'siteorigin-panels' ),
+			'content'   => __( 'WordPress content', 'siteorigin-panels' ),
 		);
 		echo '<h2>', esc_html( get_the_title( $id ) ), '</h2><p>', esc_html( $labels[ $plan['source'] ] ), ' · ',
 			/* translators: %d is the number of layout rows. */
@@ -159,11 +160,17 @@ final class Tools {
 			foreach ( $plan['choices'] as $to => $label ) {
 				echo '<option value="', esc_attr( $to ), '">', esc_html( $label ), '</option>';
 			}
-			echo '</select></label><label><input type="checkbox" name="in_place" value="1"> ',
-				esc_html__( 'Update the original page', 'siteorigin-panels' ), '</label></div><p>',
-				esc_html__( 'By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original.', 'siteorigin-panels' ),
-				'</p><p>', esc_html__( 'Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor.', 'siteorigin-panels' ), '</p>';
-			submit_button( __( 'Apply conversion', 'siteorigin-panels' ) );
+			echo '</select></label>';
+			if ( $plan['source'] === 'secondary' ) {
+				echo '</div>';
+				submit_button( __( 'Create recovery draft', 'siteorigin-panels' ) );
+			} else {
+				echo '<label><input type="checkbox" name="in_place" value="1"> ',
+					esc_html__( 'Update the original page', 'siteorigin-panels' ), '</label></div><p>',
+					esc_html__( 'By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original.', 'siteorigin-panels' ),
+					'</p><p>', esc_html__( 'Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor.', 'siteorigin-panels' ), '</p>';
+				submit_button( __( 'Apply conversion', 'siteorigin-panels' ) );
+			}
 			echo '</form>';
 		}
 		echo '</div>';

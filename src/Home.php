@@ -58,7 +58,7 @@ final class Home {
 			if ( ! $id || get_post_type( $id ) !== 'page' || get_post_status( $id ) === 'trash' ) {
 				continue;
 			}
-			if ( metadata_exists( 'post', $id, 'panels_data' ) ) {
+			if ( metadata_exists( 'post', $id, 'panels_data' ) && ! Sources::secondary( $id ) ) {
 				return $id;
 			}
 		}

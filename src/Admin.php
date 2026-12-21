@@ -18,6 +18,8 @@ final class Admin {
 	public function __construct() {
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
 		add_action( 'save_post', array( $this, 'save_post' ), 20 );
+		add_action( 'post_updated', array( Sources::class, 'updated' ), 5, 3 );
+		add_action( 'deleted_post_meta', array( Sources::class, 'removed' ), 10, 3 );
 		Revisions::single();
 		add_filter( 'wp_insert_post_data', array( $this, 'preserveSource' ), 96, 2 );
 		add_filter( 'preview_post_link', array( PostPreview::class, 'link' ), 10, 2 );
@@ -31,7 +33,7 @@ final class Admin {
 			return false;
 		}
 		$normalized = strtolower( trim( remove_accents( wp_unslash( $name ) ) ) );
-		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, '_so_layout_revision' ), true );
+		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, '_so_layout_revision' ), true );
 	}
 
 	public static function protectedMeta( $protected, $key, $type ) {
@@ -61,6 +63,10 @@ final class Admin {
 			delete_transient( $key );
 			echo '<div role="alert" class="notice notice-error"><p>', esc_html( $message ), '</p></div>';
 		}
+	}
+
+	public static function writing(): bool {
+		return self::$lock > 0;
 	}
 
 	public function with_save_guard( $callback ) {
@@ -195,6 +201,9 @@ final class Admin {
 		if ( is_array( $data ) ) {
 			update_metadata( 'post', $revision, 'panels_data', wp_slash( $data ) );
 		}
+		if ( get_post_meta( $parent, Sources::ARCHIVED, true ) ) {
+			update_metadata( 'post', $revision, Sources::ARCHIVED, 1 );
+		}
 		update_metadata( 'post', $revision, '_so_layout_revision', 1 );
 	}
 
@@ -205,6 +214,11 @@ final class Admin {
 		$value = get_post_meta( $revision, 'panels_data', true );
 		if ( Layout::validate( $value, true ) ) {
 			update_post_meta( $id, 'panels_data', wp_slash( $value ) );
+			if ( get_post_meta( $revision, Sources::ARCHIVED, true ) ) {
+				update_post_meta( $id, Sources::ARCHIVED, 1 );
+			} else {
+				delete_post_meta( $id, Sources::ARCHIVED );
+			}
 		} elseif ( get_post_meta( $revision, '_so_layout_revision', true ) ) {
 			delete_post_meta( $id, 'panels_data' );
 		}
@@ -214,6 +228,9 @@ final class Admin {
 		if ( self::$lock || ! $id || ! isset( $_POST['panels_data'] ) || ! is_string( $_POST['_sopanels_nonce'] ?? null ) ||
 			( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $id ) ||
 			wp_is_post_autosave( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			return false;
+		}
+		if ( Sources::secondary( $id ) ) {
 			return false;
 		}
 		$nonce = wp_unslash( $_POST['_sopanels_nonce'] );
@@ -283,6 +300,9 @@ final class Admin {
 			return new \WP_Error( 'cannot_edit', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
 		}
 		$stored = get_post_meta( $id, 'panels_data', true );
+		if ( Sources::secondary( $post, $stored ) ) {
+			return new \WP_Error( 'so_block_document', __( 'This page is edited with blocks. Recover its older layout as a draft from Page Builder tools.', 'siteorigin-panels' ) );
+		}
 		if ( ! Layout::forWrite( $input, $stored ) ) {
 			throw new \InvalidArgumentException( __( 'The saved layout was kept because the submitted layout was incomplete.', 'siteorigin-panels' ) );
 		}
@@ -320,7 +340,7 @@ final class Admin {
 	}
 
 	public function copy_content_to_post( $post, $post_id, $panels_data ) {
-		if ( ! siteorigin_panels_setting( 'copy-content' ) || ! Layout::validate( $panels_data, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( ! siteorigin_panels_setting( 'copy-content' ) || Sources::secondary( $post_id ) || ! Layout::validate( $panels_data, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return false;
 		}
 		return $this->with_save_guard(

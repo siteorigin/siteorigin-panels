@@ -38,7 +38,7 @@ final class Sidebars {
 		}
 		$page = $this->lookup( $path );
 		if ( $page && is_post_publicly_viewable( $page ) && empty( $page->post_password ) ) {
-			$this->project( (int) $page->ID, get_post_meta( $page->ID, 'panels_data', true ) );
+			$this->project( (int) $page->ID, Sources::classic( $page->ID ) );
 		}
 	}
 

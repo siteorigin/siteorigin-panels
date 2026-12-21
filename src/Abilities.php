@@ -185,7 +185,8 @@ final class Abilities {
 		$next = LayoutChanges::prepare( $next, $before, $post, 'meta', $kept );
 		BeforeWrite::run( $next, $id, 'meta', null );
 		$empty = ! $next['widgets'] && ! $next['grids'];
-		$copy  = ! $empty && siteorigin_panels_setting( 'copy-content' ) ? new Mirror( $next ) : null;
+		// A targeted metadata edit on a mixed post must preserve the live block document.
+		$copy  = ! $empty && ! Sources::secondary( $post, $before ) && siteorigin_panels_setting( 'copy-content' ) ? new Mirror( $next ) : null;
 		$saved = Documents::write( $id, $empty ? null : $next, $copy, ! $before && $post->post_content !== '' );
 		if ( is_wp_error( $saved ) ) {
 			return $this->decline( $id, $saved->get_error_message(), 'meta' );

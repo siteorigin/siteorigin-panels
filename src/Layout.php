@@ -161,7 +161,7 @@ final class Layout {
 	public static function get( $id, $value = false ) {
 		if ( $value === false ) {
 			if ( is_numeric( $id ) && (int) $id > 0 ) {
-				$value = get_post_meta( (int) $id, 'panels_data', true );
+				$value = Sources::classic( (int) $id );
 			} elseif ( $id === 'home' ) {
 				$value = siteorigin_panels_get_home_page_data();
 			} elseif ( is_string( $id ) ) {

@@ -55,6 +55,9 @@ final class PostPreview {
 	}
 
 	public static function layout( int $id ) {
+		if ( Sources::secondary( $id ) ) {
+			return '';
+		}
 		if ( self::viewing( $id ) ) {
 			$ticket = $_GET['so_layout_preview'] ?? '';
 			$nonce  = $_GET['so_preview_nonce'] ?? '';

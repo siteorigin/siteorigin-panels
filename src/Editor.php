@@ -32,6 +32,7 @@ final class Editor {
 			'wp-hooks',
 			'wp-dom-ready',
 			'wp-plugins',
+			'wp-notices',
 		);
 		if ( wp_script_is( 'wp-block-serialization-default-parser', 'registered' ) ) {
 			$deps[] = 'wp-block-serialization-default-parser';
@@ -63,6 +64,9 @@ final class Editor {
 
 	public static function choose( $allowed, $post ) {
 		if ( ! $allowed || ! $post || ! in_array( $post->post_type, Settings::single()->types(), true ) ) {
+			return $allowed;
+		}
+		if ( Sources::secondary( $post ) ) {
 			return $allowed;
 		}
 		if ( ( isset( $_GET['siteorigin_panels'] ) || isset( $_GET['siteorigin-page-builder'] ) ) && current_user_can( 'edit_post', $post->ID ) ) {
@@ -107,6 +111,11 @@ final class Editor {
 	}
 
 	public static function box( $post ) {
+		if ( Sources::secondary( $post ) ) {
+			echo '<p>', esc_html__( 'This post uses WordPress blocks. Its older Page Builder layout is still available.', 'siteorigin-panels' ),
+				' <a href="', esc_url( Tools::link( $post->ID ) ), '">', esc_html__( 'Review recovery options', 'siteorigin-panels' ), '</a></p>';
+			return;
+		}
 		wp_nonce_field( 'so-panels-' . $post->ID, '_sopanels_nonce', false );
 		printf( '<input type="hidden" name="so_panels_document_version" value="%s">', esc_attr( Drafts::version( (int) $post->ID ) ) );
 		self::mount( 'panels_data', self::document( $post->ID ), 'data-so-post' );
@@ -226,6 +235,12 @@ final class Editor {
 				)
 			),
 		);
+		if ( $id && current_user_can( 'edit_post', $id ) && in_array( $post->post_type, Settings::single()->types(), true ) && Sources::secondary( $post ) ) {
+			$config['legacyLayout'] = array(
+				'toolsUrl'  => Tools::link( $id ),
+				'editorUrl' => get_edit_post_link( $id, 'raw' ),
+			);
+		}
 		$config = apply_filters( 'siteorigin_panels_editor_config', $config );
 		$json   = wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( $json !== false ) {
@@ -307,7 +322,7 @@ final class Editor {
 
 	public static function state( $states, $post ) {
 		if ( siteorigin_panels_setting( 'admin-post-state' ) &&
-			( get_post_meta( $post->ID, 'panels_data', true ) || has_block( self::BLOCK, $post->post_content ) ) ) {
+			( Sources::classic( $post->ID ) || has_block( self::BLOCK, $post->post_content ) ) ) {
 			$states['siteorigin-panels'] = __( 'Page Builder', 'siteorigin-panels' );
 		}
 		return $states;

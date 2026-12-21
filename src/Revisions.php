@@ -29,7 +29,8 @@ final class Revisions {
 	}
 
 	public function changed( $changed, $last, $post ) {
-		return $changed || get_post_meta( $post->ID, 'panels_data', true ) !== get_post_meta( $last->ID, 'panels_data', true );
+		return $changed || get_post_meta( $post->ID, 'panels_data', true ) !== get_post_meta( $last->ID, 'panels_data', true ) ||
+			get_post_meta( $post->ID, Sources::ARCHIVED, true ) !== get_post_meta( $last->ID, Sources::ARCHIVED, true );
 	}
 
 	public function save_post( $post_id, $post ) {

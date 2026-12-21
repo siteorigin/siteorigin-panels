@@ -34,6 +34,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 022b27b4, ce3d8dcf, d050abdf | A second post update can change a translated URL or move a published event to draft. Keep the slug stable and let Events Manager skip its second publishing pass. Its bulk copier cannot preserve structured widget settings. | tests/mirrors.php exercises the WordPress slug filter, real event creation and duplication with punctuation, and the older and current WP Event Manager description hooks. |
 | 46e60a71, dc2c00c3, d8abf973 | Checkbox and repeater values can include numeric index zero. Keep custom field data with the layout and avoid saving a sidebar widget from a form preview. | tests/custom-fields.php runs with and without ACF. The editor tests also exercise actual ACF controls in classic pages and Gutenberg. |
 | 69220d29, 975bfa9a | Widget validation should never cause a WP Rocket site purge. Lazy background loaders must leave overlay opacity and parallax intact. | tests/cache.php uses a local purge callback. tests/backgrounds.browser.mjs checks the installed Lazy Load plugin, both with and without scripting. |
+| Widgets Bundle 2b409637, Page Builder 5acccc76 and 370addd6 | A stale classic layout can hide a newer widget block. Preserve both versions for editors and keep explicit block indices for API clients. | tests/sources.php exercises nested widget blocks, revisions after clearing every block and draft recovery without deleting metadata. |
 
 ## Reviewing changes
 

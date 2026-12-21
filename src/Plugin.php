@@ -89,7 +89,7 @@ final class Plugin {
 
 	public function get_home_page_data() {
 		$id   = get_option( 'page_on_front' ) ?: get_option( 'siteorigin_panels_home_page_id' );
-		$data = $id ? get_post_meta( $id, 'panels_data', true ) : false;
+		$data = $id ? Sources::classic( $id ) : false;
 		if ( ! $data && siteorigin_panels_setting( 'home-page-default' ) ) {
 			$available = apply_filters( 'siteorigin_panels_prebuilt_layouts', array() );
 			$data      = $available[ siteorigin_panels_setting( 'home-page-default' ) ] ?? array();
