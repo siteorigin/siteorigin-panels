@@ -17,7 +17,6 @@ class Home {
 
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
-		add_action( 'after_switch_theme', array( $this, 'template' ) );
 	}
 
 	public function admin_menu() {
@@ -67,7 +66,7 @@ class Home {
 
 	private function source( int $id ) {
 		if ( $id ) {
-			return Layout::validate( get_post_meta( $id, 'panels_data', true ), true );
+			return Layout::validate( Layout::decode( get_post_meta( $id, 'panels_data', true ) ), true );
 		}
 		$key      = siteorigin_panels_setting( 'home-page-default' ) ?: 'default_home';
 		$patterns = Library::catalog( $key );
@@ -133,15 +132,18 @@ class Home {
 				return;
 			}
 		}
-		try {
-			$result = Admin::single()->save( $id, $doc );
-		} catch ( \InvalidArgumentException $error ) {
-			Admin::notice( $error->getMessage() );
-			return;
-		}
-		if ( is_wp_error( $result ) ) {
-			Admin::notice( $result->get_error_message() );
-			return;
+		// Switching the home page on or off must not resave an untouched layout.
+		if ( $created || isset( $_POST['panels_data'] ) ) {
+			try {
+				$result = Admin::single()->save( $id, $doc );
+			} catch ( \InvalidArgumentException $error ) {
+				Admin::notice( $error->getMessage() );
+				return;
+			}
+			if ( is_wp_error( $result ) ) {
+				Admin::notice( $result->get_error_message() );
+				return;
+			}
 		}
 		$active = $this->active( $id );
 		if ( $activate || $active ) {

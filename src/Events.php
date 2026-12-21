@@ -68,12 +68,7 @@ class Events {
 		$this->copies = max( 0, $this->copies - 1 );
 		$from         = (int) ( $source_event->post_id ?? 0 );
 		$to           = (int) ( $duplicated_event->post_id ?? 0 );
-		if ( $from > 0 && $to > 0 && $from !== $to ) {
-			$layout = Sources::classic( $from );
-			if ( is_array( $layout ) && $layout ) {
-				update_post_meta( $to, 'panels_data', wp_slash( $layout ) );
-			}
-		}
+		Sources::duplicate( $from, $to );
 		return $duplicated_event;
 	}
 }

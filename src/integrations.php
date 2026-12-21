@@ -70,13 +70,7 @@ function siteorigin_panels_lsow_settings_update( $old_value, $value, $option ) {
 function siteorigin_panels_jetpack_copy_post( $source_post, $target_post_id ) {
 	$from = $source_post instanceof WP_Post ? $source_post->ID : (int) $source_post;
 	$to   = $target_post_id instanceof WP_Post ? $target_post_id->ID : (int) $target_post_id;
-	if ( $from <= 0 || $to <= 0 || $from === $to || ! get_post( $to ) || metadata_exists( 'post', $to, 'panels_data' ) ) {
-		return;
-	}
-	$layout = Sources::classic( $from );
-	if ( is_array( $layout ) && $layout ) {
-		add_post_meta( $to, 'panels_data', wp_slash( $layout ), true );
-	}
+	Sources::duplicate( $from, $to );
 }
 
 function siteorigin_panels_photon_exclude_parallax( $skip, $src, $tag ) {

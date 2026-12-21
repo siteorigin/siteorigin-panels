@@ -319,6 +319,7 @@ final class Widgets {
 	}
 
 	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array(), $report = null, $orderSource = null ): array {
+		$old = Layout::decode( $old );
 		$doc = Layout::forWrite( $data, $old ?? $orderSource );
 		if ( $doc === null || $depth > Layout::MAX_DEPTH ) {
 			throw new \InvalidArgumentException( __( 'This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels' ) );

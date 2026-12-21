@@ -83,6 +83,11 @@ try {
 	$expect( (int) get_option( 'page_on_front' ) === $id && get_post_status( $id ) === 'publish', 'New home page active' );
 	$expect( strpos( get_post_field( 'post_content', $id ), 'Coastal walks' ) !== false, 'Portable copy saved' );
 	$expect( get_post_field( 'post_content', $front ) === 'Original front page' && get_post_status( $front ) === 'publish', 'Previous front page untouched' );
+	$expect( has_action( 'after_switch_theme', array( $admin, 'update_home_on_theme_change' ) ) === 10, 'Extensions must be able to remove the home template callback.' );
+	$homeData = get_post_meta( $id, 'panels_data', true );
+	$encoded  = wp_json_encode( wp_json_encode( $homeData ) );
+	update_post_meta( $id, 'panels_data', wp_slash( $encoded ) );
+	$expect( SiteOrigin_Panels::single()->get_home_page_data() === $homeData, 'Themes must receive the decoded home layout.' );
 	$_POST['panels_data'] = 'null';
 	$admin->save_home_page();
 	$expect( ! $admin->home_page_saved(), 'A later invalid submission resets the saved flag' );
@@ -99,6 +104,7 @@ try {
 	$_POST['_sopanels_home_nonce'] = wp_create_nonce( 'save' );
 	$admin->save_home_page();
 	$expect( $admin->home_page_saved() && get_post_status( $id ) === 'draft', 'Disabled builder page returned to draft' );
+	$expect( get_post_meta( $id, 'panels_data', true ) === $encoded, 'Switching home page status rewrote its JSON layout.' );
 	$expect( (int) get_option( 'page_on_front' ) === $front && get_option( 'show_on_front' ) === 'page', 'Previous front page restored' );
 	$expect( Home::single()->target() === $id, 'Disabled layout remains available' );
 	$_POST['panels_data'] = wp_slash( wp_json_encode( Layout::emptyLayout() ) );

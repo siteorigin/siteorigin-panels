@@ -229,7 +229,11 @@ class Abilities {
 		if ( ! $post ) {
 			return $this->decline( $id, __( 'Choose an existing post.', 'siteorigin-panels' ) );
 		}
-		$before  = is_array( $old_panels_data ) ? $old_panels_data : array();
+		$before = Layout::decode( $old_panels_data );
+		if ( ! $before && $old_panels_data ) {
+			return $this->decline( $id, __( 'Recover the unreadable layout before updating it.', 'siteorigin-panels' ), 'meta' );
+		}
+		$before  = $before ?: array();
 		$kept    = array();
 		$objects = array();
 		$next    = $this->input( $panels_data, $objects, $before );

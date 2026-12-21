@@ -84,10 +84,10 @@ class Layouts {
 			return new \WP_Error( 'rest_layout_not_found', __( 'The post could not be found.', 'siteorigin-panels' ), array( 'status' => 404 ) );
 		}
 		$entries = array();
-		$classic = get_post_meta( $id, 'panels_data', true );
+		$classic = Layout::decode( get_post_meta( $id, 'panels_data', true ) );
 		if ( $classic ) {
 			$classic = apply_filters( 'siteorigin_panels_data', $classic, $id );
-			if ( $classic ) {
+			if ( is_array( $classic ) && $classic ) {
 				$entries[] = array(
 					'storage'     => 'meta',
 					'block_index' => null,
@@ -103,7 +103,7 @@ class Layouts {
 				'panels_data' => $entry['panels_data'],
 			);
 		}
-		$source = $classic ? ( $blocks ? 'mixed' : 'meta' ) : ( $blocks ? 'block' : 'none' );
+		$source = is_array( $classic ) && $classic ? ( $blocks ? 'mixed' : 'meta' ) : ( $blocks ? 'block' : 'none' );
 		return array(
 			'post_id' => $id,
 			'source'  => $source,

@@ -55,6 +55,18 @@ final class Sources {
 		return self::secondary( $id, $data ) ? '' : $data;
 	}
 
+	/** A provider can notify us twice. Keep a draft's own edits and the source's original encoding. */
+	public static function duplicate( int $from, int $to ) {
+		if ( $from <= 0 || $to <= 0 || $from === $to || ! get_post( $to ) || wp_is_post_revision( $to ) ||
+			metadata_exists( 'post', $to, 'panels_data' ) ) {
+			return;
+		}
+		$layout = self::classic( $from );
+		if ( Layout::validate( Layout::decode( $layout ), true ) ) {
+			add_post_meta( $to, 'panels_data', wp_slash( $layout ), true );
+		}
+	}
+
 	public static function updated( $id, $after, $before ) {
 		if ( Admin::writing() || $after->post_type === 'revision' || $after->post_content === $before->post_content ||
 			! has_blocks( $before->post_content ) || ! get_post_meta( $id, 'panels_data', true ) ) {

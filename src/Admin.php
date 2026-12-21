@@ -29,6 +29,7 @@ class Admin {
 		add_action( 'add_meta_boxes', array( $this, 'add_meta_boxes' ), 10, 2 );
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
 		add_action( 'save_post', array( $this, 'save_post' ), 20 );
+		add_action( 'after_switch_theme', array( $this, 'update_home_on_theme_change' ) );
 		add_action( 'post_updated', array( Sources::class, 'updated' ), 5, 3 );
 		add_action( 'wp_loaded', array( Sources::class, 'preserveBundleLayouts' ), 100 );
 		add_action( 'rest_api_init', array( Sources::class, 'preserveBundleLayouts' ), 100 );

@@ -172,7 +172,7 @@ class Plugin {
 
 	public function get_home_page_data() {
 		$id   = get_option( 'page_on_front' ) ?: get_option( 'siteorigin_panels_home_page_id' );
-		$data = $id ? Sources::classic( $id ) : false;
+		$data = $id ? Layout::decode( Sources::classic( $id ) ) : false;
 		if ( ! $data && siteorigin_panels_setting( 'home-page-default' ) ) {
 			$available = Library::catalog( siteorigin_panels_setting( 'home-page-default' ), (int) $id );
 			$data      = $available[ siteorigin_panels_setting( 'home-page-default' ) ] ?? array();
