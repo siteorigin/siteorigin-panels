@@ -37,6 +37,7 @@ This record links older commits on the develop branch to observable behavior in 
 | Widgets Bundle 2b409637, Page Builder 5acccc76 and 370addd6 | A stale classic layout can hide a newer widget block. Preserve both versions for editors and keep explicit block indices for API clients. | tests/sources.php exercises nested widget blocks, revisions after clearing every block and draft recovery without deleting metadata. |
 | 900d31cd, 2d16ff34, 2738c76f, df057bfb | Popup Maker supplies a popup ID independent of the current page. PageLayer templates and product tabs must not consume the main layout. Jetpack can send a post object when duplicating a document. | tests/integrations.php invokes Popup Maker, PageLayer, Yikes for WooCommerce and Jetpack Copy Post on isolated installations. |
 | 17c20d93, 84bb32bd, ddbc195e, 674bd8ec, ea130004, a81a1dbb | Ticker assets can disrupt another editor. Empty device settings must remain disabled. Livemesh can change its widget list, Vantage uses historical padding and AMP retired its Text subclass. | tests/integrations.php tests Ditty, Widget Options, Livemesh, Vantage and AMP, and exercises the Gravity Forms callback contract separately. |
+| f96deb1a, 6c072dcd | Some widget extensions register controls only on WordPress admin requests and use the post context. Isolate each form so it cannot change the ID used by other extensions. | tests/core-widgets.php checks the widget registry. tests/polylang.php verifies that an omitted language selector preserves the saved choice. |
 
 ## Reviewing changes
 

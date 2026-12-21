@@ -235,6 +235,13 @@ final class Editor {
 				)
 			),
 		);
+		if ( Compatibility::optionFields() ) {
+			wp_enqueue_script( 'jquery-ui-tabs' );
+			$config['widgetFormAjax'] = array(
+				'url'   => admin_url( 'admin-ajax.php' ),
+				'nonce' => wp_create_nonce( 'siteorigin-widget-input' ),
+			);
+		}
 		if ( $id && current_user_can( 'edit_post', $id ) && in_array( $post->post_type, Settings::single()->types(), true ) && Sources::secondary( $post ) ) {
 			$config['legacyLayout'] = array(
 				'toolsUrl'  => Tools::link( $id ),
@@ -274,14 +281,15 @@ final class Editor {
 			$custom         = strpos( get_class( $widget ), 'SiteOrigin_Panels_' ) === 0;
 			$id             = Widgets::catalogKey( $key, $widget );
 			$catalog[ $id ] = array(
-				'class'       => $id,
-				'name'        => wp_strip_all_tags( (string) $widget->name ),
-				'id_base'     => $widget->id_base,
-				'description' => wp_strip_all_tags( (string) ( $widget->widget_options['description'] ?? '' ) ),
-				'groups'      => $widget->widget_options['panels_groups'] ?? array( $bundle || $custom ? 'siteorigin' : 'wordpress' ),
-				'icon'        => $widget->widget_options['panels_icon'] ?? 'dashicons-screenoptions',
-				'isBundle'    => $bundle,
-				'acf'         => (bool) AdvancedFields::groups( $widget->id_base ),
+				'class'          => $id,
+				'name'           => wp_strip_all_tags( (string) $widget->name ),
+				'id_base'        => $widget->id_base,
+				'description'    => wp_strip_all_tags( (string) ( $widget->widget_options['description'] ?? '' ) ),
+				'groups'         => $widget->widget_options['panels_groups'] ?? array( $bundle || $custom ? 'siteorigin' : 'wordpress' ),
+				'icon'           => $widget->widget_options['panels_icon'] ?? 'dashicons-screenoptions',
+				'isBundle'       => $bundle,
+				'acf'            => (bool) AdvancedFields::groups( $widget->id_base ),
+				'formExtensions' => Compatibility::optionFields(),
 			);
 		}
 		return (array) apply_filters( 'siteorigin_panels_widgets', $catalog );

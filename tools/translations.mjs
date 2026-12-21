@@ -135,7 +135,12 @@ for (const [id, names] of [...fields].sort(([a], [b]) => (a < b ? -1 : a > b ? 1
 }
 output(1, '</siteorigin-widgets>');
 output(1, '<custom-fields>');
-for (const name of ['panels_data', '_so_layout_revision', '_so_before_conversion']) {
+for (const name of [
+	'panels_data',
+	'_so_layout_revision',
+	'_so_before_conversion',
+	'_so_archived_layout',
+]) {
 	output(2, '<custom-field action="ignore">' + name + '</custom-field>');
 }
 output(1, '</custom-fields>');

@@ -57,7 +57,7 @@ final class Events {
 		if ( $this->copies && is_array( $meta ) ) {
 			// The bulk event copier cannot round-trip widget arrays. Conversion
 			// snapshots and revision history belong to the source page alone.
-			unset( $meta['panels_data'], $meta[ Documents::BACKUP ] );
+			unset( $meta['panels_data'], $meta[ Documents::BACKUP ], $meta[ Sources::ARCHIVED ] );
 		}
 		return $meta;
 	}
@@ -67,7 +67,7 @@ final class Events {
 		$from         = (int) ( $source->post_id ?? 0 );
 		$to           = (int) ( $copy->post_id ?? 0 );
 		if ( $from > 0 && $to > 0 && $from !== $to ) {
-			$layout = get_post_meta( $from, 'panels_data', true );
+			$layout = Sources::classic( $from );
 			if ( is_array( $layout ) && $layout ) {
 				update_post_meta( $to, 'panels_data', wp_slash( $layout ) );
 			}

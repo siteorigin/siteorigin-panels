@@ -114,16 +114,44 @@ final class Compatibility {
 
 	/** REST validation runs the widget update filters but never commits a page. */
 	public static function validation( callable $work ) {
-		$tag      = 'widget_update_callback';
-		$purge    = 'rocket_widget_update_callback';
-		$priority = has_filter( $tag, $purge );
+		return self::without( 'widget_update_callback', 'rocket_widget_update_callback', $work );
+	}
+
+	public static function optionFields(): bool {
+		return class_exists( 'WP_Widget_Options' ) && ( $GLOBALS['widget_options']['siteorigin'] ?? '' ) === 'activate';
+	}
+
+	/** Widget Options expects a temporary ID. Other extensions need the normal WordPress ID. */
+	public static function extendForm( $widget, $status, &$values ) {
+		$provider = 'widgetopts_in_widget_form';
+		$active   = has_action( 'in_widget_form', $provider ) !== false;
+		self::without(
+			'in_widget_form',
+			$provider,
+			static function () use ( $widget, $status, &$values ) {
+				do_action_ref_array( 'in_widget_form', array( &$widget, &$status, &$values ) );
+			}
+		);
+		if ( $active && self::optionFields() && function_exists( $provider ) ) {
+			Widgets::isolated(
+				$widget,
+				static function () use ( $widget, $status, $values ) {
+					$widget->id = 'temp';
+					widgetopts_in_widget_form( $widget, $status, $values );
+				}
+			);
+		}
+	}
+
+	private static function without( string $tag, string $callback, callable $work ) {
+		$priority = has_filter( $tag, $callback );
 		if ( $priority === false ) {
 			return $work();
 		}
 		// Keep the original callback order and accepted argument counts intact.
 		$original                     = $GLOBALS['wp_filter'][ $tag ];
 		$GLOBALS['wp_filter'][ $tag ] = clone $original;
-		remove_filter( $tag, $purge, $priority );
+		remove_filter( $tag, $callback, $priority );
 		try {
 			return $work();
 		} finally {

@@ -2,6 +2,8 @@
 /** Real Polylang term groups, the plugin's metadata copier and independent translated layouts. */
 use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Translations;
+use SiteOrigin\Panels\Sources;
+use SiteOrigin\Panels\Widgets;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! function_exists( 'PLL' ) ) {
 	throw new RuntimeException( 'Run on an isolated local Polylang site as administrator.' );
@@ -72,10 +74,43 @@ try {
 	$result = wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $pages + array( 'sync' => $sync ) ) ) );
 	$expect( ! is_wp_error( $result ), 'Could not set the group metadata.' );
 	clean_object_term_cache( $source, 'page' );
-	$input = array( '_thumbnail_id', 'panels_data', 'panels_data', Documents::BACKUP, '_so_layout_revision' );
+	$input = array( '_thumbnail_id', 'panels_data', 'panels_data', Documents::BACKUP, '_so_layout_revision', Sources::ARCHIVED );
 	$keys  = apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two );
 	$expect( count( array_keys( $keys, 'panels_data', true ) ) === 1 && in_array( '_thumbnail_id', $keys, true ), 'Linked translation missing its layout or duplicated keys.' );
 	$expect( ! in_array( Documents::BACKUP, $keys, true ) && ! in_array( '_so_layout_revision', $keys, true ), 'A translation received private restore metadata.' );
+	$expect( ! in_array( Sources::ARCHIVED, $keys, true ), 'A translation inherited another editor’s source decision.' );
+	$first = Widgets::update(
+		'WP_Widget_Text',
+		array(
+			'pll_lang' => $two,
+			'text'     => 'Une promenade',
+		),
+		array(),
+		true
+	);
+	$expect( $first['pll_lang'] === $two, 'The widget did not accept an installed language.' );
+	$second = Widgets::update( 'WP_Widget_Text', array( 'text' => 'Le sentier' ), $first, true );
+	$expect( $second['pll_lang'] === $two, 'An editor without the language field reset the widget language.' );
+	$third = Widgets::update(
+		'WP_Widget_Text',
+		array(
+			'pll_lang' => '0',
+			'text'     => 'All languages',
+		),
+		$second,
+		true
+	);
+	$expect( ! isset( $third['pll_lang'] ), 'An explicit all-languages selection did not clear the old language.' );
+	$fourth = Widgets::update(
+		'WP_Widget_Text',
+		array(
+			'pll_lang' => 'missing-language',
+			'text'     => 'A guide',
+		),
+		array(),
+		true
+	);
+	$expect( ! isset( $fourth['pll_lang'] ), 'Widget language must refer to an installed language.' );
 	$engine->copy( $source, $target, $two, true );
 	$expect( get_post_meta( $target, 'panels_data', true ) === $docs[ $one ], 'Polylang did not carry the grouped layout through its actual metadata API.' );
 	$engine->copy( $source, $independent, $three, true );

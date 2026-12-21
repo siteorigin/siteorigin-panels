@@ -94,7 +94,7 @@ final class Widgets {
 							$values = apply_filters( 'widget_form_callback', $values, $widget );
 							if ( $values !== false ) {
 								$status = $extensionsOnly ? null : $widget->form( $values );
-								do_action_ref_array( 'in_widget_form', array( &$widget, &$status, &$values ) );
+								Compatibility::extendForm( $widget, $status, $values );
 							}
 						} finally {
 							do_action( 'siteorigin_panels_after_widget_form', $widget, $values );
@@ -139,9 +139,10 @@ final class Widgets {
 		// a shared template. Core widgets discard options they do not own.
 		$edited = self::templateState( $input );
 		unset( $input['cpt_widget_edited'], $previous['cpt_widget_edited'] );
-		$widget  = self::resolve( $class, $input );
-		$edited += AdvancedFields::take( $widget, $input, $previous );
-		$options = self::widgetOptions( $input, $previous );
+		$widget   = self::resolve( $class, $input );
+		$edited  += AdvancedFields::take( $widget, $input, $previous );
+		$options  = self::widgetOptions( $input, $previous );
+		$options += self::language( $input, $previous );
 		if ( $limit ) {
 			$input = self::clean( $input );
 		}
@@ -168,6 +169,22 @@ final class Widgets {
 		}
 		$changed += $options;
 		return $edited + ( $limit ? self::clean( $changed ) : $changed );
+	}
+
+	/** Retain an existing language when the provider omits its admin-only selector. */
+	private static function language( array &$input, array $previous ): array {
+		$language = $input['pll_lang'] ?? $previous['pll_lang'] ?? '';
+		if ( ! is_string( $language ) || $language === '0' || $language === '' ) {
+			unset( $input['pll_lang'] );
+			return array();
+		}
+		if ( function_exists( 'pll_languages_list' ) && $language !== ( $previous['pll_lang'] ?? '' ) &&
+			! in_array( $language, (array) pll_languages_list( array( 'fields' => 'slug' ) ), true ) ) {
+			unset( $input['pll_lang'] );
+			return array();
+		}
+		$input['pll_lang'] = sanitize_key( $language );
+		return array( 'pll_lang' => $input['pll_lang'] );
 	}
 
 	/** Core widget updates omit extension fields when a provider is inactive. */
@@ -289,6 +306,7 @@ final class Widgets {
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
 				$state                += AdvancedFields::take( self::registered( $class ), $values, $saved );
 				$state                += self::widgetOptions( $values, $saved );
+				$state                += self::language( $values, $saved );
 				$nested                = Layout::decode( $values['panels_data'] ?? null );
 				$values['panels_data'] = StyleFields::forSave( self::prepare( $nested, $saved['panels_data'] ?? null, $limit, 1 + $depth ), $limit );
 				if ( empty( $values['builder_id'] ) || ! is_string( $values['builder_id'] ) ) {

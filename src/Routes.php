@@ -101,8 +101,18 @@ final class Routes {
 		if ( ! $class || ! is_array( $request['instance'] ) || ! Widgets::resolve( $class ) ) {
 			return self::error( __( 'Widget unavailable.', 'siteorigin-panels' ) );
 		}
-		$values = Widgets::clean( $request['instance'] );
-		return Widgets::form( $class, $values, ( $request['extensionsOnly'] ?? false ) === true );
+		$before = $GLOBALS['post'] ?? null;
+		try {
+			if ( ! empty( $request['postId'] ) ) {
+				$GLOBALS['post'] = get_post( (int) $request['postId'] );
+			}
+			$values = Widgets::clean( $request['instance'] );
+			return Widgets::form( $class, $values, ( $request['extensionsOnly'] ?? false ) === true );
+		} catch ( \InvalidArgumentException $error ) {
+			return self::error( $error->getMessage() );
+		} finally {
+			$GLOBALS['post'] = $before;
+		}
 	}
 
 	public static function widget( $request ) {
