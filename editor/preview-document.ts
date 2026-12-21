@@ -171,3 +171,35 @@ export function viewport(
 	const scale = available > 0 && fit ? Math.min(1, available / pixels) : 1;
 	return { pixels, scale };
 }
+
+/**
+ * A 100vh row grows with its own iframe. Fitting the frame to that row plus
+ * the next one on every resize would enlarge both indefinitely. Measure at
+ * the canvas height too. When content depends on viewport height, keep that
+ * viewport and clip any unused space. Ordinary tall layouts still fit in full.
+ */
+export function previewExtent(frame: HTMLIFrameElement, root: HTMLElement, inline: boolean) {
+	const cap = inline ? 12000 : 1600;
+	const clamp = (px: number) => Math.max(92, Math.min(cap, px));
+	const screen = clamp(frame.ownerDocument.defaultView?.innerHeight || 768);
+	const measure = () => Math.ceil(root.getBoundingClientRect().height) + 4;
+	const current = frame.contentWindow?.innerHeight;
+	const measured = measure();
+	const full = clamp(measured);
+	const probe = current === screen ? full : screen;
+	if (current !== probe) {
+		const original = frame.style.height;
+		let second: number;
+		try {
+			frame.style.height = probe + 'px';
+			second = measure();
+		} finally {
+			frame.style.height = original;
+		}
+		if (Math.abs(second - measured) > 1) {
+			const atScreen = current === screen ? measured : second;
+			return { frame: screen, visible: Math.min(screen, clamp(atScreen)) };
+		}
+	}
+	return { frame: full, visible: full };
+}

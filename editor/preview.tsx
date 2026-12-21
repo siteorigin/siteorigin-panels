@@ -1,7 +1,14 @@
 import { config, failure, legacy, post, widgetTitle, widgetSubtitle } from './config.ts';
 import { usePostId } from './context.ts';
 import { indexTargets, widgetAt, write, type Page, type Target } from './layout.ts';
-import { plainLayout, shell, replaceContents, viewport, type Device } from './preview-document.ts';
+import {
+	plainLayout,
+	shell,
+	replaceContents,
+	viewport,
+	previewExtent,
+	type Device,
+} from './preview-document.ts';
 import { editable, permissions, type Supports } from './supports.ts';
 import { Busy, Button, Message, Switch } from './ui.tsx';
 const { useEffect, useRef, useState, useLayoutEffect } = wp.element;
@@ -119,7 +126,7 @@ export function Preview({
 	const [message, problem] = useState('');
 	const [result, display] = useState<Snapshot | null>(null);
 	const generation = useRef(0);
-	const [height, size] = useState(145);
+	const [extent, size] = useState({ frame: 145, visible: 145 });
 	const [error, failed] = useState('');
 	const interactive = !!edit;
 	useEffect(() => {
@@ -266,20 +273,27 @@ export function Preview({
 		doc.addEventListener('click', activate, true);
 		doc.addEventListener('keydown', activate, true);
 		doc.addEventListener('auxclick', activate, true);
+		const host = frame.current?.ownerDocument.defaultView;
 		function measure() {
-			if (!root) return;
-			const next = Math.ceil(root.getBoundingClientRect().height);
-			size(Math.max(92, Math.min(inline ? 12000 : 1600, next + 4)));
+			if (!root || !frame.current) return;
+			if (!live) {
+				const next = previewExtent(frame.current, root, inline);
+				size((old) =>
+					old.frame === next.frame && old.visible === next.visible ? old : next,
+				);
+			}
 			if (scroll.current > 0) {
 				frame.current?.contentWindow?.scrollTo(0, scroll.current);
 				scroll.current = 0;
 			}
 		}
-		const resize = new ResizeObserver(measure);
-		resize.observe(root);
+		const resize = !live ? new ResizeObserver(measure) : undefined;
+		resize?.observe(root);
+		if (!live) host?.addEventListener('resize', measure);
 		measure();
 		cleanup.current = () => {
-			resize.disconnect();
+			resize?.disconnect();
+			host?.removeEventListener('resize', measure);
 			doc.removeEventListener('click', activate, true);
 			doc.removeEventListener('keydown', activate, true);
 			doc.removeEventListener('auxclick', activate, true);
@@ -302,7 +316,7 @@ export function Preview({
 					? fit && space.height
 						? Math.ceil(space.height / scale)
 						: '100%'
-					: height,
+					: extent.frame,
 				width: live ? pixels : space.canvas || '100%',
 				transform: live && fit ? 'translateX(-50%) scale(' + scale + ')' : undefined,
 			}}
@@ -332,16 +346,14 @@ export function Preview({
 				<div ref={holder} className={'sop-viewport' + (fit ? ' sop-viewport--fit' : '')}>
 					{preview}
 				</div>
-			) : inline ? (
+			) : (
 				<div
 					ref={holder}
 					className="sop-inline-viewport"
-					style={{ height: result ? height : 0 }}
+					style={{ height: result ? extent.visible : 0 }}
 				>
 					{preview}
 				</div>
-			) : (
-				preview
 			)}
 		</div>
 	);

@@ -1,7 +1,58 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from '../editor/layout.ts';
-import { viewport, plainLayout } from '../editor/preview-document.ts';
+import { viewport, plainLayout, previewExtent } from '../editor/preview-document.ts';
+
+test('Fitting a passive preview keeps viewport heights stable and limits very tall documents', () => {
+	const style = { height: '147px' };
+	const frame = {
+		style,
+		ownerDocument: { defaultView: { innerHeight: 920 } },
+		contentWindow: {
+			get innerHeight() {
+				return parseInt(style.height, 10);
+			},
+		},
+	};
+	function fit(height, inline = true) {
+		const prior = style.height;
+		const root = {
+			getBoundingClientRect: () => ({ height: height(frame.contentWindow.innerHeight) }),
+		};
+		const result = previewExtent(frame, root, inline);
+		assert.equal(style.height, prior, 'A probe must restore the current frame style');
+		return result;
+	}
+	assert.deepEqual(
+		fit((h) => h + 120),
+		{ frame: 920, visible: 920 },
+	);
+	assert.deepEqual(
+		fit((h) => h / 2),
+		{ frame: 920, visible: 464 },
+	);
+	style.height = '920px';
+	assert.deepEqual(
+		fit((h) => h / 2),
+		{ frame: 920, visible: 464 },
+	);
+	assert.deepEqual(
+		fit(() => 2000.2),
+		{ frame: 2005, visible: 2005 },
+	);
+	assert.deepEqual(
+		fit(() => 2000.2, false),
+		{ frame: 1600, visible: 1600 },
+	);
+	assert.deepEqual(
+		fit(() => 18000),
+		{ frame: 12000, visible: 12000 },
+	);
+	assert.deepEqual(
+		fit(() => 10),
+		{ frame: 92, visible: 92 },
+	);
+});
 
 function layout(widgetClass, text) {
 	return read({

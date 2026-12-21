@@ -536,3 +536,82 @@ test(
 		);
 	},
 );
+
+test(
+	'Viewport-height widgets follow the canvas without growing their own Gutenberg preview',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 1440, height: 990 } });
+		const board = await gutenberg(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.settings['layout-block-default-mode'] = 'preview';
+		});
+		const content = (height) =>
+			'<div style="height:' +
+			height +
+			'" id="viewpoint">Viewpoint</div><p>After ' +
+			height +
+			'</p>';
+		await insert(page, {
+			panelsData: {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						content: content('100vh'),
+						panels_info: { class: 'WP_Widget_Custom_HTML', grid: 0, cell: 0, id: 0 },
+					},
+				],
+			},
+		});
+		const el = board.locator('iframe.sop-frame');
+		const preview = board.frameLocator('iframe.sop-frame');
+		async function measure(height) {
+			await preview.getByText('After ' + height, { exact: true }).waitFor();
+			const result = await el.evaluate(async (el) => {
+				const doc = el.contentDocument;
+				const main = doc.querySelector('main[data-so-preview]');
+				const heights = [];
+				for (let i = 0; i < 14; i++) {
+					await new Promise((resolve) => requestAnimationFrame(resolve));
+					heights.push(el.contentWindow.innerHeight);
+				}
+				return {
+					owner: el.ownerDocument.defaultView.innerHeight,
+					heights: heights.slice(-6),
+					body: doc.querySelector('#viewpoint').getBoundingClientRect().height,
+					visible: el.parentElement.clientHeight,
+					natural: main.getBoundingClientRect().height,
+				};
+			});
+			assert.equal(new Set(result.heights).size, 1, 'Fitting the preview must settle');
+			const fixed = height.endsWith('px');
+			const desired = fixed
+				? parseInt(height, 10)
+				: (parseInt(height, 10) * result.owner) / 100;
+			assert.ok(Math.abs(result.body - desired) < 1);
+			if (fixed) {
+				assert.ok(result.visible >= desired);
+				assert.equal(result.heights[0], result.visible);
+			} else assert.equal(result.heights[0], result.owner);
+			assert.equal(
+				result.visible,
+				Math.min(result.heights[0], Math.ceil(result.natural) + 4),
+			);
+		}
+		async function edit(before, after) {
+			// This paragraph follows the full-height panel and may require
+			// scrolling inside the preview. It must remain a usable edit target.
+			await preview.getByText('After ' + before, { exact: true }).click();
+			await textbox(page, 'Content').fill(content(after));
+			await apply(page);
+		}
+		await measure('100vh');
+		await page.setViewportSize({ width: 1440, height: 740 });
+		await measure('100vh');
+		await edit('100vh', '50vh');
+		await measure('50vh');
+		await edit('50vh', '1820px');
+		await measure('1820px');
+	},
+);
