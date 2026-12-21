@@ -180,6 +180,7 @@ export function LayoutLibrary({
 			}
 			close={close}
 			size="large"
+			classname="sop-modal--library"
 			aside={
 				fileLabel && (
 					<Button

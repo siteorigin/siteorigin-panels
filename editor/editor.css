@@ -347,6 +347,10 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 .components-modal__frame.sop-modal--wide {
 	width: min(1030px, calc(100vw - 64px));
 }
+/* Keep Insert under the pointer as the server preview replaces its spinner. */
+.components-modal__frame.sop-modal--library {
+	height: min(88vh, 920px);
+}
 .components-modal__frame.sop-modal--fullscreen {
 	height: calc(100vh - 48px);
 	width: calc(100vw - 48px);
@@ -1666,7 +1670,8 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 		width: 100%;
 		border-radius: 0;
 	}
-	.components-modal__frame.sop-modal--fullscreen {
+	.components-modal__frame.sop-modal--fullscreen,
+	.components-modal__frame.sop-modal--library {
 		height: 100dvh;
 	}
 	.sop-modal .components-modal__header {

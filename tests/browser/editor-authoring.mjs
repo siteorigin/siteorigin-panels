@@ -131,13 +131,39 @@ test(
 		await menu(board, 'More layout actions', 'Layouts and import');
 		await dialog(page).getByRole('searchbox').fill('services');
 		assert.equal(await dialog(page).locator('.sop-starter').count(), 1);
+		// A delayed preview must not move Insert from under a pointer
+		// between pressing down and releasing the button.
+		const preview = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i;
+		let release;
+		const hold = new Promise((resolve) => (release = resolve));
+		await page.route(
+			preview,
+			async (route) => {
+				if (new URL(route.request().url()).origin !== new URL(page.url()).origin)
+					return route.abort();
+				const response = await route.fetch({ maxRedirects: 0 });
+				await hold;
+				await route.fulfill({ response });
+			},
+			{ times: 1 },
+		);
 		await dialog(page).locator('.sop-starter').click();
+		const submit = control(dialog(page), 'Insert');
+		try {
+			await submit.click({ trial: true });
+			const box = await submit.boundingBox();
+			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+			await page.mouse.down();
+		} finally {
+			release();
+		}
 		await dialog(page)
 			.frameLocator('.sop-frame')
 			.getByText('Make room for the outdoors')
 			.waitFor();
 		assert.equal(await form(page).isDisabled(), true);
-		await apply(page);
+		await page.mouse.up();
+		await submit.waitFor({ state: 'hidden', timeout: 3000 });
 		const data = await layout(page);
 		const count = data.widgets.length;
 		assert.ok(count > 1);
