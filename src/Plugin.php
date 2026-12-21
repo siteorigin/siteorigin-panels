@@ -39,6 +39,7 @@ final class Plugin {
 		add_action( 'dynamic_sidebar_before', array( self::renderer(), 'enter_widget_area' ), 10, 0 );
 		add_action( 'dynamic_sidebar_after', array( self::renderer(), 'leave_widget_area' ), 10, 0 );
 		add_filter( 'the_content', array( $this, 'generate_post_content' ), 12 );
+		add_filter( 'get_the_excerpt', array( $this, 'generate_post_excerpt' ), 9, 2 );
 		add_filter( 'body_class', array( $this, 'body_class' ) );
 		add_filter( 'siteorigin_panels_data', array( $this, 'process_panels_data' ), 5 );
 		add_filter( 'siteorigin_panels_widget_class', array( Layout::class, 'widgetClass' ), 5 );
@@ -100,9 +101,13 @@ final class Plugin {
 		return $data ?: array();
 	}
 
+	public function generate_post_excerpt( $text, $post = null ) {
+		return Excerpts::forPost( $text, get_post( $post ) );
+	}
+
 	public function generate_post_content( $content ) {
 		$post = $GLOBALS['post'] ?? null;
-		if ( ! $post instanceof \WP_Post || $this->inContent || post_password_required( $post ) || is_feed() ||
+		if ( ! $post instanceof \WP_Post || $this->inContent || post_password_required( $post ) || is_feed() || doing_filter( 'get_the_excerpt' ) ||
 			( defined( 'REST_REQUEST' ) && REST_REQUEST && ( $_GET['context'] ?? '' ) === 'edit' ) ||
 			! apply_filters( 'siteorigin_panels_filter_content_enabled', true, $post ) ) {
 			return $content;
@@ -114,8 +119,9 @@ final class Plugin {
 		$this->inContent = true;
 		try {
 			$html = self::renderer()->render( $post->ID, true, $source );
-			return $html !== '' ? $html : $content;
+			return $html !== '' ? Excerpts::more( $html, $post ) : $content;
 		} finally {
+			$GLOBALS['post'] = $post;
 			$this->inContent = false;
 		}
 	}

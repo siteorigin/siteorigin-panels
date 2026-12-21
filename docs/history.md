@@ -49,6 +49,7 @@ This record links older commits on the develop branch to observable behavior in 
 | `97c0fc5b`, `6184846e`, `0a5ea277` | Widget titles can come from a nested field. A cached Add Widget list could outlive the active theme or settings. | `legacy.php` checks both catalog naming conventions, nested title metadata, recommendations and per-request aliases. |
 | `8bb49e83` | The 2.x Gutenberg editor expects a dynamic Layout block without inner HTML. | `rollback.php` covers nested mixed content, strict byte comparisons, widget areas, unchanged neighbors and separate downgrade backups. |
 | `fee49ce5`, `ea3e057e` | A shared filter serves both theme folders and extension-provided layouts. | `library.php` checks optional item and post context for scoped imports while preserving one-argument providers. |
+| `c0dcea2d`, `90d8408e`, `50598a79`, `6e2fb9fc`, `9f40e942`, `a9319254` | Automatic excerpts read text from the first two rows, strip shortcodes, skip widget labels and respect author More markers. | `excerpts.php` checks classic, grouped blocks, unsupported widgets, custom lengths, Vantage links and mixed pages. |
 
 ## Reviewing changes
 
