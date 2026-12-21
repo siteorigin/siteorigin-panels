@@ -93,6 +93,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 6ec9c2ca, 6ac058d3 | On PHP 7.0 and 7.1 a direct object cast can produce an unreadable numeric string key. Use the public object properties when restoring nested container types. | tests/block-writes.php covers named maps, zero-based maps, mixed lists and removals through hooked and REST saves. |
 | ec39cf26, 2d86b813, 1d2c2de8 | Preserve both tablet margin entry points, resolve the block canvas container on the current screen, and bind the public layout validator before late post type discovery. | tests/extension-screens.php checks hook names and contexts. tests/block-writes.php and tests/markup.php check single-pass saves. |
 | bd5b035d, 7e24a671 | A WordPress 6.6 Group without layout attributes can migrate through an older schema and lose parent visibility. Register the attribute before wp-blocks even with just Page Builder active. | tests/block-attributes.test.mjs, tests/extension-screens.php and the Gutenberg Group browser round trip |
+| a06034c4, 7e24a671, 6ec9c2ca | Without plugin stylesheets a 1024-pixel photo overflowed a 390-pixel screen. Scale media and fill wrapped columns, retaining the original weight for recovery. Keep direct video and audio sources when core removes the child elements. | tests/portable-media.php and tests/portability.browser.mjs |
 
 ## Reviewing changes
 

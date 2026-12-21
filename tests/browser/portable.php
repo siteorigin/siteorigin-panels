@@ -26,7 +26,7 @@ $specs  = array(
 		'Editor',
 		array(
 			'title' => 'Field journal',
-			'text'  => '<p>Follow the headland to the lighthouse.</p>',
+			'text'  => '<p>Follow the headland to the lighthouse.</p><img width="1024" height="1024" alt="Trail marker" src="' . esc_url( includes_url( 'images/w-logo-blue-white-bg.png' ) ) . '">',
 		),
 	),
 	array(

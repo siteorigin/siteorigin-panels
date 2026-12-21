@@ -31,11 +31,15 @@ final class Portable {
 					}
 				}
 				if ( $items !== '' ) {
-					$style  = 'flex:' . max( 0.01, $cell['weight'] ) . ' 1 15rem;min-width:0;';
+					// A fractional grow factor leaves unused width when a column
+					// wraps onto a line of its own. Keep the source ratio for import.
+					$grow   = max( 1, min( 1000000, $cell['weight'] * 100 ) );
+					$style  = 'flex:' . $grow . ' 1 15rem;min-width:0;';
 					$cells .= Html::div(
 						array(
-							'class' => 'so-content-column',
-							'style' => $style . ( $decorate ? self::styles( $cell['style'] ) : '' ),
+							'class'       => 'so-content-column',
+							'data-weight' => $cell['weight'],
+							'style'       => $style . ( $decorate ? self::styles( $cell['style'] ) : '' ),
 						)
 					) . $items . '</div>';
 				}
@@ -67,7 +71,88 @@ final class Portable {
 	public static function safe( string $html ): string {
 		$html = preg_replace( '/<!--.*?-->/s', '', Audience::text( Audience::markup( $html ) ) );
 		// WordPress still processes shortcodes after the block callback goes away.
-		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), wp_kses_post( $html ) );
+		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), wp_kses_post( self::fitMedia( $html ) ) );
+	}
+
+	/** The active theme may have no responsive media rules once Page Builder is disabled. */
+	private static function fitMedia( string $html ): string {
+		if ( ! preg_match( '/<(?:img|video|audio)\b/i', $html ) ) {
+			return $html;
+		}
+		$parts = wp_html_split( $html );
+		foreach ( $parts as $index => $tag ) {
+			if ( ! preg_match( '/^<(img|video|audio)(?=\s|>)/i', $tag, $matches ) ) {
+				continue;
+			}
+			// Both core helpers are available on WordPress 5.9. Retain every
+			// unrelated attribute and let KSES handle invalid or disallowed ones.
+			$attrs = wp_kses_attr_parse( $tag );
+			if ( ! $attrs ) {
+				continue;
+			}
+			$position = null;
+			$style    = '';
+			$type     = strtolower( $matches[1] );
+			$source   = $type !== 'img';
+			foreach ( $attrs as $key => $attribute ) {
+				if ( preg_match( '/^src\s*=/i', $attribute ) ) {
+					$source = false;
+				}
+				if ( preg_match( '/^style\s*=\s*(["\x27]?)(.*?)\1\s*$/is', $attribute, $value ) ) {
+					$position = $key;
+					$style    = $value[2];
+				}
+			}
+			$defaults = '';
+			if ( ! preg_match( '/(?:^|;)\s*max-width\s*:/i', $style ) ) {
+				$defaults .= 'max-width:100%;';
+			}
+			if ( $type !== 'audio' && ! preg_match( '/(?:^|;)\s*height\s*:/i', $style ) ) {
+				$defaults .= 'height:auto;';
+			}
+			$insert = '';
+			if ( $source && ! isset( wp_kses_allowed_html( 'post' )['source'] ) ) {
+				$url = self::mediaSource( $parts, $index );
+				if ( $url !== '' ) {
+					$insert = 'src="' . $url . '" ';
+				}
+			}
+			if ( $defaults !== '' ) {
+				$attr = 'style="' . esc_attr( $defaults . $style ) . '" ';
+				if ( $position === null ) {
+					$insert .= $attr;
+				} else {
+					$attrs[ $position ] = $attr;
+				}
+			}
+			if ( $insert !== '' ) {
+				$attrs[0] = rtrim( $attrs[0] ) . ' ' . $insert;
+			}
+			$parts[ $index ] = implode( '', $attrs );
+		}
+		return implode( '', $parts );
+	}
+
+	/** Keep the first direct source on players when core drops source elements. */
+	private static function mediaSource( array $parts, int $index ): string {
+		while ( isset( $parts[ ++$index ] ) ) {
+			$tag = trim( $parts[ $index ] );
+			if ( $tag === '' ) {
+				continue;
+			}
+			if ( ! preg_match( '/^<source\s/i', $tag ) ) {
+				break;
+			}
+			$attrs = wp_kses_attr_parse( $tag );
+			if ( $attrs ) {
+				$values = array_change_key_case( wp_kses_hair( implode( '', array_slice( $attrs, 1, -1 ) ), wp_allowed_protocols() ) );
+				$url    = esc_url( $values['src']['value'] ?? '' );
+				if ( $url !== '' ) {
+					return $url;
+				}
+			}
+		}
+		return '';
 	}
 
 	public static function widget( string $class, array $data, int $depth = 0 ): string {

@@ -124,7 +124,7 @@ final class MirrorImport {
 					$this->reject();
 				}
 				$props = $this->annotations( $column, array( 'weight' ) );
-				if ( $portable && preg_match( '/(?:^|;)\s*flex:\s*([0-9.]+)\s/i', $column->getAttribute( 'style' ), $matches ) && is_numeric( $matches[1] ) && $matches[1] > 0 ) {
+				if ( $portable && ! isset( $props['weight'] ) && preg_match( '/(?:^|;)\s*flex:\s*([0-9.]+)\s/i', $column->getAttribute( 'style' ), $matches ) && is_numeric( $matches[1] ) && $matches[1] > 0 ) {
 					$props['weight'] = (float) $matches[1];
 				}
 				$doc['grid_cells'][] = $props + array(

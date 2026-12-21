@@ -102,6 +102,27 @@ test(
 				const response = await tab.goto(url, { waitUntil: 'domcontentloaded' });
 				assert.equal(response.status(), 200);
 				const content = tab.locator('main').first();
+				if (!pb) {
+					const sizing = await content
+						.locator('img[alt="Trail marker"]')
+						.evaluate(async (image) => {
+							await image.decode();
+							const column = image.closest('.so-content-column');
+							const row = column.closest('.so-content-row');
+							return {
+								fits: image.clientWidth <= column.clientWidth,
+								square: Math.abs(image.clientWidth - image.clientHeight) < 1,
+								fills: Math.abs(column.clientWidth - row.clientWidth) < 1,
+								overflow: document.documentElement.scrollWidth - innerWidth,
+							};
+						});
+					assert.deepEqual(sizing, {
+						fits: true,
+						square: true,
+						fills: true,
+						overflow: 0,
+					});
+				}
 				const text = await content.textContent();
 				for (const label of labels) {
 					if (!text.includes(label)) missing.push({ pb, wb, id, label });
