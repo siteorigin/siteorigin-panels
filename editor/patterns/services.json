@@ -12,7 +12,6 @@
 					"gutter": "20px",
 					"background": "#eff4e8",
 					"font_color": "#234633",
-					"heading_color": "#234633",
 					"padding": "44px 38px",
 					"mobile_padding": "20px"
 				}
@@ -36,7 +35,6 @@
 					"gutter": "20px",
 					"background": "#ffffff",
 					"font_color": "#263947",
-					"heading_color": "#152b38",
 					"padding": "24px 8px",
 					"mobile_padding": "12px 0"
 				}
@@ -47,7 +45,9 @@
 				"grid": 0,
 				"index": 0,
 				"weight": 1,
-				"style": {}
+				"style": {
+					"heading_color": "#234633"
+				}
 			},
 			{
 				"grid": 1,
@@ -89,7 +89,9 @@
 				"grid": 2,
 				"index": 0,
 				"weight": 1,
-				"style": {}
+				"style": {
+					"heading_color": "#152b38"
+				}
 			}
 		],
 		"widgets": [

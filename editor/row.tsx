@@ -38,7 +38,7 @@ export function defaultPresets(count: number) {
 	const options = [
 		{
 			label: __('Equal', 'siteorigin-panels'),
-			values: ratios(count),
+			values: Array(count).fill(1),
 			ratio: 1,
 			reverse: false,
 		},
@@ -109,6 +109,13 @@ export function Divider({
 				if (!container) return;
 				const rect = container.getBoundingClientRect();
 				if (rect.width === 0) return;
+				const computed = getComputedStyle(container);
+				const full =
+					container.scrollWidth -
+					parseFloat(computed.paddingLeft) -
+					parseFloat(computed.paddingRight) -
+					(row.columns.length - 1) * event.currentTarget.offsetWidth;
+				if (!Number.isFinite(full) || full <= 0) return;
 				event.preventDefault();
 				event.stopPropagation();
 				event.currentTarget.setPointerCapture(event.pointerId);
@@ -116,7 +123,7 @@ export function Divider({
 					source: row,
 					start: event.clientX,
 					fraction: styles[index],
-					full: rect.width * (getComputedStyle(container).direction === 'rtl' ? -1 : 1),
+					full: full * (computed.direction === 'rtl' ? -1 : 1),
 				};
 			}}
 			onPointerMove={(event) => {
@@ -249,7 +256,8 @@ export function RowDialog({
 		});
 	}
 	function countChange(total: number) {
-		if (!Number.isInteger(total) || total < 1 || total > 32) return;
+		if (!Number.isInteger(total) || total < 1 || total > Math.max(32, row?.columns.length || 0))
+			return;
 		select(Math.min(selected, total - 1));
 		// Remember every original column separately. Trying several different
 		// counts must not move or merge widgets until Apply is pressed.
@@ -260,7 +268,7 @@ export function RowDialog({
 		const source = { ...base, columns: stored };
 		const next = resizeRow(
 			source,
-			total === row?.columns.length ? weights(row) : ratios(total),
+			total === row?.columns.length ? weights(row) : Array(total).fill(1),
 		);
 		pool.current = stored;
 		update({ ...next, fields: { ...next.fields, ratio: '', ratio_direction: '' } });
@@ -330,16 +338,19 @@ export function RowDialog({
 									value={count}
 									onChange={(e) => countChange(Number(e.target.value))}
 								>
-									{Array.from({ length: Math.max(32, count) }, (_, i) => (
-										<option value={i + 1} key={i}>
-											{i + 1}
-										</option>
-									))}
+									{Array.from(
+										{ length: Math.max(32, row?.columns.length || 0) },
+										(_, i) => (
+											<option value={i + 1} key={i}>
+												{i + 1}
+											</option>
+										),
+									)}
 								</select>
 								<Tool
 									icon="add"
 									label={__('Add a column', 'siteorigin-panels')}
-									disabled={count >= 32}
+									disabled={count >= Math.max(32, row?.columns.length || 0)}
 									onClick={() => countChange(count + 1)}
 								/>
 							</div>
@@ -356,7 +367,7 @@ export function RowDialog({
 							className="sop-row-config"
 							style={{
 								gridTemplateColumns: values
-									.map((w) => 'minmax(0,' + w + 'fr)')
+									.map((w) => 'minmax(62px,' + w + 'fr)')
 									.join(' 12px '),
 							}}
 						>
@@ -364,6 +375,11 @@ export function RowDialog({
 								<wp.element.Fragment key={col.key}>
 									<button
 										type="button"
+										aria-label={sprintf(
+											__('Edit %1$s styles, %2$s%%', 'siteorigin-panels'),
+											columnName(i),
+											percentage(values[i]),
+										)}
 										title={__('Edit column styles', 'siteorigin-panels')}
 										onClick={() => {
 											select(i);
@@ -517,15 +533,31 @@ export function RowDialog({
 					<>
 						{count > 1 && (
 							<div className="sop-column-tabs">
-								<Switch
-									choices={current.columns.map((_, i) => ({
-										id: String(i),
-										label: columnName(i),
-									}))}
-									label={__('Choose column', 'siteorigin-panels')}
-									value={String(selected)}
-									onChange={(next) => select(Number(next))}
-								/>
+								{count > 5 ? (
+									<label className="sop-field">
+										<span>{__('Choose column', 'siteorigin-panels')}</span>
+										<select
+											value={selected}
+											onChange={(e) => select(Number(e.target.value))}
+										>
+											{current.columns.map((column, i) => (
+												<option key={column.key} value={i}>
+													{columnName(i)}
+												</option>
+											))}
+										</select>
+									</label>
+								) : (
+									<Switch
+										choices={current.columns.map((_, i) => ({
+											id: String(i),
+											label: columnName(i),
+										}))}
+										label={__('Choose column', 'siteorigin-panels')}
+										value={String(selected)}
+										onChange={(next) => select(Number(next))}
+									/>
+								)}
 							</div>
 						)}
 						<Styles

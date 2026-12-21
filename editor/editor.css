@@ -610,6 +610,10 @@
 /* Row structure */
 .sop .sop-row-config {
 	display: grid;
+	min-width: 0;
+	max-width: 100%;
+	overflow-x: auto;
+	overscroll-behavior-inline: contain;
 	align-items: stretch;
 	margin-block-start: 14px;
 	padding: 10px;
@@ -641,6 +645,9 @@
 	touch-action: none;
 	user-select: none;
 	cursor: col-resize;
+}
+.sop .sop-divider[aria-hidden='true'] {
+	visibility: hidden;
 }
 .sop .sop-divider::before {
 	content: '';
@@ -1044,6 +1051,15 @@
 	align-items: stretch;
 	min-width: 0;
 }
+.sop .sop-columns--wrapped {
+	grid-template-columns: repeat(auto-fit, minmax(min(188px, 100%), 1fr));
+	gap: 10px;
+}
+.sop .sop-column-number {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 .sop .sop-column {
 	display: flex;
 	flex-direction: column;
@@ -1331,8 +1347,11 @@
 .sop .sop-live-editor .sop-toolbar {
 	border-radius: 0;
 }
+.sop .sop-live-editor {
+	position: relative;
+}
 .sop .sop-live-editor .sop-feedback {
-	position: sticky;
+	top: auto;
 	bottom: 8px;
 }
 .sop .sop-live-preview {

@@ -16,6 +16,7 @@ test('The starter library contains local, self-contained layouts', async () => {
 		assert.ok(page.rows.length && targets(page).length, file);
 		assert.deepEqual(write(page), data, file);
 		for (const row of page.rows) {
+			assert.equal(row.fields.style?.heading_color, undefined, file);
 			const sum = row.columns.reduce((total, cell) => total + Number(cell.fields.weight), 0);
 			assert.ok(Math.abs(sum - 1) < 1e-6, file);
 		}

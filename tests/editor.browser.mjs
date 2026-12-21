@@ -1077,3 +1077,74 @@ test(
 		await board.waitFor();
 	},
 );
+
+test(
+	'Dense rows stay editable at phone widths, through RTL keyboard resizing and beyond 32 legacy columns',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		await board.evaluate((element) => element.setAttribute('dir', 'rtl'));
+		const divider = board.getByRole('separator');
+		await divider.press('ArrowLeft');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.51) < 1e-7);
+		await divider.press('Home');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.05) < 1e-7);
+		assert.ok(await divider.evaluate((el) => el === el.ownerDocument.activeElement));
+		await divider.press('Shift+ArrowLeft');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.1) < 1e-7);
+		await board.evaluate((element) => element.removeAttribute('dir'));
+		await page.setViewportSize({ width: 320, height: 760 });
+		await control(board, 'Edit Row 1').click();
+		const choose = dialog(page).getByRole('combobox', { name: 'Number of columns' });
+		await choose.selectOption('32');
+		const body = dialog(page).locator('.sop-dialog__body');
+		assert.ok(await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+		await dialog(page).locator('.sop-row-config button').last().click();
+		const column = dialog(page).getByRole('combobox', { name: 'Choose column' });
+		assert.equal(await column.inputValue(), '31');
+		await apply(page);
+		await addText(
+			page,
+			board,
+			'A very long title to exercise wrapping',
+			'Keep this content.',
+			31,
+		);
+		const columns = board.locator('.sop-column');
+		assert.equal(await columns.count(), 32);
+		for (const width of [320, 390, 820, 1366]) {
+			await page.setViewportSize({ width, height: 860 });
+			await board.evaluate(
+				() =>
+					new Promise((resolve) =>
+						requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+					),
+			);
+			const overflowing = await board
+				.locator('.sop-grid,.sop-row,.sop-columns,.sop-column,.sop-card')
+				.evaluateAll((elements) =>
+					elements
+						.filter((el) => el.scrollWidth > el.clientWidth + 2)
+						.map((el) => el.className),
+				);
+			assert.deepEqual(overflowing, [], String(width));
+		}
+		await board.evaluate((element) => {
+			const host = element.closest('[data-so-post]');
+			const editor = window.SiteOriginPanels.get(host);
+			const data = structuredClone(editor.getData());
+			data.grids[0].cells = 36;
+			while (data.grid_cells.length < 36) data.grid_cells.push({ grid: 0, weight: 1 / 36 });
+			editor.setData(data);
+		});
+		await control(board, 'Edit Row 1').click();
+		assert.equal(await choose.inputValue(), '36');
+		await choose.selectOption('35');
+		await choose.selectOption('36');
+		await apply(page);
+		assert.equal(await columns.count(), 36);
+		assert.equal((await layout(page)).widgets[0].panels_info.cell, 31);
+	},
+);

@@ -34,7 +34,6 @@
 					"gutter": "20px",
 					"background": "#ffffff",
 					"font_color": "#263947",
-					"heading_color": "#152b38",
 					"padding": "12px 0",
 					"mobile_padding": "8px 0"
 				}
@@ -93,7 +92,9 @@
 				"grid": 2,
 				"index": 0,
 				"weight": 1,
-				"style": {}
+				"style": {
+					"heading_color": "#152b38"
+				}
 			}
 		],
 		"widgets": [

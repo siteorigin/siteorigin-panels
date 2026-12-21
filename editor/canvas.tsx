@@ -28,7 +28,7 @@ import { Divider, percentage, RatioPicture } from './row.tsx';
 import { Button, Icon, Tool, columnName, rowName } from './ui.tsx';
 import { Actions } from './menu.tsx';
 import { WidgetIcon } from './widget.tsx';
-const { useState } = wp.element;
+const { useState, useLayoutEffect, useRef } = wp.element;
 const { __, sprintf } = wp.i18n;
 
 type Props = {
@@ -68,7 +68,20 @@ export function Canvas({
 }: Props) {
 	const reorder = useReorder(page, apply, toggleSelection);
 	const [draft, setDraft] = useState<Row | null>(null);
-	if (!page.rows.length) {
+	const container = useRef<HTMLDivElement>(null);
+	const [width, updateWidth] = useState(0);
+	const [resizing, keepDivider] = useState('');
+	const populated = page.rows.length > 0;
+	useLayoutEffect(() => {
+		const grid = container.current;
+		if (!grid) return;
+		const observer = new ResizeObserver(([entry]) => {
+			updateWidth(Math.floor(entry.contentRect.width));
+		});
+		observer.observe(grid);
+		return () => observer.disconnect();
+	}, [populated]);
+	if (!populated) {
 		if (!supports.addRow)
 			return (
 				<div className="sop-empty">
@@ -263,12 +276,23 @@ export function Canvas({
 	}
 
 	return (
-		<div data-so-grid="" className="sop-grid">
+		<div data-so-grid="" ref={container} className="sop-grid">
 			{page.rows.map((source, ri) => {
 				const row = draft?.key === source.key ? draft : source;
 				const name = rowName(ri, row.fields.label);
 				const widths = weights(row);
 				const count = row.columns.length;
+				// A card and its actions need a usable minimum width. Keep all
+				// columns, but wrap the editor when the saved proportions would
+				// push controls outside the board. Use the settled weights while
+				// dragging so a divider cannot disappear mid-gesture.
+				const available = width - 26 - 12 * (count - 1);
+				const crowded =
+					count > 1 &&
+					(width < 430 ||
+						available < 122 * count ||
+						(resizing !== source.key &&
+							weights(source).some((value) => value * available < 122)));
 				const menu = () => editRow(ri);
 				const move = (step: number) => {
 					if (ri + step >= 0 && ri + step < page.rows.length)
@@ -415,11 +439,32 @@ export function Canvas({
 							)
 						) : (
 							<div
-								className="sop-columns so-cells"
+								onFocusCapture={(event) => {
+									if (
+										(event.target as HTMLElement).classList.contains(
+											'sop-divider',
+										)
+									)
+										keepDivider(source.key);
+								}}
+								onBlurCapture={(event) => {
+									if (
+										(event.target as HTMLElement).classList.contains(
+											'sop-divider',
+										)
+									)
+										keepDivider('');
+								}}
+								className={
+									'sop-columns so-cells' +
+									(crowded ? ' sop-columns--wrapped' : '')
+								}
 								style={{
-									gridTemplateColumns: widths
-										.map((value) => 'minmax(0,' + value + 'fr)')
-										.join(' 12px '),
+									gridTemplateColumns: crowded
+										? undefined
+										: widths
+												.map((value) => 'minmax(122px,' + value + 'fr)')
+												.join(' 12px '),
 								}}
 							>
 								{row.columns.map((column, ci) => {
@@ -461,6 +506,14 @@ export function Canvas({
 																columnName(ci),
 															)}
 														</span>
+														{crowded && (
+															<span
+																className="sop-column-number"
+																aria-hidden="true"
+															>
+																{columnName(ci)} ·{' '}
+															</span>
+														)}
 														<span>{percentage(widths[ci])}%</span>
 														{supports.editRow && (
 															<Icon name="style" size={14} />
@@ -554,7 +607,8 @@ export function Canvas({
 													</Button>
 												)}
 											</div>
-											{ci < count - 1 &&
+											{!crowded &&
+												ci < count - 1 &&
 												(!supports.editRow ? (
 													<span
 														aria-hidden="true"
