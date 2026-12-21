@@ -77,6 +77,7 @@ final class Parallax {
 			$image = Styles::get_attachment_image_src( $style['background_image_attachment'] ?? 0, $style['background_image_size'] ?? 'full' );
 			$url   = Styles::backgroundUrl( $image[0] ?? ( $style['background_image_attachment_fallback'] ?? '' ) );
 			if ( $url !== '' ) {
+				wp_enqueue_script( 'siteorigin-panels-front' );
 				$attrs['data-siteorigin-parallax'] = wp_json_encode(
 					array(
 						'backgroundUrl'    => $url,

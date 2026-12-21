@@ -251,6 +251,7 @@ class Styles {
 			$mode = 'full-width-stretch';
 		}
 		if ( in_array( $mode, array( 'full', 'full-width-stretch' ), true ) ) {
+			wp_enqueue_script( 'siteorigin-panels-front' );
 			$attributes['class'][]           = 'siteorigin-panels-stretch';
 			$attributes['data-stretch-type'] = $mode;
 			$attributes['data-so-container'] = apply_filters( 'siteorigin_panels_full_width_container', siteorigin_panels_setting( 'full-width-container' ) );

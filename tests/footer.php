@@ -15,7 +15,12 @@ $expect                = static function ( $condition, $details ) use ( &$checks
 	++$checks;
 };
 $doc                   = array(
-	'grids'      => array( array( 'cells' => 1 ) ),
+	'grids'      => array(
+		array(
+			'cells' => 1,
+			'style' => array( 'row_stretch' => 'full' ),
+		),
+	),
 	'grid_cells' => array(
 		array(
 			'grid'   => 0,

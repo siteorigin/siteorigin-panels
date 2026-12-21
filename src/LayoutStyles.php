@@ -48,7 +48,6 @@ trait LayoutStyles {
 	public function enqueueAssets() {
 		$this->enqueue_styles();
 		wp_enqueue_style( 'siteorigin-panels-front' );
-		wp_enqueue_script( 'siteorigin-panels-front' );
 	}
 
 	/** Return true only when the caller is the last chance to deliver this sheet. */

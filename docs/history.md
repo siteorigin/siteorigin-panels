@@ -89,6 +89,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 09782d70, ea3e057e | A clone from the layout library needs numeric indexes before JSON parsing can change order. Duplicating Gutenberg blocks must keep the key order for each copy while submitting its fields as a new instance. | tests/keyed-layouts.php exercises mixed keyed clones, two moved duplicate pairs, independently edited nested widgets, incomplete copies and restricted parents. |
 | b6bddf26 | On mixed pages Yoast receives builder images and independent widget blocks. The standalone widget pass owns current media and visibility checks for its own blocks. | tests/seo.php checks an obsolete fallback beside a Layout and a native image. Widgets Bundle tests/fixtures/sitemap.php exercises the provider parsers. |
 | 1170f4e8, f411cf33 | The distributed Installer was shared by all three products through a submodule. The menu, settings control and product hooks must work whichever host loads first. | tests/installer/wordpress.php and docs/installer.md cover single-host, combined and managed dashboards. |
+| d98f2221, 86f3267d, 8dcd7080 | Ordinary pages can clear the initial body class without fetching the measurement script. Stretched rows, parallax and a live preview that can gain either still need it, including when rendered in a footer. | tests/frontend-assets.php, tests/footer.php and tests/parallax.browser.mjs |
 
 ## Reviewing changes
 

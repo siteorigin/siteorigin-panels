@@ -73,5 +73,7 @@ class LiveEditor {
 
 	public function frontend_scripts() {
 		Plugin::renderer()->enqueueAssets();
+		// This frame can acquire stretched rows or moving backgrounds after load.
+		wp_enqueue_script( 'siteorigin-panels-front' );
 	}
 }
