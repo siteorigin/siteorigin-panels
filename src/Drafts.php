@@ -62,6 +62,35 @@ final class Drafts {
 		);
 	}
 
+	/** Retain PHP ordering in the draft itself, even if the live post is later rebuilt. */
+	private static function ordered( $next, $prior, int $depth = 0 ) {
+		if ( $depth > Layout::MAX_DEPTH ) {
+			return null;
+		}
+		$doc = Layout::forWrite( $next, $prior );
+		if ( ! $doc ) {
+			return null;
+		}
+		$widgets = new WidgetHistory( (array) ( $prior['widgets'] ?? array() ) );
+		foreach ( $doc['widgets'] as $key => $item ) {
+			$info = Layout::info( $item );
+			if ( Layout::widgetClass( $info['class'] ) !== 'SiteOrigin_Panels_Widgets_Layout' || ! array_key_exists( 'panels_data', $item ) ) {
+				continue;
+			}
+			$before = $widgets->previous( $key, $item )['panels_data'] ?? null;
+			if ( $before === $item['panels_data'] || is_string( $item['panels_data'] ) ) {
+				// JSON strings already carry order. Keep opaque legacy bytes intact.
+				continue;
+			}
+			$child = self::ordered( $item['panels_data'], Layout::decode( $before ), $depth + 1 );
+			if ( ! $child ) {
+				return null;
+			}
+			$doc['widgets'][ $key ]['panels_data'] = $child;
+		}
+		return $doc;
+	}
+
 	public static function handle( \WP_REST_Request $request ) {
 		if ( ! self::allowed( $request ) ) {
 			return new \WP_Error( 'so_panels_draft_forbidden', __( 'You cannot edit this document.', 'siteorigin-panels' ), array( 'status' => 403 ) );
@@ -84,7 +113,7 @@ final class Drafts {
 					return self::conflict();
 				}
 			}
-			$data = Layout::forWrite( $request['panelsData'], get_post_meta( $id, 'panels_data', true ) );
+			$data = self::ordered( $request['panelsData'], Layout::decode( get_post_meta( $id, 'panels_data', true ) ) );
 			if ( ! $data || wp_json_encode( $data, 0, 96 ) === false ) {
 				return new \WP_Error( 'so_panels_draft_incomplete', __( 'The recovery copy is incomplete.', 'siteorigin-panels' ), array( 'status' => 400 ) );
 			}
@@ -105,6 +134,10 @@ final class Drafts {
 			}
 			if ( ! current_user_can( 'unfiltered_html' ) ) {
 				$draft['panelsData'] = Widgets::clean( $draft['panelsData'] );
+			}
+			$order = Layout::order( $draft['panelsData'] );
+			if ( $order ) {
+				$draft['order'] = $order;
 			}
 		}
 		$draft['stale'] = $draft['base'] !== $base;

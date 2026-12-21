@@ -7,6 +7,8 @@ use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Library;
+use SiteOrigin\Panels\Drafts;
+use SiteOrigin\Panels\Routes;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local WordPress site and an administrator.' );
@@ -160,6 +162,32 @@ try {
 	$expect( Layout::validate( $child ) === $child && $child['vendor'] === $inner['vendor'], 'Library copy lost nested grid or extension data.' );
 	$expect( array_column( $child['widgets'], 'text' ) === array_column( $inner['widgets'], 'text' ), 'Library copy lost PHP widget order.' );
 	$expect( get_post_meta( $classic, 'panels_data', true ) === $old, 'Cloning rewrote the original document.' );
+	$recover = static function ( $verb, array $args = array() ) use ( $classic ) {
+		$request           = new WP_REST_Request( $verb, '/' . Routes::API . '/autosave' );
+		$request['postId'] = $classic;
+		foreach ( $args as $key => $value ) {
+			$request[ $key ] = $value;
+		}
+		return rest_do_request( $request );
+	};
+	$draft   = $recover(
+		'POST',
+		array(
+			'panelsData' => $shuffled,
+			'base'       => Drafts::version( $classic ),
+		)
+	);
+	$expect( $draft->get_status() === 200, 'Keyed draft was refused.' );
+	$token = $draft->get_data()['draft']['token'];
+	try {
+		update_post_meta( $classic, 'panels_data', wp_slash( $cloned ) );
+		$stale = $recover( 'GET' )->get_data()['draft'];
+		$expect( $stale['stale'] && wp_json_encode( $stale['order'] ) === wp_json_encode( $order ), 'The recovery point inherited the revised page order.' );
+		$check( $stale['panelsData'] );
+	} finally {
+		Drafts::clear( $classic, $token );
+		update_post_meta( $classic, 'panels_data', wp_slash( $old ) );
+	}
 	Admin::single()->save( $classic, $changed );
 	$current = get_post_meta( $classic, 'panels_data', true );
 	$check( $current );
