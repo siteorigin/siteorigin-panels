@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T22:56:21+00:00\n"
+"POT-Creation-Date: 2026-12-21T23:09:46+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1102,7 +1102,7 @@ msgid "Attachment Page"
 msgstr ""
 
 #: src/Historic.php:296
-#: src/PortableMedia.php:277
+#: src/PortableMedia.php:278
 msgid "Watch video"
 msgstr ""
 
@@ -1571,7 +1571,7 @@ msgstr ""
 msgid "View all posts"
 msgstr ""
 
-#: src/PortableMedia.php:277
+#: src/PortableMedia.php:278
 msgid "Listen to audio"
 msgstr ""
 
