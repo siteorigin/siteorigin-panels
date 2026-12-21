@@ -90,8 +90,9 @@ final class Commands {
 	 * : Page or post IDs.
 	 *
 	 * --to=<target>
-	 * : Choose block, builder, refresh, portable, restore, recover, reconstruct or nested.
+	 * : Choose block, builder, refresh, portable, restore, recover, reconstruct, nested or unplaced.
 	 *   Use nested to restore previously hidden Layout Builder widgets in a draft.
+	 *   Use unplaced to collect widgets with missing positions for review in a draft.
 	 *
 	 * [--write]
 	 * : Save the result as a new draft unless --in-place is present.
@@ -105,7 +106,7 @@ final class Commands {
 		if ( $to === 'restore' && ! $overwrite ) {
 			\WP_CLI::error( 'Use --in-place to restore a saved conversion.' );
 		}
-		if ( in_array( $to, array( 'recover', 'reconstruct', 'nested' ), true ) && $overwrite ) {
+		if ( Conversion::draftOnly( $to ) && $overwrite ) {
 			\WP_CLI::error( 'Recovery always creates a new draft. Omit --in-place.' );
 		}
 		$tokens = array();

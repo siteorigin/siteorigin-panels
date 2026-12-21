@@ -11,10 +11,14 @@ final class BlockCopies {
 	private $layouts     = array();
 	private $conditional = false;
 
-	public function __construct( string $content, bool $restricted, bool $recover = false ) {
+	public static function reviewPositions( string $content, PlacementRecovery $review ): self {
+		return new self( $content, false, false, $review );
+	}
+
+	public function __construct( string $content, bool $restricted, bool $recover = false, $placements = null ) {
 		$this->recover = $recover;
 		$before        = parse_blocks( $content );
-		$after         = $this->visit( $before, $restricted );
+		$after         = $this->visit( $before, $restricted, 0, $placements );
 		if ( ! $this->layouts ) {
 			throw new \InvalidArgumentException( __( 'No complete SiteOrigin Layout block was found.', 'siteorigin-panels' ) );
 		}
@@ -33,7 +37,7 @@ final class BlockCopies {
 		return $this->conditional;
 	}
 
-	private function visit( array $blocks, bool $restricted, int $depth = 0 ): array {
+	private function visit( array $blocks, bool $restricted, int $depth, $placements ): array {
 		if ( $depth > 128 ) {
 			throw new \InvalidArgumentException( __( 'This document has too many nested groups to verify.', 'siteorigin-panels' ) );
 		}
@@ -42,18 +46,23 @@ final class BlockCopies {
 			$hidden = $restricted || Audience::conditional( $attrs['siteoriginPremium'] ?? null );
 			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
 				if ( ! empty( $block['innerBlocks'] ) ) {
-					$blocks[ $index ]['innerBlocks'] = $this->visit( $block['innerBlocks'], $hidden, $depth + 1 );
+					$blocks[ $index ]['innerBlocks'] = $this->visit( $block['innerBlocks'], $hidden, $depth + 1, $placements );
 				}
 				continue;
 			}
-			$doc = Layout::validate( Layout::decode( $attrs['panelsData'] ?? null ), true );
+			$data  = Layout::decode( $attrs['panelsData'] ?? null );
+			$prior = $placements ? $placements->count() : 0;
+			$doc   = $placements ? $placements->arrange( $data ) : Layout::validate( $data, true );
 			if ( ! $doc || ! empty( $block['innerBlocks'] ) ) {
 				throw new \InvalidArgumentException( __( 'Check incomplete or nested Layout blocks in the editor before refreshing.', 'siteorigin-panels' ) );
 			}
-			if ( $this->recover && ! NestedPlacement::available( $doc ) ) {
+			if ( ( $this->recover && ! NestedPlacement::available( $doc ) ) || ( $placements && $placements->count() === $prior ) ) {
 				// Leave unrelated Layout blocks byte-for-byte intact in a recovery draft.
 				$this->layouts[] = $doc;
 				continue;
+			}
+			if ( $placements && $hidden ) {
+				throw new \InvalidArgumentException( 'Placement recovery cannot change the contents of a restricted block.' );
 			}
 			$inner = trim( $block['innerHTML'] ?? '' );
 			if ( $inner !== '' && ( $inner !== ( $attrs['contentPreview'] ?? null ) ||
@@ -77,7 +86,7 @@ final class BlockCopies {
 			$next              = Blocks::block( $doc, $attrs, $hidden );
 			// The original can be JSON in a string or use keyed collections.
 			// The readable copy is independent of that storage convention.
-			if ( ! $this->recover ) {
+			if ( ! $this->recover && ! $placements ) {
 				$next['attrs']['panelsData'] = $attrs['panelsData'];
 			}
 			if ( $inner !== '' && $next['innerHTML'] === '' && ! $conditional ) {

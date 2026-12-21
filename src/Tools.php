@@ -231,15 +231,18 @@ final class Tools {
 		foreach ( $plan['warnings'] as $warning ) {
 			echo '<p class="notice notice-warning inline">', esc_html( $warning ), '</p>';
 		}
-		if ( isset( $plan['choices']['nested'] ) ) {
+		foreach ( array( 'nested', 'unplaced' ) as $review ) {
+			if ( ! isset( $plan['choices'][ $review ] ) ) {
+				continue;
+			}
 			// Keep draft recovery separate from the option to overwrite the page.
-			echo '<form method="post" action="', esc_url( admin_url( 'admin-post.php' ) ), '" id="so-recover-nested">',
+			echo '<form method="post" action="', esc_url( admin_url( 'admin-post.php' ) ), '" id="so-recover-', esc_attr( $review ), '">',
 				'<input type="hidden" name="_wpnonce" value="', esc_attr( wp_create_nonce( 'so-panels-convert-' . $id ) ), '">',
 				'<input type="hidden" name="action" value="so_panels_convert"><input type="hidden" name="source" value="', $id,
-				'"><input type="hidden" name="version" value="', esc_attr( $plan['token'] ), '"><input type="hidden" name="target" value="nested">';
-			submit_button( $plan['choices']['nested'], 'secondary', 'recover-nested' );
+				'"><input type="hidden" name="version" value="', esc_attr( $plan['token'] ), '"><input type="hidden" name="target" value="', esc_attr( $review ), '">';
+			submit_button( $plan['choices'][ $review ], 'secondary', 'recover-' . $review );
 			echo '</form>';
-			unset( $plan['choices']['nested'] );
+			unset( $plan['choices'][ $review ] );
 		}
 		if ( $plan['choices'] ) {
 			echo '<form method="post" action="', esc_url( admin_url( 'admin-post.php' ) ), '" id="so-convert">';

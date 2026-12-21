@@ -6,6 +6,10 @@ namespace SiteOrigin\Panels;
  * document only the HTML copies inside existing Layout blocks can be updated.
  */
 final class Conversion {
+	public static function draftOnly( string $target ): bool {
+		return in_array( $target, array( 'recover', 'reconstruct', 'nested', 'unplaced' ), true );
+	}
+
 	public static function describe( int $id ) {
 		$post = $id > 0 ? get_post( $id ) : null;
 		if ( ! $post || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ||
@@ -74,7 +78,7 @@ final class Conversion {
 				}
 			} catch ( \InvalidArgumentException $error ) {
 				unset( $choices['refresh'] );
-				$warnings[] = $error->getMessage();
+				$warnings['invalid_copy'] = $error->getMessage();
 			}
 		}
 		$candidates = $copies ? $copies->layouts() : ( $source === 'builder' && $layout ? array( $layout ) : array() );
@@ -105,12 +109,27 @@ final class Conversion {
 		if ( $source === 'secondary' ) {
 			$warnings[] = __( 'WordPress content is displayed on this page. Recovering its older Page Builder layout creates a separate draft and leaves the original untouched.', 'siteorigin-panels' );
 		}
-		if ( $source === 'mixed' ) {
+		if ( $source === 'mixed' && $copies ) {
 			$warnings[] = __( 'A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts.', 'siteorigin-panels' );
-		} elseif ( ! $layout ) {
-			$warnings[] = __( 'This layout is incomplete. Recover a previous version before converting.', 'siteorigin-panels' );
-		} else {
+		} elseif ( $layout ) {
 			self::inspect( $layout, $warnings );
+		}
+		$placement = null;
+		if ( ! $conditional && ( ( ! $layout && ! $copies ) || isset( $warnings['SiteOrigin_Panels_Widgets_Layout'] ) ) ) {
+			$placement = PlacementRecovery::review( $source, $state );
+			if ( $placement ) {
+				unset( $warnings['invalid_copy'], $warnings['SiteOrigin_Panels_Widgets_Layout'], $choices['portable'] );
+				list( $rows, $widgets ) = $placement->totals();
+				$choices['unplaced']    = __( 'Review unplaced widgets in a new draft', 'siteorigin-panels' );
+				/* translators: %d is the number of widgets with missing or invalid positions. */
+				$warnings[] = sprintf( _n( '%d widget has lost its position. A recovery draft puts it in a row called “Review widget positions”. Check it before publishing.', '%d widgets have lost their positions. A recovery draft puts them in a row called “Review widget positions” in each affected layout. Check these rows before publishing.', $placement->count(), 'siteorigin-panels' ), $placement->count() );
+				if ( $placement->hidden() ) {
+					$warnings[] = __( 'Some nested widgets will stay hidden. To review those too, open the recovery draft in Tools → Page Builder and choose Restore hidden widgets in a new draft.', 'siteorigin-panels' );
+				}
+			}
+		}
+		if ( ! $layout && ! $copies && ! $placement && ! isset( $warnings['invalid_copy'] ) ) {
+			$warnings[] = __( 'This layout is incomplete. Recover a previous version before converting.', 'siteorigin-panels' );
 		}
 		$meta = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
 		$rule = $meta['toggle_visibility'] ?? null;
@@ -129,7 +148,7 @@ final class Conversion {
 		$language   = DraftLanguage::read( $post );
 		$visibility = wp_hash( serialize( array( $post->post_status, $post->post_password ) ) );
 		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility, $language ) ) );
-		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language' );
+		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language', 'placement' );
 	}
 
 	private static function draftMatches( int $id, \WP_Post $source ): bool {
@@ -192,7 +211,7 @@ final class Conversion {
 		if ( ! isset( $plan['choices'][ $to ] ) ) {
 			return new \WP_Error( 'so_conversion_unsupported', __( 'This conversion is unavailable for the selected page.', 'siteorigin-panels' ) );
 		}
-		if ( in_array( $to, array( 'recover', 'reconstruct', 'nested' ), true ) && $inPlace ) {
+		if ( self::draftOnly( $to ) && $inPlace ) {
 			return new \WP_Error( 'so_recover_draft', __( 'You can recover an older layout only as a separate draft.', 'siteorigin-panels' ) );
 		}
 		if ( $inPlace && function_exists( 'wp_check_post_lock' ) && wp_check_post_lock( $id ) ) {
@@ -211,6 +230,14 @@ final class Conversion {
 		}
 		$data   = $to === 'reconstruct' ? $plan['reconstruction'] : $plan['layout'];
 		$copies = $to === 'refresh' ? $plan['copies'] : null;
+		if ( $to === 'unplaced' ) {
+			$review = $plan['placement']->document();
+			if ( $review instanceof BlockCopies ) {
+				$copies = $review;
+			} else {
+				$data = $review;
+			}
+		}
 		try {
 			if ( $to === 'nested' ) {
 				if ( $plan['copies'] ) {
@@ -229,7 +256,7 @@ final class Conversion {
 			return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
 		}
 		$format = in_array( $to, array( 'refresh', 'nested' ), true ) ? $plan['source'] : $to;
-		if ( in_array( $to, array( 'recover', 'reconstruct' ), true ) ) {
+		if ( in_array( $to, array( 'recover', 'reconstruct', 'unplaced' ), true ) ) {
 			$format = 'builder';
 		}
 		$restricted = Audience::document( $id );

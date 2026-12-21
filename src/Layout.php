@@ -73,7 +73,7 @@ final class Layout {
 	}
 
 	/** Compare numeric strings before indexing. A corrupt column can exceed PHP_INT_MAX. */
-	private static function placed( array $widget, array $counts, bool $historical ): bool {
+	public static function placed( array $widget, array $counts, bool $historical ): bool {
 		$info   = self::info( $widget );
 		$row    = $info['grid'] ?? null;
 		$column = $info['cell'] ?? null;
