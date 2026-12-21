@@ -1,4 +1,5 @@
 import type { Page } from './layout.ts';
+import { className, layoutClass } from './widget-class.ts';
 
 function dynamic(value: unknown, depth = 0): boolean {
 	if (typeof value === 'string')
@@ -31,7 +32,7 @@ export function plainLayout(
 				const name = widget.info.class;
 				return (
 					allowed.has(name) &&
-					name !== 'SiteOrigin_Panels_Widgets_Layout' &&
+					className(name) !== layoutClass &&
 					!dynamic(widget.instance)
 				);
 			}),

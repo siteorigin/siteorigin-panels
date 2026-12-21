@@ -128,6 +128,44 @@ test('legacy references and keyed rows survive a field edit', () => {
 	assert.equal(graph.read(merged).rows[1].fields.label, 'Notes');
 });
 
+test('Legacy widget class escapes round-trip while malformed locations stay read only', () => {
+	const info = { grid: 0, cell: 0, class: 'WP_Widget_Text' };
+	const data = (entry) => ({ ...seed(), widgets: [{ text: 'Canopy', ...entry }] });
+	for (const raw of [
+		'\\Acme\\Map',
+		'Acme\\\\Map',
+		'Acme&#92;Map',
+		'Acme&#x5C;Map',
+		'Été\\Météo',
+		'_Map12',
+	]) {
+		const source = data({ panels_info: null, info: { ...info, class: raw } });
+		const page = graph.readStored(source);
+		const item = graph.widgetAt(page, first);
+		const after = graph.write(
+			graph.widgetEdit(page, first, {
+				...item,
+				instance: { ...item.instance, text: 'Clouds' },
+			}),
+		);
+		assert.deepEqual(after.widgets[0], { ...source.widgets[0], text: 'Clouds' });
+	}
+	for (const raw of ['8Map', 'Trail map', 'Map-Widget', 'Map\n', '&#92;', '\\', 'Map\\!']) {
+		const source = data({ panels_info: { ...info, class: raw } });
+		assert.throws(() => graph.read(source), graph.LayoutError, raw);
+		assert.throws(() => graph.readStored(source), graph.LayoutError, raw);
+	}
+	for (const panels_info of [false, 'broken', [], 1]) {
+		assert.throws(() => graph.readStored(data({ panels_info, info })), graph.LayoutError);
+	}
+	for (const cell of ['03', 'coast', '9999999999999999999999', true, -1, [], null]) {
+		assert.throws(
+			() => graph.readStored(data({ panels_info: { ...info, cell } })),
+			graph.LayoutError,
+		);
+	}
+});
+
 test('widget edits preserve storage order until the user also changes the layout', () => {
 	const data = seed();
 	data.widgets.unshift(data.widgets.pop());

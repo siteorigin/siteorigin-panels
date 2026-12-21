@@ -104,6 +104,8 @@ test('The configured static list covers all instance values without overriding d
 	const plain = layout('Plain_Widget', 'Location and hours');
 	const markup = '<p>Location and hours</p>';
 	const allow = ['Plain_Widget'];
+	const child = '&#92;SiteOrigin_Panels_Widgets_Layout';
+	assert.equal(plainLayout(layout(child, ''), markup, [child]), false);
 	assert.equal(plainLayout(plain, markup), false);
 	assert.equal(plainLayout(plain, markup, allow), true);
 	assert.equal(plainLayout(plain, '<iframe></iframe>', allow), false);

@@ -98,6 +98,20 @@ test('Repeated transfers remap named grids and keep duplicate identifiers distin
 		}
 });
 
+test('A leading namespace escape cannot hide a nested builder ID collision', () => {
+	for (const prefix of ['\\', '&#92;', '&#x5c;']) {
+		const source = sample('delta', 'one', 'shared');
+		const recipient = sample('estuary', 'two', 'shared');
+		const widget = widgetAt(source, origin);
+		widget.info.class = prefix + widget.info.class;
+		const result = exchange(source, recipient, 'widget', origin, origin, false);
+		const moved = widgetAt(result.recipient, origin);
+		assert.equal(moved.info.class, widget.info.class);
+		assert.notEqual(moved.instance.builder_id, 'shared');
+		assert.equal(widget.instance.builder_id, 'shared');
+	}
+});
+
 test('A rejected destination or locked widget never removes its original group', () => {
 	for (const kind of ['row', 'column', 'widget']) {
 		const source = sample(),

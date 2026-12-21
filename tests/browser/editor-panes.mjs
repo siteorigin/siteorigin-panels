@@ -512,3 +512,63 @@ test(
 		);
 	},
 );
+
+test(
+	'Gutenberg protects damaged widget records and keeps escaped classes editable',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const canvas = (await page.locator('iframe[name="editor-canvas"]').count())
+			? page.frameLocator('iframe[name="editor-canvas"]')
+			: page;
+		const info = { class: 'WP_Widget_Text', grid: 0, cell: 0 };
+		const data = (widget) => ({
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{ text: 'Preserve the first record', panels_info: info },
+				{ text: 'Tide times', ...widget },
+			],
+		});
+		const damaged = [
+			data({ panels_info: { ...info, class: 'Class with spaces' } }),
+			data({ panels_info: 'partial', info }),
+		];
+
+		const notices = canvas.locator('[data-so-layout-owner] .so-panels-load-failed-notice');
+
+		for (const [i, source] of damaged.entries()) {
+			await insert(page, { panelsData: source });
+			await notices.nth(i).waitFor();
+			const [file] = await Promise.all([
+				page.waitForEvent('download'),
+				control(notices.nth(i), 'Download original data').click(),
+			]);
+			assert.deepEqual(JSON.parse(await readFile(await file.path(), 'utf8')), source);
+			assert.deepEqual((await getBlocks(page))[i].attributes.panelsData, source);
+		}
+		assert.equal(await board.count(), 0);
+		const escaped = '&#92;WP_Widget_Text';
+		await page.evaluate(() => wp.data.dispatch('core/block-editor').resetBlocks([]));
+		await insert(page, { panelsData: data({ panels_info: { ...info, class: escaped } }) });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').nth(1).click();
+		await textbox(page, 'Text').fill('Tide times updated');
+		await apply(page);
+		assert.equal(
+			(await getBlocks(page))[0].attributes.panelsData.widgets[1].panels_info.class,
+			escaped,
+		);
+		const saved = await saveBlock(page);
+		await gutenberg(page, saved);
+		const [block] = await getBlocks(page);
+		const [first, second] = block.attributes.panelsData.widgets;
+		assert.equal(first.text, 'Preserve the first record');
+		assert.equal(second.text, 'Tide times updated');
+		// WordPress stores the resolved class when the instance changes.
+		assert.equal(second.panels_info.class, 'WP_Widget_Text');
+	},
+);

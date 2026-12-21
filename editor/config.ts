@@ -2,8 +2,9 @@ import { fields, string, type Data, type Layout, type Widget } from './layout.ts
 import { caption } from './widget-catalog.ts';
 import { colorKey, type CountLimits } from './presets.ts';
 import type { Supports } from './supports.ts';
+import { className } from './widget-class.ts';
 
-export const layoutClass = 'SiteOrigin_Panels_Widgets_Layout';
+export { className, layoutClass } from './widget-class.ts';
 export const loopClass = 'SiteOrigin_Panels_Widgets_PostLoop';
 export const blockName = 'siteorigin-panels/layout-block';
 export const endpoint = '/siteorigin-panels/v3/';
@@ -173,12 +174,6 @@ export function storageKey(name: 'clipboard' | 'recent') {
 		'.' +
 		new URL(config.ajaxUrl, location.href).pathname
 	);
-}
-export function className(id: string) {
-	return id
-		.replace(/&#(?:92|x5c);/gi, '\\')
-		.replace(/\\+/g, '\\')
-		.replace(/^\\/, '');
 }
 /** Match the server's replacement classes without changing the saved class
  * or showing duplicate choices in the widget library. */

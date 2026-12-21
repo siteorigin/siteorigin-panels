@@ -1,4 +1,5 @@
 import { losesRule } from './audience.ts';
+import { className, layoutClass } from './widget-class.ts';
 import {
 	LayoutError,
 	bool,
@@ -34,8 +35,6 @@ export type OtherLayout = {
 	place: (to: Target, copy: boolean) => boolean;
 };
 export type OtherLayouts = (page: Page, kind: Piece, from: Target) => OtherLayout[];
-
-const nested = 'SiteOrigin_Panels_Widgets_Layout';
 
 /** Compare the inherited permissions, including rules carried into the
  * destination by the row, column or widget that is actually moving. */
@@ -111,7 +110,8 @@ export function exchange(
 	const layouts = new Set<string>();
 	function remember(widget: Widget) {
 		const widgetId = string(widget.info.widget_id);
-		const layoutId = widget.info.class === nested && string(widget.instance.builder_id);
+		const layoutId =
+			className(widget.info.class) === layoutClass && string(widget.instance.builder_id);
 		if (widgetId) widgets.add(widgetId);
 		if (layoutId) layouts.add(layoutId);
 	}
@@ -119,7 +119,8 @@ export function exchange(
 	function incoming(widget: Widget): Widget {
 		const collision =
 			widgets.has(string(widget.info.widget_id)) ||
-			(widget.info.class === nested && layouts.has(string(widget.instance.builder_id)));
+			(className(widget.info.class) === layoutClass &&
+				layouts.has(string(widget.instance.builder_id)));
 		const result =
 			copy || collision
 				? cloneWidget(widget)

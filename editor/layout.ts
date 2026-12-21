@@ -13,6 +13,7 @@ import {
 	type Collection,
 	type LayoutOrder,
 } from './collections.ts';
+import { className, layoutClass, validWidgetClass } from './widget-class.ts';
 
 export type Data = Record<string, unknown>;
 export type Layout = Data & {
@@ -121,10 +122,11 @@ export function hasLayoutSettings(page: Page) {
 }
 
 function widgetFrom(item: Data): Widget {
-	const placement = record(item.panels_info) ? 'panels_info' : 'info';
+	// PHP consults the older field only for a missing or null panels_info.
+	// An invalid primary record must not be replaced by a plausible backup.
+	const placement = item.panels_info == null ? 'info' : 'panels_info';
 	const { [placement]: raw, ...instance } = item;
-	if (!record(raw) || typeof raw.class !== 'string' || !raw.class.trim())
-		throw new LayoutError('widget');
+	if (!record(raw) || !validWidgetClass(raw.class)) throw new LayoutError('widget');
 	return { key: key(), instance, info: raw as Widget['info'], placement };
 }
 
@@ -455,7 +457,7 @@ export function createWidget(name: string, instance: Data = {}): Widget {
 export function cloneWidget(widget: Widget): Widget {
 	const instance = JSON.parse(JSON.stringify(widget.instance));
 	// Two Layout Builder widgets must not generate the same layout container.
-	if (widget.info.class === 'SiteOrigin_Panels_Widgets_Layout')
+	if (className(widget.info.class) === layoutClass)
 		instance.builder_id = identity().replace(/-/g, '');
 	return {
 		...widget,
