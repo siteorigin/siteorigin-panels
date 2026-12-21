@@ -797,3 +797,94 @@ test(
 		await control(board, 'One column').waitFor();
 	},
 );
+
+test(
+	'Context actions can export the selected layout, keyed row, column or widget without editing it',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const row = 'café';
+		const source = {
+			grids: { first: { cells: 1 }, [row]: { cells: 2, custom: 'row detail' } },
+			grid_cells: [
+				{ grid: 'first', weight: 1 },
+				{ grid: row, weight: 0.4 },
+				{ grid: row, weight: 0.6, style: { padding: '31px' } },
+			],
+			widgets: [0, 1].map((cell) => ({
+				title: 'Text ' + cell,
+				text: 'Contents ' + cell,
+				panels_info: {
+					class: 'WP_Widget_Text',
+					grid: row,
+					cell,
+					id: cell,
+					label: 'Item ' + cell,
+				},
+			})),
+		};
+		await page.evaluate((data) => {
+			window.SiteOriginPanelsConfig.contextualActions = Object.fromEntries(
+				['builder', 'row', 'cell', 'widget'].map((name) => [
+					name,
+					{ snapshot: { title: 'Save selection', priority: 1 } },
+				]),
+			);
+			window.snapshots = [];
+			const api = window.SiteOriginPanels;
+			api.events.on('contextual_menu_action', ({ getTransfer }) => {
+				const first = getTransfer();
+				first.content.widgets[0].text = 'Local change';
+				window.snapshots.push(getTransfer());
+			});
+			wp.hooks.addFilter(
+				'siteorigin.panels.menuActions',
+				'test/snapshot',
+				(items, { getTransfer }) => {
+					window.filterSnapshot = api.decodeTransfer(getTransfer());
+					return items;
+				},
+			);
+			window.soPanelsBuilderView.setData(data);
+		}, source);
+		await control(board, 'Item 1 actions').waitFor();
+		for (const command of [
+			'More layout actions',
+			'Row 2 actions',
+			'Row 2, Column 2 actions',
+			'Item 1 actions',
+		]) {
+			await menu(board, command, 'Save selection');
+			assert.deepEqual(
+				await page.evaluate(() => window.snapshots.at(-1)),
+				await page.evaluate(() => window.filterSnapshot),
+			);
+		}
+		const saved = await page.evaluate(() => window.snapshots);
+		assert.deepEqual(
+			saved.map((item) => item.siteorigin),
+			['layout', 'row', 'column', 'widget'],
+		);
+		assert.deepEqual(
+			saved.map((item) => item.version),
+			[1, 1, 1, 1],
+		);
+		assert.deepEqual(saved[0].content, source);
+		assert.deepEqual(saved[1].content.grids, { [row]: source.grids[row] });
+		assert.deepEqual(saved[1].content.widgets, source.widgets);
+		assert.deepEqual(saved[2].content.grid_cells[0].style, source.grid_cells[2].style);
+		for (const { content } of saved.slice(2)) {
+			assert.equal(content.grid_cells.length, 1);
+			assert.equal(content.widgets.length, 1);
+			assert.equal(content.widgets[0].text, 'Contents 1');
+			assert.deepEqual(content.widgets[0].panels_info, {
+				...source.widgets[1].panels_info,
+				grid: 0,
+				cell: 0,
+				id: 0,
+			});
+		}
+		assert.deepEqual(await layout(page), source);
+	},
+);

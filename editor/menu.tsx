@@ -16,6 +16,7 @@ import {
 	type Target,
 } from './layout.ts';
 import { Button, Confirm, Tool, type Mark } from './ui.tsx';
+import { encode } from './transfer.ts';
 
 const { useEffect, useLayoutEffect, useRef, useState } = wp.element;
 const { sprintf } = wp.i18n;
@@ -50,6 +51,20 @@ function kind(subject: Subject) {
 			: 'position' in subject
 				? 'widget'
 				: 'cell';
+}
+
+// Use the clipboard serializer for exact row keys and rebased positions. Each
+// extension gets an independent copy on demand, without accessing the clipboard.
+function transferFor(page: Page, subject: Subject) {
+	const item =
+		subject === undefined
+			? page
+			: typeof subject === 'number'
+				? page.rows[subject]
+				: 'position' in subject
+					? widgetAt(page, subject)
+					: columnAt(page, subject);
+	return () => JSON.parse(encode(item));
 }
 
 // Delegate only the small public get/set contract used by contextual actions.
@@ -113,7 +128,16 @@ function details(
 			? { ...subject, fields: detached(columnAt(page, subject).fields) }
 			: undefined;
 	const view = { el: element, $el: window.jQuery?.(element), model, cell, builder };
-	return { context, action, view, model, cell, builder, subject };
+	return {
+		context,
+		action,
+		view,
+		model,
+		cell,
+		builder,
+		subject,
+		getTransfer: transferFor(page, subject),
+	};
 }
 function choices(props: Props, scope: HTMLElement): MenuAction[] {
 	const { page, apply, subject, actions } = props;
@@ -177,6 +201,7 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 			context,
 			subject,
 			element: scope,
+			getTransfer: transferFor(page, subject),
 		}) ?? standard;
 	return (Array.isArray(list) ? list : standard)
 		.filter((item) => typeof item?.run === 'function' && typeof item.label === 'string')

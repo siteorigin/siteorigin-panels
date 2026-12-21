@@ -79,7 +79,7 @@ Use `wp.hooks` with your own namespace. Every action and filter in the following
 | `styleFields` | Field definitions and `{ type, style, widgetClass }`. The scope is `row`, `cell` or `widget`. Return a new field map. |
 | `styleControl` | `null` and `{ spec, name, label, style, value, onChange, context }`. Return a React control or keep the provided value. |
 | `libraryActions` | `null` and `{ layout, onImport }`. Return React controls. Pass the chosen layout to `onImport` for insertion through normal history. |
-| `menuActions` | An action list and `{ context, subject, element }`. An entry has `label` and `run` with optional `priority` and `confirm`. |
+| `menuActions` | An action list and `{ context, subject, element, getTransfer }`. An entry has `label` and `run` with optional `priority` and `confirm`. |
 | `beforeApplyWidget` | The proposed widget, original widget and a Boolean for new widgets. Return a widget containing `info` and `instance`. |
 | `convertWidget` | `null`, normalized class name, instance and widget metadata. Return a nonempty array of Gutenberg blocks only if the conversion retains the required data. |
 
@@ -101,11 +101,13 @@ Use `wp.hooks` with your own namespace. Every action and filter in the following
 | `extensionError` | Error and name of a failed extension event |
 | `widgetMounted` | Form element, widget class and initial instance |
 | `widgetWillUnmount` | Form element and widget class |
-| `contextualMenuAction` | Action context, model and builder in a single event object |
+| `contextualMenuAction` | Action context, model, builder and `getTransfer` in a single event object |
 | `analysisUpdated` | A notification to read updated analysis content |
 | `analysisError` and `editorError` | The error reported by that integration |
 
 The compatibility event interface accepts `on`, `once`, `off` and `trigger` on a controller or on `SiteOriginPanels.events`. Use lower-case names with underscores, such as `widget_added`. Local listeners receive the same arguments as the actions above without the trailing controller. For a widget, `view.el` and `view.cell` track the current placement. `view.model.get('values')` returns a snapshot. Call `view.model.set('values', instance)` to update through layout history. A retained view cannot write to a replacement widget.
+
+Menu extensions can call `getTransfer()` to read a fresh snapshot of the selected layout, row, column or widget without touching the clipboard. The object has the same `{ siteorigin, version: 1, content }` shape as `SiteOriginPanels.decodeTransfer()`. The `siteorigin` values for builder and cell actions are `layout` and `column`.
 
 The document-level jQuery events `before_panels_setup` and `panels_setup` supply the classic controller. `add_dialog` and `open_dialog` supply a mounted dialog with `el`, `$el`, `builder`, `closeDialog()` and local event methods. For instance, `dialog instanceof SiteOriginPanels.dialog.widgets` identifies the widget picker.
 
