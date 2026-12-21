@@ -1,0 +1,55 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { collect, pathFor } from '../editor/controls.ts';
+
+const prefix = 'widget-repeater[991]';
+test('widget form fields use only their own exact prefix and structural names', () => {
+	assert.deepEqual(pathFor(prefix + '[tabs][1][content]', prefix), ['tabs', '1', 'content']);
+	assert.deepEqual(pathFor(prefix + '[selected][]', prefix), ['selected', '']);
+	for (const key of [
+		'',
+		'other[1]',
+		prefix + 'zz',
+		prefix + '[foo]bar',
+		prefix + '[__proto__]',
+		prefix + '[prototype][x]',
+	])
+		assert.equal(pathFor(key, prefix), null);
+});
+test('checkboxes, radios, repeated field groups and missing inputs follow PHP form semantics', () => {
+	const original = {
+		flag: true,
+		options: ['removed'],
+		opaque: { ok: true },
+		tabs: [{ text: 'old 1' }, { text: 'old 2' }, { text: 'removed' }],
+	};
+	const actual = collect(original, prefix, [
+		{ name: prefix + '[flag]' },
+		{ name: prefix + '[choice]', value: 'yes' },
+		{ name: prefix + '[choice]' },
+		{ name: prefix + '[options][]', value: 'A' },
+		{ name: prefix + '[options][]' },
+		{ name: prefix + '[options][]', value: 'B' },
+		{ name: prefix + '[tabs][0][text]', value: 'First' },
+		{ name: prefix + '[tabs][1][text]', value: 'Second' },
+		{ name: prefix + '[tabs][1][colors][]', value: 'red' },
+		{ name: prefix + '[tabs][1][colors][]', value: 'blue' },
+		{ name: 'other-widget[1][opaque]', value: 'ignored' },
+	]);
+	assert.deepEqual(actual, {
+		choice: 'yes',
+		options: ['A', 'B'],
+		opaque: { ok: true },
+		tabs: [{ text: 'First' }, { text: 'Second', colors: ['red', 'blue'] }],
+	});
+	assert.equal(original.tabs.length, 3);
+});
+test('hidden empty values and unchecked fields do not overwrite a checked option', () => {
+	const entries = [
+		{ name: prefix + '[enabled]', value: '0' },
+		{ name: prefix + '[enabled]', value: '1' },
+		{ name: prefix + '[enabled]' },
+		{ name: prefix + '[tags][]' },
+	];
+	assert.deepEqual(collect({ tags: ['prior'] }, prefix, entries), { enabled: '1', tags: [] });
+});
