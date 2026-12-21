@@ -221,6 +221,8 @@ final class Editor {
 				'copy_content'              => siteorigin_panels_setting( 'copy-content' ),
 				'instant_open'              => siteorigin_panels_setting( 'instant-open-widgets' ),
 				'live_editor_inline_styles' => (bool) siteorigin_panels_setting( 'inline-styles' ),
+				'liveEditor'                => LiveEditor::url( $post ),
+				'previewUrl'                => add_query_arg( '_panelsnonce', wp_create_nonce( 'layout-block-preview' ), admin_url( 'admin-ajax.php' ) ),
 				'cache'                     => (object) array(),
 			),
 			'nonce'             => wp_create_nonce( 'so-panels-admin' ),

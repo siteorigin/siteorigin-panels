@@ -25,6 +25,9 @@ final class Plugin {
 		WidgetShortcode::init();
 		Blocks::register();
 		Admin::single();
+		if ( ! is_admin() && ! empty( $_GET['siteorigin_panels_live_editor'] ) ) {
+			LiveEditor::single();
+		}
 		Sidebars::single();
 		Abilities::single();
 		add_action( 'rest_api_init', array( Layouts::single(), 'register_routes' ) );
@@ -69,7 +72,7 @@ final class Plugin {
 	}
 
 	public static function preview_url() {
-		return add_query_arg( 'siteorigin_panels_live_editor', '1', get_preview_post_link() ?: home_url( '/' ) );
+		return LiveEditor::url( get_post() );
 	}
 
 	public static function container_settings() {

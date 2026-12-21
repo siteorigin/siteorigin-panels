@@ -5,6 +5,11 @@ namespace SiteOrigin\Panels;
 trait EditorRequests {
 	private function registerEditorRequests() {
 		add_action( 'wp_ajax_so_panels_widget_input', array( $this, 'widgetInput' ) );
+		foreach ( array( 'widget_form', 'builder_content', 'builder_content_json', 'live_editor_preview' ) as $endpoint ) {
+			add_action( 'wp_ajax_so_panels_' . $endpoint, array( $this, 'action_' . $endpoint ) );
+		}
+		add_action( 'wp_ajax_so_panels_layout_block_preview', array( $this, 'layout_block_preview' ) );
+		add_action( 'wp_ajax_so_panels_dismiss_post_notice', array( $this, 'dismiss_admin_post_notice' ) );
 	}
 
 	private static function parameter( string $key, string $default = '' ): string {
@@ -14,7 +19,7 @@ trait EditorRequests {
 
 	private static function checkEditor( string $nonce = 'panels_action', bool $required = false ): int {
 		check_ajax_referer( $nonce, '_panelsnonce' );
-		$raw    = self::parameter( 'postId', self::parameter( 'post_id', '0' ) );
+		$raw    = self::parameter( 'postId', self::parameter( 'post_id', self::parameter( 'live_editor_post_ID', '0' ) ) );
 		$id     = preg_match( '/^[0-9]+\z/', $raw ) ? (int) $raw : -1;
 		$access = $id > 0 ? current_user_can( 'edit_post', $id ) : ( ! $required && $id === 0 &&
 			( current_user_can( 'edit_posts' ) || current_user_can( 'edit_pages' ) || current_user_can( 'edit_theme_options' ) ) );
@@ -38,5 +43,106 @@ trait EditorRequests {
 			wp_send_json_error( array( 'message' => $response->get_error_message() ), 400 );
 		}
 		wp_send_json( $response );
+	}
+
+	public function action_widget_form() {
+		$id       = self::checkEditor();
+		$class    = Layout::widgetClass( self::parameter( 'widget' ) );
+		$settings = json_decode( self::parameter( 'instance', '{}' ), true, 128, JSON_BIGINT_AS_STRING );
+		if ( ! $class || ! is_array( $settings ) ) {
+			wp_die( esc_html__( 'Choose a widget and check its settings.', 'siteorigin-panels' ), '', array( 'response' => 400 ) );
+		}
+		$original = $GLOBALS['post'] ?? null;
+		try {
+			if ( $id ) {
+				$GLOBALS['post'] = get_post( $id );
+			}
+			$html = $this->render_form( $class, $settings, self::parameter( 'raw' ) === 'true' );
+			echo apply_filters( 'siteorigin_panels_ajax_widget_form', $html, $class, $settings );
+		} catch ( \InvalidArgumentException $error ) {
+			wp_die( esc_html( $error->getMessage() ), '', array( 'response' => 400 ) );
+		} finally {
+			$GLOBALS['post'] = $original;
+		}
+		wp_die();
+	}
+
+	/** The old clients use three names for the same layout, each with its own nonce. */
+	private static function frame( int $id, string $field ) {
+		$doc = Layout::validate( Layout::decode( self::parameter( $field ) ), true );
+		if ( ! $doc ) {
+			return null;
+		}
+		$response = Routes::preview(
+			array(
+				'postId'     => $id,
+				'panelsData' => $doc,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+		$response['sanitized_panels_data'] = Widgets::clean( $doc );
+		return $response;
+	}
+
+	public function action_builder_content() {
+		$id     = self::checkEditor( 'panels_action', true );
+		$layout = self::frame( $id, 'panels_data' );
+		echo $layout['contentPreview'] ?? '';
+		wp_die();
+	}
+
+	public function action_builder_content_json() {
+		$id     = self::checkEditor();
+		$layout = self::frame( $id, 'panels_data' );
+		wp_send_json(
+			array(
+				'post_content'          => $layout['contentPreview'] ?? '',
+				'preview'               => $layout['html'] ?? '',
+				'sanitized_panels_data' => $layout['sanitized_panels_data'] ?? '',
+			)
+		);
+	}
+
+	private static function printFrame( $frame ) {
+		if ( ! $frame ) {
+			wp_die( esc_html__( 'Choose a valid layout to preview.', 'siteorigin-panels' ), '', array( 'response' => 400 ) );
+		}
+		echo '<link rel="stylesheet" href="', esc_url( Plugin::front_css_url() ), '">';
+		if ( defined( 'SOW_BUNDLE_BASE_FILE' ) ) {
+			echo '<link rel="stylesheet" href="', esc_url( plugins_url( 'assets/front.css', SOW_BUNDLE_BASE_FILE ) ), '">';
+		}
+		if ( strpos( $frame['css'], '<' ) === false ) {
+			echo '<style>', $frame['css'], '</style>';
+		}
+		echo $frame['html'];
+	}
+
+	public function layout_block_preview() {
+		$id = self::checkEditor( 'layout-block-preview' );
+		self::printFrame( self::frame( $id, 'panelsData' ) );
+		wp_die();
+	}
+
+	public function action_live_editor_preview() {
+		$id = self::checkEditor( 'live-editor-preview' );
+		LiveEditor::maybe_send_isolation_header();
+		$frame = self::frame( $id, 'live_editor_panels_data' );
+		if ( ! $frame ) {
+			wp_die( esc_html__( 'Choose a valid layout to preview.', 'siteorigin-panels' ), '', array( 'response' => 400 ) );
+		}
+		echo '<!doctype html><html ', get_language_attributes(), '><head><meta charset="', esc_attr( get_bloginfo( 'charset' ) ), '">',
+			'<meta name="viewport" content="width=device-width,initial-scale=1">',
+			'<link rel="stylesheet" href="', esc_url( get_stylesheet_uri() ), '"></head><body><main id="content" class="site-content"><div class="entry-content">';
+		self::printFrame( $frame );
+		echo '</div></main><script src="', esc_url( siteorigin_panels_url( 'assets/front.js' ) ), '"></script></body></html>';
+		wp_die();
+	}
+
+	public function dismiss_admin_post_notice() {
+		check_ajax_referer( 'so_panels_dismiss_post_notice' );
+		update_user_meta( get_current_user_id(), 'so_panels_hide_post_notice', 1 );
+		wp_die();
 	}
 }

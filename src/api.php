@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 foreach ( array(
 	'SiteOrigin_Panels'                              => 'Plugin',
+	'SiteOrigin_Panels_Live_Editor'                  => 'LiveEditor',
 	'SiteOrigin_Panels_Settings'                     => 'Settings',
 	'SiteOrigin_Panels_Home'                         => 'Home',
 	'SiteOrigin_Panels_Widget_Shortcode'             => 'WidgetShortcode',

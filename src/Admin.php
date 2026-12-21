@@ -158,8 +158,33 @@ final class Admin {
 	}
 
 	public function render_form( $widget_class, $instance = array(), $raw = false, $widget_number = '{$id}' ) {
-		$form = Widgets::form( $widget_class, (array) $instance );
-		return $form['html'];
+		$instance = Widgets::clean( (array) $instance );
+		if ( $raw ) {
+			$instance = Compatibility::validation(
+				static function () use ( $widget_class, $instance ) {
+					return Widgets::update( $widget_class, $instance, $instance, true );
+				}
+			);
+		}
+		$form = Widgets::form( $widget_class, $instance );
+		if ( $form['prefix'] === '' ) {
+			return $form['html'];
+		}
+		$number = is_scalar( $widget_number ) && preg_match( '/^(?:[a-z0-9_-]+|\{\$id\})\z/i', (string) $widget_number )
+			? (string) $widget_number : '{$id}';
+		$prefix = 'widgets[' . $number . ']';
+		$html   = preg_replace_callback(
+			'~(\bname\s*=\s*["\'])(?:' . preg_quote( $form['prefix'], '~' ) . '|widgets\[\d+\])(?=\[)~',
+			static function ( $match ) use ( $prefix ) {
+				return $match[1] . $prefix;
+			},
+			$form['html']
+		);
+		$widget = Widgets::resolve( $widget_class );
+		if ( $this->is_core_js_widget( $widget ) ) {
+			$html = '<div class="widget-content">' . $html . '</div><input type="hidden" class="id_base" name="id_base" value="' . esc_attr( $widget->id_base ) . '">';
+		}
+		return $html;
 	}
 
 	public function generate_panels_preview( $post_id, $panels_data ) {
