@@ -108,6 +108,39 @@ function Measure({
 	);
 }
 
+let nextRadio = 0;
+function Radio({
+	label,
+	options,
+	value,
+	set,
+}: {
+	label: string;
+	options: [string, string][];
+	value: string;
+	set: (value: string) => void;
+}) {
+	// useId is not present in WordPress versions that include React 17.
+	const [group] = useState(() => 'sop-radio-' + ++nextRadio);
+	return (
+		<fieldset className="sop-field">
+			<legend>{label}</legend>
+			{options.map(([id, title]) => (
+				<label className="sop-check" key={id}>
+					<input
+						type="radio"
+						name={group}
+						value={id}
+						checked={value === id}
+						onChange={() => set(id)}
+					/>
+					{display(title)}
+				</label>
+			))}
+		</fieldset>
+	);
+}
+
 function Control({ spec, name, style, onChange, context }: ControlProps) {
 	const label = display(spec.label || spec.name || name);
 	const raw = style[name] ?? spec.default;
@@ -158,6 +191,7 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 					)}
 				</div>
 			);
+		case 'multi-select':
 		case 'checkboxes': {
 			const selected = Array.isArray(raw)
 				? raw.map(String)
@@ -170,13 +204,16 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 							<input
 								type="checkbox"
 								checked={selected.includes(id)}
-								onChange={(e) =>
+								onChange={(e) => {
+									const next = e.target.checked
+										? [...selected, id]
+										: selected.filter((i) => i !== id);
 									set(
-										e.target.checked
-											? [...selected, id]
-											: selected.filter((i) => i !== id),
-									)
-								}
+										spec.type === 'multi-select'
+											? Object.fromEntries(next.map((id) => [id, id]))
+											: next,
+									);
+								}}
 							/>
 							{display(title)}
 						</label>
@@ -215,8 +252,10 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 					/>
 				</div>
 			);
-		case 'select':
 		case 'radio':
+			return <Radio options={options} set={set} label={label} value={value} />;
+		case 'image_size':
+		case 'select':
 			return (
 				<label className="sop-field">
 					<span>{label}</span>

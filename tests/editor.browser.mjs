@@ -897,3 +897,54 @@ test(
 		assert.equal(await textbox(page, 'Title').inputValue(), 'Editable title');
 	},
 );
+
+test(
+	'Style fields preserve extension choices and use registered WordPress image sizes',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			wp.hooks.addFilter('siteorigin.panels.styleFields', 'test/styles', (fields, context) =>
+				context.type !== 'row'
+					? fields
+					: {
+							...fields,
+							cuts: {
+								label: 'Custom cuts',
+								type: 'multi-select',
+								options: { web: 'Web', print: 'Print', mobile: 'Mobile app' },
+								default: { web: 'web' },
+							},
+							corner: {
+								label: 'Custom corner',
+								type: 'radio',
+								options: { soft: 'Soft', square: 'Square' },
+								default: 'soft',
+							},
+						},
+			);
+		});
+		await control(board, 'Add row').first().click();
+		await control(dialog(page), 'Row styles').click();
+		const search = dialog(page).getByRole('searchbox');
+		await search.fill('Image size');
+		const sizes = dialog(page).getByRole('combobox', { name: 'Image size', exact: true });
+		await sizes.selectOption('thumbnail');
+		await search.fill('Custom');
+		const check = (name) => dialog(page).getByRole('checkbox', { name, exact: true });
+		assert.equal(await check('Web').isChecked(), true);
+		await check('Print').check();
+		await check('Mobile app').check();
+		await check('Web').uncheck();
+		const radio = (name) => dialog(page).getByRole('radio', { name, exact: true });
+		assert.equal(await radio('Soft').isChecked(), true);
+		await radio('Soft').press('ArrowRight');
+		assert.equal(await radio('Square').isChecked(), true);
+		await apply(page);
+		const result = (await layout(page)).grids[0].style;
+		assert.equal(result.background_image_size, 'thumbnail');
+		assert.deepEqual(result.cuts, { print: 'print', mobile: 'mobile' });
+		assert.equal(result.corner, 'square');
+	},
+);
