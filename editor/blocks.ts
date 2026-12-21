@@ -167,6 +167,7 @@ function convertWidget(widget: Widget, depth: number): Block[] {
 	if (
 		id === 'WP_Widget_Custom_HTML' ||
 		id === 'WP_Widget_Text' ||
+		id === 'AMP_Widget_Text' ||
 		id === 'SiteOrigin_Widget_Editor_Widget'
 	) {
 		const body = string(id === 'WP_Widget_Custom_HTML' ? data.content : data.text);

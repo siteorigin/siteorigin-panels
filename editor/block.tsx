@@ -231,6 +231,52 @@ function QuickAdd() {
 	);
 }
 
+/** A post can have independent block content and an older layout in post
+ * meta. Only show the recovery link for that post. Never merge the sources. */
+export function legacyLayoutNotice() {
+	const legacy = config.legacyLayout;
+	if (
+		!legacy?.toolsUrl ||
+		!config.postId ||
+		!document.body.classList.contains('block-editor-page')
+	)
+		return;
+	let target: URL;
+	try {
+		target = new URL(legacy.toolsUrl, location.href);
+	} catch {
+		return;
+	}
+	if (target.origin !== location.origin || target.username || target.password) return;
+	function show() {
+		const id = postNumber(wp.data.select('core/editor')?.getCurrentPostId?.());
+		if (!id) return;
+		stop();
+		if (id !== config.postId) return;
+		wp.data
+			.dispatch('core/notices')
+			?.createNotice(
+				'info',
+				__(
+					'This page uses WordPress blocks. You can recover an older Page Builder layout in a separate draft.',
+					'siteorigin-panels',
+				),
+				{
+					id: 'siteorigin-panels-legacy-layout',
+					isDismissible: true,
+					actions: [
+						{
+							label: __('View recovery options', 'siteorigin-panels'),
+							url: target.href,
+						},
+					],
+				},
+			);
+	}
+	const stop = wp.data.subscribe(show, 'core/editor');
+	show();
+}
+
 export function registerBlock() {
 	if (!wp.blocks || !wp.blockEditor || wp.blocks.getBlockType(blockName)) return;
 	wp.blocks.registerBlockType(blockName, {

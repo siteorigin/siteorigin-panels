@@ -6,126 +6,27 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { session, skip, url } from './browser/session.mjs';
-
-const blockName = 'siteorigin-panels/layout-block';
-const title = 'Builder browser test';
-const control = (root, name) => root.getByRole('button', { name, exact: true });
-const dialog = (page) => page.locator('.sop-modal').last();
-const textbox = (page, name) => dialog(page).getByRole('textbox', { name, exact: true });
-const apply = (page) => dialog(page).locator('.sop-main-actions .sop-primary').click();
-const form = (page) => page.locator('[data-so-post] > textarea[name="panels_data"]');
-const layout = async (page) => JSON.parse(await form(page).inputValue());
-const classic = (page) => page.locator('[data-so-post] .sop-builder').first();
-const newClassic = urlPart('post-new.php?post_type=page&siteorigin_panels=1');
-function urlPart(path) {
-	return 'wp-admin/' + path;
-}
-async function open(page, path) {
-	await page.goto(url(urlPart(path)), { waitUntil: 'domcontentloaded' });
-	await page.waitForFunction(() => !!window.SiteOriginPanels);
-}
-
-async function draft(page) {
-	await page.goto(url(newClassic), { waitUntil: 'domcontentloaded' });
-	const board = classic(page);
-	await board.waitFor();
-	await page.locator('#title').fill(title);
-	assert.equal(await form(page).isDisabled(), true, 'Original textarea stays untouched on load');
-	return board;
-}
-async function saveClassic(page) {
-	const postId = Number(await page.locator('#post_ID').inputValue());
-	await Promise.all([
-		page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
-		page.locator('#save-post').click(),
-	]);
-	await page.waitForFunction(() => !!window.SiteOriginPanels);
-	return postId;
-}
-async function addText(page, board, heading, body, index = 0) {
-	await board.locator('.sop-add-widget').nth(index).click();
-	await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
-	await textbox(page, 'Title').fill(heading);
-	if (body.includes('<')) await control(dialog(page), 'HTML').click();
-	await textbox(page, 'Text').fill(body);
-	await apply(page);
-}
-async function menu(board, label, item) {
-	await control(board, label).click();
-	await board.page().getByRole('menuitem', { name: item, exact: true }).click();
-}
-const guided = new WeakSet();
-async function dismissNotices(page) {
-	await page.waitForFunction(() => wp.data.select('core/editor')?.getCurrentPostId?.());
-	// WordPress shows its welcome guide and page-pattern chooser on a fresh install.
-	await page.evaluate(() => {
-		const prefs = wp.data.dispatch('core/preferences');
-		if (!prefs?.set) return;
-		for (const context of ['core', 'core/edit-post']) {
-			for (const key of ['welcomeGuide', 'showWelcomeGuide', 'enableChoosePatternModal'])
-				prefs.set(context, key, false);
-		}
-	});
-	// The starter dialog may open after the editor canvas is already ready.
-	// Close it on demand without intercepting Page Builder or media dialogs.
-	if (!guided.has(page)) {
-		const starter = page
-			.locator('.editor-start-page-options__modal .components-modal__header button')
-			.first();
-		await page.addLocatorHandler(starter, (button) => button.click());
-		guided.add(page);
-	}
-	const close = page
-		.locator(
-			'.components-modal__screen-overlay:not(:has(.sop-modal, .editor-start-page-options__modal)) .components-modal__header button',
-		)
-		.first();
-	if (await close.isVisible()) await close.click();
-}
-async function gutenberg(page, postId) {
-	await open(
-		page,
-		postId
-			? 'post.php?post=' + postId + '&action=edit'
-			: 'post-new.php?post_type=page&block-editor=1',
-	);
-	await dismissNotices(page);
-	await page.waitForFunction(() => wp.blocks.getBlockType('siteorigin-panels/layout-block'));
-	// Block API 3 normally runs inside an iframe. Classic meta boxes can
-	// still cause WordPress to render the canvas in the main document.
-	await page
-		.locator('iframe[name="editor-canvas"], .block-editor-writing-flow')
-		.first()
-		.waitFor();
-	const canvas = (await page.locator('iframe[name="editor-canvas"]').count())
-		? page.frameLocator('iframe[name="editor-canvas"]')
-		: page;
-	return canvas.locator('[data-so-editor="block"]').first();
-}
-const getBlocks = (page) => page.evaluate(() => wp.data.select('core/block-editor').getBlocks());
-const post = async (page, id) =>
-	page.evaluate((id) => wp.apiFetch({ path: '/wp/v2/pages/' + id + '?context=edit' }), id);
-async function insert(page, attributes = {}) {
-	await page.evaluate(
-		({ name, attributes, title }) => {
-			wp.data.dispatch('core/editor').editPost({ title });
-			wp.data
-				.dispatch('core/block-editor')
-				.insertBlocks(wp.blocks.createBlock(name, attributes));
-		},
-		{ name: blockName, attributes, title },
-	);
-}
-async function saveBlock(page) {
-	const postId = await page.evaluate(async () => {
-		const editor = wp.data.select('core/editor');
-		await wp.data.dispatch('core/editor').savePost();
-		if (!editor.didPostSaveRequestSucceed()) throw Error('WordPress failed to save this page.');
-		return editor.getCurrentPostId();
-	});
-	assert.equal((await post(page, postId)).status, 'draft');
-	return postId;
-}
+import {
+	blockName,
+	title,
+	control,
+	dialog,
+	textbox,
+	apply,
+	form,
+	layout,
+	classic,
+	open,
+	draft,
+	saveClassic,
+	addText,
+	menu,
+	gutenberg,
+	getBlocks,
+	post,
+	insert,
+	saveBlock,
+} from './browser/editor-page.mjs';
 
 test(
 	'Classic, live editor, Layout block, native blocks and undo preserve a real page',
@@ -2168,5 +2069,45 @@ test(
 		await importSource();
 		assert.ok((await layout(page)).widgets[0].text.includes(text));
 		assert.equal((await post(page, second)).content.raw, content);
+	},
+);
+
+test(
+	'AMP Text widgets keep their own class while using the native text editor',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() =>
+			window.soPanelsBuilderView.setData({
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						title: 'Ridge',
+						text: 'The first trail.',
+						filter: false,
+						amp: { custom: 'café' },
+						panels_info: { class: 'AMP_Widget_Text', grid: 0, cell: 0, id: 0 },
+					},
+				],
+			}),
+		);
+		await board.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('Summit');
+		await textbox(page, 'Text').fill('A new trail.');
+		await apply(page);
+		const [edited] = (await layout(page)).widgets;
+		assert.equal(edited.panels_info.class, 'AMP_Widget_Text');
+		assert.equal(edited.filter, false);
+		assert.deepEqual(edited.amp, { custom: 'café' });
+		assert.equal(edited.title, 'Summit');
+		assert.equal(edited.text, 'A new trail.');
+		await saveClassic(page);
+		await classic(page).locator('.sop-card-main').first().waitFor();
+		const saved = (await layout(page)).widgets[0];
+		assert.equal(saved.panels_info.class, 'AMP_Widget_Text');
+		assert.equal(saved.text, 'A new trail.');
+		assert.deepEqual(saved.amp, { custom: 'café' });
 	},
 );

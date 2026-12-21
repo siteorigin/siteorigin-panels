@@ -128,6 +128,7 @@ function Markup({ value, change, label }: TextInput) {
 
 export const coreWidgets = new Set([
 	'WP_Widget_Text',
+	'AMP_Widget_Text',
 	'WP_Widget_Custom_HTML',
 	'WP_Widget_Block',
 	'WP_Widget_Media_Image',
@@ -156,7 +157,7 @@ export function CoreFields({ widgetClass, value, onChange }: Props) {
 					change={set('content')}
 				/>
 			);
-		if (widgetClass === 'WP_Widget_Text')
+		if (widgetClass === 'WP_Widget_Text' || widgetClass === 'AMP_Widget_Text')
 			return (
 				<>
 					<TextEditor

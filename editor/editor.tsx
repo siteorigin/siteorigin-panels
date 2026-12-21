@@ -1,7 +1,7 @@
 import { eventHub } from './events.ts';
 import { analysis, installAnalysis } from './seo.ts';
 import { permissions, type Supports } from './supports.ts';
-import { registerBlock } from './block.tsx';
+import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config } from './config.ts';
@@ -377,6 +377,7 @@ if (extensions && !extensions.soPanelsSetupBuilderWidget) {
 registerBlock();
 wp.domReady(() => {
 	installAnalysis();
+	legacyLayoutNotice();
 	document.querySelectorAll(selector).forEach(discover);
 	const observe = new MutationObserver((changes) => {
 		for (const mutation of changes) {
