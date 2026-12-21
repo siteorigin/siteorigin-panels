@@ -61,7 +61,7 @@ export function useDialogFocus(
 
 /** A top-level WordPress modal can obscure focus inside the Gutenberg iframe.
  * Keep any valid intervening focus, including focus in a newer dialog. */
-function canReturn(node: HTMLElement, previous?: HTMLElement) {
+export function canReturn(node: HTMLElement, previous?: HTMLElement) {
 	if (!node.isConnected || !available(node)) return false;
 	let doc = node.ownerDocument;
 	let child: Element | null = previous ?? null;

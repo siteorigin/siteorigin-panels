@@ -40,6 +40,8 @@ Live Editor has Desktop, Tablet and Mobile views. **Fit preview to window** scal
 
 Hover over a widget or focus it with the keyboard to find its counterpart in the other pane. Select a widget in the preview to edit it. The preview runs in a sandbox. Check video playback, map interaction, third-party scripts, links and submitted forms on a normal WordPress preview. Older previews cannot replace newer edits.
 
+In Live Editor, press Enter or Space on a widget in the preview to edit it. Applying a change or canceling returns keyboard focus to that widget. If you move to another widget or a toolbar button while the preview updates, the editor keeps your newer selection.
+
 **Export layout** saves the layout as JSON. The import dialog accepts local JSON files up to 16 MiB and has a clipboard field. Review the insertion position before applying. A copy can contain widget settings and private content. Treat it as site data. Browsing an online layout directory requires a separate choice by the current user.
 
 The **Recent** widget group remembers up to eight widget types on this browser for the current account and site. It stores only the class names. Classic and Gutenberg share this list.

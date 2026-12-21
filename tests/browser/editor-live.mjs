@@ -630,3 +630,107 @@ test(
 		await measure('1820px');
 	},
 );
+
+for (const mode of ['Classic', 'Gutenberg']) {
+	test(
+		mode +
+			' returns keyboard focus to the edited widget after Live Editor refreshes the preview',
+		{ skip, timeout: 65000 },
+		async (t) => {
+			const page = await session(t, {
+				viewport: { width: 1370, height: 874 },
+				reducedMotion: 'reduce',
+			});
+			const board = mode === 'Classic' ? await draft(page) : await gutenberg(page);
+			if (mode === 'Gutenberg') await insert(page);
+			await control(board, 'Two columns').click();
+			await addText(page, board, 'Hill', 'At dawn.', 0);
+			await addText(page, board, 'Bay', 'At sunset.', 1);
+			await control(board, 'Live editor').press('Enter');
+			const host = page.locator('.sop-modal--fullscreen');
+			const frame = host.frameLocator('iframe.sop-frame');
+			const target = frame.locator('[data-so-edit="1"]');
+			const focus = (index = '1') =>
+				page.waitForFunction(
+					(index) => {
+						const element = document.querySelector(
+							'.sop-modal--fullscreen iframe.sop-frame',
+						);
+						return (
+							element?.getAttribute('aria-busy') === 'false' &&
+							document.activeElement === element &&
+							element.contentDocument.activeElement?.getAttribute('data-so-edit') ===
+								index
+						);
+					},
+					index,
+					{ timeout: 6500 },
+				);
+
+			await target.press('Enter');
+			assert.equal(await textbox(page, 'Title').inputValue(), 'Bay');
+			await page.keyboard.press('Escape');
+			await textbox(page, 'Title').waitFor({ state: 'hidden' });
+			await focus();
+
+			// Reuse an existing document, then force a new sandbox and confirm
+			// that the next key is delivered to the same widget in either case.
+			for (const [title, reuse] of [
+				['Sheltered bay', true],
+				['Upper bay', false],
+			]) {
+				const current = host.locator('iframe.sop-frame');
+				await current.evaluate((iframe, reuse) => {
+					window.previousLiveDocument = iframe.contentDocument;
+					window.panelsOptions.live_editor_swap_widgets = reuse ? ['WP_Widget_Text'] : [];
+				}, reuse);
+				await page.keyboard.press('Space');
+				await textbox(page, 'Title').fill(title);
+				await page.keyboard.press('Control+Enter');
+				await target.getByText(title, { exact: true }).waitFor();
+				await focus();
+				assert.equal(
+					await current.evaluate(
+						(el) => el.contentDocument === window.previousLiveDocument,
+					),
+					reuse,
+				);
+			}
+
+			// Keep a newer selection, both inside the frame and in the
+			// adjacent toolbar, even while a response is pending.
+			async function delayed(title, next) {
+				await target.press('Enter');
+				await textbox(page, 'Title').fill(title);
+				let release;
+				const wait = new Promise((resolve) => (release = resolve));
+				await page.route(
+					previewRequest,
+					async (route) => {
+						await wait;
+						await route.continue();
+					},
+					{ times: 1 },
+				);
+				try {
+					await Promise.all([
+						page.waitForRequest(previewRequest),
+						page.keyboard.press('Control+Enter'),
+					]);
+					await next.focus();
+				} finally {
+					release();
+				}
+				await target.getByText(title, { exact: true }).waitFor();
+			}
+			await delayed('Inner bay', frame.locator('[data-so-edit="0"]'));
+			await focus('0');
+			const next = control(host, 'Undo');
+			await delayed('Lower bay', next);
+			await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+			assert.ok(await next.evaluate((button) => button === document.activeElement));
+			await page.keyboard.press('Escape');
+			await board.waitFor();
+		},
+	);
+}

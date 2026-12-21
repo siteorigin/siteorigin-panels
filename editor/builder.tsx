@@ -1248,6 +1248,7 @@ function Editor({
 									measured={measure}
 									dismiss={() => expand(false)}
 									live
+									editing={!!modal}
 									edit={editWidget}
 								/>
 							</div>

@@ -1,5 +1,6 @@
 import { config, failure, legacy, post, widgetTitle, widgetSubtitle } from './config.ts';
 import { usePostId } from './context.ts';
+import { canReturn } from './focus.ts';
 import { indexTargets, widgetAt, previewLayout, type Page, type Target } from './layout.ts';
 import {
 	plainLayout,
@@ -37,6 +38,7 @@ type Props = {
 	edit?: (target: Target) => void;
 	device?: Device;
 	live?: boolean;
+	editing?: boolean;
 	inline?: boolean;
 	fit?: boolean;
 	measured?: (size: string) => void;
@@ -92,6 +94,7 @@ export function Preview({
 	edit,
 	device = 'desktop',
 	live = false,
+	editing = false,
 	inline = false,
 	fit = true,
 	measured,
@@ -162,6 +165,8 @@ export function Preview({
 	const requested = useRef<number | null>(null);
 	const [extent, size] = useState({ frame: 145, visible: 145 });
 	const [error, failed] = useState('');
+	const keyboardWidget = useRef<{ key: string } | null>(null);
+	const stale = pending || !!error || result?.page !== page;
 	const interactive = !!edit;
 	useEffect(() => {
 		const controller = new AbortController();
@@ -238,6 +243,46 @@ export function Preview({
 		};
 	}, [result]);
 
+	// Updating the preview replaces the element that launched the dialog.
+	// Match the editor's stable widget key, even if the rendered index moved.
+	// Both a newly loaded frame and an unchanged, cancelled dialog need this.
+	function restoreFocus() {
+		const intent = keyboardWidget.current;
+		const doc = frame.current?.contentDocument;
+		if (
+			!intent ||
+			!live ||
+			editing ||
+			stale ||
+			!result ||
+			// WebKit can expose the shell while its managed content is still
+			// empty. Wait for ready() to finish populating the same document.
+			doc?.readyState !== 'complete' ||
+			!doc.querySelector('main[data-so-preview] [data-so-edit]')
+		)
+			return;
+		requestAnimationFrame(() => {
+			// Escape and an immediate reopen can target the same widget
+			// before this frame. Each activation owns its own return.
+			if (
+				intent !== keyboardWidget.current ||
+				doc !== frame.current?.contentDocument ||
+				frame.current.getAttribute('aria-busy') === 'true'
+			)
+				return;
+			keyboardWidget.current = null;
+			const index = indexTargets(result.page).findIndex(
+				(address) => !!address && widgetAt(result.page, address).key === intent.key,
+			);
+			const target = doc.querySelector<HTMLElement>('[data-so-edit="' + index + '"]');
+			if (target && canReturn(target)) target.focus({ preventScroll: true });
+		});
+	}
+	useEffect(() => {
+		if (error) keyboardWidget.current = null;
+		else restoreFocus();
+	}, [editing, stale, result, error]);
+
 	function ready() {
 		cleanup.current?.();
 		const doc = frame.current?.contentDocument;
@@ -252,7 +297,8 @@ export function Preview({
 		);
 		if (!root) return;
 		if (inline) root.style.width = space.width + 'px';
-		const addresses = indexTargets(result.page);
+		const currentPage = result.page;
+		const addresses = indexTargets(currentPage);
 		const layout = root.querySelector('.panel-layout');
 		const allowed = supports ?? permissions();
 		if (interactive) {
@@ -305,6 +351,8 @@ export function Preview({
 			const index = Number(target.getAttribute('data-so-edit'));
 			const point = addresses[index];
 			if (!point) return;
+			keyboardWidget.current =
+				live && event.type === 'keydown' ? { key: widgetAt(currentPage, point).key } : null;
 			// Gutenberg listens for shortcuts in its own canvas. Give the
 			// dialog a focus return target outside our passive child frame,
 			// otherwise an immediate Save lands on that frame's body.
@@ -315,9 +363,20 @@ export function Preview({
 					?.focus({ preventScroll: true });
 			callback.current?.(point);
 		}
+		function follow(event: FocusEvent) {
+			if (!keyboardWidget.current) return;
+			const item = (event.target as Element)?.closest?.('[data-so-edit]');
+			if (!item) return;
+			const point = addresses[Number(item.getAttribute('data-so-edit'))];
+			if (point) keyboardWidget.current.key = widgetAt(currentPage, point).key;
+		}
+		doc.addEventListener('focusin', follow, true);
 		doc.addEventListener('click', activate, true);
 		doc.addEventListener('keydown', activate, true);
 		doc.addEventListener('auxclick', activate, true);
+		if (doc.readyState === 'complete' && !root.querySelector('[data-so-edit]'))
+			keyboardWidget.current = null;
+		else restoreFocus();
 		const host = frame.current?.ownerDocument.defaultView;
 		function measure() {
 			if (!root || !frame.current) return;
@@ -343,12 +402,12 @@ export function Preview({
 			cancelScroll?.();
 			resize?.disconnect();
 			host?.removeEventListener('resize', measure);
+			doc.removeEventListener('focusin', follow, true);
 			doc.removeEventListener('click', activate, true);
 			doc.removeEventListener('keydown', activate, true);
 			doc.removeEventListener('auxclick', activate, true);
 		};
 	}
-	const stale = pending || !!error || result?.page !== page;
 	const preview = result && (
 		<iframe
 			title={title || wp.i18n.__('Layout preview', 'siteorigin-panels')}
