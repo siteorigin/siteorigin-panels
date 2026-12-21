@@ -1,5 +1,5 @@
 import { config, endpoint } from './config.ts';
-import { read, write, type Layout } from './layout.ts';
+import { readStored, write, type Layout } from './layout.ts';
 import { Recovery, type Receipt, type Copy, type RecoveryView } from './recovery.ts';
 import { downloadSource } from './transfer.ts';
 import { staysOpen } from './unsaved.ts';
@@ -74,7 +74,7 @@ export function useRecovery(container: HTMLElement, enabled: boolean, original: 
 				update,
 				setToken: (token) => tokenField(container, token),
 			},
-			write(read(original)),
+			write(readStored(original)),
 		);
 		session.current = worker;
 		void worker.load();

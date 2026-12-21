@@ -1,6 +1,6 @@
 import { config, failure, legacy, post, widgetTitle, widgetSubtitle } from './config.ts';
 import { usePostId } from './context.ts';
-import { indexTargets, widgetAt, write, type Page, type Target } from './layout.ts';
+import { indexTargets, widgetAt, previewLayout, type Page, type Target } from './layout.ts';
 import {
 	plainLayout,
 	shell,
@@ -26,6 +26,7 @@ type Response = {
 };
 type Snapshot = {
 	page: Page;
+	widgetKeys?: Map<string, number>;
 	response: Response;
 	frameKey: string;
 	source: string;
@@ -177,7 +178,11 @@ export function Preview({
 				);
 		}, 20000);
 		const request = window.setTimeout(() => {
-			post<Response>('preview', { postId, panelsData: write(page), previewLanguage }, signal)
+			const panelsData = previewLayout(page);
+			const widgetKeys = Array.isArray(panelsData.widgets)
+				? undefined
+				: new Map(Object.keys(panelsData.widgets).map((key, i) => [key, i]));
+			post<Response>('preview', { postId, panelsData, previewLanguage }, signal)
 				.then((reply) => {
 					if (signal.aborted) return;
 					if (!reply || typeof reply.html !== 'string' || typeof reply.css !== 'string')
@@ -199,7 +204,7 @@ export function Preview({
 					const frameKey = [postId, source, reuse ? 'static' : ++generation.current].join(
 						'|',
 					);
-					display({ response: reply, page, frameKey, source });
+					display({ response: reply, page, widgetKeys, frameKey, source });
 				})
 				.catch((reason) => {
 					if (!signal.aborted) failed(failure(reason));
@@ -248,7 +253,10 @@ export function Preview({
 		if (interactive) {
 			root.querySelectorAll<HTMLElement>('.so-panel[data-index]').forEach((item) => {
 				if (item.closest('.panel-layout') !== layout) return;
-				const index = Number(item.dataset.index);
+				const key = item.dataset.index;
+				if (!key) return;
+				const index = result.widgetKeys ? result.widgetKeys.get(key) : Number(key);
+				if (index === undefined) return;
 				const target = addresses[index];
 				if (!target || !editable(widgetAt(result.page, target), allowed)) return;
 				const widget = widgetAt(result.page, target);

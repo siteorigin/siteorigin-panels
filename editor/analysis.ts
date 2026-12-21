@@ -1,15 +1,16 @@
-import { read, write, type Layout } from './layout.ts';
+import { readStored, previewLayout, type Layout } from './layout.ts';
 import { containsAudience, markers, restrictedHeader } from './audience.ts';
+import { orderForRecord, type LayoutOrders } from './block-order.ts';
 
 export type Fragment = { key: string; layout?: Layout; fallback: string };
 export type Document = (string | Fragment)[];
 
-export function fragment(data: unknown, fallback = ''): Fragment {
+export function fragment(data: unknown, fallback = '', order?: unknown): Fragment {
 	// A saved preview can predate a new visibility rule. Let the server
 	// project just the public rows, columns and widgets in that case.
 	if (fallback && (containsAudience(data) || containsAudience(fallback))) fallback = '';
 	try {
-		const layout = write(read(data, false));
+		const layout = previewLayout(readStored(data, order, false));
 		return { key: JSON.stringify(layout), layout, fallback };
 	} catch {
 		// An older or unavailable widget can still have ordinary saved markup.
@@ -18,7 +19,7 @@ export function fragment(data: unknown, fallback = ''): Fragment {
 }
 
 const layoutName = 'siteorigin-panels/layout-block';
-function decode(text: string, fallback: string) {
+function decode(text: string, fallback: string, orders: LayoutOrders | undefined, ordinal: number) {
 	try {
 		const fields = JSON.parse(text || '{}');
 		return fragment(
@@ -28,6 +29,7 @@ function decode(text: string, fallback: string) {
 				: typeof fields?.contentPreview === 'string'
 					? fields.contentPreview
 					: '',
+			orderForRecord(orders, ordinal, fields?.builder_id, fields?.panelsData),
 		);
 	} catch {
 		return fragment(null, fallback);
@@ -39,7 +41,7 @@ function decode(text: string, fallback: string) {
  * Splice just complete Layout blocks out of that string. A layout can be
  * self-closing, have portable HTML, or be nested in another block.
  */
-export function parts(source: string): Document {
+export function parts(source: string, orders?: LayoutOrders): Document {
 	if (!source.includes('wp:siteorigin-panels/layout-block')) return [source];
 	const result: Document = [];
 	let start = 0;
@@ -47,6 +49,7 @@ export function parts(source: string): Document {
 	let opening = 0;
 	let body = 0;
 	let header = '';
+	let ordinal = 0;
 	let hidden: { start: number; depth: number; layouts: number } | undefined;
 	function endHidden(end: number) {
 		if (hidden?.layouts) {
@@ -54,6 +57,7 @@ export function parts(source: string): Document {
 			// AIOSEO indexes builder views by their original positions. Keep
 			// a slot per hidden layout, without its data or a cached fallback.
 			for (let i = 0; i < hidden.layouts; i++) result.push({ key: '', fallback: '' });
+			ordinal += hidden.layouts;
 			start = end;
 		}
 		hidden = undefined;
@@ -76,11 +80,14 @@ export function parts(source: string): Document {
 		if (!layout) continue;
 		if (closing) {
 			if (!depth || --depth) continue;
-			result.push(source.slice(start, opening), decode(header, source.slice(body, left)));
+			result.push(
+				source.slice(start, opening),
+				decode(header, source.slice(body, left), orders, ordinal++),
+			);
 			start = cursor;
 		} else if (single) {
 			if (depth) continue;
-			result.push(source.slice(start, left), decode(entry.header, ''));
+			result.push(source.slice(start, left), decode(entry.header, '', orders, ordinal++));
 			start = cursor;
 		} else if (!depth++) {
 			opening = left;

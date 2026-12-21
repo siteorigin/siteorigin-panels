@@ -1,4 +1,5 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
+import { orderForBlock } from './block-order.ts';
 import { permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
@@ -8,7 +9,7 @@ import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, display, libraryLabel } from './config.ts';
 import { exportStem } from './transfer.ts';
 import { layoutPostId, PostContext, postNumber } from './context.ts';
-import { bool, read, targets, type Data, type Layout } from './layout.ts';
+import { bool, readStored, targets, type Data, type Layout } from './layout.ts';
 import { Icon } from './ui.tsx';
 import type { ValidationHost } from './validation.ts';
 
@@ -29,7 +30,7 @@ type Edit = {
 };
 function describe(value: unknown) {
 	try {
-		const page = read(value);
+		const page = readStored(value);
 		return { rows: page.rows.length, widgets: targets(page).length };
 	} catch {
 		return null;
@@ -69,6 +70,16 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		setAttributes({ panelsData: layout, contentPreview: undefined, soFallback: undefined });
 	}
 	const registry = wp.data.useRegistry();
+	const layoutOrder = wp.element.useMemo(
+		() =>
+			orderForBlock(
+				config.layoutOrders,
+				registry.select('core/block-editor'),
+				clientId,
+				attributes.builder_id,
+			),
+		[clientId, attributes.builder_id, registry],
+	);
 	const controls = registry.dispatch('core/block-editor');
 	const editor = registry.select('core/editor');
 	const current = editor?.getCurrentPostId?.();
@@ -281,6 +292,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					commands={api}
 					owner={owner}
 					kind="block"
+					layoutOrder={layoutOrder}
 					audience={() => audienceScope(registry.select('core/block-editor'), clientId)}
 					exportName={exportName}
 					otherLayouts={shared ? otherLayouts(registry, clientId, supports) : undefined}

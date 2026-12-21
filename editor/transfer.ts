@@ -3,6 +3,7 @@ import {
 	emptyPage,
 	LayoutError,
 	newRow,
+	portable,
 	read,
 	record,
 	rowInsert,
@@ -42,7 +43,17 @@ export function encode(item: Widget | Column | Row | Page): string {
 		kind = 'widget';
 		page = fromWidget(item);
 	}
-	return JSON.stringify({ siteorigin: kind, version: 1, content: write(page) });
+	const snapshot = write(page, kind === 'row');
+	const content =
+		!Array.isArray(snapshot.grid_cells) ||
+		!Array.isArray(snapshot.widgets) ||
+		(!Array.isArray(snapshot.grids) &&
+			Object.keys(snapshot.grids).some((key) => /^\d+$/.test(key))) ||
+		page.reordered ||
+		page.order?.nested
+			? portable(page)
+			: snapshot;
+	return JSON.stringify({ siteorigin: kind, version: 1, content });
 }
 
 // Page Builder 2 stored row and widget objects in the browser. Convert the
@@ -129,7 +140,7 @@ export function exportStem(title: string, postId: number, path: number[] = []) {
 	return [base || 'siteorigin-layout', indices].filter(Boolean).join('-');
 }
 export function download(page: Page, stem?: string) {
-	const text = JSON.stringify(write(page), null, 2);
+	const text = JSON.stringify(portable(page), null, 2);
 	if (stem) downloadFile(text, stem);
 	else downloadSource(text, 'siteorigin-layout');
 }

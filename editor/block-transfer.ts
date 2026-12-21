@@ -1,4 +1,5 @@
-import { blockName, widgetSubtitle, widgetTitle } from './config.ts';
+import { blockName, config, widgetSubtitle, widgetTitle } from './config.ts';
+import { orderForBlock } from './block-order.ts';
 import {
 	changesAudience,
 	exchange,
@@ -6,7 +7,7 @@ import {
 	type OtherLayout,
 	type OtherLayouts,
 } from './exchange.ts';
-import { detached, fields, read, string, write, type Data, type Page } from './layout.ts';
+import { detached, fields, readStored, string, write, type Data, type Page } from './layout.ts';
 import { allowedChange, type Supports } from './supports.ts';
 
 const { sprintf } = wp.i18n;
@@ -137,7 +138,10 @@ export function otherLayouts(registry: Registry, id: string, supports: Supports)
 			const target = blocks.getBlock(other)!;
 			let page: Page;
 			try {
-				page = read(target.attributes.panelsData ?? false);
+				page = readStored(
+					target.attributes.panelsData ?? false,
+					orderForBlock(config.layoutOrders, blocks, other),
+				);
 			} catch {
 				return;
 			}

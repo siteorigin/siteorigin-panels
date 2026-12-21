@@ -2,11 +2,22 @@
  * Page Builder uses parallel arrays on disk. Keep the widget payload separate
  * from the coordinates so moving a widget never rewrites its form fields.
  */
+import {
+	assign,
+	collection,
+	copy,
+	entry,
+	orderHint,
+	orderedKeys,
+	type Collection,
+	type LayoutOrder,
+} from './collections.ts';
+
 export type Data = Record<string, unknown>;
 export type Layout = Data & {
-	grids: Data[] | Record<string, Data>;
-	grid_cells: Data[];
-	widgets: Data[];
+	grids: Collection;
+	grid_cells: Collection;
+	widgets: Collection;
 };
 export type Widget = {
 	key: string;
@@ -14,10 +25,19 @@ export type Widget = {
 	info: Data & { class: string };
 	placement: 'panels_info' | 'info';
 	originalIndex?: number;
+	nestedOrder?: LayoutOrder;
 };
-export type Column = { key: string; fields: Data; widgets: Widget[] };
+export type Column = { key: string; originalKey?: string; fields: Data; widgets: Widget[] };
 export type Row = { key: string; id?: string; fields: Data; columns: Column[] };
-export type Page = { extra: Data; rows: Row[]; original?: Layout; initial?: Row[] };
+export type Page = {
+	extra: Data;
+	rows: Row[];
+	original?: Layout;
+	initial?: Row[];
+	order?: LayoutOrder;
+	ambiguous?: boolean;
+	reordered?: boolean;
+};
 export type Address = { row: number; column: number };
 export type Target = Address & { position: number };
 export type Side = 'before' | 'after' | 'replace';
@@ -69,13 +89,6 @@ function dictionary(value: unknown): Data {
 	return value;
 }
 
-function sequence(value: unknown): Data[] {
-	if (!value || typeof value !== 'object') throw new LayoutError('list');
-	const entries = Object.entries(value);
-	if (entries.some(([id], i) => id !== String(i))) throw new LayoutError('indices');
-	return entries.map(([, item]) => dictionary(item));
-}
-
 export function decode(value: unknown): unknown {
 	// Some older exports contain a JSON string around the actual document.
 	for (let pass = 0; pass < 3 && typeof value === 'string'; ++pass) {
@@ -107,6 +120,16 @@ function widgetFrom(item: Data): Widget {
 }
 
 export function read(value: unknown, allowEmpty = true): Page {
+	return parse(value, allowEmpty, false);
+}
+
+/** Only loaded documents can carry old sparse cell or widget maps.
+ * A gap in a new submission could indicate missing data. */
+export function readStored(value: unknown, hint?: unknown, allowEmpty = true): Page {
+	return parse(value, allowEmpty, true, orderHint(hint));
+}
+
+function parse(value: unknown, allowEmpty: boolean, stored: boolean, hint?: LayoutOrder): Page {
 	const data = decode(value);
 	if (
 		allowEmpty &&
@@ -115,29 +138,30 @@ export function read(value: unknown, allowEmpty = true): Page {
 		return emptyPage();
 	if (!record(data)) throw new LayoutError('shape');
 	const { grids, grid_cells, widgets = [], ...extra } = data;
-	if (!grids || typeof grids !== 'object') throw new LayoutError('rows');
-	const keyed = !Array.isArray(grids) && Object.keys(grids).some((id) => !/^\d+$/.test(id));
+	const groups = collection(grids, stored ? 'stored' : 'rows', hint?.grids);
+	const cells = collection(grid_cells, stored ? 'stored' : 'list', hint?.grid_cells);
+	const items = collection(widgets, stored ? 'stored' : 'list', hint?.widgets);
+	if (!groups || !cells || !items) throw new LayoutError('indices');
 	const lookup = new Map<string, Row>();
-	let index = 0;
-	for (const [id, fields] of Object.entries(grids)) {
-		if (keyed ? !/^[\p{L}\p{N}\p{M}_-]+$/u.test(id) || /^\d+$/.test(id) : id !== String(index))
-			throw new LayoutError('indices');
+	for (const id of groups.keys) {
 		lookup.set(id, {
 			key: key(),
-			id: keyed ? id : undefined,
-			fields: dictionary(fields),
+			id: groups.keyed ? id : undefined,
+			fields: dictionary(entry(groups.value, id)),
 			columns: [],
 		});
-		index++;
 	}
-	for (const column of sequence(grid_cells)) {
+	for (const id of cells.keys) {
+		const column = dictionary(entry(cells.value, id));
 		const row = lookup.get(string(column.grid));
 		if (!row) throw new LayoutError('column');
-		row.columns.push({ key: key(), fields: column, widgets: [] });
+		row.columns.push({ key: key(), originalKey: id, fields: column, widgets: [] });
 	}
-	for (const [index, item] of sequence(widgets).entries()) {
-		const widget = widgetFrom(item);
+	for (const [index, id] of items.keys.entries()) {
+		const widget = widgetFrom(dictionary(entry(items.value, id)));
 		widget.originalIndex = index;
+		if (hint?.nested && Object.prototype.hasOwnProperty.call(hint.nested, id))
+			widget.nestedOrder = orderHint(hint.nested[id]);
 		const row = lookup.get(string(widget.info.grid));
 		const ref = string(widget.info.cell);
 		if (!row || !/^(0|[1-9]\d*)$/.test(ref) || !row.columns[Number(ref)])
@@ -147,11 +171,19 @@ export function read(value: unknown, allowEmpty = true): Page {
 	const rows = [...lookup.values()];
 	const original = {
 		...data,
-		grids: keyed ? grids : Object.values(grids),
-		grid_cells: Object.values(grid_cells as Data[]),
-		widgets: Object.values(widgets as Data[]),
-	} as Layout;
-	return { rows, extra, initial: rows, original };
+		grids: groups.value,
+		grid_cells: cells.value,
+		widgets: items.value,
+	};
+	return {
+		rows,
+		extra,
+		initial: rows,
+		original,
+		order: hint,
+		ambiguous: groups.ambiguous || cells.ambiguous || items.ambiguous,
+		reordered: groups.reordered || cells.reordered || items.reordered,
+	};
 }
 
 function sameIndex(value: unknown, next: string | number): string | number {
@@ -168,21 +200,12 @@ function originalStructure(page: Page): boolean {
 	return rows.every((row, ri) => {
 		const old = initial[ri];
 		if (row === old) return true;
-		if (
-			old.key !== row.key ||
-			old.id !== row.id ||
-			old.fields !== row.fields ||
-			old.columns.length !== row.columns.length
-		)
+		if (old.key !== row.key || old.id !== row.id || old.columns.length !== row.columns.length)
 			return false;
 		return row.columns.every((column, ci) => {
 			const prior = old.columns[ci];
 			if (column === prior) return true;
-			if (
-				prior.key !== column.key ||
-				prior.fields !== column.fields ||
-				prior.widgets.length !== column.widgets.length
-			)
+			if (prior.key !== column.key || prior.widgets.length !== column.widgets.length)
 				return false;
 			return column.widgets.every((widget, i) => {
 				const previous = prior.widgets[i];
@@ -198,20 +221,37 @@ function originalStructure(page: Page): boolean {
 	});
 }
 
-export function write(page: Page): Layout {
-	if (page.original && originalStructure(page)) {
+export function write(page: Page, snapshot = false): Layout {
+	if (page.original && page.initial && originalStructure(page)) {
 		if (page.rows === page.initial) return page.original;
-		const widgets = page.original.widgets.slice();
-		for (const target of targets(page)) {
-			const widget = widgetAt(page, target);
-			widgets[widget.originalIndex!] = {
-				...widget.instance,
-				[widget.placement]: widget.info,
-			};
+		const grids = copy(page.original.grids);
+		const grid_cells = copy(page.original.grid_cells);
+		const widgets = copy(page.original.widgets);
+		const refs = Array.isArray(widgets) ? undefined : orderedKeys(widgets, page.order?.widgets);
+		for (const [i, row] of page.rows.entries()) {
+			const old = page.initial[i];
+			if (row.fields !== old.fields) assign(grids, row.id ?? i, row.fields);
+			for (const [j, column] of row.columns.entries()) {
+				const prior = old.columns[j];
+				if (column === prior) continue;
+				if (column.fields !== prior.fields)
+					assign(grid_cells, prior.originalKey!, column.fields);
+				for (const [k, widget] of column.widgets.entries()) {
+					if (widget === prior.widgets[k]) continue;
+					const index = widget.originalIndex!;
+					assign(widgets, refs?.[index] ?? index, {
+						...widget.instance,
+						[widget.placement]: widget.info,
+					});
+				}
+			}
 		}
-		return { ...page.original, ...page.extra, widgets };
+		const layout = { ...page.original, ...page.extra, grids, grid_cells, widgets };
+		return page.ambiguous ? denseLayout(layout, page.order) : layout;
 	}
-	const keyed = page.rows.some((row) => !!row.id);
+	// Structural edits produce a complete fresh set of consecutive positions.
+	// A fragment exported for a menu extension can keep its named row.
+	const keyed = snapshot && page.rows.some((row) => !!row.id);
 	const cells: Data[] = [];
 	const widgets: Data[] = [];
 	const entries: [string, Data][] = [];
@@ -247,7 +287,10 @@ export function write(page: Page): Layout {
 				};
 				if ('widget_index' in location) location.widget_index = widgets.length;
 				if ('cell_index' in location) location.cell_index = ci;
-				widgets.push({ ...widget.instance, [widget.placement]: location });
+				widgets.push({
+					...nestedFields(widget.instance, widget.nestedOrder),
+					[widget.placement]: location,
+				});
 			}
 		});
 	});
@@ -257,6 +300,108 @@ export function write(page: Page): Layout {
 		grid_cells: cells,
 		widgets,
 	};
+}
+
+/** An imported layout cannot depend on the source post's historical keys.
+ * Reindex only the three structural collections and their grid references.
+ * Leave widget IDs, builder IDs, nested encoding and opaque settings intact. */
+function denseLayout(layout: Layout, order?: LayoutOrder, depth = 0): Layout {
+	const rows = orderedKeys(layout.grids, order?.grids);
+	const cells = orderedKeys(layout.grid_cells, order?.grid_cells);
+	const widgets = orderedKeys(layout.widgets, order?.widgets);
+	const keyed = !Array.isArray(layout.grids);
+	const positions = new Map(rows.map((key, index) => [key, index]));
+	function reference(value: Data) {
+		if (!keyed) return value;
+		const index = positions.get(string(value.grid));
+		if (index === undefined) throw new LayoutError('position');
+		return { ...value, grid: sameIndex(value.grid, index) };
+	}
+	let changed = keyed || !Array.isArray(layout.grid_cells) || !Array.isArray(layout.widgets);
+	const portable = widgets.map((key) => {
+		const raw = entry(layout.widgets, key);
+		const item = nestedFields(raw, orderHint(order?.nested?.[key]), depth);
+		if (item !== raw) changed = true;
+		if (!keyed) return item;
+		const field = record(item.panels_info) ? 'panels_info' : 'info';
+		return { ...item, [field]: reference(fields(item[field])) };
+	});
+	return changed
+		? {
+				...layout,
+				grids: rows.map((key) => entry(layout.grids, key)),
+				grid_cells: cells.map((key) => reference(entry(layout.grid_cells, key))),
+				widgets: portable,
+			}
+		: layout;
+}
+
+function childLayout(raw: unknown, order: LayoutOrder | undefined, depth: number) {
+	if (depth >= 32 || emptyPane(raw)) return raw;
+	try {
+		const child = readStored(raw, order, false);
+		const layout = child.original!;
+		const dense = denseLayout(layout, child.order, depth + 1);
+		if (dense === layout) return raw;
+		let output: Layout | string = dense;
+		for (let i = 0; i < 3 && typeof raw === 'string'; i++) {
+			raw = JSON.parse(raw.replace(/^\uFEFF/, ''));
+			output = JSON.stringify(output);
+		}
+		return output;
+	} catch {
+		// Other plugins can store unrelated or unreadable data under this
+		// name. Their original bytes must survive an import or a move.
+		return raw;
+	}
+}
+
+function nestedFields(data: Data, order?: LayoutOrder, depth = 0): Data {
+	function visit(value: unknown, level: number): unknown {
+		if (!value || typeof value !== 'object' || level > 256) return value;
+		let next: unknown[] | Data | undefined;
+		for (const [key, item] of Object.entries(value)) {
+			const child =
+				key === 'panels_data' || key === 'panelsData'
+					? childLayout(item, level === 0 ? order : undefined, depth)
+					: visit(item, level + 1);
+			if (item === child) continue;
+			next ??= Array.isArray(value) ? value.slice() : { ...value };
+			if (Array.isArray(next)) next[Number(key)] = child;
+			else next[key] = child;
+		}
+		return next || value;
+	}
+	return visit(data, 0) as Data;
+}
+
+/** Generate a self-contained copy for a new post or foreign editor. */
+export function portable(page: Page): Layout {
+	const data = write(page);
+	return denseLayout(data, originalStructure(page) ? page.order : undefined);
+}
+
+export function previewLayout(page: Page): Layout {
+	return page.reordered || page.order?.nested ? portable(page) : write(page);
+}
+
+/** API updates to the current layout can retain a known set of historical
+ * indexes. New data still goes through the same completeness checks as a file. */
+export function replacement(current: Page, source: unknown, allowEmpty = true) {
+	const previous = write(current);
+	const next = readStored(source, current.order, allowEmpty);
+	if (!next.original) return next;
+	for (const field of ['grids', 'grid_cells', 'widgets'] as const) {
+		const after = next.original[field];
+		if (Array.isArray(after)) continue;
+		const before = previous[field];
+		if (
+			Array.isArray(before) ||
+			JSON.stringify(Object.keys(before)) !== JSON.stringify(Object.keys(after))
+		)
+			return merge(current, read(source, allowEmpty), 'replace');
+	}
+	return next;
 }
 
 export function createWidget(name: string, instance: Data = {}): Widget {
@@ -510,7 +655,10 @@ export function targets(page: Page): Target[] {
 }
 
 export function merge(page: Page, incoming: Page, side: Side): Page {
-	if (side === 'replace') return incoming;
+	if (side === 'replace') {
+		const data = portable(incoming);
+		return data === incoming.original ? incoming : read(data, false);
+	}
 	const added = incoming.rows.map(cloneRow);
 	return {
 		...page,

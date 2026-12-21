@@ -4,13 +4,15 @@ import { standalone, convertWidget } from './block-widgets.ts';
 import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './block-styles.ts';
 import { permissions } from './supports.ts';
 import { blockName, layoutClass, config } from './config.ts';
+import { orderForRecord } from './block-order.ts';
 import {
 	createWidget,
 	detached,
 	emptyPage,
 	fields,
 	newRow,
-	read,
+	readStored,
+	portable,
 	string,
 	weights,
 	write,
@@ -40,14 +42,16 @@ function convertRows(page: Page, depth: number): Block[] {
 					!portableStyle(column.fields.style, 'column'),
 			)
 		)
-			return make(blockName, { panelsData: detached(write({ ...page, rows: [row] })) });
+			return make(blockName, { panelsData: detached(portable({ ...page, rows: [row] })) });
 		const sizes = weights(row);
 		const style = fields(row.fields.style);
 		const columns = row.columns.map((column, i) => {
 			const children = column.widgets.flatMap((widget) => {
 				const inner = convertWidget(
 					widget,
-					depth < 10 ? (data) => convertRows(read(data), depth + 1) : undefined,
+					depth < 10
+						? (data) => convertRows(readStored(data, widget.nestedOrder), depth + 1)
+						: undefined,
 				);
 				if (!inner.length) return [standalone(widget)];
 				if (inner.length === 1 && inner[0].name === blockName) return inner;
@@ -139,7 +143,7 @@ function fromBlock(block: Block): Widget {
 		only(attrs, 'panelsData', 'contentPreview', 'soFallback')
 	) {
 		try {
-			const page = read(attrs.panelsData);
+			const page = readStored(attrs.panelsData);
 			// A non-native widget isolated during conversion still belongs to
 			// its original column. Avoid adding an unnecessary nested editor.
 			const row = page.rows[0];
@@ -284,13 +288,25 @@ export const transforms = {
 								block.clientId,
 							)) &&
 						!restrictedLayout(attributes.panelsData, attributes.siteoriginPremium) &&
-						!!read(attributes.panelsData).rows.length
+						!!readStored(attributes.panelsData).rows.length
 					);
 				} catch {
 					return false;
 				}
 			},
-			transform: (attributes: Data) => asGroup(read(attributes.panelsData), attributes),
+			transform: (attributes: Data) =>
+				asGroup(
+					readStored(
+						attributes.panelsData,
+						orderForRecord(
+							config.layoutOrders,
+							-1,
+							attributes.builder_id,
+							attributes.panelsData,
+						),
+					),
+					attributes,
+				),
 		},
 	],
 	from: [

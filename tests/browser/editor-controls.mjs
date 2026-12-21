@@ -846,7 +846,12 @@ test(
 					return items;
 				},
 			);
-			window.soPanelsBuilderView.setData(data);
+			// This is a stored map. A new import would intentionally reindex
+			// its row references for the destination post.
+			const host = document.querySelector('[data-so-post]');
+			api.get(host).remove();
+			host.querySelector('textarea').value = JSON.stringify(data);
+			api.mount(host);
 		}, source);
 		await control(board, 'Item 1 actions').waitFor();
 		for (const command of [

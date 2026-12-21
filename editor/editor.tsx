@@ -16,7 +16,16 @@ import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { guardChanges } from './unsaved.ts';
 import { retainPane } from './controls.ts';
 import { fieldPortal } from './field-portals.tsx';
-import { bool, detached, emptyPane, read, write, type Layout, type Page } from './layout.ts';
+import {
+	bool,
+	detached,
+	emptyPane,
+	read,
+	readStored,
+	write,
+	type Layout,
+	type Page,
+} from './layout.ts';
 import { ExistingContent, mayContainLayout } from './reconstruct.tsx';
 import { classicPage, decodeTransfer, exportStem } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
@@ -71,7 +80,7 @@ function classicContent() {
 }
 function loadState(value: unknown) {
 	try {
-		return read(value).rows.length > 0 ? 'ready' : 'empty';
+		return readStored(value).rows.length > 0 ? 'ready' : 'empty';
 	} catch {
 		return 'locked';
 	}
@@ -212,7 +221,10 @@ function initialize(container: HTMLElement, options: Options) {
 		getData: () =>
 			loaded === 'locked'
 				? null
-				: (commands.current?.getData() ?? detached(write(read(blank ? false : initial)))),
+				: (commands.current?.getData() ??
+					detached(
+						write(readStored(blank ? false : initial, container.dataset.soOrder)),
+					)),
 		setData: (value: unknown) => {
 			const input = commands.current ? value : detached(value);
 			run((api) => api.setData(input));
@@ -333,6 +345,7 @@ function initialize(container: HTMLElement, options: Options) {
 		return (
 			<Builder
 				kind={isPost ? 'classic' : home ? 'home' : 'field'}
+				layoutOrder={container.dataset.soOrder}
 				supports={supports}
 				commands={commands}
 				owner={controller}
@@ -409,6 +422,7 @@ export const api = {
 	dialog,
 	get: (container: HTMLElement) => mounted.get(container),
 	read,
+	readStored,
 	write,
 	asGroup,
 	fromBlocks,

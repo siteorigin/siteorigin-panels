@@ -1,4 +1,4 @@
-import { read, write } from './layout.ts';
+import { readStored, write } from './layout.ts';
 
 /** A preview posts the form into a different window. The source document
  * still owns unsaved changes and its private recovery point. */
@@ -44,7 +44,7 @@ export function guardChanges(form: HTMLFormElement, initial: unknown) {
 	form.addEventListener('submit', submit);
 	return {
 		changed(serialized: string) {
-			original ??= JSON.stringify(write(read(initial)));
+			original ??= JSON.stringify(write(readStored(initial)));
 			changed = serialized !== original;
 			refresh();
 		},

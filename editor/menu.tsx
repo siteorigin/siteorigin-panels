@@ -4,7 +4,7 @@ import {
 	columnAt,
 	columnEdit,
 	detached,
-	read,
+	replacement,
 	record,
 	rowEdit,
 	widgetAt,
@@ -79,7 +79,7 @@ function details(
 ) {
 	const context = kind(subject);
 	const getData = () => detached(write(page));
-	const setData = (next: unknown) => apply(read(detached(next)), label);
+	const setData = (next: unknown) => apply(replacement(page, detached(next)), label);
 	const builder = {
 		getData,
 		setData,

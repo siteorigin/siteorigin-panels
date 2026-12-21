@@ -43,11 +43,13 @@ export type Group = { name?: string; label?: string; priority?: number };
 export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
 export type BuilderInput = {
 	value: unknown;
+	layoutOrder?: unknown;
 	onChange: (layout: Layout) => void;
 	supports?: Partial<Supports>;
 };
 export type LayoutInput = {
 	value: unknown;
+	layoutOrder?: unknown;
 	onChange: (layout: Layout | string) => void;
 	supports?: Partial<Supports>;
 };
@@ -65,6 +67,7 @@ export type LegacyOptions = {
 	text_widget?: string;
 };
 export type Config = {
+	layoutOrders?: import('./block-order.ts').LayoutOrders;
 	postLoop?: {
 		templates: Record<string, string>;
 		defaultTemplate?: string;

@@ -48,7 +48,11 @@ test('Moving a complete group into an empty block preserves data and keeps both 
 		assert.equal(after.widgets.length + before.widgets.length, 2);
 		assert.deepEqual(write(read(before)), before);
 		assert.deepEqual(write(read(after)), after);
-		if (kind === 'row') assert.equal(after.grids.delta.style.padding, '5px');
+		if (kind === 'row') {
+			assert.ok(Array.isArray(after.grids));
+			assert.equal(after.grids[0].style.padding, '5px');
+			assert.equal(after.widgets[0].panels_info.grid, 0);
+		}
 		if (kind === 'column') {
 			assert.equal(before.grid_cells.length, 1);
 			assert.equal(before.grid_cells[0].style, undefined);
@@ -61,7 +65,7 @@ test('Moving a complete group into an empty block preserves data and keeps both 
 	}
 });
 
-test('Repeated transfers keep named grids and duplicate identifiers distinct', () => {
+test('Repeated transfers remap named grids and keep duplicate identifiers distinct', () => {
 	for (const copy of [true, false])
 		for (const kind of ['row', 'column', 'widget']) {
 			const source = sample(),
@@ -77,7 +81,8 @@ test('Repeated transfers keep named grids and duplicate identifiers distinct', (
 				2,
 			);
 			assert.equal(Object.keys(stored.grids).length, kind === 'row' ? 2 : 1);
-			assert.equal(stored.grids.delta.style.padding, '5px');
+			assert.ok(Array.isArray(stored.grids));
+			assert.ok(stored.grids.every((row) => row.style.padding === '5px'));
 			assert.equal(write(pair.source).widgets.length, copy ? 2 : kind === 'widget' ? 1 : 0);
 			assert.deepEqual(write(read(stored)), stored);
 			if (copy) {

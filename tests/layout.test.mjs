@@ -122,7 +122,9 @@ test('legacy references and keyed rows survive a field edit', () => {
 	assert.deepEqual(result.grid_cells, [data.grid_cells[0]]);
 	const merged = graph.write(graph.rowInsert(page, 0, graph.newRow()));
 	assert.equal(Object.keys(merged.grids).length, 2);
-	assert.equal(merged.widgets[0].info.grid, 'café');
+	assert.ok(Array.isArray(merged.grids));
+	assert.equal(merged.widgets[0].info.grid, 1);
+	assert.equal(merged.grid_cells[1].grid, 1);
 	assert.equal(graph.read(merged).rows[1].fields.label, 'Notes');
 });
 
@@ -147,8 +149,9 @@ test('widget edits preserve storage order until the user also changes the layout
 		...page.rows[0],
 		fields: { ...page.rows[0].fields, label: 'New' },
 	});
-	assert.deepEqual(graph.targetForIndex(update, 0), first);
-	assert.equal(graph.write(update).widgets[0].text, 'One');
+	assert.deepEqual(graph.targetForIndex(update, 0), last);
+	assert.deepEqual(graph.write(update).widgets, data.widgets);
+	assert.equal(graph.write(update).grids[0].label, 'New');
 });
 
 test('moving widgets and rows is atomic even when source and destination coincide', () => {

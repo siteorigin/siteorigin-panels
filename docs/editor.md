@@ -27,7 +27,7 @@ The layout history stores up to 80 snapshots, including the original. Restoring 
 
 Live Editor has Desktop, Tablet and Mobile views. **Fit preview to window** scales the selected viewport to the available space. Switch it off to inspect the page at actual size. In a Gutenberg block, the canvas controls responsive breakpoints and the theme controls the content width. A narrow column on a desktop page can still show two widgets side by side.
 
-Select a widget in the preview to edit it. The preview runs in a sandbox. Check video playback, map interaction, third-party scripts, links and submitted forms on a normal WordPress preview. Older previews cannot replace newer edits.
+Hover over a widget or focus it with the keyboard to find its counterpart in the other pane. Select a widget in the preview to edit it. The preview runs in a sandbox. Check video playback, map interaction, third-party scripts, links and submitted forms on a normal WordPress preview. Older previews cannot replace newer edits.
 
 **Export layout** saves the layout as JSON. The import dialog accepts local JSON files up to 16 MiB and has a clipboard field. Review the insertion position before applying. A copy can contain widget settings and private content. Treat it as site data. Browsing an online layout directory requires a separate choice by the current user.
 
@@ -63,6 +63,10 @@ function Section({ value, onChange }) {
 ```
 
 `LayoutField` returns JSON text when given a string, and an object when given an object. For a new nested field, pass an empty string or omit the value. `Builder` always returns a layout object. Its `value` can be a stored layout object or a JSON string.
+
+Older records can have named rows or gaps in the keys of saved cells and widgets. WordPress supplies the original order to the Page Builder editors. Custom hosts can pass the result of `SiteOrigin\Panels\Layout::order($data)` in the optional `layoutOrder` prop or as escaped JSON in `data-so-order`. Use `SiteOriginPanels.readStored(value, layoutOrder)` for an existing record. A new file or clipboard import goes through the stricter `read(value)` check so that missing positions cannot silently remove content.
+
+Field and style edits retain existing keys. A set of consecutive integer keys in a different order becomes a list in the displayed order on its first edit. A structural change, such as moving a row, reindexes the records and updates their references. Exports contain consecutive lists so they can be imported on another site.
 
 A non-React form can include a direct child textarea. Give each instance a unique name in the form. Populate its initial value with escaped JSON from the server.
 

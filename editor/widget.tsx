@@ -26,7 +26,7 @@ import {
 	emptyPane,
 	fields,
 	newRow,
-	read,
+	readStored,
 	record,
 	rowInsert,
 	string,
@@ -308,7 +308,7 @@ export function WidgetDialog({
 		const nested = widget.instance.panels_data;
 		if (!isLayout || emptyPane(nested)) return false;
 		try {
-			read(nested);
+			readStored(nested, widget.nestedOrder);
 			return false;
 		} catch {
 			return true;
@@ -360,7 +360,7 @@ export function WidgetDialog({
 						...next,
 						instance: { ...next.instance, panels_data: write(emptyPage()) },
 					};
-				else read(inner);
+				else readStored(inner, widget.nestedOrder);
 			}
 			if (isCustom && (create || bridge.current?.touched)) {
 				const release = holdSave(controller.signal, validationHost);
@@ -445,6 +445,7 @@ export function WidgetDialog({
 			return (
 				<Nested
 					supports={controls}
+					layoutOrder={widget.nestedOrder}
 					value={
 						draft.instance.panels_data === undefined
 							? write(emptyPage())

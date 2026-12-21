@@ -31,7 +31,8 @@ import {
 	emptyPane,
 	merge,
 	newRow,
-	read,
+	readStored,
+	replacement,
 	rowEdit,
 	rowInsert,
 	rowMove,
@@ -112,9 +113,9 @@ type Host = {
 	live?: boolean;
 };
 export type BuilderProps = BuilderInput & Host;
-function input(value: unknown): History | null {
+function input(value: unknown, layoutOrder?: unknown): History | null {
 	try {
-		return start(read(value));
+		return start(readStored(value, layoutOrder));
 	} catch {
 		return null;
 	}
@@ -177,7 +178,7 @@ export function Builder(props: BuilderProps) {
 	);
 }
 
-function FilteredField({ value, onChange }: LayoutInput) {
+function FilteredField({ value, onChange, layoutOrder }: LayoutInput) {
 	const postId = usePostId();
 	const fingerprint = downloadable(value);
 	const [result, resolved] = useState<{
@@ -211,6 +212,7 @@ function FilteredField({ value, onChange }: LayoutInput) {
 		return (
 			<LayoutField
 				value={value}
+				layoutOrder={layoutOrder}
 				supports={result.controls}
 				onChange={(next) => {
 					local.current = downloadable(next);
@@ -230,14 +232,15 @@ function FilteredField({ value, onChange }: LayoutInput) {
 	return <Busy>{wp.i18n.__('Loading widget settings…', 'siteorigin-panels')}</Busy>;
 }
 
-export function LayoutField({ value, onChange, supports }: LayoutInput) {
+export function LayoutField({ value, onChange, supports, layoutOrder }: LayoutInput) {
 	if (config.layoutBuilderSupports && !supports)
-		return <FilteredField value={value} onChange={onChange} />;
+		return <FilteredField value={value} onChange={onChange} layoutOrder={layoutOrder} />;
 	// Empty strings represent a new, unconfigured *nested* field only.
 	const empty = emptyPane(value);
 	return (
 		<Builder
 			kind="field"
+			layoutOrder={layoutOrder}
 			supports={supports}
 			value={empty ? false : value}
 			onChange={(layout) =>
@@ -249,6 +252,7 @@ export function LayoutField({ value, onChange, supports }: LayoutInput) {
 
 function Editor({
 	value,
+	layoutOrder,
 	recovery,
 	onChange,
 	commands: suppliedCommands,
@@ -278,7 +282,7 @@ function Editor({
 		() => extensionScope(owner ?? editorView('', commands, supports)),
 		[owner, commands, supports],
 	);
-	const [history, render] = useState<History | null>(() => input(value));
+	const [history, render] = useState<History | null>(() => input(value, layoutOrder));
 	const [modal, open] = useState<Modal | null>(null);
 	const [active, choose] = useState<Address | undefined>(undefined);
 	const [live, expand] = useState(initialLive && supports.liveEditor);
@@ -318,7 +322,7 @@ function Editor({
 		incoming.current = fingerprint;
 		if (fingerprint === changed.current) return;
 		changed.current = '';
-		const fresh = input(value);
+		const fresh = input(value, layoutOrder);
 		const previous = hostState.current;
 		let next = fresh;
 		if (previous && fresh) {
@@ -332,7 +336,7 @@ function Editor({
 		choose(undefined);
 		close();
 		say('');
-	}, [fingerprint, value]);
+	}, [fingerprint, value, layoutOrder]);
 
 	useEffect(() => {
 		if (!info) return;
@@ -453,7 +457,7 @@ function Editor({
 			setData: (data) => {
 				let next: Page;
 				try {
-					next = read(detached(data));
+					next = replacement(current(history), detached(data));
 				} catch (reason) {
 					scope.emit('load_panels_data_failed', reason);
 					reject(true);
@@ -465,7 +469,11 @@ function Editor({
 			},
 			restore: (data) => {
 				try {
-					const next = recoveryPage(current(history), read(data, false), supports);
+					const next = recoveryPage(
+						current(history),
+						replacement(current(history), data, false),
+						supports,
+					);
 					if (next && hostState.current === history) {
 						apply(next, wp.i18n.__('Restore recovery copy', 'siteorigin-panels'));
 						return true;

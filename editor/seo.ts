@@ -10,7 +10,7 @@ import {
 } from './analysis.ts';
 import { blockName, config, post } from './config.ts';
 import type { editorView } from './extensions.ts';
-import { write, read } from './layout.ts';
+import { previewLayout, readStored } from './layout.ts';
 
 type Application = {
 	registerPlugin: (name: string, settings: { status: string }) => void;
@@ -102,7 +102,7 @@ export function analysis(markup: string): string {
 	if (typeof markup !== 'string') return markup;
 	if (classic && active) return classic.preview;
 	if (!markup && source.length) return replaceLayouts(source, render);
-	return replaceLayouts(parts(markup), render);
+	return replaceLayouts(parts(markup, config.layoutOrders), render);
 }
 
 function attachYoast() {
@@ -179,7 +179,7 @@ function update(next: Content, postId: number) {
 	context = postId;
 	const items = layouts(next);
 	for (const item of items)
-		if (item.layout && !item.layout.widgets.length) cache.set(item.key, '');
+		if (item.layout && !Object.keys(item.layout.widgets).length) cache.set(item.key, '');
 	const keys = new Set(items.map((item) => item.key));
 	for (const key of cache.keys()) if (!keys.has(key)) cache.delete(key);
 	publish();
@@ -270,7 +270,7 @@ function syncBlocks(force = false) {
 	}
 	lastContent = raw;
 	blockOrder = ids;
-	update(parts(raw), postId);
+	update(parts(raw, config.layoutOrders), postId);
 }
 
 function syncClassic(container: HTMLElement, view: View) {
@@ -279,7 +279,7 @@ function syncClassic(container: HTMLElement, view: View) {
 	if (!field) return;
 	let input;
 	try {
-		input = write(read(field.value));
+		input = previewLayout(readStored(field.value, container.dataset.soOrder));
 	} catch {
 		return;
 	}
