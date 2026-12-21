@@ -1,4 +1,8 @@
 import { config } from './config.ts';
+import type { EditingMode } from './supports.ts';
+
+/** Nested Layout Builder fields share the Gutenberg host's editing rules. */
+export const EditingContext = wp.element.createContext<EditingMode>('default');
 
 /** A page can be edited in the site editor long after PHP enqueued the
  * script. Keep its context local to the block and all nested dialogs. */

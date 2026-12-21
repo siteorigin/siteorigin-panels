@@ -8,7 +8,7 @@ import {
 	type OtherLayouts,
 } from './exchange.ts';
 import { detached, fields, readStored, string, write, type Data, type Page } from './layout.ts';
-import { allowedChange, type Supports } from './supports.ts';
+import { allowedChange, layoutEditingMode, type Supports } from './supports.ts';
 
 const { sprintf } = wp.i18n;
 const store = 'core/block-editor';
@@ -23,6 +23,7 @@ type Selectors = {
 	getBlockOrder: (root: string) => string[];
 	getBlockName: (id: string) => string;
 	getBlock: (id: string) => Block | null;
+	getBlockAttributes?: (id: string) => Data | null;
 	getBlockParents?: (id: string) => string[];
 	getTemplateLock?: (root: string) => false | string;
 	getBlockEditingMode?: (id: string) => string;
@@ -48,10 +49,8 @@ type Registry = {
 function editable(blocks: Selectors, id: string, root: string) {
 	if (blocks.getBlockRootClientId(id) !== root || blocks.getBlockName(id) !== blockName)
 		return false;
-	const mode = blocks.getBlockEditingMode?.(id);
-	if (mode && mode !== 'default') return false;
 	if (
-		blocks.canEditBlock?.(id) === false ||
+		layoutEditingMode(blocks, id) !== 'default' ||
 		blocks.canMoveBlock?.(id) === false ||
 		blocks.canRemoveBlock?.(id) === false
 	)

@@ -86,9 +86,21 @@ test(
 				'No intermediate layout should lose its dragged item.',
 			);
 		}
+		// A parent can suspend selection while still delegating pointer
+		// gestures to this block. Escape must leave the parent in control.
+		const allow = (value) =>
+			page.evaluate(
+				(next) => wp.data.dispatch('core/block-editor').toggleSelection(next),
+				value,
+			);
+		const enabled = () =>
+			page.evaluate(() => wp.data.select('core/block-editor').isSelectionEnabled());
+		await allow(false);
 		await hover(widget, end);
 		await page.keyboard.press('Escape');
 		await page.mouse.up();
+		assert.equal(await enabled(), false);
+		await allow(true);
 		assert.deepEqual(await titles(), original);
 		assert.equal(await modal.count(), 0, 'Escape and release must not open Move.');
 		assert.equal(
@@ -102,6 +114,7 @@ test(
 		await modal.getByRole('heading', { name: 'Move row' }).waitFor();
 		await control(modal, 'Cancel').click();
 		await widget.dragTo(end);
+		assert.equal(await enabled(), true);
 		assert.deepEqual(await titles(), [[], ['Inland', 'Coast']]);
 		assert.equal(await modal.count(), 0);
 		await undo();

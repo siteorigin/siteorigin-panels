@@ -3,6 +3,41 @@ import { test } from 'node:test';
 import { entityOrders, orderForBlock } from '../editor/block-order.ts';
 import { patternContent } from '../editor/analysis-patterns.ts';
 import { layouts, parts } from '../editor/analysis.ts';
+import { inMode, layoutEditingMode, permissions, readOnly } from '../editor/supports.ts';
+
+test('Gutenberg editing modes inherit edit locks without elevating pane permissions', () => {
+	const attributes = new Map([
+		['child', { lock: { move: true, remove: true } }],
+		['group', { templateLock: 'all' }],
+	]);
+	const blocks = {
+		getBlockParents: () => ['group'],
+		getBlockAttributes: (id) => attributes.get(id),
+		getTemplateLock: (id) => attributes.get(id)?.templateLock,
+	};
+	const mode = (overrides = {}) => layoutEditingMode({ ...blocks, ...overrides }, 'child');
+	assert.equal(mode(), 'default');
+	assert.equal(mode({ canEditBlock: (id) => id !== 'group' }), 'disabled');
+	assert.equal(mode({ getBlockEditingMode: () => 'contentOnly' }), 'contentOnly');
+	assert.equal(mode({ getBlockEditingMode: () => 'disabled' }), 'disabled');
+	attributes.set('group', { templateLock: 'contentOnly' });
+	assert.equal(mode(), 'disabled');
+	assert.equal(mode({ getBlockEditingMode: () => 'default' }), 'default');
+	attributes.set('group', { lock: { edit: true } });
+	assert.equal(mode({ getBlockEditingMode: () => 'default' }), 'disabled');
+	attributes.set('group', {});
+	attributes.set('child', {
+		metadata: { bindings: { panelsData: { source: 'custom/source' } } },
+	});
+	assert.equal(mode(), 'disabled');
+	attributes.set('child', { metadata: { bindings: { content: { source: 'custom/source' } } } });
+	assert.equal(mode(), 'default');
+	const settings = permissions({ liveEditor: false, history: false });
+	assert.equal(inMode(settings, 'default'), settings);
+	assert.deepEqual(inMode(settings, 'contentOnly'), { ...readOnly, editWidget: true });
+	assert.deepEqual(inMode(settings, 'disabled'), readOnly);
+	assert.deepEqual(inMode(readOnly, 'contentOnly'), readOnly);
+});
 
 const layoutName = 'siteorigin-panels/layout-block';
 test('Layout order belongs only to the currently edited entity and skips controlled descendants', () => {

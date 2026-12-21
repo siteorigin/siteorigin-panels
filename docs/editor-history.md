@@ -51,6 +51,14 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ## Interaction and styles
 
+### Gutenberg editing and selection
+
+Commits `8afc3085`, `bcb7f64b`, `d46e85fc` and `2ce84774` cover drag operations inside the block editor. The [pointer checks](../tests/browser/editor-drag.mjs) and [editing mode checks](../tests/browser/editor-locked.mjs) verify that cancelling a drag or closing Live Editor leaves a parent’s existing selection pause in place.
+
+WordPress move and remove locks still let an author edit a Layout in its current position. An edit lock on the Layout or its parent shows a passive preview. When Gutenberg gives the Layout a content-only editing mode, authors can edit widget content in place. The layout structure, labels and Page Builder styles remain fixed, including those in nested Layout Builder fields. A field provider controls its own settings within the widget form. Changing modes closes unfinished commands and starts history from the current block attributes.
+
+Page Builder reads the Group settings that WordPress supplies after parsing. WordPress 5.9 supports `all`, `insert` and `false` for `templateLock`. Its Group schema omits `contentOnly`. WordPress 6.6 can also discard `contentOnly` when migrating a Group without a layout. This behavior reproduced with both a Paragraph and a Layout child. The reload test uses the current constrained Group format on versions supporting content-only templates.
+
 ### Visibility settings
 
 Changes `0cf61411`, `52c01cf7` and `7bdc49da` let authors identify hidden rows and widgets and refreshed that feedback after a style change. The editor keeps the `so-hidden-row` and `so-hidden-widget` classes. The visibility icon, tooltip and screen reader description identify device, account, role and schedule rules. Row labels and widget content retain their usual contrast. These markers describe saved settings even if the add-on is inactive.

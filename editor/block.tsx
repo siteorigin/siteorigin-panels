@@ -1,6 +1,6 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
 import { entityOrders, orderForBlock } from './block-order.ts';
-import { permissions } from './supports.ts';
+import { inMode, layoutEditingMode, permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
 import { asGroup, canMakeGroup, conversionSupport, transforms } from './blocks.ts';
@@ -9,7 +9,7 @@ import { inheritedAudience, restrictedLayout } from './audience.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, display, libraryLabel } from './config.ts';
 import { exportStem } from './transfer.ts';
-import { layoutPostId, PostContext, postNumber } from './context.ts';
+import { EditingContext, layoutPostId, PostContext, postNumber } from './context.ts';
 import { bool, readStored, targets, type Data, type Layout, type Page } from './layout.ts';
 import { Icon } from './ui.tsx';
 import type { ValidationHost } from './validation.ts';
@@ -43,7 +43,33 @@ function describe(value: unknown, attributes: Attributes) {
 }
 
 function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, context }: Edit) {
-	const supports = permissions(config.builderSupports);
+	const registry = wp.data.useRegistry();
+	const mode = wp.data.useSelect(
+		(select: (store: string) => any) =>
+			layoutEditingMode(select('core/block-editor'), clientId),
+		[clientId],
+	);
+	const supports = wp.element.useMemo(
+		() => inMode(permissions(config.builderSupports), mode),
+		[mode, config.builderSupports],
+	);
+	// A parent block or editor dialog can already have suspended selection.
+	// Only release a pause that this Layout requested in its own registry.
+	const selection = wp.element.useMemo(() => {
+		if (!toggleSelection) return;
+		let paused = false;
+		return (enabled: boolean) => {
+			if (enabled) {
+				if (!paused) return;
+				paused = false;
+			} else {
+				if (paused || registry.select('core/block-editor').isSelectionEnabled?.() === false)
+					return;
+				paused = true;
+			}
+			toggleSelection(enabled);
+		};
+	}, [registry, toggleSelection]);
 	const { BlockControls, InspectorControls, useBlockProps } = wp.blockEditor;
 	const { Button, ToolbarButton, ToolbarGroup, PanelBody } = wp.components;
 	const props = useBlockProps({
@@ -53,7 +79,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	const api = useRef<Commands | null>(null);
 	const owner = wp.element.useMemo(
 		() => editorView(clientId, api, supports),
-		[clientId, config.builderSupports],
+		[clientId, supports],
 	);
 	wp.element.useEffect(() => blockView(clientId, owner), [clientId, owner]);
 	const data = attributes.panelsData ?? false;
@@ -63,6 +89,9 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		[data, attributes.siteoriginPremium],
 	);
 	const filled = !!stats?.rows;
+	const passive =
+		mode === 'disabled' ||
+		(mode === 'contentOnly' && (!stats?.widgets || !supports.editWidget));
 	const [editing, switchEditor] = useState(
 		!filled || config.settings['layout-block-default-mode'] === 'edit',
 	);
@@ -70,11 +99,13 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	const activate = () => switchEditor(true);
 	const toggle = () => switchEditor(!editingNow);
 	function update(layout: Layout) {
+		// A modal can finish validating after a host changed its edit lock.
+		if (passive || layoutEditingMode(registry.select('core/block-editor'), clientId) !== mode)
+			return;
 		// Save the new structure synchronously. Previews are read-only and
 		// cannot race a post save, autosave, site edit or external undo.
 		setAttributes({ panelsData: layout, contentPreview: undefined, soFallback: undefined });
 	}
-	const registry = wp.data.useRegistry();
 	const orders = wp.data.useSelect(
 		(select: (store: string) => any) => entityOrders(select('core/editor'), config),
 		[config.postId, config.layoutOrders],
@@ -179,7 +210,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	const shared = wp.data.useSelect(
 		(select: (store: string) => any) =>
 			hasOtherLayouts(select('core/block-editor'), clientId, supports),
-		[clientId, config.builderSupports],
+		[clientId, supports],
 	);
 	const canConvert = wp.data.useSelect(
 		(select: (store: string) => any) => {
@@ -198,12 +229,17 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		[clientId, supports.revertToEditor, protectedContent, stats?.portable],
 	);
 	function convert(page: Page, images?: Attachments) {
+		if (
+			!canConvert ||
+			layoutEditingMode(registry.select('core/block-editor'), clientId) !== 'default'
+		)
+			return;
 		const support = conversionSupport(registry.select('core/block-editor'));
 		controls.replaceBlocks(clientId, [asGroup(page, attributes, images, support)]);
 	}
 	return (
 		<div {...props} data-so-layout-owner={clientId}>
-			{stats && (
+			{stats && !passive && (
 				<>
 					<BlockControls group="block">
 						<ToolbarGroup>
@@ -217,18 +253,22 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 								disabled={!filled}
 								onClick={toggle}
 							/>
-							<ToolbarButton
-								icon={<Icon name="add" size={20} />}
-								label={wp.i18n.__('Add widget', 'siteorigin-panels')}
-								disabled={!supports.addWidget}
-								onClick={() => api.current?.addWidget()}
-							/>
-							<ToolbarButton
-								icon={<Icon name="row" size={20} />}
-								label={wp.i18n.__('Add row', 'siteorigin-panels')}
-								disabled={!supports.addRow}
-								onClick={() => api.current?.addRow()}
-							/>
+							{mode === 'default' && (
+								<ToolbarButton
+									icon={<Icon name="add" size={20} />}
+									label={wp.i18n.__('Add widget', 'siteorigin-panels')}
+									disabled={!supports.addWidget}
+									onClick={() => api.current?.addWidget()}
+								/>
+							)}
+							{mode === 'default' && (
+								<ToolbarButton
+									icon={<Icon name="row" size={20} />}
+									label={wp.i18n.__('Add row', 'siteorigin-panels')}
+									disabled={!supports.addRow}
+									onClick={() => api.current?.addRow()}
+								/>
+							)}
 							<ToolbarButton
 								icon={<Icon name="expand" size={20} />}
 								label={wp.i18n.__('Live editor', 'siteorigin-panels')}
@@ -269,13 +309,15 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 										? wp.i18n.__('Preview layout', 'siteorigin-panels')
 										: wp.i18n.__('Edit layout', 'siteorigin-panels')}
 								</Button>
-								<Button
-									variant="secondary"
-									disabled={!supports.prebuilt}
-									onClick={() => api.current?.showLibrary()}
-								>
-									{libraryLabel()}
-								</Button>
+								{mode === 'default' && (
+									<Button
+										variant="secondary"
+										disabled={!supports.prebuilt}
+										onClick={() => api.current?.showLibrary()}
+									>
+										{libraryLabel()}
+									</Button>
+								)}
 								<Button
 									variant="secondary"
 									disabled={!supports.history}
@@ -290,38 +332,48 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 								>
 									{wp.i18n.__('Open live editor', 'siteorigin-panels')}
 								</Button>
-								<Button
-									variant="tertiary"
-									disabled={!filled || !canConvert}
-									onClick={() => api.current?.convert()}
-								>
-									{wp.i18n.__('Convert to WordPress blocks', 'siteorigin-panels')}
-								</Button>
+								{mode === 'default' && (
+									<Button
+										variant="tertiary"
+										disabled={!filled || !canConvert}
+										onClick={() => api.current?.convert()}
+									>
+										{wp.i18n.__(
+											'Convert to WordPress blocks',
+											'siteorigin-panels',
+										)}
+									</Button>
+								)}
 							</div>
 						</PanelBody>
 					</InspectorControls>
 				</>
 			)}
 			<PostContext.Provider value={postId}>
-				<Builder
-					value={data}
-					onChange={update}
-					commands={api}
-					owner={owner}
-					kind="block"
-					layoutOrder={layoutOrder}
-					audience={() => audienceScope(registry.select('core/block-editor'), clientId)}
-					exportName={exportName}
-					otherLayouts={
-						shared ? otherLayouts(registry, clientId, supports, orders) : undefined
-					}
-					toggleSelection={toggleSelection}
-					preview={!editingNow}
-					edit={activate}
-					save={canSave ? savePost : undefined}
-					validationHost={validationHost}
-					toBlocks={canConvert ? convert : undefined}
-				/>
+				<EditingContext.Provider value={mode}>
+					<Builder
+						key={mode}
+						value={data}
+						onChange={update}
+						commands={api}
+						owner={owner}
+						kind="block"
+						layoutOrder={layoutOrder}
+						audience={() =>
+							audienceScope(registry.select('core/block-editor'), clientId)
+						}
+						exportName={exportName}
+						otherLayouts={
+							shared ? otherLayouts(registry, clientId, supports, orders) : undefined
+						}
+						toggleSelection={selection}
+						preview={passive || !editingNow}
+						edit={passive ? undefined : activate}
+						save={!passive && canSave ? savePost : undefined}
+						validationHost={validationHost}
+						toBlocks={canConvert ? convert : undefined}
+					/>
+				</EditingContext.Provider>
 			</PostContext.Provider>
 		</div>
 	);

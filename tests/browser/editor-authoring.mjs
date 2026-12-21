@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { session, skip } from './session.mjs';
+import './editor-locked.mjs';
 import {
 	blockName,
 	control,

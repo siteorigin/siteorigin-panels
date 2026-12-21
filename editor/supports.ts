@@ -1,4 +1,4 @@
-import { bool, fields, record, type Page, type Row, type Widget } from './layout.ts';
+import { bool, fields, record, type Data, type Page, type Row, type Widget } from './layout.ts';
 
 const features = [
 	'addRow',
@@ -48,6 +48,42 @@ export function panePermissions(value: unknown): Supports | null {
 }
 
 export const readOnly = Object.fromEntries(features.map((key) => [key, false])) as Supports;
+
+export type EditingMode = 'default' | 'contentOnly' | 'disabled';
+type BlockStore = {
+	getBlockAttributes?: (id: string) => Data | null;
+	getBlockParents?: (id: string) => string[];
+	getBlockEditingMode?: (id: string) => string;
+	getTemplateLock?: (id: string) => false | string;
+	canEditBlock?: (id: string) => boolean;
+};
+
+/** Block placement locks (move/remove and templateLock=all) still allow
+ * authors to edit the content. An edit lock on the surrounding Group also
+ * covers its children, although canEditBlock only inspects the child. */
+export function layoutEditingMode(blocks: BlockStore, id: string): EditingMode {
+	const mode = blocks.getBlockEditingMode?.(id);
+	if (mode === 'disabled') return mode;
+	const parents = blocks.getBlockParents?.(id) ?? [];
+	for (const key of [id, ...parents]) {
+		const attrs = blocks.getBlockAttributes?.(key);
+		if (blocks.canEditBlock?.(key) === false || bool(fields(attrs?.lock).edit))
+			return 'disabled';
+		if (key === id && fields(fields(attrs?.metadata).bindings).panelsData) return 'disabled';
+	}
+	// On older WordPress versions there is no editing mode selector. These
+	// versions can still open a template written by a newer installation.
+	if (!mode && parents.some((key) => blocks.getTemplateLock?.(key) === 'contentOnly'))
+		return 'disabled';
+	return mode === 'contentOnly' ? mode : 'default';
+}
+
+export function inMode(settings: Supports, mode: EditingMode): Supports {
+	if (mode === 'default') return settings;
+	if (mode === 'disabled') return { ...readOnly };
+	const { editWidget, history, liveEditor } = settings;
+	return { ...readOnly, editWidget, history, liveEditor };
+}
 
 export function editable(widget: Widget, supports: Supports): boolean {
 	return supports.editWidget && !bool(widget.info.read_only);

@@ -4,7 +4,7 @@ import { asChild, hiddenInRow } from './nested.ts';
 import { standalone, convertWidget } from './block-widgets.ts';
 import type { Attachments } from './block-media.ts';
 import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './block-styles.ts';
-import { permissions } from './supports.ts';
+import { layoutEditingMode, permissions } from './supports.ts';
 import { blockName, layoutClass, config } from './config.ts';
 import { entityOrders, orderForRecord } from './block-order.ts';
 import {
@@ -154,16 +154,19 @@ function sharedAttributes(source: Data) {
 		if (source[key] !== undefined) attrs[key] = detached(source[key]);
 	return attrs;
 }
+function restrictedBlock(id: string) {
+	const blocks = wp.data.select('core/block-editor');
+	return layoutEditingMode(blocks, id) !== 'default' || inheritedAudience(blocks, id);
+}
 // WordPress 5.9 calls transform() directly even when isMatch() rejected
 // the current block. Its second argument is the inner-block list. Match
 // the exact attributes object to find this block without confusing copies.
-function inheritedByAttributes(attributes: Data) {
+function restrictedByAttributes(attributes: Data) {
 	const blocks = wp.data?.select?.('core/block-editor');
 	if (!blocks?.getBlockParents || !attributes.panelsData) return false;
 	const ids = blocks.getBlocksByName?.(blockName) ?? blocks.getClientIdsWithDescendants?.() ?? [];
 	return ids.some(
-		(id: string) =>
-			blocks.getBlockAttributes?.(id) === attributes && inheritedAudience(blocks, id),
+		(id: string) => blocks.getBlockAttributes?.(id) === attributes && restrictedBlock(id),
 	);
 }
 export function asGroup(
@@ -180,7 +183,7 @@ export function asGroup(
 		!support.grid ||
 		!canMakeGroup(page, attributes) ||
 		restrictedLayout(data, attributes.siteoriginPremium) ||
-		inheritedByAttributes(attributes)
+		restrictedByAttributes(attributes)
 	)
 		return original();
 	// An older Group schema may have nowhere to store these settings.
@@ -373,11 +376,7 @@ export const transforms = {
 						permissions(config.builderSupports).revertToEditor &&
 						conversionSupport().grid &&
 						canMakeGroup(page, attributes) &&
-						(!block?.clientId ||
-							!inheritedAudience(
-								wp.data.select('core/block-editor'),
-								block.clientId,
-							)) &&
+						(!block?.clientId || !restrictedBlock(block.clientId)) &&
 						!restrictedLayout(attributes.panelsData, attributes.siteoriginPremium) &&
 						!!page.rows.length
 					);

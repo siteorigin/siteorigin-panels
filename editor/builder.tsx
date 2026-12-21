@@ -9,11 +9,11 @@ import {
 	editable,
 	recoveryPage,
 	rowCommands,
-	readOnly,
+	inMode,
 	type Supports,
 } from './supports.ts';
 import { asChild, hiddenInRow, nestedView } from './nested.ts';
-import { usePostId } from './context.ts';
+import { EditingContext, usePostId } from './context.ts';
 import { fieldControls } from './legacy-form.tsx';
 import { Canvas } from './canvas.tsx';
 import {
@@ -362,14 +362,13 @@ function Editor({
 	const value = preserved?.value ?? supplied;
 	const layoutOrder = preserved?.order ?? order;
 	const locked = !!preserved;
+	const mode = wp.element.useContext(EditingContext);
 	const localCommands = useRef<Commands | null>(null);
 	const commands = suppliedCommands ?? localCommands;
 	const supports = useMemo(() => {
 		const settings = permissions(kind === 'field' ? controls : config.builderSupports);
-		if (!locked) return settings;
-		const { editWidget, history, liveEditor } = settings;
-		return { ...readOnly, editWidget, history, liveEditor };
-	}, [kind, controls, config.builderSupports, locked]);
+		return inMode(settings, locked && mode === 'default' ? 'contentOnly' : mode);
+	}, [kind, controls, config.builderSupports, locked, mode]);
 	const scope = useMemo(
 		() => extensionScope(owner ?? editorView('', commands, supports)),
 		[owner, commands, supports],
@@ -1259,19 +1258,27 @@ function Editor({
 				}}
 			>
 				{!live &&
-					(preview && page.rows.length ? (
+					(preview && (page.rows.length || !edit) ? (
 						<div className="sop-block-preview">
 							{notifications}
-							<Preview
-								inline={kind === 'block'}
-								supports={supports}
-								page={page}
-								edit={editWidget}
-								device={device}
-							/>
-							<Button icon="edit" className="sop-preview-edit" onClick={edit}>
-								{wp.i18n.__('Edit layout', 'siteorigin-panels')}
-							</Button>
+							{page.rows.length ? (
+								<Preview
+									inline={kind === 'block'}
+									supports={supports}
+									page={page}
+									edit={edit && supports.editWidget ? editWidget : undefined}
+									device={device}
+								/>
+							) : (
+								<p>
+									{wp.i18n.__('No rows in this template.', 'siteorigin-panels')}
+								</p>
+							)}
+							{edit && (
+								<Button icon="edit" className="sop-preview-edit" onClick={edit}>
+									{wp.i18n.__('Edit layout', 'siteorigin-panels')}
+								</Button>
+							)}
 						</div>
 					) : (
 						<div className="sop-board" data-so-menu="builder">
