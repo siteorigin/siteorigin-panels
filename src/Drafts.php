@@ -1,0 +1,116 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/**
+ * Classic post recovery belongs to the current author. A recovery point never
+ * becomes a public revision or runs a widget's update callback. Expired entries
+ * are disposable, just like WordPress's other temporary editor state.
+ */
+final class Drafts {
+	public static function register() {
+		register_rest_route(
+			Routes::API,
+			'/autosave',
+			array(
+				'methods'             => array( 'GET', 'POST', 'DELETE' ),
+				'args'                => array(
+					'postId'     => array(
+						'type'     => 'integer',
+						'minimum'  => 1,
+						'required' => true,
+					),
+					'base'       => array( 'type' => 'string' ),
+					'token'      => array( 'type' => 'string' ),
+					'panelsData' => array( 'type' => 'object' ),
+				),
+				'permission_callback' => array( self::class, 'allowed' ),
+				'callback'            => array( self::class, 'handle' ),
+			)
+		);
+	}
+
+	public static function allowed( $request ) {
+		$id   = (int) $request['postId'];
+		$post = $id > 0 ? get_post( $id ) : null;
+		return $post && ! wp_is_post_revision( $post ) && $post->post_status !== 'trash' &&
+			in_array( $post->post_type, Settings::single()->types(), true ) &&
+			get_current_user_id() && current_user_can( 'edit_post', $id );
+	}
+
+	public static function version( int $id ): string {
+		return $id ? hash( 'sha256', serialize( Documents::read( $id ) ) ) : '';
+	}
+
+	private static function key( int $id ): string {
+		return 'so_panels_draft_' . get_current_user_id() . '_' . $id;
+	}
+
+	public static function clear( int $id, $token ): bool {
+		if ( ! is_string( $token ) || $token === '' || ! current_user_can( 'edit_post', $id ) ) {
+			return false;
+		}
+		$key   = self::key( $id );
+		$draft = get_transient( $key );
+		return is_array( $draft ) && $token === $draft['token'] && delete_transient( $key );
+	}
+
+	private static function conflict() {
+		return new \WP_Error(
+			'so_panels_draft_changed',
+			__( 'A newer version is available. Check the latest changes before saving again.', 'siteorigin-panels' ),
+			array( 'status' => 409 )
+		);
+	}
+
+	public static function handle( \WP_REST_Request $request ) {
+		if ( ! self::allowed( $request ) ) {
+			return new \WP_Error( 'so_panels_draft_forbidden', __( 'You cannot edit this document.', 'siteorigin-panels' ), array( 'status' => 403 ) );
+		}
+		$id     = (int) $request['postId'];
+		$key    = self::key( $id );
+		$method = $request->get_method();
+		$none   = array( 'draft' => null );
+		if ( $method === 'DELETE' ) {
+			return self::clear( $id, $request['token'] ) || ! get_transient( $key ) ? $none : self::conflict();
+		}
+		$base = self::version( $id );
+		if ( $method === 'POST' ) {
+			if ( $request['base'] !== $base ) {
+				return self::conflict();
+			}
+			if ( isset( $request['token'] ) ) {
+				$prior = get_transient( $key );
+				if ( ( $prior['token'] ?? '' ) !== $request['token'] ) {
+					return self::conflict();
+				}
+			}
+			$data = Layout::forWrite( $request['panelsData'], get_post_meta( $id, 'panels_data', true ) );
+			if ( ! $data || wp_json_encode( $data, 0, 96 ) === false ) {
+				return new \WP_Error( 'so_panels_draft_incomplete', __( 'The recovery copy is incomplete.', 'siteorigin-panels' ), array( 'status' => 400 ) );
+			}
+			$draft = array(
+				'base'       => $base,
+				'token'      => wp_generate_uuid4(),
+				'modified'   => time(),
+				'panelsData' => current_user_can( 'unfiltered_html' ) ? $data : Widgets::clean( $data ),
+			);
+			if ( ! set_transient( $key, $draft, DAY_IN_SECONDS ) ) {
+				return new \WP_Error( 'so_panels_draft_unavailable', __( 'Could not save a recovery copy.', 'siteorigin-panels' ), array( 'status' => 503 ) );
+			}
+			unset( $draft['panelsData'] );
+		} else {
+			$draft = get_transient( $key );
+			if ( ! is_array( $draft ) || ! isset( $draft['base'], $draft['token'], $draft['modified'], $draft['panelsData'] ) ) {
+				return $none;
+			}
+			if ( ! current_user_can( 'unfiltered_html' ) ) {
+				$draft['panelsData'] = Widgets::clean( $draft['panelsData'] );
+			}
+		}
+		$draft['stale'] = $draft['base'] !== $base;
+		unset( $draft['base'] );
+		$response = rest_ensure_response( array( 'draft' => $draft ) );
+		$response->header( 'Cache-Control', 'private, no-store' );
+		return $response;
+	}
+}

@@ -241,6 +241,10 @@ final class Admin {
 		$raw    = wp_unslash( $_POST['panels_data'] );
 		$intent = is_string( $_POST['so_panels_intent'] ?? null ) ? sanitize_key( wp_unslash( $_POST['so_panels_intent'] ) ) : '';
 		try {
+			if ( isset( $_POST['so_panels_document_version'] ) && $_POST['so_panels_document_version'] !== Drafts::version( $id ) ) {
+				self::notice( __( 'This layout changed in another editor. The newer layout was kept.', 'siteorigin-panels' ) );
+				return;
+			}
 			if ( trim( $raw ) === 'false' ) {
 				$result = Documents::write( $id, null, $this->reverted[ $id ] ?? null, true );
 				if ( is_wp_error( $result ) ) {
@@ -248,6 +252,9 @@ final class Admin {
 				}
 			} else {
 				$result = $this->save( $id, json_decode( $raw, true, 256, JSON_BIGINT_AS_STRING ), $intent );
+			}
+			if ( ! is_wp_error( $result ) && ! empty( $_POST['so_panels_autosave_token'] ) ) {
+				Drafts::clear( $id, $_POST['so_panels_autosave_token'] );
 			}
 			if ( ! is_wp_error( $result ) && ( $_POST['so_live_editor'] ?? '' ) === '1' && siteorigin_panels_setting( 'live-editor-quick-link-close-after' ) ) {
 				add_filter(

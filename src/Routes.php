@@ -5,6 +5,7 @@ final class Routes {
 	const API = 'siteorigin-panels/v3';
 
 	public static function register() {
+		Drafts::register();
 		foreach ( array( 'preview', 'form', 'widget', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
 			$layout = strpos( $endpoint, 'layouts/' ) === 0;
 			register_rest_route(

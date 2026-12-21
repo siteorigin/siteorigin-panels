@@ -107,6 +107,7 @@ final class Editor {
 
 	public static function box( $post ) {
 		wp_nonce_field( 'so-panels-' . $post->ID, '_sopanels_nonce', false );
+		printf( '<input type="hidden" name="so_panels_document_version" value="%s">', esc_attr( Drafts::version( (int) $post->ID ) ) );
 		self::mount( 'panels_data', self::document( $post->ID ), 'data-so-post' );
 	}
 
@@ -182,6 +183,7 @@ final class Editor {
 		}
 		$config = $context + array(
 			'postId'            => $id,
+			'documentVersion'   => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
 			'widgets'           => self::widgets(),
 			'styles'            => $styles,
 			'styleGroups'       => $groups,

@@ -1,0 +1,166 @@
+<?php
+/** Recovery points must survive a competing save without ever publishing a draft. */
+use SiteOrigin\Panels\Drafts;
+use SiteOrigin\Panels\Documents;
+use SiteOrigin\Panels\Routes;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'This test requires a local site and an administrator.' );
+}
+$checks  = 0;
+$expect  = static function ( $condition, $details ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $details );
+	}
+	++$checks;
+};
+$admin   = get_current_user_id();
+$form    = $_POST;
+$note    = 'so_panels_message_' . $admin;
+$oldNote = get_transient( $note );
+$id      = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_title'   => 'Private recovery test',
+		'post_content' => 'Original',
+		'post_status'  => 'draft',
+	),
+	true
+);
+$expect( ! is_wp_error( $id ), 'Could not create a draft.' );
+$other    = wp_insert_user(
+	array(
+		'user_login' => 'draft_' . wp_generate_uuid4(),
+		'user_pass'  => wp_generate_password(),
+		'role'       => 'editor',
+	)
+);
+$doc      = array(
+	'grids'      => array( array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array(
+		array(
+			'panels_info' => array(
+				'grid'  => 0,
+				'cell'  => 0,
+				'class' => 'WP_Widget_Text',
+				'raw'   => true,
+			),
+			'text'        => 'Saved at noon',
+		),
+	),
+	'extension'  => array(
+		'a' => 'tag=beach&author=4',
+		'b' => 'One\\Two',
+	),
+);
+$request  = static function ( $method = 'GET', $fields = array() ) use ( $id ) {
+	$query = new WP_REST_Request( $method, '/' . Routes::API . '/autosave' );
+	$query->set_query_params( array( 'postId' => $id ) );
+	if ( $fields ) {
+		$query->set_header( 'Content-Type', 'application/json' );
+		$query->set_body( wp_json_encode( $fields ) );
+	}
+	return rest_do_request( $query );
+};
+$updates  = 0;
+$callback = static function ( $value ) use ( &$updates ) {
+	++$updates;
+	return $value;
+};
+add_filter( 'widget_update_callback', $callback );
+try {
+	$expect( ! is_wp_error( $other ), 'Could not create a second editor.' );
+	$base     = Drafts::version( $id );
+	$original = Documents::read( $id );
+	$expect( $request()->get_data() === array( 'draft' => null ), 'A new draft had a recovery copy.' );
+	$expect(
+		$request(
+			'POST',
+			array(
+				'base'       => $base,
+				'panelsData' => array( 'grids' => array() ),
+			)
+		)->get_status() === 400,
+		'Partial layout replaced a draft.'
+	);
+	$payload = array(
+		'base'       => $base,
+		'panelsData' => $doc,
+	);
+	$result  = $request( 'POST', $payload );
+	$expect( $result->get_status() === 200, 'Saving a recovery copy failed.' );
+	$first = $result->get_data()['draft'];
+	$expect( ! empty( $first['token'] ) && ! isset( $first['panelsData'] ) && ! $first['stale'], 'Unexpected recovery acknowledgement.' );
+	$loaded = $request();
+	$expect( $loaded->get_data()['draft']['panelsData'] === $doc && strpos( $loaded->get_headers()['Cache-Control'], 'no-store' ) !== false, 'Stored text, backslashes or privacy changed.' );
+	wp_set_current_user( $other );
+	$expect( $request()->get_data() === array( 'draft' => null ), 'A coauthor saw another editor’s recovery copy.' );
+	$theirs = $request( 'POST', $payload )->get_data()['draft'];
+	$expect( $theirs['token'] !== $first['token'], 'Coauthors shared a recovery token.' );
+	wp_set_current_user( 0 );
+	$expect( $request()->get_status() === 401 && $request( 'POST', $payload )->get_status() === 401, 'Anonymous editor request accepted.' );
+	wp_set_current_user( $admin );
+	$payload['panelsData']['widgets'][0]['text'] = 'Saved after lunch';
+	$expect( $request( 'POST', $payload + array( 'token' => '' ) )->get_status() === 409, 'A new session overwrote its own older recovery point.' );
+	$payload['token'] = $first['token'];
+	$second           = $request( 'POST', $payload )->get_data()['draft'];
+	$expect( $second['token'] !== $first['token'] && $request( 'POST', $payload )->get_status() === 409, 'An older autosave could replace the newest one.' );
+	$expect( $request( 'DELETE', array( 'token' => $first['token'] ) )->get_status() === 409, 'An older tab cleared a newer copy.' );
+	$expect( $request()->get_data()['draft']['token'] === $second['token'], 'Draft after lunch disappeared.' );
+	$expect( ! $updates && $original === Documents::read( $id ) && get_post_status( $id ) === 'draft', 'Recovery updated a widget or changed the underlying post.' );
+	wp_update_post(
+		array(
+			'ID'           => $id,
+			'post_content' => 'Edited in another tab',
+		)
+	);
+	$expect( $request()->get_data()['draft']['stale'] === true, 'An intervening save was not detected.' );
+	$expect( $request( 'POST', $payload )->get_status() === 409, 'Delayed autosave replaced the latest changes.' );
+	$_POST = array(
+		'_sopanels_nonce'            => wp_create_nonce( 'so-panels-' . $id ),
+		'so_panels_document_version' => $base,
+		'so_panels_autosave_token'   => $second['token'],
+		'panels_data'                => wp_slash( wp_json_encode( $doc ) ),
+	);
+	wp_update_post(
+		array(
+			'ID'           => $id,
+			'post_content' => 'Outdated content',
+		)
+	);
+	$expect( get_post_field( 'post_content', $id, 'raw' ) === 'Edited in another tab' && ! get_post_meta( $id, 'panels_data', true ), 'An outdated form changed the page.' );
+	$expect( get_transient( $note ) && $request()->get_data()['draft']['stale'], 'A conflict failed to retain the recovery copy or explain the refusal.' );
+	$_POST['so_panels_document_version'] = Drafts::version( $id );
+	wp_update_post(
+		array(
+			'ID'           => $id,
+			'post_content' => 'Form copy',
+		)
+	);
+	$expect( $request()->get_data() === array( 'draft' => null ), 'Successful explicit save left a recovery notice.' );
+	$expect( strpos( get_post_field( 'post_content', $id, 'raw' ), 'Saved at noon' ) !== false && get_post_status( $id ) === 'draft', 'Explicit save was not applied correctly.' );
+	wp_set_current_user( $other );
+	$expect( $request()->get_data()['draft']['token'] === $theirs['token'], 'Successful save cleared another editor’s copy.' );
+	$expect( $request( 'DELETE', array( 'token' => $theirs['token'] ) )->get_data() === array( 'draft' => null ), 'Discard failed.' );
+	WP_CLI::success( "$checks classic draft checks passed." );
+} finally {
+	$_POST = $form;
+	remove_filter( 'widget_update_callback', $callback );
+	wp_set_current_user( $admin );
+	wp_delete_post( $id, true );
+	if ( ! is_wp_error( $other ) ) {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( $other );
+	}
+	if ( $oldNote ) {
+		set_transient( $note, $oldNote, 90 );
+	} else {
+		delete_transient( $note );
+	}
+}
