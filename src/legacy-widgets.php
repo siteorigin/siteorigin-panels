@@ -8,6 +8,7 @@ use SiteOrigin\Panels\Historic;
 use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\LegacyFiles;
+use SiteOrigin\Panels\LegacyPresets;
 use SiteOrigin\Panels\LoopQuery;
 
 defined( 'ABSPATH' ) || exit;
@@ -26,13 +27,23 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 		$this->origin_id = $slug;
 		$this->form_args = $form ?: Historic::fields( $slug );
 		$this->demo      = $demo;
-		$prefix          = strpos( $key, 'SiteOrigin_Panels_Widgets_' ) === 0 ? 'siteorigin-panels-' : 'origin_';
+		if ( isset( $this->form_args['origin_style_button'] ) ) {
+			$this->add_sub_widget( 'button', __( 'Button', 'siteorigin-panels' ), 'SiteOrigin_Panels_Widget_Button' );
+		}
+		if ( isset( $this->form_args['origin_style_list'] ) ) {
+			$this->add_sub_widget( 'list', __( 'Feature List', 'siteorigin-panels' ), 'SiteOrigin_Panels_Widget_List' );
+		}
+		$prefix = strpos( $key, 'SiteOrigin_Panels_Widgets_' ) === 0 ? 'siteorigin-panels-' : 'origin_';
 		parent::__construct( $prefix . $slug, $name ?: ( Historic::names()[ $slug ] ?? $slug ), $widget_options, $control_options );
 	}
 
 	public function form( $instance ) {
 		$fields = $this->form_args;
 		if ( $this->origin_id === 'gallery' ) {
+			// Themes and widgets can register these after widgets_init.
+			foreach ( array_keys( wp_get_additional_image_sizes() ) as $size ) {
+				$fields['size']['options'][ $size ] = $size;
+			}
 			$types                     = apply_filters( 'siteorigin_panels_gallery_types', array() );
 			$fields['size']['default'] = apply_filters( 'siteorigin_panels_gallery_default_size', '' );
 			$fields['type']['default'] = apply_filters( 'siteorigin_panels_gallery_default_type', '' );
@@ -41,6 +52,45 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 				$fields['type']['options'] = array( '' => __( 'Default', 'siteorigin-panels' ) ) + array_filter( $types, 'is_string' );
 			}
 		}
+		$plain = array_filter(
+			$fields,
+			static function ( $key ) {
+				return strpos( $key, 'origin_style' ) !== 0;
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+		$this->controls( $plain, $instance );
+		if ( strpos( get_class( $this ), 'SiteOrigin_Panels_Widgets_' ) === 0 ) {
+			return;
+		}
+		$instance['origin_style'] = $instance['origin_style'] ?? $this->widget_options['default_style'] ?? false;
+		do_action( 'siteorigin_panels_widget_before_styles', $this, $instance );
+		$this->styleField( 'origin_style', __( 'Style', 'siteorigin-panels' ), $this, $instance );
+		do_action( 'siteorigin_panels_widget_before_substyles', $this, $instance );
+		foreach ( $this->sub_widgets as $slot => $details ) {
+			$child = Widgets::resolve( $details[1] );
+			if ( $child instanceof self && $child !== $this ) {
+				$field              = 'origin_style_' . $slot;
+				$instance[ $field ] = $instance[ $field ] ?? $this->widget_options[ 'default_style_' . $slot ] ?? false;
+				$this->styleField( $field, $fields[ $field ]['label'] ?? $details[0], $child, $instance );
+			}
+		}
+		do_action( 'siteorigin_panels_widget_after_styles', $this, $instance );
+	}
+
+	private function styleField( $field, $label, $provider, $instance ) {
+		$choices = LegacyPresets::choices( $provider );
+		if ( $choices || ! empty( $instance[ $field ] ) ) {
+			$spec = array(
+				'label'   => $label,
+				'type'    => 'select',
+				'options' => $choices,
+			);
+			$this->controls( array( $field => $spec ), $instance );
+		}
+	}
+
+	private function controls( $fields, $instance ) {
 		foreach ( $fields as $field => $item ) {
 			$id         = $this->get_field_id( $field );
 			$name       = $this->get_field_name( $field );
@@ -86,14 +136,58 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	}
 
 	public function widget( $args, $instance ) {
+		$instance = (array) $instance;
+		foreach ( $this->form_args as $key => $definition ) {
+			if ( ! isset( $instance[ $key ] ) && isset( $definition['default'] ) ) {
+				$instance[ $key ] = $definition['default'];
+			}
+		}
 		if ( ! empty( $instance['title'] ) ) {
 			$instance['title'] = apply_filters( 'widget_title', $instance['title'], $instance, $this->id_base );
 		}
-		$output = Historic::render( $this->origin_id, (array) $instance );
+		if ( is_callable( array( $this, 'enqueue_scripts' ) ) ) {
+			$this->enqueue_scripts();
+		}
+		$output = $this->theme( $args, $instance );
+		if ( $output === null ) {
+			$output = Historic::render( $this->origin_id, $instance, false, $this, (array) $args );
+		}
 		if ( $output ) {
 			wp_enqueue_style( 'siteorigin-panels-front' );
 			echo $args['before_widget'] ?? '', $output, $args['after_widget'] ?? '';
 		}
+	}
+
+	/** Load only a template selected by the installed theme's style metadata. */
+	private function theme( $args, array $instance ) {
+		if ( strpos( get_class( $this ), 'SiteOrigin_Panels_Widgets_' ) === 0 ) {
+			return null;
+		}
+		list( $style, $preset ) = LegacyPresets::split( $instance['origin_style'] ?? '' );
+		$details                = $style === 'default' ? array() : $this->get_style_data( $style );
+		$template               = $details['Template'] ?? 'default';
+		if ( ! is_string( $template ) || ! preg_match( '/^[a-z0-9_-]+\z/i', $template ) ) {
+			$template = 'default';
+		}
+		$source = $this->origin_id . '/styles/' . $style . '.css';
+		foreach ( static::get_widget_folders() as $directory => $uri ) {
+			$file = LegacyFiles::file( $directory, $source );
+			if ( $file ) {
+				$handle = sanitize_key( 'origin-' . $this->origin_id . '-' . $style );
+				wp_enqueue_style( $handle, esc_url_raw( $uri . '/' . $source ), array(), (string) filemtime( $file ) );
+				break;
+			}
+		}
+		$file = LegacyFiles::program( $this->get_widget_paths(), $this->origin_id . '/tpl/' . $template . '.php' );
+		if ( ! $file ) {
+			return null;
+		}
+		$body = Html::capture(
+			function () use ( $file, $args, $instance, $style, $preset ) {
+				include $file;
+			}
+		);
+		return Historic::decorate( $this->origin_id, $body, $instance, $this );
 	}
 
 	public function add_sub_widget( $id, $name, $class ) {
@@ -108,7 +202,30 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	}
 
 	public function get_styles() {
-		return array( 'simple' => __( 'Simple', 'siteorigin-panels' ) );
+		$names = array( 'simple' => true );
+		foreach ( $this->get_widget_paths() as $root ) {
+			$path = $root . '/' . $this->origin_id . '/styles';
+			if ( ! is_dir( $path ) || ! is_readable( $path ) ) {
+				continue;
+			}
+			foreach ( (array) scandir( $path ) as $file ) {
+				if ( preg_match( '/^([a-z0-9_-]+)\.(?:css|less)\z/i', $file, $match ) ) {
+					$names[ $match[1] ] = true;
+				}
+			}
+		}
+		$styles = array();
+		foreach ( array_keys( $names ) as $name ) {
+			$details = $this->get_style_data( $name );
+			if ( $details ) {
+				$styles[ $name ] = $details;
+			}
+		}
+		return $styles;
+	}
+
+	public function get_style_data( $name ) {
+		return is_string( $name ) ? LegacyPresets::styleData( $this->get_widget_paths(), $this->origin_id, $name ) : false;
 	}
 
 	public static function get_widget_folders() {
@@ -196,15 +313,16 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	}
 
 	public function get_style_presets( $style_id ) {
-		return $style_id === 'simple' ? array_fill_keys( array_merge( array( 'clean' ), array_keys( Historic::COLORS ) ), array() ) : array();
+		return is_string( $style_id ) ? LegacyPresets::presets( $this->get_widget_paths(), $this->origin_id, $style_id ) : array();
 	}
 
 	public function create_css( $style, $preset ) {
-		$color = Historic::COLORS[ $preset ] ?? null;
-		if ( $style !== 'simple' || ! $color ) {
+		if ( ! is_string( $style ) || ! is_string( $preset ) || LegacyPresets::split( $style . ':' . $preset ) !== array( $style, $preset ) ) {
 			return '';
 		}
-		return '.origin-widget-' . sanitize_html_class( $this->origin_id ) . '-simple-' . $preset . '{--so-historic-color:' . $color . '}';
+		$variables = $this->get_style_presets( $style )[ $preset ] ?? null;
+		$css       = is_array( $variables ) ? LegacyPresets::properties( $this->origin_id, $variables ) : '';
+		return $css === '' ? '' : '.origin-widget-' . sanitize_html_class( $this->origin_id ) . '-' . $style . '-' . $preset . '{' . $css . '}';
 	}
 
 	public function clear_css_cache( $style, $preset ) {
@@ -217,8 +335,19 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	}
 }
 
-class SiteOrigin_Panels_Widget_Button extends SiteOrigin_Panels_Widget {}
-class SiteOrigin_Panels_Widget_Animated_Image extends SiteOrigin_Panels_Widget {}
+class SiteOrigin_Panels_Widget_Button extends SiteOrigin_Panels_Widget {
+	public function widget_classes( $classes, $instance ) {
+		$alignment = $instance['align'] ?? '';
+		$classes[] = 'align-' . ( in_array( $alignment, array( 'left', 'right', 'center', 'justify' ), true ) ? $alignment : 'none' );
+		return $classes;
+	}
+}
+class SiteOrigin_Panels_Widget_Animated_Image extends SiteOrigin_Panels_Widget {
+	public function enqueue_scripts() {
+		// Scroll-driven animation and reduced motion are both handled in CSS.
+		wp_enqueue_style( 'siteorigin-panels-front' );
+	}
+}
 class SiteOrigin_Panels_Widget_Call_To_Action extends SiteOrigin_Panels_Widget {}
 class SiteOrigin_Panels_Widget_Price_Box extends SiteOrigin_Panels_Widget {}
 class SiteOrigin_Panels_Widget_Testimonial extends SiteOrigin_Panels_Widget {}

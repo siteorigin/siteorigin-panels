@@ -141,6 +141,16 @@
 .origin-widget :is(.price, blockquote) {
 	font-size: 1.25em;
 }
+.origin-widget-call-to-action > .widget-title {
+	color: var(--so-historic-title, inherit);
+}
+.origin-widget-call-to-action > .subtitle {
+	color: var(--so-historic-caption, inherit);
+}
+.origin-widget-button.align-justify .origin-widget-button-link {
+	display: block;
+	text-align: center;
+}
 @keyframes so-enter {
 	from {
 		opacity: 0;

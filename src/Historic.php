@@ -43,7 +43,7 @@ final class Historic {
 		return array(
 			'animated-image' => __( 'Animated Image (PB)', 'siteorigin-panels' ),
 			'button'         => __( 'Button (PB)', 'siteorigin-panels' ),
-			'call-to-action' => __( 'Call to Action (PB)', 'siteorigin-panels' ),
+			'call-to-action' => __( 'Call To Action (PB)', 'siteorigin-panels' ),
 			'list'           => __( 'List (PB)', 'siteorigin-panels' ),
 			'price-box'      => __( 'Price Box (PB)', 'siteorigin-panels' ),
 			'testimonial'    => __( 'Testimonial (PB)', 'siteorigin-panels' ),
@@ -66,14 +66,10 @@ final class Historic {
 		);
 		$title  = array( 'title' => array( __( 'Title', 'siteorigin-panels' ) ) );
 		$image  = array( 'image' => array( __( 'Image URL', 'siteorigin-panels' ), 'url' ) );
-		$styles = array( 'simple:clean' => __( 'Default', 'siteorigin-panels' ) );
-		foreach ( self::COLORS as $color => $code ) {
-			$styles[ 'simple:' . $color ] = ucfirst( $color );
-		}
 		$all    = array(
 			'animated-image' => $image + array( 'animation' => array( __( 'Entrance', 'siteorigin-panels' ), array( 'fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right' ) ) ),
 			'button'         => array( 'text' => array( __( 'Button text', 'siteorigin-panels' ) ) ) + $target +
-				array( 'align' => array( __( 'Alignment', 'siteorigin-panels' ), array( 'left', 'center', 'right', 'justify' ) ) ),
+				array( 'align' => array( __( 'Alignment', 'siteorigin-panels' ), array( 'left', 'right', 'center', 'justify' ) ) ),
 			'call-to-action' => $title + array( 'subtitle' => array( __( 'Subtitle', 'siteorigin-panels' ) ) ) + $button,
 			'list'           => $title + array( 'text' => array( __( 'List items, one per line', 'siteorigin-panels' ), 'textarea' ) ),
 			'price-box'      => $title + array(
@@ -91,7 +87,7 @@ final class Historic {
 				'ids'     => array( __( 'Media IDs', 'siteorigin-panels' ) ),
 				'type'    => array( __( 'Gallery type', 'siteorigin-panels' ) ),
 				'columns' => array( __( 'Columns', 'siteorigin-panels' ), 'number' ),
-				'size'    => array( __( 'Size', 'siteorigin-panels' ), array_unique( array_merge( array( '', 'large', 'medium', 'thumbnail', 'full' ), get_intermediate_image_sizes() ) ) ),
+				'size'    => array( __( 'Size', 'siteorigin-panels' ), array( '', 'large', 'medium', 'thumbnail', 'full' ) ),
 				'link'    => array( __( 'Link to', 'siteorigin-panels' ), array( '', 'file', 'none' ) ),
 			),
 			'image'          => array(
@@ -118,16 +114,29 @@ final class Historic {
 		}
 		if ( in_array( $slug, array( 'button', 'list', 'price-box', 'call-to-action', 'testimonial' ), true ) ) {
 			$schema['origin_style'] = array(
-				'type'    => 'select',
-				'label'   => __( 'Style', 'siteorigin-panels' ),
-				'options' => $styles,
+				'type'  => 'select',
+				'label' => __( 'Style', 'siteorigin-panels' ),
 			);
 		}
 		if ( isset( $schema['button_text'] ) ) {
 			$schema['origin_style_button'] = array(
-				'type'    => 'select',
-				'label'   => __( 'Button style', 'siteorigin-panels' ),
-				'options' => $styles,
+				'type'  => 'select',
+				'label' => __( 'Button style', 'siteorigin-panels' ),
+			);
+		}
+		if ( $slug === 'price-box' ) {
+			$schema['origin_style_list'] = array(
+				'type'  => 'select',
+				'label' => __( 'Feature list style', 'siteorigin-panels' ),
+			);
+		}
+		if ( $slug === 'animated-image' ) {
+			$schema['animation']['options'] = array(
+				'fade'        => __( 'Fade In', 'siteorigin-panels' ),
+				'slide-up'    => __( 'Slide Up', 'siteorigin-panels' ),
+				'slide-down'  => __( 'Slide Down', 'siteorigin-panels' ),
+				'slide-left'  => __( 'Slide Left', 'siteorigin-panels' ),
+				'slide-right' => __( 'Slide Right', 'siteorigin-panels' ),
 			);
 		}
 		if ( $slug === 'gallery' ) {
@@ -161,7 +170,10 @@ final class Historic {
 					$value = wp_kses_post( $raw );
 					break;
 				case 'select':
-					$value = isset( $definition['options'][ $raw ] ) || strpos( $key, 'origin_style' ) === 0 ? sanitize_text_field( $raw ) : '';
+					$known = isset( $definition['options'][ $raw ] ) || strpos( $key, 'origin_style' ) === 0;
+					// A custom image size can outlive the theme that registered it.
+					$size  = $key === 'size' && preg_match( '/^[a-z0-9_-]+\z/i', (string) $raw );
+					$value = $known || $size ? sanitize_text_field( $raw ) : '';
 					break;
 				case 'number':
 					$value = $key === 'query_posts_per_page' && (string) $raw === '-1' ? -1 : absint( $raw );
@@ -192,16 +204,30 @@ final class Historic {
 		if ( ! $label || ! $url ) {
 			return $label;
 		}
-		return '<a href="' . esc_url( $url ) . '"' . ( $new ? ' rel="noopener" target="_blank"' : '' ) .
+		return '<a href="' . esc_url( $url ) . '"' . ( $new ? ' rel="noopener noreferrer" target="_blank"' : '' ) .
 			( $button ? ' class="origin-widget-button-link"' : '' ) . '>' . $label . '</a>';
 	}
 
-	public static function render( string $key, array $values, bool $portable = false ): string {
-		$data    = self::clean( self::fields( $key ), $values );
-		$title   = ! empty( $data['title'] ) ? '<h3 class="widget-title">' . esc_html( $data['title'] ) . '</h3>' : '';
-		$image   = $data['image'] ?? $data['src'] ?? '';
-		$picture = $image ? '<img loading="lazy" src="' . esc_url( $image ) . '" alt="">' : '';
-		$button  = self::anchor( esc_html( $data['button_text'] ?? '' ), $data['button_url'] ?? '', ! empty( $data['button_new_window'] ), true );
+	public static function render( string $key, array $values, bool $portable = false, $owner = null, array $args = array() ): string {
+		$data          = self::clean( self::fields( $key ), $values );
+		$heading_class = $key === 'call-to-action' ? 'widget-title title' : 'widget-title';
+		$title         = ! empty( $data['title'] ) ? '<h3 class="' . $heading_class . '">' . esc_html( $data['title'] ) . '</h3>' : '';
+		$image         = $data['image'] ?? $data['src'] ?? '';
+		$picture       = $image ? '<img loading="lazy" src="' . esc_url( $image ) . '" alt="">' : '';
+		$button        = self::anchor( esc_html( $data['button_text'] ?? '' ), $data['button_url'] ?? '', ! empty( $data['button_new_window'] ), true );
+		if ( ! $portable && $button !== '' ) {
+			$button = self::child(
+				'button',
+				$button,
+				array(
+					'text'         => $data['button_text'],
+					'url'          => $data['button_url'] ?? '',
+					'new_window'   => ! empty( $data['button_new_window'] ),
+					'align'        => $key === 'price-box' ? 'center' : '',
+					'origin_style' => $data['origin_style_button'] ?? '',
+				)
+			);
+		}
 		$heading = esc_html( $data['name'] ?? '' );
 		$url     = $data['url'] ?? '';
 		$body    = '';
@@ -217,15 +243,33 @@ final class Historic {
 				$body = $title . '<p class="subtitle">' . esc_html( $data['subtitle'] ?? '' ) . '</p>' . $button;
 				break;
 			case 'price-box':
-				$body = $title . '<p class="price">' . esc_html( trim( ( $data['price'] ?? '' ) . ' ' . ( $data['per'] ?? '' ) ) ) .
-					'</p>' . wpautop( $data['information'] ?? '' ) . self::items( $data['features'] ?? '' ) . $button;
+				$features = self::items( $data['features'] ?? '' );
+				if ( ! $portable && $features !== '' ) {
+					$features = self::child(
+						'list',
+						$features,
+						array(
+							'title'        => '',
+							'text'         => $data['features'],
+							'origin_style' => $data['origin_style_list'] ?? '',
+						)
+					);
+				}
+				$per     = trim( $data['per'] ?? '' );
+				$unit    = $per === '' ? '' : '<span> /' . esc_html( ltrim( $per, '/ ' ) ) . '</span>';
+				$details = ! empty( $data['information'] ) ? '<div class="information">' . wpautop( $data['information'] ) . '</div>' : '';
+				$body    = $title . '<p class="price">' . esc_html( $data['price'] ?? '' ) . $unit . '</p>' . $details . $features . $button;
 				break;
 			case 'list':
+				if ( $title !== '' && isset( $args['before_title'], $args['after_title'] ) ) {
+					$title = $args['before_title'] . esc_html( $data['title'] ) . $args['after_title'];
+				}
 				$body = $title . self::items( $data['text'] ?? '' );
 				break;
 			case 'testimonial':
-				$body = $picture . '<blockquote>' . wpautop( $data['text'] ?? '' ) . '<cite>' .
-					self::anchor( $heading, $url, ! empty( $data['new_window'] ) ) . '</cite></blockquote><small>' .
+				$avatar = $picture ? '<div class="testimonial-image-wrapper">' . $picture . '</div>' : '';
+				$body   = $avatar . '<blockquote class="text">' . wpautop( $data['text'] ?? '' ) . '<cite class="testimonial-name">' .
+					self::anchor( $heading, $url, ! empty( $data['new_window'] ) ) . '</cite></blockquote><small class="testimonial-location">' .
 					esc_html( $data['location'] ?? '' ) . '</small>';
 				break;
 			case 'gallery':
@@ -259,22 +303,41 @@ final class Historic {
 		if ( $portable || ! $body ) {
 			return (string) $body;
 		}
-		$style   = explode( ':', $data['origin_style_button'] ?? $data['origin_style'] ?? 'simple:clean', 2 );
-		$preset  = sanitize_html_class( $style[1] ?? 'clean' );
-		$classes = array( 'origin-widget', 'origin-widget-' . $key, 'origin-widget-' . $key . '-simple-' . $preset );
-		if ( isset( $data['animation'] ) ) {
-			$classes[] = 'so-enter-' . $data['animation'];
+		return self::decorate( $key, $body, $data + $values, $owner );
+	}
+
+	private static function child( $slug, $html, $instance ) {
+		$widget = Widgets::registered( array_search( $slug, self::WIDGETS, true ) );
+		if ( ! $widget instanceof \SiteOrigin_Panels_Widget ) {
+			return $html;
 		}
-		$color = self::COLORS[ $preset ] ?? '#196292';
-		$css   = '--so-historic-color:' . $color . ';--so-historic-text:' . ( $preset === 'white' ? '#16191d' : '#fff' );
-		if ( ! empty( $data['align'] ) ) {
+		return Html::capture(
+			static function () use ( $widget, $instance ) {
+				$widget->widget( array(), $instance );
+			}
+		);
+	}
+
+	public static function decorate( string $slug, string $body, array $data, $owner ): string {
+		list( $style, $preset ) = LegacyPresets::split( $data['origin_style'] ?? '' );
+		$classes                = array( 'origin-widget', 'origin-widget-' . $slug, "origin-widget-$slug-$style-$preset" );
+		if ( $slug === 'animated-image' && ! empty( $data['animation'] ) && is_string( $data['animation'] ) ) {
+			$classes[] = 'so-enter-' . sanitize_html_class( $data['animation'] );
+		}
+		$css = '';
+		if ( $owner instanceof \SiteOrigin_Panels_Widget ) {
+			if ( $style !== 'default' ) {
+				$options = $owner->get_style_presets( $style )[ $preset ] ?? array();
+				$css     = LegacyPresets::properties( $slug, (array) $options );
+			}
+			if ( is_callable( array( $owner, 'widget_classes' ) ) ) {
+				$classes = $owner->widget_classes( $classes, $data );
+			}
+			$classes = apply_filters( 'siteorigin_widgets_classes', $classes, $data );
+		}
+		if ( in_array( $data['align'] ?? '', array( 'left', 'right', 'center', 'justify' ), true ) ) {
 			$css .= ';text-align:' . $data['align'];
 		}
-		return Html::div(
-			array(
-				'class' => $classes,
-				'style' => $css,
-			)
-		) . $body . '</div>';
+		return LegacyPresets::wrapper( Html::tokens( $classes ), $css ) . $body . '</div>';
 	}
 }

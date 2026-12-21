@@ -65,6 +65,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 8e06f413, 625791ca, a15a9dee, 104ffd94 | Expose the old widget base before themes load, retain optional registration, preserve gallery choices and support self-hosted media. Keep historical conversion callable without rewriting a layout on read. | tests/legacy.php |
 | 75f00864, 8cc26137 | Data attributes and hidden controls can contain literal named and numeric HTML entities. Keep style JSON readable through the browser parser and preserve exact text when KSES only pads a decimal entity. | tests/reconstruction.php, tests/block-writes.php |
 | 8e06f413 | Theme widgets addressed the query controls by query_ keys. Keep their own-page selection, negative page size, URL-encoded arguments, sticky behavior and result shape through WP_Query. | tests/post-loop.php |
+| 8e06f413, d94b27af, 65d1ba93, 1afd48a8 | Pre-Bundle pages store separate appearance keys for the parent, button and feature list. Keep theme presets, child template selection, class names and safe new-window links. Discover image sizes when opening the gallery because widgets can register them late. | tests/legacy-presets.php, tests/legacy.php |
 
 ## Reviewing changes
 

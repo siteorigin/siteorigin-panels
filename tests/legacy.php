@@ -101,8 +101,10 @@ $size  = static function () {
 add_filter( 'siteorigin_panels_gallery_types', $types );
 add_filter( 'siteorigin_panels_gallery_default_type', $kind );
 add_filter( 'siteorigin_panels_gallery_default_size', $size );
+add_image_size( 'coastal-thumbnail', 680, 540, true );
 try {
 	$new = Widgets::form( 'SiteOrigin_Panels_Widgets_Gallery', array() )['html'];
+	$expect( strpos( $new, 'value="coastal-thumbnail"' ) !== false, 'Sizes registered after the widget are available to existing editors.' );
 	$expect( strpos( $new, 'value="masonry" selected' ) !== false && strpos( $new, 'Photo wall' ) !== false && strpos( $new, 'value="large" selected' ) !== false, 'Gallery extensions can set the initial type and size.' );
 	$existing = Widgets::form(
 		'SiteOrigin_Panels_Widgets_Gallery',
@@ -116,7 +118,13 @@ try {
 	remove_filter( 'siteorigin_panels_gallery_types', $types );
 	remove_filter( 'siteorigin_panels_gallery_default_type', $kind );
 	remove_filter( 'siteorigin_panels_gallery_default_size', $size );
+	remove_image_size( 'coastal-thumbnail' );
 }
+$widget  = Widgets::registered( 'SiteOrigin_Panels_Widgets_Gallery' );
+$retired = array( 'size' => 'coastal-thumbnail' );
+$expect( $widget->update( $retired, array() )['size'] === 'coastal-thumbnail', 'A theme change does not discard a saved image size.' );
+$form = Widgets::form( get_class( $widget ), $retired )['html'];
+$expect( strpos( $form, 'value="coastal-thumbnail" selected' ) !== false, 'The previous size survives reopening the form.' );
 $historic  = array(
 	'widgets' => array(
 		array(
