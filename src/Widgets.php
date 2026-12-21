@@ -100,18 +100,27 @@ final class Widgets {
 		return $widget;
 	}
 
-	public static function form( $name, array $values, bool $extensionsOnly = false ): array {
+	public static function form( $name, array $values, bool $extensionsOnly = false, bool $providerStatus = false ): array {
 		$widget = self::resolve( $name, $values );
 		if ( ! $widget ) {
+			$notice = sprintf(
+				/* translators: %s: Saved widget class. */
+				esc_html__( 'Restore the plugin or theme that provides %s to edit this widget again.', 'siteorigin-panels' ),
+				'<code>' . esc_html( is_string( $name ) ? $name : '' ) . '</code>'
+			);
+			$html = '<div class="panels-missing-widget-form"><p>' . $notice . '</p></div>';
 			return array(
-				'html'   => apply_filters( 'siteorigin_panels_missing_widget_form', '', $name, $values ),
+				'html'   => apply_filters( 'siteorigin_panels_missing_widget_form', $html, $name, $values ),
 				'prefix' => '',
 			);
 		}
 		$number = wp_rand( 10000, 9999999 );
 		$prefix = 'widget-' . $widget->id_base . '[' . $number . ']';
 		$extra  = array();
-		$html   = self::isolated(
+		if ( $providerStatus && ! $extensionsOnly ) {
+			$extra['provider'] = wp_strip_all_tags( (string) $widget->name );
+		}
+		$html = self::isolated(
 			$widget,
 			static function () use ( $number, $widget, &$values, $extensionsOnly, &$extra ) {
 				$widget->_set( $number );
@@ -137,7 +146,7 @@ final class Widgets {
 				);
 			}
 		);
-		$html   = apply_filters( 'siteorigin_panels_widget_form', $html, $name, $values );
+		$html = apply_filters( 'siteorigin_panels_widget_form', $html, $name, $values );
 		return $extra + array(
 			'html'   => $html,
 			'prefix' => $prefix,

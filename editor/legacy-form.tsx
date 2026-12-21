@@ -22,7 +22,13 @@ import { panePermissions, type Supports } from './supports.ts';
 
 const { useLayoutEffect, useRef, useState } = wp.element;
 
-type FormResult = { html: string; prefix: string; builderSupports?: unknown };
+type FormResult = {
+	html: string;
+	prefix: string;
+	builderSupports?: unknown;
+	missing?: boolean;
+	provider?: string;
+};
 export type FormBridge = {
 	readonly id?: string;
 	snapshot: (base: Data) => Data;
@@ -35,6 +41,7 @@ type LegacyProps = {
 	value: Data;
 	bridge: React.RefObject<FormBridge | null>;
 	status: (ready: boolean) => void;
+	provider?: (name: string | null) => void;
 	dirty: () => void;
 	controls?: (value: Supports) => void;
 };
@@ -65,7 +72,11 @@ async function widgetForm(
 ): Promise<FormResult> {
 	const ajax = config.widgetFormAjax;
 	if (!ajax || (ajax.only && !ajax.only.includes(widgetClass)))
-		return post<FormResult>('form', { postId, widgetClass, instance, extensionsOnly }, signal);
+		return post<FormResult>(
+			'form',
+			{ postId, widgetClass, instance, extensionsOnly, allowMissing: true },
+			signal,
+		);
 	// Some widget plugins only register their form hooks inside wp-admin.
 	// Send the same input to the admin endpoint only when PHP requires it.
 	const body = new FormData();
@@ -74,6 +85,7 @@ async function widgetForm(
 	body.set('postId', String(postId));
 	body.set('widgetClass', widgetClass);
 	body.set('extensionsOnly', extensionsOnly ? '1' : '0');
+	body.set('allowMissing', '1');
 	body.set('instance', JSON.stringify(instance));
 	const response = await fetch(ajax.url, {
 		method: 'POST',
@@ -150,6 +162,7 @@ export function LegacyForm({
 	value,
 	bridge,
 	status,
+	provider,
 	dirty,
 	controls,
 	extensionsOnly,
@@ -161,8 +174,8 @@ export function LegacyForm({
 	const [problem, setProblem] = useState('');
 	const [loading, busy] = useState(true);
 	const [retry, again] = useState(0);
-	const callbacks = useRef({ status, dirty, controls });
-	callbacks.current = { status, dirty, controls };
+	const callbacks = useRef({ status, dirty, controls, provider });
+	callbacks.current = { status, dirty, controls, provider };
 
 	// Providers listen on document for panelsdone. Their cleanup needs to
 	// run before React detaches this form and its editors from the document.
@@ -174,17 +187,26 @@ export function LegacyForm({
 		let unsubscribe: undefined | (() => void);
 		busy(true);
 		setProblem('');
+		element.replaceChildren();
 		callbacks.current.status(false);
 		widgetForm(postId, className(widgetClass), initial.current, !!extensionsOnly, abort.signal)
 			.then((result) => {
 				if (abort.signal.aborted) return;
-				if (typeof result?.html !== 'string' || !result.prefix)
-					throw Error(
+				if (typeof result?.html !== 'string' || !result.prefix) {
+					// The server limits provider guidance to prose and links.
+					// Never start form scripts, snapshots or updates for it.
+					if (result?.missing === true && typeof result.html === 'string') {
+						mountForm(element, result.html);
+						callbacks.current.provider?.(null);
+					}
+					setProblem(
 						wp.i18n.__(
 							'This widget is unavailable. Its saved settings have been kept.',
 							'siteorigin-panels',
 						),
 					);
+					return;
+				}
 				const supported = callbacks.current.controls ? layoutControls(result) : undefined;
 				mountForm(element, result.html);
 				const idBase = widgetDefinition(widgetClass)?.id_base || '';
@@ -234,6 +256,8 @@ export function LegacyForm({
 					detached(initial.current),
 				);
 				if (supported) callbacks.current.controls?.(supported);
+				if (typeof result.provider === 'string')
+					callbacks.current.provider?.(result.provider);
 				callbacks.current.status(true);
 			})
 			.catch((reason) => {
@@ -248,6 +272,15 @@ export function LegacyForm({
 			if (bridge.current === frame) bridge.current = null;
 		};
 	}, [widgetClass, bridge, retry, postId, extensionsOnly]);
+	// Retry disappears while a request runs. Leave focus on the dialog so
+	// the usual first-field behavior can take over. If the provider is
+	// still absent, restore the button unless focus has since moved.
+	useLayoutEffect(() => {
+		if (!retry || !problem || loading) return;
+		const body = root.current?.closest('.sop-widget-form');
+		if (body && body.ownerDocument.activeElement === body.closest('.sop-modal'))
+			body.querySelector<HTMLButtonElement>('[data-so-retry-form]')?.focus();
+	}, [retry, problem, loading]);
 	const form = (
 		<div
 			ref={root}
@@ -264,7 +297,18 @@ export function LegacyForm({
 			{problem && (
 				<Message error>
 					{problem}{' '}
-					<Button onClick={() => again((i) => i + 1)}>
+					<Button
+						data-so-retry-form
+						onClick={(event) => {
+							const button = event.currentTarget;
+							if (button.ownerDocument.activeElement === button)
+								button
+									.closest<HTMLElement>('.sop-modal')
+									?.focus({ preventScroll: true });
+							setProblem('');
+							again((i) => i + 1);
+						}}
+					>
 						{wp.i18n.__('Retry', 'siteorigin-panels')}
 					</Button>
 				</Message>

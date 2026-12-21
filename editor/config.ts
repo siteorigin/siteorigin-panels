@@ -1,5 +1,5 @@
 import { fields, string, type Data, type Layout, type Widget } from './layout.ts';
-import { caption } from './widget-catalog.ts';
+import { available, caption } from './widget-catalog.ts';
 import { colorKey, type CountLimits } from './presets.ts';
 import type { Supports } from './supports.ts';
 import { classKey, className, registeredWidget } from './widget-class.ts';
@@ -255,7 +255,7 @@ export function display(value: string): string {
 	el.innerHTML = value.replace(/</g, '&lt;');
 	return el.value;
 }
-export function historicLabel(id: string) {
+function historicLabel(id: string) {
 	const catalog = config.historicWidgets;
 	if (!catalog) return '';
 	if (Object.prototype.hasOwnProperty.call(catalog, id)) return string(catalog[id]);
@@ -264,7 +264,24 @@ export function historicLabel(id: string) {
 		if (classKey(name) === key) return string(catalog[name]);
 	return '';
 }
-export function label(id: string) {
+// Provider changes in another tab do not reload this editor. A filter may
+// resolve only some instances, so update the card that requested the form.
+const liveProviders = new Map<string, string | null>();
+export function providerStatus(widget: Widget, name: string | null) {
+	if (name !== null && available(widgetDefinition(widget.info.class)))
+		liveProviders.delete(widget.key);
+	else liveProviders.set(widget.key, name);
+}
+export function widgetUnavailable(widget: Widget) {
+	if (liveProviders.has(widget.key)) return liveProviders.get(widget.key) === null;
+	const key = className(widget.info.class);
+	return (
+		!available(widgetDefinition(key)) &&
+		!historicLabel(key) &&
+		!window.SiteOriginWidgets?.hasWidget(key)
+	);
+}
+export function label(id: string, card?: string) {
 	const key = className(id);
 	const widget = widgetDefinition(key);
 	return display(
@@ -272,11 +289,12 @@ export function label(id: string) {
 			string(widget?.title) ||
 			window.SiteOriginWidgets?.widgets[key]?.name ||
 			historicLabel(key) ||
+			(card && liveProviders.get(card)) ||
 			key,
 	);
 }
 export function widgetTitle(widget: Widget) {
-	return string(widget.info.label).trim() || label(widget.info.class);
+	return string(widget.info.label).trim() || label(widget.info.class, widget.key);
 }
 export function widgetSubtitle(widget: Widget) {
 	return display(caption(widget.instance, widgetDefinition(widget.info.class)));

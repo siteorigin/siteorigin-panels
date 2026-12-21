@@ -4,11 +4,10 @@ import { columnCounts, initialRow } from './presets.ts';
 import {
 	className,
 	config,
-	historicLabel,
 	legacy,
 	label,
 	rowColor,
-	widgetDefinition,
+	widgetUnavailable,
 	widgetSubtitle,
 	widgetTitle,
 } from './config.ts';
@@ -303,10 +302,7 @@ export function Canvas({
 		const title = widgetTitle(widget);
 		const subtitle = widgetSubtitle(widget);
 		const name = className(widget.info.class);
-		const missing =
-			!widgetDefinition(name) &&
-			!historicLabel(name) &&
-			!window.SiteOriginWidgets?.hasWidget(name);
+		const missing = widgetUnavailable(widget);
 		const detail = missing ? wp.i18n.__('Widget unavailable', 'siteorigin-panels') : subtitle;
 		const locked = !editable(widget, supports);
 		const notice = indicator(

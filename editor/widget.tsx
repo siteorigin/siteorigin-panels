@@ -9,6 +9,7 @@ import {
 	legacy,
 	loopClass,
 	post,
+	providerStatus,
 	storageKey,
 	widgetDefinition,
 	widgetEditor,
@@ -344,7 +345,7 @@ export function WidgetDialog({
 	}, [isLayout, widget]);
 	const readOnly = bool(widget.info.read_only) || lockedLayout;
 	const [showLabel, reveal] = useState(!!widget.info.label);
-	const wpName = label(name);
+	const wpName = label(name, widget.key);
 
 	useLayoutEffect(() => () => request.current?.abort(), []);
 
@@ -545,6 +546,7 @@ export function WidgetDialog({
 		return (
 			<LegacyForm
 				widgetClass={source}
+				provider={(title) => providerStatus(widget, title)}
 				value={widget.instance}
 				bridge={bridge}
 				status={status}

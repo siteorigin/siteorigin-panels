@@ -74,6 +74,7 @@ trait EditorRequests {
 				'widgetClass'    => self::parameter( 'widgetClass' ),
 				'instance'       => json_decode( self::parameter( 'instance', '{}' ), true, 128, JSON_BIGINT_AS_STRING ),
 				'extensionsOnly' => self::parameter( 'extensionsOnly' ) === '1',
+				'allowMissing'   => self::parameter( 'allowMissing' ) === '1',
 			)
 		);
 		if ( is_wp_error( $response ) ) {

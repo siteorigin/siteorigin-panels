@@ -147,8 +147,9 @@ final class Routes {
 	}
 
 	public static function form( $request ) {
-		$class = Layout::widgetClass( $request['widgetClass'] );
-		if ( ! $class || ! is_array( $request['instance'] ) || ! Widgets::resolve( $class ) ) {
+		$class        = Layout::widgetClass( $request['widgetClass'] );
+		$allowMissing = ( $request['allowMissing'] ?? false ) === true;
+		if ( ! $class || ! is_array( $request['instance'] ) || ( ! $allowMissing && ! Widgets::resolve( $class ) ) ) {
 			return self::error( __( 'Widget unavailable.', 'siteorigin-panels' ) );
 		}
 		$before = $GLOBALS['post'] ?? null;
@@ -157,7 +158,19 @@ final class Routes {
 				$GLOBALS['post'] = get_post( (int) $request['postId'] );
 			}
 			$values = Widgets::clean( $request['instance'] );
-			return Widgets::form( $class, $values, ( $request['extensionsOnly'] ?? false ) === true );
+			$form   = Widgets::form( $class, $values, ( $request['extensionsOnly'] ?? false ) === true, $allowMissing );
+			if ( $allowMissing && $form['prefix'] === '' ) {
+				// A missing widget can explain how to restore it. No fields
+				// may replace the original settings while it is unavailable.
+				$notice          = array_fill_keys( array( 'div', 'p', 'span', 'br', 'strong', 'em', 'b', 'i', 'code', 'ul', 'ol', 'li' ), array() );
+				$notice['a']     = array(
+					'href'  => true,
+					'title' => true,
+				);
+				$form['html']    = is_string( $form['html'] ) ? wp_kses( $form['html'], $notice, array( 'https', 'http' ) ) : '';
+				$form['missing'] = true;
+			}
+			return $form;
 		} catch ( \InvalidArgumentException $error ) {
 			return self::error( $error->getMessage() );
 		} finally {
@@ -173,7 +186,14 @@ final class Routes {
 		try {
 			return Compatibility::validation(
 				static function () use ( $class, $request ) {
-					return array( 'instance' => Widgets::update( $class, $request['instance'], array(), ! current_user_can( 'unfiltered_html' ) ) );
+					$updated = Widgets::update( $class, $request['instance'], array(), ! current_user_can( 'unfiltered_html' ) );
+					// WordPress decoded the request into associative arrays.
+					// Restore container types only for values the widget kept.
+					if ( $request instanceof \WP_REST_Request ) {
+						$body    = json_decode( (string) $request->get_body(), false, 128, JSON_BIGINT_AS_STRING );
+						$updated = BlockSpans::restoreContainers( $updated, $body->instance ?? null );
+					}
+					return array( 'instance' => $updated );
 				}
 			);
 		} catch ( \InvalidArgumentException $error ) {

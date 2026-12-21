@@ -14,6 +14,7 @@ import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
 import { checkMediaWidgets } from './browser/editor-media.mjs';
 import { checkWidgetCatalog } from './browser/editor-catalog.mjs';
+import { checkRestoredProvider } from './browser/editor-missing.mjs';
 import {
 	checkClonedOrder,
 	checkDelayedOrder,
@@ -38,12 +39,18 @@ if (process.env.WP_TEST_STYLE_FORMS === '1')
 		checkStyles,
 	);
 
-if (process.env.WP_TEST_EDITOR_CATALOG === '1')
+if (process.env.WP_TEST_EDITOR_CATALOG === '1') {
 	test(
 		'Classic and Gutenberg keep stored widgets editable across settings and recommendation changes',
 		{ skip, timeout: 150000 },
 		checkWidgetCatalog,
 	);
+	test(
+		'Unavailable widget settings survive disabling, restoring and retrying an aliased provider',
+		{ skip, timeout: 180000 },
+		checkRestoredProvider,
+	);
+}
 
 if (process.env.WP_TEST_CORE_MEDIA === '1')
 	for (const block of [false, true])
