@@ -1,6 +1,7 @@
 <?php
 /** Keyed layouts in reusable content need hints for their own document. */
 use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\BlockSpans;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Layout;
 
@@ -89,8 +90,24 @@ try {
 		$route = '/wp/v2/' . $route;
 		$edit  = $read( $route, 'edit' );
 		$expect( ( $edit['siteoriginLayoutOrders'] ?? null ) === $orders, 'Order belongs to a different entity at ' . $route );
-		$expect( ! isset( $read( $route, 'view' )['siteoriginLayoutOrders'] ), 'View requests received editor hints.' );
+		$view = $read( $route, 'view' );
+		$hint = $route === '/wp/v2/blocks/' . $pattern && isset( $view['content']['raw'] ) ? $orders : null;
+		$expect( ( $view['siteoriginLayoutOrders'] ?? null ) === $hint, 'Wrong order hints in a view response at ' . $route );
+		$expect( ! isset( $read( $route, 'view', 'id,title' )['siteoriginLayoutOrders'] ), 'A summary view received editor hints.' );
 		$expect( ! isset( $read( $route, 'edit', 'id,title' )['siteoriginLayoutOrders'] ), 'No raw content was requested.' );
+	}
+	$fixture = array( 'content' => array( 'raw' => $source ) );
+	$raw     = static function ( $id, $context ) use ( $fixture ) {
+		return BlockSpans::editResponse( new WP_REST_Response( $fixture ), get_post( $id ), array( 'context' => $context ) )->get_data();
+	};
+	$expect( $raw( $pattern, 'view' ) === $fixture + array( 'siteoriginLayoutOrders' => array( $expected( 11, 'coast' ) ) ), 'The editor lost keyed order in a pattern view.' );
+	$expect( $raw( $page, 'view' ) === $fixture && $raw( $pattern, 'embed' ) === $fixture, 'Order hints escaped a pattern view.' );
+	$user = get_current_user_id();
+	try {
+		wp_set_current_user( 0 );
+		$expect( $raw( $pattern, 'view' ) === $fixture && $raw( $pattern, 'edit' ) === $fixture, 'A reader received pattern order hints.' );
+	} finally {
+		wp_set_current_user( $user );
 	}
 	$expect( get_post_field( 'post_content', $pattern, 'raw' ) === $source && get_post_field( 'post_content', $page, 'raw' ) === $body, 'A read modified the pattern or its host.' );
 

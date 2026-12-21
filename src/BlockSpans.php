@@ -115,11 +115,19 @@ final class BlockSpans {
 	/** The core hooked-block pass on REST reads can also coerce objects to lists. */
 	public static function editResponse( $response, $post, $request ) {
 		$body = $response->data['content']['raw'] ?? null;
-		if ( ( $request['context'] ?? '' ) !== 'edit' || ! is_string( $body ) || ! ( $post instanceof \WP_Post ) ||
-			! has_block( Editor::BLOCK, $body ) || ! current_user_can( 'edit_post', $post->ID ) ) {
+		if ( ! is_string( $body ) || ! ( $post instanceof \WP_Post ) || ! has_block( Editor::BLOCK, $body ) ) {
 			return $response;
 		}
-		$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
+		// The Site Editor loads synced patterns in view context. Only attach
+		// hints to raw content core has already given this pattern's editor.
+		$context = $request['context'] ?? 'view';
+		$pattern = $context === 'view' && $post->post_type === 'wp_block';
+		if ( ( $context !== 'edit' && ! $pattern ) || ! current_user_can( 'edit_post', $post->ID ) ) {
+			return $response;
+		}
+		if ( $context === 'edit' ) {
+			$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
+		}
 		// A post, a reusable pattern and its host may all have a first Layout.
 		// Describe only the keys present in this editor response after filtering.
 		$orders = Editor::layoutOrders( $response->data['content']['raw'] );
