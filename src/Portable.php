@@ -6,6 +6,19 @@ namespace SiteOrigin\Panels;
  * never snapshot a query, a form, a nonce or other viewer-dependent output.
  */
 final class Portable {
+	public static function recognizes( string $html ): bool {
+		return strpos( $html, '<div class="so-content">' ) === 0 && substr( $html, -6 ) === '</div>';
+	}
+
+	/** A refresh can update HTML but cannot represent an intentional widget removal. */
+	public static function refreshNotice( string $before, string $after ): string {
+		$item = '<div class="so-content-item"';
+		if ( self::recognizes( trim( $before ) ) && ( $after === '' || substr_count( $after, $item ) < substr_count( $before, $item ) ) ) {
+			return __( 'A widget no longer has a readable copy. Check its plugin before removing the existing HTML.', 'siteorigin-panels' );
+		}
+		return '';
+	}
+
 	public static function layout( array $data, int $depth = 0 ): string {
 		$data = Layout::validate( $data, true );
 		if ( $depth > Layout::MAX_DEPTH || ! $data ) {

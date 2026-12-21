@@ -66,8 +66,7 @@ final class BlockCopies {
 				throw new \InvalidArgumentException( 'Placement recovery cannot change the contents of a restricted block.' );
 			}
 			$inner = trim( $block['innerHTML'] ?? '' );
-			if ( $inner !== '' && ( $inner !== ( $attrs['contentPreview'] ?? null ) ||
-				strpos( $inner, '<div class="so-content">' ) !== 0 || substr( $inner, -6 ) !== '</div>' ) ) {
+			if ( $inner !== '' && ( $inner !== ( $attrs['contentPreview'] ?? null ) || ! Portable::recognizes( $inner ) ) ) {
 				throw new \InvalidArgumentException( __( 'A Layout block has other HTML. Review it in the editor before replacing the saved copy.', 'siteorigin-panels' ) );
 			}
 			if ( ! current_user_can( 'unfiltered_html' ) && Widgets::clean( $doc ) !== $doc ) {
@@ -90,8 +89,9 @@ final class BlockCopies {
 			if ( ! $this->recover && ! $placements ) {
 				$next['attrs']['panelsData'] = $attrs['panelsData'];
 			}
-			if ( $inner !== '' && $next['innerHTML'] === '' && ! $conditional ) {
-				throw new \InvalidArgumentException( __( 'A widget no longer has a readable copy. Check its plugin before removing the existing HTML.', 'siteorigin-panels' ) );
+			$notice = $conditional ? '' : Portable::refreshNotice( $inner, $next['innerHTML'] );
+			if ( $notice !== '' ) {
+				throw new \InvalidArgumentException( $notice );
 			}
 			if ( $block['attrs'] !== $next['attrs'] || $inner !== $next['innerHTML'] ) {
 				$blocks[ $index ] = $next;

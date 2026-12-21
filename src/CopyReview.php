@@ -160,7 +160,7 @@ final class CopyReview {
 			++$flags['empty'];
 		} elseif ( $html === '' || ( trim( wp_strip_all_tags( $html ) ) === '' && ! preg_match( '/<(?:img|video|audio|svg|picture|hr)\b/i', $html ) ) ) {
 			++$flags['missing'];
-		} elseif ( ! $matches || strpos( $html, '<div class="so-content">' ) !== 0 || substr( $html, -6 ) !== '</div>' ) {
+		} elseif ( ! $matches || ! Portable::recognizes( $html ) ) {
 			++$flags['other'];
 		} else {
 			++$flags['present'];

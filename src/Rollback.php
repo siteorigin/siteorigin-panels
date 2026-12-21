@@ -24,8 +24,7 @@ final class Rollback {
 			}
 			$attrs = $block['attrs'] ?? array();
 			if ( ! empty( $block['innerBlocks'] ) || $inner !== ( $attrs['contentPreview'] ?? null ) ||
-				strpos( $inner, '<div class="so-content">' ) !== 0 || substr( $inner, -6 ) !== '</div>' ||
-				! Layout::validate( Layout::decode( $attrs['panelsData'] ?? null ), true ) ) {
+				! Portable::recognizes( $inner ) || ! Layout::complete( Layout::decode( $attrs['panelsData'] ?? null ) ) ) {
 				throw new \InvalidArgumentException( __( 'A Layout block contains unrecognized or edited HTML. Review the page before downgrading.', 'siteorigin-panels' ) );
 			}
 			$flags[] = true;

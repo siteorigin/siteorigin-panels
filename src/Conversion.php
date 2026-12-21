@@ -110,6 +110,13 @@ final class Conversion {
 			$warnings[] = __( 'A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts.', 'siteorigin-panels' );
 		} elseif ( $layout ) {
 			self::inspect( $layout, $warnings );
+			if ( $source === 'builder' && ! $conditional && Portable::recognizes( trim( $state['content'] ) ) && ! Audience::contains( $layout ) ) {
+				$notice = Portable::refreshNotice( $state['content'], Portable::layout( $layout ) );
+				if ( $notice !== '' ) {
+					unset( $choices['refresh'] );
+					$warnings['invalid_copy'] = $notice;
+				}
+			}
 		}
 		if ( $source !== 'builder' && strpos( $state['content'], 'wp:sowb/' ) !== false ) {
 			$bundle = CopyReview::bundleBlocks( $items ?? parse_blocks( $state['content'] ) );
@@ -338,6 +345,12 @@ final class Conversion {
 			}
 			$body = new Mirror( $meta );
 			if ( $inPlace && $to === 'refresh' ) {
+				if ( ! $restricted && ! Audience::contains( $meta ) ) {
+					$notice = Portable::refreshNotice( $plan['state']['content'], $body->html( $id ) );
+					if ( $notice !== '' ) {
+						return new \WP_Error( 'so_conversion_incomplete', $notice );
+					}
+				}
 				// The readable copy can change independently of the source encoding.
 				$meta = $plan['state']['layout'];
 			}

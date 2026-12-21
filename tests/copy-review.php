@@ -7,6 +7,7 @@ use SiteOrigin\Panels\CopyTable;
 use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\Rollback;
 use SiteOrigin\Panels\Tools;
 use SiteOrigin\Widgets\SavedCopies;
 
@@ -187,6 +188,53 @@ try {
 		$expect( Documents::read( $id ) === $original && ! metadata_exists( 'post', $id, Documents::BACKUP ), 'The incomplete layout must remain recoverable.' );
 	}
 	$expect( isset( Conversion::describe( $historical )['choices']['refresh'] ), 'An empty inner editor must not block a refresh.' );
+	try {
+		Rollback::prepare( $native . $saved . serialize_block( $prior ) );
+		throw new RuntimeException( 'A rollback could remove a working copy of a broken inner layout.' );
+	} catch ( InvalidArgumentException $exception ) {
+		$expect( $exception->getMessage() !== '', 'Explain why the document cannot be rolled back.' );
+	}
+
+	// A plugin may have supplied a readable widget at the last save. Its
+	// absence must not let a refresh replace the copy with just the neighbor.
+	$extension         = static function ( $html, $class ) {
+		return $class === 'Example_Opening_Hours' ? '<p>Open until 6</p>' : $html;
+	};
+	$pair              = $doc;
+	$pair['widgets'][] = array(
+		'panels_info' => array(
+			'grid'  => 0,
+			'cell'  => 0,
+			'class' => 'Example_Opening_Hours',
+		),
+	);
+	add_filter( 'siteorigin_panels_portable_widget', $extension, 10, 2 );
+	try {
+		$both = Blocks::block( $pair );
+		$deep = Blocks::block( $inside( wp_json_encode( $pair ) ) );
+	} finally {
+		remove_filter( 'siteorigin_panels_portable_widget', $extension, 10 );
+	}
+	$expect( false !== strpos( $both['innerHTML'], 'Open until 6' ), 'The initial provider supplied static HTML.' );
+	$partial = array(
+		$build( $both['innerHTML'], $pair ),
+		$build( serialize_block( $both ) ),
+		$build( $native . $saved . serialize_block( $deep ) ),
+	);
+	foreach ( $partial as $id ) {
+		$original = Documents::read( $id );
+		$plan     = Conversion::describe( $id );
+		$expect( ! isset( $plan['choices']['refresh'] ) && isset( $plan['warnings']['invalid_copy'] ), 'An absent provider could remove part of a saved copy.' );
+		$expect( is_wp_error( Conversion::run( $id, 'refresh', true ) ) && $original === Documents::read( $id ), 'The existing HTML and settings must survive.' );
+	}
+	add_filter( 'siteorigin_panels_portable_widget', $extension, 10, 2 );
+	try {
+		foreach ( $partial as $id ) {
+			$expect( isset( Conversion::describe( $id )['choices']['refresh'] ) && $id === Conversion::run( $id, 'refresh', true ), 'Returning the provider should allow refresh again.' );
+		}
+	} finally {
+		remove_filter( 'siteorigin_panels_portable_widget', $extension, 10 );
+	}
 	$link = is_callable( array( SavedCopies::class, 'url' ) ) ? esc_url( SavedCopies::url( $paired ) ) : '';
 	$expect( false !== strpos( $html, esc_html( CopyReview::bundleNotice( 2 ) ) ) && ( $link ? false !== strpos( $html, $link ) : false === strpos( $html, 'sowb-copies' ) ), 'Offer a working link when the companion tool is available.' );
 	$_GET = array( 'post' => (string) $paired );
