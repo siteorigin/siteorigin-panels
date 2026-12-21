@@ -130,17 +130,21 @@ async function browserTests(
 	}
 }
 
+export function logProblems(contents) {
+	const folders = Object.values(plugins).map((slug) => '/plugins/' + slug + '/');
+	return contents.split(/\r?\n/).filter((line) => {
+		if (/(?:Fatal error|Parse error|Uncaught |WordPress database error)/i.test(line))
+			return true;
+		if (!/(?:Warning|Notice|Deprecated)/i.test(line)) return false;
+		const path = line.replaceAll('\\', '/');
+		return folders.some((folder) => path.includes(folder));
+	});
+}
+
 function checkDebugLog(root) {
 	const file = join(root, 'debug.log');
 	if (!existsSync(file)) return;
-	const problems = readFileSync(file, 'utf8')
-		.split(/\n/)
-		.filter(
-			(line) =>
-				/(?:Fatal error|Parse error|Uncaught |WordPress database error)/i.test(line) ||
-				(line.includes('/plugins/siteorigin-panels/') &&
-					/(?:Warning|Notice|Deprecated)/i.test(line)),
-		);
+	const problems = logProblems(readFileSync(file, 'utf8'));
 	assert.equal(problems.length, 0, problems.slice(0, 6).join('\n'));
 }
 
