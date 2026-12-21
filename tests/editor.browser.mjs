@@ -1246,3 +1246,134 @@ test(
 		assert.equal((await layout(page)).widgets[0].title, 'A new draft');
 	},
 );
+
+const catalogRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)library\b/i;
+const catalogSource = (page) => dialog(page).getByRole('combobox', { name: 'Browse layouts' });
+
+test(
+	'Online layout browsing requires opt-in, keeps every item on later pages and respects opt-out',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.directoryEnabled = false;
+			window.SiteOriginPanelsConfig.layoutSources = {
+				'directory-demo': { title: 'Sample directory', external: true },
+			};
+		});
+		const requests = [];
+		const source = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Imported from a catalog',
+					text: 'Preview content',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+			],
+		};
+		await page.route(catalogRequest, async (route) => {
+			const request = route.request();
+			const uri = new URL(request.url());
+			const path = uri.searchParams.get('rest_route') || uri.pathname;
+			if (path.endsWith('/directory')) {
+				const { enabled } = request.postDataJSON();
+				requests.push(['consent', enabled]);
+				return route.fulfill({ json: { enabled } });
+			}
+			const params = uri.searchParams;
+			if (path.endsWith('/item')) {
+				requests.push(['item', params.get('id')]);
+				return route.fulfill({ json: { panelsData: source } });
+			}
+			const index = Number(params.get('page'));
+			requests.push(['list', index, params.get('search')]);
+			return route.fulfill({
+				json: {
+					title: 'Sample directory',
+					max_num_pages: 3,
+					items: Array.from({ length: 4 }, (_, offset) => ({
+						id: 'sample-' + index + '-' + offset,
+						type: 'directory-demo',
+						title: 'Sample ' + index + ' · ' + offset,
+						description: 'Available &amp; ready',
+						access: 'Public',
+					})),
+				},
+			});
+		});
+		await control(board, 'Layouts').click();
+		assert.deepEqual(requests, []);
+		await catalogSource(page).selectOption('directory-demo');
+		const modal = dialog(page);
+		await control(modal, 'Enable and browse').waitFor();
+		assert.deepEqual(requests, []);
+		await control(modal, 'Enable and browse').click();
+		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
+		assert.deepEqual(requests, [
+			['consent', true],
+			['list', 1, ''],
+		]);
+		await control(modal, 'Next').click();
+		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		assert.equal(await modal.locator('.sop-catalog-item').count(), 4);
+		await modal.getByText('Sample 2 · 3', { exact: true }).click();
+		await control(modal, 'Choose another').click();
+		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		assert.deepEqual(requests.slice(-2), [
+			['item', 'sample-2-3'],
+			['list', 2, ''],
+		]);
+		const query = modal.getByRole('searchbox', { name: 'Search layouts' });
+		await query.fill('sun & sea');
+		assert.deepEqual(requests.at(-1), ['list', 2, '']);
+		await query.press('Enter');
+		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
+		assert.deepEqual(requests.at(-1), ['list', 1, 'sun & sea']);
+		await control(modal, 'Disable online layouts').click();
+		await control(modal, 'Enable and browse').waitFor();
+		assert.deepEqual(requests.at(-1), ['consent', false]);
+		assert.equal(await modal.locator('.sop-catalog-item').count(), 0);
+		await control(modal, 'Import file').click();
+		await modal.locator('input[type="file"]').waitFor({ state: 'attached' });
+		assert.equal(await form(page).isDisabled(), true, 'Browsing never edits the current post');
+	},
+);
+
+test(
+	'Clone a local Page Builder page through the source picker without changing the original',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const label = 'Source layout ' + Date.now().toString(36);
+		await page.locator('#title').fill(label);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'Text to copy', 'Copy the layout, then edit it here.');
+		const source = await saveClassic(page);
+		await board.waitFor();
+		const original = (await post(page, source)).content.raw;
+		await draft(page);
+		await control(board, 'Layouts').click();
+		await catalogSource(page).selectOption('clone_page');
+		const modal = dialog(page);
+		const search = modal.getByRole('searchbox', { name: 'Search layouts' });
+		await search.fill(label);
+		await search.press('Enter');
+		await modal.getByText(label, { exact: true }).click();
+		await modal.getByText('1 row · 1 widget', { exact: true }).waitFor();
+		assert.equal(await form(page).isDisabled(), true);
+		await control(modal, 'Insert').click();
+		assert.equal(await board.locator('.sop-column').count(), 2);
+		await board.locator('.sop-card-main').first().click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Text to copy');
+		await textbox(page, 'Title').fill('Edited copy');
+		await apply(page);
+		const destination = await saveClassic(page);
+		assert.notEqual(destination, source);
+		assert.match((await post(page, destination)).content.raw, /Edited copy/);
+		assert.equal((await post(page, source)).content.raw, original);
+	},
+);

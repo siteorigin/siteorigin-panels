@@ -1607,3 +1607,69 @@
 .sop .sop-diagram__column > span:last-child {
 	width: 66%;
 }
+
+/* Keep the source chooser and search available on narrow editor surfaces. */
+.sop .sop-catalog-filter,
+.sop .sop-catalog-consent,
+.sop .sop-catalog-pager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.sop .sop-catalog-filter > .sop-field {
+	flex: 1 1 200px;
+	margin: 0;
+}
+.sop .sop-catalog-filter select {
+	min-height: 40px;
+}
+.sop .sop-catalog-search {
+	display: flex;
+	flex: 2 1 280px;
+	gap: 8px;
+	min-width: 0;
+}
+.sop .sop-catalog-search .sop-search {
+	flex: 1;
+}
+.sop .sop-catalog-items {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr));
+	gap: 14px;
+}
+.sop .sop-catalog-item {
+	display: flex;
+	align-items: start;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.sop .sop-catalog-item > .sop-choice {
+	overflow-wrap: anywhere;
+	width: 100%;
+	flex: 1;
+}
+.sop .sop-catalog-item img {
+	width: 84px;
+	aspect-ratio: 4/3;
+	object-fit: cover;
+	object-position: top;
+	border-radius: 4px;
+}
+.sop .sop-catalog-item a {
+	display: inline-flex;
+	min-height: 28px;
+	align-items: center;
+	color: var(--sop-accent-strong);
+}
+.sop .sop-catalog-consent {
+	background: var(--sop-tint);
+	padding: 14px;
+	border-radius: var(--sop-radius);
+}
+.sop .sop-catalog-consent p {
+	flex: 1 1 245px;
+	margin: 0;
+}

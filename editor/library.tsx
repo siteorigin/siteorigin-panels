@@ -1,5 +1,5 @@
-import { config, endpoint, failure, label } from './config.ts';
-import { usePostId } from './context.ts';
+import { failure, label } from './config.ts';
+import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
 import {
 	addresses,
@@ -13,9 +13,8 @@ import {
 	type Target,
 } from './layout.ts';
 import { Preview } from './preview.tsx';
-import { Starters } from './patterns.tsx';
 import { copied, download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
-import { Busy, Button, Dialog, Icon, Message, Search, Switch, columnName, rowName } from './ui.tsx';
+import { Busy, Button, Dialog, Icon, Message, Switch, columnName, rowName } from './ui.tsx';
 
 const { __, _n, sprintf } = wp.i18n;
 const { useEffect, useState, useRef } = wp.element;
@@ -38,7 +37,7 @@ type LibraryInput = {
 };
 type Section = 'layouts' | 'file' | 'clipboard';
 export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
-	const postId = usePostId();
+	const [view, changeView] = useState(localView);
 	const libraryActions = wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
 		layout: write(page),
 		onImport: pick,
@@ -47,7 +46,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 	const [selected, choose] = useState<Transfer | null>(null);
 	const [side, position] = useState<Side>(page.rows.length ? 'after' : 'replace');
 	const [text, change] = useState('');
-	const [search, query] = useState('');
+
 	const [error, fail] = useState('');
 	const [pending, busy] = useState(false);
 	const [highlight, light] = useState(false);
@@ -105,11 +104,6 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 		}
 		await load(() => value.text());
 	}
-	const layouts = Object.entries(config.layouts).filter(([, entry]) =>
-		(entry.name + ' ' + (entry.description || ''))
-			.toLocaleLowerCase()
-			.includes(search.trim().toLocaleLowerCase()),
-	);
 	const replace = side === 'replace' && !!page.rows.length && selected?.kind === 'layout';
 	return (
 		<Dialog
@@ -235,40 +229,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 				) : section === 'layouts' ? (
 					<>
 						{libraryActions}
-						<Search
-							placeholder={__('Search layouts', 'siteorigin-panels')}
-							value={search}
-							set={query}
-						/>
-						{layouts.map(([slug, entry]) => (
-							<button
-								type="button"
-								className="sop-choice"
-								key={slug}
-								onClick={() =>
-									load(
-										async () =>
-											(
-												await wp.apiFetch<{ panelsData: unknown }>({
-													path:
-														endpoint +
-														'layouts/' +
-														encodeURIComponent(slug) +
-														'?postId=' +
-														postId,
-												})
-											).panelsData,
-									)
-								}
-							>
-								<Icon name="grid" />
-								<span>
-									<strong>{entry.name}</strong>
-									{entry.description && <small>{entry.description}</small>}
-								</span>
-							</button>
-						))}
-						<Starters query={search} onSelect={pick} otherResults={!!layouts.length} />
+						<Catalog view={view} change={changeView} load={load} pick={pick} />
 					</>
 				) : section === 'file' ? (
 					<div

@@ -1,0 +1,351 @@
+import { config, display, endpoint, failure, post } from './config.ts';
+import { usePostId } from './context.ts';
+import { record, string } from './layout.ts';
+import { Starters } from './patterns.tsx';
+import { Busy, Button, Icon, Message, Search } from './ui.tsx';
+
+const { __, sprintf } = wp.i18n;
+const { useEffect, useState, useRef } = wp.element;
+
+export type CatalogView = { source: string; page: number; query: string; requested: boolean };
+export const localView: CatalogView = { source: '', page: 1, query: '', requested: false };
+type Input = {
+	view: CatalogView;
+	change: (view: CatalogView) => void;
+	load: (request: () => Promise<unknown>) => void;
+	pick: (value: unknown) => void;
+};
+type Item = {
+	id: string | number;
+	title: string;
+	type?: string;
+	description?: string;
+	screenshot?: string;
+	preview?: string;
+	access?: string;
+};
+type Results = { items: Item[]; max_num_pages: number };
+function path(route: string, params: Record<string, string | number>) {
+	const query = new URLSearchParams();
+	for (const [key, value] of Object.entries(params)) query.set(key, String(value));
+	return endpoint + route + '?' + query;
+}
+
+function text(value: unknown) {
+	return display(string(value).replace(/<[^>]*>/g, ' ')).trim();
+}
+
+function resource(value: unknown, external: boolean) {
+	try {
+		if (typeof value !== 'string' || !value.trim()) return;
+		const url = new URL(value, location.href);
+		if (url.origin === location.origin || (external && url.protocol === 'https:'))
+			return url.href;
+	} catch {
+		// Missing or invalid optional artwork should never hide a layout.
+	}
+}
+
+function Entries({ view, change, load }: Omit<Input, 'pick'>) {
+	const postId = usePostId();
+	const [entries, receive] = useState<Results | null>(null);
+	const [error, fail] = useState('');
+	const [attempt, refresh] = useState(0);
+	const { source, page, query } = view;
+	const external = !!config.layoutSources?.[source]?.external;
+
+	useEffect(() => {
+		const controller = new AbortController();
+		receive(null);
+		fail('');
+		wp.apiFetch<Results>({
+			path: path('library', { postId, source, page, search: query }),
+			signal: controller.signal,
+		})
+			.then((result) => {
+				if (controller.signal.aborted) return;
+				if (!Array.isArray(result?.items))
+					throw new Error(__('The layout list could not be read.', 'siteorigin-panels'));
+				const items = result.items.filter(
+					(item) => record(item) && string(item.id) && string(item.title),
+				);
+				const pages = Number(result.max_num_pages);
+				receive({
+					items,
+					max_num_pages: Number.isSafeInteger(pages) && pages > 0 ? pages : 1,
+				});
+			})
+			.catch((reason) => {
+				if (!controller.signal.aborted) fail(failure(reason));
+			});
+		return () => controller.abort();
+	}, [postId, source, page, query, attempt]);
+	if (error)
+		return (
+			<Message error>
+				{error}{' '}
+				<Button onClick={() => refresh((value) => value + 1)}>
+					{__('Retry', 'siteorigin-panels')}
+				</Button>
+			</Message>
+		);
+	if (!entries) return <Busy>{__('Finding layouts…', 'siteorigin-panels')}</Busy>;
+	const total = entries.max_num_pages;
+	return (
+		<>
+			{(total > 1 || page > 1) && (
+				<div className="sop-catalog-pager">
+					<Button
+						icon="left"
+						disabled={page <= 1}
+						onClick={() => change({ ...view, page: page - 1 })}
+					>
+						{__('Previous', 'siteorigin-panels')}
+					</Button>
+					<span role="status">
+						{sprintf(
+							__('Page %1$d of %2$d', 'siteorigin-panels'),
+							page,
+							Math.max(total, page),
+						)}
+					</span>
+					<Button
+						icon="right"
+						disabled={page >= total}
+						onClick={() => change({ ...view, page: page + 1 })}
+					>
+						{__('Next', 'siteorigin-panels')}
+					</Button>
+				</div>
+			)}
+			{!entries.items.length && (
+				<p role="status">{__('No matching layouts found.', 'siteorigin-panels')}</p>
+			)}
+			<div className="sop-catalog-items">
+				{entries.items.map((item) => {
+					const image = resource(item.screenshot, external);
+					const preview = resource(item.preview, external);
+					const title = text(item.title);
+					return (
+						<div key={item.id} className="sop-catalog-item">
+							<button
+								className="sop-choice"
+								type="button"
+								onClick={() =>
+									load(
+										async () =>
+											(
+												await wp.apiFetch<{ panelsData: unknown }>({
+													path: path('library/item', {
+														postId,
+														source,
+														id: item.id,
+													}),
+												})
+											).panelsData,
+									)
+								}
+							>
+								{image ? (
+									<img
+										src={image}
+										alt=""
+										loading="lazy"
+										referrerPolicy="no-referrer"
+									/>
+								) : (
+									<Icon name={external ? 'grid' : 'copy'} />
+								)}
+								<span>
+									<strong>{title}</strong>
+									{item.description && <small>{text(item.description)}</small>}
+									{item.access && <small>{text(item.access)}</small>}
+								</span>
+							</button>
+							{preview && (
+								<a
+									href={preview}
+									rel="noopener noreferrer"
+									target="_blank"
+									referrerPolicy="no-referrer"
+									aria-label={sprintf(
+										__('Preview %s in a new tab', 'siteorigin-panels'),
+										title,
+									)}
+								>
+									{__('Preview', 'siteorigin-panels')}
+								</a>
+							)}
+						</div>
+					);
+				})}
+			</div>
+		</>
+	);
+}
+
+export function Catalog({ view, change, load, pick }: Input) {
+	const postId = usePostId();
+	const sources = Object.entries(config.layoutSources || {});
+	const source = config.layoutSources?.[view.source];
+	const external = !!source?.external;
+	const [enabled, setEnabled] = useState(!!config.directoryEnabled);
+	const [waiting, setWaiting] = useState(false);
+	const [error, fail] = useState('');
+	const [draft, setDraft] = useState(view.query);
+	const request = useRef<AbortController | null>(null);
+	useEffect(() => () => request.current?.abort(), []);
+	const consent = async (value: boolean) => {
+		const controller = new AbortController();
+		request.current = controller;
+		fail('');
+		setWaiting(true);
+		try {
+			const result = await post<{ enabled: boolean }>(
+				'library/directory',
+				{ postId, enabled: value },
+				controller.signal,
+			);
+			if (controller.signal.aborted) return;
+			if (result?.enabled !== value)
+				throw new Error(
+					__('The directory preference could not be saved.', 'siteorigin-panels'),
+				);
+			config.directoryEnabled = value;
+			setEnabled(value);
+			change({ ...view, requested: value });
+		} catch (reason) {
+			if (!controller.signal.aborted) fail(failure(reason));
+		} finally {
+			if (!controller.signal.aborted) setWaiting(false);
+		}
+	};
+	const search = () => change({ ...view, query: draft.trim(), page: 1, requested: true });
+	const layouts = Object.entries(config.layouts).filter(([, entry]) =>
+		(entry.name + ' ' + (entry.description || ''))
+			.toLocaleLowerCase()
+			.includes(view.query.trim().toLocaleLowerCase()),
+	);
+	return (
+		<>
+			<div className="sop-catalog-filter">
+				{!!sources.length && (
+					<label className="sop-field">
+						<span className="sop-sr-only">
+							{__('Browse layouts', 'siteorigin-panels')}
+						</span>
+						<select
+							value={view.source}
+							disabled={waiting}
+							onChange={(event) => {
+								setDraft('');
+								fail('');
+								change({ ...localView, source: event.target.value });
+							}}
+						>
+							<option value="">
+								{__('Saved and starter layouts', 'siteorigin-panels')}
+							</option>
+							{sources.map(([id, item]) => (
+								<option key={id} value={id}>
+									{text(item.title)}
+								</option>
+							))}
+						</select>
+					</label>
+				)}
+				{(!external || enabled) && (
+					<div
+						className="sop-catalog-search"
+						onKeyDown={(event) => {
+							if (event.key === 'Enter') {
+								event.preventDefault();
+								event.stopPropagation();
+								if (source) search();
+							}
+						}}
+					>
+						<Search
+							placeholder={__('Search layouts', 'siteorigin-panels')}
+							value={source ? draft : view.query}
+							set={(input) => {
+								if (source) setDraft(input);
+								else change({ ...view, query: input });
+							}}
+						/>
+						{source && (
+							<Button onClick={search} disabled={waiting}>
+								{external && !view.requested
+									? __('Browse', 'siteorigin-panels')
+									: __('Search', 'siteorigin-panels')}
+							</Button>
+						)}
+					</div>
+				)}
+			</div>
+			{error && (
+				<Message error onClose={() => fail('')}>
+					{error}
+				</Message>
+			)}
+			{external && (
+				<div className="sop-catalog-consent">
+					<p>
+						{enabled
+							? __(
+									'Online layout searches use the selected directory.',
+									'siteorigin-panels',
+								)
+							: __(
+									'Allow this site to contact the online layout directory for listings and search results. This preference applies to your account. You can turn it off here.',
+									'siteorigin-panels',
+								)}
+					</p>
+					<Button
+						tone={enabled ? 'plain' : 'primary'}
+						onClick={() => consent(!enabled)}
+						disabled={waiting}
+					>
+						{enabled
+							? __('Disable online layouts', 'siteorigin-panels')
+							: __('Enable and browse', 'siteorigin-panels')}
+					</Button>
+				</div>
+			)}
+			{source ? (
+				(!external || (enabled && view.requested)) && (
+					<Entries key={JSON.stringify(view)} view={view} change={change} load={load} />
+				)
+			) : (
+				<>
+					{layouts.map(([slug, entry]) => (
+						<button
+							key={slug}
+							className="sop-choice"
+							type="button"
+							onClick={() =>
+								load(
+									async () =>
+										(
+											await wp.apiFetch<{ panelsData: unknown }>({
+												path: path('layouts/' + encodeURIComponent(slug), {
+													postId,
+												}),
+											})
+										).panelsData,
+								)
+							}
+						>
+							<Icon name="grid" />
+							<span>
+								<strong>{text(entry.name)}</strong>
+								{entry.description && <small>{text(entry.description)}</small>}
+							</span>
+						</button>
+					))}
+					<Starters query={view.query} onSelect={pick} otherResults={!!layouts.length} />
+				</>
+			)}
+		</>
+	);
+}
