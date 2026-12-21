@@ -10,6 +10,7 @@ const { useRef, useState } = wp.element;
 const { __, _n, sprintf } = wp.i18n;
 type Attributes = Data & {
 	panelsData?: Layout | string;
+	builder_id?: string;
 	contentPreview?: string;
 	soFallback?: string;
 };
@@ -247,6 +248,7 @@ export function registerBlock() {
 		],
 		attributes: {
 			panelsData: { type: ['object', 'string'] },
+			builder_id: { type: 'string' },
 			contentPreview: { type: 'string' },
 			soFallback: { type: 'string', source: 'html' },
 			anchor: { type: 'string' },

@@ -783,7 +783,11 @@ test(
 			({ name, source, title }) => {
 				const read = (panelsData) =>
 					wp.blocks.parse(
-						'<!-- wp:' + name + ' ' + JSON.stringify({ panelsData }) + ' /-->',
+						'<!-- wp:' +
+							name +
+							' ' +
+							JSON.stringify({ panelsData, builder_id: 'legacy56df8a12b3b4c' }) +
+							' /-->',
 					)[0];
 				const blocks = [read(JSON.stringify(source)), read(source), read('{"grids":')];
 				wp.data.dispatch('core/editor').editPost({ title });
@@ -808,6 +812,7 @@ test(
 		assert.equal(await textbox(page, 'Text').inputValue(), source.widgets[0].text);
 		await textbox(page, 'Title').fill('Water and sky');
 		await apply(page);
+		assert.equal((await getBlocks(page))[0].attributes.builder_id, 'legacy56df8a12b3b4c');
 		const edited = (await getBlocks(page))[0].attributes.panelsData;
 		assert.equal(edited.widgets[0].title, 'Water and sky');
 		assert.equal(edited.widgets[0].text, source.widgets[0].text);
@@ -815,6 +820,7 @@ test(
 		await gutenberg(page, postId);
 		await board.waitFor();
 		const saved = (await getBlocks(page))[0];
+		assert.equal(saved.attributes.builder_id, 'legacy56df8a12b3b4c');
 		assert.equal(saved.isValid, true);
 		assert.equal(saved.attributes.panelsData.widgets[0].title, 'Water and sky');
 		assert.match(saved.attributes.soFallback, /café/);
