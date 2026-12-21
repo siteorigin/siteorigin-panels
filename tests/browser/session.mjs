@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 
 const { WP_BASE_URL, WP_USER, WP_PASSWORD, WP_ALLOW_WRITES } = process.env;
 export const skip =
@@ -9,7 +9,11 @@ export const skip =
 export const url = (path) => new URL(path, WP_BASE_URL.replace(/\/?$/, '/')).href;
 
 export async function session(t, options = {}) {
-	const browser = await chromium.launch({ headless: true });
+	const engine = [chromium, firefox, webkit].find(
+		(candidate) => candidate.name() === (process.env.WP_BROWSER || 'chromium'),
+	);
+	assert.ok(engine, 'WP_BROWSER must be chromium, firefox or webkit');
+	const browser = await engine.launch({ headless: true });
 	t.after(() => browser.close());
 	const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options });
 	const failures = [];

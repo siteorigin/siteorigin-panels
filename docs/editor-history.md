@@ -86,6 +86,8 @@ The editor preview is intentionally passive. Post content cannot execute JavaScr
 
 ## Entity checks on disposable WordPress sites
 
+The Playwright tests use Chromium by default. Set `WP_BROWSER=firefox` or `WP_BROWSER=webkit` to run the same workflows on a different installed engine. The browser choice is independent of the WordPress version and fixture.
+
 Use separate local English WordPress installs, one with a classic theme and one with a block theme. Set `WP_BASE_URL`, `WP_USER`, `WP_PASSWORD` and `WP_ALLOW_WRITES=1` for the selected install. The administrator account must be able to manage that site’s templates or widgets. Keep the default preview mode for populated Layout blocks.
 
 | Install | Command | Effects |
