@@ -336,6 +336,39 @@ try {
 		)->get_status() === 200,
 		'A selected block loads through REST'
 	);
+	set_error_handler(
+		static function ( $severity, $message ) {
+			throw new RuntimeException( $message );
+		},
+		E_WARNING
+	);
+	try {
+		$oversize = (string) PHP_INT_MAX . '9';
+		foreach ( array( $oversize, $ids[1] . ':' . $oversize ) as $badId ) {
+			$expect(
+				$api(
+					'/item',
+					array(
+						'source' => 'clone_page',
+						'id'     => $badId,
+					)
+				)->get_status() === 404,
+				'An unknown numeric reference must not select the first layout.'
+			);
+		}
+		$expect(
+			$api(
+				'/item',
+				array(
+					'source' => 'clone_page',
+					'id'     => $ids[1] . ':00',
+				)
+			)->get_status() === 200,
+			'Padded first layout index stopped working.'
+		);
+	} finally {
+		restore_error_handler();
+	}
 	wp_set_current_user( 0 );
 	$expect( $api( '', $params )->get_status() === 401, 'The library is private to editors' );
 	wp_set_current_user( $actor );

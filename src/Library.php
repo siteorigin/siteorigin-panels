@@ -464,13 +464,18 @@ class Library {
 		if ( strpos( $source, 'clone_' ) !== 0 || ! in_array( $type, $this->post_types(), true ) || ! preg_match( '/^([1-9][0-9]*)(?::([0-9]+))?\z/', $id, $matches ) ) {
 			return self::unavailable();
 		}
-		$post = get_post( (int) $matches[1] );
+		$sourceId = Layout::positiveInt( $matches[1] );
+		$position = ltrim( $matches[2] ?? '', '0' );
+		$index    = Layout::positiveInt( $position );
+		if ( ! $sourceId || ( $position !== '' && ! $index ) ) {
+			return self::unavailable();
+		}
+		$post = get_post( $sourceId );
 		if ( ! $post || $post->post_type !== $type ) {
 			return self::unavailable();
 		}
 		$types   = $json ? array() : null;
 		$layouts = self::cloneable( $post, $types );
-		$index   = (int) ( $matches[2] ?? 0 );
 		$layout  = $layouts[ $index ]['panels_data'] ?? null;
 		$copy    = self::normalize( $layout, false, false );
 		if ( ! is_array( $copy ) || empty( $types[ $index ] ) ) {

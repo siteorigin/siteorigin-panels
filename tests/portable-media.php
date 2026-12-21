@@ -1,6 +1,7 @@
 <?php
 /** Readable content is also used in themes with no media-width defaults. */
 use SiteOrigin\Panels\MirrorImport;
+use SiteOrigin\Panels\MissingWidget;
 use SiteOrigin\Panels\Portable;
 use SiteOrigin\Panels\PortableMedia;
 
@@ -102,8 +103,50 @@ $photo       = static function ( string $slug ) use ( &$attachments ): int {
 	return $id;
 };
 try {
-	$one    = $photo( 'beach' );
-	$two    = $photo( 'lagoon' );
+	$one             = $photo( 'beach' );
+	$two             = $photo( 'lagoon' );
+	$previous        = $GLOBALS['post'] ?? null;
+	$GLOBALS['post'] = get_post( $one );
+	set_error_handler(
+		static function ( $severity, $message ) {
+			throw new RuntimeException( $message );
+		},
+		E_WARNING
+	);
+	try {
+		foreach ( array( '0', (string) PHP_INT_MAX . '0' ) as $value ) {
+			$link   = 'post: ' . $value;
+			$button = MissingWidget::body(
+				'LSOW_Button_Widget',
+				array(
+					'href' => $link,
+					'text' => 'More',
+				),
+				0
+			);
+			$expect( $button === 'More', 'An invalid reference linked to an unintended post.' );
+			$view = PortableMedia::bundleImage(
+				array(
+					'image'          => $value,
+					'image_fallback' => '/external.png',
+					'url'            => $link,
+				)
+			);
+			$expect( strpos( $view, '/external.png' ) !== false && strpos( $view, 'href=' ) === false, 'An invalid image link took the external fallback with it.' );
+		}
+		$valid = MissingWidget::body(
+			'LSOW_Button_Widget',
+			array(
+				'href' => 'post: 00' . $two,
+				'text' => 'Next',
+			),
+			0
+		);
+		$expect( strpos( $valid, esc_url( get_permalink( $two ) ) ) !== false, 'An imported padded selection should continue to link to the selected post.' );
+	} finally {
+		restore_error_handler();
+		$GLOBALS['post'] = $previous;
+	}
 	$custom = array(
 		'attachment_id'     => $one,
 		'size'              => 'custom',

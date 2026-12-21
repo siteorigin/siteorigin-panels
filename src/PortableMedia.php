@@ -96,11 +96,7 @@ final class PortableMedia {
 				}
 			}
 		}
-		$url = $data['url'] ?? '';
-		if ( preg_match( '/^post:\s*(\d+)$/', $url, $match ) ) {
-			$target = Layout::positiveInt( $match[1], true );
-			$url    = $target ? get_permalink( $target ) : '';
-		}
+		$url    = Portable::destination( $data['url'] ?? '' );
 		$values = array(
 			'image_title'       => wp_strip_all_tags( $title ),
 			'alt'               => $data['alt'] ?? '',

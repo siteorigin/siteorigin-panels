@@ -251,10 +251,18 @@ final class Portable {
 		return self::safe( (string) apply_filters( 'siteorigin_panels_portable_widget', $output, $stored, $data ) );
 	}
 
-	private static function link( string $url, string $body ): string {
-		if ( preg_match( '/^post:\s*(\d+)$/', $url, $match ) ) {
-			$url = (string) get_permalink( (int) $match[1] );
+	/** WordPress resolves get_permalink( 0 ) against the active loop.
+	 * An empty selection must not turn into a link to the surrounding page. */
+	public static function destination( string $url ): string {
+		if ( ! preg_match( '/^post:\s*(\d+)$/', $url, $match ) ) {
+			return $url;
 		}
+		$id = Layout::positiveInt( $match[1], true );
+		return $id ? (string) get_permalink( $id ) : '';
+	}
+
+	private static function link( string $url, string $body ): string {
+		$url = self::destination( $url );
 		return $body !== '' && esc_url( $url ) !== '' ? '<a href="' . esc_url( $url ) . '">' . $body . '</a>' : $body;
 	}
 }

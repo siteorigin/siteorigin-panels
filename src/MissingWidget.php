@@ -82,10 +82,7 @@ final class MissingWidget {
 
 	private static function link( array $data, string $label = 'text', string $key = 'url' ): string {
 		$body = esc_html( self::text( $data, $label ) );
-		$href = self::text( $data, $key );
-		if ( preg_match( '/^post:\s*(\d+)$/', $href, $match ) ) {
-			$href = get_permalink( (int) $match[1] ) ?: '';
-		}
+		$href = Portable::destination( self::text( $data, $key ) );
 		return $body !== '' && esc_url( $href ) ? '<a href="' . esc_url( $href ) . '">' . $body . '</a>' : $body;
 	}
 
