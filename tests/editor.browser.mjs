@@ -3499,3 +3499,106 @@ test(
 		);
 	},
 );
+
+test(
+	'Compact dialog search, RTL arrows and responsive style resets preserve settings from unavailable extensions',
+	{ skip, timeout: 71000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const modal = dialog(page);
+		const search = modal.getByRole('searchbox').first();
+		const geometry = async (select) =>
+			select.evaluate((el) => {
+				const style = getComputedStyle(el);
+				const size = parseFloat(style.backgroundSize) || 0;
+				const padding = parseFloat(style.paddingInlineEnd);
+				const rtl = style.direction === 'rtl';
+				return {
+					arrow: style.backgroundImage !== 'none',
+					fits: size + 9 <= padding,
+					side: rtl
+						? style.backgroundPositionX === '9px'
+						: style.backgroundPositionX.includes('100%'),
+					padding,
+					overflow: el.offsetWidth - el.parentElement.clientWidth,
+				};
+			});
+		await menu(board, 'More layout actions', 'Layouts and import');
+		assert.equal(await search.evaluate((el) => el.offsetHeight), 32);
+		await control(modal, 'Cancel').click();
+		await control(board, 'Two columns').click();
+		const prefix = 'widget-categories[5]';
+		const html =
+			'<label>Region<select class="widefat" name="' +
+			prefix +
+			'[region]"><option value="coast">Along the Cape Peninsula</option></select></label>' +
+			'<select aria-label="Seasons" multiple name="' +
+			prefix +
+			'[season][]"><option>Winter</option></select>';
+		await page.route(/siteorigin-panels\/v3\/form\b/, (route) =>
+			route.fulfill({ json: { prefix, html } }),
+		);
+		await board.locator('.sop-add-widget').first().click();
+		assert.equal(await search.evaluate((el) => el.offsetHeight), 32);
+		await modal.locator('[data-so-widget="WP_Widget_Categories"]').click();
+		const option = modal.getByRole('combobox', { name: 'Region' });
+		const multiple = modal.getByRole('listbox', { name: 'Seasons' });
+		for (const dir of ['ltr', 'rtl']) {
+			await page.evaluate((dir) => {
+				document.documentElement.dir = dir;
+			}, dir);
+			const single = await geometry(option);
+			assert.ok(single.arrow && single.fits && single.side, JSON.stringify(single));
+			const multi = await geometry(multiple);
+			assert.equal(multi.arrow, false);
+			assert.equal(multi.padding, 8);
+		}
+		await control(modal, 'Cancel').click();
+		const keep = { hidden_option: 'keep', extension_opaque: { values: [3, 'river'] } };
+		const style = {
+			...keep,
+			background_image_size: 'extra_wide',
+			padding: '9px',
+			tablet_padding: '3%',
+			mobile_padding: '6px',
+			box_shadow: true,
+			box_shadow_offset_horizontal: '10px',
+		};
+		await page.evaluate((style) => {
+			wp.hooks.addFilter('siteorigin.panels.styleFields', 'editor-test/sizing', (fields) => ({
+				...fields,
+				hidden_option: { type: 'hidden' },
+				background_image_size: {
+					...fields.background_image_size,
+					options: {
+						...fields.background_image_size.options,
+						extra_wide: 'Cape Peninsula original panoramic photograph '.repeat(10),
+					},
+				},
+			}));
+			const view = window.soPanelsBuilderView;
+			const data = view.getData();
+			data.grids[0].style = style;
+			view.setData(data);
+		}, style);
+		await control(board, 'Styles for Row 1').click();
+		await search.fill('Background image size');
+		const imageSize = modal.locator('[data-so-style-field="background_image_size"] select');
+		assert.equal(await imageSize.inputValue(), 'extra_wide');
+		for (const width of [1280, 360]) {
+			await page.setViewportSize({ width, height: 850 });
+			assert.ok((await geometry(imageSize)).overflow <= 1);
+			assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+		}
+		await control(modal, 'Reset styles').click();
+		await control(modal, 'Cancel').click();
+		assert.equal(await imageSize.inputValue(), 'extra_wide');
+		await control(modal, 'Reset styles').click();
+		await control(modal, 'Reset styles').click();
+		await apply(page);
+		assert.deepEqual((await layout(page)).grids[0].style, keep);
+		await control(board, 'Undo').click();
+		assert.deepEqual((await layout(page)).grids[0].style, style);
+	},
+);

@@ -481,9 +481,24 @@
 	background-color: #fff;
 	font-size: 13px;
 }
-.sop :is(.sop-field, .sop-section-head) select {
+/* Keep the WordPress single-select arrow outside the text area. Multiple
+ * selects are list boxes and should not reserve space for an arrow. */
+.sop
+	:is(.sop-field, .sop-section-head, .sop-ratios, .sop-legacy-form)
+	select:not([multiple], .select2-hidden-accessible) {
 	padding-inline-end: 32px !important;
 	background-position: right 9px center;
+	text-overflow: ellipsis;
+}
+[dir='rtl']
+	.sop
+	:is(.sop-field, .sop-section-head, .sop-ratios, .sop-legacy-form)
+	select:not([multiple], .select2-hidden-accessible) {
+	background-position: left 9px center;
+}
+.sop :is(.sop-field, .sop-legacy-form) select[multiple]:not(.select2-hidden-accessible) {
+	padding-inline: 8px !important;
+	background-image: none;
 }
 .sop .sop-section-head select {
 	width: auto;
@@ -1753,6 +1768,16 @@
 }
 .sop .sop-catalog-filter select {
 	min-height: 40px;
+}
+@media (min-width: 783px) and (pointer: fine) {
+	.sop:is([data-so-dialog='widgets'], [data-so-dialog='prebuilt'])
+		.sop-search
+		input[type='search'],
+	.sop .sop-catalog-filter .sop-field select {
+		height: 32px;
+		min-height: 32px;
+		padding-block: 3px;
+	}
 }
 .sop .sop-catalog-search {
 	display: flex;

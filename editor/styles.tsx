@@ -9,7 +9,7 @@ import {
 } from './config.ts';
 import { swatches } from './presets.ts';
 import { ImageField } from './media.tsx';
-import { Button, Icon, Search, Tool } from './ui.tsx';
+import { Button, Confirm, Icon, Search, Tool } from './ui.tsx';
 
 const { __, sprintf } = wp.i18n;
 const { useState } = wp.element;
@@ -372,8 +372,28 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 }
 
 function ordered<T extends { priority?: number }>(items: Record<string, T>): [string, T][] {
-	return Object.entries(items).sort(([, a], [, b]) => (a.priority || 0) - (b.priority || 0));
+	return Object.entries(items)
+		.filter(([, item]) => !!item)
+		.sort(([, a], [, b]) => (a.priority || 0) - (b.priority || 0));
 }
+// Older layouts may include options from extensions that are disabled
+// today. Reset the fields this form can edit, including inactive toggle
+// children, and keep all other keys in the draft.
+function defaultsFor(style: Data, specs: Record<string, StyleField>) {
+	const remaining = { ...style };
+	function remove(name: string, spec: StyleField) {
+		if (!spec || spec.type === 'hidden') return;
+		delete remaining[name];
+		if (spec.type === 'toggle' || spec.type === 'checkbox') {
+			for (const [id, child] of Object.entries(spec.fields || {})) {
+				remove(id.startsWith(name + '_') ? id : name + '_' + id, child);
+			}
+		}
+	}
+	for (const [name, spec] of Object.entries(specs)) remove(name, spec);
+	return remaining;
+}
+
 export function Styles({
 	type,
 	style,
@@ -389,6 +409,8 @@ export function Styles({
 		) || config.styles[type];
 	const groups = { ...config.styleGroups[type] };
 	const [search, setSearch] = useState('');
+	const [reset, confirmReset] = useState(false);
+	const remaining = defaultsFor(style, specs);
 	const query = search.trim().toLocaleLowerCase();
 	const byGroup = new Map<string, [string, StyleField][]>();
 	for (const [id, spec] of ordered<StyleField>(specs)) {
@@ -396,7 +418,15 @@ export function Styles({
 		const group = spec.group || 'theme';
 		if (
 			query &&
-			![id, spec.label, spec.name, group, groups[group]?.name]
+			![
+				id,
+				id.replace(/[_-]+/g, ' '),
+				spec.label,
+				spec.name,
+				group,
+				groups[group]?.name,
+				groups[group]?.label,
+			]
 				.join(' ')
 				.toLocaleLowerCase()
 				.includes(query)
@@ -425,6 +455,7 @@ export function Styles({
 				return (
 					<details
 						className="sop-section"
+						data-so-style-group={id}
 						key={id + Boolean(query)}
 						open={!!query || index === 0}
 					>
@@ -435,7 +466,15 @@ export function Styles({
 						</summary>
 						<div className="sop-fields">
 							{entries.map(([key, spec]) => (
-								<div key={key} className={'sop-control sop-control--' + spec.type}>
+								<div
+									key={key}
+									data-so-style-field={key}
+									className={
+										'sop-control sop-control--' +
+										spec.type +
+										(/^[a-z0-9_-]+$/i.test(key) ? ' so-field-' + key : '')
+									}
+								>
 									<Control
 										name={key}
 										spec={spec}
@@ -452,10 +491,27 @@ export function Styles({
 					</details>
 				);
 			})}
-			{Object.keys(style).length > 0 && (
-				<Button tone="plain" icon="undo" onClick={() => onChange({})}>
+			{Object.keys(style).length > Object.keys(remaining).length && (
+				<Button tone="plain" icon="undo" onClick={() => confirmReset(true)}>
 					{__('Reset styles', 'siteorigin-panels')}
 				</Button>
+			)}
+			{reset && (
+				<Confirm
+					title={__('Reset styles?', 'siteorigin-panels')}
+					accept={__('Reset styles', 'siteorigin-panels')}
+					warning
+					ok={() => {
+						confirmReset(false);
+						onChange(remaining);
+					}}
+					cancel={() => confirmReset(false)}
+				>
+					{__(
+						'Restore the defaults for all editable settings, including tablet and mobile styles? Hidden fields and settings from unavailable extensions will be kept.',
+						'siteorigin-panels',
+					)}
+				</Confirm>
 			)}
 		</div>
 	);
