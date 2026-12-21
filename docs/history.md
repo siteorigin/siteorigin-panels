@@ -21,6 +21,7 @@ This record links older commits on the develop branch to observable behavior in 
 | c2df684c, 65cb31c4, 5f8f372c | Layout exports from 2.29.9 through 2.32.1 can be double encoded. Accept up to three JSON layers, stop on scalar values, and preserve quotes and backslashes on download. | tests/library.php and tests/wordpress-patterns.browser.mjs exercise temporary uploads and the actual classic AJAX responses. |
 | dc36ebad, 38d7ab72, 65509360 | The directory paginates its own results. Keep all entries it returned, distinguish network failure from an empty page and reset the expansion state of cloned field groups. | tests/library.php uses a local HTTP transport fixture, including consent, revocation, cache isolation and search. |
 | 3bbde13d, 00747396, 9d070049, 73e88eec | When save filters remove markup, extensions need to know where it changed without receiving private widget contents. A moved element is still present, and duplicate widget IDs are ambiguous. Hook exceptions must not leave later notifications broken. | tests/markup.php covers REST, WordPress save filters, Abilities, mixed permissions, nested blocks, interrupted listeners and a vetoed write. |
+| ee5dea81 | Themes can first render a widget after WordPress prints footer scripts. A caller that discards a layout must leave assets for the next visible layout. | tests/footer.php checks scheduling through the last possible priority, real style and script handles, returned HTML and changed rules. |
 
 ## Reviewing changes
 

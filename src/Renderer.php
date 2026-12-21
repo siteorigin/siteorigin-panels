@@ -6,12 +6,11 @@ namespace SiteOrigin\Panels;
  * saved layout or share widget state between instances, posts or nested layouts.
  */
 class Renderer {
+	use LayoutStyles;
+
 	private static $depth = 0;
-	private $styles       = array();
-	private $printed      = array();
 	private $area         = 0;
 	private $preview      = false;
-	public $inline_css    = array();
 	public $container     = array();
 
 	public static function single() {
@@ -51,40 +50,6 @@ class Renderer {
 		}
 		$rows = is_array( $layout_data ) ? $layout_data : apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
 		return $rows ? Grid::compile( $this->canonicalize_layout_id( $post_id ), $data, $rows ) : '';
-	}
-
-	public function enqueue_styles() {
-		wp_enqueue_style( 'siteorigin-panels-front' );
-		wp_enqueue_script( 'siteorigin-panels-front' );
-	}
-
-	public function add_inline_css( $post_id, $css ) {
-		if ( ! is_string( $css ) || ! $css || strpos( $css, '<' ) !== false ) {
-			return false;
-		}
-		$id                      = $this->canonicalize_layout_id( $post_id );
-		$this->inline_css[ $id ] = $css;
-		if ( ! isset( $this->printed[ $id ] ) || $this->printed[ $id ] !== $css ) {
-			$this->styles[ $id ] = $css;
-		}
-		return did_action( 'wp_footer' ) > 0;
-	}
-
-	public function print_inline_css( $return_css = false ) {
-		$css = (string) apply_filters( 'siteorigin_panels_inline_styles', implode( '', $this->styles ) );
-		if ( strpos( $css, '<' ) !== false || $css === '' ) {
-			return '';
-		}
-		if ( $return_css ) {
-			return $css;
-		}
-		$this->printed = $this->styles + $this->printed;
-		$this->styles  = array();
-		if ( wp_style_is( 'siteorigin-panels-front', 'enqueued' ) && ! wp_style_is( 'siteorigin-panels-front', 'done' ) ) {
-			wp_print_styles( array( 'siteorigin-panels-front' ) );
-		}
-		printf( '<style id="%s">%s</style>' . "\n", esc_attr( wp_unique_id( 'siteorigin-panels-layouts-' ) ), $css );
-		return '';
 	}
 
 	public function render( $post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = array(), $is_preview = false ) {
@@ -141,11 +106,7 @@ class Renderer {
 				$this->enqueue_styles();
 				$css = $this->generate_css( $id, $data, $layout_data );
 				if ( $this->add_inline_css( $id, $css ) ) {
-					$html = Html::capture(
-						function () {
-							$this->print_inline_css();
-						}
-					) . $html;
+					$html = $this->takeStyles( 'footer', true, $id ) . $html;
 				}
 			}
 			return apply_filters( 'siteorigin_panels_render', $html, $post_id, $GLOBALS['post'] ?? null );

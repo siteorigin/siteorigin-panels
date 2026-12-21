@@ -62,7 +62,7 @@ final class Routes {
 			$data     = Widgets::clean( $input );
 			$renderer = Renderer::single();
 			$html     = $renderer->render( $key, false, $data, $tree, true );
-			$css      = $renderer->generate_css( $key, $data, $tree ) . $renderer->print_inline_css( true );
+			$css      = $renderer->generate_css( $key, $data, $tree ) . $renderer->pending_css();
 			return array(
 				'html'           => $html,
 				'css'            => $css,

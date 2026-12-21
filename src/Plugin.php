@@ -47,6 +47,10 @@ final class Plugin {
 		return Renderer::single();
 	}
 
+	public static function front_css_url() {
+		return self::renderer()->front_css_url();
+	}
+
 	public static function is_home() {
 		$id = get_the_ID();
 		return (bool) apply_filters(
