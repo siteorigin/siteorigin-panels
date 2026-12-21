@@ -75,6 +75,27 @@ try {
 		4 => $doc['grids'][1],
 	);
 	$expect( ! Layout::validate( $keyed, true ) && Layout::forDisplay( $keyed ) === $doc, 'Sparse row keys lost their ordinal cell and widget references.' );
+	$named = $doc;
+	foreach ( array( 1, 2 ) as $index ) {
+		$named['grid_cells'][ $index ]['grid']             = '岬-2';
+		$named['widgets'][ $index ]['panels_info']['grid'] = '岬-2';
+	}
+	$named['widgets'][2]['info'] = $named['widgets'][2]['panels_info'];
+	unset( $named['widgets'][2]['panels_info'] );
+	$view = Layout::forDisplay( $named );
+	$expect( count( $view['widgets'] ) === 3 && $view['widgets'][1]['panels_info']['grid'] === 1 && $view['widgets'][2]['info']['grid'] === 1, 'A complete named row lost its widgets after the row keys were reset.' );
+	$expect( ! Layout::forWrite( $named, $named ) && ! Layout::validate( $named, true ) && $named['widgets'][2]['info']['grid'] === '岬-2', 'A recovered name reached storage.' );
+	$tree = $renderer->get_panels_layout_data( $named );
+	$expect( $tree[1]['cells'][1]['widgets'][0]['text'] === 'Coastal birds' && count( $tree[0]['cells'][0]['widgets'] ) === 1, 'A non-ASCII row name was cast to row zero.' );
+	$conflict                          = $named;
+	$conflict['grid_cells'][2]['grid'] = 'South';
+	$expect( count( Layout::forDisplay( $conflict )['widgets'] ) === 1, 'Only part of a row agreed on its original name.' );
+	$conflict                          = $named;
+	$conflict['grid_cells'][0]['grid'] = '岬-2';
+	$expect( count( Layout::forDisplay( $conflict )['widgets'] ) === 1, 'A name repeated across two rows is ambiguous.' );
+	$conflict = $named;
+	$conflict['grids'][0]['style']['disable_logged_out'] = true;
+	$expect( ! Layout::forDisplay( $conflict ), 'A conditional layout had its row names guessed.' );
 	$broken                          = $doc;
 	$broken['grid_cells'][2]['grid'] = 'lost-row';
 	$expect( Layout::forDisplay( $broken ) === $doc, 'Unambiguous row counts and column indexes did not recover a cell.' );

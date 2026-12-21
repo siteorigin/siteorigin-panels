@@ -152,6 +152,7 @@ final class Layout {
 		}
 		$counts    = array_fill_keys( array_keys( $rows ), 0 );
 		$cells     = array();
+		$names     = array();
 		$positions = self::cellPositions( $rows, $doc['grid_cells'] );
 		foreach ( $doc['grid_cells'] as $key => $cell ) {
 			if ( ! is_array( $cell ) ) {
@@ -162,15 +163,35 @@ final class Layout {
 				if ( ! isset( $positions[ $key ] ) ) {
 					continue;
 				}
+				if ( is_string( $grid ) && self::reference( $grid, true ) && ! is_numeric( $grid ) ) {
+					$names[ $grid ][] = $positions[ $key ];
+				}
 				$grid         = $positions[ $key ];
 				$cell['grid'] = $grid;
 			}
 			++$counts[ $grid ];
 			$cells[] = $cell;
 		}
+		// Some exports lost only the keys of the row map. A name that
+		// covers one complete row still identifies its widgets exactly.
+		$aliases = array();
+		foreach ( $names as $name => $matches ) {
+			$target = $matches[0];
+			if ( count( $matches ) === $counts[ $target ] && count( array_unique( $matches, SORT_STRING ) ) === 1 ) {
+				$aliases[ $name ] = $target;
+			}
+		}
 		$widgets = array();
 		foreach ( $doc['widgets'] as $key => $item ) {
-			if ( is_array( $item ) && self::reference( $key, true ) && self::placed( $item, $counts, true ) ) {
+			if ( ! is_array( $item ) || ! self::reference( $key, true ) ) {
+				continue;
+			}
+			$name = self::info( $item )['grid'] ?? null;
+			if ( is_string( $name ) && isset( $aliases[ $name ] ) ) {
+				$field                  = isset( $item['panels_info'] ) ? 'panels_info' : 'info';
+				$item[ $field ]['grid'] = $aliases[ $name ];
+			}
+			if ( self::placed( $item, $counts, true ) ) {
 				$widgets[ $key ] = $item;
 			}
 		}
