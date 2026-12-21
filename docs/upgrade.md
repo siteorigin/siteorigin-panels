@@ -32,6 +32,8 @@ Check narrow columns, long URLs and full-width backgrounds. Page Builder 3 lets 
 }
 ```
 
+WordPress sets a fixed width on some Image widget captions. In both modes, captions and Gallery widget images shrink to fit narrow columns. Themes can still set their own maximum widths using `.wp-caption` and `.gallery-item img` rules.
+
 When the window changes width, a full-width background can extend past the viewport on some right-to-left pages in Page Builder 2. The new renderer keeps that background inside the viewport in both modes. With JavaScript disabled, the background may also cover a different width.
 
 Developers can query `siteorigin_panels_css_mode()` for `legacy` or `modern` and `siteorigin_panels_is_css_preview()` for a private preview. If you cache generated output, include the site ID and effective mode in the key and skip the cache in previews. The shared `siteorigin_css_mode` filter can set the normal display mode. A signed administrator preview takes precedence. These APIs change rendering only. Saved layout and block formats are independent of the styling choice.

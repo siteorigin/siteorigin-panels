@@ -19,6 +19,17 @@
 	overflow-wrap: break-word;
 }
 
+/* The Image widget sets a pixel width on the caption, even on a phone. */
+:where(.panel-layout .widget_media_image .wp-caption) {
+	max-width: 100%;
+	margin-inline: 0;
+}
+
+:where(.panel-layout .widget_media_gallery .gallery-item img) {
+	max-width: 100%;
+	height: auto;
+}
+
 /* Some imported Features widgets have neither an icon nor a position.
  * In Bundle 1 the empty wrapper still reserves 84px in every flex item. */
 :where(.panel-layout:not([data-so-layout='classic']) .widget_sow-features)
