@@ -760,3 +760,61 @@ test(
 		assert.equal(await dialog(page).locator('.sop-card-main').count(), 2);
 	},
 );
+
+test(
+	'The Gutenberg parser preserves layouts imported with JSON strings until an explicit edit',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const source = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Salt & sea',
+					text: 'Preserve “quotes” and café',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+				},
+			],
+		};
+		const parsed = await page.evaluate(
+			({ name, source, title }) => {
+				const read = (panelsData) =>
+					wp.blocks.parse(
+						'<!-- wp:' + name + ' ' + JSON.stringify({ panelsData }) + ' /-->',
+					)[0];
+				const blocks = [read(JSON.stringify(source)), read(source), read('{"grids":')];
+				wp.data.dispatch('core/editor').editPost({ title });
+				wp.data.dispatch('core/block-editor').insertBlocks([blocks[0]]);
+				return blocks.map(({ isValid, attributes }) => ({
+					isValid,
+					panelsData: attributes.panelsData,
+				}));
+			},
+			{ name: blockName, source, title },
+		);
+		assert.deepEqual(parsed, [
+			{ isValid: true, panelsData: JSON.stringify(source) },
+			{ isValid: true, panelsData: source },
+			{ isValid: true, panelsData: '{"grids":' },
+		]);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').first().click();
+		assert.equal(await textbox(page, 'Text').inputValue(), source.widgets[0].text);
+		await textbox(page, 'Title').fill('Water and sky');
+		await apply(page);
+		const edited = (await getBlocks(page))[0].attributes.panelsData;
+		assert.equal(edited.widgets[0].title, 'Water and sky');
+		assert.equal(edited.widgets[0].text, source.widgets[0].text);
+		const postId = await saveBlock(page);
+		await gutenberg(page, postId);
+		await board.waitFor();
+		const saved = (await getBlocks(page))[0];
+		assert.equal(saved.isValid, true);
+		assert.equal(saved.attributes.panelsData.widgets[0].title, 'Water and sky');
+		assert.match(saved.attributes.soFallback, /café/);
+	},
+);

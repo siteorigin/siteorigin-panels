@@ -7,7 +7,11 @@ import { Icon } from './ui.tsx';
 
 const { useRef, useState } = wp.element;
 const { __, _n, sprintf } = wp.i18n;
-type Attributes = Data & { panelsData?: Layout; contentPreview?: string; soFallback?: string };
+type Attributes = Data & {
+	panelsData?: Layout | string;
+	contentPreview?: string;
+	soFallback?: string;
+};
 type Edit = {
 	context?: { postId?: number | string; postType?: string };
 	attributes: Attributes;
@@ -208,7 +212,7 @@ export function registerBlock() {
 			__('Columns', 'siteorigin-panels'),
 		],
 		attributes: {
-			panelsData: { type: 'object' },
+			panelsData: { type: ['object', 'string'] },
 			contentPreview: { type: 'string' },
 			soFallback: { type: 'string', source: 'html' },
 			anchor: { type: 'string' },
