@@ -13,11 +13,9 @@ trait LibraryRequests {
 		);
 		$read   = array(
 			'source' => array(
-				'type'              => 'string',
-				'required'          => true,
-				'sanitize_callback' => static function ( $value ) {
-					return sanitize_key( $value );
-				},
+				'type'      => 'string',
+				'required'  => true,
+				'maxLength' => 1024,
 			),
 		) + $target;
 		$this->route(
@@ -104,7 +102,7 @@ trait LibraryRequests {
 
 	public function action_get_prebuilt_layouts() {
 		self::authorize();
-		$source = sanitize_key( self::field( 'type', 'directory-siteorigin' ) );
+		$source = self::field( 'type', 'directory-siteorigin' );
 		$result = $this->query( $source, sanitize_text_field( self::field( 'search' ) ), max( 1, (int) self::field( 'page' ) ), absint( self::field( 'postId' ) ) );
 		self::respond( $result );
 		// Original clients interpolate strings into an HTML template.
@@ -120,7 +118,7 @@ trait LibraryRequests {
 
 	public function action_get_prebuilt_layout() {
 		self::authorize();
-		$source = sanitize_key( self::field( 'type' ) );
+		$source = self::field( 'type' );
 		$layout = $this->item( $source, self::field( 'lid' ), absint( self::field( 'postId' ) ) );
 		self::respond( $layout );
 		wp_send_json_success( $layout );

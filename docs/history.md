@@ -60,6 +60,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 085ecc68, 3cba803d, 3b3527bf, 2bb3654a, 2cac10b6 | Always selects float layout, automatic honors the old user agent boundaries, never selects Grid. Keep stable cell IDs while reversing the source for stacked floats. Hide alignment options that floats cannot implement. The default collapse order follows the locale. | tests/renderer-modes.php covers settings, user agent boundaries and shared CSS. tests/multisite.php switches modes across the same page ID. tests/grid.browser.mjs measures both modes and directions. |
 | ef0fa3bb, f702de7d, 8e06f413 | Preserve the Page Builder text domain and local lang directory. Keep gettext calls and their translator notes in the asset scanned by WordPress, including ordered placeholders and plurals. | npm run check:translations, tests/language-pack.browser.mjs |
 | 89cb4e70, 0002505a, 62d14ab4, 8cc26137, 6101aaec | Each Layout Builder can constrain a different child. Keep the Gutenberg shortcut optional per screen and expose initial classic analysis without running live forms. Notify the theme once after a new home page is saved. | tests/editor-hooks.php, tests/home.php |
+| 3c6483f8, b38974d5, e7382bb9 | Translate filtered column count constraints and menu choices into editor controls. Preserve registered directory names with spaces, plus signs and accents, including the historical encoded form. | tests/editor-hooks.php, tests/library.php |
 
 ## Reviewing changes
 

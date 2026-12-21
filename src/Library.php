@@ -47,6 +47,13 @@ final class Library {
 		return is_array( $all ) ? array_filter( $all, 'is_array' ) : array();
 	}
 
+	/** Earlier menu clients encoded directory names. Prefer an exact match for literal plus signs. */
+	private function directory( string $source ) {
+		$name        = substr( $source, 10 );
+		$directories = $this->get_directories();
+		return $directories[ $name ] ?? $directories[ urldecode( $name ) ] ?? null;
+	}
+
 	public function post_types() {
 		$types = array();
 		foreach ( Settings::single()->types() as $key ) {
@@ -74,6 +81,57 @@ final class Library {
 			);
 		}
 		return $sources;
+	}
+
+	/** Filters may hide, rename or reorder sources. They cannot grant access to a post type. */
+	public function menu( array $layouts ): array {
+		$sources = $this->sources();
+		$base    = array(
+			'layouts'       => (object) $layouts,
+			'layoutSources' => (object) $sources,
+		);
+		if ( ! has_filter( 'siteorigin_panels_layout_tabs' ) ) {
+			return $base;
+		}
+		$tabs    = $layouts ? array( 'prebuilt' => __( 'Prebuilt Layouts', 'siteorigin-panels' ) ) : array();
+		$aliases = array();
+		foreach ( $sources as $key => $item ) {
+			if ( $item['external'] ) {
+				$old             = 'directory-' . urlencode( substr( $key, 10 ) );
+				$aliases[ $old ] = $key;
+				$tabs[ $old ]    = $item['title'];
+			}
+		}
+		$tabs['import'] = __( 'Import/Export', 'siteorigin-panels' );
+		foreach ( $sources as $key => $item ) {
+			if ( ! $item['external'] ) {
+				/* translators: %s is a plural post type label such as Pages. */
+				$tabs[ $key ] = sprintf( __( 'Clone: %s', 'siteorigin-panels' ), $item['title'] );
+			}
+		}
+		$filtered = apply_filters( 'siteorigin_panels_layout_tabs', $tabs );
+		if ( ! is_array( $filtered ) ) {
+			return $base;
+		}
+		$visible = array();
+		$actions = array();
+		foreach ( $filtered as $key => $title ) {
+			if ( ! is_string( $title ) ) {
+				continue;
+			}
+			$key   = $aliases[ $key ] ?? $key;
+			$title = sanitize_text_field( $title );
+			if ( $key === 'import' || $key === 'prebuilt' ) {
+				$actions[ $key ] = $title;
+			} elseif ( isset( $sources[ $key ] ) ) {
+				$visible[ $key ] = array( 'title' => $title ) + $sources[ $key ];
+			}
+		}
+		return array(
+			'layouts'       => (object) ( isset( $actions['prebuilt'] ) ? $layouts : array() ),
+			'layoutSources' => (object) $visible,
+			'layoutTabs'    => (object) $actions,
+		);
 	}
 
 	/** A legacy public decoder also owns a temporary upload passed to it. */
@@ -275,7 +333,7 @@ final class Library {
 		} elseif ( strpos( $type, 'clone_' ) === 0 ) {
 			$result = $this->posts( substr( $type, 6 ), $search, $page );
 		} elseif ( strpos( $type, 'directory-' ) === 0 ) {
-			$source = $this->get_directories()[ substr( $type, 10 ) ] ?? null;
+			$source = $this->directory( $type );
 			$result = $source ? LayoutDirectory::query( $source, $type, $search, $page ) : self::unavailable();
 		} else {
 			return self::unavailable();
@@ -348,7 +406,7 @@ final class Library {
 			return self::normalize( self::preset( $id, $postId ), true, false );
 		}
 		if ( strpos( $source, 'directory-' ) === 0 ) {
-			$directory = $this->get_directories()[ substr( $source, 10 ) ] ?? null;
+			$directory = $this->directory( $source );
 			return $directory ? self::normalize( LayoutDirectory::download( $directory, $id ), true, true ) : self::unavailable();
 		}
 		$type = substr( $source, 6 );

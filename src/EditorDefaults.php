@@ -3,6 +3,38 @@ namespace SiteOrigin\Panels;
 
 /** Editor presets are part of the PHP extension API, including legacy slugs. */
 final class EditorDefaults {
+	/** Translate filtered template attributes into constraints for the React controls. */
+	public static function columnCount(): array {
+		if ( ! has_filter( 'siteorigin_panels_row_column_count_input' ) ) {
+			return array();
+		}
+		$defaults   = array(
+			'type'  => 'number',
+			'min'   => 1,
+			'max'   => 12,
+			'name'  => 'cells',
+			'id'    => 'so-row-count-input',
+			'class' => 'so-row-field',
+			'value' => 2,
+		);
+		$field      = apply_filters( 'siteorigin_panels_row_column_count_input', '<input' . Html::attributes( $defaults ) . ' />' );
+		$input      = is_string( $field ) && preg_match( '/<input\b([^>]*)>/i', $field, $match );
+		$attributes = $input ? array_change_key_case( wp_kses_hair( trim( $match[1] ), array() ) ) : array();
+		$number     = static function ( $key, $fallback ) use ( $attributes ) {
+			$value = $attributes[ $key ]['value'] ?? '';
+			return preg_match( '/^[1-9][0-9]*\z/', $value ) ? min( 32, (int) $value ) : $fallback;
+		};
+		$minimum    = $number( 'min', 1 );
+		return array(
+			'columnCount' => array(
+				'min'      => $minimum,
+				'max'      => max( $minimum, $number( 'max', 12 ) ),
+				'step'     => $number( 'step', 1 ),
+				'disabled' => ! $input || isset( $attributes['disabled'] ) || isset( $attributes['readonly'] ) || strtolower( $attributes['type']['value'] ?? '' ) === 'hidden',
+			),
+		);
+	}
+
 	private static function ratios() {
 		$alternates = array(
 			2 => array( array( 25, 75 ), array( 61.8, 38.2 ) ),

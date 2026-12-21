@@ -2,8 +2,10 @@
 /** Classic extension points, nested layout permissions and Gutenberg shortcuts. */
 use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\EditorDefaults;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\Library;
 use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Settings;
 use SiteOrigin\Panels\Widgets;
@@ -53,7 +55,45 @@ $screen      = $GLOBALS['current_screen'] ?? null;
 add_filter( 'siteorigin_panels_layout_builder_supports', $restrict, 10, 2 );
 add_action( 'siteorigin_panels_before_interface', $start );
 add_action( 'siteorigin_panels_metabox_end', $end );
+$countInput = static function ( $html ) {
+	return str_replace( array( 'min="1"', 'max="12"' ), array( 'min="2"', "max='8' step=2" ), $html );
+};
+$menuFilter = static function ( $tabs ) {
+	return array(
+		'clone_page'                                   => 'Page copies',
+		'directory-' . urlencode( 'Seaside & Désert' ) => 'Community layouts',
+		'prebuilt'                                     => 'Saved by this theme',
+		'clone_nonexistent'                            => 'Unregistered source',
+	);
+};
+$provider   = static function ( $directories ) {
+	$directories['Seaside & Désert'] = array(
+		'title' => 'Community',
+		'url'   => 'https://example.invalid/',
+	);
+	return $directories;
+};
 try {
+	add_filter( 'siteorigin_panels_row_column_count_input', $countInput );
+	$count = EditorDefaults::columnCount()['columnCount'];
+	$expect( $count['min'] === 2 && $count['max'] === 8 && $count['step'] === 2 && ! $count['disabled'], 'Numeric field constraints did not reach the row editor.' );
+	remove_filter( 'siteorigin_panels_row_column_count_input', $countInput );
+	add_filter( 'siteorigin_panels_row_column_count_input', '__return_empty_string' );
+	$expect( EditorDefaults::columnCount()['columnCount']['disabled'] === true, 'Removed count control remained active.' );
+	remove_filter( 'siteorigin_panels_row_column_count_input', '__return_empty_string' );
+	add_filter( 'siteorigin_panels_external_layout_directories', $provider );
+	add_filter( 'siteorigin_panels_layout_tabs', $menuFilter );
+	$layouts = array( 'id' => array( 'name' => 'Sea' ) );
+	$menu    = Library::single()->menu( $layouts );
+	$items   = (array) $menu['layoutSources'];
+	$expect( array_keys( $items ) === array( 'clone_page', 'directory-Seaside & Désert' ) && $items['clone_page']['title'] === 'Page copies' && $items['directory-Seaside & Désert']['external'], 'Tab selection, titles or ordering changed.' );
+	$expect( (array) $menu['layoutTabs'] === array( 'prebuilt' => 'Saved by this theme' ) && (array) $menu['layouts'] === $layouts, 'Import visibility or prebuilt text changed.' );
+	remove_filter( 'siteorigin_panels_layout_tabs', $menuFilter );
+	add_filter( 'siteorigin_panels_layout_tabs', '__return_empty_array' );
+	$hidden = Library::single()->menu( $layouts );
+	$expect( ! (array) $hidden['layouts'] && ! (array) $hidden['layoutTabs'] && ! (array) $hidden['layoutSources'], 'The filter could not remove saved layouts.' );
+	remove_filter( 'siteorigin_panels_layout_tabs', '__return_empty_array' );
+	remove_filter( 'siteorigin_panels_external_layout_directories', $provider );
 	$class = 'SiteOrigin_Panels_Widgets_Layout';
 	$child = Layout::emptyLayout() + array( 'restricted' => true );
 	$full  = Widgets::form( $class, array( 'panels_data' => $child ) );
@@ -119,6 +159,11 @@ try {
 	$expect( strpos( Html::capture( $box ), 'siteorigin-panels-preview-content' ) === false, 'The extension could not disable the preview.' );
 	$expect( get_post_meta( $draft, 'panels_data', true ) === $doc, 'Reading the editor settings changed stored data.' );
 } finally {
+	remove_filter( 'siteorigin_panels_layout_tabs', '__return_empty_array' );
+	remove_filter( 'siteorigin_panels_external_layout_directories', $provider );
+	remove_filter( 'siteorigin_panels_layout_tabs', $menuFilter );
+	remove_filter( 'siteorigin_panels_row_column_count_input', $countInput );
+	remove_filter( 'siteorigin_panels_row_column_count_input', '__return_empty_string' );
 	remove_filter( 'siteorigin_panels_layout_builder_supports', $restrict );
 	remove_filter( 'siteorigin_panels_add_preview_content', '__return_false' );
 	remove_filter( 'siteorigin_layout_block_show_add_button', '__return_true' );

@@ -230,7 +230,7 @@ final class Editor {
 				'widget' => array(),
 			)
 		);
-		$config  = $context + array(
+		$config  = $context + Library::single()->menu( $layouts ) + EditorDefaults::columnCount() + array(
 			'postId'                => $id,
 			'documentVersion'       => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
 			'seo'                   => Compatibility::seo(),
@@ -242,8 +242,6 @@ final class Editor {
 			'contextualActions'     => $actions,
 			'settings'              => self::settings( $post ),
 			'layoutBuilderSupports' => has_filter( 'siteorigin_panels_layout_builder_supports' ),
-			'layouts'               => (object) $layouts,
-			'layoutSources'         => (object) Library::single()->sources(),
 			'directoryEnabled'      => LayoutDirectory::enabled(),
 			'ajaxUrl'               => admin_url( 'admin-ajax.php' ),
 			'legacyOptions'         => EditorDefaults::options( $actions ) + array(

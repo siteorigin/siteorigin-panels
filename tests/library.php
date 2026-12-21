@@ -58,11 +58,12 @@ $folder    = static function () use ( $dir ) {
 	return array( $dir );
 };
 $source    = static function ( $directories ) use ( $slug ) {
-	$directories['fixture'] = array(
+	$directories['fixture']      = array(
 		'title' => 'Test directory',
 		'url'   => 'https://directory.invalid/',
 		'args'  => array( 'locale' => $slug ),
 	);
+	$directories['Grève + Côte'] = $directories['fixture'];
 	return $directories;
 };
 $activity  = array();
@@ -254,6 +255,13 @@ try {
 	$expect( $api( '', $external + array( 'search' => 'invalid' ) )->get_status() === 502, 'A broken directory response does not look like an empty result' );
 	$remote = $api( '/item', $download )->get_data()['panelsData'];
 	$expect( $remote['widgets'][0]['text'] === 'Next Thursday', 'Decode historical directory downloads' );
+	foreach ( array( 'Grève + Côte', urlencode( 'Grève + Côte' ) ) as $alias ) {
+		$source_id = array( 'source' => 'directory-' . $alias );
+		$expect( $api( '', $source_id + $external )->get_status() === 200, 'Directory names survive REST and legacy menu encoding.' );
+		$expect( $api( '/item', $source_id + $download )->get_status() === 200, 'Named directory items load consistently.' );
+	}
+	$unchanged = count( $activity );
+	$expect( $api( '', array( 'source' => 'directory-FIXTURE' ) )->get_status() !== 200 && count( $activity ) === $unchanged, 'Distinct source names must not resolve to another directory.' );
 	$expect( ! $api( '/directory', array( 'enabled' => false ) )->get_data()['enabled'] && $api( '', $external )->get_status() === 403, 'Opting out prevents use of previously cached listings' );
 } finally {
 	wp_set_current_user( $actor );
