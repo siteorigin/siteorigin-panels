@@ -49,7 +49,7 @@ $shadow = Styles::generate_box_shadow_css(
 		'box_shadow_opacity' => '25',
 	)
 );
-$verify( strpos( $shadow, 'rgba(170,187,204,0.25)' ) !== false, 'Three-digit colors retain shadow opacity.' );
+$verify( array_keys( $shadow ) === array( 'box-shadow' ) && strpos( $shadow['box-shadow'], 'rgba(170,187,204,0.25)' ) !== false, 'The public declaration map retains three-digit color opacity.' );
 foreach ( array( 'blue', 'tirquoise', 'turquoise', 'charcoal', 'orange', 'slate', 'green', 'pink', 'purple', 'black', 'light' ) as $ink ) {
 	$path   = 'checks/' . $ink . '.png';
 	$result = origin_widgets_less_widgetimage( array( 'string', '"', array( 'checks/', array( 'keyword', $ink ), '.png' ) ) );

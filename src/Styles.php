@@ -11,11 +11,19 @@ final class Styles {
 	public function __construct() {
 		$this->registerSpacing();
 		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
+			$base = "siteorigin_panels_{$scope}_style_";
+			add_filter( $base . 'fields', array( $this, $scope . '_style_fields' ) );
+			add_filter( $base . 'attributes', array( $this, 'general_style_attributes' ), 10, 2 );
+			foreach ( array( 'css', 'mobile_css', 'tablet_css' ) as $suffix ) {
+				add_filter( $base . $suffix, array( $this, 'general_style_' . $suffix ), 10, 2 );
+			}
 			$hook = "siteorigin_panels_inside_{$scope}_before";
 			add_filter( $hook, array( $this, 'add_parallax' ), 10, 2 );
 			add_filter( $hook, array( $this, 'add_overlay' ), 10, 2 );
 			add_filter( $hook, array( $this, 'maybe_add_background_alt' ), 10, 2 );
 		}
+		add_filter( 'siteorigin_panels_row_style_attributes', array( $this, 'row_style_attributes' ), 10, 2 );
+		add_filter( 'siteorigin_panels_css_object', array( $this, 'filter_css_object' ), 10, 4 );
 		foreach ( array( 'cell', 'widget' ) as $scope ) {
 			add_filter( 'siteorigin_panels_' . $scope . '_style_css', array( $this, 'heading_color_css' ), 10, 2 );
 		}
@@ -216,7 +224,7 @@ final class Styles {
 			$color = 'rgba(' . implode( ',', $rgb ) . ',' . ( max( 0, min( 100, $alpha ) ) / 100 ) . ')';
 		}
 		$parts[] = $color ?: ( $key === 'box_shadow' ? 'rgba(0,0,0,.15)' : 'rgba(0,0,0,.3)' );
-		return implode( ' ', $parts );
+		return array( 'box-shadow' => implode( ' ', $parts ) );
 	}
 
 	public static function general_style_attributes( $attrs, $style ) {
@@ -254,12 +262,27 @@ final class Styles {
 	}
 
 	public static function wrapper( string $section, array $style, string $key ): string {
-		$attrs = self::general_style_attributes( array( 'class' => array() ), $style );
+		$attrs = array(
+			'class' => array(),
+			'style' => '',
+		);
 		if ( $section !== 'row' && self::color( $style['heading_color'] ?? '' ) !== '' ) {
 			$attrs['class'][] = 'so-heading-color';
 		}
-		if ( $section === 'row' ) {
-			$attrs = self::row_style_attributes( $attrs, $style );
+		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
+			self::full_width_stretched_legacy_padding( $style, 'padding' );
+			$inline = array(
+				'padding' => self::length( $style['padding'] ?? null ),
+				'margin'  => $section === 'widget' ? '' : self::length( $style['margin'] ?? null ),
+			);
+			$border = self::color( $style['border_color'] ?? '' );
+			if ( $border !== '' ) {
+				$inline['border-width'] = self::length( $style['border_thickness'] ?? '', '1px' );
+				$inline['border-style'] = 'solid';
+				$inline['border-color'] = $border;
+			}
+			$inline         = Css::declarations( $inline );
+			$attrs['style'] = $inline === '' ? '' : $inline . ';';
 		}
 		$attrs      = (array) apply_filters( "siteorigin_panels_{$section}_style_attributes", $attrs, $style );
 		$attrs      = (array) apply_filters( 'siteorigin_panels_general_style_attributes', $attrs, $style );
@@ -285,17 +308,11 @@ final class Styles {
 			function ( $v ) {
 				return $v !== '' && $v !== false && $v !== null && $v !== array();
 			}
-		) ) {
+		) && ! self::filteredWrapper( $section, $style ) ) {
 			return '';
 		}
-		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
-			self::full_width_stretched_legacy_padding( $style, 'padding' );
-			$padding = self::length( $style['padding'] ?? null );
-			if ( $padding !== '' ) {
-				$attrs['style'] = 'padding:' . $padding . ';' . ( $attrs['style'] ?? '' );
-			}
-		}
 		$classes        = array_merge( (array) ( $attrs['class'] ?? array() ), array( "panel-$section-style", "panel-$section-style-for-$key" ) );
+		$attrs['class'] = $classes;
 		$attrs['class'] = apply_filters( "siteorigin_panels_{$section}_style_classes", $classes, $attrs, $style );
 		return Html::div( $attrs );
 	}
@@ -303,7 +320,7 @@ final class Styles {
 	public static function general_style_css( $css, $style ) {
 		self::generate_background_style( $style, $css );
 		$border = self::color( $style['border_color'] ?? '' );
-		if ( $border ) {
+		if ( $border && ! siteorigin_panels_setting( 'inline-styles' ) ) {
 			$css['border-color'] = $border;
 			$css['border-width'] = self::length( $style['border_thickness'] ?? '', '1px' );
 			$css['border-style'] = 'solid';
@@ -313,7 +330,7 @@ final class Styles {
 			$css['color'] = $text;
 		}
 		if ( ! empty( $style['box_shadow'] ) ) {
-			$css['box-shadow'] = self::generate_box_shadow_css( 'box_shadow', $style );
+			$css['box-shadow'] = self::generate_box_shadow_css( 'box_shadow', $style )['box-shadow'];
 		}
 		if ( isset( $style['border_radius'] ) ) {
 			$css['border-radius'] = self::length( $style['border_radius'] );
@@ -357,9 +374,7 @@ final class Styles {
 		return self::spacing( $css, $style, 'tablet_' );
 	}
 
-	public static function add( Css $sheet, string $selector, string $scope, array $style ) {
-		$target  = $selector . ( $sheet->compact() ? '>' : '> ' ) . '.panel-' . $scope . '-style';
-		$heading = false;
+	private static function devices(): array {
 		$devices = array( '' => 1920 );
 		if ( siteorigin_panels_setting( 'responsive' ) && siteorigin_panels_setting( 'tablet-layout' ) && Settings::width( 'tablet' ) > Settings::width( 'mobile' ) ) {
 			$devices['tablet_'] = Settings::width( 'tablet' ) . ':' . ( Settings::width( 'mobile' ) + 1 );
@@ -367,15 +382,33 @@ final class Styles {
 		if ( siteorigin_panels_setting( 'responsive' ) ) {
 			$devices['mobile_'] = Css::maximum( Settings::width( 'mobile' ) );
 		}
-		foreach ( $devices as $prefix => $width ) {
-			$method = 'general_style_' . $prefix . 'css';
-			$props  = self::$method( array(), $style );
-			$custom = self::custom( $style[ $prefix ? $prefix . 'css' : $scope . '_css' ] ?? '' );
-			$props  = apply_filters( "siteorigin_panels_{$scope}_style_{$prefix}css", $custom + $props, $style );
+		return $devices;
+	}
+
+	private static function properties( string $scope, string $prefix, array $style ): array {
+		$props  = (array) apply_filters( "siteorigin_panels_{$scope}_style_{$prefix}css", array(), $style );
+		$custom = self::custom( $style[ $prefix ? $prefix . 'css' : $scope . '_css' ] ?? '' );
+		return (array) apply_filters( "siteorigin_panels_general_style_{$prefix}css", $custom + $props, $style );
+	}
+
+	/** Even an empty layout can acquire a theme rule through a CSS-only filter. */
+	private static function filteredWrapper( string $scope, array $style ): bool {
+		foreach ( self::devices() as $prefix => $width ) {
+			if ( Css::declarations( self::properties( $scope, $prefix, $style ) ) !== '' ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static function add( Css $sheet, string $selector, string $scope, array $style ) {
+		$target  = $selector . ( $sheet->compact() ? '>' : '> ' ) . '.panel-' . $scope . '-style';
+		$heading = false;
+		foreach ( self::devices() as $prefix => $width ) {
+			$props = self::properties( $scope, $prefix, $style );
 			if ( $prefix === '' ) {
 				$heading = ! empty( $props['--so-heading-color'] );
 			}
-			$props = apply_filters( 'siteorigin_panels_' . $method, $props, $style );
 			$sheet->add_css( $target, $props, $width );
 		}
 		if ( $heading && ! $sheet->compact() ) {
@@ -395,23 +428,84 @@ final class Styles {
 			}
 		}
 		if ( ! empty( $style['box_shadow_hover'] ) ) {
-			$sheet->add_css( $target . ':hover', array( 'box-shadow' => self::generate_box_shadow_css( 'box_shadow_hover', $style ) ) );
+			$sheet->add_css( $target . ':hover', self::generate_box_shadow_css( 'box_shadow_hover', $style ) );
 		}
 	}
 
 	/** Compile styles for integrations that supply an already resolved layout. */
 	public static function filter_css_object( $builder, $panels_data, $post_id, $layout ) {
+		if ( ! $builder instanceof Css ) {
+			return $builder;
+		}
 		$id = Css::id( $post_id );
 		foreach ( (array) $layout as $row => $group ) {
 			self::add( $builder, '#pg-' . $id . '-' . Css::id( $row ), 'row', (array) ( $group['style'] ?? array() ) );
 			foreach ( $group['cells'] ?? array() as $cell => $column ) {
 				self::add( $builder, $builder->element_selector( $id, $row, $cell ), 'cell', (array) ( $column['style'] ?? array() ) );
 				foreach ( $column['widgets'] ?? array() as $i => $widget ) {
-					self::add( $builder, $builder->element_selector( $id, $row, $cell, $i ), 'widget', (array) ( $widget['panels_info']['style'] ?? array() ) );
+					self::add( $builder, $builder->element_selector( $id, $row, $cell, $i ), 'widget', (array) ( Layout::info( (array) $widget )['style'] ?? array() ) );
 				}
 			}
 		}
 		return $builder;
+	}
+
+	/** Public subset used by themes defining their own section of the style dialog. */
+	public static function get_general_style_fields( $id, $label ) {
+		$id                = sanitize_key( $id );
+		$all               = StyleFields::definitions( $id );
+		$all['id']['name'] = sprintf(
+			/* translators: %s is the name of a layout element such as a row. */
+			__( '%s ID', 'siteorigin-panels' ),
+			$label
+		);
+		$all['id']['label']   = $all['id']['name'];
+		$all['class']['name'] = sprintf(
+			/* translators: %s is the name of a layout element such as a row. */
+			__( '%s Class', 'siteorigin-panels' ),
+			$label
+		);
+		$all['class']['label'] = $all['class']['name'];
+		$priority              = array(
+			'id'         => 4,
+			'class'      => 5,
+			$id . '_css' => 10,
+			'mobile_css' => 11,
+			'padding'    => 7,
+		);
+		if ( siteorigin_panels_setting( 'tablet-layout' ) ) {
+			$priority['tablet_padding'] = 8;
+			if ( $id === 'widget' ) {
+				$priority['tablet_margin'] = 7;
+			}
+		}
+		if ( $id === 'widget' ) {
+			$priority['mobile_margin'] = 8;
+		}
+		$priority += array(
+			'mobile_padding'              => 9,
+			'background'                  => 5,
+			'background_image_attachment' => 6,
+			'background_image_alt'        => 7,
+			'background_display'          => 7,
+			'background_image_size'       => 8,
+			'background_image_opacity'    => 9,
+			'border_color'                => 10,
+			'border_thickness'            => 11,
+			'border_radius'               => 12,
+			'box_shadow'                  => 20,
+			'box_shadow_hover'            => 25,
+		);
+		if ( $id === 'row' ) {
+			$priority['full_height']       = 30;
+			$all['full_height']['group']   = 'design';
+			$all['full_height']['default'] = false;
+		}
+		$fields = array();
+		foreach ( $priority as $field => $order ) {
+			$fields[ $field ] = array( 'priority' => $order ) + $all[ $field ];
+		}
+		return $fields;
 	}
 
 	public static function row_style_fields( $fields ) {

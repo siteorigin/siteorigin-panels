@@ -51,7 +51,6 @@ final class Grid {
 			);
 			$rules['margin-bottom'] = $options['inline-styles'] ? '' : $space;
 			$sheet->add_css( $selector, $rules );
-			Styles::add( $sheet, $selector, 'row', $style );
 			$stack   = ( $style['collapse_behaviour'] ?? '' ) !== 'no_collapse';
 			$reverse = self::reverse( $style );
 			$break   = $mobile;
@@ -95,7 +94,6 @@ final class Grid {
 				} else {
 					LegacyGrid::headings( $sheet, $cellId, 'cell', $cellStyle );
 				}
-				Styles::add( $sheet, $cellId, 'cell', $cellStyle );
 				if ( ! $legacy && $pairs && $stack && $reverse && count( $cells ) > 2 ) {
 					// Keep the original pairs together if the leading line has one item.
 					$sheet->add_css(
@@ -115,8 +113,7 @@ final class Grid {
 					--$remaining;
 					$target      = '#panel-' . $key . '-' . Layout::identifier( $wi );
 					$widgetStyle = (array) ( Layout::info( $widget )['style'] ?? array() );
-					Styles::add( $sheet, $target, 'widget', $widgetStyle );
-					$rules = (array) apply_filters( 'siteorigin_panels_css_widget_css', array(), $widgetStyle, $row, $ri, $cell, (int) $ci - 1, $widget, $wi, $data, $id );
+					$rules       = (array) apply_filters( 'siteorigin_panels_css_widget_css', array(), $widgetStyle, $row, $ri, $cell, (int) $ci - 1, $widget, $wi, $data, $id );
 					if ( $legacy ) {
 						LegacyGrid::headings( $sheet, $target, 'widget', $widgetStyle );
 						if ( ! isset( $rules['margin'] ) && ! isset( $rules['margin-bottom'] ) ) {

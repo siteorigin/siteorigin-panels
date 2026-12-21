@@ -48,15 +48,6 @@ final class StyleFields {
 		add_filter( 'siteorigin_panels_prebuilt_layout', array( $controls, 'convert_data' ) );
 		add_filter( 'siteorigin_panels_general_current_styles', array( $controls, 'style_migration' ), 10, 4 );
 		add_filter( 'siteorigin_panels_data_migration', array( $controls, 'panels_data_migrations' ) );
-		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
-			add_filter(
-				"siteorigin_panels_{$scope}_style_fields",
-				function ( $fields ) use ( $scope ) {
-					return (array) $fields + self::definitions( $scope );
-				},
-				5
-			);
-		}
 	}
 
 	public static function groups( string $scope, $id, array $args = array() ): array {
