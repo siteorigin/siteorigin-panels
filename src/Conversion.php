@@ -116,10 +116,11 @@ final class Conversion {
 		if ( $post->post_status === 'private' ) {
 			$warnings[] = __( 'This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy.', 'siteorigin-panels' );
 		}
-		// Changing visibility, even inside one timestamp tick, needs a new review.
+		// Language and visibility can change without updating the post timestamp.
+		$language   = DraftLanguage::read( $post );
 		$visibility = wp_hash( serialize( array( $post->post_status, $post->post_password ) ) );
-		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility ) ) );
-		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete' );
+		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility, $language ) ) );
+		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language' );
 	}
 
 	private static function draftMatches( int $id, \WP_Post $source ): bool {
@@ -244,6 +245,10 @@ final class Conversion {
 				wp_delete_post( $target, true );
 				return new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
 			}
+			if ( ! DraftLanguage::assign( $target, $plan['language'] ) ) {
+				wp_delete_post( $target, true );
+				return new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
+			}
 			$template = get_page_template_slug( $id );
 			if ( $template && ! validate_file( $template ) ) {
 				update_post_meta( $target, '_wp_page_template', $template );
@@ -284,6 +289,9 @@ final class Conversion {
 		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block' );
 		if ( ! $inPlace && ! is_wp_error( $result ) && ! self::draftMatches( $target, $post ) ) {
 			$result = new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
+		}
+		if ( ! $inPlace && ! is_wp_error( $result ) && ! DraftLanguage::matches( $target, $plan['language'] ) ) {
+			$result = new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
 		}
 		if ( is_wp_error( $result ) && ! $inPlace ) {
 			wp_delete_post( $target, true );

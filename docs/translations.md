@@ -19,3 +19,10 @@ The WPML configuration describes translatable page content. Run `wp eval-file te
 The editor uses the visitor language and direction for its preview while the controls stay in the account language. The preview endpoint accepts a selected Polylang slug only if it matches a configured language. Without a valid selection it consults the post, then the site. See the [Polylang function reference](https://polylang.pro/documentation/support/developers/function-reference/) and [WPML post language filter](https://wpml.org/wpml-hook/wpml_post_language_details/).
 
 Set up a local Polylang site with at least three languages including a right-to-left language. Run `wp eval-file tests/polylang.php --user=operator` and try a live language change in the editor. Check column order at the mobile breakpoint and verify that the admin UI retains the signed-in user's language.
+## Check conversion drafts
+
+A conversion draft should have its own translation group. Test each configured language with a Layout block, a refreshed classic copy and a static copy. Change the draft title, then check that the original translations are still linked to one another. Convert the original in place on the test site, restore it and compare both the layout and translation links.
+
+The Polylang integration test uses the installed plugin's [language and translation functions](https://polylang.pro/documentation/support/developers/function-reference/). It also verifies that a language change invalidates a previous conversion review.
+
+On an installation without a translation plugin, `tests/draft-language.php` supplies test doubles for WPML's [language lookup](https://wpml.org/wpml-hook/wpml_element_language_details/), [element type](https://wpml.org/wpml-hook/wpml_element_type/) and [language assignment](https://wpml.org/wpml-hook/wpml_set_element_language_details/) hooks. The test checks independent groups, provider refusals and changes during a save. Repeat the workflow with a licensed copy of WPML on staging to verify plugin behavior.

@@ -1,6 +1,7 @@
 <?php
 /** Real Polylang term groups, the plugin's metadata copier and independent translated layouts. */
 use SiteOrigin\Panels\Documents;
+use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Translations;
 use SiteOrigin\Panels\Sources;
@@ -21,6 +22,7 @@ $expect = static function ( $condition, $details ) use ( &$checks ) {
 	++$checks;
 };
 $pages  = array();
+$drafts = array();
 $docs   = array();
 try {
 	foreach ( $languages as $lang ) {
@@ -57,6 +59,40 @@ try {
 		update_post_meta( $id, 'panels_data', wp_slash( $docs[ $lang ] ) );
 	}
 	pll_save_post_translations( $pages );
+	$sorted = static function ( $post_id ) {
+		$links = pll_get_post_translations( $post_id );
+		ksort( $links );
+		return $links;
+	};
+	$group  = $sorted( reset( $pages ) );
+	foreach ( $pages as $lang => $id ) {
+		$before = Documents::read( $id );
+		$plan   = Conversion::describe( $id );
+		foreach ( array( 'refresh', 'block', 'portable' ) as $format ) {
+			$draft = Conversion::run( $id, $format, false, $plan['token'] );
+			$expect( is_int( $draft ) && $draft !== $id && $draft > 0, "Could not create the $lang $format draft." );
+			$drafts[] = $draft;
+			$expect( pll_get_post_language( $draft ) === $lang, "The $format copy defaulted to a different language from $lang." );
+			$members = pll_get_post_translations( $draft );
+			$expect( ! array_intersect( $pages, $members ) && count( $members ) <= 1, 'A draft was linked to an existing translation.' );
+			$expect( $sorted( $id ) === $group && Documents::read( $id ) === $before, 'The original document or translation group changed during conversion.' );
+			$updated = wp_update_post(
+				array(
+					'ID'         => $draft,
+					'post_title' => 'Another ' . $lang . ' walk',
+				),
+				true
+			);
+			$expect( $updated === $draft && pll_get_post_language( $draft ) === $lang && $sorted( $id ) === $group, 'Editing an independent copy changed a language or group.' );
+		}
+		$expect( Conversion::run( $id, 'block', true, $plan['token'] ) === $id && pll_get_post_language( $id ) === $lang, 'An in-place conversion changed a language.' );
+		$expect( Documents::restore( $id ) === $id && Documents::read( $id ) === $before && $sorted( $id ) === $group, 'Reversing an in-place conversion changed a translation.' );
+	}
+	$sample = end( $drafts );
+	$plan   = Conversion::describe( $sample );
+	pll_set_post_language( $sample, $languages[0] );
+	$stale = Conversion::run( $sample, 'builder', false, $plan['token'] );
+	$expect( is_wp_error( $stale ) && $stale->get_error_code() === 'so_conversion_stale', 'A stale conversion review did not account for the changed language.' );
 	$beforeLocale    = get_locale();
 	$beforeDirection = is_rtl();
 	foreach ( $pages as $lang => $id ) {
@@ -146,7 +182,7 @@ try {
 	$expect( ! in_array( 'panels_data', apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two ), true ), 'A changed language grouping was cached for too long.' );
 	WP_CLI::success( "$checks Polylang checks passed with " . count( $languages ) . ' languages.' );
 } finally {
-	foreach ( $pages as $id ) {
+	foreach ( array_merge( $drafts, $pages ) as $id ) {
 		wp_delete_post( $id, true );
 	}
 }

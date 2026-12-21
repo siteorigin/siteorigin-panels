@@ -101,6 +101,7 @@ This record links older commits on the develop branch to observable behavior in 
 | f31070f5, 6972a512, 61d5debc, 61bd57ad | Keep a single immutable copy for imported and WordPress revisions, skip preview saves and respect native revisioned fields. A missing snapshot must never look like an intentional move away from Page Builder. Decode historical JSON for validation and keep its exact bytes through copy refresh and restore. | `tests/revision-compat.php`, `tests/revisions.php`, `tests/post-preview.php` |
 | 913bfd31, 61d5debc | WordPress renders the first revision diff on the screen and fetches subsequent comparisons over AJAX. Show layout-only changes through both paths without adding synthetic fields to normal post saves. | `tests/revision-screen.browser.mjs` |
 | df057bfb, d050abdf, f96e5865, e08c5eaf, 642ca7ac | Keep an old JSON layout intact when copying a post or switching home pages. Return structured data to editors and the layout API, and preserve provider fields when only the row changes. | `tests/stored-layouts.php`, `tests/home.php`, `tests/integrations.php`, `tests/mirrors.php` |
+| 4cc27a85, f29d48b1, e3232c07, 9ca42461 | Draft conversion must preserve the language without enrolling a second page in a source translation group. Recheck it after WordPress writes the document, and invalidate review on a language change. | `tests/polylang.php`, `tests/draft-language.php` |
 
 ## Reviewing changes
 

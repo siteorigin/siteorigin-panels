@@ -61,6 +61,8 @@ Use the block editor to convert individual Layout blocks. A Gutenberg Group tran
 
 Conversion drafts retain the WordPress page password. If the site cannot retain that password or the unpublished draft status, Page Builder discards the new copy. For a private original, the copy starts as a draft. Choose **Private** in WordPress before publishing it to the same audience.
 
+For translated pages the draft keeps the source language and starts separately from the original translations. Check the language and translation links before publishing. If the language changed after review, reopen the review. Converting in place keeps the original translation relationship. See [multilingual test coverage](translations.md#check-conversion-drafts).
+
 Page Builder omits reader-specific and scheduled sections from shared HTML copies, generated excerpts and its search indexing output. A conditional Group also suppresses the nested Layout copy. Device-specific styling leaves the text available. A conditional section still exists in the editable data. Use WordPress permissions and appropriate content protection for private material. Display settings alone cannot provide access control.
 
 On staging, check a signed-out visit, an allowed reader and a reader outside the intended role or schedule. Check each language separately. Inspect pages that predate the upgrade, including any saved copies in external caches, and refresh their portable copies before deactivating plugins. Pages with block-level visibility settings must retain the Layout block. A converted draft inherits document-level visibility rules. Handwritten content outside the layout and copies managed by other plugins need their own checks.
