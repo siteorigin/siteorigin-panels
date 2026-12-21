@@ -59,6 +59,33 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	const postId = postNumber(context?.postId ?? (editorId || config.postId));
 	const canSave =
 		!!editorId && editorId === postId && !!registry.dispatch('core/editor')?.savePost;
+	async function savePost() {
+		const post = editor?.getCurrentPost?.();
+		const status = editor?.getEditedPostAttribute?.('status');
+		const publicTransition =
+			post?.status !== status && ['publish', 'future', 'private'].includes(status);
+		if (
+			publicTransition ||
+			postNumber(editor?.getCurrentPostId?.()) !== postId ||
+			editor?.isPostSavingLocked?.() ||
+			editor?.isSavingPost?.()
+		) {
+			throw new Error(
+				__(
+					'Use WordPress’s page controls to finish saving this post.',
+					'siteorigin-panels',
+				),
+			);
+		}
+		await registry.dispatch('core/editor').savePost();
+		if (editor?.didPostSaveRequestSucceed?.() === false)
+			throw new Error(
+				__(
+					'WordPress could not save this post. Review the page notices and try again.',
+					'siteorigin-panels',
+				),
+			);
+	}
 	const canConvert = wp.data.useSelect(
 		(select: (store: string) => any) => {
 			const blocks = select('core/block-editor');
@@ -173,7 +200,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					toggleSelection={toggleSelection}
 					preview={!editingNow}
 					edit={activate}
-					save={canSave ? () => registry.dispatch('core/editor').savePost() : undefined}
+					save={canSave ? savePost : undefined}
 					toBlocks={
 						canConvert
 							? (page) =>

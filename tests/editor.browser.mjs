@@ -1148,3 +1148,101 @@ test(
 		assert.equal((await layout(page)).widgets[0].panels_info.cell, 31);
 	},
 );
+
+const saveMode = (page) => dialog(page).getByRole('checkbox', { name: 'Save all changes now' });
+async function persisted(page, text) {
+	await page.waitForFunction((text) => {
+		const editor = wp.data.select('core/editor');
+		return (
+			!editor.isSavingPost() &&
+			editor.didPostSaveRequestSucceed() &&
+			editor.getCurrentPost()?.content?.includes(text)
+		);
+	}, text);
+}
+
+test(
+	'Gutenberg inline save is opt-in, follows the current editor and includes the latest edit',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'Add row').first().click();
+		assert.equal(await saveMode(page).isChecked(), false);
+		await textbox(page, 'Row label').fill('Landing page');
+		await saveMode(page).press('Space');
+		await control(dialog(page), 'Apply and save').click();
+		await persisted(page, 'Landing page');
+		const postId = await page.evaluate(() => wp.data.select('core/editor').getCurrentPostId());
+		assert.equal((await post(page, postId)).status, 'draft');
+		await board.locator('.sop-add-widget').first().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+		assert.equal(await saveMode(page).isChecked(), true);
+		await textbox(page, 'Title').fill('Morning light');
+		await textbox(page, 'Text').fill('Welcome to our first page.');
+		await control(dialog(page), 'Apply and save').click();
+		await persisted(page, 'Morning light');
+		await control(board, 'Live editor').click();
+		await dialog(page).locator('.sop-card-main').first().click();
+		await saveMode(page).uncheck();
+		await textbox(page, 'Title').fill('Evening light');
+		await apply(page);
+		await control(dialog(page), 'Save changes').click();
+		await persisted(page, 'Evening light');
+		const saved = await post(page, postId);
+		assert.equal(saved.status, 'draft');
+		assert.match(saved.content.raw, /Evening light/);
+		await gutenberg(page, postId);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').first().click();
+		assert.equal(await saveMode(page).isChecked(), false);
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Evening light');
+	},
+);
+
+test(
+	'Classic inline save never falls back to Publish when the draft control is disabled',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const id = Number(await page.locator('#post_ID').inputValue());
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').first().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+		await textbox(page, 'Title').fill('A private draft');
+		await textbox(page, 'Text').fill('Still editing.');
+		await saveMode(page).check();
+		await page.evaluate(() => {
+			window.attemptedPublish = false;
+			document.getElementById('publish').addEventListener(
+				'click',
+				(e) => {
+					e.preventDefault();
+					window.attemptedPublish = true;
+				},
+				{ capture: true },
+			);
+			document.getElementById('save-post').disabled = true;
+		});
+		await control(dialog(page), 'Apply and save').click();
+		await board.getByRole('alert').waitFor();
+		assert.equal(await page.evaluate(() => window.attemptedPublish), false);
+		assert.equal((await layout(page)).widgets[0].title, 'A private draft');
+		await page.evaluate(() => {
+			document.getElementById('save-post').disabled = false;
+		});
+		await board.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('A new draft');
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+			control(dialog(page), 'Apply and save').click(),
+		]);
+		await board.waitFor();
+		assert.equal((await post(page, id)).status, 'draft');
+		assert.equal((await layout(page)).widgets[0].title, 'A new draft');
+	},
+);

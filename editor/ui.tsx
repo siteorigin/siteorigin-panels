@@ -88,7 +88,13 @@ export function Tool({ icon, label, ...props }: ButtonProps & { icon: Mark; labe
 	return <Button tone="icon" icon={icon} label={label} {...props} />;
 }
 
+export type SavePreference = {
+	checked: boolean;
+	change: (value: boolean) => void;
+	busy: boolean;
+};
 type ModalProps = {
+	savePreference?: SavePreference;
 	title: string;
 	close: () => void;
 	children: ReactNode;
@@ -107,6 +113,7 @@ export function Dialog({
 	size = 'large',
 	busy = false,
 	classname = '',
+	savePreference,
 }: ModalProps) {
 	const Modal = wp.components.Modal;
 	const pending = useRef(busy);
@@ -120,13 +127,34 @@ export function Dialog({
 				if (!pending.current) close();
 			}}
 		>
-			<div className="sop sop-dialog" data-so-dialog="">
+			<div className="sop sop-dialog wp-core-ui" data-so-dialog="">
 				<div className="sop-dialog__body" aria-busy={busy}>
 					{children}
 				</div>
 				{(actions || aside) && (
 					<div className="sop-dialog__bar">
-						<div className="sop-actions">{aside}</div>
+						<div className="sop-actions">
+							{aside}
+							{savePreference && (
+								<label
+									className="sop-check"
+									title={__(
+										'Save all changes to this page when you apply.',
+										'siteorigin-panels',
+									)}
+								>
+									<input
+										type="checkbox"
+										checked={savePreference.checked}
+										disabled={busy || savePreference.busy}
+										onChange={(event) =>
+											savePreference.change(event.target.checked)
+										}
+									/>
+									{__('Save all changes now', 'siteorigin-panels')}
+								</label>
+							)}
+						</div>
 						<div className="sop-actions sop-main-actions">{actions}</div>
 					</div>
 				)}

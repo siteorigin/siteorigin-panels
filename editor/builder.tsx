@@ -179,6 +179,12 @@ function Editor({
 	const [info, say] = useState('');
 	const [error, fail] = useState('');
 	const [saving, busy] = useState(false);
+	// Save Now is local to this editor session. It is never inherited by
+	// nested layout fields or a different post.
+	const [saveNow, chooseSave] = useState(false);
+	const savePreference = save
+		? { checked: saveNow, change: chooseSave, busy: saving }
+		: undefined;
 	const [intent, plan] = useState<'classic' | 'block' | null>(null);
 	const [collapsed, collapse] = useState(false);
 	const hostState = useRef(history);
@@ -236,7 +242,7 @@ function Editor({
 		close();
 		wp.hooks?.doAction('siteorigin.panels.changed', data, { kind, label });
 	}
-	function apply(next: Page, label: string, group?: string) {
+	function apply(next: Page, label: string, group?: string, fromDialog = false) {
 		if (!history || hostState.current !== history) {
 			invalid(
 				__('The layout changed. Reopen the settings to continue.', 'siteorigin-panels'),
@@ -250,6 +256,7 @@ function Editor({
 			return;
 		}
 		publish(commit(history, next, label, group), label);
+		if (fromDialog && save && saveNow) void saveHost();
 	}
 	function step(delta: number) {
 		if (!supports.history) return;
@@ -314,11 +321,16 @@ function Editor({
 	if (!history) return <InvalidLayout value={value} />;
 	const page = current(history);
 	const count = targets(page).length;
-	function insertWidget(to: Target, widget: Widget) {
+	function insertWidget(to: Target, widget: Widget, fromDialog = false) {
 		let updated = page;
 		if (to.row === page.rows.length) updated = rowInsert(page, page.rows.length, newRow());
 		choose({ row: to.row, column: to.column });
-		apply(widgetInsert(updated, to, widget), __('Add widget', 'siteorigin-panels'));
+		apply(
+			widgetInsert(updated, to, widget),
+			__('Add widget', 'siteorigin-panels'),
+			undefined,
+			fromDialog,
+		);
 	}
 	async function copyItem(item: Widget | Row | Page) {
 		try {
@@ -345,6 +357,7 @@ function Editor({
 			case 'row':
 				return (
 					<RowDialog
+						savePreference={savePreference}
 						row={state.index === undefined ? undefined : page.rows[state.index]}
 						initialStyles={state.styles}
 						close={close}
@@ -354,11 +367,15 @@ function Editor({
 								apply(
 									rowInsert(page, page.rows.length, row),
 									__('Add row', 'siteorigin-panels'),
+									undefined,
+									true,
 								);
 							} else
 								apply(
 									rowEdit(page, state.index, row),
 									__('Edit row', 'siteorigin-panels'),
+									undefined,
+									true,
 								);
 						}}
 					/>
@@ -366,6 +383,7 @@ function Editor({
 			case 'column':
 				return (
 					<ColumnDialog
+						savePreference={savePreference}
 						row={page.rows[state.where.row]}
 						index={state.where.column}
 						close={close}
@@ -373,6 +391,8 @@ function Editor({
 							apply(
 								rowEdit(page, state.where.row, row),
 								__('Style column', 'siteorigin-panels'),
+								undefined,
+								true,
 							)
 						}
 					/>
@@ -395,6 +415,7 @@ function Editor({
 			case 'widget':
 				return (
 					<WidgetDialog
+						savePreference={savePreference}
 						key={state.widget.key}
 						Nested={LayoutField}
 						contentOnly={!supports.addWidget}
@@ -405,10 +426,12 @@ function Editor({
 						back={state.create ? () => begin(state.to) : undefined}
 						apply={(widget) =>
 							state.create
-								? insertWidget(state.to, widget)
+								? insertWidget(state.to, widget, true)
 								: apply(
 										widgetEdit(page, state.to, widget),
 										__('Edit widget', 'siteorigin-panels'),
+										undefined,
+										true,
 									)
 						}
 					/>
@@ -741,7 +764,10 @@ function Editor({
 		liveLock.current = true;
 		busy(true);
 		try {
+			// Let WordPress finish propagating the newly applied attributes.
+			await new Promise<void>((done) => requestAnimationFrame(() => done()));
 			await save();
+			fail('');
 		} catch (reason) {
 			fail(failure(reason));
 		} finally {
@@ -771,6 +797,7 @@ function Editor({
 			{!live &&
 				(preview && page.rows.length ? (
 					<div className="sop-block-preview">
+						{notifications}
 						<Preview
 							supports={supports}
 							page={page}
@@ -831,6 +858,7 @@ function Editor({
 							</aside>
 						)}
 						<div className="sop-live-preview">
+							{collapsed && notifications}
 							<Preview
 								supports={supports}
 								page={page}

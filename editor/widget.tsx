@@ -28,7 +28,17 @@ import {
 } from './layout.ts';
 import { Preview } from './preview.tsx';
 import { Styles } from './styles.tsx';
-import { Button, Confirm, Dialog, Icon, Message, Search, Switch, Tool } from './ui.tsx';
+import {
+	Button,
+	Confirm,
+	Dialog,
+	Icon,
+	Message,
+	Search,
+	Switch,
+	Tool,
+	type SavePreference,
+} from './ui.tsx';
 
 const { useEffect, useMemo, useRef, useState } = wp.element;
 const { __, sprintf } = wp.i18n;
@@ -204,6 +214,7 @@ type WidgetInput = {
 	Nested: React.ComponentType<LayoutInput>;
 	initialStyles?: boolean;
 	contentOnly?: boolean;
+	savePreference?: SavePreference;
 	back?: () => void;
 };
 export function WidgetDialog({
@@ -214,6 +225,7 @@ export function WidgetDialog({
 	Nested,
 	initialStyles = false,
 	contentOnly = false,
+	savePreference,
 	back,
 }: WidgetInput) {
 	const name = className(widget.info.class);
@@ -272,7 +284,7 @@ export function WidgetDialog({
 		else confirm(true);
 	}
 	async function submit() {
-		if (waiting || !ready || readOnly) return;
+		if (waiting || !ready || readOnly || savePreference?.busy) return;
 		busy(true);
 		failed('');
 		const controller = new AbortController();
@@ -373,6 +385,7 @@ export function WidgetDialog({
 	}
 	return (
 		<Dialog
+			savePreference={readOnly ? undefined : savePreference}
 			size={isLayout ? 'wide' : 'large'}
 			title={
 				create
@@ -391,14 +404,16 @@ export function WidgetDialog({
 							<Button
 								icon={create ? 'add' : 'check'}
 								tone="primary"
-								disabled={!ready || waiting}
+								disabled={!ready || waiting || savePreference?.busy}
 								onClick={submit}
 							>
 								{waiting
 									? __('Applying…', 'siteorigin-panels')
-									: create
-										? __('Add widget', 'siteorigin-panels')
-										: __('Apply changes', 'siteorigin-panels')}
+									: savePreference?.checked
+										? __('Apply and save', 'siteorigin-panels')
+										: create
+											? __('Add widget', 'siteorigin-panels')
+											: __('Apply changes', 'siteorigin-panels')}
 							</Button>
 						</>
 					)}

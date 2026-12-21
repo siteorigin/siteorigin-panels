@@ -11,7 +11,16 @@ import {
 	type Row,
 } from './layout.ts';
 import { Styles } from './styles.tsx';
-import { Button, Dialog, Icon, Message, Switch, Tool, columnName } from './ui.tsx';
+import {
+	Button,
+	Dialog,
+	Icon,
+	Message,
+	Switch,
+	Tool,
+	columnName,
+	type SavePreference,
+} from './ui.tsx';
 const { __, sprintf } = wp.i18n;
 const { useState, useRef } = wp.element;
 type RowInput = {
@@ -19,6 +28,7 @@ type RowInput = {
 	initialColumn?: number;
 	close: () => void;
 	apply: (row: Row) => void;
+	savePreference?: SavePreference;
 	initialStyles?: boolean;
 };
 
@@ -220,6 +230,7 @@ function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (ro
 export function RowDialog({
 	row,
 	initialColumn = 0,
+	savePreference,
 	initialStyles = false,
 	close,
 	apply,
@@ -283,6 +294,7 @@ export function RowDialog({
 	const validFactor = Number(customRatio) >= 1 && Number(customRatio) <= 5;
 	return (
 		<Dialog
+			savePreference={savePreference}
 			title={row ? __('Edit row', 'siteorigin-panels') : __('Add row', 'siteorigin-panels')}
 			size="large"
 			close={softClose}
@@ -295,11 +307,13 @@ export function RowDialog({
 						icon={row ? 'check' : 'add'}
 						tone="primary"
 						onClick={() => apply(base)}
-						disabled={count === 0}
+						disabled={count === 0 || savePreference?.busy}
 					>
-						{row
-							? __('Apply changes', 'siteorigin-panels')
-							: __('Add row', 'siteorigin-panels')}
+						{savePreference?.checked
+							? __('Apply and save', 'siteorigin-panels')
+							: row
+								? __('Apply changes', 'siteorigin-panels')
+								: __('Add row', 'siteorigin-panels')}
 					</Button>
 				</>
 			}
@@ -611,16 +625,19 @@ export function ColumnDialog({
 	index,
 	close,
 	apply,
+	savePreference,
 }: {
 	row: Row;
 	index: number;
 	close: () => void;
 	apply: (row: Row) => void;
+	savePreference?: SavePreference;
 }) {
 	const column = row.columns[index];
 	const [style, set] = useState(fields(column.fields.style));
 	return (
 		<Dialog
+			savePreference={savePreference}
 			title={sprintf(__('Column %d styles', 'siteorigin-panels'), index + 1)}
 			close={close}
 			actions={
@@ -631,6 +648,7 @@ export function ColumnDialog({
 					<Button
 						icon="check"
 						tone="primary"
+						disabled={savePreference?.busy}
 						onClick={() =>
 							apply({
 								...row,
@@ -642,7 +660,9 @@ export function ColumnDialog({
 							})
 						}
 					>
-						{__('Apply changes', 'siteorigin-panels')}
+						{savePreference?.checked
+							? __('Apply and save', 'siteorigin-panels')
+							: __('Apply changes', 'siteorigin-panels')}
 					</Button>
 				</>
 			}
