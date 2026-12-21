@@ -1007,14 +1007,24 @@
 	overflow: auto;
 	overscroll-behavior: contain;
 }
+.sop .sop-inline-viewport {
+	position: relative;
+	width: 100%;
+}
+.sop .sop-inline-viewport,
 .sop .sop-viewport--fit {
 	overflow: hidden;
 	overflow: clip;
 }
+.sop .sop-inline-viewport .sop-frame,
 .sop .sop-viewport .sop-frame {
 	max-width: none;
 	transition: none;
 }
+.sop .sop-inline-viewport .sop-frame {
+	transform: translateX(-50%);
+}
+.sop .sop-inline-viewport .sop-frame,
 .sop .sop-viewport--fit .sop-frame {
 	position: absolute;
 	top: 0;

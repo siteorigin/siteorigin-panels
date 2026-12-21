@@ -96,6 +96,7 @@ export type Config = {
 	settings: Data;
 	layouts: Record<string, { name: string; description?: string }>;
 	previewStyles: string[];
+	previewThemeCss?: string;
 	ajaxUrl: string;
 	nonce: string;
 };

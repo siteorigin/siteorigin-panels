@@ -71,8 +71,8 @@ export function shell(
 		policy +
 		'">' +
 		links +
-		'<style>html,body{margin:0;padding:0}body{font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%}img{max-width:100%;height:auto}[data-so-embed]{display:grid;place-items:center;text-align:center;overflow-wrap:anywhere;background:#e9eff5;color:#43566a;border:1px solid #ccdae7;padding:12px;box-sizing:border-box;max-width:100%;min-height:64px;max-height:75vh;font:500 15px/1.5 system-ui,sans-serif}</style>' +
-		'<style data-so-managed></style>' +
+		'<style>html,body{margin:0!important;padding:0!important}:where(body){font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%}img{max-width:100%;height:auto}[data-so-embed]{display:grid;place-items:center;text-align:center;overflow-wrap:anywhere;background:#e9eff5;color:#43566a;border:1px solid #ccdae7;padding:12px;box-sizing:border-box;max-width:100%;min-height:64px;max-height:75vh;font:500 15px/1.5 system-ui,sans-serif}</style>' +
+		'<style data-so-theme></style><style data-so-managed></style>' +
 		(interactive
 			? '<style>[data-so-edit]{cursor:pointer}[data-so-edit]:is(:hover,:focus-visible){outline:2px solid #1574b9!important;outline-offset:-2px;box-shadow:0 0 0 3px #fff8}[data-so-edit] :is(a,button,input,textarea,select){pointer-events:none!important}</style>'
 			: '') +
@@ -80,8 +80,15 @@ export function shell(
 	);
 }
 
-export function replaceContents(doc: Document, html: string, css: string, embed: string) {
+export function replaceContents(
+	doc: Document,
+	html: string,
+	css: string,
+	embed: string,
+	themeCss = '',
+) {
 	const root = doc.querySelector<HTMLElement>('main[data-so-preview]');
+	const theme = doc.head?.querySelector<HTMLStyleElement>('style[data-so-theme]');
 	const managed = doc.head?.querySelector<HTMLStyleElement>('style[data-so-managed]');
 	if (!root || !managed) return;
 	const inert = doc.createElement('template');
@@ -116,6 +123,7 @@ export function replaceContents(doc: Document, html: string, css: string, embed:
 					'contenteditable',
 					'data-so-edit',
 					'data-so-managed',
+					'data-so-theme',
 					'data-so-preview',
 					'data-so-embed',
 					'formaction',
@@ -132,6 +140,7 @@ export function replaceContents(doc: Document, html: string, css: string, embed:
 	}
 	// The full response includes row wrappers, column styles and widget CSS.
 	// Replace them together, including removal of rules no longer returned.
+	if (theme && theme.textContent !== themeCss) theme.textContent = themeCss;
 	managed.textContent = css;
 	root.replaceChildren(inert.content);
 	return root;

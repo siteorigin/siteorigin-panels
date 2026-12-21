@@ -21,6 +21,7 @@ type Props = {
 	edit?: (target: Target) => void;
 	device?: Device;
 	live?: boolean;
+	inline?: boolean;
 	fit?: boolean;
 	measured?: (size: string) => void;
 	dismiss?: () => void;
@@ -52,6 +53,7 @@ export function Preview({
 	edit,
 	device = 'desktop',
 	live = false,
+	inline = false,
 	fit = true,
 	measured,
 	dismiss,
@@ -61,18 +63,41 @@ export function Preview({
 	const postId = usePostId();
 	const frame = useRef<HTMLIFrameElement>(null);
 	const holder = useRef<HTMLDivElement>(null);
-	const [space, resize] = useState({ width: 0, height: 0 });
+	const [space, resize] = useState({ width: 0, height: 0, canvas: 0 });
 	const { pixels, scale } = viewport(device, space.width, fit, config.settings);
 	useLayoutEffect(() => {
 		const node = holder.current;
-		if (!node || !live) return;
-		const observer = new ResizeObserver(([entry]) => {
-			const { width, height } = entry.contentRect;
-			resize({ width: Math.floor(width), height: Math.floor(height) });
-		});
+		if (!node || !(live || inline)) return;
+		const host = node.ownerDocument.defaultView;
+		// In an inline block the canvas sets the CSS viewport, while the
+		// theme's constrained content column sets the available row width.
+		// They can change separately when toggling device or sidebar modes.
+		function sync() {
+			if (!node) return;
+			const width = node.clientWidth;
+			const height = live ? node.clientHeight : 0;
+			const canvas = inline ? Math.max(width, host?.innerWidth || 0) : 0;
+			resize((prev) =>
+				prev.width === width && prev.height === height && prev.canvas === canvas
+					? prev
+					: { width, height, canvas },
+			);
+		}
+		const observer = new ResizeObserver(sync);
 		observer.observe(node);
-		return () => observer.disconnect();
-	}, [live]);
+		if (inline) host?.addEventListener('resize', sync);
+		sync();
+		return () => {
+			observer.disconnect();
+			host?.removeEventListener('resize', sync);
+		};
+	}, [live, inline]);
+	useLayoutEffect(() => {
+		if (!inline) return;
+		const root =
+			frame.current?.contentDocument?.querySelector<HTMLElement>('main[data-so-preview]');
+		if (root) root.style.width = space.width + 'px';
+	}, [inline, space.width]);
 	useEffect(() => {
 		if (live && measured && space.width > 0)
 			measured(
@@ -174,8 +199,10 @@ export function Preview({
 			result.response.html,
 			result.response.css,
 			wp.i18n.__('Open the WordPress preview to view embedded media.', 'siteorigin-panels'),
+			config.previewThemeCss,
 		);
 		if (!root) return;
+		if (inline) root.style.width = space.width + 'px';
 		const addresses = indexTargets(result.page);
 		const layout = root.querySelector('.panel-layout');
 		const allowed = supports ?? permissions();
@@ -233,7 +260,7 @@ export function Preview({
 		function measure() {
 			if (!root) return;
 			const next = Math.ceil(root.getBoundingClientRect().height);
-			size(Math.max(92, Math.min(1600, next + 4)));
+			size(Math.max(92, Math.min(inline ? 12000 : 1600, next + 4)));
 			if (scroll.current > 0) {
 				frame.current?.contentWindow?.scrollTo(0, scroll.current);
 				scroll.current = 0;
@@ -267,7 +294,7 @@ export function Preview({
 						? Math.ceil(space.height / scale)
 						: '100%'
 					: height,
-				width: live ? pixels : '100%',
+				width: live ? pixels : space.canvas || '100%',
 				transform: live && fit ? 'translateX(-50%) scale(' + scale + ')' : undefined,
 			}}
 		/>
@@ -294,6 +321,14 @@ export function Preview({
 			)}
 			{live ? (
 				<div ref={holder} className={'sop-viewport' + (fit ? ' sop-viewport--fit' : '')}>
+					{preview}
+				</div>
+			) : inline ? (
+				<div
+					ref={holder}
+					className="sop-inline-viewport"
+					style={{ height: result ? height : 0 }}
+				>
 					{preview}
 				</div>
 			) : (

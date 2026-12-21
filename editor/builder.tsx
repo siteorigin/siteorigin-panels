@@ -963,6 +963,7 @@ function Editor({
 						<div className="sop-block-preview">
 							{notifications}
 							<Preview
+								inline={kind === 'block'}
 								supports={supports}
 								page={page}
 								edit={editWidget}

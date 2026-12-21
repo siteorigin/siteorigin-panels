@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
-import { control, dialog, textbox, apply, layout, draft, addText, menu } from './editor-page.mjs';
+import {
+	control,
+	dialog,
+	textbox,
+	apply,
+	layout,
+	draft,
+	addText,
+	menu,
+	gutenberg,
+	insert,
+} from './editor-page.mjs';
 
 const previewRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i;
 
@@ -414,5 +425,100 @@ test(
 		);
 		await preview.getByText('Upper creek', { exact: true }).click();
 		assert.equal(await textbox(page, 'Title').inputValue(), 'Upper creek');
+	},
+);
+
+test(
+	'The inline Gutenberg preview follows the canvas viewport while retaining the block content width',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 1440, height: 990 } });
+		const board = await gutenberg(page);
+		const theme = await page.evaluate(() => {
+			const config = window.SiteOriginPanelsConfig;
+			config.settings['layout-block-default-mode'] = 'preview';
+			// A global stylesheet may contain text resembling end tags. It
+			// belongs in a managed style node, never in the HTML source.
+			config.previewThemeCss =
+				(config.previewThemeCss || '') +
+				'/* </style><div data-so-leak></div> */\n:root{--so-test-theme:905}';
+			return config.previewThemeCss;
+		});
+		const panelsData = {
+			grids: [{ cells: 2, style: { gutter: '24px' } }],
+			grid_cells: [
+				{ grid: 0, weight: 0.5 },
+				{ grid: 0, weight: 0.5 },
+			],
+			widgets: ['Harbour', 'Lagoon'].map((title, cell) => ({
+				title,
+				text: '<p>Along the shoreline.</p>',
+				panels_info: { class: 'WP_Widget_Text', grid: 0, cell, id: cell },
+			})),
+		};
+		await insert(page, { panelsData });
+		await board.evaluate((node) => {
+			node.style.width = 'min(548px, 100%)';
+		});
+		const preview = board.frameLocator('iframe.sop-frame');
+		await preview.locator('[data-so-edit="1"]').waitFor();
+		assert.equal(await preview.locator('style[data-so-theme]').textContent(), theme);
+		assert.equal(await preview.locator('[data-so-leak]').count(), 0);
+		assert.equal(
+			await preview
+				.locator('html')
+				.evaluate((el) => getComputedStyle(el).getPropertyValue('--so-test-theme').trim()),
+			'905',
+		);
+		async function measure(mobile) {
+			// The Gutenberg sidebar animates the canvas width on resize.
+			// Sample one settled frame, including its geometry, atomically.
+			const snapshot = await page.waitForFunction((mobile) => {
+				const owner =
+					document.querySelector('iframe[name="editor-canvas"]')?.contentDocument ||
+					document;
+				const el = owner.querySelector('iframe.sop-frame');
+				const doc = el?.contentDocument;
+				if (!doc || owner.defaultView.innerWidth !== el.contentWindow.innerWidth) return;
+				if (mobile !== owner.defaultView.innerWidth <= 780) return;
+				const main = doc.querySelector('main[data-so-preview]');
+				if (doc.querySelectorAll('.panel-grid-cell').length !== 2) return;
+				const [first, second] = [...doc.querySelectorAll('.panel-grid-cell')].map((e) =>
+					e.getBoundingClientRect(),
+				);
+				const clip = el.parentElement.getBoundingClientRect();
+				if (Math.abs(main.clientWidth - clip.width) >= 1) return;
+				const origin = el.getBoundingClientRect().left + main.getBoundingClientRect().left;
+				return {
+					host: el.ownerDocument.defaultView.innerWidth,
+					viewport: el.contentWindow.innerWidth,
+					content: main.clientWidth,
+					clip: clip.width,
+					offset: origin - clip.left,
+					gutter: Math.abs(second.left - first.left) - first.width,
+					row: first.top === second.top,
+					column: first.width,
+				};
+			}, mobile);
+			const bounds = await snapshot.jsonValue();
+			await snapshot.dispose();
+			assert.equal(bounds.viewport, bounds.host);
+			assert.ok(bounds.clip > 250 && bounds.clip <= 548);
+			assert.ok(Math.abs(bounds.content - bounds.clip) < 1);
+			assert.ok(Math.abs(bounds.offset) < 1);
+			assert.equal(bounds.row, !mobile);
+			if (mobile) assert.ok(Math.abs(bounds.column - bounds.content) < 1);
+			else {
+				assert.ok(Math.abs(bounds.gutter - 24) < 1);
+				assert.ok(Math.abs(bounds.column * 2 + 24 - bounds.content) < 1);
+			}
+		}
+		await measure(false);
+		await page.setViewportSize({ width: 570, height: 850 });
+		await measure(true);
+		await page.setViewportSize({ width: 1440, height: 990 });
+		await measure(false);
+		await preview.locator('[data-so-edit="1"]').click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Lagoon');
 	},
 );
