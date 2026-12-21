@@ -116,8 +116,15 @@ final class MissingWidget {
 					'SiteOrigin_Widget_Tabs_Widget'      => 'tabs',
 				);
 				foreach ( self::entries( $data, $list[ $class ] ?? 'items' ) as $entry ) {
-					$content = self::inner( $entry['content_layout'] ?? $entry['layout'] ?? null, $depth );
-					$body   .= self::heading( $entry ) . ( $content ?: wpautop( self::text( $entry, 'content_text' ) ) );
+					// A missing, hidden or empty layout is still the selected mode.
+					// Older panels without a mode used the text editor.
+					$type  = $entry['content_type'] ?? 'text';
+					$body .= self::heading( $entry );
+					if ( $type === 'layout' ) {
+						$body .= self::inner( $entry['content_layout'] ?? $entry['layout'] ?? null, $depth );
+					} elseif ( $type === 'text' || $type === '' ) {
+						$body .= wpautop( self::text( $entry, 'content_text' ) );
+					}
 				}
 				break;
 			case 'SiteOrigin_Widget_Features_Widget':

@@ -4,6 +4,7 @@ use SiteOrigin\Panels\Abilities;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Events;
 use SiteOrigin\Panels\Layouts;
+use SiteOrigin\Panels\MissingWidget;
 use SiteOrigin\Panels\Portable;
 use SiteOrigin\Panels\Renderer;
 use SiteOrigin\Panels\Sources;
@@ -93,6 +94,54 @@ try {
 	$copy   = Portable::layout( $layout );
 	foreach ( array( $public, $copy ) as $body ) {
 		$expect( strpos( $body, 'Tide at noon' ) !== false && ! preg_match( '/Internal chart label|Draft legend|Unused series/', $body ), 'Keep surrounding content without inventing a public fallback.' );
+	}
+	// The panel editor retains both inputs when the author changes modes.
+	$panels = array(
+		'SiteOrigin_Widget_Accordion_Widget'         => 'panels',
+		'SiteOrigin_Widget_Tabs_Widget'              => 'tabs',
+		'SiteOrigin_Widget_Anything_Carousel_Widget' => 'items',
+	);
+	foreach ( $panels as $class => $field ) {
+		$selected = array(
+			'content_type'   => 'layout',
+			'content_text'   => 'Previous text',
+			'content_layout' => $double,
+		);
+		$entries  = array(
+			$selected,
+			array(
+				'content_type'   => 'text',
+				'content_text'   => 'Selected text',
+				'content_layout' => $layout,
+			),
+			array(
+				'content_text'   => 'Original text',
+				'content_layout' => $single,
+			),
+			array(
+				'content_type' => 'layout',
+				'title'        => 'Empty panel',
+				'content_text' => 'Previous text',
+			),
+			array(
+				'content_type'   => 'layout',
+				'content_layout' => '{"grids":[',
+				'content_text'   => 'Previous text',
+			),
+			array(
+				'content_type'   => 'external',
+				'content_layout' => $single,
+				'content_text'   => 'Previous text',
+			),
+		);
+		$data     = array( $field => $entries );
+		$readable = MissingWidget::body( $class, $data, 0 );
+		$expect( strpos( $readable, 'Previous text' ) === false, $class . ' revived the text of a different panel mode.' );
+		$expect( substr_count( $readable, 'Tide at noon' ) === 1, $class . ' should include only the selected layout.' );
+		$expect( strpos( $readable, 'Selected text' ) !== false && strpos( $readable, 'Original text' ) !== false && strpos( $readable, 'Empty panel' ) !== false, $class . ' lost surrounding editorial content.' );
+		if ( ! function_exists( 'siteorigin_widgets_render_fallback' ) ) {
+			$expect( Portable::widget( $class, $data ) === Portable::safe( $readable ), 'The public copy differs while the Bundle is off.' );
+		}
 	}
 	$chart = static function ( $html, $class, $values ) {
 		return $class === 'Unavailable_Chart_Widget' ? esc_html( $values['data']['label'] ) : $html;
