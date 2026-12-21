@@ -208,6 +208,14 @@ $doc['widgets'][]    = array(
 	),
 	'text'        => 'Path open [toggle_visibility logged="in"]Team pass needed[/toggle_visibility] from sunrise.',
 );
+$doc['widgets'][]    = array(
+	'panels_info' => array(
+		'class' => 'WP_Widget_Block',
+		'grid'  => 0,
+		'cell'  => 0,
+	),
+	'content'     => '<!-- wp:paragraph --><p>From the journal</p><!-- /wp:paragraph --><!-- wp:latest-posts {"postsToShow":10} /-->',
+);
 $classic             = wp_insert_post(
 	array(
 		'post_type'   => 'page',
@@ -220,6 +228,17 @@ if ( is_wp_error( $classic ) ) {
 	throw new RuntimeException( $classic->get_error_message() );
 }
 try {
+	$article = wp_insert_post(
+		array(
+			'post_type'   => 'post',
+			'post_title'  => 'High water ' . $suffix,
+			'post_status' => 'publish',
+		),
+		true
+	);
+	if ( is_wp_error( $article ) ) {
+		throw new RuntimeException( $article->get_error_message() );
+	}
 	$saved = Admin::single()->save( $classic, $doc );
 	if ( empty( $saved['grids'][ $extra ]['style']['disable_logged_out'] ) || empty( $saved['widgets'][ count( $specs ) + 1 ]['panels_info']['style']['toggle_scheduling_toggle_date_from'] ) ) {
 		throw new RuntimeException( 'The saved page lost a visibility setting.' );
@@ -241,9 +260,19 @@ try {
 			'url' => get_permalink( $id ),
 		);
 	}
-	echo wp_json_encode( $pages, JSON_UNESCAPED_SLASHES );
+	echo wp_json_encode(
+		array(
+			'pages'   => $pages,
+			'article' => $article,
+			'archive' => get_post_type_archive_link( 'post' ),
+		),
+		JSON_UNESCAPED_SLASHES
+	);
 } catch ( Throwable $error ) {
 	wp_delete_post( $classic, true );
+	if ( ! empty( $article ) && is_int( $article ) ) {
+		wp_delete_post( $article, true );
+	}
 	if ( ! empty( $block ) && is_int( $block ) ) {
 		wp_delete_post( $block, true );
 	}

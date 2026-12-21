@@ -224,7 +224,7 @@ final class Portable {
 					$output = $title . $text( 'content' );
 					break;
 				case 'WP_Widget_Block':
-					$output = $text( 'content' );
+					$output = PortableBlocks::content( $text( 'content' ) );
 					break;
 				case 'SiteOrigin_Widget_Editor_Widget':
 				case 'AMP_Widget_Text':

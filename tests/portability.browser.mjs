@@ -53,6 +53,7 @@ const labels = [
 	'Keep to the path.',
 	'Path open',
 	'from sunrise.',
+	'From the journal',
 ];
 
 test(
@@ -72,8 +73,8 @@ test(
 		assert.equal(cli('eval', 'echo (int) is_multisite();'), '0');
 		for (const slug of [panels, bundle]) cli('plugin', 'is-active', slug);
 		const fixture = fileURLToPath(new URL('./browser/portable.php', import.meta.url));
-		const pages = JSON.parse(cli('eval-file', fixture, randomUUID()));
-		assert.equal(pages.length, 2);
+		const trace = randomUUID();
+		const { pages, article, archive } = JSON.parse(cli('eval-file', fixture, trace));
 		const flags = [true, true];
 		const setActive = (column, enabled) => {
 			if (flags[column] === enabled) return;
@@ -84,7 +85,10 @@ test(
 			setActive(0, true);
 			setActive(1, true);
 			for (const { id } of pages) cli('post', 'delete', String(id), '--force');
+			cli('post', 'delete', String(article), '--force');
 		});
+		assert.equal(pages.length, 2);
+		assert.equal(new URL(archive).origin, expected.origin);
 		const browser = await engine.launch();
 		t.after(() => browser.close());
 		const tab = await browser.newPage({ viewport: { width: 390, height: 840 } });
@@ -124,6 +128,28 @@ test(
 					});
 				}
 				const text = await content.textContent();
+				if (pb) {
+					assert.ok(
+						text.includes('High water ' + trace),
+						'WordPress must run the current query',
+					);
+				} else {
+					assert.ok(
+						!text.includes('High water ' + trace),
+						'No saved list of query results',
+					);
+					const links = await content
+						.locator('.so-content a')
+						.evaluateAll((nodes) =>
+							nodes
+								.filter((node) => node.textContent.trim())
+								.map((node) => node.href),
+						);
+					assert.ok(
+						links.includes(new URL(archive).href),
+						'Missing link to the posts archive',
+					);
+				}
 				for (const label of labels) {
 					if (!text.includes(label)) missing.push({ pb, wb, id, label });
 				}
@@ -164,5 +190,15 @@ test(
 			}
 		}
 		assert.deepEqual(missing, []);
+		// The post was renamed while Page Builder was off. Neither layout
+		// should need another save to show its current title.
+		cli('post', 'update', String(article), '--post_title=Low water ' + trace);
+		setActive(0, true);
+		for (const { url } of pages) {
+			await tab.goto(url, { waitUntil: 'domcontentloaded' });
+			const text = await tab.locator('main').first().textContent();
+			assert.ok(text.includes('Low water ' + trace));
+			assert.ok(!text.includes('High water ' + trace));
+		}
 	},
 );

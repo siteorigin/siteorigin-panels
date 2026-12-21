@@ -217,6 +217,8 @@ final class Conversion {
 			} elseif ( ! Widgets::resolve( $class, $widget ) ) {
 				/* translators: %s is a WordPress widget class name. */
 				$warnings[ $class ] = sprintf( __( 'The widget %s is unavailable. Its settings will be kept in layout formats.', 'siteorigin-panels' ), $class );
+			} elseif ( $class === 'WP_Widget_Block' && PortableBlocks::live( $widget['content'] ?? null ) ) {
+				$warnings['live-block'] = PortableBlocks::notice();
 			} elseif ( Portable::widget( $class, Widgets::values( $widget ) ) === '' ) {
 				/* translators: %s is a WordPress widget class name. */
 				$warnings[ $class ] = sprintf( __( 'The widget %s has no static content. Its live output requires the widget plugin.', 'siteorigin-panels' ), $class );

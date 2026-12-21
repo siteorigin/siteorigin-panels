@@ -424,6 +424,9 @@ class Admin {
 			if ( Audience::document( $id ) || Audience::contains( $data ) ) {
 				throw new \InvalidArgumentException( __( 'Keep this layout in Page Builder or in a Layout block to preserve its visibility rules.', 'siteorigin-panels' ) );
 			}
+			if ( PortableBlocks::contains( $data ) ) {
+				throw new \InvalidArgumentException( PortableBlocks::notice() );
+			}
 			$content = Portable::layout( $data );
 		} elseif ( siteorigin_panels_setting( 'copy-content' ) ) {
 			$content = new Mirror( $data );

@@ -44,6 +44,12 @@ Some early layouts use `info` for widget placement. Page Builder 2.39 displayed 
 
 For a page with a warning about hidden widgets, open **Tools → Page Builder**, select the page and choose **Restore hidden widgets in a new draft**. The draft keeps the source format. Preview it, check all the restored text, media and visibility settings, and decide which parts you want. You can discard the draft without changing the original. The option is available only when Page Builder can verify the layout and its saved blocks.
 
+### Moving an existing block page into Classic
+
+Choose **Use existing content** to keep an ordinary Gutenberg document in a WordPress Block widget. Dynamic blocks such as Latest Posts still load their results when a visitor opens the page. If the page already contains a SiteOrigin Layout block, edit it in Gutenberg. For a single Layout block, the conversion tools can create a separate Classic draft.
+
+The readable HTML copy keeps saved text and media. Page Builder never saves the result of a live query into that copy. For an unfiltered Latest Posts block the copy links to the public posts archive when available. A filtered list or an unavailable archive has no substitute link. Keep the layout to preserve live results. HTML-only conversion stops when it detects these blocks, even if a neighboring paragraph has static content.
+
 ### Importing layouts with extension settings
 
 Classic keeps the same PHP arrays in `panels_data`. When an imported extension uses an empty object or a numbered object such as `{"0":"Coast"}`, the editor also records the positions of these objects in protected post meta `_so_panels_maps`. The record contains no widget values. WordPress revisions and the conversion backup keep it with the matching layout.
