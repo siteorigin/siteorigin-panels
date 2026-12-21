@@ -95,6 +95,20 @@ class Compatibility {
 
 	/** Only the Gravity Forms widget should suppress the older embedded script printer. */
 	public static function display( \WP_Widget $widget, array $args, array $values ) {
+		if ( $widget instanceof \WP_Widget_Block ) {
+			// Unreadable JSON becomes null. Core 5.9 can then throw in block
+			// supports. Skip just that block, without rebuilding the editor source.
+			$guard = static function ( $html, $block ) {
+				return $html === null && ! empty( $block['blockName'] ) && ! is_array( $block['attrs'] ?? null ) ? '' : $html;
+			};
+			add_filter( 'pre_render_block', $guard, 0, 2 );
+			try {
+				$widget->widget( $args, $values );
+			} finally {
+				remove_filter( 'pre_render_block', $guard, 0 );
+			}
+			return;
+		}
 		if ( $widget->id_base !== 'gform_widget' || empty( $values['disable_scripts'] ) ) {
 			$widget->widget( $args, $values );
 			return;

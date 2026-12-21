@@ -50,6 +50,8 @@ Choose **Use existing content** to keep an ordinary Gutenberg document in a Word
 
 The readable HTML copy keeps saved text and media. Page Builder never saves the result of a live query into that copy. For an unfiltered Latest Posts block the copy links to the public posts archive when available. A filtered list or an unavailable archive has no substitute link. Keep the layout to preserve live results. HTML-only conversion stops when it detects these blocks, even if a neighboring paragraph has static content.
 
+If a Block widget contains an unreadable JSON comment, such as settings with a trailing comma, the original widget still holds the source. The preview and public page skip the affected block and continue rendering its siblings. Repair the settings in the widget to restore that block. WordPress 5.9 could otherwise fail while rendering the entire page.
+
 ### Importing layouts with extension settings
 
 Classic keeps the same PHP arrays in `panels_data`. When an imported extension uses an empty object or a numbered object such as `{"0":"Coast"}`, the editor also records the positions of these objects in protected post meta `_so_panels_maps`. The record contains no widget values. WordPress revisions and the conversion backup keep it with the matching layout.

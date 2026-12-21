@@ -1,6 +1,7 @@
 <?php
 /** Dynamic blocks may accompany paragraphs in a single Classic Block widget. */
 use SiteOrigin\Panels\Admin;
+use SiteOrigin\Panels\Compatibility;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Layout;
@@ -48,7 +49,7 @@ $target    = static function () use ( &$archive ) {
 };
 $renders   = 0;
 $count     = static function ( $result, $block ) use ( &$renders ) {
-	if ( 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
+	if ( $result === null && 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
 		++$renders;
 	}
 	return $result;
@@ -70,6 +71,29 @@ add_filter( 'pre_option_page_for_posts', $target );
 add_filter( 'pre_render_block', $count, 1, 2 );
 add_filter( 'siteorigin_panels_settings', $settings, 99 );
 try {
+	// Older WordPress versions pass null into block supports for unreadable JSON.
+	$invalid = '<!-- wp:latest-posts {"postsToShow":3,} /-->';
+	$field   = array( 'content' => $invalid . $start . $paragraph . $invalid . $end . $latest );
+	$filter  = array_keys( $GLOBALS['wp_filter']['pre_render_block']->callbacks );
+	$before  = $renders;
+	ob_start();
+	try {
+		Compatibility::display(
+			new WP_Widget_Block(),
+			array(
+				'before_widget' => '<aside>',
+				'after_widget'  => '</aside>',
+			),
+			$field
+		);
+		$visible = ob_get_contents();
+	} finally {
+		ob_end_clean();
+	}
+	$expect( $renders === $before + 1 && strpos( $visible, 'Sea mist' ) !== false, 'Skip broken blocks while still rendering their valid siblings.' );
+	$expect( $filter === array_keys( $GLOBALS['wp_filter']['pre_render_block']->callbacks ), 'A widget filter outlived the widget.' );
+	$expect( $html( $invalid ) === '' && strpos( $html( $field['content'] ), 'Sea mist' ) !== false, 'Invalid settings cannot identify a matching archive.' );
+	$expect( PortableBlocks::live( '<!-- wp:paragraph {"dropCap":true,} --><p>Sun</p><!-- /wp:paragraph -->' ), 'A broken block must stay editable.' );
 	$expect( ! PortableBlocks::live( $paragraph ) && ! PortableBlocks::live( $start . $paragraph . $end ), 'Saved paragraph markup is static.' );
 	$expect( PortableBlocks::live( $body ), 'A nested query was hidden by its group.' );
 	foreach ( array(

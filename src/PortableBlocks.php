@@ -35,7 +35,7 @@ final class PortableBlocks {
 			if ( ! $name ) {
 				continue;
 			}
-			if ( ! empty( $block['attrs']['metadata']['bindings'] ) || in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part' ), true ) ) {
+			if ( ! is_array( $block['attrs'] ?? null ) || ! empty( $block['attrs']['metadata']['bindings'] ) || in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part' ), true ) ) {
 				return true;
 			}
 			if ( empty( $block['innerBlocks'] ) && trim( (string) ( $block['innerHTML'] ?? '' ) ) === '' ) {
@@ -69,7 +69,7 @@ final class PortableBlocks {
 	}
 
 	private static function fragment( array $block, int $depth ): string {
-		if ( $depth > 96 ) {
+		if ( $depth > 96 || ( ! empty( $block['blockName'] ) && ! is_array( $block['attrs'] ?? null ) ) ) {
 			return '';
 		}
 		if ( ( $block['blockName'] ?? '' ) === 'core/latest-posts' && empty( $block['innerBlocks'] ) && trim( $block['innerHTML'] ) === '' ) {
