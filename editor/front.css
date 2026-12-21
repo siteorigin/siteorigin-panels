@@ -14,7 +14,16 @@
 
 :where(.panel-layout) {
 	--so-widget-gap: 30px;
-	overflow-wrap: anywhere;
+	/* Preserve word-sized intrinsic widths in third-party flex layouts. */
+	overflow-wrap: break-word;
+}
+
+/* Some imported Features widgets have neither an icon nor a position.
+ * In Bundle 1 the empty wrapper still reserves 84px in every flex item. */
+:where(.panel-layout .widget_sow-features)
+	.sow-features-feature.sow-icon-container-position-
+	> .sow-icon-container.sow-container-none:not(:has(*)) {
+	display: none;
 }
 
 :where(.panel-layout) .panel-grid {
