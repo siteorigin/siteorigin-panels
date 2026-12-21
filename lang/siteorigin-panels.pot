@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T21:38:58+00:00\n"
+"POT-Creation-Date: 2026-12-21T21:44:07+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1548,11 +1548,11 @@ msgstr ""
 msgid "A widget no longer has a readable copy. Check its plugin before removing the existing HTML."
 msgstr ""
 
-#: src/PortableBlocks.php:7
-msgid "This layout includes blocks that load content when the page opens. The HTML copy cannot keep their live results. Keep the layout or use the block editor."
+#: src/PortableBlocks.php:21
+msgid "Some blocks load content when the page opens or need a plugin that is unavailable. Keep the layout or use the block editor to preserve these blocks."
 msgstr ""
 
-#: src/PortableBlocks.php:68
+#: src/PortableBlocks.php:96
 msgid "View all posts"
 msgstr ""
 
