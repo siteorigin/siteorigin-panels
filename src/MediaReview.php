@@ -152,7 +152,7 @@ final class MediaReview {
 	}
 
 	private static function restricted( array $ids ): \Generator {
-		MediaCache::primeIds( array_keys( $ids ) );
+		MediaCache::primeIds( array_keys( $ids ), true );
 		foreach ( $ids as $id => $unused ) {
 			if ( get_post_type( $id ) === 'attachment' && PortableMedia::restricted( $id ) ) {
 				yield $id;

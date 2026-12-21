@@ -50,7 +50,7 @@ final class PortableMedia {
 			return '';
 		}
 		// Fetch only the selected attachments. Never infer a gallery from the current post.
-		$images  = get_posts(
+		$images = get_posts(
 			array(
 				'post_type'              => 'attachment',
 				'post_status'            => array( 'inherit', 'publish' ),
@@ -60,6 +60,7 @@ final class PortableMedia {
 				'update_post_term_cache' => false,
 			)
 		);
+		MediaCache::primeParents( $images );
 		$options = array(
 			'size'      => $data['size'] ?? 'thumbnail',
 			'link_type' => $data['link_type'] ?? 'post',

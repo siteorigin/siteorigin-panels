@@ -2,21 +2,23 @@
 /** Image-heavy pages should load the selected records together, leaving their rendering to each provider. */
 use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\MediaCache;
+use SiteOrigin\Panels\MediaReview;
 use SiteOrigin\Panels\Portable;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Local administrator required.' );
 }
 
-$checks = 0;
-$expect = static function ( $condition, $why ) use ( &$checks ) {
+$checks  = 0;
+$expect  = static function ( $condition, $why ) use ( &$checks ) {
 	if ( ! $condition ) {
 		throw new RuntimeException( $why );
 	}
 	++$checks;
 };
-$files  = array();
-$folder = 'so-media-cache-' . wp_generate_uuid4();
+$files   = array();
+$parents = array();
+$folder  = 'so-media-cache-' . wp_generate_uuid4();
 try {
 	for ( $i = 0; $i < 13; ++$i ) {
 		$file       = $folder . '/harbour-' . $i . '.png';
@@ -187,6 +189,73 @@ try {
 		delete_post_meta( $selected[0], 'siteorigin_premium_meta' );
 	}
 	$expect( substr_count( Portable::widget( 'WP_Widget_Block', array( 'content' => $group ) ), '<img' ) === 13, 'A restored gallery image stayed hidden.' );
+	// Imported photographs can each have a different parent. Only copies
+	// and the review tool need those posts and their display conditions.
+	foreach ( array_unique( $selected ) as $file ) {
+		$parent = wp_insert_post(
+			array(
+				'post_type'   => 'post',
+				'post_title'  => $folder . '-' . $file,
+				'post_status' => 'publish',
+			),
+			true
+		);
+		if ( ! $parent || is_wp_error( $parent ) ) {
+			throw new RuntimeException( 'Cannot prepare a parent for the image.' );
+		}
+		$parents[] = $parent;
+		$expect(
+			wp_update_post(
+				array(
+					'ID'          => $file,
+					'post_parent' => $parent,
+				),
+				true
+			) === $file,
+			'Cannot attach a gallery photo to its post.'
+		);
+	}
+	$clearAll = static function () use ( $parents, $clear ) {
+		$clear();
+		foreach ( $parents as $parent ) {
+			wp_cache_delete( $parent, 'posts' );
+			wp_cache_delete( $parent, 'post_meta' );
+		}
+	};
+	$clearAll();
+	$queries = get_num_queries();
+	MediaCache::prime( $rows );
+	$expect( get_num_queries() - $queries <= 2 && wp_cache_get( $parents[0], 'posts' ) === false, 'Ordinary rendering unnecessarily loaded image parents.' );
+	$clearAll();
+	$queries = get_num_queries();
+	MediaCache::prime( $rows, true );
+	$expect( get_num_queries() - $queries <= 4, 'Expected grouped lookups for the files, parents and metadata.' );
+	foreach ( $parents as $parent ) {
+		$expect( wp_cache_get( $parent, 'posts' ) && wp_cache_get( $parent, 'post_meta' ) !== false, 'A copy would load this parent separately.' );
+	}
+	$clearAll();
+	$queries = get_num_queries();
+	$before  = Portable::widget( 'WP_Widget_Block', array( 'content' => $group ) );
+	$expect( get_num_queries() - $queries <= 4 && substr_count( $before, '<img' ) === 13, 'A nested Gallery read its photo owners one at a time.' );
+	$review = '<img class="wp-image-' . $selected[0] . '" src="/first.png">';
+	$clearAll();
+	$queries = get_num_queries();
+	$expect( ! MediaReview::stale( $data, $review ) && get_num_queries() - $queries <= 4, 'A saved copy review read its photo owners one at a time.' );
+	wp_update_post(
+		array(
+			'ID'            => $parents[0],
+			'post_password' => 'private-test',
+		)
+	);
+	$expect( MediaReview::stale( $data, $review ), 'The report missed a password change after the grouped read.' );
+	$expect( substr_count( Portable::widget( 'WP_Widget_Block', array( 'content' => $group ) ), '<img' ) === 11, 'A protected parent left both copies of its photo visible.' );
+	wp_update_post(
+		array(
+			'ID'            => $parents[0],
+			'post_password' => '',
+		)
+	);
+	$expect( $before === Portable::widget( 'WP_Widget_Block', array( 'content' => $group ) ), 'Restoring the parent changed the gallery.' );
 	foreach ( array( true, false, -2, '3px', '1.5', '/images/23.png', (string) PHP_INT_MAX . '1', array( 'id' => 4 ) ) as $value ) {
 		$expect( MediaCache::selection( 'WP_Widget_Media_Image', array( 'attachment_id' => $value ) ) === 0, 'An invalid attachment selection was coerced to an ID.' );
 		$expect( MediaCache::blockId( 'core/cover', array( 'id' => $value ) ) === 0, 'An invalid block selection was coerced to an ID.' );
@@ -194,6 +263,9 @@ try {
 } finally {
 	foreach ( $files as $id ) {
 		wp_delete_attachment( $id, true );
+	}
+	foreach ( $parents as $parent ) {
+		wp_delete_post( $parent, true );
 	}
 }
 WP_CLI::success( "$checks checks for grouped media reads and unchanged image order." );

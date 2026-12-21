@@ -58,7 +58,7 @@ final class MediaCache {
 				$pending[] = $child;
 			}
 		}
-		self::primeIds( array_keys( $ids ) );
+		self::primeIds( array_keys( $ids ), true );
 	}
 
 	/**
@@ -86,16 +86,37 @@ final class MediaCache {
 				}
 			}
 		}
-		self::primeIds( array_keys( $ids ) );
+		self::primeIds( array_keys( $ids ), $copy );
 		return array_keys( $bundle );
 	}
 
 	/** Receives the unique positive IDs collected from the current document. */
-	public static function primeIds( array $ids ) {
+	public static function primeIds( array $ids, bool $copy = false ) {
 		if ( count( $ids ) > 1 && ! wp_suspend_cache_addition() ) {
 			foreach ( array_chunk( $ids, 100 ) as $batch ) {
 				_prime_post_caches( $batch, false, true );
+				if ( $copy ) {
+					self::primeParents( wp_cache_get_multiple( $batch, 'posts' ) );
+				}
 			}
 		}
+	}
+
+	/** Visibility depends on the immediate parent of each attachment.
+	 * Use records WordPress has already loaded and leave the decision to the provider. */
+	public static function primeParents( array $records ) {
+		if ( count( $records ) < 2 || wp_suspend_cache_addition() ) {
+			return;
+		}
+		$parents = array();
+		foreach ( $records as $record ) {
+			if ( ( $record->post_type ?? '' ) === 'attachment' ) {
+				$parent = self::id( $record->post_parent ?? 0 );
+				if ( $parent ) {
+					$parents[ $parent ] = true;
+				}
+			}
+		}
+		self::primeIds( array_keys( $parents ) );
 	}
 }
