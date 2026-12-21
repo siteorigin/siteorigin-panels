@@ -2,4 +2,6 @@
 
 Development branch. Validate on a staging copy with backups before testing on a site that matters. Do not publish development builds.
 
+See [Upgrading and reversing an upgrade](docs/upgrade.md) for draft conversion, deactivation checks, the Page Builder 2 editor format and rollback procedures.
+
 Use Node 22.14 or later to run `npm ci`, `npm test` and `npm run package`. The archive in `dist/` contains the PHP runtime and compiled assets. The editor uses the React implementation bundled with WordPress. `npm run dev` rebuilds files during development.

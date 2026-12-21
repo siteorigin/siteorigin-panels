@@ -1,0 +1,68 @@
+# Upgrading and reversing an upgrade
+
+Work on a copy of the site with local mail delivery and scheduled integrations disabled. Keep a tested database backup, uploads, the active theme and the exact previous plugin packages together. On multisite, run checks separately for each site using `--url`. Use an administrator account in place of `operator` below.
+
+## Rehearse an upgrade
+
+1. Before switching plugins, save screenshots and a list of representative page IDs. Include classic layouts, Gutenberg pages, mixed pages, nested builders, translated pages and saved patterns. Check mobile, desktop and any theme breakpoints.
+2. Install the new packages one at a time. Reload the unchanged originals, review browser and PHP errors, and compare images, links, headings, structured data and overflow. Opening a page does not require a content conversion.
+3. In **Tools → Page Builder**, review a page by ID, then create a draft. The **Convert layout** action on the post list opens the same screen. Exercise two edits in both editors and reopen the draft after each save. Check unaffected widgets and inspect changes to reusable layouts separately.
+4. Deactivate the plugins on the copy and check actual visitor output. Reactivate them before editing. Legacy self-closing Layout blocks have no portable HTML until they are saved with a readable copy. Check warnings for forms, live queries, unavailable widgets and widgets that have no static equivalent.
+
+### Command line
+
+```sh
+wp siteorigin-panels inspect 12 13 15 --format=json --user=operator
+wp siteorigin-panels convert 13 --to=block --user=operator
+wp siteorigin-panels convert 13 --to=block --write --user=operator
+wp siteorigin-panels convert 15 --to=builder --write --user=operator
+```
+
+Without `--write` the converter reports what it would do. With `--write` it creates a draft by default. Use `--in-place` only after reviewing the draft. Every in-place conversion replaces the previous conversion backup on that post. Restoring an earlier conversion can replace edits, so compare with revisions first.
+
+| Target | Effect |
+| --- | --- |
+| `block` | Create a SiteOrigin Layout block with the widget data and a readable copy. |
+| `builder` | Create a classic layout with Page Builder metadata. |
+| `refresh` | Update the portable copy in the existing format. |
+| `portable` | Keep only static HTML. Warnings about missing equivalents can block this operation. |
+| `recover` | Open an older secondary layout in a separate draft. |
+| `reconstruct` | Rebuild rows from a recognizable historical or portable HTML copy in a separate draft. Check for missing widget settings and media. |
+| `restore` | Restore the previous conversion on the original. Requires `--in-place`. |
+
+For mixed block pages use the editor to change individual Layout blocks. Converting the whole page can remove surrounding content. A Gutenberg Group transform may simplify styles and interactive widgets, so review the result before publishing.
+
+## Reinstalling Page Builder 2
+
+The Page Builder 2 editor expects an empty dynamic block. It can flag the readable HTML written by 3 as invalid even though the front end renders. Prepare saved blocks **before** replacing 3 with 2. Skip this step for ordinary plugin deactivation. Deactivating Page Builder never starts a bulk rewrite.
+
+Close all editors and pause writes on the staging copy. Keep the database backup. Review the proposed changes in **Tools → Page Builder → Page Builder 2 compatibility** for a post, or use the equivalent controls on the same screen with no post selected for block widget areas.
+
+```sh
+wp siteorigin-panels rollback --all --widgets --user=operator
+wp siteorigin-panels rollback 23 47 --user=operator
+wp siteorigin-panels rollback 23 47 --apply --user=operator
+```
+
+The first example checks the current site. The other two review and change only the listed IDs. Use `--widgets` for block widgets, including inactive areas. Use `--all --widgets --apply` only after reviewing the inventory. Every selected document is checked before writing. A concurrent change can stop the operation after earlier pages have been prepared. Read the log and review the affected pages before continuing.
+
+Preparation removes only the matching preview inside a Layout block. The opening comment retains the document, extension attributes and preview. Private backups use `_so_before_rollback` on posts and `_so_before_rollback_widget_block` for widget areas. They are independent of the conversion backup. The command preserves surrounding blocks and skips revisions, auto-drafts and trash. It uses exact database comparisons and WordPress cache invalidation to avoid other plugins regenerating the HTML during the downgrade. Purge external full-page caches after a switch.
+
+### Reversing preparation
+
+Install Page Builder 3 again before restoring its readable copies. Restore changes in reverse order when both plugins share a page. For example, if you prepared Widgets Bundle first and Page Builder second, restore Page Builder first. An intervening edit stops restoration to protect newer work. Review the current page against its saved copy and revisions before making any manual changes.
+
+```sh
+wp siteorigin-panels rollback --all --widgets --restore --user=operator
+wp siteorigin-panels rollback --all --widgets --restore --apply --user=operator
+```
+
+Reopen both editors, compare the original database content and metadata, then repeat the front-end checks. Reinstalling previous plugin packages alone cannot reverse a database migration or a content edit.
+
+## Automated regression checks
+
+Run `wp eval-file tests/rollback.php --user=operator` on a disposable local site. It creates and deletes a draft and temporarily replaces block widget settings. The browser tests require `WP_BASE_URL`, `WP_USER`, `WP_PASSWORD` and `WP_ALLOW_WRITES=1`. Restrict these to the staging copy.
+
+- `node --test tests/rollback.browser.mjs` checks the administration screen with a newly created mixed draft.
+- `tests/upgrade.browser.mjs` uses `WP_UPGRADE_BLOCK_DRAFT` and `WP_UPGRADE_CLASSIC_DRAFT`. Use two conversion drafts created from equivalent release pages containing a Widgets Bundle button and other widgets.
+- After preparing the Layout block and installing the previous releases, set `WP_RELEASE_BLOCK_DRAFT` and `WP_RELEASE_CLASSIC_DRAFT` to those same IDs. Run `node --test --test-name-pattern="Page Builder 2 can reopen" tests/rollback.browser.mjs` to check the old editors.
