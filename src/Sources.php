@@ -9,6 +9,21 @@ namespace SiteOrigin\Panels;
 final class Sources {
 	const ARCHIVED = '_so_archived_layout';
 
+	/** Bundle 1 clears classic data when it sees a widget block. This renderer
+	 * gives blocks priority while keeping the separate layout recoverable. */
+	public static function preserveBundleLayouts() {
+		if ( ! defined( 'SOW_BUNDLE_VERSION' ) || version_compare( SOW_BUNDLE_VERSION, '2.0.0-dev', '>=' ) ||
+			! class_exists( 'SiteOrigin_Widgets_Bundle_Widget_Block', false ) ||
+			! is_callable( array( 'SiteOrigin_Widgets_Bundle_Widget_Block', 'single' ) ) ||
+			! method_exists( 'SiteOrigin_Widgets_Bundle_Widget_Block', 'clear_panels_data_for_widget_blocks' ) ) {
+			return;
+		}
+		$cleanup = array( \SiteOrigin_Widgets_Bundle_Widget_Block::single(), 'clear_panels_data_for_widget_blocks' );
+		foreach ( get_post_types( array( 'public' => true ) ) as $type ) {
+			remove_action( 'rest_after_insert_' . $type, $cleanup, 10 );
+		}
+	}
+
 	public static function blocks( $content ): bool {
 		if ( ! is_string( $content ) || ! has_blocks( $content ) ) {
 			return false;

@@ -28,6 +28,8 @@ final class Admin {
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
 		add_action( 'save_post', array( $this, 'save_post' ), 20 );
 		add_action( 'post_updated', array( Sources::class, 'updated' ), 5, 3 );
+		add_action( 'wp_loaded', array( Sources::class, 'preserveBundleLayouts' ), 100 );
+		add_action( 'rest_api_init', array( Sources::class, 'preserveBundleLayouts' ), 100 );
 		add_action( 'deleted_post_meta', array( Sources::class, 'removed' ), 10, 3 );
 		Revisions::single();
 		add_filter( 'wp_insert_post_data', array( $this, 'preserveSource' ), 96, 2 );

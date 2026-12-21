@@ -68,6 +68,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 8e06f413, d94b27af, 65d1ba93, 1afd48a8 | Pre-Bundle pages store separate appearance keys for the parent, button and feature list. Keep theme presets, child template selection, class names and safe new-window links. Discover image sizes when opening the gallery because widgets can register them late. | tests/legacy-presets.php, tests/legacy.php |
 | 924d5aec, 99f8030c, 104ffd94 | A saved instance can be reopened without its provider or imported with no earlier record. Keep extension values, literal ampersands and integer media flags, including on the first save. | tests/browser/legacy-drafts.php, tests/legacy.browser.mjs |
 | ae83ef1c | The original renderer passed placement and style metadata to the widget and each display hook. The Premium video background add-on reads it to decide whether to cover the widget. | tests/grid.php, original Premium and Widgets Bundle |
+| Widgets Bundle 2b409637 | Bundle 1 deletes classic layouts after saving a widget block to prevent stale output. Page Builder 3 already gives native blocks precedence. During a staged upgrade, keep the older layout available for recovery while retaining the original Bundle validation. | tests/sources.php on 1.77.1 and 2.0 |
 
 ## Reviewing changes
 

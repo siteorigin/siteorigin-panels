@@ -65,6 +65,14 @@ $id                             = wp_insert_post(
 	)
 );
 try {
+	if ( defined( 'SOW_BUNDLE_VERSION' ) && version_compare( SOW_BUNDLE_VERSION, '2.0.0-dev', '<' ) && class_exists( 'SiteOrigin_Widgets_Bundle_Widget_Block', false ) &&
+		method_exists( 'SiteOrigin_Widgets_Bundle_Widget_Block', 'clear_panels_data_for_widget_blocks' ) ) {
+		$bundle = SiteOrigin_Widgets_Bundle_Widget_Block::single();
+		foreach ( array( 'page', 'post' ) as $slug ) {
+			$expect( has_action( 'rest_pre_insert_' . $slug, array( $bundle, 'server_side_validation' ) ) === 10, 'Retain the original Bundle widget validation.' );
+			$expect( has_action( 'rest_after_insert_' . $slug, array( $bundle, 'clear_panels_data_for_widget_blocks' ) ) === false, 'The active Page Builder owns the retired layout.' );
+		}
+	}
 	update_post_meta( $id, 'panels_data', wp_slash( $legacy ) );
 	$post            = get_post( $id );
 	$GLOBALS['post'] = $post;
