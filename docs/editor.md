@@ -44,6 +44,8 @@ In Live Editor, press Enter or Space on a widget in the preview to edit it. Appl
 
 **Export layout** saves the layout as JSON. The import dialog accepts local JSON files up to 16 MiB and has a clipboard field. Review the insertion position before applying. A copy can contain widget settings and private content. Treat it as site data. Browsing an online layout directory requires a separate choice by the current user.
 
+Some online directories provide categories and niches. Choose a category and check any niches you need. The list shows layouts on the current page that match all your choices. These filters work locally. **Choose another** retains them while you review a layout. A new search or page starts with all its results visible.
+
 The **Recent** widget group remembers up to eight widget types on this browser for the current account and site. It stores only the class names. Classic and Gutenberg share this list.
 
 Use **Copy** on a widget, column or row and **Paste** in the destination editor. An in-tab copy can be used on another page of the same WordPress site for up to an hour, subject to browser storage availability. **Clear saved copy** clears that copy. It leaves the device clipboard and the previous version’s clipboard alone. You can review a Page Builder 2 copy when the browser still holds it. Reading the device clipboard requires an explicit click. If the browser denies access, paste the JSON into the text field and review it there.

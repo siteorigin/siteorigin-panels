@@ -8,7 +8,14 @@ import { Busy, Button, Icon, Message, Search } from './ui.tsx';
 const { sprintf } = wp.i18n;
 const { useEffect, useState, useRef } = wp.element;
 
-export type CatalogView = { source: string; page: number; query: string; requested: boolean };
+type Criteria = { category: string; niches: string[] };
+export type CatalogView = {
+	source: string;
+	page: number;
+	query: string;
+	requested: boolean;
+	criteria?: Criteria;
+};
 export const localView: CatalogView = { source: '', page: 1, query: '', requested: false };
 type Input = {
 	view: CatalogView;
@@ -24,8 +31,11 @@ type Item = {
 	screenshot?: string;
 	preview?: string;
 	access?: string;
+	category?: string;
+	niches?: string | string[];
 };
-type Results = { items: Item[]; max_num_pages: number };
+type Term = { id: string; label: string };
+type Results = { items: Item[]; max_num_pages: number; categories: Term[]; niches: Term[] };
 function path(route: string, params: Record<string, string | number>) {
 	const query = new URLSearchParams();
 	for (const [key, value] of Object.entries(params)) query.set(key, String(value));
@@ -34,6 +44,106 @@ function path(route: string, params: Record<string, string | number>) {
 
 function text(value: unknown) {
 	return display(string(value).replace(/<[^>]*>/g, ' ')).trim();
+}
+
+function terms(raw: unknown): Term[] {
+	if (!record(raw)) return [];
+	return Object.entries(raw)
+		.map(([id, name]) => ({ id, label: text(name) }))
+		.filter((term) => term.id && term.label);
+}
+
+function matches(item: Item, criteria: Criteria) {
+	if (criteria.category && criteria.category !== item.category) return false;
+	if (!criteria.niches.length) return true;
+	const labels = Array.isArray(item.niches) ? item.niches : string(item.niches).split(/\s+/);
+	return criteria.niches.every((id) => labels.includes(id));
+}
+
+function DirectoryFilters({
+	categories,
+	niches,
+	criteria,
+	change,
+	count,
+}: Pick<Results, 'categories' | 'niches'> & {
+	criteria: Criteria;
+	change: (filter?: Criteria) => void;
+	count: number;
+}) {
+	if (!categories.length && !niches.length) return null;
+	const active = !!criteria.category || criteria.niches.length > 0;
+	return (
+		<div
+			className="sop-stack"
+			role="group"
+			aria-label={wp.i18n.__('Filter this page', 'siteorigin-panels')}
+		>
+			<div className="sop-catalog-filter">
+				{!!categories.length && (
+					<label className="sop-field">
+						<span>{wp.i18n.__('Category', 'siteorigin-panels')}</span>
+						<select
+							value={criteria.category}
+							onChange={(event) =>
+								change({ ...criteria, category: event.target.value })
+							}
+						>
+							<option value="">
+								{wp.i18n.__('All categories', 'siteorigin-panels')}
+							</option>
+							{categories.map((term) => (
+								<option key={term.id} value={term.id}>
+									{term.label}
+								</option>
+							))}
+						</select>
+					</label>
+				)}
+				{!!niches.length && (
+					<fieldset className="sop-field">
+						<legend>{wp.i18n.__('Niches', 'siteorigin-panels')}</legend>
+						<div className="sop-actions">
+							{niches.map(({ id, label }) => (
+								<label className="sop-check" key={id}>
+									<input
+										type="checkbox"
+										checked={criteria.niches.includes(id)}
+										onChange={(event) =>
+											change({
+												...criteria,
+												niches: event.target.checked
+													? [...criteria.niches, id]
+													: criteria.niches.filter((tag) => tag !== id),
+											})
+										}
+									/>
+									{label}
+								</label>
+							))}
+						</div>
+					</fieldset>
+				)}
+			</div>
+			<div className="sop-section-head">
+				<span role="status">
+					{sprintf(
+						/* translators: %d is the number of layouts visible on the current results page. */
+						wp.i18n._n(
+							'%d layout on this page',
+							'%d layouts on this page',
+							count,
+							'siteorigin-panels',
+						),
+						count,
+					)}
+				</span>
+				<Button tone="plain" disabled={!active} onClick={() => change()}>
+					{wp.i18n.__('Clear filters', 'siteorigin-panels')}
+				</Button>
+			</div>
+		</div>
+	);
 }
 
 function resource(value: unknown, external: boolean) {
@@ -59,7 +169,9 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 		const controller = new AbortController();
 		receive(null);
 		fail('');
-		wp.apiFetch<Results>({
+		wp.apiFetch<
+			Pick<Results, 'items' | 'max_num_pages'> & { categories?: unknown; niches?: unknown }
+		>({
 			path: path('library', { postId, source, page, search: query }),
 			signal: controller.signal,
 		})
@@ -76,13 +188,15 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 				receive({
 					items,
 					max_num_pages: Number.isSafeInteger(pages) && pages > 0 ? pages : 1,
+					categories: external ? terms(result.categories) : [],
+					niches: external ? terms(result.niches) : [],
 				});
 			})
 			.catch((reason) => {
 				if (!controller.signal.aborted) fail(failure(reason));
 			});
 		return () => controller.abort();
-	}, [postId, source, page, query, attempt]);
+	}, [postId, source, page, query, attempt, external]);
 	if (error)
 		return (
 			<Message error>
@@ -94,6 +208,16 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 		);
 	if (!entries) return <Busy>{wp.i18n.__('Finding layouts…', 'siteorigin-panels')}</Busy>;
 	const total = entries.max_num_pages;
+	// Directory pages already arrive paginated. Only refine the returned page,
+	// retaining every result on a new page or search. A category and all
+	// selected niches must match the tokens supplied by the directory.
+	const criteria: Criteria = {
+		category: entries.categories.find((term) => term.id === view.criteria?.category)?.id || '',
+		niches: entries.niches
+			.filter((term) => view.criteria?.niches.includes(term.id))
+			.map((term) => term.id),
+	};
+	const visible = entries.items.filter((item) => matches(item, criteria));
 	return (
 		<>
 			{(total > 1 || page > 1) && (
@@ -101,7 +225,7 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 					<Button
 						icon="left"
 						disabled={page <= 1}
-						onClick={() => change({ ...view, page: page - 1 })}
+						onClick={() => change({ ...view, page: page - 1, criteria: undefined })}
 					>
 						{wp.i18n.__('Previous', 'siteorigin-panels')}
 					</Button>
@@ -115,17 +239,24 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 					<Button
 						icon="right"
 						disabled={page >= total}
-						onClick={() => change({ ...view, page: page + 1 })}
+						onClick={() => change({ ...view, page: page + 1, criteria: undefined })}
 					>
 						{wp.i18n.__('Next', 'siteorigin-panels')}
 					</Button>
 				</div>
 			)}
-			{!entries.items.length && (
+			<DirectoryFilters
+				categories={entries.categories}
+				niches={entries.niches}
+				criteria={criteria}
+				change={(criteria) => change({ ...view, criteria })}
+				count={visible.length}
+			/>
+			{!visible.length && (
 				<p role="status">{wp.i18n.__('No matching layouts found.', 'siteorigin-panels')}</p>
 			)}
 			<div className="sop-catalog-items">
-				{entries.items.map((item) => {
+				{visible.map((item) => {
 					const image = resource(item.screenshot, external);
 					const preview = resource(item.preview, external);
 					const title = text(item.title);
@@ -216,14 +347,15 @@ export function Catalog({ view, change, load, pick }: Input) {
 				);
 			config.directoryEnabled = value;
 			setEnabled(value);
-			change({ ...view, requested: value });
+			change({ ...view, requested: value, criteria: undefined });
 		} catch (reason) {
 			if (!controller.signal.aborted) fail(failure(reason));
 		} finally {
 			if (!controller.signal.aborted) setWaiting(false);
 		}
 	};
-	const search = () => change({ ...view, query: draft.trim(), page: 1, requested: true });
+	const search = () =>
+		change({ ...view, query: draft.trim(), page: 1, requested: true, criteria: undefined });
 	const saved = layoutTab(
 		'prebuilt',
 		wp.i18n.__('Saved and starter layouts', 'siteorigin-panels'),
@@ -321,7 +453,12 @@ export function Catalog({ view, change, load, pick }: Input) {
 			)}
 			{source ? (
 				(!external || (enabled && view.requested)) && (
-					<Entries key={JSON.stringify(view)} view={view} change={change} load={load} />
+					<Entries
+						key={JSON.stringify([view.source, view.page, view.query])}
+						view={view}
+						change={change}
+						load={load}
+					/>
 				)
 			) : (
 				<>

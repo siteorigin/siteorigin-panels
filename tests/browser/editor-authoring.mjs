@@ -284,12 +284,21 @@ test(
 				json: {
 					title: 'Sample directory',
 					max_num_pages: 3,
+					categories: { 'so-travel': 'Travel', 'so-local': 'Local' },
+					niches: { 'so-hiking': 'Hiking', 'so-cafe': 'Café &amp; market' },
 					items: Array.from({ length: 4 }, (_, offset) => ({
 						id: 'sample-' + index + '-' + offset,
 						type: 'directory-demo',
 						title: 'Sample ' + index + ' · ' + offset,
 						description: 'Available &amp; ready',
 						access: 'Public',
+						category: offset === 3 ? 'so-local' : 'so-travel',
+						niches: [
+							' so-hiking so-cafe',
+							' so-cafe',
+							' so-hiking',
+							['so-hiking', 'so-cafe'],
+						][offset],
 					})),
 				},
 			});
@@ -302,6 +311,21 @@ test(
 		assert.deepEqual(requests, []);
 		await control(modal, 'Enable and browse').click();
 		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
+		const category = modal.getByRole('combobox', { name: 'Category', exact: true });
+		const hike = modal.getByRole('checkbox', { name: 'Hiking' });
+		const cafe = modal.getByRole('checkbox', { name: 'Café & market' });
+		const results = () => modal.locator('.sop-catalog-item strong').allTextContents();
+		await category.selectOption('so-travel');
+		await hike.check();
+		assert.deepEqual(await results(), ['Sample 1 · 0', 'Sample 1 · 2']);
+		await cafe.check();
+		assert.deepEqual(await results(), ['Sample 1 · 0']);
+		await modal.getByText('1 layout on this page', { exact: true }).waitFor();
+		await category.selectOption('so-local');
+		assert.deepEqual(await results(), ['Sample 1 · 3']);
+		await control(modal, 'Clear filters').click();
+		assert.equal((await results()).length, 4);
+		await hike.check();
 		assert.deepEqual(requests, [
 			['consent', true],
 			['list', 1, ''],
@@ -309,9 +333,13 @@ test(
 		await control(modal, 'Next').click();
 		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
 		assert.equal(await modal.locator('.sop-catalog-item').count(), 4);
+		assert.equal(await hike.isChecked(), false);
+		await cafe.check();
 		await modal.getByText('Sample 2 · 3', { exact: true }).click();
 		await control(modal, 'Choose another').click();
 		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		assert.equal(await cafe.isChecked(), true);
+		assert.deepEqual(await results(), ['Sample 2 · 0', 'Sample 2 · 1', 'Sample 2 · 3']);
 		assert.deepEqual(requests.slice(-2), [
 			['item', 'sample-2-3'],
 			['list', 2, ''],
@@ -321,6 +349,8 @@ test(
 		assert.deepEqual(requests.at(-1), ['list', 2, '']);
 		await query.press('Enter');
 		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
+		assert.equal(await cafe.isChecked(), false);
+		assert.equal((await results()).length, 4);
 		assert.deepEqual(requests.at(-1), ['list', 1, 'sun & sea']);
 		await control(modal, 'Disable online layouts').click();
 		await control(modal, 'Enable and browse').waitFor();
