@@ -409,6 +409,7 @@ final class Editor {
 	public static function widgets( bool $includeDescriptors = false ): array {
 		global $wp_widget_factory;
 		$catalog = array();
+		$classes = array();
 		foreach ( $wp_widget_factory->widgets as $key => $widget ) {
 			// Older catalog integrations may supply name/options objects.
 			// Only real widget instances are usable by the editor.
@@ -416,9 +417,12 @@ final class Editor {
 			if ( ! $live && ( ! $includeDescriptors || ! is_object( $widget ) || ! is_string( $widget->name ?? null ) ) ) {
 				continue;
 			}
-			$bundle         = is_a( $widget, 'SiteOrigin_Widget' );
-			$custom         = strpos( get_class( $widget ), 'SiteOrigin_Panels_' ) === 0;
-			$id             = Widgets::catalogKey( $key, $widget );
+			$bundle = is_a( $widget, 'SiteOrigin_Widget' );
+			$custom = strpos( get_class( $widget ), 'SiteOrigin_Panels_' ) === 0;
+			$id     = Widgets::catalogKey( $key, $widget );
+			if ( $live ) {
+				$classes[ $id ] = get_class( $widget );
+			}
 			$title          = wp_strip_all_tags( (string) $widget->name ) ?: __( 'Untitled Widget', 'siteorigin-panels' );
 			$catalog[ $id ] = array(
 				'class'          => $id,
@@ -453,6 +457,13 @@ final class Editor {
 			$label                    = is_scalar( $title ) ? wp_strip_all_tags( (string) $title ) : '';
 			$filtered[ $id ]['name']  = $label;
 			$filtered[ $id ]['title'] = $label;
+			// PHP compares the actual class case-insensitively, but factory
+			// aliases and entries supplied by filters are exact names only.
+			// Anonymous classes can contain paths and have no portable ID.
+			if ( ( $classes[ $id ] ?? null ) !== $id ) {
+				$class                              = Layout::widgetClass( $classes[ $id ] ?? null );
+				$filtered[ $id ]['registeredClass'] = $class !== '' ? $class : false;
+			}
 		}
 		uasort( $filtered, array( Admin::single(), 'widgets_sorter' ) );
 		return $filtered;

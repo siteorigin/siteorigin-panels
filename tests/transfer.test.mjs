@@ -26,15 +26,19 @@ test('Layout filenames retain readable titles and zero-based block positions', (
 });
 test('Classic source is passed unchanged to the configured text, editor or HTML widget', () => {
 	const content = ' \n<p>Île et côte</p>\n[old_gallery] ';
-	for (const name of [
-		'WP_Widget_Text',
-		'Custom_Text_Widget',
-		'SiteOrigin_Widget_Editor_Widget',
-		'WP_Widget_Custom_HTML',
+	for (const [name, settings] of [
+		['WP_Widget_Text', { text: content, filter: true }],
+		['Custom_Text_Widget', { text: content, filter: true }],
+		['SiteOrigin_Widget_Editor_Widget', { text: content, autop: true }],
+		['siteorigin_Widget_Editor_widget', { text: content, autop: true }],
+		['WP_Widget_Custom_HTML', { content }],
+		['wp_widget_custom_html', { content }],
+		['WP_Widget_Block', { content }],
+		['Wp_Widget_block', { content }],
 	]) {
-		const widget = write(classicPage(content, name)).widgets[0];
-		assert.equal(widget.panels_info.class, name);
-		assert.equal(widget.text ?? widget.content, content);
+		const { panels_info, ...widget } = write(classicPage(content, name)).widgets[0];
+		assert.equal(panels_info.class, name);
+		assert.deepEqual(widget, settings);
 	}
 });
 const page = widgetInsert(

@@ -1,5 +1,5 @@
 import { losesRule } from './audience.ts';
-import { className, layoutClass } from './widget-class.ts';
+import { isLayoutClass } from './widget-class.ts';
 import {
 	LayoutError,
 	bool,
@@ -110,8 +110,7 @@ export function exchange(
 	const layouts = new Set<string>();
 	function remember(widget: Widget) {
 		const widgetId = string(widget.info.widget_id);
-		const layoutId =
-			className(widget.info.class) === layoutClass && string(widget.instance.builder_id);
+		const layoutId = isLayoutClass(widget.info.class) && string(widget.instance.builder_id);
 		if (widgetId) widgets.add(widgetId);
 		if (layoutId) layouts.add(layoutId);
 	}
@@ -119,8 +118,7 @@ export function exchange(
 	function incoming(widget: Widget): Widget {
 		const collision =
 			widgets.has(string(widget.info.widget_id)) ||
-			(className(widget.info.class) === layoutClass &&
-				layouts.has(string(widget.instance.builder_id)));
+			(isLayoutClass(widget.info.class) && layouts.has(string(widget.instance.builder_id)));
 		const result =
 			copy || collision
 				? cloneWidget(widget)

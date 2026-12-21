@@ -9,6 +9,40 @@ export function className(id: string) {
 		.replace(/^\\/, '');
 }
 
+// PHP class lookup folds ASCII bytes, independent of the editor language.
+const fold = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+export const classKey = (name: string) => fold(className(name));
+const layoutName = classKey(layoutClass);
+
+/** Structural checks also run on imports before any providers are loaded. */
+export function isLayoutClass(name: string) {
+	return classKey(name) === layoutName;
+}
+
+/** An exact WordPress factory key always wins. Only use a class fallback
+ * when it identifies a single registration, without changing saved data. */
+export function registeredWidget<
+	T extends { registeredClass?: string | false; installed?: boolean },
+>(id: string, catalog: Record<string, T>): { definition: T; editor: string } | undefined {
+	if (Object.prototype.hasOwnProperty.call(catalog, id))
+		return { definition: catalog[id], editor: id };
+	const expected = fold(id);
+	let result: { definition: T; editor: string } | undefined;
+	for (const [key, definition] of Object.entries(catalog)) {
+		const editor = definition?.registeredClass ?? key;
+		if (
+			typeof editor !== 'string' ||
+			!definition ||
+			definition.installed === false ||
+			fold(editor) !== expected
+		)
+			continue;
+		if (result) return;
+		result = { definition, editor };
+	}
+	return result;
+}
+
 /** Match Layout::widgetClass for unknown plugins as well as installed
  * widgets. PHP identifiers allow non-ASCII bytes, including UTF-8. */
 export function validWidgetClass(value: unknown): value is string {

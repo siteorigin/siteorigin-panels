@@ -1,5 +1,5 @@
 import type { Page } from './layout.ts';
-import { className, layoutClass } from './widget-class.ts';
+import { isLayoutClass } from './widget-class.ts';
 
 function dynamic(value: unknown, depth = 0): boolean {
 	if (typeof value === 'string')
@@ -30,11 +30,7 @@ export function plainLayout(
 		row.columns.every((column) =>
 			column.widgets.every((widget) => {
 				const name = widget.info.class;
-				return (
-					allowed.has(name) &&
-					className(name) !== layoutClass &&
-					!dynamic(widget.instance)
-				);
+				return allowed.has(name) && !isLayoutClass(name) && !dynamic(widget.instance);
 			}),
 		),
 	);

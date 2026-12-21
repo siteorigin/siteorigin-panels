@@ -1,5 +1,13 @@
 import { mountForm } from './form-markup.ts';
-import { className, config, failure, layoutClass, post, widgetDefinition } from './config.ts';
+import {
+	className,
+	config,
+	failure,
+	layoutClass,
+	post,
+	widgetDefinition,
+	widgetEditor,
+} from './config.ts';
 import { usePostId } from './context.ts';
 import { listedControls, readForm } from './controls.ts';
 import { bundleLists } from './bundle-form.ts';
@@ -185,7 +193,7 @@ export function LegacyForm({
 				const prepare = bundleLists(element, result.prefix);
 				const sync = extensionsOnly
 					? undefined
-					: widgetConditions(element, className(widgetClass));
+					: widgetConditions(element, widgetEditor(className(widgetClass)));
 				let touched = false;
 				const notify = () => {
 					if (!frame) return;

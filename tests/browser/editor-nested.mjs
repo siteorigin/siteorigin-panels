@@ -31,7 +31,7 @@ const placement = (id, grid = 0, name = 'WP_Widget_Text') => ({
 const row = { cells: 1 };
 const cell = { grid: 0, weight: 1 };
 
-function source(encoded) {
+function source(encoded, widgetClass) {
 	const inner = {
 		grids: [row],
 		grid_cells: [cell],
@@ -48,16 +48,16 @@ function source(encoded) {
 			{
 				builder_id: 'harbour',
 				panels_data: encoded ? JSON.stringify(inner) : inner,
-				panels_info: placement(2, 1, 'SiteOrigin_Panels_Widgets_Layout'),
+				panels_info: placement(2, 1, widgetClass),
 			},
 		],
 	};
 }
 
 // Seed the saved bytes independently of Page Builder's current save filters.
-function seed(t, block) {
+function seed(t, block, widgetClass) {
 	const marker = randomUUID();
-	const data = Buffer.from(JSON.stringify(source(block))).toString('base64');
+	const data = Buffer.from(JSON.stringify(source(block, widgetClass))).toString('base64');
 	const id = Number(
 		cli(
 			'eval',
@@ -97,10 +97,13 @@ function seed(t, block) {
 const flatten = (blocks) => blocks.flatMap((item) => [item, ...flatten(item.innerBlocks)]);
 const child = (widget) =>
 	typeof widget.panels_data === 'string' ? JSON.parse(widget.panels_data) : widget.panels_data;
-function preserved(data, count) {
-	const children = data.widgets.filter((item) => item.panels_data).map(child);
-	assert.equal(children.length, count);
-	for (const inner of children) {
+function preserved(data, count, widgetClass) {
+	const layouts = data.widgets.filter((item) => item.panels_data);
+	assert.equal(layouts.length, count);
+	assert.equal(new Set(layouts.map((item) => item.builder_id)).size, count);
+	for (const item of layouts) {
+		assert.equal(item.panels_info.class, widgetClass);
+		const inner = child(item);
 		assert.equal(inner.widgets.length, 2);
 		const [old, sibling] = inner.widgets;
 		assert.equal(old.title, dormant);
@@ -130,9 +133,9 @@ async function editMode(board) {
 	if (await toggle.count()) await toggle.click();
 }
 
-export async function checkHidden(t, block) {
+export async function checkHidden(t, block, widgetClass = 'SiteOrigin_Panels_Widgets_Layout') {
 	localSite('');
-	const id = seed(t, block);
+	const id = seed(t, block, widgetClass);
 	const page = await session(t, {
 		viewport: { width: 1480, height: 950 },
 		reducedMotion: 'reduce',
@@ -191,9 +194,9 @@ export async function checkHidden(t, block) {
 	await apply(page);
 	const current = async () =>
 		block ? (await getBlocks(page))[0].attributes.panelsData : layout(page);
-	preserved(await current(), 1);
+	preserved(await current(), 1, widgetClass);
 	await menu(board, 'Row 2 actions', 'Duplicate row');
-	preserved(await current(), 2);
+	preserved(await current(), 2, widgetClass);
 	if (block) await saveBlock(page);
 	else await saveClassic(page);
 	await page.goto(url('?page_id=' + id + '&preview=true'));
@@ -201,7 +204,7 @@ export async function checkHidden(t, block) {
 	await visible(page, parts[2], 2);
 	const loaded = await original();
 	await editMode(loaded);
-	preserved(await current(), 2);
+	preserved(await current(), 2, widgetClass);
 	let ready = loaded;
 	if (!block) {
 		await menu(loaded, 'More layout actions', 'Convert to Layout block');
@@ -215,7 +218,7 @@ export async function checkHidden(t, block) {
 		const all = flatten(await getBlocks(page));
 		const saved = all.filter((item) => item.name === blockName);
 		assert.equal(saved.length, 2);
-		for (const item of saved) preserved(item.attributes.panelsData, 1);
+		for (const item of saved) preserved(item.attributes.panelsData, 1, widgetClass);
 		assert.ok(
 			!all.some(
 				(item) =>

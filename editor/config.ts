@@ -2,7 +2,7 @@ import { fields, string, type Data, type Layout, type Widget } from './layout.ts
 import { caption } from './widget-catalog.ts';
 import { colorKey, type CountLimits } from './presets.ts';
 import type { Supports } from './supports.ts';
-import { className } from './widget-class.ts';
+import { classKey, className, registeredWidget } from './widget-class.ts';
 
 export { className, layoutClass } from './widget-class.ts';
 export const loopClass = 'SiteOrigin_Panels_Widgets_PostLoop';
@@ -13,6 +13,7 @@ export type WidgetDefinition = {
 	name: string;
 	title?: string;
 	installed?: boolean;
+	registeredClass?: string | false;
 	panels_title?: unknown;
 	panels_title_check_sub_fields?: unknown;
 	description?: string;
@@ -224,10 +225,14 @@ const calendars = [
 ];
 export function widgetDefinition(id: string): WidgetDefinition | undefined {
 	const key = className(id);
-	if (Object.prototype.hasOwnProperty.call(config.widgets, key)) return config.widgets[key];
+	const match = registeredWidget(key, config.widgets);
+	if (match) return match.definition;
 	if (key === 'AMP_Widget_Text') return config.widgets.WP_Widget_Text;
 	if (calendars.includes(key))
 		return Object.values(config.widgets).find((w) => w.id_base === 'calendar');
+}
+export function widgetEditor(key: string): string {
+	return registeredWidget(key, config.widgets)?.editor ?? key;
 }
 export function textWidget() {
 	const key = className(string(legacy().text_widget).trim());
@@ -250,6 +255,15 @@ export function display(value: string): string {
 	el.innerHTML = value.replace(/</g, '&lt;');
 	return el.value;
 }
+export function historicLabel(id: string) {
+	const catalog = config.historicWidgets;
+	if (!catalog) return '';
+	if (Object.prototype.hasOwnProperty.call(catalog, id)) return string(catalog[id]);
+	const key = classKey(id);
+	for (const name of Object.keys(catalog))
+		if (classKey(name) === key) return string(catalog[name]);
+	return '';
+}
 export function label(id: string) {
 	const key = className(id);
 	const widget = widgetDefinition(key);
@@ -257,7 +271,7 @@ export function label(id: string) {
 		string(widget?.name) ||
 			string(widget?.title) ||
 			window.SiteOriginWidgets?.widgets[key]?.name ||
-			string(config.historicWidgets?.[key]) ||
+			historicLabel(key) ||
 			key,
 	);
 }

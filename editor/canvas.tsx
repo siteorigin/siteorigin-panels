@@ -4,6 +4,7 @@ import { columnCounts, initialRow } from './presets.ts';
 import {
 	className,
 	config,
+	historicLabel,
 	legacy,
 	label,
 	rowColor,
@@ -26,7 +27,6 @@ import {
 	rowInsert,
 	rowMove,
 	sameColumn,
-	string,
 	weights,
 	widgetAt,
 	widgetDelete,
@@ -305,7 +305,7 @@ export function Canvas({
 		const name = className(widget.info.class);
 		const missing =
 			!widgetDefinition(name) &&
-			!string(config.historicWidgets?.[name]) &&
+			!historicLabel(name) &&
 			!window.SiteOriginWidgets?.hasWidget(name);
 		const detail = missing ? wp.i18n.__('Widget unavailable', 'siteorigin-panels') : subtitle;
 		const locked = !editable(widget, supports);

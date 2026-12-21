@@ -444,6 +444,110 @@ test(
 );
 
 test(
+	'Case-varied Text and Button classes use their active controls without renaming saved widgets',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const button = await page.evaluate(
+			() =>
+				!!window.SiteOriginWidgets?.hasWidget('SiteOrigin_Widget_Button_Widget') &&
+				!!window.SiteOriginPanelsConfig.widgets.SiteOrigin_Widget_Button_Widget,
+		);
+		const widgets = [
+			{
+				title: 'Mixed type',
+				text: 'Boat landing',
+				filter: false,
+				languages: { fr: {}, en: { 0: 'Sea' }, ar: [] },
+				panels_info: { class: 'wp_widget_text', grid: 0, cell: 0, id: 0 },
+			},
+		];
+		if (button)
+			widgets.push({
+				text: 'Booking',
+				url: '/boat/',
+				panels_info: { class: 'siteorigin_Widget_button_Widget', grid: 0, cell: 0, id: 1 },
+			});
+		await page.evaluate(
+			(widgets) =>
+				window.soPanelsBuilderView.setData({
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets,
+				}),
+			widgets,
+		);
+		const cards = board.locator('.sop-card-main');
+		await cards.first().waitFor();
+		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
+		await cards.first().click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Mixed type');
+		await textbox(page, 'Text').fill('Harbour ferry');
+		await apply(page);
+		if (button) {
+			await cards.last().click();
+			assert.equal(await textbox(page, 'Button Text').inputValue(), 'Booking');
+			await textbox(page, 'Button Text').fill('Book passage');
+			await apply(page);
+		}
+		await saveClassic(page);
+		await cards.first().waitFor();
+		const saved = (await layout(page)).widgets;
+		assert.deepEqual(
+			saved.map((item) => item.panels_info.class),
+			widgets.map((item) => item.panels_info.class),
+		);
+		assert.equal(saved[0].text, 'Harbour ferry');
+		assert.equal(saved[0].filter, false);
+		assert.deepEqual(saved[0].languages, widgets[0].languages);
+		if (button) {
+			assert.equal(saved[1].text, 'Book passage');
+			assert.equal(saved[1].url, '/boat/');
+		}
+	},
+);
+
+test(
+	'The block editor recognizes a case-varied WordPress Block class and keeps its spelling on save',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const name = 'Wp_wIdgEt_Block';
+		const original = '<!-- wp:paragraph --><p>Boat launch</p><!-- /wp:paragraph -->';
+		await insert(page, {
+			panelsData: {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{ content: original, panels_info: { class: name, grid: 0, cell: 0, id: 0 } },
+				],
+			},
+		});
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const card = board.locator('.sop-card-main');
+		await card.click();
+		const modal = dialog(page);
+		await modal.locator('.sop-native').getByText('Boat launch', { exact: true }).click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.type('Ferry launch');
+		await apply(page);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const block = (await getBlocks(page))[0];
+		assert.equal(block.isValid, true);
+		const widget = block.attributes.panelsData.widgets[0];
+		assert.equal(widget.panels_info.class, name);
+		assert.match(widget.content, /<p>Ferry launch<\/p>/);
+		assert.match(block.attributes.soFallback, /Ferry launch/);
+	},
+);
+
+test(
 	'AMP Text widgets keep their own class while using the native text editor',
 	{ skip, timeout: 50000 },
 	async (t) => {

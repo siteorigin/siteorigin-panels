@@ -79,17 +79,19 @@ export async function checkWidgetCatalog(t) {
 	const classes = preserveOptions(t);
 	assert.equal(classes.length, 10);
 	const page = await session(t);
-	const widget = 'SiteOrigin_Panels_Widgets_Image';
 	const src = url('wp-includes/images/w-logo-blue.png');
 	const href = url('?trail=west');
-	const original = {
-		grids: [{ cells: 1 }],
-		grid_cells: [{ grid: 0, weight: 1 }],
-		widgets: [{ src, href: '', panels_info: { grid: 0, cell: 0, class: widget } }],
-	};
 	async function inspect(block, id) {
 		const board = block ? await gutenberg(page, id) : id ? classic(page) : await draft(page);
+		const widget = block
+			? 'siteorigin_panels_widgets_image'
+			: 'SiteOrigin_Panels_Widgets_Image';
 		if (!id) {
+			const original = {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [{ src, href: '', panels_info: { grid: 0, cell: 0, class: widget } }],
+			};
 			if (block) await insert(page, { panelsData: original });
 			else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), original);
 		} else if (!block)
@@ -109,6 +111,10 @@ export async function checkWidgetCatalog(t) {
 		if (id) {
 			await page.keyboard.press('Escape');
 			await modal.waitFor({ state: 'hidden' });
+			const data = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			assert.equal(data.widgets[0].panels_info.class, widget);
 			return board;
 		}
 		await link.fill(href);

@@ -9,7 +9,7 @@ import {
 	type Layout,
 	type Row,
 } from './layout.ts';
-import { className, layoutClass } from './widget-class.ts';
+import { isLayoutClass } from './widget-class.ts';
 
 /** Page Builder 2 read both placement names on a page. Inside a Layout
  * Builder widget it read only panels_info. Never promote an older child
@@ -42,7 +42,7 @@ function contains(value: unknown, depth = 0, deep = true): boolean {
 			deep &&
 			record(info) &&
 			typeof info.class === 'string' &&
-			className(info.class) === layoutClass &&
+			isLayoutClass(info.class) &&
 			contains(widget.panels_data, depth + 1)
 		)
 			return true;
@@ -53,9 +53,7 @@ function contains(value: unknown, depth = 0, deep = true): boolean {
 export function hiddenInRow(row: Row) {
 	return row.columns.some((column) =>
 		column.widgets.some(
-			(widget) =>
-				className(widget.info.class) === layoutClass &&
-				contains(widget.instance.panels_data),
+			(widget) => isLayoutClass(widget.info.class) && contains(widget.instance.panels_data),
 		),
 	);
 }

@@ -13,7 +13,7 @@ import {
 	type Collection,
 	type LayoutOrder,
 } from './collections.ts';
-import { className, layoutClass, validWidgetClass } from './widget-class.ts';
+import { isLayoutClass, validWidgetClass } from './widget-class.ts';
 
 export type Data = Record<string, unknown>;
 export type Layout = Data & {
@@ -503,8 +503,7 @@ export function createWidget(name: string, instance: Data = {}): Widget {
 export function cloneWidget(widget: Widget): Widget {
 	const instance = JSON.parse(JSON.stringify(widget.instance));
 	// Two Layout Builder widgets must not generate the same layout container.
-	if (className(widget.info.class) === layoutClass)
-		instance.builder_id = identity().replace(/-/g, '');
+	if (isLayoutClass(widget.info.class)) instance.builder_id = identity().replace(/-/g, '');
 	return {
 		...widget,
 		originalIndex: undefined,

@@ -79,6 +79,11 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 			{ skip, timeout: 120000 },
 			(t) => checkHidden(t, block),
 		);
+	test(
+		'A mixed-case Layout Builder retains its class and hidden children through copying and conversion',
+		{ skip, timeout: 120000 },
+		(t) => checkHidden(t, true, 'siteOrigin_Panels_widgets_layout'),
+	);
 	for (const block of [false, true])
 		test(
 			(block ? 'Gutenberg' : 'Classic') +

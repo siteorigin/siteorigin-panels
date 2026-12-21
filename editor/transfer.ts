@@ -15,6 +15,7 @@ import {
 	type Row,
 	type Widget,
 } from './layout.ts';
+import { classKey } from './widget-class.ts';
 
 export type CopyKind = 'layout' | 'row' | 'column' | 'widget';
 export type Transfer = { kind: CopyKind; page: Page };
@@ -158,10 +159,11 @@ function downloadFile(text: string, filename: string) {
 	window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 export function classicPage(content: string, widgetClass = 'WP_Widget_Text'): Page {
+	const key = classKey(widgetClass);
 	const instance: Data =
-		widgetClass === 'WP_Widget_Custom_HTML' || widgetClass === 'WP_Widget_Block'
+		key === 'wp_widget_custom_html' || key === 'wp_widget_block'
 			? { content }
-			: widgetClass === 'SiteOrigin_Widget_Editor_Widget'
+			: key === 'siteorigin_widget_editor_widget'
 				? { text: content, autop: true }
 				: { text: content, filter: true };
 	const starter = {

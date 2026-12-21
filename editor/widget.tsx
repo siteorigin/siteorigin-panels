@@ -11,6 +11,7 @@ import {
 	post,
 	storageKey,
 	widgetDefinition,
+	widgetEditor,
 	type LayoutInput,
 } from './config.ts';
 import { groupWidgets, plainLabel, searchWords, widgetVisible } from './widget-catalog.ts';
@@ -303,7 +304,8 @@ export function WidgetDialog({
 	savePreference,
 	back,
 }: WidgetInput) {
-	const name = className(widget.info.class);
+	const source = className(widget.info.class);
+	const name = widgetEditor(source);
 	const [tab, select] = useState<'content' | 'styles' | 'preview'>(
 		initialStyles ? 'styles' : 'content',
 	);
@@ -438,7 +440,7 @@ export function WidgetDialog({
 				release ??= holdSave(controller.signal, validationHost);
 				const response = await post<{ instance: Data }>(
 					'widget',
-					{ postId, widgetClass: name, instance: next.instance },
+					{ postId, widgetClass: source, instance: next.instance },
 					controller.signal,
 				);
 				if (
@@ -542,7 +544,7 @@ export function WidgetDialog({
 			return <CoreFields widgetClass={name} value={draft.instance} onChange={instance} />;
 		return (
 			<LegacyForm
-				widgetClass={name}
+				widgetClass={source}
 				value={widget.instance}
 				bridge={bridge}
 				status={status}
@@ -722,7 +724,7 @@ export function WidgetDialog({
 						<LegacyForm
 							extensionsOnly
 							controls={filtered ? setControls : undefined}
-							widgetClass={name}
+							widgetClass={source}
 							value={widget.instance}
 							bridge={bridge}
 							status={status}
@@ -734,7 +736,7 @@ export function WidgetDialog({
 					<Styles
 						type="widget"
 						style={fields(draft.info.style)}
-						widgetClass={name}
+						widgetClass={source}
 						onChange={(style) => metadata({ style })}
 					/>
 				)}
