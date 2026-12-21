@@ -1,6 +1,7 @@
 import { asGroup, transforms } from './blocks.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config } from './config.ts';
+import { PostContext, postNumber } from './context.ts';
 import { bool, read, targets, type Data, type Layout } from './layout.ts';
 import { Icon } from './ui.tsx';
 
@@ -8,6 +9,7 @@ const { useRef, useState } = wp.element;
 const { __, _n, sprintf } = wp.i18n;
 type Attributes = Data & { panelsData?: Layout; contentPreview?: string; soFallback?: string };
 type Edit = {
+	context?: { postId?: number | string; postType?: string };
 	attributes: Attributes;
 	setAttributes: (changes: Partial<Attributes>) => void;
 	clientId: string;
@@ -22,7 +24,7 @@ function describe(value: unknown) {
 	}
 }
 
-function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection }: Edit) {
+function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, context }: Edit) {
 	const { BlockControls, InspectorControls, useBlockProps } = wp.blockEditor;
 	const { Button, ToolbarButton, ToolbarGroup, PanelBody } = wp.components;
 	const props = useBlockProps({
@@ -31,7 +33,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection }: E
 	});
 	const api = useRef<Commands | null>(null);
 	const data = attributes.panelsData ?? false;
-	const stats = describe(data);
+	const stats = wp.element.useMemo(() => describe(data), [data]);
 	const filled = !!stats?.rows;
 	const [editing, switchEditor] = useState(
 		!filled || config.settings['layout-block-default-mode'] === 'edit',
@@ -44,9 +46,24 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection }: E
 		// cannot race a post save, autosave, site edit or external undo.
 		setAttributes({ panelsData: layout, contentPreview: undefined, soFallback: undefined });
 	}
-	const controls = wp.data.dispatch('core/block-editor');
-	const editor = wp.data.select('core/editor');
-	const canSave = !!editor?.getCurrentPostId?.() && !!wp.data.dispatch('core/editor')?.savePost;
+	const registry = wp.data.useRegistry();
+	const controls = registry.dispatch('core/block-editor');
+	const editor = registry.select('core/editor');
+	const editorId = postNumber(editor?.getCurrentPostId?.());
+	const postId = postNumber(context?.postId ?? (editorId || config.postId));
+	const canSave =
+		!!editorId && editorId === postId && !!registry.dispatch('core/editor')?.savePost;
+	const canConvert = wp.data.useSelect(
+		(select: (store: string) => any) => {
+			const blocks = select('core/block-editor');
+			const root = blocks.getBlockRootClientId?.(clientId);
+			return (
+				blocks.canRemoveBlock?.(clientId) !== false &&
+				blocks.canInsertBlockType?.('core/group', root) !== false
+			);
+		},
+		[clientId],
+	);
 	return (
 		<div {...props}>
 			{stats && (
@@ -126,7 +143,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection }: E
 								</Button>
 								<Button
 									variant="tertiary"
-									disabled={!filled}
+									disabled={!filled || !canConvert}
 									onClick={() => api.current?.convert()}
 								>
 									{__('Convert to WordPress blocks', 'siteorigin-panels')}
@@ -136,17 +153,24 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection }: E
 					</InspectorControls>
 				</>
 			)}
-			<Builder
-				value={data}
-				onChange={update}
-				commands={api}
-				kind="block"
-				toggleSelection={toggleSelection}
-				preview={!editingNow}
-				edit={activate}
-				save={canSave ? () => wp.data.dispatch('core/editor').savePost() : undefined}
-				toBlocks={(page) => controls.replaceBlocks(clientId, [asGroup(page, attributes)])}
-			/>
+			<PostContext.Provider value={postId}>
+				<Builder
+					value={data}
+					onChange={update}
+					commands={api}
+					kind="block"
+					toggleSelection={toggleSelection}
+					preview={!editingNow}
+					edit={activate}
+					save={canSave ? () => registry.dispatch('core/editor').savePost() : undefined}
+					toBlocks={
+						canConvert
+							? (page) =>
+									controls.replaceBlocks(clientId, [asGroup(page, attributes)])
+							: undefined
+					}
+				/>
+			</PostContext.Provider>
 		</div>
 	);
 }
@@ -170,6 +194,7 @@ export function registerBlock() {
 	if (!wp.blocks || !wp.blockEditor || wp.blocks.getBlockType(blockName)) return;
 	wp.blocks.registerBlockType(blockName, {
 		apiVersion: 3,
+		usesContext: ['postId', 'postType'],
 		title: __('SiteOrigin Layout', 'siteorigin-panels'),
 		description: __(
 			'Arrange rows, columns and widgets in a responsive layout.',

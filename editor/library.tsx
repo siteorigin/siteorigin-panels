@@ -1,4 +1,5 @@
 import { config, endpoint, failure, label } from './config.ts';
+import { usePostId } from './context.ts';
 import { current, type History } from './history.ts';
 import {
 	addresses,
@@ -6,6 +7,7 @@ import {
 	sameColumn,
 	targets,
 	widgetAt,
+	write,
 	type Page,
 	type Side,
 	type Target,
@@ -35,7 +37,12 @@ type LibraryInput = {
 };
 type Section = 'layouts' | 'file' | 'clipboard';
 export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
-	const hasLayouts = Object.keys(config.layouts).length > 0;
+	const postId = usePostId();
+	const libraryActions = wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
+		layout: write(page),
+		onImport: pick,
+	}) as React.ReactNode;
+	const hasLayouts = Object.keys(config.layouts).length > 0 || !!libraryActions;
 	const [section, setSection] = useState<Section>(
 		paste ? 'clipboard' : hasLayouts ? 'layouts' : 'file',
 	);
@@ -230,12 +237,15 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 					</>
 				) : section === 'layouts' ? (
 					<>
-						<Search
-							placeholder={__('Search layouts', 'siteorigin-panels')}
-							value={search}
-							set={query}
-						/>
-						{layouts.length === 0 && (
+						{libraryActions}
+						{Object.keys(config.layouts).length > 0 && (
+							<Search
+								placeholder={__('Search layouts', 'siteorigin-panels')}
+								value={search}
+								set={query}
+							/>
+						)}
+						{layouts.length === 0 && !!search.trim() && (
 							<Message>{__('No matching layouts.', 'siteorigin-panels')}</Message>
 						)}
 						{layouts.map(([slug, entry]) => (
@@ -253,7 +263,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 														'layouts/' +
 														encodeURIComponent(slug) +
 														'?postId=' +
-														config.postId,
+														postId,
 												})
 											).panelsData,
 									)

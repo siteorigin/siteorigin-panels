@@ -58,6 +58,7 @@ async function dismissNotices(page) {
 	// WordPress shows its welcome guide and page-pattern chooser on a fresh install.
 	await page.evaluate(() => {
 		const prefs = wp.data.dispatch('core/preferences');
+		if (!prefs?.set) return;
 		for (const context of ['core', 'core/edit-post']) {
 			for (const key of ['welcomeGuide', 'showWelcomeGuide', 'enableChoosePatternModal'])
 				prefs.set(context, key, false);
@@ -455,6 +456,8 @@ test(
 				html,
 				validAfterConversion: convertedBlocks.every((block) => block.isValid),
 				names: convertedBlocks.map((block) => block.name),
+				// Earlier versions of core/columns have no metadata support.
+				sourceLabel: row.attributes.metadata?.name,
 				fromGroup: fromGroup.attributes,
 				fromCustom: fromCustom.attributes.panelsData.widgets[0].content,
 				unknown: convertedBlocks.find((block) => block.name === name)?.attributes.panelsData
@@ -485,7 +488,7 @@ test(
 		const { panelsData } = result.fromGroup;
 		assert.equal(result.fromGroup.anchor, 'stories');
 		assert.equal(result.fromGroup.align, 'wide');
-		assert.equal(panelsData.grids[0].label, 'Section');
+		assert.equal(panelsData.grids[0].label, result.sourceLabel);
 		assert.equal(panelsData.grids[0].style.collapse_behaviour, 'no_collapse');
 		assert.deepEqual(
 			panelsData.grid_cells.map((cell) => cell.weight),

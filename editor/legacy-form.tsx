@@ -1,4 +1,5 @@
 import { className, failure, post } from './config.ts';
+import { usePostId } from './context.ts';
 import { readForm } from './controls.ts';
 import { type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
@@ -61,6 +62,7 @@ function mountForm(node: HTMLElement, markup: string) {
 }
 
 export function LegacyForm({ widgetClass, value, bridge, status, dirty }: LegacyProps) {
+	const postId = usePostId();
 	const root = useRef<HTMLDivElement>(null);
 	const initial = useRef(value);
 	const [problem, setProblem] = useState('');
@@ -80,7 +82,7 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 		callbacks.current.status(false);
 		post<FormResult>(
 			'form',
-			{ widgetClass: className(widgetClass), instance: initial.current },
+			{ postId, widgetClass: className(widgetClass), instance: initial.current },
 			abort.signal,
 		)
 			.then((result) => {
@@ -132,7 +134,7 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 			unsubscribe?.();
 			if (bridge.current === frame) bridge.current = null;
 		};
-	}, [widgetClass, bridge, retry]);
+	}, [widgetClass, bridge, retry, postId]);
 	return (
 		<>
 			{loading && <Busy>{__('Loading widget settings…', 'siteorigin-panels')}</Busy>}

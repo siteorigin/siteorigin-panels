@@ -10,6 +10,7 @@ import {
 	type LayoutInput,
 } from './config.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
+import { usePostId } from './context.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
 import {
 	bool,
@@ -225,6 +226,7 @@ export function WidgetDialog({
 	const bridge = useRef<FormBridge | null>(null);
 	const request = useRef<AbortController | null>(null);
 	const isBundle = !!window.SiteOriginWidgets?.hasWidget(name);
+	const postId = usePostId();
 	const Bundle = window.SiteOriginWidgets?.Fields;
 	const isLayout = name === layoutClass;
 	const isCore = coreWidgets.has(name);
@@ -277,7 +279,7 @@ export function WidgetDialog({
 			if (isCustom && (create || bridge.current?.touched)) {
 				const response = await post<{ instance: Data }>(
 					'widget',
-					{ widgetClass: name, instance: next.instance },
+					{ postId, widgetClass: name, instance: next.instance },
 					controller.signal,
 				);
 				if (

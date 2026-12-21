@@ -1,4 +1,5 @@
 import { config, failure, post } from './config.ts';
+import { usePostId } from './context.ts';
 import { targetForIndex, write, type Page, type Target } from './layout.ts';
 import { Busy, Button, Message, Switch } from './ui.tsx';
 const { useEffect, useRef, useState, useMemo } = wp.element;
@@ -63,6 +64,7 @@ function srcdoc(response: Response, interactive: boolean) {
 }
 
 export function Preview({ page, edit, device = 'desktop', live = false, title }: Props) {
+	const postId = usePostId();
 	const frame = useRef<HTMLIFrameElement>(null);
 	const cleanup = useRef<(() => void) | null>(null);
 	const scroll = useRef(0);
@@ -96,7 +98,7 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 				);
 		}, 20000);
 		const request = window.setTimeout(() => {
-			post<Response>('preview', { panelsData: write(page) }, signal)
+			post<Response>('preview', { postId, panelsData: write(page) }, signal)
 				.then((reply) => {
 					if (signal.aborted) return;
 					if (!reply || typeof reply.html !== 'string')
@@ -123,7 +125,7 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 			window.clearTimeout(request);
 			window.clearTimeout(timeout);
 		};
-	}, [page, session]);
+	}, [page, session, postId]);
 	useEffect(() => () => cleanup.current?.(), []);
 
 	function ready() {
