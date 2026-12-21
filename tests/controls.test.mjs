@@ -81,3 +81,27 @@ test('editing a pane label preserves its disabled layout and extension metadata'
 	assert.equal(original.panes.length, 2);
 	assert.equal(original.panes[0].settings.enabled, true);
 });
+
+test('An explicit empty repeater starts a fresh list while keeping hidden parts of surviving rows', () => {
+	const original = {
+		acf: {
+			field_choices: ['1'],
+			field_tours: {
+				'row-0': { field_title: 'First', field_disabled: 'Preserved' },
+				'row-1': { field_title: 'Deleted' },
+			},
+		},
+	};
+	const result = collect(original, prefix, [
+		{ name: prefix + '[acf][field_choices]', value: '' },
+		{ name: prefix + '[acf][field_choices][]', value: '0' },
+		{ name: prefix + '[acf][field_choices][]' },
+		{ name: prefix + '[acf][field_tours]', value: '' },
+		{ name: prefix + '[acf][field_tours][row-0][field_title]', value: 'Changed' },
+	]);
+	assert.deepEqual(result.acf, {
+		field_choices: ['0'],
+		field_tours: { 'row-0': { field_title: 'Changed', field_disabled: 'Preserved' } },
+	});
+	assert.ok(original.acf.field_tours['row-1']);
+});

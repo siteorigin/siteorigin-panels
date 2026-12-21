@@ -9,8 +9,9 @@ const { useEffect, useRef, useState } = wp.element;
 const { __ } = wp.i18n;
 
 type FormResult = { html: string; prefix: string };
-export type FormBridge = { snapshot: () => Data; touched: boolean };
+export type FormBridge = { snapshot: (base: Data) => Data; touched: boolean };
 type LegacyProps = {
+	extensionsOnly?: boolean;
 	widgetClass: string;
 	value: Data;
 	bridge: React.RefObject<FormBridge | null>;
@@ -62,7 +63,72 @@ function mountForm(node: HTMLElement, markup: string) {
 	node.replaceChildren(body);
 }
 
-export function LegacyForm({ widgetClass, value, bridge, status, dirty }: LegacyProps) {
+type ACFEditor = {
+	getElement: () => HTMLTextAreaElement;
+	getContent: () => string;
+	isHidden: () => boolean;
+	isDirty: () => boolean;
+	on: (events: string, fn: () => void) => void;
+	off: (events: string, fn: () => void) => void;
+};
+declare global {
+	interface Window {
+		acf?: {
+			doAction?: (name: string, element: unknown) => void;
+			addAction?: (name: string, fn: (editor: ACFEditor) => void) => void;
+			removeAction?: (name: string, fn: (editor: ACFEditor) => void) => void;
+		};
+	}
+}
+
+function customFields(element: HTMLElement, notify: () => void) {
+	const root = window.jQuery?.(element);
+	const acf = window.acf;
+	if (!root || !acf?.doAction || !element.querySelector('.acf-field')) return;
+	const editors = new Set<ACFEditor>();
+	const attach = (editor: ACFEditor) => {
+		if (!editor?.getElement || !element.contains(editor.getElement()) || editors.has(editor))
+			return;
+		editor.on('input change undo redo', notify);
+		editors.add(editor);
+	};
+	const remove = () => {
+		root.off('.soPanelsFields');
+		acf.removeAction?.('wysiwyg_tinymce_init', attach);
+		editors.forEach((editor) => editor.off('input change undo redo', notify));
+		acf.doAction?.('remove', root);
+	};
+	try {
+		acf.addAction?.('wysiwyg_tinymce_init', attach);
+		acf.doAction('append', root);
+		// ACF controls such as the color picker dispatch jQuery-only changes.
+		root.on('change.soPanelsFields', (event: { originalEvent?: Event }) => {
+			if (!event.originalEvent) notify();
+		});
+	} catch (error) {
+		remove();
+		throw error;
+	}
+	return {
+		remove,
+		flush: () => {
+			for (const editor of editors) {
+				const input = editor.getElement();
+				if (input && element.contains(input) && !editor.isHidden() && editor.isDirty())
+					input.value = editor.getContent();
+			}
+		},
+	};
+}
+
+export function LegacyForm({
+	widgetClass,
+	value,
+	bridge,
+	status,
+	dirty,
+	extensionsOnly,
+}: LegacyProps) {
 	const postId = usePostId();
 	const root = useRef<HTMLDivElement>(null);
 	const fields = useFieldPortals(root);
@@ -84,7 +150,12 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 		callbacks.current.status(false);
 		post<FormResult>(
 			'form',
-			{ postId, widgetClass: className(widgetClass), instance: initial.current },
+			{
+				postId,
+				widgetClass: className(widgetClass),
+				instance: initial.current,
+				extensionsOnly,
+			},
 			abort.signal,
 		)
 			.then((result) => {
@@ -97,16 +168,20 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 						),
 					);
 				mountForm(element, result.html);
-				frame = {
-					snapshot: () => readForm(element, result.prefix, initial.current),
-					touched: false,
-				};
-				bridge.current = frame;
 				const notify = () => {
 					if (!frame) return;
 					frame.touched = true;
 					callbacks.current.dirty();
 				};
+				const extra = customFields(element, notify);
+				frame = {
+					snapshot: (base) => {
+						extra?.flush();
+						return readForm(element, result.prefix, base);
+					},
+					touched: false,
+				};
+				bridge.current = frame;
 				element.addEventListener('input', notify);
 				element.addEventListener('change', notify);
 				unsubscribe = () => {
@@ -114,6 +189,7 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 					element.removeEventListener('change', notify);
 					wp.hooks?.doAction('siteorigin.panels.widgetWillUnmount', element, widgetClass);
 					window.jQuery?.(element).trigger('panelsclose');
+					extra?.remove();
 					element.replaceChildren();
 				};
 				window.jQuery?.(element).trigger('panelsopen');
@@ -136,7 +212,7 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 			unsubscribe?.();
 			if (bridge.current === frame) bridge.current = null;
 		};
-	}, [widgetClass, bridge, retry, postId]);
+	}, [widgetClass, bridge, retry, postId, extensionsOnly]);
 	return (
 		<>
 			{loading && <Busy>{__('Loading widget settings…', 'siteorigin-panels')}</Busy>}
@@ -150,7 +226,10 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 			)}
 			<div
 				ref={root}
-				className="sop-legacy-form panel-dialog widget-content"
+				className={
+					'sop-legacy-form panel-dialog widget-content' +
+					(extensionsOnly ? ' sop-extra-fields' : '')
+				}
 				data-so-form={widgetClass}
 			/>
 			{fields}

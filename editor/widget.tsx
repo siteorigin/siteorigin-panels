@@ -245,7 +245,8 @@ export function WidgetDialog({
 	const isLayout = name === layoutClass;
 	const isCore = coreWidgets.has(name);
 	const isCustom = !isBundle && !isLayout && !isCore;
-	const [ready, status] = useState(!isCustom);
+	const hasFields = !!config.widgets[name]?.acf;
+	const [ready, status] = useState(!isCustom && !hasFields);
 	const [preview, setPreview] = useState<Widget | null>(null);
 	const lockedLayout = useMemo(() => {
 		const nested = widget.instance.panels_data;
@@ -275,7 +276,7 @@ export function WidgetDialog({
 		if (!bridge.current || (!create && !bridge.current.touched)) return draft;
 		return {
 			...draft,
-			instance: bridge.current.snapshot(),
+			instance: bridge.current.snapshot(draft.instance),
 			info: { ...draft.info, raw: true },
 		};
 	}
@@ -505,6 +506,16 @@ export function WidgetDialog({
 					}}
 				>
 					{form()}
+					{hasFields && !isCustom && (
+						<LegacyForm
+							extensionsOnly
+							widgetClass={name}
+							value={widget.instance}
+							bridge={bridge}
+							status={status}
+							dirty={() => touched(true)}
+						/>
+					)}
 				</div>
 				{!contentOnly && tab === 'styles' && (
 					<Styles

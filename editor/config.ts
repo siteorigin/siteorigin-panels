@@ -10,6 +10,7 @@ export type WidgetDefinition = {
 	icon?: string;
 	id_base: string;
 	isBundle?: boolean;
+	acf?: boolean;
 	groups?: string[];
 };
 export type Scope = 'row' | 'cell' | 'widget';

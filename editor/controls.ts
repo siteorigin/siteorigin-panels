@@ -40,7 +40,9 @@ function writeKey(node: unknown, original: unknown, keys: string[], value: unkno
 		? { ...node }
 		: Array.isArray(node)
 			? Object.fromEntries(node.entries())
-			: record(original)
+			: // A hidden empty field explicitly starts a fresh collection. Carry
+				// old values forward only when no such control was submitted.
+				node === undefined && record(original)
 				? { ...original }
 				: {};
 	const item = writeKey(own(node, head), own(original, head), tail, value);
@@ -76,7 +78,14 @@ export function readForm(form: HTMLElement, prefix: string, initial: Data): Data
 	const values: ControlValue[] = [];
 	controls.forEach((element) => {
 		const { name } = element;
-		if (element.matches(':disabled') || !pathFor(name, prefix)) return;
+		const path = pathFor(name, prefix);
+		if (!path || element.matches(':disabled')) return;
+		// ACF's render-time field lists and repeater templates are not values.
+		if (
+			path[0] === '_acf_fields' ||
+			(path[0] === 'acf' && (path.includes('acfcloneindex') || element.closest('.acf-clone')))
+		)
+			return;
 		if (element.tagName === 'SELECT' && (element as HTMLSelectElement).multiple) {
 			const selected = (element as HTMLSelectElement).selectedOptions;
 			if (!selected.length) values.push({ name });

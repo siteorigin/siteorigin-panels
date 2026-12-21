@@ -1990,3 +1990,75 @@ test(
 		);
 	},
 );
+
+test(
+	'Custom widget fields initialize once and merge zero-valued choices with native controls',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.widgets.WP_Widget_Text.acf = true;
+			window.fieldEvents = [];
+			window.acf = {
+				doAction(action, target) {
+					window.fieldEvents.push([action, target.find('.acf-field').length]);
+				},
+			};
+		});
+		const prefix = 'widget-text[7509]';
+		const field = (tail) => prefix + '[acf]' + tail;
+		const name = field('[field_caption]');
+		await page.route(/siteorigin-panels\/v3\/form\b/, (route) => {
+			const { instance, extensionsOnly } = route.request().postDataJSON();
+			assert.equal(extensionsOnly, true);
+			const html =
+				'<div class="acf-field"><label>Photograph credit<input name="' +
+				name +
+				'" value="' +
+				(instance.acf?.field_caption || '') +
+				'"></label>' +
+				'<input type="hidden" name="' +
+				prefix +
+				'[_acf_fields][]" value="render-only">' +
+				'<input type="hidden" name="' +
+				field('[field_options]') +
+				'" value="">' +
+				'<label><input type="checkbox" name="' +
+				field('[field_options][]') +
+				'" value="0" checked>Free entry</label>' +
+				'<label><input type="checkbox" name="' +
+				field('[field_options][]') +
+				'" value="1">Booking</label>' +
+				'<div class="acf-clone"><input name="' +
+				field('[field_rows][acfcloneindex][field_title]') +
+				'" value="placeholder"></div></div>';
+			return route.fulfill({ json: { prefix, html } });
+		});
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+		await textbox(page, 'Photograph credit').fill('K. Adams');
+		await textbox(page, 'Title').fill('The old lighthouse');
+		await textbox(page, 'Text').fill('A photo from above.');
+		await apply(page);
+		const widget = (await layout(page)).widgets[0];
+		assert.deepEqual(widget.acf, { field_caption: 'K. Adams', field_options: ['0'] });
+		assert.equal('_acf_fields' in widget, false);
+		assert.equal(widget.title, 'The old lighthouse');
+		assert.equal(widget.text, 'A photo from above.');
+		await board.locator('.sop-card-main').click();
+		const credit = textbox(page, 'Photograph credit');
+		assert.equal(await credit.inputValue(), 'K. Adams');
+		await credit.evaluate((el) => window.jQuery(el).val('New author').trigger('change'));
+		await apply(page);
+		assert.equal((await layout(page)).widgets[0].acf.field_caption, 'New author');
+		await page.waitForFunction(() => window.fieldEvents.length === 4);
+		assert.deepEqual(await page.evaluate(() => window.fieldEvents), [
+			['append', 1],
+			['remove', 1],
+			['append', 1],
+			['remove', 1],
+		]);
+	},
+);

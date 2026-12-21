@@ -837,6 +837,10 @@
 .sop .sop-legacy-form p {
 	margin-block: 0 14px;
 }
+.sop .sop-extra-fields:not(:empty) {
+	margin-block-start: 18px;
+	border-block-start: 1px solid var(--sop-border);
+}
 .sop .sop-legacy-form p:last-child {
 	margin-bottom: 0;
 }
