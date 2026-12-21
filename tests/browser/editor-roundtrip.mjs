@@ -722,6 +722,13 @@ test(
 				new_window: true,
 			},
 		};
+		const linkedImage = {
+			image: 789641,
+			image_fallback: logo,
+			title: 'Attachment with an alternate image',
+			title_position: 'hidden',
+			alt: 'The original image',
+		};
 		const widgets = [
 			[plain, { title: 'A &amp; B', text: 'Wind &amp; water' }],
 			[plain, { text: '<a href="/walk" aria-label="Read the map" rel="nofollow">See</a>' }],
@@ -767,6 +774,7 @@ test(
 			[plain, { text: 'Place B', languages: { fr: 'Lieu B' } }],
 			[plain, { text: 'Place C' }, { style: { audience: 0 } }],
 			[plain, { text: '', title: '' }],
+			[image, linkedImage],
 		].map(([widgetClass, values, info], id) => ({
 			...values,
 			panels_info: { class: widgetClass, id, grid: 0, cell: 0, ...info },
@@ -818,6 +826,7 @@ test(
 		assert.equal(ticket.rel, 'sponsored nofollow noopener');
 		assert.equal(ticket.linkTarget, '_blank');
 		assert.equal(ticket.title, 'Ticket title');
+		assert.equal(attrs('core/image').length, 2);
 		const [emblem, photo] = attrs('core/image');
 		assert.equal(emblem.href, '/learn');
 		assert.equal(emblem.title, 'Private tooltip');
@@ -842,6 +851,7 @@ test(
 		for (const [name, expected] of [
 			[button, otherButton],
 			[headline, linkedTitle],
+			[image, linkedImage],
 		]) {
 			const type = 'sowb/' + name.toLowerCase().replaceAll('_', '-');
 			if (available.names.includes(type)) {

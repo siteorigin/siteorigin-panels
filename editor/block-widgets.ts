@@ -360,6 +360,9 @@ function linkAttributes(attrs: Data, value: unknown, newTab: unknown) {
 }
 function nativeImage(data: Data, core: boolean, attachments?: Attachments) {
 	if (!wp.blocks.getBlockType('core/image')) return;
+	// A Bundle image uses its attachment first and its external URL only
+	// when the attachment is unavailable. Preserve both choices together.
+	if (!core && (bool(data.image) || string(data.caption))) return;
 	const attached = core && Number(data.attachment_id) > 0;
 	const source = attached ? imageSource(data, attachments) : undefined;
 	if (attached && !source) return;
