@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T19:52:10+00:00\n"
+"POT-Creation-Date: 2026-12-21T20:19:50+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -98,33 +98,33 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:318
-#: src/Admin.php:332
+#: src/Admin.php:325
+#: src/Admin.php:340
 msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
-#: src/Admin.php:327
+#: src/Admin.php:334
 msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
 msgstr ""
 
-#: src/Admin.php:378
+#: src/Admin.php:386
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:405
+#: src/Admin.php:413
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:409
+#: src/Admin.php:417
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:412
+#: src/Admin.php:420
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:436
+#: src/Admin.php:450
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
@@ -187,15 +187,15 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:208
+#: src/BlockSpans.php:229
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:222
+#: src/BlockSpans.php:243
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:233
+#: src/BlockSpans.php:254
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
@@ -456,12 +456,12 @@ msgid "%s (conversion draft)"
 msgstr ""
 
 #: src/Conversion.php:313
-#: src/Conversion.php:364
+#: src/Conversion.php:371
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
 #: src/Conversion.php:317
-#: src/Conversion.php:367
+#: src/Conversion.php:374
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
@@ -714,47 +714,47 @@ msgstr ""
 msgid "View the live page to see this Ditty ticker."
 msgstr ""
 
-#: src/Documents.php:46
+#: src/Documents.php:56
 msgid "You cannot change this document."
 msgstr ""
 
-#: src/Documents.php:49
+#: src/Documents.php:59
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:76
+#: src/Documents.php:96
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:86
+#: src/Documents.php:106
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/Documents.php:90
+#: src/Documents.php:111
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:120
+#: src/Documents.php:141
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:146
+#: src/Documents.php:170
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:150
+#: src/Documents.php:174
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:158
+#: src/Documents.php:182
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:167
+#: src/Documents.php:191
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:174
+#: src/Documents.php:198
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -770,7 +770,7 @@ msgstr ""
 msgid "The recovery copy is incomplete."
 msgstr ""
 
-#: src/Drafts.php:127
+#: src/Drafts.php:135
 msgid "Could not save a recovery copy."
 msgstr ""
 
@@ -848,16 +848,16 @@ msgstr ""
 msgid "Another editor changed the page. Review it before saving."
 msgstr ""
 
-#: src/EditorRequests.php:63
+#: src/EditorRequests.php:64
 msgid "You cannot edit this content."
 msgstr ""
 
-#: src/EditorRequests.php:89
+#: src/EditorRequests.php:90
 msgid "Choose a widget and check its settings."
 msgstr ""
 
-#: src/EditorRequests.php:149
-#: src/EditorRequests.php:173
+#: src/EditorRequests.php:150
+#: src/EditorRequests.php:174
 msgid "Choose a valid layout to preview."
 msgstr ""
 
@@ -1414,6 +1414,7 @@ msgid "Clone: %s"
 msgstr ""
 
 #: src/Library.php:152
+#: src/LibraryRequests.php:155
 msgid "This file does not contain a layout."
 msgstr ""
 
@@ -1434,20 +1435,21 @@ msgstr ""
 msgid "The imported widget has too many nested fields."
 msgstr ""
 
-#: src/LibraryRequests.php:88
+#: src/LibraryRequests.php:150
+#: src/LibraryRequests.php:255
+msgid "The selected layout exceeds the size limit."
+msgstr ""
+
+#: src/LibraryRequests.php:202
 #: src/StyleForms.php:51
 msgid "You cannot edit this layout."
 msgstr ""
 
-#: src/LibraryRequests.php:138
+#: src/LibraryRequests.php:252
 msgid "Choose a layout export to import."
 msgstr ""
 
-#: src/LibraryRequests.php:141
-msgid "The selected layout exceeds the size limit."
-msgstr ""
-
-#: src/LibraryRequests.php:160
+#: src/LibraryRequests.php:274
 msgid "Choose a complete layout to export."
 msgstr ""
 
@@ -1849,7 +1851,7 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: src/Revisions.php:84
+#: src/Revisions.php:86
 msgid "Page Builder layout"
 msgstr ""
 
@@ -3770,11 +3772,11 @@ msgid "Enable and browse"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Import file"
+msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
 msgstr ""
 
 #: assets/editor.js:5
-msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
+msgid "Import file"
 msgstr ""
 
 #: assets/editor.js:5
