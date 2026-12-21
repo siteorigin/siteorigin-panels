@@ -98,10 +98,13 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	const editingNow = editing || !filled;
 	const activate = () => switchEditor(true);
 	const toggle = () => switchEditor(!editingNow);
-	function update(layout: Layout) {
+	function update(layout: Layout, merged = false) {
 		// A modal can finish validating after a host changed its edit lock.
 		if (passive || layoutEditingMode(registry.select('core/block-editor'), clientId) !== mode)
 			return;
+		// Gutenberg groups consecutive changes to the same attribute as
+		// continuous typing. Only repeated steps in one resize should merge.
+		if (!merged) controls.__unstableMarkLastChangeAsPersistent?.();
 		// Save the new structure synchronously. Previews are read-only and
 		// cannot race a post save, autosave, site edit or external undo.
 		setAttributes({ panelsData: layout, contentPreview: undefined, soFallback: undefined });

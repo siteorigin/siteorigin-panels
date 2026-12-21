@@ -75,6 +75,10 @@ The [large layout checks](../tests/browser/editor-pace.mjs) exercise 48 two-colu
 
 ### Gutenberg editing and selection
 
+Commits `fb1b9d31`, `a981033a` and `e887b86d` cover the original snapshot, restoring an earlier layout as a new edit and exposing history in a Layout block. WordPress normally groups consecutive updates of the same block attribute. A series of accepted widget dialogs all update `panelsData`, so one WordPress Undo could discard the whole series. The block marks a boundary for each accepted change except consecutive steps in the same resize.
+
+The [history checks](../tests/browser/editor-roundtrip.mjs) combine WordPress and layout Undo and Redo across repeated widget titles, a divider resize, a new block with no attributes and an older JSON string with no widgets field. Replacing a working layout with an empty string must show the original-data warning and leave the replacement untouched until Undo. The [snapshot tests](../tests/editor-patterns.test.mjs) cover trimmed history and repeated content. A returned object identifies the corresponding entry without keeping old layouts alive. If a host copies the object, the editor compares the adjacent steps before scanning the rest. At the end of an 80-entry timeline this compares one snapshot for an ordinary Undo.
+
 In WordPress 5.9, WebKit sometimes puts the caret inside a noneditable placeholder after Enter. This also occurs in a plain WordPress Paragraph. The nested Block widget moves a collapsed caret from that placeholder back to the adjacent empty text node. The [keyboard check](../tests/browser/editor-widgets.mjs) types two paragraphs, undoes and redoes the second, then inspects the saved markup. The fix is scoped to the nested editor.
 
 Commits `8afc3085`, `bcb7f64b`, `d46e85fc` and `2ce84774` cover drag operations inside the block editor. The [pointer checks](../tests/browser/editor-drag.mjs) and [editing mode checks](../tests/browser/editor-locked.mjs) verify that cancelling a drag or closing Live Editor leaves a parent’s existing selection pause in place.

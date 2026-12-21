@@ -27,7 +27,16 @@ import {
 	type BuilderInput,
 	type LayoutInput,
 } from './config.ts';
-import { commit, current, jump, receiveOrder, restore, start, type History } from './history.ts';
+import {
+	commit,
+	current,
+	findSnapshot,
+	jump,
+	receiveOrder,
+	restore,
+	start,
+	type History,
+} from './history.ts';
 import {
 	addresses,
 	encodedLike,
@@ -130,7 +139,8 @@ type Host = {
 	toggleSelection?: (enabled: boolean) => void;
 	live?: boolean;
 };
-export type BuilderProps = BuilderInput & Host;
+export type BuilderProps = Omit<BuilderInput, 'onChange'> &
+	Host & { onChange: (layout: Layout, merged?: boolean) => void };
 function input(value: unknown, layoutOrder?: unknown): History | null {
 	try {
 		return start(readStored(value, layoutOrder));
@@ -390,7 +400,16 @@ function Editor({
 	const [intent, plan] = useState<'classic' | 'block' | null>(null);
 	const [collapsed, collapse] = useState(false);
 	const hostState = useRef(history);
-	const changed = useRef('');
+	// Keys live only as long as the host keeps these payloads. An entry ID
+	// lets Gutenberg return to the right occurrence of repeated content
+	// without retaining old layouts beyond the builder's history limit.
+	const [published] = useState(() => {
+		const ids = new WeakMap<object, symbol>();
+		if (history && value && typeof value === 'object')
+			ids.set(value, history.entries[history.cursor].id);
+		return ids;
+	});
+	const changed = useRef<string | null>(null);
 	const fingerprint = useMemo(() => downloadable(value), [value]);
 	const incoming = useRef(fingerprint);
 	const orderKey = useMemo(() => (layoutOrder ? downloadable(layoutOrder) : ''), [layoutOrder]);
@@ -437,23 +456,42 @@ function Editor({
 		pendingOrder.current = null;
 		appliedOrder.current = orderKey;
 		incoming.current = fingerprint;
-		if (fingerprint === changed.current) return;
-		changed.current = '';
+		if (fingerprint === changed.current) {
+			// A host may store an immutable copy of the submitted settings.
+			const saved = hostState.current;
+			if (saved && value && typeof value === 'object')
+				published.set(value, saved.entries[saved.cursor].id);
+			return;
+		}
+		changed.current = null;
 		const fresh = input(value, layoutOrder);
 		const previous = hostState.current;
 		let next = fresh;
 		if (previous && fresh) {
-			const found = previous.entries.findIndex(
-				(entry) => downloadable(write(entry.page)) === fingerprint,
+			// An untouched block can omit panelsData, and old blocks can hold
+			// a JSON string or omit widgets. Compare their validated layouts
+			// with the same representation used for local history entries.
+			const incomingLayout =
+				value &&
+				typeof value === 'object' &&
+				Object.prototype.hasOwnProperty.call(value, 'widgets')
+					? fingerprint
+					: downloadable(write(current(fresh)));
+			const found = findSnapshot(
+				previous,
+				(page) => downloadable(write(page)) === incomingLayout,
+				value && typeof value === 'object' ? published.get(value) : undefined,
 			);
 			if (found !== -1) next = jump(previous, found);
 		}
+		if (next && value && typeof value === 'object')
+			published.set(value, next.entries[next.cursor].id);
 		hostState.current = next;
 		render(next);
 		choose(undefined);
 		close();
 		say('');
-	}, [fingerprint, value, layoutOrder, orderKey, modal]);
+	}, [fingerprint, value, layoutOrder, orderKey, modal, published]);
 
 	useEffect(() => {
 		if (!info) return;
@@ -479,7 +517,10 @@ function Editor({
 		// A widget or old event listener may edit the object it receives in
 		// place. Changes must only enter the timeline through a real command.
 		const serialized = preserved ? downloadable(preserved.restore(data)) : changed.current;
-		onChange(JSON.parse(serialized));
+		const payload = JSON.parse(serialized);
+		published.set(payload, next.entries[next.cursor].id);
+		if (kind === 'block' && next.merged) onChange(payload, true);
+		else onChange(payload);
 		if (scope.interested('content_change'))
 			scope.emit('content_change', JSON.parse(serialized));
 		if (scope.owner.hasListeners('change:data'))

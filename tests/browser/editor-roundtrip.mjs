@@ -1424,3 +1424,135 @@ test(
 		assert.deepEqual((await child()).attributes.panelsData, original.attributes.panelsData);
 	},
 );
+
+test(
+	'Gutenberg rejects an empty external string and Undo restores the previous Layout',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const original = {
+			grids: [{ cells: 1, label: 'North beach' }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [],
+		};
+		await insert(page, { panelsData: original });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const canvas = (await page.locator('iframe[name="editor-canvas"]').count())
+			? page.frameLocator('iframe[name="editor-canvas"]')
+			: page;
+		await board.locator('.sop-row').waitFor();
+		await page.evaluate(() => {
+			const [block] = wp.data.select('core/block-editor').getBlocks();
+			wp.data
+				.dispatch('core/block-editor')
+				.updateBlockAttributes(block.clientId, { panelsData: '' });
+		});
+		await canvas.locator('.so-panels-load-failed-notice').waitFor({ timeout: 5000 });
+		assert.equal(await board.count(), 0);
+		assert.equal((await getBlocks(page))[0].attributes.panelsData, '');
+		await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		await board.getByText('North beach', { exact: true }).first().waitFor();
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, original);
+	},
+);
+
+test(
+	'Gutenberg Undo keeps the first row available for Redo on empty and historical Layout blocks',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const encoded = JSON.stringify({ grids: [], grid_cells: [] }, null, 2);
+		for (const original of [undefined, encoded]) {
+			await insert(page, original === undefined ? {} : { panelsData: original });
+			await control(board, 'Two columns').click();
+			const first = (await getBlocks(page))[0].attributes.panelsData;
+			assert.equal(first.grids[0].cells, 2);
+			await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+			await control(board, 'One column').waitFor();
+			assert.equal((await getBlocks(page))[0].attributes.panelsData, original);
+			assert.ok(await control(board, 'Redo').isEnabled());
+			await control(board, 'Redo').click();
+			assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, first);
+			await page.evaluate(() => wp.data.dispatch('core/block-editor').resetBlocks([]));
+			await board.waitFor({ state: 'detached' });
+		}
+	},
+);
+
+test(
+	'Gutenberg Undo and Redo preserve the right occurrence of repeated widget settings',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page, {
+			panelsData: {
+				grids: [{ cells: 2 }],
+				grid_cells: [0, 1].map((index) => ({ grid: 0, index, weight: 0.5 })),
+				widgets: [
+					{
+						title: 'Start',
+						text: 'A coastal crossing',
+						panels_info: {
+							class: 'WP_Widget_Text',
+							id: 0,
+							grid: 0,
+							cell: 0,
+							widget_id: 'crossing',
+						},
+					},
+				],
+			},
+		});
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const card = board.locator('.sop-card-main');
+		const title = () => card.locator('small').textContent();
+		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
+		const snapshots = [];
+		for (const next of ['East pier', 'Harbour', 'East pier', 'Old quay']) {
+			await card.click();
+			await textbox(page, 'Title').fill(next);
+			await apply(page);
+			await dialog(page).waitFor({ state: 'hidden' });
+			assert.equal(await title(), next);
+			snapshots.push(await data());
+		}
+		assert.deepEqual(snapshots[0], snapshots[2]);
+		async function history(action, expected) {
+			await page.evaluate((action) => wp.data.dispatch('core/editor')[action](), action);
+			await page.evaluate(
+				() =>
+					new Promise((resolve) =>
+						requestAnimationFrame(() => requestAnimationFrame(resolve)),
+					),
+			);
+			assert.deepEqual(await data(), snapshots[expected]);
+			assert.equal(await title(), snapshots[expected].widgets[0].title);
+		}
+		await history('undo', 2);
+		await history('undo', 1);
+		await history('redo', 2);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await data(), snapshots[1]);
+		await control(board, 'Redo').click();
+		await control(board, 'Redo').click();
+		assert.deepEqual(await data(), snapshots[3]);
+		const divider = board.getByRole('separator');
+		await divider.focus();
+		for (const width of ['51', '52', '53']) {
+			await page.keyboard.press('ArrowRight');
+			assert.equal(await divider.getAttribute('aria-valuenow'), width);
+		}
+		const resized = await data();
+		await history('undo', 3);
+		assert.equal(await divider.getAttribute('aria-valuenow'), '50');
+		await control(board, 'Redo').click();
+		assert.deepEqual(await data(), resized);
+	},
+);

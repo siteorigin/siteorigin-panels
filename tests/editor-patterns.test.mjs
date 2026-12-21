@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { entityOrders, orderForBlock } from '../editor/block-order.ts';
-import { commit, current, jump, receiveOrder, start } from '../editor/history.ts';
+import {
+	commit,
+	current,
+	findSnapshot,
+	jump,
+	MAX_ENTRIES,
+	receiveOrder,
+	start,
+} from '../editor/history.ts';
 import {
 	previewLayout,
 	readStored,
@@ -13,6 +21,69 @@ import {
 import { patternContent } from '../editor/analysis-patterns.ts';
 import { layouts, parts } from '../editor/analysis.ts';
 import { inMode, layoutEditingMode, permissions, readOnly } from '../editor/supports.ts';
+
+test('External Undo compares adjacent pages first and validates hints even after trimming', () => {
+	const step = (revision) => readStored({ grids: [], grid_cells: [], widgets: [], revision });
+	let history = start(step(0));
+	for (let i = 1; i < MAX_ENTRIES; i++) history = commit(history, step(i), 'Edit');
+	const removed = history.entries[1].id;
+	const shifted = history.entries[2].id;
+	history = commit(history, step(MAX_ENTRIES), 'Edit');
+	assert.equal(history.entries.length, MAX_ENTRIES);
+	const visited = [];
+	const locate = (number, hint) => {
+		visited.length = 0;
+		return findSnapshot(
+			history,
+			(page) => {
+				const { revision } = write(page);
+				visited.push(revision);
+				return revision === number;
+			},
+			hint,
+		);
+	};
+	assert.equal(locate(MAX_ENTRIES - 1), history.cursor - 1);
+	assert.deepEqual(visited, [MAX_ENTRIES - 1]);
+	assert.equal(locate(2, shifted), 1);
+	assert.deepEqual(visited, [2], 'A surviving snapshot moved when an earlier one was removed');
+	assert.equal(locate(2, removed), 1);
+	assert.equal(visited[0], MAX_ENTRIES - 1, 'A removed entry must not act on a reused index');
+	assert.equal(locate(0, history.entries[0].id), 0);
+	assert.deepEqual(visited, [0]);
+	assert.equal(locate(-1, history.entries[history.cursor - 1].id), -1);
+	assert.equal(visited.length, MAX_ENTRIES);
+	assert.equal(new Set(visited).size, MAX_ENTRIES);
+	history = commit(
+		commit(commit(start(step(1)), step(2), 'Edit'), step(1), 'Revert'),
+		step(2),
+		'Repeat',
+	);
+	assert.equal(locate(1), 2, 'A copied value must not jump to a distant equal original');
+	history = jump(history, 2);
+	assert.equal(
+		locate(2, history.entries[3].id),
+		3,
+		'Redo can restore a later occurrence of identical settings',
+	);
+	assert.deepEqual(visited, [2]);
+});
+
+test('Only successive steps of one active resize report a merged edit to Gutenberg', () => {
+	const step = (revision) => readStored({ grids: [], grid_cells: [], widgets: [], revision });
+	const resize = (previous, time, group = 'resize-0') =>
+		commit(previous, step(time), 'Resize', group, time);
+	const first = resize(start(step(0)), 100);
+	const second = resize(first, 200);
+	assert.ok(!first.merged);
+	assert.ok(second.merged);
+	assert.equal(second.cursor, first.cursor);
+	assert.ok(!jump(second, 0).merged);
+	assert.ok(!resize(second, 950).merged);
+	assert.ok(!resize(second, 250, 'resize-1').merged);
+	const third = resize(second, 300, 'resize-2');
+	assert.ok(!resize(jump(third, second.cursor), 350).merged);
+});
 
 test('Late PHP order updates the original snapshots while preserving a dialog edit', () => {
 	const item = (text) => ({ text, panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text' } });

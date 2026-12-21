@@ -47,6 +47,8 @@ Choose **Move row to…**, **Move column…** or **Move to…** on a widget to s
 
 The layout history stores up to 80 snapshots, including the original. Restoring an earlier snapshot creates an undoable change. History belongs to the open editing session.
 
+In Gutenberg, each widget change you apply in a Layout block gets its own WordPress Undo step. Moving to the next widget applies the current edit. If you cancel the second widget, the first change stays in place. A quick series of arrow keys on one column divider counts as one resize.
+
 ## Preview, conversion and recovery
 
 Live Editor has Desktop, Tablet and Mobile views. **Fit preview to window** scales the selected viewport to the available space. Switch it off to inspect the page at actual size. In a Gutenberg block, the canvas controls responsive breakpoints and the theme controls the content width. A narrow column on a desktop page can still show two widgets side by side.
