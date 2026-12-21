@@ -7,6 +7,10 @@ trait EditorScreen {
 
 	private function registerEditorScreen() {
 		add_action( 'admin_notices', array( $this, 'admin_notices' ) );
+		foreach ( array( 'post.php', 'post-new.php', 'widgets.php', 'appearance_page_so_panels_home_page' ) as $hook ) {
+			add_action( 'admin_print_scripts-' . $hook, array( $this, 'enqueue_admin_scripts' ) );
+			add_action( 'admin_print_styles-' . $hook, array( $this, 'enqueue_admin_styles' ) );
+		}
 		add_filter( 'so_panels_show_classic_admin_notice', array( $this, 'maybe_hide_admin_notice' ), 9 );
 		foreach ( array( 'gutenberg_can_edit_post_type', 'use_block_editor_for_post_type' ) as $hook ) {
 			add_filter( $hook, array( $this, 'show_classic_editor_for_panels' ), 10, 2 );

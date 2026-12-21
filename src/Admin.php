@@ -147,11 +147,15 @@ class Admin {
 	}
 
 	public function enqueue_admin_scripts( $prefix = '', $force = false ) {
-		Editor::enqueue();
+		if ( $force || self::is_admin() ) {
+			Editor::scripts();
+		}
 	}
 
 	public function enqueue_admin_styles( $prefix = '', $force = false ) {
-		Editor::enqueue();
+		if ( $force || self::is_admin() ) {
+			Editor::styles();
+		}
 	}
 
 	public function get_widgets() {

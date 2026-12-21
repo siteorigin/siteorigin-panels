@@ -97,6 +97,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 8dbbf5ba, faa07c35, a0477258 | Inspect the HTML already stored with a post without running widgets or shortcodes. A block attribute alone leaves no readable HTML, while archived classic metadata does not supersede active WordPress blocks. | tests/copy-review.php and tests/copy-review.browser.mjs |
 | 378b5db0, a964fe1a, 7e24a671 | A refresh in a mixed document owns only the complete Layout blocks. Keep sibling HTML and attribute shapes intact, inherit visibility and abort if WordPress would rewrite other content. | tests/mixed-refresh.php and tests/copy-review.browser.mjs |
 | 6457fba0, 7e24a671 | Carry WordPress password protection through every draft conversion, invalidate stale protection reviews and keep private sources unpublished when copied. | tests/draft-visibility.php |
+| 3a600b7a, f132df4f, 0e584fc8 | Preserve independent, removable print hooks for editor assets and list actions. Enqueue early for compatibility filters, avoid a second widget setup and leave intentionally dequeued files alone. | tests/admin-assets.php and tests/post-list.browser.mjs |
 
 ## Reviewing changes
 

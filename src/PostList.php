@@ -3,9 +3,15 @@ namespace SiteOrigin\Panels;
 
 /** Keep the same columns on full loads and WordPress Quick Edit responses. */
 trait PostList {
+	private $listEnqueued = false;
+
 	private function registerPostList() {
 		add_action( 'admin_init', array( $this, 'admin_init_widget_count' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'listAssets' ) );
+		add_action( 'admin_print_scripts-edit.php', array( $this, 'footer_column_css' ) );
+		add_action( 'admin_print_scripts-edit.php', array( $this, 'add_panels_add_new_button' ) );
+		add_filter( 'display_post_states', array( $this, 'add_panels_post_state' ), 10, 2 );
+		add_filter( 'plugin_action_links_' . plugin_basename( SITEORIGIN_PANELS_BASE_FILE ), array( $this, 'plugin_action_links' ) );
 	}
 
 	public function admin_init_widget_count() {
@@ -70,12 +76,20 @@ trait PostList {
 
 	public function listAssets( $hook ) {
 		if ( $hook === 'edit.php' ) {
-			$this->footer_column_css();
-			$this->add_panels_add_new_button();
+			if ( has_action( 'admin_print_scripts-edit.php', array( $this, 'footer_column_css' ) ) !== false ) {
+				$this->footer_column_css();
+			}
+			if ( has_action( 'admin_print_scripts-edit.php', array( $this, 'add_panels_add_new_button' ) ) !== false ) {
+				$this->add_panels_add_new_button();
+			}
+			$this->listEnqueued = true;
 		}
 	}
 
 	public function footer_column_css() {
+		if ( $this->listEnqueued && doing_action( 'admin_print_scripts-edit.php' ) ) {
+			return;
+		}
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( $screen && $screen->base === 'edit' && siteorigin_panels_setting( 'admin-widget-count' ) &&
 			in_array( $screen->post_type, Settings::single()->types(), true ) ) {
@@ -84,6 +98,9 @@ trait PostList {
 	}
 
 	public function add_panels_add_new_button() {
+		if ( $this->listEnqueued && doing_action( 'admin_print_scripts-edit.php' ) ) {
+			return;
+		}
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( ! $screen || $screen->base !== 'edit' || ! $screen->post_type ) {
 			return;

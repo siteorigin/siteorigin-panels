@@ -16,6 +16,7 @@ class Dashboard {
 	public function __construct() {
 		add_action( 'wp_dashboard_setup', array( $this, 'register_dashboard_widgets' ), 15 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
+		add_action( 'admin_print_styles', array( $this, 'enqueue_admin_styles' ) );
 		add_action( 'admin_post_so_panels_news', array( self::class, 'preference' ) );
 	}
 
@@ -30,7 +31,11 @@ class Dashboard {
 	}
 
 	public function enqueue_admin_styles( $page ) {
-		if ( $page === 'index.php' && self::visible() ) {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( doing_action( 'admin_enqueue_scripts' ) && has_action( 'admin_print_styles', array( $this, 'enqueue_admin_styles' ) ) === false ) {
+			return;
+		}
+		if ( ( $page === 'index.php' || ( $screen && $screen->id === 'dashboard' ) ) && self::visible() && ! wp_style_is( 'so-panels-dashboard' ) ) {
 			wp_enqueue_style( 'so-panels-dashboard', siteorigin_panels_url( 'assets/dashboard.css' ), array(), SITEORIGIN_PANELS_VERSION );
 		}
 	}

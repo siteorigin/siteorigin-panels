@@ -14,7 +14,6 @@ class Settings {
 		add_filter( 'siteorigin_panels_settings_fields', array( $this, 'settings_fields' ), 5 );
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
-		add_filter( 'plugin_action_links_' . plugin_basename( SITEORIGIN_PANELS_BASE_FILE ), array( Preferences::class, 'links' ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
 			add_action( $hook . self::OPTION, array( $this, 'clear_cache' ) );
 		}

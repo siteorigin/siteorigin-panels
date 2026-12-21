@@ -6,6 +6,7 @@ final class Editor {
 	const SCRIPT               = 'so-panels-admin';
 	const BLOCK                = 'siteorigin-panels/layout-block';
 	private static $configured = false;
+	private static $styled     = false;
 
 	public static function register() {
 		add_action( 'init', array( self::class, 'assets' ), 30 );
@@ -15,7 +16,6 @@ final class Editor {
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'blockAttributes' ), 0 );
 		add_action( 'enqueue_block_assets', array( self::class, 'canvas' ) );
 		add_filter( 'use_block_editor_for_post', array( self::class, 'choose' ), 20, 2 );
-		add_filter( 'display_post_states', array( self::class, 'state' ), 10, 2 );
 	}
 
 	/** Run before core registers deprecated block versions. The first SiteOrigin host supplies this file. */
@@ -169,13 +169,22 @@ final class Editor {
 	}
 
 	public static function admin( $hook ) {
-		$screen = get_current_screen();
-		if ( ! $screen || self::isBlock() ) {
+		if ( ! is_string( $hook ) || ! get_current_screen() || self::isBlock() ) {
 			return;
 		}
-		if ( in_array( $hook, array( 'widgets.php', 'appearance_page_so_panels_home_page' ), true ) ||
-			( in_array( $hook, array( 'post.php', 'post-new.php' ), true ) && in_array( $screen->post_type, Settings::single()->types(), true ) ) ) {
-			self::enqueue();
+		// Run during the normal enqueue phase so the conflict manager can
+		// still remove assets. Respect removal of either legacy callback.
+		$admin   = Admin::single();
+		$scripts = has_action( 'admin_print_scripts-' . $hook, array( $admin, 'enqueue_admin_scripts' ) );
+		$styles  = has_action( 'admin_print_styles-' . $hook, array( $admin, 'enqueue_admin_styles' ) );
+		if ( ( $scripts === false && $styles === false ) || ! Admin::is_admin() ) {
+			return;
+		}
+		if ( $scripts !== false ) {
+			self::scripts();
+		}
+		if ( $styles !== false ) {
+			self::styles();
 		}
 	}
 
@@ -199,6 +208,23 @@ final class Editor {
 	}
 
 	public static function enqueue() {
+		self::scripts();
+		self::styles();
+	}
+
+	public static function styles() {
+		if ( self::$styled || ! wp_style_is( self::SCRIPT, 'registered' ) ) {
+			return;
+		}
+		self::$styled = true;
+		if ( wp_style_is( 'sowb-editor', 'registered' ) ) {
+			wp_enqueue_style( 'sowb-editor' );
+		}
+		wp_enqueue_style( self::SCRIPT );
+		do_action( 'siteorigin_panel_enqueue_admin_styles' );
+	}
+
+	public static function scripts() {
 		if ( self::$configured || ! wp_script_is( self::SCRIPT, 'registered' ) ) {
 			return;
 		}
@@ -206,11 +232,9 @@ final class Editor {
 		global $post;
 		$id = $post instanceof \WP_Post ? $post->ID : 0;
 		wp_enqueue_media();
-		if ( wp_style_is( 'sowb-editor', 'registered' ) ) {
-			wp_enqueue_style( 'sowb-editor' );
+		if ( wp_script_is( 'sowb-editor', 'registered' ) ) {
 			wp_enqueue_script( 'sowb-editor' );
 		}
-		wp_enqueue_style( self::SCRIPT );
 		wp_enqueue_script( self::SCRIPT );
 		$styles  = array();
 		$groups  = array();
@@ -319,7 +343,6 @@ final class Editor {
 			}
 		}
 		do_action( 'siteorigin_panel_enqueue_admin_scripts' );
-		do_action( 'siteorigin_panel_enqueue_admin_styles' );
 	}
 
 	/** Match the client block traversal, including empty slots before any keyed layout. */
