@@ -72,6 +72,7 @@ Set `WP_TEST_LIVEMESH=1` on a site with Livemesh SiteOrigin Widgets and its Butt
 | `86cfc2bd`, `5c72453c`, `9ec0997c`, `09bd1ed7` | Use the edited post title for a downloaded layout and append its zero-based position in the block editor. An unnamed post can use its ID. A nested block includes ancestor positions so the first blocks of two Groups have distinct names. | [Transfer tests](../tests/transfer.test.mjs) and “Export uses the latest edited title” cover Unicode, path punctuation, unnamed pages, a title changed after insertion and a Group containing a Layout block. |
 | `dd6e8b22`, `ad671fd3`, `0e382936` | Clicking the percentage unit selects its input. Blurring the field commits the number, including when the next click applies the row. Repeated ratio clicks preserve the same distribution. | “Column percentages commit on blur” covers both writing directions, removed and restored columns and a second ratio application. |
 | `92d154bd` | The media picker reopens with the previously chosen image selected. Dismissing it preserves the attachment. | “The WordPress media picker” exercises this branch when a local image is available. |
+| `51e2a5c2`, `843516e5` | Scope local preferences by WordPress user. On multisite the dashboard path also matters. The Recent tab stores only widget class names, while the clipboard remains limited to the current tab. | “Recent widgets follow one account” checks the same account in both editors, a different account, a different site path and a missing account ID. |
 
 ## Live preview lifecycle
 

@@ -156,6 +156,21 @@ export function legacy(): LegacyOptions {
 	// Extensions can update the historical options object after it loads.
 	return { ...config.legacyOptions, ...window.panelsOptions };
 }
+export function accountId() {
+	const id = Number(legacy().user);
+	return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+/** A multisite network can serve several dashboards on the same origin. */
+export function storageKey(name: 'clipboard' | 'recent') {
+	return (
+		'siteorigin.panels.' +
+		name +
+		'.' +
+		accountId() +
+		'.' +
+		new URL(config.ajaxUrl, location.href).pathname
+	);
+}
 export function className(id: string) {
 	return id
 		.replace(/&#(?:92|x5c);/gi, '\\')

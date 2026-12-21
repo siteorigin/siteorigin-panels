@@ -970,3 +970,72 @@ test(
 		);
 	},
 );
+
+test(
+	'Recent widgets follow one account and dashboard across classic and block editors',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Morning', 'This text belongs in the page only.');
+		await saveClassic(page);
+		const block = await gutenberg(page);
+		await insert(page);
+		await control(block, 'One column').click();
+		const modal = dialog(page);
+		const open = async () => {
+			await block.locator('.sop-add-widget').first().click();
+			await modal.locator('[data-so-widget="WP_Widget_Text"]').waitFor();
+		};
+		const recent = modal
+			.locator('option[value="recent"]')
+			.or(modal.getByRole('button', { name: 'Recent', exact: true }));
+		const close = async () => {
+			await page.keyboard.press('Escape');
+			await modal.waitFor({ state: 'hidden' });
+		};
+		await open();
+		assert.equal(await recent.count(), 1);
+		const group = modal.getByRole('combobox', { name: 'Widget group' });
+		if (await group.count()) await group.selectOption('recent');
+		else await recent.click();
+		assert.deepEqual(
+			await modal
+				.locator('[data-so-widget]')
+				.evaluateAll((choices) => choices.map((item) => item.dataset.soWidget)),
+			['WP_Widget_Text'],
+		);
+		await close();
+		const initial = await page.evaluate(() => ({
+			id: Number(window.panelsOptions.user),
+			url: window.SiteOriginPanelsConfig.ajaxUrl,
+		}));
+		assert.ok(initial.id > 0);
+		const values = await page.evaluate(() =>
+			Object.keys(localStorage)
+				.filter((key) => key.startsWith('siteorigin.panels.recent.'))
+				.map((key) => JSON.parse(localStorage.getItem(key))),
+		);
+		assert.deepEqual(values, [['WP_Widget_Text']]);
+		// Simulate only a browser preference namespace change. No user or
+		// site setting on the test installation is changed.
+		for (const { id, url } of [
+			{ ...initial, id: initial.id + 1 },
+			{ ...initial, url: '/another-site/wp-admin/admin-ajax.php' },
+			{ ...initial, id: 0 },
+			initial,
+		]) {
+			await page.evaluate(
+				({ id, url }) => {
+					window.panelsOptions.user = id;
+					window.SiteOriginPanelsConfig.ajaxUrl = url;
+				},
+				{ id, url },
+			);
+			await open();
+			assert.equal(await recent.count(), id === initial.id && url === initial.url ? 1 : 0);
+			await close();
+		}
+	},
+);

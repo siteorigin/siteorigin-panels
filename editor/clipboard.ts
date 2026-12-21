@@ -1,20 +1,11 @@
-import { config, legacy } from './config.ts';
+import { accountId as user, storageKey } from './config.ts';
 import { encode, MAX_BYTES } from './transfer.ts';
 
 let local: { key: string; until: number; value: string } | undefined;
 const ttl = 60 * 60 * 1000;
 
-function user() {
-	const id = Number(legacy().user);
-	return Number.isSafeInteger(id) && id > 0 ? id : 0;
-}
 function key() {
-	return (
-		'siteorigin.panels.clipboard.' +
-		user() +
-		'.' +
-		new URL(config.ajaxUrl, location.href).pathname
-	);
+	return storageKey('clipboard');
 }
 
 /** Keep a bounded copy in this tab for navigation between posts, scoped to

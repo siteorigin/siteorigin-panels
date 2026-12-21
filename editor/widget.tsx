@@ -1,4 +1,5 @@
 import {
+	accountId,
 	className,
 	config,
 	display,
@@ -8,6 +9,7 @@ import {
 	legacy,
 	loopClass,
 	post,
+	storageKey,
 	widgetDefinition,
 	type LayoutInput,
 } from './config.ts';
@@ -84,13 +86,16 @@ export function WidgetIcon({ name }: { name: string }) {
 }
 function recentWidgets(): string[] {
 	try {
-		const data = JSON.parse(localStorage.getItem('siteorigin_recent_widget_types') || '[]');
+		if (!accountId()) return [];
+		const data = JSON.parse(localStorage.getItem(storageKey('recent')) || '[]');
 		return Array.isArray(data)
-			? data.filter(
-					(key) =>
-						typeof key === 'string' &&
-						Object.prototype.hasOwnProperty.call(config.widgets, key),
-				)
+			? data
+					.slice(0, 8)
+					.filter(
+						(key) =>
+							typeof key === 'string' &&
+							Object.prototype.hasOwnProperty.call(config.widgets, key),
+					)
 			: [];
 	} catch {
 		return [];
@@ -98,8 +103,9 @@ function recentWidgets(): string[] {
 }
 export function rememberWidget(name: string) {
 	try {
+		if (!accountId()) return;
 		localStorage.setItem(
-			'siteorigin_recent_widget_types',
+			storageKey('recent'),
 			JSON.stringify([name, ...recentWidgets().filter((id) => id !== name)].slice(0, 8)),
 		);
 	} catch {
