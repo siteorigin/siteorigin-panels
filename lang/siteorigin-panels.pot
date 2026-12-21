@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T21:11:03+00:00\n"
+"POT-Creation-Date: 2026-12-21T21:23:44+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1260,7 +1260,7 @@ msgstr ""
 msgid "The layouts directory did not return a usable response."
 msgstr ""
 
-#: src/LayoutDirectory.php:143
+#: src/LayoutDirectory.php:147
 msgid "Choose a layout from this directory."
 msgstr ""
 
@@ -1394,43 +1394,43 @@ msgstr ""
 msgid "Additional arguments"
 msgstr ""
 
-#: src/Library.php:37
+#: src/Library.php:40
 msgid "Layouts Directory"
 msgstr ""
 
-#: src/Library.php:102
+#: src/Library.php:105
 msgid "Prebuilt Layouts"
 msgstr ""
 
-#: src/Library.php:111
+#: src/Library.php:114
 msgid "Import/Export"
 msgstr ""
 
 #. translators: %s is a plural post type label such as Pages.
-#: src/Library.php:115
+#: src/Library.php:118
 #, php-format
 msgid "Clone: %s"
 msgstr ""
 
-#: src/Library.php:152
+#: src/Library.php:155
 #: src/LibraryRequests.php:155
 msgid "This file does not contain a layout."
 msgstr ""
 
-#: src/Library.php:229
+#: src/Library.php:241
 msgid "This layout is unavailable or cannot be edited."
 msgstr ""
 
-#: src/Library.php:258
+#: src/Library.php:270
 msgid "Theme Defined Layouts"
 msgstr ""
 
-#: src/Library.php:318
+#: src/Library.php:330
 #: assets/editor.js:5
 msgid "Untitled"
 msgstr ""
 
-#: src/Library.php:370
+#: src/Library.php:383
 msgid "The imported widget has too many nested fields."
 msgstr ""
 
@@ -2219,13 +2219,13 @@ msgid "Choose a row, column or widget."
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:587
+#: src/Styles.php:598
 #, php-format
 msgid "%s ID"
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:593
+#: src/Styles.php:604
 #, php-format
 msgid "%s Class"
 msgstr ""
