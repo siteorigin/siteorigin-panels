@@ -10,6 +10,7 @@ import {
 	layout,
 	open,
 	draft,
+	classicSaveReady,
 	saveClassic,
 	addText,
 	gutenberg,
@@ -87,6 +88,9 @@ test(
 		await textbox(page, 'Title').fill('A private draft');
 		await textbox(page, 'Text').fill('Still editing.');
 		await saveMode(page).check();
+		// Let core release its own temporary lock before simulating one
+		// owned by a plugin. Its enable event would remove our test class.
+		await classicSaveReady(page);
 		await page.evaluate(() => {
 			window.attemptedPublish = false;
 			document.getElementById('publish').addEventListener(

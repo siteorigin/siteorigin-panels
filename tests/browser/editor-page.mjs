@@ -38,8 +38,7 @@ export async function draft(page) {
 	assert.equal(await form(page).isDisabled(), true, 'Original textarea stays untouched on load');
 	return board;
 }
-export async function saveClassic(page) {
-	const postId = Number(await page.locator('#post_ID').inputValue());
+export async function classicSaveReady(page) {
 	// Leaving a new title schedules a core autosave. Its CSS-only disabled
 	// state can begin between Playwright finding Save Draft and clicking it.
 	await page.waitForFunction(() => {
@@ -54,6 +53,10 @@ export async function saveClassic(page) {
 			!!document.querySelector('#edit-slug-box > *')
 		);
 	});
+}
+export async function saveClassic(page) {
+	const postId = Number(await page.locator('#post_ID').inputValue());
+	await classicSaveReady(page);
 	await Promise.all([
 		page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
 		page.locator('#save-post').click(),
