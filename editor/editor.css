@@ -317,6 +317,11 @@
 }
 
 /* WordPress owns focus containment, the portal and the surrounding overlay. */
+/* A title autosave can insert the permalink behind a fixed dialog. Keep the
+ * form from moving the page between pointer down and pointer up in WebKit. */
+body.post-new-php.modal-open #poststuff:has([data-so-post]) {
+	overflow-anchor: none;
+}
 /* Place the dialog above Customizer's fixed preview (500000), below the
  * WordPress media backdrop (559900). Other admin modals keep core stacking. */
 .wp-customizer .components-modal__screen-overlay.sop-screen-overlay {

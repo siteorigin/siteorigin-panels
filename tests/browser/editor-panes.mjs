@@ -35,6 +35,23 @@ test(
 		await dialog(page).locator('[data-so-widget="SiteOrigin_Panels_Widgets_Layout"]').click();
 		const nested = dialog(page).locator('[data-so-editor="field"]').first();
 		await control(nested, 'One column').click();
+		// Emulate the delayed permalink row above a scrolled builder. The
+		// document behind the dialog must stay put while its height changes.
+		const drift = await page.evaluate(async () => {
+			const slug = document.getElementById('edit-slug-box');
+			if (!slug) return 0;
+			const before = window.scrollY;
+			const row = document.createElement('div');
+			row.style.height = '43px';
+			slug.after(row);
+			await new Promise((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(resolve)),
+			);
+			const after = window.scrollY;
+			row.remove();
+			return Math.abs(after - before);
+		});
+		assert.ok(drift < 1, 'A changing permalink must not move the modal click target');
 		await addText(page, nested, 'Inside', 'A small nested page.');
 		assert.equal(await fits(nested), true);
 		await apply(page);
