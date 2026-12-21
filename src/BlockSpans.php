@@ -90,6 +90,29 @@ final class BlockSpans {
 		return $clean;
 	}
 
+	/** Keep surviving empty and numeric-keyed maps when importing a JSON document. */
+	public static function restoreContainers( array $clean, $source ): array {
+		return self::containers( $clean, $source );
+	}
+
+	/** Object form of Layout::decode for preserving JSON container types. */
+	public static function layoutObject( $value ) {
+		for ( $pass = 0; is_string( $value ) && $pass < 3; ++$pass ) {
+			$value = json_decode( $value, false, 512, JSON_BIGINT_AS_STRING );
+		}
+		return $value instanceof \stdClass ? $value : null;
+	}
+
+	/** A single Classic document has no unique source in a multi-layout post. */
+	public static function layoutSource( string $body ) {
+		$ranges = self::attributes( $body );
+		if ( count( $ranges ) !== 1 ) {
+			return null;
+		}
+		$attrs = json_decode( $ranges[0][1], false, 512, JSON_BIGINT_AS_STRING );
+		return self::layoutObject( $attrs->panelsData ?? null );
+	}
+
 	private static function hasMaps( string $opening ): bool {
 		return (bool) preg_match( '/\{\s*(?:\}|"(?:0|\\\\u0030)"\s*:)/', $opening );
 	}
@@ -101,10 +124,8 @@ final class BlockSpans {
 			$json  = substr( $opening, $first, $last - $first + 1 );
 			$input = json_decode( $json, false, 512, JSON_BIGINT_AS_STRING );
 			if ( $input instanceof \stdClass ) {
-				if ( is_array( $block['attrs']['panelsData'] ?? null ) ) {
-					for ( $level = 0; $level < 3 && is_string( $input->panelsData ?? null ); ++$level ) {
-						$input->panelsData = json_decode( $input->panelsData, false, 512, JSON_BIGINT_AS_STRING );
-					}
+				if ( is_array( $block['attrs']['panelsData'] ?? null ) && is_string( $input->panelsData ?? null ) ) {
+					$input->panelsData = self::layoutObject( $input->panelsData );
 				}
 				$block['attrs'] = self::containers( $block['attrs'], $input );
 			}
