@@ -268,8 +268,16 @@ export async function nativeSlider(t) {
 	await live.locator('.sop-add-widget').first().click();
 	const modal = frame.locator('.sop-modal').last();
 	await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
-	await modal.getByRole('textbox', { name: 'Title', exact: true }).fill('Tide');
-	await modal.getByRole('textbox', { name: 'Text', exact: true }).fill('At dawn');
+	// Firefox can report a focused field in the canvas yet send keyboard
+	// input to the parent document. Exercise actual typing in both controls.
+	const title = modal.getByRole('textbox', { name: 'Title', exact: true });
+	const text = modal.getByRole('textbox', { name: 'Text', exact: true });
+	await title.click();
+	await title.pressSequentially('Tide');
+	assert.equal(await title.inputValue(), 'Tide');
+	await text.click();
+	await text.pressSequentially('At dawn');
+	assert.match(await text.innerText(), /At dawn/);
 	await modal.locator('.sop-main-actions .sop-primary').click();
 	await live.locator('.sop-card-main').first().waitFor();
 	await live
@@ -293,5 +301,6 @@ export async function nativeSlider(t) {
 	assert.ok(saved.isValid);
 	assert.equal(saved.name, 'sowb/siteorigin-widget-layoutslider-widget');
 	const content = JSON.parse(saved.attributes.widgetData.frames[0].content);
+	assert.equal(content.widgets[0].title, 'Tide');
 	assert.equal(content.widgets[0].text, 'At dawn');
 }

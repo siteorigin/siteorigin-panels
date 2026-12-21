@@ -49,6 +49,26 @@ function sourceField(node: Element) {
 	);
 }
 
+/** In Firefox, the legacy bundle's canvas can report a focused launcher
+ * while the outer editor still routes typing to its own body. Re-enter
+ * through the canvas container before the dialog remembers its launcher.
+ * Leave a focused WordPress control and any other frame alone. */
+function focusCanvas(trigger: HTMLElement) {
+	if (!inEditorCanvas || document.activeElement !== trigger || !document.hasFocus()) return;
+	const container = window.frameElement?.parentElement;
+	if (!container || container.ownerDocument.activeElement !== container.ownerDocument.body)
+		return;
+	const temporary = !container.hasAttribute('tabindex');
+	if (temporary) container.tabIndex = -1;
+	try {
+		container.focus({ preventScroll: true });
+		if (container.ownerDocument.activeElement === container)
+			trigger.focus({ preventScroll: true });
+	} finally {
+		if (temporary) container.removeAttribute('tabindex');
+	}
+}
+
 function classicContent() {
 	const source = document.querySelector<HTMLTextAreaElement>('#content');
 	let original = source?.defaultValue || '';
@@ -214,6 +234,7 @@ function initialize(container: HTMLElement, options: Options) {
 	const root = fieldPortal(element) ?? wp.element.createRoot?.(element);
 	function showPane(event: Event) {
 		event.preventDefault();
+		if (trigger) focusCanvas(trigger);
 		if (loaded !== 'locked') run((api) => api.openLive());
 	}
 	trigger?.addEventListener('click', showPane);
