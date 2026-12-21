@@ -14,8 +14,10 @@ class Settings {
 		add_filter( 'siteorigin_panels_settings_fields', array( $this, 'settings_fields' ) );
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
-		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
-			add_action( $hook . self::OPTION, array( $this, 'clear_cache' ) );
+		foreach ( array( self::OPTION, 'siteorigin_panels_display', 'siteorigin_panels_post_types', 'siteorigin_panels_initial_version' ) as $key ) {
+			foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
+				add_action( $hook . $key, array( $this, 'clear_cache' ) );
+			}
 		}
 		add_action( 'switch_blog', array( $this, 'clear_cache' ) );
 		add_action( 'registered_post_type', array( $this, 'clear_cache' ) );
@@ -92,15 +94,30 @@ class Settings {
 		return $key === '' ? $this->values : ( $this->values[ $key ] ?? null );
 	}
 
-	private function collect(): array {
+	/**
+	 * Read the user's settings before theme defaults and runtime filters.
+	 * Null indicates a fresh site. Even an explicitly empty modern option
+	 * takes precedence over old options left behind by an earlier upgrade.
+	 */
+	public static function stored() {
 		$options = get_option( self::OPTION, null );
-		if ( ! is_array( $options ) ) {
-			$options = (array) get_option( 'siteorigin_panels_display', array() );
-			$types   = get_option( 'siteorigin_panels_post_types' );
-			if ( is_array( $types ) && $types ) {
-				$options['post-types'] = $types;
-			}
+		if ( is_array( $options ) ) {
+			return $options;
 		}
+		$display = get_option( 'siteorigin_panels_display', null );
+		$types   = get_option( 'siteorigin_panels_post_types', null );
+		if ( $options === null && $display === null && $types === null ) {
+			return null;
+		}
+		$values = is_array( $display ) ? $display : array();
+		if ( is_array( $types ) && $types ) {
+			$values['post-types'] = $types;
+		}
+		return $values;
+	}
+
+	private function collect(): array {
+		$options = self::stored() ?? array();
 		// A declaration without arguments is true. Older themes also supply
 		// argument objects or strings accepted by the WordPress options parser.
 		$support      = get_theme_support( 'siteorigin-panels' );
@@ -120,8 +137,7 @@ class Settings {
 	}
 
 	public function set( $key, $value ) {
-		$stored         = get_option( self::OPTION, array() );
-		$stored         = is_array( $stored ) ? $stored : array();
+		$stored         = self::stored() ?? array();
 		$stored[ $key ] = $value;
 		update_option( self::OPTION, $stored );
 		$this->clear_cache();
@@ -140,17 +156,19 @@ class Settings {
 
 	public function settings_defaults( $defaults ) {
 		$values = self::defaults();
-		$saved  = get_option( self::OPTION, array() );
+		$saved  = self::stored();
 		$first  = get_option( 'siteorigin_panels_initial_version' );
 		// Start new sites in Gutenberg. Honor the previous default on upgrades.
-		$values['use-classic']      = $first ? version_compare( $first, '3.0', '<' ) : (bool) $saved;
+		$values['use-classic']      = is_string( $first ) && $first !== '' ? version_compare( $first, '3.0', '<' ) : $saved !== null;
 		$values['add-widget-class'] = apply_filters( 'siteorigin_panels_default_add_widget_class', true );
 		$values['affiliate-id']     = apply_filters( 'siteorigin_panels_affiliate_id', false );
 		$values['bundled-widgets']  = (bool) get_option( 'siteorigin_panels_is_using_bundled', false );
-		if ( $saved && is_array( $saved ) ) {
+		if ( $saved ) {
 			$values['mobile-cell-margin']                 = $saved['margin-bottom'] ?? 30;
 			$values['live-editor-quick-link-close-after'] = false;
-			if ( isset( $saved['parallax-delay'] ) ) {
+			if ( isset( $saved['parallax-type'] ) ) {
+				$values['parallax-type'] = $saved['parallax-type'];
+			} elseif ( isset( $saved['parallax-delay'] ) ) {
 				$values['parallax-type'] = 'legacy';
 			}
 		}
@@ -214,8 +232,7 @@ class Settings {
 			return;
 		}
 		$this->fields = (array) apply_filters( 'siteorigin_panels_settings_fields', array() );
-		$previous     = get_option( self::OPTION, array() );
-		$values       = Preferences::clean( wp_unslash( $_POST['panels_setting'] ), $this->fields, is_array( $previous ) ? $previous : array() );
+		$values       = Preferences::clean( wp_unslash( $_POST['panels_setting'] ), $this->fields, self::stored() ?? array() );
 		if ( isset( $values['installer'] ) ) {
 			update_option( 'siteorigin_installer', (string) rest_sanitize_boolean( $values['installer'] ) );
 			unset( $values['installer'] );

@@ -131,6 +131,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 19343390, 8eff7fa1, Widgets Bundle 5b6e4dab | WordPress renders block delimiters containing tabs and line breaks. Keep those layouts discoverable for indexing, conversion and rollback. A nested block must not turn into competing classic metadata when the API only supports top-level writes. | `tests/mixed-refresh.php`, `tests/abilities.php`, `tests/pattern-indexing.php` |
 | 416c1877, ae638531, Widgets Bundle d20615b8 | WordPress revision hooks and other editors can update the same page. During a copy or restore, preserve sibling blocks only for this user and these exact page bytes. Keep the prior undo if a write fails and refuse undo over a later edit. | `tests/mixed-refresh.php`, `tests/revision-compat.php` |
 | Widgets Bundle 578f4b3b, a5b2a1c7 | Bundle 1 used its base file constant for individual assets. Only request the shared canvas stylesheet when the active package ships it. Both the AJAX frame and editor preview use the same check. | `tests/editor-defaults.php` |
+| f5d22a7d, 2b0641b0, 1a40dee9, 8ad9c928, 3f66dc9a | Sites with separate display and post-type options still depend on the old mobile spacing, parallax mode and editor. Use the same stored values for defaults and the first explicit save. Reading preferences must not migrate them. | `tests/lifecycle.php`, `tests/preferences.php` |
 
 ## Reviewing changes
 

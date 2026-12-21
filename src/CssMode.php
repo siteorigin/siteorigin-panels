@@ -20,8 +20,7 @@ final class CssMode {
 			}
 		}
 		// Older versions could leave only their options after being deactivated.
-		if ( ! $active && ! $first && ( get_option( Settings::OPTION, null ) !== null ||
-			get_option( 'siteorigin_panels_display', null ) !== null || get_option( 'siteorigin_panels_post_types', null ) !== null ) ) {
+		if ( ! $active && ! $first && Settings::stored() !== null ) {
 			add_option( self::MARKER, 1 );
 		}
 	}

@@ -18,6 +18,7 @@ $expect  = static function ( $ok, $description ) use ( &$checks ) {
 $plugin  = Plugin::single();
 $initial = 'siteorigin_panels_initial_version';
 $active  = 'siteorigin_panels_active_version';
+$form    = $_POST;
 $opts    = array();
 foreach ( array( $initial, $active, Settings::OPTION, CssMode::MARKER, CssMode::OPTION, 'siteorigin_panels_display', 'siteorigin_panels_post_types' ) as $key ) {
 	$opts[ $key ] = get_option( $key, null );
@@ -37,6 +38,51 @@ foreach ( array_merge( $keys, array( $page ) ) as $key ) {
 	$cache[ $key ] = get_transient( $key );
 }
 try {
+	foreach ( $opts as $key => $value ) {
+		delete_option( $key );
+	}
+	// A network-activated plugin can first load on a new site through plugins_loaded.
+	$settings = Settings::single();
+	$plugin->version_check();
+	$settings->set( 'mobile-width', 835 );
+	$expect( ! siteorigin_panels_setting( 'use-classic' ) && get_option( $initial ) === SITEORIGIN_PANELS_VERSION, 'An unrelated first edit must not switch a new site to Classic.' );
+	delete_option( $initial );
+	delete_option( $active );
+	delete_option( Settings::OPTION );
+
+	// Settings from before the combined option can survive without a version.
+	$legacy = array(
+		'margin-bottom'  => 47,
+		'parallax-delay' => 230,
+		'post-types'     => array( 'post' ),
+		'partner'        => array( 'nested' => 'Côte & 岸' ),
+	);
+	$types  = array( 'page', 'early_type' );
+	update_option( 'siteorigin_panels_display', $legacy );
+	$expect( $settings->get( 'margin-bottom' ) === 47, 'Read an old display option without saving it.' );
+	update_option( 'siteorigin_panels_post_types', $types );
+	$expect( in_array( 'early_type', $settings->get( 'post-types' ), true ), 'An updated legacy post type list invalidates the settings cache.' );
+	Plugin::activate();
+	$plugin->version_check();
+	Plugin::activate();
+	$expected = array_replace( $legacy, array( 'post-types' => $types ) );
+	$defaults = $settings->settings_defaults( array() );
+	$expect( Settings::stored() === $expected && get_option( Settings::OPTION, null ) === null, 'Activation and reads must leave the old settings untouched.' );
+	$expect( $defaults['use-classic'] && ! $defaults['live-editor-quick-link-close-after'] && siteorigin_panels_css_mode() === 'legacy', 'Keep the earlier defaults through repeated activation.' );
+	$expect( $defaults['mobile-cell-margin'] === 47 && $defaults['parallax-type'] === 'legacy', 'Older mobile spacing and parallax settings follow the display option.' );
+	$settings->set( 'tablet-width', 1080 );
+	$expect( get_option( Settings::OPTION ) === $expected + array( 'tablet-width' => 1080 ), 'Changing one setting must carry all user and extension data forward.' );
+	delete_option( Settings::OPTION );
+	$_POST = array(
+		'panels_setting' => array( 'mobile-width' => '909' ),
+		'_wpnonce'       => wp_create_nonce( 'panels-settings' ),
+	);
+	$settings->save_settings();
+	$_POST = $form;
+	$expect( get_option( Settings::OPTION ) === $expected + array( 'mobile-width' => 909 ), 'The first dashboard save must keep old preferences, without writing theme defaults.' );
+	$expect( get_option( 'siteorigin_panels_display' ) === $legacy && get_option( 'siteorigin_panels_post_types' ) === $types, 'Keep both original options for older code.' );
+	update_option( Settings::OPTION, array() );
+	$expect( Settings::stored() === array() && $settings->settings_defaults( array() )['use-classic'], 'An empty combined option overrides obsolete preferences and still identifies an upgrade.' );
 	foreach ( $opts as $key => $value ) {
 		delete_option( $key );
 	}
@@ -108,6 +154,7 @@ try {
 	add_filter( 'siteorigin_premium_upgrade_teaser', '__return_false', 100 );
 	$expect( ! Plugin::display_premium_teaser(), 'Respect filters hiding upgrade prompts.' );
 } finally {
+	$_POST = $form;
 	remove_filter( 'siteorigin_premium_affiliate_id', $ref );
 	remove_filter( 'siteorigin_premium_upgrade_teaser', '__return_false', 100 );
 	remove_action( 'siteorigin_panels_version_changed', $listener, 90 );

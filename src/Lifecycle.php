@@ -24,11 +24,20 @@ trait Lifecycle {
 
 	public static function activate() {
 		CssMode::discover();
-		$prior = get_option( 'siteorigin_panels_active_version' );
-		if ( $prior || get_option( Settings::OPTION, null ) === null ) {
+		self::rememberVersion( get_option( 'siteorigin_panels_active_version' ) );
+		Settings::single()->clear_cache();
+	}
+
+	/** A new site under network activation can reach version_check without activate. */
+	private static function rememberVersion( $prior ) {
+		if ( get_option( 'siteorigin_panels_initial_version', null ) !== null ) {
+			return;
+		}
+		if ( is_string( $prior ) && $prior !== '' && version_compare( $prior, '3.0', '<' ) ) {
+			add_option( 'siteorigin_panels_initial_version', $prior, '', false );
+		} elseif ( Settings::stored() === null ) {
 			add_option( 'siteorigin_panels_initial_version', $prior ?: SITEORIGIN_PANELS_VERSION, '', false );
 		}
-		Settings::single()->clear_cache();
 	}
 
 	public function version_check() {
@@ -40,9 +49,7 @@ trait Lifecycle {
 		}
 		$this->upgrading[ $site ] = true;
 		try {
-			if ( $prior ) {
-				add_option( 'siteorigin_panels_initial_version', $prior, '', false );
-			}
+			self::rememberVersion( $prior );
 			$this->clear_widget_cache();
 			delete_transient( 'siteorigin_panels_layouts_directory_siteorigin_page_2' );
 			// Extensions can inspect the previous version during this notification.
