@@ -3602,3 +3602,175 @@ test(
 		assert.deepEqual((await layout(page)).grids[0].style, style);
 	},
 );
+
+test(
+	'Live edits match a fresh renderer after structural changes, responsive styling and zero-gap resizing',
+	{ skip, timeout: 92000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const content = {
+			grids: [
+				{ cells: 2, style: { gutter: '24px', padding: '8px' } },
+				{ cells: 1, style: { background: '#f4f3f2' } },
+			],
+			grid_cells: [
+				{ grid: 0, index: 0, weight: 0.5 },
+				{ grid: 0, index: 1, weight: 0.5 },
+				{ grid: 1, index: 0, weight: 1 },
+			],
+			widgets: ['Creek', 'Bay', 'Rock'].map((title, index) => ({
+				title,
+				text: 'Visit ' + title + ' at noon.',
+				filter: true,
+				panels_info: {
+					label: title,
+					class: 'WP_Widget_Text',
+					grid: index === 2 ? 1 : 0,
+					cell: index === 1 ? 1 : 0,
+					id: index,
+					widget_id: 'trail-' + index,
+					style: { padding: '5px' },
+				},
+			})),
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), content);
+		await control(board, 'Live editor').click();
+		const live = page.locator('.sop-live-editor'),
+			frame = page.locator('iframe.sop-frame');
+		const modal = dialog(page);
+		async function fresh() {
+			await frame.waitFor();
+			await page.waitForFunction(
+				() =>
+					document.querySelector('iframe.sop-frame')?.getAttribute('aria-busy') ===
+					'false',
+			);
+			const data = await layout(page);
+			const state = await frame.evaluate(async (el, panelsData) => {
+				const response = await wp.apiFetch({
+					path: '/siteorigin-panels/v3/preview',
+					method: 'POST',
+					data: { postId: SiteOriginPanelsConfig.postId, panelsData },
+				});
+				const doc = el.contentDocument;
+				const root = doc.querySelector('main[data-so-preview]').cloneNode(true);
+				root.querySelectorAll('[data-so-edit]').forEach((node) =>
+					['role', 'tabindex', 'data-so-edit', 'aria-label'].forEach((name) =>
+						node.removeAttribute(name),
+					),
+				);
+				const template = doc.createElement('template');
+				template.innerHTML = response.html;
+				const generated = doc.querySelector('style[data-so-managed]').textContent;
+				const incoming = template.innerHTML,
+					actual = root.innerHTML;
+
+				return {
+					cssMatches: generated === response.css,
+					markupMatches: actual === incoming,
+					editable: Array.from(doc.querySelectorAll('[data-so-edit]'), (node) =>
+						Number(node.dataset.soEdit),
+					),
+				};
+			}, data);
+			assert.deepEqual(state, {
+				cssMatches: true,
+				markupMatches: true,
+				editable: data.widgets.map((_, index) => index),
+			});
+		}
+		const preview = page.frameLocator('iframe.sop-frame');
+		await preview.getByText('Creek', { exact: true }).waitFor();
+		await fresh();
+		const field = (key) => modal.locator('[data-so-style-field="' + key + '"]');
+		await control(live, 'Styles for Row 1').click();
+		await modal.getByRole('searchbox').fill('Column gap');
+		await field('gutter').getByRole('textbox').fill('0px');
+		await modal.getByRole('searchbox').fill('padding');
+		for (const [name, value] of [
+			['padding', '17px'],
+			['tablet_padding', '11px'],
+			['mobile_padding', '7px'],
+		])
+			await field(name).getByRole('textbox').fill(value);
+		await modal.getByRole('searchbox').fill('Column order');
+		await field('collapse_order').getByRole('combobox').selectOption('right-top');
+		await apply(page);
+		await fresh();
+		const style = (await layout(page)).grids[0].style;
+		assert.deepEqual(
+			[
+				style.gutter,
+				style.padding,
+				style.tablet_padding,
+				style.mobile_padding,
+				style.collapse_order,
+			],
+			['0px', '17px', '11px', '7px', 'right-top'],
+		);
+		await control(modal, 'Mobile').click();
+		const position = async () =>
+			preview
+				.locator('.so-panel[data-so-edit]')
+				.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+		await page.waitForFunction(
+			() => document.querySelector('iframe.sop-frame')?.contentWindow.innerWidth === 390,
+		);
+		const mobile = await position();
+		assert.ok(
+			mobile[1] < mobile[0],
+			'The right column appears above the left on narrow screens',
+		);
+		await control(modal, 'Desktop').click();
+		await control(live, 'Edit Row 1').click();
+		await modal.getByRole('separator').first().press('Shift+ArrowRight');
+		await apply(page);
+		assert.equal((await layout(page)).grid_cells[0].weight, 0.55);
+		await fresh();
+		await menu(live, 'Creek actions', 'Move to…');
+		await modal.getByRole('combobox', { name: 'Destination' }).selectOption('1');
+		await apply(page);
+		await fresh();
+		const moved = preview.locator('[data-so-edit="1"]');
+		await moved.press('Enter');
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Creek');
+		await textbox(page, 'Title').fill('Upper creek');
+		await apply(page);
+		await fresh();
+		await preview.getByText('Upper creek', { exact: true }).waitFor();
+		await menu(live, 'Bay actions', 'Duplicate');
+		await fresh();
+		await control(live, 'Undo').click();
+		await fresh();
+		await menu(live, 'Bay actions', 'Widget styles');
+		await modal.getByRole('searchbox').fill('Padding');
+		await field('padding').getByRole('textbox').fill('13px');
+		await apply(page);
+		await fresh();
+		await menu(live, 'Row 1, Column 2 actions', 'Column styles');
+		await modal.getByRole('searchbox').fill('Padding');
+		await field('padding').getByRole('textbox').fill('14px');
+		await apply(page);
+		await fresh();
+		await menu(live, 'Row 1 actions', 'Move down');
+		await fresh();
+		await menu(live, 'Row 1 actions', 'Duplicate row');
+		await fresh();
+		await menu(live, 'Row 2 actions', 'Delete row');
+		await control(modal, 'Delete').click();
+		await fresh();
+		await addText(page, live, 'Another path', 'A route along the shore.', 1);
+		await fresh();
+		await menu(live, 'Bay actions', 'Delete widget');
+		await control(modal, 'Delete').click();
+		await fresh();
+		const final = (await layout(page)).widgets;
+		assert.deepEqual(
+			final.map((widget) => widget.title),
+			['Rock', 'Another path', 'Upper creek'],
+		);
+		await preview.getByText('Upper creek', { exact: true }).click();
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Upper creek');
+	},
+);
