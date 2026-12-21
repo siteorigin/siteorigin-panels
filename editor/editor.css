@@ -1822,3 +1822,42 @@
 .sop .sop-native :where(p, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol) {
 	margin-block: 1em;
 }
+
+/* Post Loop uses the same controls in the classic editor and the block canvas. */
+.sop .sop-loop-main {
+	margin-block: 18px 24px;
+	border-top: 1px solid var(--sop-faint);
+	padding-block-start: 18px;
+}
+.sop .sop-loop-main legend {
+	margin-block-end: 8px;
+}
+.sop .sop-loop-main .sop-btn[aria-pressed='true']:disabled {
+	opacity: 1;
+	cursor: default;
+}
+.sop .sop-loop-results {
+	border: 1px solid var(--sop-faint);
+	border-radius: var(--sop-radius);
+	margin-block-start: 6px;
+	padding-inline: 10px;
+	max-height: 240px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.sop .sop-loop-results li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+	padding-block: 8px;
+	margin: 0;
+}
+.sop .sop-loop-results li + li {
+	border-block-start: 1px solid var(--sop-faint);
+}
+.sop .sop-loop-results small {
+	color: var(--sop-muted);
+	font-size: 12px;
+}

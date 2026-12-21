@@ -2,6 +2,7 @@ import { fields, string, type Data, type Layout, type Widget } from './layout.ts
 import { colorKey } from './presets.ts';
 
 export const layoutClass = 'SiteOrigin_Panels_Widgets_Layout';
+export const loopClass = 'SiteOrigin_Panels_Widgets_PostLoop';
 export const blockName = 'siteorigin-panels/layout-block';
 export const endpoint = '/siteorigin-panels/v3/';
 
@@ -48,6 +49,12 @@ export type LegacyOptions = {
 	text_widget?: string;
 };
 export type Config = {
+	postLoop?: {
+		templates: Record<string, string>;
+		defaultTemplate?: string;
+		types: Record<string, string>;
+		taxonomies: Record<string, { label: string; types: string[]; restBase?: string }>;
+	};
 	legacyOptions?: LegacyOptions;
 	legacyLayout?: { toolsUrl: string; editorUrl: string };
 	widgetFormAjax?: { url: string; nonce: string };

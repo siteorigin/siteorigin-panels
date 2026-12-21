@@ -5,6 +5,7 @@ import {
 	failure,
 	label,
 	layoutClass,
+	loopClass,
 	post,
 	widgetDefinition,
 	type WidgetDefinition,
@@ -29,6 +30,7 @@ import {
 	type Widget,
 } from './layout.ts';
 import { Preview } from './preview.tsx';
+import { PostLoop } from './post-loop.tsx';
 import { Styles } from './styles.tsx';
 import {
 	Button,
@@ -234,7 +236,13 @@ export function WidgetDialog({
 	const [tab, select] = useState<'content' | 'styles' | 'preview'>(
 		initialStyles ? 'styles' : 'content',
 	);
-	const [draft, setDraft] = useState(() => detached(widget));
+	const isLoop = name === loopClass && !!config.postLoop;
+	const [draft, setDraft] = useState(() => {
+		const copy = detached(widget);
+		if (create && isLoop && copy.instance.template === undefined)
+			copy.instance.template = config.postLoop?.defaultTemplate || '';
+		return copy;
+	});
 	const [error, failed] = useState('');
 	const [waiting, busy] = useState(false);
 	const [dirty, touched] = useState(false);
@@ -246,7 +254,7 @@ export function WidgetDialog({
 	const Bundle = window.SiteOriginWidgets?.Fields;
 	const isLayout = name === layoutClass;
 	const isCore = coreWidgets.has(name);
-	const isCustom = !isBundle && !isLayout && !isCore;
+	const isCustom = !isBundle && !isLayout && !isCore && !isLoop;
 	const definition = widgetDefinition(name);
 	const hasFields = !!(definition?.acf || definition?.formExtensions);
 	const [ready, status] = useState(!isCustom && !hasFields);
@@ -368,6 +376,10 @@ export function WidgetDialog({
 	);
 
 	function form() {
+		if (isLoop && config.postLoop)
+			return (
+				<PostLoop value={draft.instance} onChange={instance} settings={config.postLoop} />
+			);
 		if (isLayout)
 			return (
 				<Nested
