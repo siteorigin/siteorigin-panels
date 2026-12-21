@@ -8,6 +8,28 @@ namespace SiteOrigin\Panels;
 final class CopyReview {
 	const BATCH = 20;
 
+	/** Count actual, independently saved widget blocks, including those in Groups. */
+	public static function bundleBlocks( array $blocks, int $depth = 0 ): int {
+		if ( $depth > 128 ) {
+			return 0;
+		}
+		$count = 0;
+		foreach ( $blocks as $block ) {
+			$name = $block['blockName'] ?? '';
+			if ( strpos( $name, 'sowb/' ) === 0 ) {
+				++$count;
+			} elseif ( $name !== Editor::BLOCK && ! empty( $block['innerBlocks'] ) ) {
+				$count += self::bundleBlocks( $block['innerBlocks'], $depth + 1 );
+			}
+		}
+		return $count;
+	}
+
+	public static function bundleNotice( int $count ): string {
+		/* translators: %d is the number of separate Widgets Bundle blocks in this document. */
+		return sprintf( _n( 'This page also has %d separate Widgets Bundle block. Check its saved copy in Widgets Bundle.', 'This page also has %d separate Widgets Bundle blocks. Check their saved copies in Widgets Bundle.', $count, 'siteorigin-panels' ), $count );
+	}
+
 	/** Limit work and memory per request. The cursor advances past skipped IDs. */
 	public static function batch( int $after = 0, int $limit = self::BATCH ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -92,13 +114,14 @@ final class CopyReview {
 			return array();
 		}
 		return array(
-			'id'          => $id,
-			'type'        => $post->post_type,
-			'source'      => $source,
-			'status'      => $issues[0] ?? 'archived',
-			'layouts'     => array_sum( $flags ),
-			'missing'     => $flags['missing'],
-			'conditional' => $flags['conditional'],
+			'id'            => $id,
+			'type'          => $post->post_type,
+			'source'        => $source,
+			'status'        => $issues[0] ?? 'archived',
+			'layouts'       => array_sum( $flags ),
+			'missing'       => $flags['missing'],
+			'conditional'   => $flags['conditional'],
+			'bundle_blocks' => isset( $blocks ) && strpos( $content, 'wp:sowb/' ) !== false ? self::bundleBlocks( $blocks ) : 0,
 		);
 	}
 

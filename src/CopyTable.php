@@ -3,6 +3,13 @@ namespace SiteOrigin\Panels;
 
 /** Read-only report. The conversion screen separately checks and confirms writes. */
 final class CopyTable {
+	/** Older and inactive bundles do not have a companion review screen. */
+	public static function bundleLink( int $id ) {
+		if ( current_user_can( 'manage_options' ) && current_user_can( 'edit_post', $id ) && is_callable( array( \SiteOrigin\Widgets\SavedCopies::class, 'url' ) ) ) {
+			echo '<a href="', esc_url( \SiteOrigin\Widgets\SavedCopies::url( $id ) ), '">', esc_html__( 'Review widget blocks', 'siteorigin-panels' ), '</a> ';
+		}
+	}
+
 	public static function link( int $after = 0 ): string {
 		return add_query_arg(
 			array(
@@ -73,9 +80,15 @@ final class CopyTable {
 			if ( $item['conditional'] && $item['status'] !== 'conditional' ) {
 				echo ' ', esc_html( $messages['conditional'] );
 			}
+			if ( $item['bundle_blocks'] ) {
+				echo ' ', esc_html( CopyReview::bundleNotice( $item['bundle_blocks'] ) );
+			}
 			echo '</td><td>';
 			if ( in_array( $item['type'], $types, true ) ) {
 				echo '<a href="', esc_url( Tools::link( $id ) ), '">', esc_html__( 'Review page', 'siteorigin-panels' ), '</a> ';
+			}
+			if ( $item['bundle_blocks'] ) {
+				self::bundleLink( $id );
 			}
 			if ( $edit ) {
 				echo '<a href="', esc_url( $edit ), '">', esc_html__( 'Open editor', 'siteorigin-panels' ), '</a>';

@@ -7,6 +7,7 @@ use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\Tools;
+use SiteOrigin\Widgets\SavedCopies;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Run as an administrator on a disposable site.' );
@@ -64,6 +65,8 @@ try {
 	$old                 = '<!-- wp:' . Editor::BLOCK . ' ' . serialize_block_attributes( $node['attrs'] ) . ' /-->';
 	$native              = '<!-- wp:paragraph --><p>A regular paragraph.</p><!-- /wp:paragraph -->';
 	$rule                = '<!-- wp:group {"siteoriginPremium":{"disable_logged_out":true}} --><div class="wp-block-group">' . $old . '</div><!-- /wp:group -->';
+	$button              = '<!-- wp:sowb/siteorigin-widget-button-widget {"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"Tide times","url":"/tides/"}} /-->';
+	$group               = '<!-- wp:group --><div class="wp-block-group">' . $button . $old . '</div><!-- /wp:group -->';
 
 	$first   = $build( $old );
 	$current = $build( $saved );
@@ -77,6 +80,9 @@ try {
 	$changed = $build( str_replace( $node['innerHTML'], '<div class="so-content"><p>Different text.</p></div>', $saved ) );
 	$empty   = $build( '', Layout::emptyLayout() );
 	$pattern = $build( $old, null, 'wp_block' );
+	$paired  = $build( $button . $group );
+	$escaped = $build( $old . '<pre>&lt;!-- wp:sowb/button /--&gt;</pre>' );
+	$archive = $build( $button, $doc );
 	$clean   = $build( $native );
 	$skip    = $build( $old );
 	$blocked = $build( $saved );
@@ -119,6 +125,9 @@ try {
 	$expect( $rows[ $changed ]['status'] === 'other', 'Do not trust edited HTML just because the wrapper matches.' );
 	$expect( $rows[ $empty ]['status'] === 'empty', 'An empty layout has no widgets to show.' );
 	$expect( $rows[ $pattern ]['type'] === 'wp_block' && $rows[ $pattern ]['status'] === 'missing', 'Include separately edited patterns.' );
+	$expect( $rows[ $paired ]['bundle_blocks'] === 2 && $rows[ $paired ]['layouts'] === 1, 'Identify separate widget blocks and Layout blocks inside Groups.' );
+	$expect( $rows[ $archive ]['bundle_blocks'] === 1 && $rows[ $archive ]['status'] === 'archived', 'Identify a widget block next to an archived classic layout.' );
+	$expect( ! $rows[ $escaped ]['bundle_blocks'] && ! $rows[ $mixed ]['bundle_blocks'], 'Do not count literal examples or widgets inside the layout.' );
 	$expect( ! isset( $rows[ $clean ] ) && ! isset( $rows[ $skip ] ) && ! isset( $rows[ $blocked ] ), 'Skip unrelated posts, trash and posts the administrator cannot edit.' );
 	$expect( ! $called && array_map( array( Documents::class, 'read' ), $created ) === $source, 'Do not render shortcodes or update posts.' );
 	$expect( is_wp_error( CopyReview::batch( -1 ) ) && is_wp_error( CopyReview::batch( 0, 101 ) ) && is_wp_error( CopyReview::batch( 0, 0 ) ), 'Validate batch parameters.' );
@@ -133,7 +142,20 @@ try {
 	$expect( false !== strpos( $html, esc_url( Tools::link( $first ) ) ) && false !== strpos( $html, esc_url( Tools::link( $mixed ) ) ), 'Link single and mixed layouts to the review screen.' );
 	$expect( false === strpos( $html, 'A walk' ) && false === strpos( $html, 'method="post"' ), 'Keep widget content and writes out of the report.' );
 	$expect( ! $called && array_map( array( Documents::class, 'read' ), $created ) === $source, 'The admin view is read only.' );
+	$link = is_callable( array( SavedCopies::class, 'url' ) ) ? esc_url( SavedCopies::url( $paired ) ) : '';
+	$expect( false !== strpos( $html, esc_html( CopyReview::bundleNotice( 2 ) ) ) && ( $link ? false !== strpos( $html, $link ) : false === strpos( $html, 'sowb-copies' ) ), 'Offer a working link when the companion tool is available.' );
+	$_GET = array( 'post' => (string) $paired );
+	ob_start();
+	Tools::screen();
+	$review = ob_get_clean();
+	$expect( false !== strpos( $review, esc_html( CopyReview::bundleNotice( 2 ) ) ) && ( $link ? false !== strpos( $review, $link ) : false === strpos( $review, 'sowb-copies' ) ), 'The conversion screen explains the separate edit on this page.' );
+	ob_start();
+	CopyTable::bundleLink( $blocked );
+	$expect( ob_get_clean() === '', 'Omit links to a page the administrator cannot edit.' );
 	wp_set_current_user( 0 );
+	ob_start();
+	CopyTable::bundleLink( $paired );
+	$expect( ob_get_clean() === '', 'Do not offer an administration link to a visitor.' );
 	$expect( is_wp_error( CopyReview::batch() ), 'Browsing the report requires site administration privileges.' );
 	WP_CLI::success( "$checks saved copy review checks passed." );
 } finally {

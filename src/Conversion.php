@@ -114,6 +114,12 @@ final class Conversion {
 		} elseif ( $layout ) {
 			self::inspect( $layout, $warnings );
 		}
+		if ( $source !== 'builder' && strpos( $state['content'], 'wp:sowb/' ) !== false ) {
+			$bundle = CopyReview::bundleBlocks( $items ?? parse_blocks( $state['content'] ) );
+			if ( $bundle ) {
+				$warnings['bundle_blocks'] = CopyReview::bundleNotice( $bundle );
+			}
+		}
 		$placement = null;
 		if ( ! $conditional && ( ( ! $layout && ! $copies ) || isset( $warnings['SiteOrigin_Panels_Widgets_Layout'] ) ) ) {
 			$placement = PlacementRecovery::review( $source, $state );

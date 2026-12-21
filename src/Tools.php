@@ -228,8 +228,13 @@ final class Tools {
 			/* translators: %d is the number of widgets. */
 			' · ', esc_html( sprintf( _n( '%d widget', '%d widgets', $plan['widgets'], 'siteorigin-panels' ), $plan['widgets'] ) ),
 			' · <a href="', esc_url( get_edit_post_link( $id ) ), '">', esc_html__( 'Open editor', 'siteorigin-panels' ), '</a></p>';
-		foreach ( $plan['warnings'] as $warning ) {
-			echo '<p class="notice notice-warning inline">', esc_html( $warning ), '</p>';
+		foreach ( $plan['warnings'] as $kind => $warning ) {
+			echo '<p class="notice notice-warning inline">', esc_html( $warning );
+			if ( $kind === 'bundle_blocks' ) {
+				echo ' ';
+				CopyTable::bundleLink( $id );
+			}
+			echo '</p>';
 		}
 		foreach ( array( 'nested', 'unplaced', 'references' ) as $review ) {
 			if ( ! isset( $plan['choices'][ $review ] ) ) {
