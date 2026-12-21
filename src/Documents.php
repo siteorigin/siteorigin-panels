@@ -9,17 +9,27 @@ final class Documents {
 	const BACKUP = '_so_before_conversion';
 
 	public static function read( int $id ): array {
-		return array(
+		$state = array(
 			'content' => (string) get_post_field( 'post_content', $id, 'raw' ),
 			'layout'  => get_post_meta( $id, 'panels_data', true ),
 		);
+		$maps  = ClassicMaps::read( $id, $state['layout'] );
+		if ( $maps ) {
+			$state['maps'] = $maps;
+		}
+		return $state;
 	}
 
 	/** Changing either editor's content or the page's audience invalidates an undo. */
 	private static function fingerprint( int $id, array $state ): string {
-		$post = get_post( $id );
-		$meta = get_post_meta( $id, 'siteorigin_premium_meta', true );
-		return hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state['content'], $state['layout'], $post->post_password ?? '', $meta['toggle_visibility'] ?? null ) ) );
+		$post  = get_post( $id );
+		$meta  = get_post_meta( $id, 'siteorigin_premium_meta', true );
+		$parts = array( get_current_blog_id(), $id, $state['content'], $state['layout'], $post->post_password ?? '', $meta['toggle_visibility'] ?? null );
+		// Keep outstanding undo tokens valid for documents without JSON type hints.
+		if ( ! empty( $state['maps'] ) ) {
+			$parts[] = $state['maps'];
+		}
+		return hash( 'sha256', serialize( $parts ) );
 	}
 
 	public static function matches( int $id, array $backup, array $current ): bool {
@@ -41,7 +51,7 @@ final class Documents {
 	}
 
 	/** $body === null leaves post_content alone. $layout === null removes classic metadata. */
-	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false, bool $restoring = false ) {
+	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false, bool $restoring = false, $maps = null ) {
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {
 			return new \WP_Error( 'so_write_denied', __( 'You cannot change this document.', 'siteorigin-panels' ) );
 		}
@@ -55,10 +65,17 @@ final class Documents {
 		} elseif ( $copies ) {
 			$body = $copies->html();
 		}
-		$before      = self::read( $id );
+		$before = self::read( $id );
+		$prior  = $before['maps'] ?? array();
+		if ( $layout === null ) {
+			$maps = array();
+		} elseif ( $maps === null ) {
+			$maps = $before['layout'] === $layout ? $prior :
+				ClassicMaps::capture( $layout, ClassicMaps::source( $before['layout'], $prior ) );
+		}
 		$metaChanged = $before['layout'] !== ( $layout ?? '' );
 		$bodyChanged = $body !== null && $body !== $before['content'];
-		if ( ! $metaChanged && ! $bodyChanged ) {
+		if ( ! $metaChanged && ! $bodyChanged && $prior === $maps ) {
 			return $id;
 		}
 		$oldBackup = null;
@@ -68,7 +85,10 @@ final class Documents {
 				'content' => $body ?? $before['content'],
 				'layout'  => $layout ?? '',
 			);
-			$backup    = $before + array(
+			if ( $maps ) {
+				$target['maps'] = $maps;
+			}
+			$backup = $before + array(
 				'time'  => time(),
 				'after' => self::fingerprint( $id, $target ),
 			);
@@ -85,8 +105,9 @@ final class Documents {
 			if ( $snapshot && ( self::read( $id ) !== $before || ! self::matches( $id, $backup, $target ) || get_post_meta( $id, self::BACKUP, true ) !== $backup ) ) {
 				return new \WP_Error( 'so_conversion_stale', __( 'The page changed during conversion. Review the latest version first.', 'siteorigin-panels' ) );
 			}
-			$metaWritten = $metaChanged;
-			if ( $metaChanged && ! self::meta( $id, $layout ) ) {
+			$metaWritten = $metaChanged || $maps !== $prior;
+			if ( ( $metaChanged && ! self::meta( $id, $layout ) ) ||
+				( $metaWritten && ! ClassicMaps::store( $id, $layout, $maps ) ) ) {
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
 			if ( $bodyChanged ) {
@@ -127,7 +148,10 @@ final class Documents {
 		} finally {
 			if ( ! $ok ) {
 				if ( $metaWritten ) {
-					self::meta( $id, $before['layout'] );
+					if ( $metaChanged ) {
+						self::meta( $id, $before['layout'] );
+					}
+					ClassicMaps::store( $id, $before['layout'], $prior );
 				}
 				if ( $snapshot && get_post_meta( $id, self::BACKUP, true ) === $backup ) {
 					if ( $oldBackup === '' ) {
@@ -167,7 +191,7 @@ final class Documents {
 				return new \WP_Error( 'so_restore_restricted', __( 'An administrator must restore this page to preserve its original markup.', 'siteorigin-panels' ) );
 			}
 		}
-		return self::write( $id, $layout === '' ? null : $layout, $before['content'], true, current_user_can( 'unfiltered_html' ), true );
+		return self::write( $id, $layout === '' ? null : $layout, $before['content'], true, current_user_can( 'unfiltered_html' ), true, (array) ( $before['maps'] ?? array() ) );
 	}
 
 	public static function changedMessage(): string {

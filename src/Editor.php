@@ -134,7 +134,7 @@ final class Editor {
 		do_action( 'siteorigin_panels_before_interface' );
 		wp_nonce_field( 'so-panels-' . $post->ID, '_sopanels_nonce', false );
 		printf( '<input type="hidden" name="so_panels_document_version" value="%s">', esc_attr( Drafts::version( (int) $post->ID ) ) );
-		self::mount( 'panels_data', $document, 'data-so-post' );
+		self::mount( 'panels_data', ClassicMaps::editor( $post->ID, $document ), 'data-so-post' );
 		do_action( 'siteorigin_panels_metabox_end' );
 		// Keep classic analysis in sync with the editor without running forms or queries.
 		if ( apply_filters( 'siteorigin_panels_add_preview_content', true ) && is_array( $document ) && ! empty( $document['grids'] ) && ! Audience::document( (int) $post->ID ) ) {

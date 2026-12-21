@@ -123,6 +123,14 @@ final class Drafts {
 				'modified'   => time(),
 				'panelsData' => current_user_can( 'unfiltered_html' ) ? $data : Widgets::clean( $data ),
 			);
+			$json  = $request->get_body();
+			if ( $json && is_string( $json ) ) {
+				$raw  = json_decode( $json, false, 128, JSON_BIGINT_AS_STRING );
+				$maps = ClassicMaps::capture( $draft['panelsData'], $raw->panelsData ?? null );
+				if ( $maps ) {
+					$draft['maps'] = $maps;
+				}
+			}
 			if ( ! set_transient( $key, $draft, DAY_IN_SECONDS ) ) {
 				return new \WP_Error( 'so_panels_draft_unavailable', __( 'Could not save a recovery copy.', 'siteorigin-panels' ), array( 'status' => 503 ) );
 			}
@@ -132,6 +140,7 @@ final class Drafts {
 			if ( ! is_array( $draft ) || ! isset( $draft['base'], $draft['token'], $draft['modified'], $draft['panelsData'] ) ) {
 				return $none;
 			}
+			$source = ClassicMaps::source( $draft['panelsData'], (array) ( $draft['maps'] ?? array() ) );
 			if ( ! current_user_can( 'unfiltered_html' ) ) {
 				$draft['panelsData'] = Widgets::clean( $draft['panelsData'] );
 			}
@@ -139,7 +148,11 @@ final class Drafts {
 			if ( $order ) {
 				$draft['order'] = $order;
 			}
+			if ( $source ) {
+				$draft['panelsData'] = BlockSpans::restoreContainers( $draft['panelsData'], $source );
+			}
 		}
+		unset( $draft['maps'] );
 		$draft['stale'] = $draft['base'] !== $base;
 		unset( $draft['base'] );
 		$response = rest_ensure_response( array( 'draft' => $draft ) );

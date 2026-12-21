@@ -60,7 +60,7 @@ class Admin {
 			return false;
 		}
 		$normalized = strtolower( trim( remove_accents( wp_unslash( $name ) ) ) );
-		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, LayoutImport::BACKUP, '_so_layout_revision' ), true );
+		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, LayoutImport::BACKUP, ClassicMaps::KEY, '_so_layout_revision' ), true );
 	}
 
 	public static function protectedMeta( $protected, $key, $type ) {
@@ -302,6 +302,13 @@ class Admin {
 		if ( $hasLayout && ! metadata_exists( 'post', $revision, Sources::ARCHIVED ) && get_post_meta( $parent, Sources::ARCHIVED, true ) ) {
 			update_metadata( 'post', $revision, Sources::ARCHIVED, 1 );
 		}
+		if ( $hasLayout && ! metadata_exists( 'post', $revision, ClassicMaps::KEY ) ) {
+			$layout = get_post_meta( $revision, 'panels_data', true );
+			$maps   = ClassicMaps::read( $parent, $layout );
+			if ( $maps ) {
+				ClassicMaps::store( $revision, $layout, $maps );
+			}
+		}
 	}
 
 	public static function restore( $id, $revision ) {
@@ -328,7 +335,8 @@ class Admin {
 			return;
 		}
 		update_post_meta( $id, 'panels_data', wp_slash( $value ) );
-		if ( get_post_meta( $id, 'panels_data', true ) !== $value ) {
+		if ( get_post_meta( $id, 'panels_data', true ) !== $value ||
+			! ClassicMaps::store( $id, $value, ClassicMaps::read( $revision, $value ) ) ) {
 			self::notice( __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
 			return;
 		}
@@ -384,7 +392,7 @@ class Admin {
 					self::notice( $result->get_error_message() );
 				}
 			} else {
-				$result = $this->save( $post_id, json_decode( $raw, true, 256, JSON_BIGINT_AS_STRING ), $intent );
+				$result = $this->save( $post_id, json_decode( $raw, true, 256, JSON_BIGINT_AS_STRING ), $intent, $raw );
 			}
 			if ( ! is_wp_error( $result ) && ! empty( $_POST['so_panels_autosave_token'] ) ) {
 				Drafts::clear( $post_id, $_POST['so_panels_autosave_token'] );
@@ -399,7 +407,7 @@ class Admin {
 		}
 	}
 
-	public function save( $id, $input, string $intent = '' ) {
+	public function save( $id, $input, string $intent = '', $source = null ) {
 		$post = get_post( $id );
 		if ( ! $post || ! current_user_can( 'edit_post', $id ) ) {
 			return new \WP_Error( 'cannot_edit', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
@@ -429,8 +437,14 @@ class Admin {
 		do_action( 'siteorigin_panels_ai_layout_saved_pre', $data, $post, $id );
 		$convert = in_array( $intent, array( 'block', 'classic' ), true );
 		$content = null;
+		if ( $source === null ) {
+			$source = ClassicMaps::source( $stored, ClassicMaps::read( $id, $stored ) );
+		}
+		$maps = ClassicMaps::capture( $data, $source );
 		if ( $intent === 'block' ) {
-			$content = serialize_block( Blocks::block( $data, array(), Audience::document( $id ) ) );
+			$block                        = Blocks::block( $data, array(), Audience::document( $id ) );
+			$block['attrs']['panelsData'] = ClassicMaps::apply( $data, $maps );
+			$content                      = serialize_block( $block );
 		} elseif ( $intent === 'classic' ) {
 			if ( Audience::document( $id ) || Audience::contains( $data ) ) {
 				throw new \InvalidArgumentException( __( 'Keep this layout in Page Builder or in a Layout block to preserve its visibility rules.', 'siteorigin-panels' ) );
@@ -439,7 +453,7 @@ class Admin {
 		} elseif ( siteorigin_panels_setting( 'copy-content' ) ) {
 			$content = new Mirror( $data );
 		}
-		$saved = Documents::write( $id, $convert ? null : $data, $content, $convert || ( ! $stored && $post->post_content !== '' ), $intent === 'block' );
+		$saved = Documents::write( $id, $convert ? null : $data, $content, $convert || ( ! $stored && $post->post_content !== '' ), $intent === 'block', false, $maps );
 		if ( is_wp_error( $saved ) ) {
 			throw new \InvalidArgumentException( $saved->get_error_message() );
 		}

@@ -44,6 +44,12 @@ Some early layouts use `info` for widget placement. Page Builder 2.39 displayed 
 
 For a page with a warning about hidden widgets, open **Tools → Page Builder**, select the page and choose **Restore hidden widgets in a new draft**. The draft keeps the source format. Preview it, check all the restored text, media and visibility settings, and decide which parts you want. You can discard the draft without changing the original. The option is available only when Page Builder can verify the layout and its saved blocks.
 
+### Importing layouts with extension settings
+
+Classic keeps the same PHP arrays in `panels_data`. When an imported extension uses an empty object or a numbered object such as `{"0":"Coast"}`, the editor also records the positions of these objects in protected post meta `_so_panels_maps`. The record contains no widget values. WordPress revisions and the conversion backup keep it with the matching layout.
+
+When moving these posts with a custom migration tool, include both fields. An older plugin or a direct database edit may change the array without updating its type information. Page Builder ignores any record that no longer matches the layout. If a previous editor already turned an object into a list before the upgrade, the original JSON export is the best source of that distinction.
+
 ### Moving a site with a WordPress XML export
 
 Keep the XML file until the destination site has been checked. During a [WordPress Importer](https://wordpress.org/plugins/wordpress-importer/) import, Page Builder accepts complete historical Layout blocks with named rows or gaps in their keys. Widget values go through the usual validation. This treatment is limited to a new imported document.

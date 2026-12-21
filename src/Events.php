@@ -70,7 +70,7 @@ class Events {
 		if ( $this->copies && is_array( $event_meta ) ) {
 			// The bulk event copier cannot round-trip widget arrays. Conversion
 			// snapshots and revision history belong to the source page alone.
-			unset( $event_meta['panels_data'], $event_meta[ Documents::BACKUP ], $event_meta[ Sources::ARCHIVED ] );
+			unset( $event_meta['panels_data'], $event_meta[ Documents::BACKUP ], $event_meta[ Sources::ARCHIVED ], $event_meta[ ClassicMaps::KEY ] );
 		}
 		return $event_meta;
 	}

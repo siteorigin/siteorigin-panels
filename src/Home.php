@@ -135,7 +135,7 @@ class Home {
 		// Switching the home page on or off must not resave an untouched layout.
 		if ( $created || isset( $_POST['panels_data'] ) ) {
 			try {
-				$result = Admin::single()->save( $id, $doc );
+				$result = Admin::single()->save( $id, $doc, '', isset( $_POST['panels_data'] ) ? wp_unslash( $_POST['panels_data'] ) : null );
 			} catch ( \InvalidArgumentException $error ) {
 				Admin::notice( $error->getMessage() );
 				return;
@@ -213,7 +213,7 @@ class Home {
 			echo '<a href="', esc_url( get_edit_post_link( $id ) ), '">', esc_html__( 'Edit page details', 'siteorigin-panels' ), '</a>';
 		}
 		echo '</div><p>', esc_html__( 'Disabling this home page saves it as a draft and restores the previous front page when available.', 'siteorigin-panels' ), '</p>';
-		Editor::mount( 'panels_data', $data, 'data-so-home' );
+		Editor::mount( 'panels_data', ClassicMaps::editor( $id, $data ), 'data-so-home' );
 		submit_button( __( 'Save home page', 'siteorigin-panels' ), 'primary', 'save-post' );
 		echo '</form></div>';
 	}

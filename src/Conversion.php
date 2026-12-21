@@ -335,7 +335,12 @@ final class Conversion {
 				}
 			}
 		}
-		$meta = null;
+		$meta   = null;
+		$source = null;
+		if ( ! $copies && in_array( $format, array( 'builder', 'block' ), true ) ) {
+			$source = $plan['source'] === 'block' ? BlockSpans::layoutSource( $plan['state']['content'] ) :
+				ClassicMaps::source( $plan['state']['layout'], $plan['state']['maps'] ?? array() );
+		}
 		if ( $copies ) {
 			$body = $copies;
 		} elseif ( $format === 'builder' ) {
@@ -355,11 +360,13 @@ final class Conversion {
 				$meta = $plan['state']['layout'];
 			}
 		} elseif ( $format === 'block' ) {
-			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'], $restricted ) );
+			$block                        = Blocks::block( $prepared, $plan['attrs'], $restricted );
+			$block['attrs']['panelsData'] = ClassicMaps::apply( $prepared, ClassicMaps::capture( $prepared, $source ) );
+			$body                         = serialize_block( $block );
 		} else {
 			$body = $portable;
 		}
-		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block' );
+		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block', false, ClassicMaps::capture( $meta, $source ) );
 		if ( ! $inPlace && ! is_wp_error( $result ) && ! self::draftMatches( $target, $post ) ) {
 			$result = new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
 		}

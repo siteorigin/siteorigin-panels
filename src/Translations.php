@@ -19,12 +19,15 @@ class Translations {
 	public function copy_panels_data( $keys, $sync, $from, $to, $lang ) {
 		$out = array();
 		foreach ( (array) $keys as $key => $field ) {
-			if ( ! in_array( $field, array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, LayoutImport::BACKUP, '_so_layout_revision' ), true ) ) {
+			if ( ! in_array( $field, array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, LayoutImport::BACKUP, ClassicMaps::KEY, '_so_layout_revision' ), true ) ) {
 				$out[ $key ] = $field;
 			}
 		}
 		if ( $this->linked( self::postId( $from ), self::postId( $to ) ) ) {
 			$out[] = 'panels_data';
+			if ( metadata_exists( 'post', (int) $from, ClassicMaps::KEY ) || metadata_exists( 'post', (int) $to, ClassicMaps::KEY ) ) {
+				$out[] = ClassicMaps::KEY;
+			}
 		}
 		return $out;
 	}

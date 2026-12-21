@@ -457,6 +457,7 @@
   </siteorigin-widgets>
   <custom-fields>
     <custom-field action="ignore">panels_data</custom-field>
+    <custom-field action="ignore">_so_panels_maps</custom-field>
     <custom-field action="ignore">_so_layout_revision</custom-field>
     <custom-field action="ignore">_so_before_conversion</custom-field>
     <custom-field action="ignore">_so_before_rollback</custom-field>

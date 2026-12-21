@@ -36,7 +36,8 @@ trait EditorRequests {
 			return $response;
 		}
 		try {
-			$saved = $this->save( $id, $item['data'] ?? null );
+			$source = BlockSpans::layoutObject( $data['panels'] );
+			$saved  = $this->save( $id, $item['data'] ?? null, '', $source->data ?? null );
 			if ( is_wp_error( $saved ) ) {
 				$response['error'] = $saved->get_error_message();
 			} else {

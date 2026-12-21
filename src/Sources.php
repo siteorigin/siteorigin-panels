@@ -82,7 +82,9 @@ final class Sources {
 		}
 		$layout = self::classic( $from );
 		if ( Layout::validate( Layout::decode( $layout ), true ) ) {
-			add_post_meta( $to, 'panels_data', wp_slash( $layout ), true );
+			if ( add_post_meta( $to, 'panels_data', wp_slash( $layout ), true ) ) {
+				ClassicMaps::store( $to, $layout, ClassicMaps::read( $from, $layout ) );
+			}
 		}
 	}
 
@@ -97,8 +99,11 @@ final class Sources {
 	}
 
 	public static function removed( $meta_ids, $id, $key ) {
-		if ( $key === 'panels_data' && get_post_meta( $id, self::ARCHIVED, true ) && ! metadata_exists( 'post', $id, $key ) ) {
-			delete_metadata( 'post', $id, self::ARCHIVED );
+		if ( $key === 'panels_data' && ! metadata_exists( 'post', $id, $key ) ) {
+			if ( get_post_meta( $id, self::ARCHIVED, true ) ) {
+				delete_metadata( 'post', $id, self::ARCHIVED );
+			}
+			ClassicMaps::store( $id, null, array() );
 		}
 	}
 }

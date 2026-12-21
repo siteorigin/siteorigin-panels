@@ -32,6 +32,7 @@ $expect( $wpml && $wpml->getName() === 'wpml-config', 'Missing or invalid XML.' 
 $widgets = $wpml->xpath( '/wpml-config/siteorigin-widgets/widget' );
 $expect( count( $widgets ) >= 26, 'Historical widget fields are missing.' );
 $expect( count( $wpml->xpath( '//custom-field[@action="ignore" and text()="panels_data"]' ) ) === 1, 'WPML could overwrite translated content with raw metadata.' );
+$expect( count( $wpml->xpath( '//custom-field[@action="ignore" and text()="_so_panels_maps"]' ) ) === 1, 'WPML could replace the type hints of an independent translation.' );
 $expect( count( $wpml->xpath( '//gutenberg-block[@type="siteorigin-panels/layout-block"]/key[@name="panelsData"]/key[@name="widgets"]/key[@name="*"]/key[@name="caption"]' ) ) === 1, 'Layout Block caption path is missing.' );
 $expect( count( $wpml->xpath( '//key[@name="panels_data"]/key[@name="widgets"]/key[@name="*"]/key[@name="text"]' ) ) > 0, 'Nested layout text was left out.' );
 $expect( ! $wpml->xpath( '//key[@name="recipient" or @name="style" or @name="password" or @name="builder_id"]' ), 'Private settings or structural fields are translatable.' );

@@ -1,6 +1,7 @@
 <?php
 /** Real Polylang term groups, the plugin's metadata copier and independent translated layouts. */
 use SiteOrigin\Panels\Documents;
+use SiteOrigin\Panels\ClassicMaps;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Translations;
@@ -134,7 +135,7 @@ try {
 	$result = wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $pages + array( 'sync' => $sync ) ) ) );
 	$expect( ! is_wp_error( $result ), 'Could not set the group metadata.' );
 	clean_object_term_cache( $source, 'page' );
-	$input = array( '_thumbnail_id', 'panels_data', 'panels_data', Documents::BACKUP, '_so_layout_revision', Sources::ARCHIVED );
+	$input = array( '_thumbnail_id', 'panels_data', 'panels_data', Documents::BACKUP, '_so_layout_revision', Sources::ARCHIVED, ClassicMaps::KEY );
 	$keys  = apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two );
 	$expect( count( array_keys( $keys, 'panels_data', true ) ) === 1 && in_array( '_thumbnail_id', $keys, true ), 'Linked translation missing its layout or duplicated keys.' );
 	$keys = apply_filters( 'pll_copy_post_metas', $input, true, (string) $source, (string) $target, $two );
@@ -181,6 +182,19 @@ try {
 	$expect( get_post_meta( $target, 'panels_data', true ) === $docs[ $one ], 'Polylang did not carry the grouped layout through its actual metadata API.' );
 	$engine->copy( $source, $independent, $three, true );
 	$expect( get_post_meta( $independent, 'panels_data', true ) === $docs[ $three ], 'A separate sync group inherited another language’s content.' );
+	$typed                 = $docs[ $one ] + array( 'translations' => array() );
+	$shape                 = $typed;
+	$shape['translations'] = new stdClass();
+	$maps                  = ClassicMaps::capture( $typed, wp_json_encode( $shape ) );
+	update_post_meta( $source, 'panels_data', wp_slash( $typed ) );
+	$expect( $maps && ClassicMaps::store( $source, $typed, $maps ), 'Could not create a layout with an empty translation map.' );
+	$engine->copy( $source, $target, $two, true );
+	$engine->copy( $source, $independent, $three, true );
+	$expect( ClassicMaps::read( $target, get_post_meta( $target, 'panels_data', true ) ) === $maps, 'An explicitly linked locale lost its JSON object types.' );
+	$expect( ! metadata_exists( 'post', $independent, ClassicMaps::KEY ), 'An independent locale inherited type metadata.' );
+	ClassicMaps::store( $source, $typed, array() );
+	$engine->copy( $source, $target, $two, true );
+	$expect( ! metadata_exists( 'post', $target, ClassicMaps::KEY ), 'The linked locale retained an obsolete type hint.' );
 	$expect( ! in_array( 'panels_data', apply_filters( 'pll_copy_post_metas', $input, false ), true ), 'Legacy two-argument lookup included private layout fields.' );
 	$sync[ $two ] = 'separate';
 	wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $pages + array( 'sync' => $sync ) ) ) );
