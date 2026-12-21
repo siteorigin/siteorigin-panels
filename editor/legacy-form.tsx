@@ -7,6 +7,7 @@ import { detached, type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
 import { widgetOptions } from './widget-options.ts';
 import { widgetEvents } from './widget-events.ts';
+import { widgetConditions } from './widget-conditions.ts';
 import { panePermissions, type Supports } from './supports.ts';
 
 const { useLayoutEffect, useRef, useState } = wp.element;
@@ -222,9 +223,13 @@ export function LegacyForm({
 				const idBase = widgetDefinition(widgetClass)?.id_base || '';
 				widgetOptions(element, result.prefix, idBase);
 				const lists = listedControls(element, result.prefix);
+				const sync = extensionsOnly
+					? undefined
+					: widgetConditions(element, className(widgetClass));
 				let touched = false;
 				const notify = () => {
 					if (!frame) return;
+					sync?.();
 					touched = true;
 					callbacks.current.dirty();
 				};
@@ -250,6 +255,7 @@ export function LegacyForm({
 					extra?.remove();
 				};
 				events.mount();
+				sync?.();
 				element.addEventListener('input', notify);
 				element.addEventListener('change', notify);
 				wp.hooks?.doAction(

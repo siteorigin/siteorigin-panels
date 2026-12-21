@@ -24,6 +24,8 @@ async function formWorkspace(t, block) {
 	await control(board, 'One column').click();
 	const modal = dialog(page);
 	const card = () => board.locator('.sop-card-main').first();
+	const widgets = async () =>
+		(block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page)).widgets;
 	return {
 		page,
 		modal,
@@ -31,19 +33,21 @@ async function formWorkspace(t, block) {
 			await board.locator('.sop-add-widget').first().click();
 			await modal.locator('[data-so-widget="' + name + '"]').click();
 		},
-		async read() {
-			const value = block
-				? (await getBlocks(page))[0].attributes.panelsData
-				: await layout(page);
-			return value.widgets[0];
+		async read(name) {
+			const items = await widgets();
+			return name ? items.find((item) => item.panels_info.class === name) : items[0];
 		},
 		async submit() {
 			await apply(page);
 			await modal.waitFor({ state: 'hidden' });
 			await card().waitFor();
 		},
-		async reopen() {
-			await card().click();
+		async reopen(name) {
+			const index = name
+				? (await widgets()).findIndex((item) => item.panels_info.class === name)
+				: 0;
+			assert.ok(index >= 0, name);
+			await board.locator('.sop-card-main').nth(index).click();
 		},
 		async save(inspect) {
 			const id = block ? await saveBlock(page) : await saveClassic(page);
@@ -126,12 +130,31 @@ for (const block of [false, true]) {
 				});
 				await check([second, first]);
 				await reopen();
+				await inputs.first().press('Alt+ArrowDown');
+				assert.equal(await inputs.first().inputValue(), first);
+				assert.equal(
+					await inputs.last().evaluate((field) => field === document.activeElement),
+					true,
+				);
+				await submit();
+				await check([first, second]);
+				await reopen();
+				await inputs.last().press('Alt+ArrowUp');
+				await submit();
+				await check([second, first]);
+				await reopen();
 				const remove = list.locator('.jetpack-widget-social-icons-remove-item-button');
-				await remove.first().click();
+				await remove.first().press('Enter');
 				await submit();
 				await check([first]);
 				await reopen();
-				await remove.first().click();
+				await remove.first().press('Space');
+				assert.equal(
+					await modal
+						.locator('.jetpack-social-icons-add-button')
+						.evaluate((button) => button === document.activeElement),
+					true,
+				);
 				await submit();
 				await check([]);
 				await save();
@@ -221,6 +244,175 @@ for (const block of [false, true]) {
 				await control(modal, 'Cancel').click();
 				await modal.waitFor({ state: 'hidden' });
 				assert.deepEqual(await presets(), before);
+			},
+		);
+}
+
+for (const block of [false, true]) {
+	const mode = block ? 'Gutenberg' : 'Classic';
+
+	if (process.env.WP_TEST_JETPACK_WIDGETS === '1')
+		test(
+			mode +
+				' updates Jetpack sidebar controls in the dialog and preserves their stored display options',
+			{ skip, timeout: 120000 },
+			async (t) => {
+				const { modal, add, read, submit, reopen, save } = await formWorkspace(t, block);
+				const form = modal.locator('.sop-legacy-form');
+				const option = (name) => form.locator('[name$="[' + name + ']"]');
+				const choice = (name, value) =>
+					form.locator('[name$="[' + name + ']"][value="' + value + '"]');
+				const chrome = (key) =>
+					form.locator('input[name$="[chrome][]"][value="' + key + '"]');
+				await add('Jetpack_Contact_Info_Widget');
+				await option('showmap').check();
+				await form.locator('.jp-contact-info-admin-map').first().waitFor();
+				await option('showmap').uncheck();
+				assert.equal(await form.locator('.jp-contact-info-admin-map:visible').count(), 0);
+				await option('phone').fill('555 0100');
+				await submit();
+				await add('Jetpack_RSS_Links_Widget');
+				await option('format').selectOption('text');
+				assert.equal(await option('imagesize').isVisible(), false);
+				await option('format').selectOption('text-image');
+				await option('imagesize').selectOption('large');
+				await submit();
+				await add('Milestone_Widget');
+				await option('event').fill('Summit expedition');
+				await choice('type', 'until').check();
+				await option('message').fill('Arrived');
+				await choice('type', 'since').check();
+				assert.equal(await option('message').isVisible(), false);
+				await submit();
+				await add('Jetpack_EU_Cookie_Law_Widget');
+				await choice('policy-url', 'custom').check();
+				assert.equal(await form.locator('.notice.default-policy').isVisible(), false);
+				await choice('policy-url', 'default').check();
+				await form.locator('.notice.default-policy').waitFor();
+				await submit();
+				const timeline = 'Jetpack_Twitter_Timeline_Widget';
+				await add(timeline);
+				await option('widget-id').fill('siteorigin');
+				await choice('tweet-display', 'fixed').check();
+				await option('tweet-limit').fill('8');
+				assert.equal(await option('height').isVisible(), false);
+				assert.equal(await chrome('noscrollbar').isDisabled(), true);
+				await choice('tweet-display', 'dynamic').check();
+				await option('height').fill('520');
+				assert.equal(await option('tweet-limit').isVisible(), false);
+				await chrome('noscrollbar').check();
+				await chrome('noheader').check();
+				await chrome('nofooter').uncheck();
+				await chrome('noborders').uncheck();
+				await chrome('transparent').check();
+				await submit();
+				const facebook = 'WPCOM_Widget_Facebook_LikeBox';
+				await add(facebook);
+				await option('href').fill('https://www.facebook.com/siteorigin');
+				await option('link_title').uncheck();
+				await submit();
+				const translate = 'Jetpack_Google_Translate_Widget';
+				await add(translate);
+				await option('title').waitFor();
+				const original = await option('title').inputValue();
+				assert.ok(original);
+				await submit();
+				const verify = async () => {
+					assert.equal((await read('Jetpack_Contact_Info_Widget')).phone, '555 0100');
+					assert.equal((await read('Jetpack_RSS_Links_Widget')).imagesize, 'large');
+					assert.equal((await read('Milestone_Widget')).type, 'since');
+					assert.equal((await read('Milestone_Widget')).message, 'Arrived');
+					assert.equal(
+						(await read('Jetpack_EU_Cookie_Law_Widget'))['policy-url'],
+						'default',
+					);
+					assert.deepEqual((await read(timeline)).chrome, [
+						'nofooter',
+						'noborders',
+						'transparent',
+					]);
+					assert.equal((await read(facebook)).link_title, false);
+					assert.equal((await read(translate)).title, false);
+				};
+				await verify();
+				await save();
+				await verify();
+				await reopen(timeline);
+				await option('height').waitFor();
+				assert.equal(await option('height').inputValue(), '520');
+				assert.equal(await chrome('nofooter').isChecked(), false);
+				assert.equal(await chrome('transparent').isChecked(), true);
+				await option('title').fill('Island field notes');
+				await submit();
+				await reopen(translate);
+				await option('title').waitFor();
+				assert.equal(await option('title').inputValue(), original);
+				await option('title').fill('');
+				await submit();
+				await save();
+				assert.equal((await read(translate)).title, '');
+				assert.deepEqual((await read(timeline)).chrome, [
+					'nofooter',
+					'noborders',
+					'transparent',
+				]);
+			},
+		);
+
+	if (process.env.WP_TEST_EVENTS_MANAGER === '1')
+		test(
+			mode +
+				' preserves Events Manager calendar checkboxes and event link labels on repeat saves',
+			{ skip, timeout: 90000 },
+			async (t) => {
+				const { modal, add, read, submit, reopen, save } = await formWorkspace(t, block);
+				const calendar = 'EM_Widget_Calendar';
+				const listing = 'EM_Widget';
+				const field = (name) => modal.locator('.sop-legacy-form [name$="[' + name + ']"]');
+				await add(calendar);
+				await field('calendar_size').selectOption('medium');
+				await field('long_events').check();
+				await submit();
+				assert.ok((await read(calendar)).long_events);
+				await add(listing);
+				await field('all_events').uncheck();
+				await field('all_events_text').waitFor({ state: 'attached' });
+				assert.equal(await field('all_events_text').isVisible(), false);
+				await field('all_events').check();
+				await field('all_events_text').fill('All walks');
+				await submit();
+				await save(async (preview) => {
+					await preview
+						.locator('.panel-layout .em-view-custom-data')
+						.first()
+						.waitFor({ state: 'attached' });
+					await preview.locator('.panel-layout .size-fixed').first().waitFor();
+				});
+				await reopen(calendar);
+				await field('long_events').waitFor();
+				assert.equal(await field('long_events').isChecked(), true);
+				assert.equal(await field('calendar_size').inputValue(), 'medium');
+				await field('calendar_size').selectOption('auto');
+				await field('long_events').uncheck();
+				await submit();
+				await reopen(listing);
+				await field('all_events_text').waitFor();
+				assert.equal(await field('all_events_text').inputValue(), 'All walks');
+				await field('all_events').uncheck();
+				await submit();
+				await save();
+				await reopen(calendar);
+				await field('long_events').waitFor();
+				assert.equal(await field('long_events').isChecked(), false);
+				assert.equal(await field('calendar_size').inputValue(), 'auto');
+				await control(modal, 'Cancel').click();
+				await modal.waitFor({ state: 'hidden' });
+				await reopen(listing);
+				await field('all_events').waitFor();
+				assert.equal(await field('all_events').isChecked(), false);
+				assert.equal(await field('all_events_text').isVisible(), false);
+				await field('all_events').check();
+				assert.equal(await field('all_events_text').inputValue(), 'All walks');
 			},
 		);
 }

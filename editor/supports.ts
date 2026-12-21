@@ -164,7 +164,11 @@ export function recoveryPage(before: Page, copy: Page, supports: Supports): Page
 					return widget;
 				}
 				if (!editable(widget, supports)) return widget;
-				return { ...widget, instance: other.instance, info: { ...widget.info, raw: true } };
+				return {
+					...widget,
+					instance: other.instance,
+					info: { ...widget.info, raw: other.info.raw },
+				};
 			});
 			return { ...column, widgets: items };
 		});

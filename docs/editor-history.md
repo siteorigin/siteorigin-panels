@@ -54,12 +54,13 @@ The same suite has two additional switches for dedicated integration sites. Set 
 
 Set `WP_TEST_LIVEMESH=1` on a site with Livemesh SiteOrigin Widgets and its Button enabled. The browser test selects the filtered group, edits a Button, verifies the link on a WordPress draft preview and reopens both editors.
 
-Two more switches exercise the providers' own scripts and their draft output in each editor.
+Three more switches exercise the providers' own widgets in each editor.
 
-- `WP_TEST_JETPACK_WIDGETS=1` requires Jetpack with Extra Sidebar Widgets enabled. The test adds Social Icons, drags a link using Jetpack's handle, checks the resulting links on the draft preview and removes every item.
+- `WP_TEST_JETPACK_WIDGETS=1` requires Jetpack with Extra Sidebar Widgets enabled. The tests add Social Icons, reorder links by pointer and keyboard, check the links on a draft preview and remove every item. They also exercise Contact Info, RSS Links, Milestone, EU Cookie Law and Timeline fields. Repeat saves check Timeline visibility options, the Facebook title link and the translatable Google Translate title.
 - `WP_TEST_BLACK_STUDIO=1` requires Black Studio TinyMCE Widget and an account with visual editing enabled. The test saves formatted text, cancels another edit, changes the HTML and verifies cleanup of the provider's TinyMCE and Quicktags instances. The unrelated Categories form exercises the same document events.
+- `WP_TEST_EVENTS_MANAGER=1` requires Events Manager with its Events and Calendar widgets active. The tests save both calendar sizes, both checkbox states and a hidden event link label. The long-event checkbox adapter targets Events Manager 7.10.2, whose update method interprets a present empty value as checked. The frontend preview uses a fixed size because WebKit reports an undelivered ResizeObserver notification for the provider’s responsive calendar, including a plain `[events_calendar]` page outside Page Builder.
 
-Both use `node --test tests/editor-integrations.browser.mjs`. The provider tests cover these particular controls. Widgets which rely solely on scripts embedded in a form response need separately enqueued scripts or an adapter. Third-party requests outside the WordPress origin remain blocked by the browser test session.
+Run `node --test tests/editor-integrations.browser.mjs` and `wp eval-file tests/widget-controls.php --user=ADMIN` on each disposable site. The provider tests cover these particular controls. Widgets which rely solely on scripts embedded in a form response need separately enqueued scripts or an adapter. Third-party requests outside the WordPress origin remain blocked by the browser test session.
 
 | Earlier changes | Behavior retained | Checks |
 | --- | --- | --- |

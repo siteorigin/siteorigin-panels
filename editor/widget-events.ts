@@ -1,4 +1,5 @@
 import { reportExtensionError } from './hooks.ts';
+import { socialKeys } from './social-keys.ts';
 
 type EditorPresets = Record<string, Record<string, unknown>>;
 declare global {
@@ -77,6 +78,7 @@ export function widgetEvents(
 	const editor = element.querySelector<HTMLTextAreaElement>(
 		'textarea[id^="widget-black-studio-tinymce-"][id$="-text"]',
 	);
+	let disconnect: (() => void) | undefined;
 	function dispatch(
 		event: 'widget-added' | 'widget-updated' | 'panelsopen' | 'panelsdone' | 'panelsclose',
 	) {
@@ -102,6 +104,8 @@ export function widgetEvents(
 		mount() {
 			dispatch('widget-added');
 			dispatch('panelsopen');
+			if (widget && prefix.startsWith('widget-jetpack_widget_social_icons['))
+				disconnect = socialKeys(element, notify);
 			// Sortable emits a jQuery event. Color pickers, repeaters and
 			// rich editors also use jQuery-only changes on hidden fields.
 			root?.on(
@@ -119,6 +123,7 @@ export function widgetEvents(
 			dispatch('widget-updated');
 		},
 		unmount() {
+			disconnect?.();
 			root?.off('.soPanelsControls');
 			dispatch('panelsdone');
 			dispatch('panelsclose');

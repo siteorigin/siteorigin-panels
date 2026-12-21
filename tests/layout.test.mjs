@@ -372,9 +372,11 @@ test('Template locks allow instance updates but preserve structure, widget ident
 	const changed = seed();
 	changed.grids[0].label = 'Another template';
 	changed.widgets[0].text = 'My local edit';
+	changed.widgets[0].panels_info.raw = false;
 	changed.widgets[1].text = 'Edited after copying';
 	const recovered = recoveryPage(page, graph.read(changed), options);
 	assert.equal(graph.widgetAt(recovered, first).instance.text, 'My local edit');
+	assert.equal(graph.widgetAt(recovered, first).info.raw, false);
 	assert.equal(graph.widgetAt(recovered, second), locked);
 	assert.equal(recovered.rows[0].fields, page.rows[0].fields);
 	changed.widgets[0].panels_info.widget_id = 'new';
