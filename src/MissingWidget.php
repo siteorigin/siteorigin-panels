@@ -152,9 +152,15 @@ final class MissingWidget {
 			case 'SiteOrigin_Widgets_ContactForm_Widget':
 				break;
 			default:
-				// An arbitrary widget's title and text may be configuration, not page content.
-				// Its provider can opt into the portable or missing-widget filters.
-				return '';
+				// Keep the portable paragraph for registered text widgets. Do not infer
+				// public content from settings left behind by an absent extension.
+				if ( ! Widgets::registered( $class ) || isset( $data['panels_info'] ) ) {
+					return '';
+				}
+				$body = wpautop( self::text( $data, 'text' ) ?: self::text( $data, 'content_text' ) );
+				if ( $body === '' ) {
+					return '';
+				}
 		}
 		return $heading . $body;
 	}
