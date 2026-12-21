@@ -224,6 +224,15 @@ final class Editor {
 		do_action( 'siteorigin_panel_enqueue_admin_styles' );
 	}
 
+	public static function styleContext( $post ): array {
+		$id  = $post instanceof \WP_Post ? $post->ID : 0;
+		$doc = $id ? self::document( $id ) : Layout::emptyLayout();
+		return array(
+			'builderType'     => $id ? apply_filters( 'siteorigin_panels_post_builder_type', 'editor_attached', $post, $doc ) : 'editor_attached',
+			'builderSupports' => $id ? (object) apply_filters( 'siteorigin_panels_builder_supports', array(), $post, $doc ) : (object) array(),
+		);
+	}
+
 	public static function scripts() {
 		if ( self::$configured || ! wp_script_is( self::SCRIPT, 'registered' ) ) {
 			return;
@@ -239,11 +248,7 @@ final class Editor {
 		$styles  = array();
 		$groups  = array();
 		$layouts = array();
-		$doc     = $id ? self::document( $id ) : Layout::emptyLayout();
-		$context = array(
-			'builderType'     => $id ? apply_filters( 'siteorigin_panels_post_builder_type', 'editor_attached', $post, $doc ) : 'editor_attached',
-			'builderSupports' => $id ? (object) apply_filters( 'siteorigin_panels_builder_supports', array(), $post, $doc ) : (object) array(),
-		);
+		$context = self::styleContext( $post );
 		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
 			$styles[ $scope ] = StyleFields::fields( $scope, $id, $context );
 			$groups[ $scope ] = StyleFields::groups( $scope, $id, $context );
@@ -270,6 +275,7 @@ final class Editor {
 			'widgets'               => self::widgets(),
 			'postLoop'              => LoopQuery::presets(),
 			'styles'                => $styles,
+			'styleFormTypes'        => StyleFields::formTypes( $styles ),
 			'styleGroups'           => $groups,
 			'rowColors'             => self::colors(),
 			'contextualActions'     => $actions,

@@ -6,7 +6,7 @@ final class Routes {
 
 	public static function register() {
 		Drafts::register();
-		foreach ( array( 'preview', 'form', 'widget', 'analysis', 'reconstruct', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
+		foreach ( array( 'preview', 'form', 'widget', 'analysis', 'reconstruct', 'style-fields', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
 			$layout = strpos( $endpoint, 'layouts/' ) === 0;
 			register_rest_route(
 				self::API,
@@ -14,7 +14,7 @@ final class Routes {
 				array(
 					'methods'             => $layout ? 'GET' : 'POST',
 					'permission_callback' => array( self::class, 'allowed' ),
-					'callback'            => array( self::class, $layout ? 'layout' : $endpoint ),
+					'callback'            => array( self::class, $layout ? 'layout' : str_replace( '-', '_', $endpoint ) ),
 					'args'                => array(
 						'postId' => array(
 							'type'    => 'integer',
@@ -42,6 +42,38 @@ final class Routes {
 	public static function layout( $request ) {
 		$data = Library::single()->item( 'prebuilt', $request['slug'], (int) $request['postId'] );
 		return is_wp_error( $data ) ? $data : array( 'panelsData' => $data );
+	}
+
+	public static function style_fields( $request ) {
+		$id     = (int) $request['postId'];
+		$scope  = $request['scope'];
+		$styles = $request['style'];
+		if ( ! in_array( $scope, array( 'row', 'cell', 'widget' ), true ) || ! is_array( $styles ) ) {
+			return self::error( __( 'Provide the styles for a row, column or widget.', 'siteorigin-panels' ) );
+		}
+		try {
+			$args = Editor::styleContext( $id ? get_post( $id ) : null );
+			if ( 'widget' === $scope && isset( $request['widgetClass'] ) ) {
+				$args['widget'] = Layout::widgetClass( $request['widgetClass'] );
+				if ( '' === $args['widget'] ) {
+					return self::error( __( 'Choose a valid widget.', 'siteorigin-panels' ) );
+				}
+			}
+			if ( 'cell' === $scope && isset( $request['cellIndex'] ) ) {
+				if ( ! is_int( $request['cellIndex'] ) || $request['cellIndex'] < 0 ) {
+					return self::error( __( 'Choose a valid column.', 'siteorigin-panels' ) );
+				}
+				$args['index'] = $request['cellIndex'];
+			}
+			$fields   = StyleFields::controls( $scope, $id, $args, Widgets::clean( $styles ) );
+			$response = rest_ensure_response( array( 'fields' => (object) $fields ) );
+			$response->header( 'Cache-Control', 'private, no-store' );
+			return $response;
+		} catch ( \InvalidArgumentException $error ) {
+			return self::error( __( 'Check the field values and try again.', 'siteorigin-panels' ) );
+		} catch ( \Throwable $error ) {
+			return new \WP_Error( 'siteorigin_panels_style_form', __( 'Could not load the additional style controls.', 'siteorigin-panels' ), array( 'status' => 500 ) );
+		}
 	}
 
 	/** Read the HTML supplied by the editor without touching the saved document. */

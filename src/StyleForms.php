@@ -56,10 +56,70 @@ trait StyleForms {
 		}
 		$args   = Layout::decode( wp_unslash( $_POST['args'] ?? array() ) ) ?: array();
 		$styles = is_array( $_REQUEST['style'] ?? null ) ? wp_unslash( $_REQUEST['style'] ) : array();
-		$styles = apply_filters( 'siteorigin_panels_general_current_styles', $styles, $id, $scope, $args );
-		$styles = apply_filters( 'siteorigin_panels_general_current_styles_' . $scope, $styles, $id, $args );
-		$this->render_styles_fields( $scope, '', '', (array) $styles, $id, $args );
+		$this->render_styles_fields( $scope, '', '', self::currentStyles( $styles, $id, $scope, $args ), $id, $args );
 		wp_die();
+	}
+
+	private static function currentStyles( array $styles, $id, $scope, array $args ): array {
+		$styles = apply_filters( 'siteorigin_panels_general_current_styles', $styles, $id, $scope, $args );
+		return (array) apply_filters( 'siteorigin_panels_general_current_styles_' . $scope, $styles, $id, $args );
+	}
+
+	/** A toggle stores each child as a separate, prefixed value. */
+	private static function renderers( array $fields, string $prefix = '' ): \Generator {
+		foreach ( $fields as $key => $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			$id   = $prefix . $key;
+			$type = $field['type'] ?? 'text';
+			if ( 'toggle' === $type && is_array( $field['fields'] ?? null ) ) {
+				yield from self::renderers( $field['fields'], $id . '_' );
+			} elseif ( is_string( $type ) && has_filter( 'siteorigin_panels_style_field_' . $type ) !== false ) {
+				yield $id => $field + array( 'type' => $type );
+			}
+		}
+	}
+
+	public static function formTypes( array $definitions ): array {
+		$types = array();
+		foreach ( $definitions as $fields ) {
+			foreach ( self::renderers( $fields ) as $field ) {
+				$types[ $field['type'] ] = $field['type'];
+			}
+		}
+		return array_values( $types );
+	}
+
+	/** Only site-registered fields may select a PHP callback. */
+	public static function controls( string $scope, int $id, array $args, array $styles ): array {
+		$current = self::currentStyles( $styles, $id, $scope, $args );
+		$fields  = self::fields( $scope, $id, $args );
+		$forms   = array();
+		foreach ( self::renderers( $fields ) as $key => $field ) {
+			$value = $current[ $key ] ?? $field['default'] ?? '';
+			$level = ob_get_level();
+			ob_start();
+			try {
+				$control = self::custom( $field, $key, $value, $current );
+				$html    = ob_get_contents() . ( is_string( $control ) ? $control : '' );
+				if ( trim( $html ) !== '' ) {
+					$forms[ $key ] = $html;
+				}
+			} finally {
+				while ( ob_get_level() > $level ) {
+					if ( ! ob_end_clean() ) {
+						break;
+					}
+				}
+			}
+		}
+		return $forms;
+	}
+
+	private static function custom( $field, $id, $value, $styles ) {
+		$type = $field['type'] ?? 'text';
+		return apply_filters( 'siteorigin_panels_style_field_' . $type, $field, 'style[' . $id . ']', $value, $id, $styles );
 	}
 
 	public function render_styles_fields( $section, $before = '', $after = '', $current = array(), $post_id = 0, $args = array() ) {
@@ -131,7 +191,7 @@ trait StyleForms {
 		} elseif ( $type === 'code' || $type === 'textarea' ) {
 			echo '<textarea name="', esc_attr( $name ), '">', esc_textarea( $value ), '</textarea>';
 		} else {
-			$custom = apply_filters( 'siteorigin_panels_style_field_' . $type, $field, $name, $current, $field_id, $current_styles );
+			$custom = self::custom( $field, $field_id, $current, $current_styles );
 			if ( is_string( $custom ) ) {
 				// Trusted field renderers supply complete controls, like WP_Widget::form().
 				echo $custom;
