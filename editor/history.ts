@@ -1,4 +1,5 @@
-import type { Page } from './layout.ts';
+import { decode, record, withStoredOrder, type Page } from './layout.ts';
+import { orderHint } from './collections.ts';
 
 type Entry = { page: Page; label: string; when: number; group?: string };
 export type History = { entries: Entry[]; cursor: number };
@@ -9,6 +10,30 @@ export function start(page: Page): History {
 }
 export function current(history: History): Page {
 	return history.entries[history.cursor].page;
+}
+
+/** Refresh the current source and its undo steps without creating an edit
+ * or assigning the same order to an imported or replaced layout. */
+export function receiveOrder(
+	history: History,
+	value: unknown,
+	hint: unknown,
+	owner = current(history),
+) {
+	const original = owner.original;
+	const order = orderHint(hint);
+	if (!original || !order) return history;
+	const source = decode(value);
+	if (!record(source)) return history;
+	let updated = false;
+	const entries = history.entries.map((entry) => {
+		if (entry.page.original !== original) return entry;
+		const page = withStoredOrder(entry.page, source, order);
+		if (page === entry.page) return entry;
+		updated = true;
+		return { ...entry, page };
+	});
+	return updated ? { ...history, entries } : history;
 }
 
 // Persistent entries share every unchanged branch. Keep the first snapshot

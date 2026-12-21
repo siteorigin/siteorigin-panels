@@ -9,9 +9,11 @@ import {
 	classic,
 	control,
 	dialog,
+	draft,
 	form,
 	getBlocks,
 	gutenberg,
+	insert,
 	layout,
 	menu,
 	open,
@@ -23,6 +25,111 @@ import {
 
 const names = ['Rising tide', 'Bright morning', 'Headland', 'High ground'];
 const nested = ['Lighthouse', 'Crossing', 'Railway', 'Disused road'];
+
+const item = (title) => ({
+	title,
+	text: 'Local story',
+	panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text' },
+});
+const fixture = (widgets) => ({
+	grids: [{ cells: 1 }],
+	grid_cells: [{ grid: 0, weight: 1 }],
+	widgets,
+});
+
+export async function checkDelayedOrder(t) {
+	const page = await session(t);
+	const board = await gutenberg(page);
+	const panelsData = fixture({ coast: item('Cape'), 0: item('Pier'), 7: item('Ridge') });
+	await insert(page, { builder_id: 'coast', panelsData });
+	await board.waitFor();
+	if (await board.locator('.sop-preview-edit').count())
+		await board.locator('.sop-preview-edit').click();
+	const cards = board.locator('.sop-card-main');
+	await cards.first().filter({ hasText: 'Pier' }).waitFor();
+	// The content is already displayed when WordPress receives the complete
+	// entity record. This response changes only the ordering metadata.
+	await page.evaluate(async () => {
+		const editor = wp.data.select('core/editor');
+		const type = editor.getCurrentPostType();
+		const post = wp.data
+			.select('core')
+			.getEntityRecord('postType', type, editor.getCurrentPostId());
+		const siteoriginLayoutOrders = [
+			{ builderId: 'coast', order: { widgets: ['coast', '7', '0'] } },
+		];
+		await wp.data
+			.dispatch('core')
+			.receiveEntityRecords('postType', type, [{ ...post, siteoriginLayoutOrders }]);
+	});
+	await cards.first().filter({ hasText: 'Cape' }).waitFor();
+	assert.match(await cards.nth(1).innerText(), /Ridge/);
+	assert.match(await cards.nth(2).innerText(), /Pier/);
+	assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, panelsData);
+}
+
+export async function checkPendingOrder(t) {
+	const page = await session(t);
+	await draft(page);
+	const source = fixture({ 0: item('Pier'), 1: item('Ridge'), 2: item('Cape') });
+	await page.evaluate((value) => {
+		const host = document.createElement('div');
+		host.id = 'retained-field';
+		document.getElementById('post-body-content').prepend(host);
+		const root = wp.element.createRoot?.(host);
+		const props = {
+			value,
+			supports: {},
+			onChange(layout) {
+				props.value = layout;
+				window.lateOrders.changes.push(layout);
+				render();
+			},
+		};
+		function render() {
+			const element = wp.element.createElement(SiteOriginPanels.LayoutField, props);
+			if (root) root.render(element);
+			else wp.element.render(element, host);
+		}
+		window.lateOrders = {
+			changes: [],
+			supply() {
+				props.layoutOrder = { widgets: ['2', '0', '1'] };
+				render();
+			},
+		};
+		render();
+	}, source);
+	const cards = page.locator('#retained-field .sop-card-main');
+	await cards.first().click();
+	const title = textbox(page, 'Title');
+	await title.fill('Jetty');
+	await page.evaluate(async () => {
+		window.lateOrders.supply();
+		await new Promise((done) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => done(true))),
+		);
+	});
+	assert.equal(await title.inputValue(), 'Jetty');
+	assert.ok(await title.evaluate((field) => field === document.activeElement));
+	assert.deepEqual(await page.evaluate(() => window.lateOrders.changes), []);
+	await control(dialog(page), 'Next widget').click();
+	assert.equal(await title.inputValue(), 'Ridge');
+	await title.fill('Dune');
+	await apply(page);
+	await dialog(page).waitFor({ state: 'hidden' });
+	await cards.first().filter({ hasText: 'Cape' }).waitFor();
+	const writes = await page.evaluate(() => window.lateOrders.changes);
+	assert.equal(writes.length, 2);
+	assert.deepEqual(
+		writes[0].widgets.map((widget) => widget.title),
+		['Cape', 'Jetty', 'Ridge'],
+	);
+	assert.deepEqual(
+		writes[1].widgets.map((widget) => widget.title),
+		['Cape', 'Jetty', 'Dune'],
+	);
+}
 
 // Use PHP to construct the original document. JSON stringification in JS
 // would already move the numeric keys ahead of the named ones. Skip plugins

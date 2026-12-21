@@ -417,6 +417,41 @@ export function previewLayout(page: Page): Layout {
 	return page.reordered || page.order?.nested ? portable(page) : write(page);
 }
 
+/** A host may finish loading the PHP key order after the form is visible.
+ * Revisit the saved structure only. User moves and new arrays already have
+ * an explicit order, even when their keys match an earlier document. */
+export function withStoredOrder(page: Page, source: Data, order: LayoutOrder): Page {
+	if (!page.original || !originalStructure(page)) return page;
+	const data = { ...write(page) };
+	let applicable = !!order.nested;
+	for (const part of ['grids', 'grid_cells', 'widgets'] as const) {
+		const original = source[part];
+		if (!record(original) || !matchesOrder(original, order[part])) continue;
+		const values = data[part];
+		// Without an order, a numeric object such as {1: a, 0: b} was read
+		// as a list. Restore its shape while retaining any edited fields.
+		const keyed = Array.isArray(values) ? Object.fromEntries(values.entries()) : values;
+		if (!matchesOrder(keyed, order[part])) continue;
+		data[part] = keyed;
+		applicable = true;
+	}
+	if (!applicable) return page;
+	let ordered = readStored(data, order);
+	if (ordered.ambiguous && page.rows !== page.initial) ordered = readStored(portable(ordered));
+	// An open dialog's Previous and Next buttons refer to widget identities
+	// in the earlier view. Carry the keys onto the newly parsed instances.
+	const before = orderedKeys(page.original.widgets, page.order?.widgets);
+	const after = orderedKeys(data.widgets, order.widgets);
+	const keys = new Map(
+		indexTargets(page).map((target, i) => [before[i], widgetAt(page, target).key]),
+	);
+	indexTargets(ordered).forEach((target, i) => {
+		const key = keys.get(after[i]);
+		if (key) widgetAt(ordered, target).key = key;
+	});
+	return ordered;
+}
+
 /** A recovery point can predate a structural change in another session.
  * Preserve matching records, but make older snapshots self-contained before
  * applying them to a different layout or offering them as a download. */

@@ -27,7 +27,7 @@ import {
 	type BuilderInput,
 	type LayoutInput,
 } from './config.ts';
-import { commit, current, jump, restore, start, type History } from './history.ts';
+import { commit, current, jump, receiveOrder, restore, start, type History } from './history.ts';
 import {
 	addresses,
 	encodedLike,
@@ -412,6 +412,9 @@ function Editor({
 	const changed = useRef('');
 	const fingerprint = useMemo(() => downloadable(value), [value]);
 	const incoming = useRef(fingerprint);
+	const orderKey = useMemo(() => (layoutOrder ? downloadable(layoutOrder) : ''), [layoutOrder]);
+	const appliedOrder = useRef(orderKey);
+	const pendingOrder = useRef<{ source: unknown; hint: unknown } | null>(null);
 	const liveLock = useRef(false);
 
 	function close() {
@@ -421,11 +424,37 @@ function Editor({
 		fail(message);
 	}
 
+	function ordered(history: History) {
+		const pending = pendingOrder.current;
+		if (!pending || !hostState.current) return history;
+		pendingOrder.current = null;
+		return receiveOrder(history, pending.source, pending.hint, current(hostState.current));
+	}
+
 	// An undo, pattern update, or form reset outside this editor can replace
 	// the complete document. Acknowledge our own controlled writes without a
 	// second change. Other writes invalidate dialogs based on stale addresses.
 	useLayoutEffect(() => {
-		if (fingerprint === incoming.current) return;
+		if (fingerprint === incoming.current) {
+			// A second entity response can supply the same JSON with a key
+			// order for the first time. Keep a dialog's original addresses
+			// until it applies or cancels the outstanding changes.
+			if (orderKey && orderKey !== appliedOrder.current) {
+				appliedOrder.current = orderKey;
+				pendingOrder.current = { source: value, hint: layoutOrder };
+			}
+			if (!modal && pendingOrder.current && hostState.current) {
+				const next = ordered(hostState.current);
+				if (next !== hostState.current) {
+					hostState.current = next;
+					render(next);
+					choose(undefined);
+				}
+			}
+			return;
+		}
+		pendingOrder.current = null;
+		appliedOrder.current = orderKey;
 		incoming.current = fingerprint;
 		if (fingerprint === changed.current) return;
 		changed.current = '';
@@ -443,7 +472,7 @@ function Editor({
 		choose(undefined);
 		close();
 		say('');
-	}, [fingerprint, value, layoutOrder]);
+	}, [fingerprint, value, layoutOrder, orderKey, modal]);
 
 	useEffect(() => {
 		if (!info) return;
@@ -457,6 +486,7 @@ function Editor({
 	}
 	function publish(next: History, label: string) {
 		if (!hostState.current || hostState.current === next) return;
+		next = ordered(next);
 		const data = documentData(current(next));
 		changed.current = downloadable(data);
 		hostState.current = next;
@@ -560,8 +590,16 @@ function Editor({
 		} else open({ kind: 'widget', to, widget, create: true });
 	}
 	function editWidget(to: Target, styles = false) {
-		if (!history) return;
-		const widget = widgetAt(current(history), to);
+		if (!history || !hostState.current) return;
+		const source = current(history);
+		const active = current(hostState.current);
+		if (source !== active) {
+			const key = widgetAt(source, to).key;
+			const updated = targets(active).find((target) => widgetAt(active, target).key === key);
+			if (!updated) return;
+			to = updated;
+		}
+		const widget = widgetAt(active, to);
 		if (!editable(widget, supports)) return;
 		open({ kind: 'widget', to, widget, create: false, styles: styles && supports.addWidget });
 	}

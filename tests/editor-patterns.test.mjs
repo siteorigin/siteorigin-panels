@@ -1,9 +1,61 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { entityOrders, orderForBlock } from '../editor/block-order.ts';
+import { commit, current, jump, receiveOrder, start } from '../editor/history.ts';
+import {
+	previewLayout,
+	readStored,
+	widgetAt,
+	widgetEdit,
+	widgetMove,
+	write,
+} from '../editor/layout.ts';
 import { patternContent } from '../editor/analysis-patterns.ts';
 import { layouts, parts } from '../editor/analysis.ts';
 import { inMode, layoutEditingMode, permissions, readOnly } from '../editor/supports.ts';
+
+test('Late PHP order updates the original snapshots while preserving a dialog edit', () => {
+	const item = (text) => ({ text, panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text' } });
+	const source = {
+		grids: [{ cells: 1 }],
+		grid_cells: [{ grid: 0, weight: 1 }],
+		widgets: { 0: item('Cliffs'), 1: item('Ridge'), 2: item('Beach') },
+	};
+	const order = { widgets: ['2', '1', '0'] };
+	const original = readStored(source);
+	const first = { row: 0, column: 0, position: 0 };
+	const last = { ...first, position: 2 };
+	const page = widgetEdit(original, first, {
+		...widgetAt(original, first),
+		instance: { text: 'Summit' },
+	});
+	const before = start(original);
+	const applied = receiveOrder(commit(before, page, 'Edit'), source, order);
+	assert.equal(applied.cursor, 1);
+	assert.equal(applied.entries.length, 2);
+	assert.equal(widgetAt(current(applied), last).key, widgetAt(original, first).key);
+	assert.deepEqual(write(current(applied)).widgets, [
+		item('Beach'),
+		item('Ridge'),
+		item('Summit'),
+	]);
+	const previous = current(jump(applied, 0));
+	assert.deepEqual(previewLayout(previous).widgets, [
+		item('Beach'),
+		item('Ridge'),
+		item('Cliffs'),
+	]);
+	assert.deepEqual(write(previous), source);
+	const explicit = { ...source, widgets: Object.values(source.widgets) };
+	const list = start(readStored(explicit));
+	assert.equal(receiveOrder(list, explicit, order), list);
+	assert.equal(receiveOrder(before, source, { widgets: ['2', '7', '0'] }), before);
+	const moved = widgetMove(original, first, last);
+	assert.equal(current(receiveOrder(start(moved), source, order)), moved);
+	const replacement = readStored(structuredClone(source));
+	const imported = commit(before, replacement, 'Replace');
+	assert.equal(current(receiveOrder(imported, source, order, original)), replacement);
+});
 
 test('Gutenberg editing modes inherit edit locks without elevating pane permissions', () => {
 	const attributes = new Map([

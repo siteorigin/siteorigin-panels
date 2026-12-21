@@ -15,9 +15,11 @@ import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
 import { checkMediaWidgets } from './browser/editor-media.mjs';
 import {
 	checkClonedOrder,
+	checkDelayedOrder,
 	checkDuplicateOrder,
 	checkInterruptedOrder,
 	checkNumberedRows,
+	checkPendingOrder,
 	checkStoredOrder,
 } from './browser/editor-order.mjs';
 
@@ -52,6 +54,16 @@ if (process.env.WP_TEST_CLASSIC_FLEX === '1')
 	);
 
 if (process.env.WP_TEST_EDITOR_ORDER === '1') {
+	test(
+		'Gutenberg adopts late key order from the entity store without editing a block',
+		{ skip, timeout: 90000 },
+		checkDelayedOrder,
+	);
+	test(
+		'A nested editor adopts late key order without losing the open widget draft',
+		{ skip, timeout: 90000 },
+		checkPendingOrder,
+	);
 	for (const block of [false, true])
 		test(
 			(block ? 'Gutenberg' : 'Classic') +
