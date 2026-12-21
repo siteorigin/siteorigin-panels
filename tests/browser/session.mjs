@@ -13,6 +13,13 @@ export async function session(t, options = {}) {
 	t.after(() => browser.close());
 	const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options });
 	const failures = [];
+	const origin = new URL(WP_BASE_URL).origin;
+	await page.route('**/*', (route) => {
+		const requested = new URL(route.request().url());
+		return requested.origin === origin || !/^https?:$/.test(requested.protocol)
+			? route.continue()
+			: route.abort();
+	});
 	page.on('pageerror', (error) => failures.push(error.message));
 	await page.goto(url('wp-login.php'), { waitUntil: 'domcontentloaded' });
 	await page.locator('#user_login').fill(WP_USER);

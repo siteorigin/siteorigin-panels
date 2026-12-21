@@ -14,8 +14,8 @@ final class Admin {
 	public function __construct() {
 		add_action('rest_api_init', [Routes::class, 'register']);
 		add_action('save_post', [$this,'save_post'], 20);
-		add_action('wp_restore_post_revision', [self::class, 'restore'], 10, 2);
-		add_action('_wp_put_post_revision', [self::class, 'snapshot'], 10, 2);
+		Revisions::single();
+		add_filter('wp_insert_post_data', [$this, 'preserveSource'], 96, 2);
 		add_action('admin_notices', [self::class, 'notices']);
 		add_filter('map_meta_cap', [self::class, 'protect'], 15, 4);
 		add_filter('is_protected_meta', [self::class, 'protectedMeta'], 10, 3);
@@ -26,7 +26,7 @@ final class Admin {
 			return false;
 		}
 		$normalized = strtolower(trim(remove_accents(wp_unslash($name))));
-		return $normalized === 'panels_data' || sanitize_key($normalized) === 'panels_data';
+		return in_array(sanitize_key($normalized), ['panels_data', Documents::BACKUP, '_so_layout_revision'], true);
 	}
 
 	public static function protectedMeta($protected, $key, $type) {
@@ -196,6 +196,18 @@ final class Admin {
 		}
 	}
 
+	/** The classic editor also submits a hidden, possibly stale, content field. */
+	public function preserveSource($data, $postarr) {
+		$id = (int) ($postarr['ID'] ?? 0);
+		if (self::$lock || !$id || !isset($_POST['panels_data']) || !is_string($_POST['_sopanels_nonce'] ?? null) ||
+			!wp_verify_nonce(wp_unslash($_POST['_sopanels_nonce']), 'so-panels-' . $id) ||
+			!current_user_can('edit_post', $id) || wp_is_post_revision($id)) {
+			return $data;
+		}
+		$data['post_content'] = wp_slash(get_post_field('post_content', $id, 'raw'));
+		return $data;
+	}
+
 	public function save_post($id) {
 		if (self::$lock || !isset($_POST['panels_data'], $_POST['_sopanels_nonce']) || !is_string($_POST['_sopanels_nonce']) ||
 			wp_is_post_autosave($id) || wp_is_post_revision($id) || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) ||
@@ -238,29 +250,15 @@ final class Admin {
 			$data = Widgets::prepare($data, $prepared);
 		}
 		$convert = in_array($intent, ['block','classic'], true);
-		if ($convert || (!$stored && $post->post_content !== '')) {
-			update_post_meta($id, '_so_before_conversion', wp_slash([
-				'content' => $post->post_content, 'layout' => $stored, 'time' => time(),
-			]));
-		}
 		$content = null;
 		if ($intent === 'block') {
 			$content = serialize_block(Blocks::block($data));
 		} elseif ($intent === 'classic' || siteorigin_panels_setting('copy-content')) {
 			$content = Portable::layout($data);
 		}
-		if ($content !== null && $post->post_content !== $content) {
-			$updated = $this->with_save_guard(function () use ($id, $content) {
-				return wp_update_post(wp_slash(['ID' => $id,'post_content' => $content]), true);
-			});
-			if (is_wp_error($updated)) {
-				throw new \InvalidArgumentException($updated->get_error_message());
-			}
-		}
-		if ($convert) {
-			delete_post_meta($id, 'panels_data');
-		} else {
-			update_post_meta($id, 'panels_data', wp_slash($data));
+		$saved = Documents::write($id, $convert ? null : $data, $content, $convert || (!$stored && $post->post_content !== ''), $intent === 'block');
+		if (is_wp_error($saved)) {
+			throw new \InvalidArgumentException($saved->get_error_message());
 		}
 		do_action('siteorigin_panels_save_post', $id, $data);
 		return $data;

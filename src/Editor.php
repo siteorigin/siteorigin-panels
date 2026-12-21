@@ -115,6 +115,10 @@ final class Editor {
 		global $post;
 		$id = $post instanceof \WP_Post ? $post->ID : 0;
 		wp_enqueue_media();
+		if (wp_style_is('sowb-editor', 'registered')) {
+			wp_enqueue_style('sowb-editor');
+			wp_enqueue_script('sowb-editor');
+		}
 		wp_enqueue_style(self::SCRIPT);
 		wp_enqueue_script(self::SCRIPT);
 		$styles = $groups = $layouts = [];

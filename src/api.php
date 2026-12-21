@@ -16,6 +16,7 @@ foreach ([
 	'SiteOrigin_Panels' => 'Plugin',
 	'SiteOrigin_Panels_Settings' => 'Settings',
 	'SiteOrigin_Panels_Home' => 'Home',
+	'SiteOrigin_Panels_Revisions' => 'Revisions',
 	'SiteOrigin_Panels_Renderer' => 'Renderer',
 	'SiteOrigin_Panels_Css_Builder' => 'Css',
 	'SiteOrigin_Panels_Styles' => 'Styles',

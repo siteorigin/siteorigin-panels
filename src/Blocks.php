@@ -110,7 +110,9 @@ final class Blocks {
 		}
 		self::$saving = true;
 		try {
-			$data['post_content'] = wp_slash(self::sanitizeContent($content, $old));
+			$normalized = self::sanitizeContent($content, $old);
+			Revisions::note($id, $content, $normalized);
+			$data['post_content'] = wp_slash($normalized);
 		} catch (\InvalidArgumentException $error) {
 			$data['post_content'] = wp_slash($old);
 			Admin::notice($error->getMessage());

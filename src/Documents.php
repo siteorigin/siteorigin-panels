@@ -1,0 +1,112 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/**
+ * One write boundary for prepared Page Builder documents. Maintain the public
+ * WordPress revision and the single pre-conversion snapshot independently.
+ */
+final class Documents {
+	const BACKUP = '_so_before_conversion';
+
+	public static function read(int $id): array {
+		return [
+			'content' => (string) get_post_field('post_content', $id, 'raw'),
+			'layout' => get_post_meta($id, 'panels_data', true),
+		];
+	}
+
+	private static function meta(int $id, $value): bool {
+		if ($value === '' || $value === null) {
+			delete_post_meta($id, 'panels_data');
+			return !metadata_exists('post', $id, 'panels_data');
+		}
+		update_post_meta($id, 'panels_data', wp_slash($value));
+		return get_post_meta($id, 'panels_data', true) === $value;
+	}
+
+	private static function backup(int $id, $value): bool {
+		update_post_meta($id, self::BACKUP, wp_slash($value));
+		return get_post_meta($id, self::BACKUP, true) === $value;
+	}
+
+	/** $body === null leaves post_content alone. $layout === null removes classic metadata. */
+	public static function write(int $id, $layout, $body, bool $snapshot = false, bool $prepared = false) {
+		if (!$id || !current_user_can('edit_post', $id) || wp_is_post_revision($id)) {
+			return new \WP_Error('so_write_denied', __('You cannot change this document.', 'siteorigin-panels'));
+		}
+		if ($layout !== null && !Layout::validate($layout, true)) {
+			return new \WP_Error('so_write_invalid', __('Check the layout before saving.', 'siteorigin-panels'));
+		}
+		$before = self::read($id);
+		$metaChanged = $before['layout'] !== ($layout ?? '');
+		$bodyChanged = $body !== null && $body !== $before['content'];
+		if (!$metaChanged && !$bodyChanged) {
+			return $id;
+		}
+		$oldBackup = null;
+		if ($snapshot) {
+			$oldBackup = get_post_meta($id, self::BACKUP, true);
+			if (!self::backup($id, $before + ['time' => time()])) {
+				return new \WP_Error('so_backup_failed', __('Could not store the previous document. Conversion stopped.', 'siteorigin-panels'));
+			}
+		}
+		// Direct updates, old installations and the classic editor do not always
+		// have a current revision. Preserve it before changing the metadata.
+		wp_save_post_revision($id);
+		$ok = false;
+		try {
+			if ($metaChanged && !self::meta($id, $layout)) {
+				return new \WP_Error('so_write_failed', __('WordPress could not save the layout.', 'siteorigin-panels'));
+			}
+			if ($bodyChanged) {
+				$result = Admin::single()->with_save_guard(static function () use ($id, $body, $prepared) {
+					return $prepared ? Blocks::storePrepared($id, $body) :
+						wp_update_post(wp_slash(['ID'=>$id, 'post_content'=>$body]), true);
+				});
+				if (is_wp_error($result)) {
+					return $result;
+				}
+				if (!$result) {
+					return new \WP_Error('so_write_failed', __('WordPress could not update the post.', 'siteorigin-panels'));
+				}
+			} else {
+				wp_save_post_revision($id);
+			}
+			$ok = true;
+			return $id;
+		} finally {
+			if (!$ok) {
+				if ($metaChanged) {
+					self::meta($id, $before['layout']);
+				}
+				if ($snapshot) {
+					if ($oldBackup === '') {
+						delete_post_meta($id, self::BACKUP);
+					} else {
+						self::backup($id, $oldBackup);
+					}
+				}
+			}
+		}
+	}
+
+	/** A restore is itself reversible. Only the protected snapshot is accepted. */
+	public static function restore(int $id) {
+		if (!current_user_can('edit_post', $id)) {
+			return new \WP_Error('so_restore_denied', __('You cannot restore this page.', 'siteorigin-panels'));
+		}
+		$before = get_post_meta($id, self::BACKUP, true);
+		if (!is_array($before) || !is_string($before['content'] ?? null) || !array_key_exists('layout', $before)) {
+			return new \WP_Error('so_restore_missing', __('This page has no saved conversion to restore.', 'siteorigin-panels'));
+		}
+		$layout = $before['layout'];
+		if ($layout !== '' && !Layout::validate($layout, true)) {
+			return new \WP_Error('so_restore_invalid', __('The saved layout is incomplete. The current page was left untouched.', 'siteorigin-panels'));
+		}
+		if (!current_user_can('unfiltered_html') &&
+		    (wp_kses_post($before['content']) !== $before['content'] || Widgets::clean($layout) !== $layout)) {
+			return new \WP_Error('so_restore_restricted', __('An administrator must restore this page to preserve its original markup.', 'siteorigin-panels'));
+		}
+		return self::write($id, $layout === '' ? null : $layout, $before['content'], true, current_user_can('unfiltered_html'));
+	}
+}

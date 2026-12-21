@@ -136,16 +136,11 @@ final class Abilities {
 		$kept = [];
 		$next = LayoutChanges::prepare($next, $before, $post, 'meta', $kept);
 		BeforeWrite::run($next, $id, 'meta', null);
-		if (!$next['widgets'] && !$next['grids']) {
-			delete_post_meta($id, 'panels_data');
-		} else {
-			update_post_meta($id, 'panels_data', wp_slash($next));
-			if (get_post_meta($id, 'panels_data', true) !== $next) {
-				return $this->decline($id, __('The database did not save the layout.', 'siteorigin-panels'), 'meta');
-			}
-			if (siteorigin_panels_setting('copy-content')) {
-				Admin::single()->copy_content_to_post($post, $id, $next);
-			}
+		$empty = !$next['widgets'] && !$next['grids'];
+		$copy = !$empty && siteorigin_panels_setting('copy-content') ? Portable::layout($next) : null;
+		$saved = Documents::write($id, $empty ? null : $next, $copy, !$before && $post->post_content !== '');
+		if (is_wp_error($saved)) {
+			return $this->decline($id, $saved->get_error_message(), 'meta');
 		}
 		return ['post_id' => $id, 'updated' => true, 'source' => 'meta'];
 	}
