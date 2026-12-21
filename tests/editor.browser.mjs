@@ -3,6 +3,7 @@
  * Run on the English WordPress editor with the default Page Builder settings.
  */
 import './browser/editor-roundtrip.mjs';
+import './browser/editor-conversion.mjs';
 import './browser/editor-authoring.mjs';
 import './browser/editor-drag.mjs';
 import './browser/editor-panes.mjs';

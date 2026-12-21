@@ -59,6 +59,7 @@ import { LayoutLibrary, HistoryDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
 import { ExistingContent } from './reconstruct.tsx';
+import { attachmentIds, loadAttachments, type Attachments } from './block-media.ts';
 import { copy } from './clipboard.ts';
 import { download, downloadSource } from './transfer.ts';
 import { Busy, Button, Confirm, ConfirmAudience, Dialog, Icon, Message, Tool } from './ui.tsx';
@@ -107,7 +108,7 @@ type Host = {
 	convert?: (intent: 'block' | 'classic' | 'cancel', layout: Layout) => void;
 	source?: () => string;
 	exportName?: () => string | undefined;
-	toBlocks?: (layout: Page) => void;
+	toBlocks?: (layout: Page, images?: Attachments) => void;
 	otherLayouts?: OtherLayouts;
 	audience?: () => unknown[];
 	save?: () => void | Promise<void>;
@@ -805,26 +806,15 @@ function Editor({
 				);
 			case 'core':
 				return (
-					<Confirm
-						title={wp.i18n.__('Convert to WordPress blocks?', 'siteorigin-panels')}
-						ok={() => {
+					<ConvertBlocks
+						page={page}
+						ok={(images) => {
 							close();
 							expand(false);
-							toBlocks?.(page);
+							toBlocks?.(page, images);
 						}}
 						cancel={close}
-						accept={wp.i18n.__('Convert to blocks', 'siteorigin-panels')}
-					>
-						<p>
-							{wp.i18n.__(
-								'Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return.',
-								'siteorigin-panels',
-							)}
-						</p>
-						<Button icon="download" tone="plain" onClick={() => download(page)}>
-							{wp.i18n.__('Download a backup', 'siteorigin-panels')}
-						</Button>
-					</Confirm>
+					/>
 				);
 		}
 	}
@@ -1194,5 +1184,69 @@ function Editor({
 				{!live && modal && renderModal(modal, history)}
 			</div>
 		</ExtensionContext.Provider>
+	);
+}
+
+function ConvertBlocks({
+	page,
+	ok,
+	cancel,
+}: {
+	page: Page;
+	ok: (images?: Attachments) => void;
+	cancel: () => void;
+}) {
+	const ids = useMemo(() => attachmentIds(page), [page]);
+	const [found, ready] = useState<{ ids: number[]; images: Attachments }>();
+	useEffect(() => {
+		if (!ids.length) return;
+		const controller = new AbortController();
+		const timeout = window.setTimeout(() => {
+			// A custom API middleware may not observe an abort signal.
+			controller.abort();
+			ready({ ids, images: new Map() });
+		}, 6000);
+		loadAttachments(ids, controller.signal).then((images) => {
+			window.clearTimeout(timeout);
+			if (!controller.signal.aborted) ready({ ids, images });
+		});
+		return () => {
+			window.clearTimeout(timeout);
+			controller.abort();
+		};
+	}, [ids]);
+	const images = found?.ids === ids ? found.images : undefined;
+	const waiting = ids.length > 0 && !images;
+	return (
+		<Confirm
+			title={wp.i18n.__('Convert to WordPress blocks?', 'siteorigin-panels')}
+			ok={() => ok(images)}
+			cancel={cancel}
+			disabled={waiting}
+			accept={wp.i18n.__('Convert to blocks', 'siteorigin-panels')}
+		>
+			<p>
+				{wp.i18n.__(
+					'Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return.',
+					'siteorigin-panels',
+				)}
+			</p>
+			{waiting && (
+				<Busy>
+					{wp.i18n.__('Checking image sizes in the Media Library…', 'siteorigin-panels')}
+				</Busy>
+			)}
+			{images && images.size < ids.length && (
+				<Message>
+					{wp.i18n.__(
+						'Some images could not be found in the Media Library. Their widgets will stay in SiteOrigin blocks.',
+						'siteorigin-panels',
+					)}
+				</Message>
+			)}
+			<Button icon="download" tone="plain" onClick={() => download(page)}>
+				{wp.i18n.__('Download a backup', 'siteorigin-panels')}
+			</Button>
+		</Confirm>
 	);
 }

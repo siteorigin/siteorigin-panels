@@ -326,6 +326,7 @@ export function Confirm({
 	ok,
 	cancel,
 	warning = false,
+	disabled = false,
 }: {
 	title: string;
 	children: ReactNode;
@@ -333,6 +334,7 @@ export function Confirm({
 	ok: () => void;
 	cancel: () => void;
 	warning?: boolean;
+	disabled?: boolean;
 }) {
 	return (
 		<Dialog
@@ -344,7 +346,7 @@ export function Confirm({
 					<Button tone="plain" onClick={cancel}>
 						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
-					<Button tone={warning ? 'warning' : 'primary'} onClick={ok}>
+					<Button tone={warning ? 'warning' : 'primary'} onClick={ok} disabled={disabled}>
 						{accept}
 					</Button>
 				</>

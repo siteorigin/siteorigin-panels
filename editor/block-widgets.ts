@@ -1,4 +1,5 @@
 import { hex, portableStyle } from './block-styles.ts';
+import { imageSource, type Attachments } from './block-media.ts';
 import { make, only, type Block } from './block-data.ts';
 import { editorFilter } from './hooks.ts';
 import { blockName, className, layoutClass, display } from './config.ts';
@@ -178,10 +179,31 @@ function extensionData(id: string, widget: Widget) {
 
 /** An empty result keeps the original widget, including the wrapper. A
  * successful mapping can itself contain a single SiteOrigin Layout block. */
-export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[]): Block[] {
+export function convertWidget(
+	widget: Widget,
+	nested?: (data: unknown) => Block[],
+	attachments?: Attachments,
+): Block[] {
 	const id = className(widget.info.class);
 	const data = widget.instance;
-	if (!portableStyle(widget.info.style, 'widget') || bool(widget.info.read_only)) return [];
+	const style = fields(widget.info.style);
+	const color = style.heading_color;
+	if (color) {
+		// A native heading can carry the widget title's color. Body headings,
+		// dynamic titles and other widget types still need the original CSS.
+		if (
+			!hex(color) ||
+			!data.title ||
+			!['WP_Widget_Text', 'AMP_Widget_Text', 'SiteOrigin_Widget_Editor_Widget'].includes(
+				id,
+			) ||
+			/<h[1-6]\b/i.test(string(data.text)) ||
+			!wp.blocks.getBlockType('core/heading')?.attributes?.style
+		)
+			return [];
+	}
+	const portable = color ? { ...style, heading_color: undefined } : widget.info.style;
+	if (!portableStyle(portable, 'widget') || bool(widget.info.read_only)) return [];
 	const filtered = editorFilter<Block[] | null>(
 		'convertWidget',
 		null,
@@ -215,7 +237,15 @@ export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[
 	}
 	const title = string(data.title);
 	const heading = () =>
-		title ? [make('core/heading', { level: 3, content: encoded(title) })] : [];
+		title
+			? [
+					make('core/heading', {
+						level: 3,
+						content: encoded(title),
+						...(color ? { style: { color: { text: color } } } : {}),
+					}),
+				]
+			: [];
 	if (
 		id === 'WP_Widget_Custom_HTML' ||
 		id === 'WP_Widget_Text' ||
@@ -236,7 +266,8 @@ export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[
 	}
 	if (id === 'WP_Widget_Media_Image' || id === 'SiteOrigin_Widget_Image_Widget') {
 		const core = id === 'WP_Widget_Media_Image';
-		const image = nativeImage(data, core);
+		if (core && /<[^>]+>|\[.+?\]/.test(title)) return [];
+		const image = nativeImage(data, core, attachments);
 		if (!image) return core ? [] : registeredWidget(widget);
 		// A Bundle image title is an image attribute unless the widget
 		// explicitly displays it. It must never appear as an extra heading.
@@ -317,11 +348,16 @@ function linkAttributes(attrs: Data, value: unknown, newTab: unknown) {
 	}
 	if (rel.size) attrs.rel = [...rel].join(' ');
 }
-function nativeImage(data: Data, core: boolean) {
-	const url = safeLink(core ? data.url : data.image_fallback);
+function nativeImage(data: Data, core: boolean, attachments?: Attachments) {
+	if (!wp.blocks.getBlockType('core/image')) return;
+	const attached = core && Number(data.attachment_id) > 0;
+	const source = attached ? imageSource(data, attachments) : undefined;
+	if (attached && !source) return;
+	if (core && !attached && (Number(data.width) > 0 || Number(data.height) > 0)) return;
+	const url = safeLink(source?.url ?? (core ? data.url : data.image_fallback));
 	const title = string(core ? data.image_title : data.title);
 	const caption = string(data.caption);
-	const size = string(data.size);
+	const size = source?.size ?? string(data.size);
 	if (
 		!url ||
 		/<[^>]+>|\[.+?\]/.test(title + caption) ||
@@ -334,7 +370,7 @@ function nativeImage(data: Data, core: boolean) {
 		('bound' in data && !bool(data.bound))
 	)
 		return;
-	const attrs: Data = { url, alt: string(data.alt), caption: encoded(caption) };
+	const attrs: Data = { url, alt: source?.alt ?? string(data.alt), caption: encoded(caption) };
 	if (title) attrs.title = title;
 	if (size) attrs.sizeSlug = size;
 	if (data.align && data.align !== 'default') {
@@ -346,7 +382,13 @@ function nativeImage(data: Data, core: boolean) {
 	const mode = core ? string(data.link_type) : '';
 	if (!['', 'none', 'file', 'custom'].includes(mode)) return;
 	const destination =
-		mode === 'file' ? url : mode === 'none' ? '' : core ? data.link_url : data.url;
+		mode === 'file'
+			? (source?.full ?? url)
+			: mode === 'none'
+				? ''
+				: core
+					? data.link_url
+					: data.url;
 	if (destination) {
 		const link = safeLink(destination);
 		if (!link) return;
@@ -359,5 +401,8 @@ function nativeImage(data: Data, core: boolean) {
 			core ? data.link_target_blank : data.new_window,
 		);
 	}
-	return make('core/image', attrs);
+	if (mode === 'none') attrs.linkDestination = 'none';
+	const block = make('core/image', attrs);
+	if (Object.keys(attrs).some((key) => attrs[key] && block.attributes[key] === undefined)) return;
+	return block;
 }

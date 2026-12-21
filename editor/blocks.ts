@@ -1,6 +1,7 @@
 import { carriesWrapper, make, only, wrapperFields, type Block } from './block-data.ts';
 import { inheritedAudience, restrictedLayout } from './audience.ts';
 import { standalone, convertWidget } from './block-widgets.ts';
+import type { Attachments } from './block-media.ts';
 import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './block-styles.ts';
 import { permissions } from './supports.ts';
 import { blockName, layoutClass, config } from './config.ts';
@@ -40,7 +41,7 @@ export function canMakeGroup(page: Page, attributes: Data) {
 	);
 }
 
-function convertRows(page: Page, depth: number): Block[] {
+function convertRows(page: Page, depth: number, attachments?: Attachments): Block[] {
 	// A nested Layout Builder with additional settings must remain a
 	// complete widget, including its builder ID and the original instance.
 	if (depth && hasLayoutSettings(page)) return [];
@@ -71,8 +72,14 @@ function convertRows(page: Page, depth: number): Block[] {
 				const inner = convertWidget(
 					widget,
 					depth < 10
-						? (data) => convertRows(readStored(data, widget.nestedOrder), depth + 1)
+						? (data) =>
+								convertRows(
+									readStored(data, widget.nestedOrder),
+									depth + 1,
+									attachments,
+								)
 						: undefined,
+					attachments,
 				);
 				if (!inner.length) return [standalone(widget)];
 				const attrs = nativeStyles(fields(widget.info.style));
@@ -122,7 +129,7 @@ function inheritedByAttributes(attributes: Data) {
 			blocks.getBlockAttributes?.(id) === attributes && inheritedAudience(blocks, id),
 	);
 }
-export function asGroup(page: Page, attributes: Data = {}): Block {
+export function asGroup(page: Page, attributes: Data = {}, attachments?: Attachments): Block {
 	// Public callers can bypass the transform picker. A restricted layout
 	// must remain a dynamic block even when the rule provider is disabled.
 	const data = write(page);
@@ -141,7 +148,7 @@ export function asGroup(page: Page, attributes: Data = {}): Block {
 		return make('core/group', {}, [
 			make(blockName, detached({ ...attributes, panelsData: data })),
 		]);
-	return make('core/group', sharedAttributes(attributes), convertRows(page, 0));
+	return make('core/group', sharedAttributes(attributes), convertRows(page, 0, attachments));
 }
 
 function fromBlock(block: Block): Widget {

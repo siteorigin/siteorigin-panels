@@ -308,8 +308,10 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					validationHost={validationHost}
 					toBlocks={
 						canConvert
-							? (page) =>
-									controls.replaceBlocks(clientId, [asGroup(page, attributes)])
+							? (page, images) =>
+									controls.replaceBlocks(clientId, [
+										asGroup(page, attributes, images),
+									])
 							: undefined
 					}
 				/>

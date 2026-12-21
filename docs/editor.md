@@ -47,7 +47,9 @@ When you import a layout, **Insert before** and **Insert after** add its rows an
 
 If current WordPress blocks coexist with an older classic layout, use **View recovery options** to recover the older layout in a separate draft. Opening that link leaves the current document alone.
 
-Core blocks can preserve a simple button’s link settings and an image’s alternative text and tooltip. A linked headline, a button with an icon, responsive styles and custom widget fields may need a Widgets Bundle or Layout block.
+The conversion dialog checks the Media Library for each attached image. It uses the selected image size and keeps the alternative text, tooltip, caption and link. A thumbnail linked to its media file still opens the full image. A missing size or custom crop keeps the image widget editable in a Layout. The synchronous Gutenberg transform and `asGroup` also keep attachment widgets when the image details are unavailable.
+
+Simple text widget titles retain their heading color. Core blocks can also preserve a simple button’s link settings. Headings inside the body with their own styling, linked headlines, buttons with icons, responsive styles and custom widget fields may need a Widgets Bundle or Layout block.
 
 Conversion keeps the layout’s anchor, alignment, CSS class and supported block metadata. A document with extra settings from an extension stays in its Layout block. This also applies when the destination cannot represent an attribute named by a block binding. An affected nested layout stays editable inside its Layout Builder widget.
 

@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { session, skip, url } from './session.mjs';
+import {
+	apply,
+	blockName,
+	control,
+	dialog,
+	draft,
+	getBlocks,
+	gutenberg,
+	insert,
+	menu,
+	post,
+	saveBlock,
+	saveClassic,
+} from './editor-page.mjs';
+
+const text = 'WP_Widget_Text';
+const image = 'WP_Widget_Media_Image';
+const info = (name, id, style = {}) => ({ class: name, id, cell: 0, grid: 0, style });
+const layout = (widgets) => ({
+	grids: [{ cells: 1 }],
+	grid_cells: [{ grid: 0, weight: 1 }],
+	widgets,
+});
+async function review(board) {
+	await board.waitFor();
+	const edit = board.locator('.sop-preview-edit');
+	if (await edit.count()) await edit.click();
+	await menu(board, 'More layout actions', 'Convert to WordPress blocks');
+}
+const flatten = (blocks) => blocks.flatMap((b) => [b, ...flatten(b.innerBlocks)]);
+
+for (const classic of [true, false]) {
+	test(
+		'Native image conversion preserves the selected size, links and headings from a ' +
+			(classic ? 'classic page' : 'Layout block'),
+		{ skip, timeout: 70000 },
+		async (t) => {
+			const page = await session(t);
+			let board = classic ? await draft(page) : await gutenberg(page);
+			const files = await page.evaluate(() =>
+				wp.apiFetch({ path: '/wp/v2/media?media_type=image&per_page=5' }),
+			);
+			const file = files.find((item) => item.media_details?.sizes?.thumbnail?.source_url);
+			// New installations can have an empty library. Exercise a URL image
+			// in that case. With an attachment, supply no URL in the widget.
+			const size = !file
+				? 'full'
+				: classic && file.media_details.sizes.large
+					? 'large'
+					: 'thumbnail';
+			const source =
+				file?.media_details.sizes[size]?.source_url ||
+				url('wp-includes/images/w-logo-blue.png');
+			const link = classic ? '/coast/' : file?.source_url || source;
+			const panelsData = layout([
+				{
+					...(file ? { attachment_id: file.id } : { url: source }),
+					size,
+					alt: 'Looking across the bay',
+					image_title: 'Coastal path',
+					caption: 'Sand & stones',
+					link_type: classic ? 'custom' : 'file',
+					link_url: classic ? link : '',
+					link_target_blank: true,
+					link_rel: 'nofollow',
+					link_classes: 'view-photo',
+					panels_info: info(image, 0),
+				},
+				{
+					title: 'Explore the dunes',
+					text: '<p>Walk towards the sunset.</p>',
+					filter: true,
+					panels_info: info(text, 1, { heading_color: '#164334' }),
+				},
+			]);
+			if (classic) {
+				await page.evaluate((data) => window.soPanelsBuilderView.setData(data), panelsData);
+				await menu(board, 'More layout actions', 'Convert to Layout block');
+				await apply(page);
+				board = await gutenberg(page, await saveClassic(page));
+			} else await insert(page, { panelsData });
+			await review(board);
+			const before = (await getBlocks(page))[0].attributes.panelsData;
+			await apply(page);
+			const converted = flatten(await getBlocks(page));
+			assert.equal(converted.filter((block) => block.name === blockName).length, 0);
+			assert.equal(
+				converted.find((block) => block.name === 'core/image')?.attributes.url,
+				source,
+			);
+			await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+			assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, before);
+			await page.evaluate(() => wp.data.dispatch('core/editor').redo());
+			const id = await saveBlock(page);
+			const saved = await post(page, id);
+			assert.match(
+				saved.content.raw,
+				/<h3[^>]+color:\s*#164334[^>]*>Explore the dunes<\/h3>/,
+			);
+			assert.match(saved.content.rendered, /Sand (?:&amp;|&#038;) stones/);
+			assert.ok(saved.content.rendered.includes(source));
+			await gutenberg(page, id);
+			const reopened = flatten(await getBlocks(page));
+			assert.ok(reopened.every((b) => b.isValid));
+			const photo = reopened.find((b) => b.name === 'core/image').attributes;
+			if (file) assert.equal(photo.id, file.id);
+			assert.equal(photo.url, source);
+			assert.equal(photo.sizeSlug, size);
+			assert.equal(photo.alt, 'Looking across the bay');
+			assert.equal(photo.title, 'Coastal path');
+			assert.equal(photo.caption, 'Sand &amp; stones');
+			assert.equal(photo.href, link);
+			assert.equal(photo.linkDestination, classic ? 'custom' : 'media');
+			assert.equal(photo.linkTarget, '_blank');
+			assert.equal(photo.linkClass, 'view-photo');
+			assert.equal(photo.rel, 'nofollow noopener');
+			assert.equal(
+				reopened.find((b) => b.name === 'core/heading').attributes.style.color.text,
+				'#164334',
+			);
+		},
+	);
+}
+
+test(
+	'Conversion keeps unavailable media, custom crops and body heading colors in their widgets',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const widgets = [
+			{ attachment_id: 98991, size: 'large', panels_info: info(image, 0) },
+			{ attachment_id: 98991, size: 'thumbnail', panels_info: info(image, 1) },
+			{
+				attachment_id: 98992,
+				size: 'custom',
+				width: 56,
+				height: 38,
+				panels_info: info(image, 2),
+			},
+			{
+				title: 'More to see',
+				text: '<h4>High tide</h4>',
+				panels_info: info(text, 3, { heading_color: '#134567' }),
+			},
+		];
+		await insert(page, { panelsData: layout(widgets) });
+		const requested = [];
+		await page.route('**/*', (route) => {
+			const request = decodeURIComponent(route.request().url());
+			if (!request.includes('/wp/v2/media') || !request.includes('include='))
+				return route.fallback();
+			requested.push(request.match(/include=([^&]*)/)[1]);
+			return route.fulfill({ json: { message: 'Offline' }, status: 503 });
+		});
+		await review(board);
+		await dialog(page)
+			.getByText(/Some images could not be found/)
+			.waitFor();
+		await control(dialog(page), 'Cancel').click();
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData.widgets, widgets);
+		await review(board);
+		await apply(page);
+		const kept = flatten(await getBlocks(page)).filter((b) => b.name === blockName);
+		assert.deepEqual(requested, ['98991', '98991']);
+		assert.equal(kept.length, widgets.length);
+		for (const [i, block] of kept.entries()) {
+			const { panels_info, ...instance } = block.attributes.panelsData.widgets[0];
+			const { panels_info: source, ...expected } = widgets[i];
+			assert.deepEqual(instance, expected);
+			assert.equal(panels_info.class, source.class);
+			assert.deepEqual(panels_info.style, source.style);
+		}
+	},
+);
+
+test(
+	'Nested image conversion waits for the selected crop and ignores a cancelled media lookup',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const photo = {
+			attachment_id: 98994,
+			size: 'thumbnail',
+			link_type: 'none',
+			panels_info: info(image, 0),
+		};
+		const source = layout([
+			{
+				panels_data: layout([photo]),
+				panels_info: info('SiteOrigin_Panels_Widgets_Layout', 0),
+			},
+			{ ...photo, size: 'old-theme-crop', panels_info: info(image, 1) },
+		]);
+		await insert(page, { panelsData: source });
+		const thumbnail = url('wp-includes/images/w-logo-blue.png');
+		const full = url('wp-includes/images/w-logo-blue-white-bg.png');
+		// Model a custom API middleware that ignores cancellation and settles
+		// the first request only after the second lookup has finished.
+		await page.evaluate(
+			({ thumbnail, full }) => {
+				const fetch = wp.apiFetch;
+				let first = true;
+				wp.apiFetch = (options) => {
+					if (
+						!options.path?.includes('/wp/v2/media?') ||
+						!options.path.includes('include=98994')
+					)
+						return fetch(options);
+					if (first) {
+						first = false;
+						return new Promise((resolve) => {
+							window.releaseFirst = () => resolve([]);
+						});
+					}
+					return Promise.resolve([
+						{
+							id: 98994,
+							alt_text: 'From the library',
+							source_url: full,
+							media_details: { sizes: { thumbnail: { source_url: thumbnail } } },
+						},
+					]);
+				};
+			},
+			{ thumbnail, full },
+		);
+		await review(board);
+		await dialog(page)
+			.getByText(/Checking image sizes/)
+			.waitFor();
+		assert.ok(await control(dialog(page), 'Convert to blocks').isDisabled());
+		await control(dialog(page), 'Cancel').click();
+		await review(board);
+		await page.evaluate(() => window.releaseFirst());
+		await apply(page);
+		const blocks = flatten(await getBlocks(page));
+		const native = blocks.filter((b) => b.name === 'core/image');
+		assert.equal(native.length, 1);
+		assert.equal(native[0].attributes.url, thumbnail);
+		assert.equal(native[0].attributes.alt, 'From the library');
+		assert.equal(native[0].attributes.href, undefined);
+		assert.equal(native[0].attributes.linkDestination, 'none');
+		const kept = blocks.filter((b) => b.name === blockName);
+		assert.equal(kept.length, 1);
+		assert.equal(kept[0].attributes.panelsData.widgets[0].size, 'old-theme-crop');
+	},
+);
