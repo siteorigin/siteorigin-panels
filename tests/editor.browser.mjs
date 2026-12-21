@@ -1592,3 +1592,90 @@ test(
 		assert.equal(saved.attributes.panelsData.widgets[2].content, extension);
 	},
 );
+
+test(
+	'Nested layouts render on draft pages and optional Layout Slider preserves explicit blanks',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		const slider = 'SiteOrigin_Widget_LayoutSlider_Widget';
+		for (const block of [false, true]) {
+			let board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			const enabled = await page.evaluate(
+				(key) => !!window.SiteOriginPanelsConfig.widgets[key],
+				slider,
+			);
+			const type = enabled ? slider : 'SiteOrigin_Panels_Widgets_Layout';
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').click();
+			await dialog(page)
+				.locator('[data-so-widget="' + type + '"]')
+				.click();
+			if (enabled) await control(dialog(page), 'Add Frame').click();
+			const nested = dialog(page).locator('[data-so-editor="field"]').first();
+			await control(nested, 'One column').click();
+			const message = 'Autumn colours';
+			const body = enabled
+				? message + ' [slide_control slide="next" label="Next frame"]'
+				: message;
+			await addText(page, nested, 'Inside', body);
+			await apply(page);
+			for (const cleared of enabled ? [false, true] : [false]) {
+				if (cleared) {
+					await board.locator('.sop-card-main').first().click();
+					await control(dialog(page), 'Frame 1').click();
+					await nested.getByText('Inside', { exact: true }).waitFor();
+					for (const part of ['Background', 'Layout', 'Desktop']) {
+						await dialog(page)
+							.locator('summary', { hasText: new RegExp('^' + part + '$') })
+							.click();
+					}
+					assert.equal(await textbox(page, 'Background color').inputValue(), '#333333');
+					assert.equal(await textbox(page, 'Side padding').inputValue(), '20px');
+					await textbox(page, 'Background color').fill('');
+					await textbox(page, 'Side padding').fill('');
+					await apply(page);
+				}
+				const id = block ? await saveBlock(page) : await saveClassic(page);
+				const saved = await post(page, id);
+				assert.equal(saved.status, 'draft');
+				assert.ok(
+					saved.content.raw.includes(message),
+					'Nested content is available without Page Builder',
+				);
+				await page.goto(url('?page_id=' + id + '&preview=true'), { waitUntil: 'load' });
+				await page.getByText(message, { exact: false }).first().waitFor();
+				if (enabled) {
+					const first = page.locator('.sow-slider-image').first();
+					await first.getByRole('button', { name: 'Next frame', exact: true }).waitFor();
+					const styles = await first.evaluate((slide) => [
+						getComputedStyle(slide).backgroundColor,
+						getComputedStyle(slide.querySelector('.sow-slider-image-wrapper'))
+							.paddingLeft,
+					]);
+					assert.deepEqual(
+						styles,
+						cleared ? ['rgba(0, 0, 0, 0)', '10px'] : ['rgb(51, 51, 51)', '20px'],
+					);
+				}
+				if (block) board = await gutenberg(page, id);
+				else await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+				await board.waitFor();
+				if (await board.locator('.sop-preview-edit').count())
+					await board.locator('.sop-preview-edit').click();
+				await board.locator('.sop-card-main').first().waitFor();
+				const data = block
+					? (await getBlocks(page))[0].attributes.panelsData
+					: await layout(page);
+				const widget = data.widgets[0];
+				const content = enabled ? widget.frames[0].content : widget.panels_data;
+				assert.equal(content.widgets[0].text, body);
+				if (enabled) {
+					assert.equal(widget.frames[0].background.color, cleared ? '' : '#333333');
+					assert.equal(widget.layout.desktop.padding_sides, cleared ? '' : '20px');
+				}
+			}
+		}
+	},
+);
