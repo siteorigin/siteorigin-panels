@@ -20,12 +20,12 @@
 }
 
 /* The Image widget sets a pixel width on the caption, even on a phone. */
-:where(.panel-layout .widget_media_image .wp-caption) {
+:where(.panel-layout:not([data-so-layout|='classic']) .widget_media_image .wp-caption) {
 	max-width: 100%;
 	margin-inline: 0;
 }
 
-:where(.panel-layout .widget_media_gallery .gallery-item img) {
+:where(.panel-layout:not([data-so-layout|='classic']) .widget_media_gallery .gallery-item img) {
 	max-width: 100%;
 	height: auto;
 }

@@ -93,29 +93,40 @@ test(
 				assert.deepEqual(await wrap(), { wrapping: 'normal', inside: false });
 			}
 		});
-		await t.test('WordPress media respects the cell width and theme styles', async () => {
-			for (const mode of ['classic', 'legacy-classic', 'standard']) {
-				await page.setContent(documentFor(mode));
-				await page.setViewportSize({ width: 360, height: 800 });
-				const widget = page.locator('#panel-317-0-0-0');
-				await widget.evaluate((node) => {
-					node.classList.add('widget_media_image', 'widget_media_gallery');
-					node.innerHTML =
-						'<figure class="wp-caption" style="width:1024px"><img width="1024" style="max-width:100%" alt="Path"><figcaption>A path</figcaption></figure>' +
-						'<div class="gallery-item"><img width="800" height="400" alt="Coast"></div>';
-				});
-				const inside = await widget.evaluate(
-					(node) => node.scrollWidth <= node.clientWidth + 1,
-				);
-				assert.ok(inside, mode + ' caption and gallery fit');
-				await page.addStyleTag({ content: '.wp-caption { max-width: 100px; }' });
-				near(
-					(await widget.locator('.wp-caption').boundingBox()).width,
-					100,
-					'Theme caption rule',
-				);
-			}
-		});
+		await t.test(
+			'Only Modern constrains WordPress media unless the theme overrides it',
+			async () => {
+				for (const mode of ['classic', 'legacy-classic', 'standard', 'legacy']) {
+					await page.setContent(documentFor(mode));
+					await page.setViewportSize({ width: 360, height: 800 });
+					const widget = page.locator('#panel-317-0-0-0');
+					await widget.evaluate((node) => {
+						node.classList.add('widget_media_image', 'widget_media_gallery');
+						node.innerHTML =
+							'<figure class="wp-caption" style="width:1024px"><img width="1024" style="max-width:100%" alt="Path"><figcaption>A path</figcaption></figure>' +
+							'<div class="gallery-item"><img width="800" height="400" alt="Coast"></div>';
+					});
+					const inside = await widget.evaluate(
+						(node) => node.scrollWidth <= node.clientWidth + 1,
+					);
+					if (mode.includes('classic')) {
+						near(
+							(await widget.locator('.wp-caption').boundingBox()).width,
+							1024,
+							'Original caption width',
+						);
+					} else {
+						assert.ok(inside, mode + ' caption and gallery fit');
+					}
+					await page.addStyleTag({ content: '.wp-caption { max-width: 100px; }' });
+					near(
+						(await widget.locator('.wp-caption').boundingBox()).width,
+						100,
+						'Theme caption rule',
+					);
+				}
+			},
+		);
 		await t.test(
 			'Classic leaves the cell box model to the theme and keeps margin-only widgets unwrapped',
 			async () => {

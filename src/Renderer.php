@@ -114,8 +114,9 @@ class Renderer {
 				'id'    => 'pl-' . $id,
 				'class' => Html::tokens( $classes ),
 			);
-			if ( ! $this instanceof LegacyRenderer && CssMode::current() === 'legacy' ) {
-				$attrs['data-so-layout'] = 'classic';
+			if ( CssMode::current() === 'legacy' ) {
+				// Float rows keep Classic media sizing without opting into flex rows.
+				$attrs['data-so-layout'] = $this instanceof LegacyRenderer ? 'classic-float' : 'classic';
 			}
 			if ( $this->area > 0 ) {
 				$attrs['data-so-widget-area'] = '1';

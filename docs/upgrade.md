@@ -32,7 +32,7 @@ Check narrow columns, long URLs and full-width backgrounds. Page Builder 3 lets 
 }
 ```
 
-WordPress sets a fixed width on some Image widget captions. In both modes, captions and Gallery widget images shrink to fit narrow columns. Themes can still set their own maximum widths using `.wp-caption` and `.gallery-item img` rules.
+WordPress sets a fixed width on some Image widget captions. **Classic** keeps the original sizing, including photos that extend past their column on wide screens. If a page scrolls sideways on a phone, compare **Modern**. Modern limits captions and Gallery widget images to the width of their column. Themes can still set their own maximum widths using `.wp-caption` and `.gallery-item img` rules.
 
 When the window changes width, a full-width background can extend past the viewport on some right-to-left pages in Page Builder 2. The new renderer keeps that background inside the viewport in both modes. With JavaScript disabled, the background may also cover a different width.
 
