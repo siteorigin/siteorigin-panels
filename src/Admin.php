@@ -193,7 +193,15 @@ final class Admin {
 		$raw = wp_unslash($_POST['panels_data']);
 		$intent = is_string($_POST['so_panels_intent'] ?? null) ? sanitize_key(wp_unslash($_POST['so_panels_intent'])) : '';
 		try {
-			$this->save($id, Layout::decode($raw), $intent);
+			$result = $this->save($id, Layout::decode($raw), $intent);
+			if (!is_wp_error($result) && ($_POST['so_live_editor'] ?? '') === '1' && siteorigin_panels_setting('live-editor-quick-link-close-after')) {
+				add_filter('redirect_post_location', static function ($location, $postId) use ($id) {
+					if ((int) $id === (int) $postId) {
+						$location = get_post_status($id) === 'publish' ? get_permalink($id) : get_preview_post_link($id);
+					}
+					return $location;
+				}, 20, 2);
+			}
 		} catch (\InvalidArgumentException $error) {
 			self::notice($error->getMessage());
 		}

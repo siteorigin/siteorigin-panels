@@ -20,7 +20,6 @@ final class Plugin {
 		add_action('rest_api_init', [Layouts::single(), 'register_routes']);
 		add_action('widgets_init', [$this, 'widgets_init']);
 		add_action('after_setup_theme', [Settings::single(), 'clear_cache'], 100);
-		add_action('update_option_' . Settings::OPTION, [Settings::single(), 'clear_cache']);
 		add_action('wp_enqueue_scripts', [$this, 'generate_post_css'], 20);
 		add_action('wp_head', [self::renderer(), 'print_inline_css'], 99);
 		add_action('wp_footer', [self::renderer(), 'print_inline_css'], 19);
@@ -41,7 +40,10 @@ final class Plugin {
 	}
 
 	public static function is_home() {
-		return is_front_page() && (bool) siteorigin_panels_setting('home-page');
+		$id = get_the_ID();
+		return (bool) apply_filters('siteorigin_panels_is_home', is_front_page() && is_page() &&
+			get_option('show_on_front') === 'page' && (int) get_option('page_on_front') === $id &&
+			(get_post_meta($id, 'panels_data', true) || has_block(Editor::BLOCK, $id)));
 	}
 
 	public static function is_panel($can_edit = false) {
@@ -62,7 +64,7 @@ final class Plugin {
 	}
 
 	public function get_home_page_data() {
-		$id = get_option('siteorigin_panels_home_page_id') ?: get_option('page_on_front');
+		$id = get_option('page_on_front') ?: get_option('siteorigin_panels_home_page_id');
 		$data = $id ? get_post_meta($id, 'panels_data', true) : false;
 		if (!$data && siteorigin_panels_setting('home-page-default')) {
 			$available = apply_filters('siteorigin_panels_prebuilt_layouts', []);
@@ -102,7 +104,7 @@ final class Plugin {
 		}
 		$renderer = self::renderer();
 		$renderer->enqueue_styles();
-		if ($layout && siteorigin_panels_setting('output-css-header') !== 'never') {
+		if ($layout && !in_array(siteorigin_panels_setting('output-css-header'), ['never','footer'], true)) {
 			$renderer->add_inline_css($post->ID, $renderer->generate_css($post->ID, $layout));
 		}
 	}

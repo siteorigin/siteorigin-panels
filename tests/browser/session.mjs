@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const { WP_BASE_URL, WP_USER, WP_PASSWORD, WP_ALLOW_WRITES } = process.env;
+export const skip =
+	WP_BASE_URL && WP_USER && WP_PASSWORD && WP_ALLOW_WRITES === '1'
+		? false
+		: 'Set WP_BASE_URL, WP_USER, WP_PASSWORD and WP_ALLOW_WRITES=1 on a disposable site.';
+export const url = (path) => new URL(path, WP_BASE_URL.replace(/\/?$/, '/')).href;
+
+export async function session(t, options = {}) {
+	const browser = await chromium.launch({ headless: true });
+	t.after(() => browser.close());
+	const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options });
+	const failures = [];
+	page.on('pageerror', (error) => failures.push(error.message));
+	await page.goto(url('wp-login.php'), { waitUntil: 'domcontentloaded' });
+	await page.locator('#user_login').fill(WP_USER);
+	await page.locator('#user_pass').fill(WP_PASSWORD);
+	await page.locator('#wp-submit').click();
+	await page.waitForURL(/\/wp-admin\//);
+	t.after(() => assert.deepEqual(failures, [], 'Uncaught browser errors'));
+	return page;
+}

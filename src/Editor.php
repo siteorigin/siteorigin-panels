@@ -26,7 +26,7 @@ final class Editor {
 		}
 		wp_register_script(self::SCRIPT, siteorigin_panels_url('assets/editor.js'), $deps, self::version('editor.js'), true);
 		wp_set_script_translations(self::SCRIPT, 'siteorigin-panels');
-		wp_register_style(self::SCRIPT, siteorigin_panels_url('assets/editor.css'), ['wp-components'], self::version('editor.css'));
+		wp_register_style(self::SCRIPT, siteorigin_panels_url('assets/editor.css'), ['wp-components', 'dashicons'], self::version('editor.css'));
 		wp_register_style('siteorigin-panels-front', siteorigin_panels_url('assets/front.css'), [], self::version('front.css'));
 		wp_register_script('siteorigin-panels-front', siteorigin_panels_url('assets/front.js'), [], self::version('front.js'), true);
 		register_block_type(dirname(SITEORIGIN_PANELS_BASE_FILE), [
@@ -46,7 +46,11 @@ final class Editor {
 		if (!$allowed || !$post || !in_array($post->post_type, Settings::single()->types(), true)) {
 			return $allowed;
 		}
-		if (isset($_GET['siteorigin_panels']) && current_user_can('edit_post', $post->ID)) {
+		if ((isset($_GET['siteorigin_panels']) || isset($_GET['siteorigin-page-builder'])) && current_user_can('edit_post', $post->ID)) {
+			return false;
+		}
+		if (($GLOBALS['pagenow'] ?? '') === 'post-new.php' && !isset($_GET['block-editor']) &&
+			siteorigin_panels_setting('use-classic') && !has_blocks($post)) {
 			return false;
 		}
 		// Existing classic content keeps its source of truth. Conversions require explicit intent.

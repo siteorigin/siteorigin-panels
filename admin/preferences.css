@@ -1,0 +1,147 @@
+.so-preferences {
+	max-width: 980px;
+	--so-accent: var(--wp-admin-theme-color, #176ca5);
+	color: #202b36;
+}
+.so-preferences [hidden] {
+	display: none !important;
+}
+.so-pref-heading,
+.so-pref-footer {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1em;
+	flex-wrap: wrap;
+}
+.so-pref-heading {
+	margin-block: 1.6rem 1rem;
+}
+.so-pref-heading .wp-heading-inline {
+	font-weight: 600;
+}
+.so-pref-heading input[type='search'] {
+	min-width: 15rem;
+	padding: 0.15rem 0.7rem;
+	border-color: #8c99a4;
+}
+.so-pref-main {
+	display: grid;
+	grid-template-columns: minmax(10rem, 1fr) 4fr;
+	align-items: start;
+	gap: 1.25rem;
+}
+.so-pref-main nav {
+	position: sticky;
+	inset-block-start: 3.75rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+.so-pref-main nav a {
+	font-weight: 500;
+	line-height: 1.3;
+	padding: 0.8rem 0.9rem;
+	text-decoration: none;
+	border-radius: 4px;
+	color: #394958;
+	font-size: 0.9rem;
+}
+.so-pref-main nav a:hover {
+	background: #ffffffb3;
+}
+.so-pref-main nav a[aria-current] {
+	color: white;
+	background: var(--so-accent);
+}
+.so-pref-main section,
+.so-pref-main [data-no-results],
+.so-home-options {
+	border: 1px solid #cfd6dd;
+	border-radius: 6px;
+	background: #fff;
+	padding: 0 1.5rem;
+	margin: 0 0 1rem;
+}
+.so-pref-main section h2 {
+	font-size: 1.125rem;
+	margin: 1.35rem 0;
+	line-height: 1.4;
+}
+.so-pref-main section h2:focus {
+	outline: 0;
+}
+.so-pref-row {
+	display: grid;
+	grid-template-columns: minmax(10rem, 45%) 1fr;
+	gap: 0.6rem 1.25rem;
+	align-items: center;
+	padding-block: 1.1rem;
+	border-top: 1px solid #e7ebef;
+	font-size: 0.875rem;
+}
+.so-pref-row > label,
+.so-pref-row > span {
+	font-weight: 550;
+	line-height: 1.4;
+}
+.so-pref-row fieldset {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.8rem;
+}
+.so-pref-row input:is([type='text'], [type='number']),
+.so-pref-row select {
+	max-width: 100%;
+	width: 100%;
+}
+.so-pref-row input[type='number'] {
+	width: 8rem;
+}
+.so-pref-row .description {
+	grid-column: 1/-1;
+	color: #52606a;
+	font-style: normal;
+	font-size: 0.8rem;
+	margin: 0;
+}
+.so-pref-footer {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	background: #f0f0f1eb;
+	backdrop-filter: blur(8px);
+	padding-block: 1rem;
+}
+.so-pref-footer .button-primary {
+	padding: 0.18rem 1.1rem;
+	font-weight: 500;
+}
+.so-home-options {
+	padding: 1rem;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	flex-wrap: wrap;
+}
+@media (max-width: 782px) {
+	.so-pref-main,
+	.so-pref-row {
+		grid-template-columns: 100%;
+	}
+	.so-pref-main nav {
+		position: static;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+	.so-pref-main nav a {
+		padding: 0.6rem;
+	}
+	.so-pref-main section {
+		padding: 0 1rem;
+	}
+	.so-pref-row fieldset {
+		gap: 1.25rem;
+	}
+}

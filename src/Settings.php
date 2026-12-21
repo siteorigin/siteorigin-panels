@@ -5,6 +5,19 @@ namespace SiteOrigin\Panels;
 final class Settings {
 	const OPTION = 'siteorigin_panels_settings';
 	private $values;
+	public $fields = [];
+	public $settings_saved = false;
+
+	public function __construct() {
+		add_filter('siteorigin_panels_settings_defaults', [$this, 'settings_defaults'], 5);
+		add_filter('siteorigin_panels_settings_fields', [$this, 'settings_fields'], 5);
+		add_action('admin_menu', [$this, 'add_settings_page']);
+		add_filter('plugin_action_links_' . plugin_basename(SITEORIGIN_PANELS_BASE_FILE), [Preferences::class, 'links']);
+		foreach (['add_option_', 'update_option_', 'delete_option_'] as $hook) {
+			add_action($hook . self::OPTION, [$this, 'clear_cache']);
+		}
+		add_action('switch_blog', [$this, 'clear_cache']);
+	}
 
 	public static function single(): self {
 		static $instance;
@@ -72,7 +85,7 @@ final class Settings {
 			$support = get_theme_support('siteorigin-panels');
 			$theme = is_array($support) && is_array($support[0] ?? null) ? $support[0] : [];
 			$this->values = self::defaults();
-			$base = (array) apply_filters('siteorigin_panels_settings_defaults', $this->values);
+			$base = (array) apply_filters('siteorigin_panels_settings_defaults', []);
 			$this->values = array_replace($this->values, $base, $theme, $options);
 			$this->values = (array) apply_filters('siteorigin_panels_settings', $this->values) + self::defaults();
 		}
@@ -84,21 +97,89 @@ final class Settings {
 	}
 
 	public function set($key, $value) {
-		$this->get();
-		$this->values[$key] = $value;
+		$stored = get_option(self::OPTION, []);
+		$stored = is_array($stored) ? $stored : [];
+		$stored[$key] = $value;
+		update_option(self::OPTION, $stored);
+		$this->clear_cache();
 	}
 
 	public function types(): array {
-		$types = (array) apply_filters('siteorigin_panels_settings_enabled_post_types', (array) $this->get('post-types'));
-		return array_values(array_filter($types, 'post_type_exists'));
+		return array_values(array_filter((array) $this->get('post-types'), static function ($type) {
+			return is_string($type) && post_type_exists($type);
+		}));
 	}
 
 	public function settings_defaults($defaults) {
-		return (array) $defaults + self::defaults();
+		$values = self::defaults();
+		$saved = get_option(self::OPTION, []);
+		$first = get_option('siteorigin_panels_initial_version');
+		// Start new sites in Gutenberg. Honor the previous default on upgrades.
+		$values['use-classic'] = $first ? version_compare($first, '3.0', '<') : (bool) $saved;
+		$values['add-widget-class'] = apply_filters('siteorigin_panels_default_add_widget_class', true);
+		$values['affiliate-id'] = apply_filters('siteorigin_panels_affiliate_id', false);
+		$values['bundled-widgets'] = (bool) get_option('siteorigin_panels_is_using_bundled', false);
+		if ($saved && is_array($saved)) {
+			$values['mobile-cell-margin'] = $saved['margin-bottom'] ?? 30;
+			$values['live-editor-quick-link-close-after'] = false;
+			if (isset($saved['parallax-delay'])) {
+				$values['parallax-type'] = 'legacy';
+			}
+		}
+		return (array) $defaults + $values;
 	}
 
 	public function get_post_types() {
-		return get_post_types(['show_ui' => true], 'objects');
+		$choices = [];
+		foreach (get_post_types(['show_ui' => true], 'objects') as $key => $type) {
+			if (($type->_builtin && !in_array($key, ['page', 'post'], true)) ||
+				in_array($key, ['ml-slider', 'shop_coupon', 'shop_order'], true)) {
+				continue;
+			}
+			$choices[$key] = $type->label;
+		}
+		return apply_filters('siteorigin_panels_settings_enabled_post_types', $choices);
+	}
+
+	public function settings_fields($sections) {
+		return (array) $sections + Preferences::schema($this->get_post_types());
+	}
+
+	public function add_settings_page() {
+		$hook = add_options_page(__('Page Builder', 'siteorigin-panels'), __('Page Builder', 'siteorigin-panels'),
+			'manage_options', 'siteorigin_panels', [$this, 'display_settings_page']);
+		if ($hook) {
+			add_action('load-' . $hook, [$this, 'save_settings']);
+			add_action('load-' . $hook, [Preferences::class, 'assets']);
+		}
+	}
+
+	public function save_settings() {
+		if (!isset($_POST['panels_setting']) || !is_array($_POST['panels_setting']) ||
+			!current_user_can('manage_options') || !is_string($_POST['_wpnonce'] ?? null) ||
+			!wp_verify_nonce(wp_unslash($_POST['_wpnonce']), 'panels-settings')) {
+			return;
+		}
+		$this->fields = (array) apply_filters('siteorigin_panels_settings_fields', []);
+		$previous = get_option(self::OPTION, []);
+		$values = Preferences::clean(wp_unslash($_POST['panels_setting']), $this->fields, is_array($previous) ? $previous : []);
+		if (isset($values['installer'])) {
+			update_option('siteorigin_installer', (string) rest_sanitize_boolean($values['installer']));
+			unset($values['installer']);
+		}
+		update_option(self::OPTION, $values);
+		$this->clear_cache();
+		$this->settings_saved = true;
+		do_action('siteorigin_panels_save_settings', $values);
+	}
+
+	public function display_settings_page() {
+		$this->fields = (array) apply_filters('siteorigin_panels_settings_fields', []);
+		Preferences::render($this);
+	}
+
+	public function display_field($field_id, $field) {
+		Preferences::field($field_id, $field, $this->get($field_id));
 	}
 
 	public static function width(string $device): int {
