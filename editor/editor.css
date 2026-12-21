@@ -1718,3 +1718,25 @@
 	background: var(--sop-tint);
 	border-color: #8ab7dc;
 }
+
+.sop .sop-native.editor-styles-wrapper {
+	min-height: 236px;
+	margin: 0;
+	padding: 28px 20px;
+	background: white;
+	border: 1px solid #acbac8;
+	border-radius: 6px;
+	font-family: -apple-system, system-ui, sans-serif;
+	font-size: 16px;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+.sop .sop-native.editor-styles-wrapper:focus-within {
+	border-color: var(--sop-accent);
+}
+.sop .sop-native .block-editor-writing-flow {
+	min-height: 178px;
+}
+.sop .sop-native :where(p, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol) {
+	margin-block: 1em;
+}

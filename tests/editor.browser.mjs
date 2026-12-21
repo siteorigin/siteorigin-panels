@@ -1512,3 +1512,77 @@ test(
 		}
 	},
 );
+
+test(
+	'The nested WordPress block editor isolates edits until Apply and preserves dynamic markup',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const source = '<!-- wp:paragraph --><p>Early spring</p><!-- /wp:paragraph -->';
+		const dynamic = '<!-- wp:latest-posts {"postsToShow":3} /-->';
+		const extension =
+			'<!-- wp:paragraph {"futureOption":"keep"} --><p>Stored extension</p><!-- /wp:paragraph -->';
+		const data = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [source, dynamic, extension].map((content, id) => ({
+				content,
+				panels_info: { grid: 0, cell: 0, id, class: 'WP_Widget_Block' },
+			})),
+		};
+		await insert(page, { panelsData: data });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const cards = board.locator('.sop-card-main');
+		await cards.first().click();
+		const modal = dialog(page);
+		await modal.locator('.sop-native').getByText('Early spring', { exact: true }).click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.type('Late autumn');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('A second paragraph');
+		await modal
+			.locator('.sop-native')
+			.getByText('A second paragraph', { exact: true })
+			.waitFor();
+		await page.keyboard.press('ControlOrMeta+z');
+		await modal
+			.locator('.sop-native')
+			.getByText('A second paragraph', { exact: true })
+			.waitFor({ state: 'hidden' });
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, data);
+		await control(modal, 'Redo block change').click();
+		await modal
+			.locator('.sop-native')
+			.getByText('A second paragraph', { exact: true })
+			.waitFor();
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, data);
+		await control(modal, 'Markup').click();
+		const markup = await textbox(page, 'Block markup').inputValue();
+		assert.match(markup, /<p>Late autumn<\/p>/);
+		assert.match(markup, /<p>A second paragraph<\/p>/);
+		await apply(page);
+		assert.equal((await getBlocks(page)).length, 1);
+		await cards.nth(1).click();
+		assert.equal(await textbox(page, 'Block markup').inputValue(), dynamic);
+		await apply(page);
+		await cards.last().click();
+		assert.equal(await textbox(page, 'Block markup').inputValue(), extension);
+		await apply(page);
+		const updated = (await getBlocks(page))[0].attributes.panelsData;
+		assert.deepEqual(
+			updated.widgets.map((w) => w.content),
+			[markup, dynamic, extension],
+		);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const saved = (await getBlocks(page))[0];
+		assert.equal(saved.isValid, true);
+		assert.match(saved.attributes.soFallback, /Late autumn/);
+		assert.equal(saved.attributes.panelsData.widgets[1].content, dynamic);
+		assert.equal(saved.attributes.panelsData.widgets[2].content, extension);
+	},
+);

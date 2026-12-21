@@ -1,8 +1,9 @@
+import { BlockWidget } from './native-widget.tsx';
 import { TextEditor } from './visual.tsx';
 import type { ReactNode } from 'react';
 import { bool, string, type Data } from './layout.ts';
 import { Picker, type Kind } from './media.tsx';
-import { Button, Message } from './ui.tsx';
+import { Button } from './ui.tsx';
 
 const { useRef } = wp.element;
 const { __, sprintf } = wp.i18n;
@@ -146,26 +147,7 @@ export function CoreFields({ widgetClass, value, onChange }: Props) {
 	};
 	function editor() {
 		if (widgetClass === 'WP_Widget_Block')
-			return (
-				<>
-					<Message>
-						{__(
-							'This widget contains WordPress blocks. Edit the saved block markup, or convert this layout to edit the blocks individually.',
-							'siteorigin-panels',
-						)}
-					</Message>
-					<label className="sop-field">
-						<span>{__('Block markup', 'siteorigin-panels')}</span>
-						<textarea
-							className="sop-code"
-							rows={12}
-							spellCheck={false}
-							value={string(value.content)}
-							onChange={(e) => set('content')(e.target.value)}
-						/>
-					</label>
-				</>
-			);
+			return <BlockWidget value={string(value.content)} change={set('content')} />;
 		if (widgetClass === 'WP_Widget_Custom_HTML')
 			return (
 				<Markup
