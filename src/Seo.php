@@ -185,6 +185,12 @@ final class Seo {
 		if ( ! $html || ! is_array( $list ) ) {
 			return $list;
 		}
+		// Widgets Bundle 2 resolves native widget blocks at a later priority
+		// with their parent visibility and current settings. The serialized
+		// fallback beside a Layout may still describe an older image.
+		if ( is_callable( array( \SiteOrigin\Widgets\Indexing::class, 'withoutWidgets' ) ) ) {
+			$html = \SiteOrigin\Widgets\Indexing::withoutWidgets( $html );
+		}
 		$seen = array();
 		foreach ( $list as $item ) {
 			$seen[ self::url( $item['src'] ?? null ) ] = true;

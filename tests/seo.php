@@ -118,6 +118,33 @@ try {
 	$expect( count( $images ) === 1 && $images[0]['src'] === home_url( '/coast.png' ), 'Repeated image URLs were indexed twice.' );
 	$expect( Seo::images( $images, $classic ) === $images, 'An existing sitemap image was duplicated.' );
 	$expect( Seo::images( array(), $nested ) === $images, 'Layout block and classic media did not agree.' );
+	if ( is_callable( array( \SiteOrigin\Widgets\Indexing::class, 'withoutWidgets' ) ) ) {
+		$historical = get_comment_delimited_block_content(
+			'sowb/siteorigin-widget-image-widget',
+			array(
+				'widgetClass' => 'SiteOrigin_Widget_Image_Widget',
+				'widgetData'  => array( 'image' => 0 ),
+				'sowVersion'  => 2,
+			),
+			'<img src="' . esc_url( home_url( '/formerly-visible.jpg' ) ) . '" alt="">'
+		);
+		$sibling    = '<!-- wp:image --><figure class="wp-block-image"><img src="' . esc_url( home_url( '/from-core.jpg' ) ) . '" alt=""></figure><!-- /wp:image -->';
+		$append     = static function ( $fields ) use ( $historical, $sibling ) {
+			$fields['post_content'] .= wp_slash( $historical . $sibling );
+			return $fields;
+		};
+		add_filter( 'wp_insert_post_data', $append, 999 );
+		try {
+			$mixed = $make( serialize_block( Blocks::block( $doc ) ) );
+		} finally {
+			remove_filter( 'wp_insert_post_data', $append, 999 );
+		}
+		$stored = get_post_field( 'post_content', $mixed, 'raw' );
+		$expect( strpos( $stored, 'formerly-visible.jpg' ) !== false, 'The mixed fixture lost its stored widget alternative.' );
+		$urls = array_column( Seo::images( array(), $mixed ), 'src' );
+		$expect( $urls === array( home_url( '/coast.png' ), home_url( '/from-core.jpg' ) ), 'An old widget fallback leaked into the Layout sitemap pass or a core image went missing.' );
+		$expect( get_post_field( 'post_content', $mixed, 'raw' ) === $stored, 'Building the sitemap wrote to the mixed page.' );
+	}
 	if ( $provider['yoast'] ) {
 		$source     = static function ( $url, $post ) use ( $classic ) {
 			return $post->ID === $classic ? home_url( '/coast-large.png' ) : $url;
