@@ -30,6 +30,20 @@ export async function draft(page) {
 }
 export async function saveClassic(page) {
 	const postId = Number(await page.locator('#post_ID').inputValue());
+	// Leaving a new title schedules a core autosave. Its CSS-only disabled
+	// state can begin between Playwright finding Save Draft and clicking it.
+	await page.waitForFunction(() => {
+		const button = document.getElementById('save-post');
+		if (!button || button.matches(':disabled, .disabled, [aria-disabled="true"]')) return false;
+		const title = document.getElementById('title');
+		return (
+			!window.wp?.autosave?.server ||
+			!title?.value ||
+			title === document.activeElement ||
+			!document.getElementById('auto_draft')?.value ||
+			!!document.querySelector('#edit-slug-box > *')
+		);
+	});
 	await Promise.all([
 		page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
 		page.locator('#save-post').click(),

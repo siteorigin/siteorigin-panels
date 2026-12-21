@@ -104,8 +104,31 @@ test(
 		assert.equal(await page.evaluate(() => window.attemptedPublish), false);
 		assert.equal((await layout(page)).widgets[0].title, 'A private draft');
 		await page.evaluate(() => {
-			document.getElementById('save-post').disabled = false;
+			const save = document.getElementById('save-post');
+			save.disabled = false;
+			window.blockedDrafts = 0;
+			save.addEventListener('click', (event) => {
+				if (save.matches('.disabled, [aria-disabled="true"]')) {
+					event.preventDefault();
+					window.blockedDrafts++;
+				}
+			});
 		});
+		for (const mode of ['class', 'aria']) {
+			await board.locator('.sop-card-main').first().click();
+			await textbox(page, 'Title').fill('Unsaved ' + mode);
+			await page.evaluate((mode) => {
+				const button = document.getElementById('save-post');
+				button.classList.toggle('disabled', mode === 'class');
+				button.setAttribute('aria-disabled', String(mode === 'aria'));
+			}, mode);
+			await control(dialog(page), 'Apply and save').click();
+			await board.getByRole('alert').waitFor();
+			assert.equal((await layout(page)).widgets[0].title, 'Unsaved ' + mode);
+			assert.equal(await page.evaluate(() => window.blockedDrafts), 0);
+			assert.equal(await page.evaluate(() => window.attemptedPublish), false);
+		}
+		await page.locator('#save-post').evaluate((el) => el.removeAttribute('aria-disabled'));
 		await board.locator('.sop-card-main').first().click();
 		await textbox(page, 'Title').fill('A new draft');
 		await Promise.all([

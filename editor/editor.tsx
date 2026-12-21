@@ -96,12 +96,19 @@ function saveForm(form: HTMLFormElement, home: boolean, quickLink: boolean) {
 	const original = form.querySelector<HTMLInputElement>('#original_post_status')?.value;
 	const update = !!original && ['publish', 'private', 'future'].includes(original);
 	const button = form.querySelector<HTMLButtonElement>(update ? '#publish' : '#save-post');
-	if (!button || button.disabled)
+	// WordPress briefly adds a class during its own autosave. A click in
+	// that window is ignored even though the native disabled flag is false.
+	if (!button || button.matches(':disabled, .disabled, [aria-disabled="true"]'))
 		throw Error(
-			wp.i18n.__(
-				'Close the live editor and use the page save controls to save your changes.',
-				'siteorigin-panels',
-			),
+			quickLink
+				? wp.i18n.__(
+						'Close the live editor and use the page save controls to save your changes.',
+						'siteorigin-panels',
+					)
+				: wp.i18n.__(
+						'Use WordPress’s page controls to finish saving this post.',
+						'siteorigin-panels',
+					),
 		);
 	let field: HTMLInputElement | undefined;
 	if (quickLink) {
