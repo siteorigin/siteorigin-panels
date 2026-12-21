@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T14:16:07+00:00\n"
+"POT-Creation-Date: 2026-12-21T14:20:50+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -179,7 +179,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:325
+#: src/Blocks.php:331
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -2026,13 +2026,13 @@ msgid "Choose a row, column or widget."
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:460
+#: src/Styles.php:461
 #, php-format
 msgid "%s ID"
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:466
+#: src/Styles.php:467
 #, php-format
 msgid "%s Class"
 msgstr ""
