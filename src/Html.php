@@ -3,8 +3,7 @@ namespace SiteOrigin\Panels;
 
 final class Html {
 	public static function key( $attr ): string {
-		if ( ! is_string( $attr ) || ! preg_match( '/^[a-z][a-z0-9_.:-]*\z/i', $attr ) ||
-			preg_match( '/^(?:on|srcdoc|formaction|xmlns|xlink)/i', $attr ) ) {
+		if ( ! is_string( $attr ) || ! preg_match( '/^(?!(?:on|srcdoc|formaction|xmlns|xlink))[a-z][a-z0-9_.:-]*\z/i', $attr ) ) {
 			return '';
 		}
 		return $attr;
@@ -16,10 +15,17 @@ final class Html {
 			if ( ! is_scalar( $entry ) ) {
 				continue;
 			}
-			foreach ( preg_split( '/\s+/', trim( (string) $entry ) ) as $name ) {
-				if ( $name !== '' ) {
-					$unique[ $name ] = true;
-				}
+			$entry = trim( (string) $entry );
+			if ( $entry === '' ) {
+				continue;
+			}
+			// Most entries are already a single class. Filters can supply several.
+			if ( strpbrk( $entry, " \t\n\r\v\f" ) === false ) {
+				$unique[ $entry ] = true;
+				continue;
+			}
+			foreach ( preg_split( '/\s+/', $entry, -1, PREG_SPLIT_NO_EMPTY ) as $name ) {
+				$unique[ $name ] = true;
 			}
 		}
 		return implode( ' ', array_keys( $unique ) );
@@ -28,7 +34,7 @@ final class Html {
 	public static function attributes( array $map ): string {
 		$result = '';
 		foreach ( $map as $name => $value ) {
-			if ( ! self::key( $name ) || $value === false || $value === null ) {
+			if ( $value === false || $value === null || $value === '' || ! self::key( $name ) ) {
 				continue;
 			}
 			if ( is_array( $value ) ) {
@@ -58,22 +64,27 @@ final class Html {
 
 	/** Third-party widgets can run secondary loops. Restore WordPress loop state even on failure. */
 	public static function capture( callable $work ): string {
-		$keys     = array(
-			'post',
-			'wp_query',
-			'wp_the_query',
-			'id',
-			'authordata',
-			'currentday',
-			'currentmonth',
-			'page',
-			'pages',
-			'multipage',
-			'more',
-			'numpages',
+		static $keys = array(
+			'post'         => null,
+			'wp_query'     => null,
+			'wp_the_query' => null,
+			'id'           => null,
+			'authordata'   => null,
+			'currentday'   => null,
+			'currentmonth' => null,
+			'page'         => null,
+			'pages'        => null,
+			'multipage'    => null,
+			'more'         => null,
+			'numpages'     => null,
 		);
-		$snapshot = array_intersect_key( $GLOBALS, array_flip( $keys ) );
-		$level    = ob_get_level();
+		// Iterate only the loop keys. Copy by value, including nulls, even if
+		// the caller holds a reference to one of the globals.
+		$snapshot = array_intersect_key( $keys, $GLOBALS );
+		foreach ( $snapshot as $name => $unused ) {
+			$snapshot[ $name ] = $GLOBALS[ $name ];
+		}
+		$level = ob_get_level();
 		ob_start();
 		try {
 			$work();
@@ -85,7 +96,7 @@ final class Html {
 			while ( ob_get_level() > $level ) {
 				ob_end_clean();
 			}
-			foreach ( $keys as $name ) {
+			foreach ( $keys as $name => $unused ) {
 				if ( array_key_exists( $name, $snapshot ) ) {
 					$GLOBALS[ $name ] = $snapshot[ $name ];
 				} else {

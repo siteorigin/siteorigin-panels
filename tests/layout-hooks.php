@@ -29,6 +29,46 @@ $old = array( 19 => array( 'content' => '<p>Original widget</p>' ) );
 $expect( apply_filters( 'pre_update_option_widget_block', 'invalid', $old, 'widget_block' ) === $old, 'The block widget filter ignored the value WordPress supplied.' );
 $expect( $block->validate_widget_block_option( 'invalid' ) === get_option( 'widget_block', array() ), 'A single-argument extension call lost its fallback.' );
 
+$expect( Html::tokens( array( 'widget', ' featured  widget', "\t0  featured", "coast\flink\r\n", null, array(), false, 0 ) ) === 'widget featured 0 coast link', 'Filter classes changed order or gained duplicates.' );
+$expect(
+	Html::attributes(
+		array(
+			'id'         => 'cliff',
+			'data-level' => 0,
+			'class'      => array( 'group', 'dark group' ),
+			'title'      => false,
+		)
+	) === ' id="cliff" data-level="0" class="group dark"',
+	'Builder attributes did not keep their HTML representation.'
+);
+$widgetOutput = Html::capture(
+	static function () use ( $expect ) {
+		$pagination           = 7;
+		$GLOBALS['multipage'] = &$pagination;
+		$GLOBALS['numpages']  = null;
+		unset( $GLOBALS['pages'] );
+		$level = ob_get_level();
+		try {
+			Html::capture(
+				static function () {
+					$GLOBALS['multipage'] = 25;
+					$GLOBALS['numpages']  = 13;
+					$GLOBALS['pages']     = array( 'Nested' );
+					ob_start();
+					echo 'abandoned content';
+					throw new RuntimeException( 'Nested widget stopped.' );
+				}
+			);
+		} catch ( RuntimeException $failure ) {
+			$expect( $failure->getMessage() === 'Nested widget stopped.' && ob_get_level() === $level, 'A nested widget left an extra buffer open.' );
+		}
+		$expect( $pagination === 7 && $GLOBALS['multipage'] === 7, 'A widget changed the outer loop through a reference.' );
+		$expect( array_key_exists( 'numpages', $GLOBALS ) && $GLOBALS['numpages'] === null && ! array_key_exists( 'pages', $GLOBALS ), 'A widget confused absent and null loop globals.' );
+		echo 'outer';
+	}
+);
+$expect( $widgetOutput === 'outer', 'An interrupted widget wrote to the surrounding layout.' );
+
 $doc                                    = array(
 	'grids'      => array(
 		array(
