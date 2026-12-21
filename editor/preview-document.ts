@@ -1,24 +1,39 @@
-import { type Page, string } from './layout.ts';
+import type { Page } from './layout.ts';
+
+function dynamic(value: unknown, depth = 0): boolean {
+	if (typeof value === 'string')
+		return value.includes('[') || /^\s*https?:\/\/\S+\s*$/im.test(value);
+	if (!value || typeof value !== 'object') return false;
+	return depth > 64 || Object.values(value).some((item) => dynamic(item, depth + 1));
+}
 
 /**
- * Reuse the isolated document only for plain text or static HTML. Any
+ * Only explicitly listed widgets may reuse an isolated document. Any
  * shortcode, nested builder, embed or scripted widget needs a fresh document
  * so controls and resources cannot carry state into a different preview.
  */
-export function plainLayout(page: Page, markup: string): boolean {
+export function plainLayout(
+	page: Page,
+	markup: string,
+	classes: unknown = ['WP_Widget_Text', 'WP_Widget_Custom_HTML'],
+): boolean {
 	if (
 		/<(?:script|noscript|form|object|embed|iframe|link|audio|video|canvas|style|template)\b|\bdata-wp-interactive\b/i.test(
 			markup,
 		)
 	)
 		return false;
+	if (!Array.isArray(classes) || !classes.length) return false;
+	const allowed = new Set(classes);
 	return page.rows.every((row) =>
 		row.columns.every((column) =>
 			column.widgets.every((widget) => {
-				if (!['WP_Widget_Text', 'WP_Widget_Custom_HTML'].includes(widget.info.class))
-					return false;
-				const body = string(widget.instance.text) + string(widget.instance.content);
-				return !/\[\/?[\w-]+(?:\s|\/?\])/.test(body);
+				const name = widget.info.class;
+				return (
+					allowed.has(name) &&
+					name !== 'SiteOrigin_Panels_Widgets_Layout' &&
+					!dynamic(widget.instance)
+				);
 			}),
 		),
 	);

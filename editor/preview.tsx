@@ -1,4 +1,4 @@
-import { config, failure, post } from './config.ts';
+import { config, failure, legacy, post } from './config.ts';
 import { usePostId } from './context.ts';
 import { indexTargets, widgetAt, write, type Page, type Target } from './layout.ts';
 import { plainLayout, shell, replaceContents } from './preview-document.ts';
@@ -85,7 +85,7 @@ export function Preview({ page, edit, device = 'desktop', live = false, title, s
 						interactive,
 						document.documentElement.dir,
 					);
-					const reuse = plainLayout(page, reply.html);
+					const reuse = plainLayout(page, reply.html, legacy().live_editor_swap_widgets);
 					const frameKey = [postId, source, reuse ? 'static' : ++generation.current].join(
 						'|',
 					);

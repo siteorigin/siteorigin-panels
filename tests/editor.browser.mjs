@@ -962,6 +962,21 @@ test(
 		const css = await frame.locator('style[data-so-managed]').textContent();
 		assert.match(css, /--preview-revision-2/);
 		assert.doesNotMatch(css, /--preview-revision-1/);
+		await page.evaluate(() => {
+			window.panelsOptions.live_editor_swap_widgets = [];
+		});
+		await card.click();
+		await textbox(page, 'Title').fill('New introduction');
+		await apply(page);
+		await frame.getByText('New introduction', { exact: true }).waitFor();
+		assert.equal(
+			await element.evaluate((el) => el.contentDocument === window.previousPreview),
+			false,
+		);
+		await element.evaluate((el) => {
+			window.previousPreview = el.contentDocument;
+			window.panelsOptions.live_editor_swap_widgets = ['WP_Widget_Text'];
+		});
 		await card.click();
 		await textbox(page, 'Title').fill('Final chapter');
 		await textbox(page, 'Text').fill('[siteorigin_demo]');

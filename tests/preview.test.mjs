@@ -38,3 +38,25 @@ test('Only plain layouts without active resources reuse a preview document', () 
 		assert.equal(plainLayout(layout('WP_Widget_Text', shortcode), '<p>Results</p>'), false);
 	}
 });
+
+test('The configured static list covers all instance values without overriding dynamic markup', () => {
+	const plain = layout('Plain_Widget', 'Location and hours');
+	const markup = '<p>Location and hours</p>';
+	const allow = ['Plain_Widget'];
+	assert.equal(plainLayout(plain, markup), false);
+	assert.equal(plainLayout(plain, markup, allow), true);
+	assert.equal(plainLayout(plain, '<iframe></iframe>', allow), false);
+	assert.equal(plainLayout(layout('WP_Widget_Text', 'Hello'), markup, []), false);
+	assert.equal(plainLayout(layout('WP_Widget_Text', 'Hello'), markup, {}), false);
+	const nested = plain.rows[0].columns[0].widgets[0].instance;
+	for (const item of [
+		'[artist:title]',
+		'First line\nhttps://example.com/watch?id=1\nLast line',
+		'[',
+	]) {
+		nested.settings = [{ caption: item }];
+		assert.equal(plainLayout(plain, markup, allow), false);
+	}
+	nested.settings = { caption: 'Visit https://example.com/ for the schedule.' };
+	assert.equal(plainLayout(plain, markup, allow), true);
+});

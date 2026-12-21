@@ -35,7 +35,19 @@ export type Group = { name?: string; label?: string; priority?: number };
 export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
 export type BuilderInput = { value: unknown; onChange: (layout: Layout) => void };
 export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) => void };
+export type LegacyOptions = {
+	default_columns?: unknown;
+	column_sizes?: Record<string, unknown>;
+	contextual?: { default_widgets?: unknown };
+	wpColorPickerOptions?: { palettes?: unknown };
+	row_color?: { default?: string; migrations?: Record<string, string> };
+	live_editor_swap_widgets?: unknown;
+	row_layouts?: unknown;
+	widget_dialog_tabs?: unknown;
+	text_widget?: string;
+};
 export type Config = {
+	legacyOptions?: LegacyOptions;
 	legacyLayout?: { toolsUrl: string; editorUrl: string };
 	widgetFormAjax?: { url: string; nonce: string };
 	seo?: { yoast?: boolean; rankMath?: boolean; aioseo?: boolean; seopress?: boolean };
@@ -77,6 +89,7 @@ export type Bundle = {
 };
 declare global {
 	interface Window {
+		panelsOptions?: LegacyOptions;
 		SiteOriginPanelsConfig?: Config;
 		SiteOriginWidgets?: Bundle;
 		jQuery?: (node: unknown) => any;
@@ -102,6 +115,10 @@ export function post<T>(path: string, data: Data, signal?: AbortSignal) {
 		data: { postId: config.postId, ...data },
 		signal,
 	});
+}
+export function legacy(): LegacyOptions {
+	// Extensions can update the historical options object after it loads.
+	return { ...config.legacyOptions, ...window.panelsOptions };
 }
 export function className(id: string) {
 	return id
