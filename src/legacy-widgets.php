@@ -6,6 +6,7 @@
 
 use SiteOrigin\Panels\Historic;
 use SiteOrigin\Panels\Widgets;
+use SiteOrigin\Panels\WidgetSnapshots;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\LegacyFiles;
 use SiteOrigin\Panels\LegacyPresets;
@@ -132,7 +133,18 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	}
 
 	public function update( $new_instance, $old_instance ) {
-		return Historic::clean( $this->form_args, (array) $new_instance ) + (array) $old_instance;
+		// A block may arrive without an old instance, for example when pasted
+		// from the original editor. Keep extension keys on this first save too.
+		$fields = (array) $new_instance;
+		$extra  = array_diff_key( $fields, $this->form_args, array_flip( WidgetSnapshots::EMULATOR_KEYS ), array( 'panels_info' => true ) );
+		$clean  = Historic::clean( $this->form_args, $fields );
+		if ( $this->origin_id === 'gallery' && ! empty( $clean['ids'] ) && ctype_digit( (string) $clean['ids'] ) ) {
+			$clean['ids'] = (int) $clean['ids'];
+		}
+		if ( $this->origin_id === 'video' && isset( $clean['autoplay'] ) ) {
+			$clean['autoplay'] = (int) $clean['autoplay'];
+		}
+		return $clean + Widgets::clean( $extra ) + (array) $old_instance;
 	}
 
 	public function widget( $args, $instance ) {

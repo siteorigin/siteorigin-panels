@@ -167,7 +167,7 @@ final class Historic {
 					$value = esc_url_raw( $raw );
 					break;
 				case 'textarea':
-					$value = wp_kses_post( $raw );
+					$value = Widgets::clean( (string) $raw );
 					break;
 				case 'select':
 					$known = isset( $definition['options'][ $raw ] ) || strpos( $key, 'origin_style' ) === 0;
