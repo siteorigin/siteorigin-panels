@@ -13,6 +13,17 @@ import { editable, type Supports } from './supports.ts';
 
 const { useLayoutEffect, useRef } = wp.element;
 
+// The grid owns one direct child per row. An extension may also insert
+// controls between rows, so verify the index before using the fast path.
+function rowElement(scope: Scope, index: number) {
+	const grid = scope.grid.current;
+	if (!grid) return null;
+	const child = grid.children[index] as HTMLElement | undefined;
+	return child?.getAttribute('data-so-row-index') === String(index)
+		? child
+		: grid.querySelector<HTMLElement>('[data-so-row-index="' + index + '"]');
+}
+
 function widgetView(scope: Scope, key: string) {
 	function cell() {
 		const location = scope.resolve?.(key);
@@ -21,9 +32,7 @@ function widgetView(scope: Scope, key: string) {
 			page,
 			address: { row: index, column },
 		} = location;
-		const row =
-			scope.grid.current?.querySelector<HTMLElement>('[data-so-row-index="' + index + '"]') ||
-			null;
+		const row = rowElement(scope, index);
 		const el =
 			row?.querySelector<HTMLElement>('[data-so-column-index="' + column + '"]') || null;
 		return {
@@ -77,22 +86,22 @@ function announceMoves(scope: Scope, previous: Page | null, page: Page) {
 	const moved = scope.interested('widget_sortable_move');
 	const inserted = new Set(scope.inserted);
 	scope.inserted.clear();
-	if (!rows && !widgets && !moved && !(after && inserted.size)) return;
-	const priorRows = new Set(previous?.rows.map((row) => row.key));
+	const trackWidgets = widgets || moved || (after && inserted.size > 0);
+	if (!rows && !trackWidgets) return;
+	const priorRows = rows ? new Set(previous?.rows.map((row) => row.key)) : null;
 	const positions = new Map<string, { column: string; position: number }>();
-	for (const row of previous?.rows || [])
-		for (const column of row.columns)
-			column.widgets.forEach((item, position) =>
-				positions.set(item.key, { column: column.key, position }),
-			);
+	if (trackWidgets)
+		for (const row of previous?.rows || [])
+			for (const column of row.columns)
+				column.widgets.forEach((item, position) =>
+					positions.set(item.key, { column: column.key, position }),
+				);
 	let reordered = false;
 	let count = 0;
 	let added = 0;
 	page.rows.forEach((row, index) => {
-		const el =
-			scope.grid.current?.querySelector<HTMLElement>('[data-so-row-index="' + index + '"]') ||
-			null;
-		if (rows && !priorRows.has(row.key)) {
+		if (priorRows && !priorRows.has(row.key)) {
+			const el = rowElement(scope, index);
 			scope.emit('row_added', {
 				el,
 				$el: el ? window.jQuery?.(el) : undefined,
@@ -100,7 +109,8 @@ function announceMoves(scope: Scope, previous: Page | null, page: Page) {
 				builder: scope.owner,
 			});
 		}
-		row.columns.forEach((cell, column) => {
+		if (!trackWidgets) return;
+		row.columns.forEach((cell) => {
 			cell.widgets.forEach((widget, position) => {
 				count++;
 				const prior = positions.get(widget.key);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import {
 	classic,
 	control,
@@ -57,7 +58,7 @@ export async function seedGuide(page, block, source) {
 		([doc, small]) => {
 			const create = wp.blocks.createBlock;
 			wp.data.dispatch('core/editor').editPost({ title: 'Coastal guide' });
-			wp.data.dispatch('core/block-editor').resetBlocks([
+			const blocks = [
 				create('core/paragraph', { content: 'An introduction.' }),
 				create('siteorigin-panels/layout-block', {
 					panelsData: doc,
@@ -68,11 +69,26 @@ export async function seedGuide(page, block, source) {
 					panelsData: small,
 					builder_id: 'nearby',
 				}),
-			]);
+			];
+			const widgetClass = 'SiteOrigin_Widget_Button_Widget';
+			const name = window.SiteOriginWidgets?.widgets?.[widgetClass]?.blockName;
+			if (name && wp.blocks.getBlockType(name)?.attributes?.sowVersion)
+				blocks.push(
+					create(name, {
+						widgetClass,
+						widgetData: {
+							text: 'Ferry timetable',
+							url: '/ferry/',
+							attributes: { title: 'Departures from the harbour' },
+						},
+						sowVersion: 2,
+					}),
+				);
+			wp.data.dispatch('core/block-editor').resetBlocks(blocks);
 		},
 		[source, walkingGuide(2)],
 	);
-	await page.waitForFunction(() => wp.data.select('core/block-editor').getBlocks().length === 4);
+	await page.waitForFunction(() => wp.data.select('core/block-editor').getBlocks().length >= 4);
 	return saveBlock(page);
 }
 
@@ -151,7 +167,7 @@ export async function checkPace(page, block, id, source, ready) {
 	await board.evaluate((node) => {
 		node.ownerDocument.defaultView.top.__guideBoard = node;
 	});
-	if (ready) await ready(board);
+	if (ready) await ready(board, initial);
 	const modal = dialog(page);
 	const field = textbox(page, 'Title');
 	const times = [];
@@ -208,9 +224,61 @@ export async function checkPace(page, block, id, source, ready) {
 			true,
 		);
 		const updated = await getBlocks(page);
-		for (const i of [0, 2, 3]) assert.deepEqual(updated[i], initial[i]);
+		assert.deepEqual(siblings(updated), siblings(initial));
 	}
 	return times;
+}
+
+const siblings = (blocks) => blocks.filter((_, i) => i !== 1);
+
+async function checkNativeHistory(page, board, initial) {
+	const edited = await getBlocks(page);
+	const original = ['Walk 1', 'Walk 2'];
+	const first = ['Walk 1 revised', 'Walk 2'];
+	const pair = ['Walk 1 revised', 'Walk 2 revised'];
+	const moved = ['Walk 5', 'Walk 6'];
+	// Next, Apply, Move, two local Undo operations and two local Redos.
+	// Revisit the same data at distinct points in the native history.
+	const states = [original, first, pair, moved, pair, first, pair, moved];
+	const others = siblings(initial);
+	const cards = board.locator('.sop-card-main small');
+	for (const action of ['undo', 'redo']) {
+		const expected = action === 'undo' ? states.slice(0, -1).reverse() : states.slice(1);
+		for (const titles of expected) {
+			await page.evaluate((action) => wp.data.dispatch('core/editor')[action](), action);
+			await page.waitForFunction(
+				(titles) => {
+					const doc =
+						document.querySelector('iframe[name="editor-canvas"]')?.contentDocument ||
+						document;
+					const board = doc.querySelector('[data-so-editor="block"]');
+					if (!board) return false;
+					const labels = board.querySelectorAll('.sop-card-main small');
+					return titles.every((text, index) => labels[index]?.textContent === text);
+				},
+				titles,
+				{ timeout: 5000 },
+			);
+			const blocks = await getBlocks(page);
+			const layout = blocks[1].attributes.panelsData;
+			assert.deepEqual(
+				layout.widgets.slice(0, 2).map((item) => item.title),
+				titles,
+			);
+			assert.equal(layout.widgets.length, 192);
+			assert.equal(await cards.last().textContent(), 'Walk 192');
+			assert.deepEqual(siblings(blocks), others);
+		}
+		const current = await getBlocks(page);
+		assert.ok(
+			isDeepStrictEqual(current[1], (action === 'undo' ? initial : edited)[1]),
+			'WordPress ' + action + ' did not restore the complete Layout block',
+		);
+		assert.equal(
+			await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+			action !== 'undo',
+		);
+	}
 }
 
 async function verifyGeometry(board) {
@@ -260,10 +328,18 @@ async function verifyGeometry(board) {
 export async function checkScale(t, page, block) {
 	const source = walkingGuide();
 	const id = await seedGuide(page, block, source);
-	let board;
-	const times = await checkPace(page, block, id, source, async (current) => {
+	let board, original;
+	const times = await checkPace(page, block, id, source, async (current, initial) => {
 		board = current;
+		original = initial;
 		await verifyGeometry(board);
+		await page.evaluate(() => {
+			const counts = (window.__guideEvents = { rows: 0, widgets: 0, moves: 0 });
+			const events = window.SiteOriginPanels.events;
+			events.on('row_added', () => counts.rows++);
+			events.on('widget_added', () => counts.widgets++);
+			events.on('widget_sortable_move', () => counts.moves++);
+		});
 	});
 	for (const sample of times) {
 		if (['open', 'typing', 'next'].includes(sample.action))
@@ -273,6 +349,9 @@ export async function checkScale(t, page, block) {
 	t.diagnostic(
 		'Event to next frame in ms ' + times.map(({ action, ms }) => action + ' ' + ms).join(', '),
 	);
+	if (block) await checkNativeHistory(page, board, original);
+	const counts = () => page.evaluate(() => window.__guideEvents);
+	assert.deepEqual(await counts(), { rows: 0, widgets: 0, moves: 0 });
 	const rows = board.locator('.sop-row');
 	const last = rows.last();
 	const far = last.locator('.sop-card-main').last();
@@ -298,6 +377,7 @@ export async function checkScale(t, page, block) {
 	// attached until we ask to see it again.
 	const restored = far.getByText('Walk 192', { exact: true });
 	await restored.waitFor({ state: 'attached' });
+	assert.deepEqual(await counts(), { rows: 0, widgets: 0, moves: 2 });
 	assert.ok(Math.abs((await verifyGeometry(board)) - natural) <= 1);
 	await last.scrollIntoViewIfNeeded();
 	await restored.waitFor();

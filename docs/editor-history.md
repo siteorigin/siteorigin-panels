@@ -71,7 +71,9 @@ Commit `a2f34f43` made contextual actions participate in layout history. An exte
 
 The editor reuses unchanged rows and measures natural heights before asking the browser to defer offscreen work. Rows remain in the document for search and keyboard navigation. Focus, drag targets and width changes need real geometry. Browsers without the required CSS support render every row normally.
 
-The [large layout checks](../tests/browser/editor-pace.mjs) exercise 48 two-column rows and 192 Text widgets in both editors. They compare row heights with deferral enabled and disabled, scroll to the last row, open a widget by keyboard, drag a card, undo the drag and switch between desktop and phone widths. In Gutenberg the test also verifies that cancelling a draft edit leaves the post clean and that edits preserve the surrounding paragraph, heading and second Layout block. Timings start at the first pointer or key event and end one frame after the expected content appears. They exclude loading the page. Compare runs on the same host and browser.
+The [large layout checks](../tests/browser/editor-pace.mjs) exercise 48 two-column rows and 192 Text widgets in both editors. They compare row heights with deferral enabled and disabled, scroll to the last row, open a widget by keyboard, drag a card, undo the drag and switch between desktop and phone widths. Timings start at the first pointer or key event and end one frame after the expected content appears. They exclude loading the page. Compare runs on the same host and browser.
+
+The Gutenberg check steps back through seven edits to the clean saved post, then redoes each one. It checks the surrounding paragraph, heading, second Layout and an optional Widgets Bundle Button after each step. Extension listeners should receive the two widget moves for the drag and its reversal without any spurious row or widget additions. The editor resolves a row element when it needs one for an event. The [extension checks](../tests/browser/editor-controls.mjs) also insert another plugin’s field before a row and verify that the original widget view still finds the correct element.
 
 ### Gutenberg editing and selection
 

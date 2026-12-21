@@ -625,6 +625,23 @@ test(
 				]),
 				[1, 0, '1', true, 1],
 			);
+			assert.ok(
+				await page.evaluate(() => {
+					const row = window.firstCard.cell.row.el;
+					const field = row.ownerDocument.createElement('input');
+					field.type = 'hidden';
+					row.before(field);
+					try {
+						return (
+							window.firstCard.cell.row.el === row &&
+							row.contains(window.firstCard.el)
+						);
+					} finally {
+						field.remove();
+					}
+				}),
+				'A field inserted by another extension must not change the row lookup',
+			);
 			await page.evaluate(() => {
 				window.firstCard.model.set('label', 'Moved caption');
 			});
