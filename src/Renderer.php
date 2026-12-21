@@ -117,6 +117,9 @@ class Renderer {
 			if ( ! $this instanceof LegacyRenderer && CssMode::current() === 'legacy' ) {
 				$attrs['data-so-layout'] = 'classic';
 			}
+			if ( $this->area > 0 ) {
+				$attrs['data-so-widget-area'] = '1';
+			}
 			$attrs = apply_filters( 'siteorigin_panels_layout_attributes', $attrs, $post_id, $data );
 
 			$html = Html::capture(

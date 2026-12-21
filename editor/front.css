@@ -303,13 +303,13 @@
 /* Paint just the two side strips. A translucent fill must not be drawn
  * twice behind the children. Ink outside the border does not affect scrolling. */
 @media screen {
-	.panel-layout:not(.so-panels-css-width)
+	.panel-layout:not(.so-panels-css-width, [data-so-widget-area])
 		> .panel-grid
 		> .siteorigin-panels-stretch.so-stretch-color:not([data-so-measured]) {
 		border-image: linear-gradient(var(--so-stretch-color), var(--so-stretch-color)) 0 1 / 0
 			100vw / 0 100vw;
 	}
-	.panel-layout[data-so-layout='classic']:not(.so-panels-css-width)
+	.panel-layout[data-so-layout='classic']:not(.so-panels-css-width, [data-so-widget-area])
 		> .panel-grid
 		> .siteorigin-panels-stretch:not([data-so-measured]) {
 		padding-inline: 0 !important;
@@ -331,6 +331,21 @@
 @media print, (scripting: none) {
 	:where(.panel-layout) .lazy[data-bg] {
 		background-image: var(--so-lazy-image);
+	}
+}
+/* Classic photos used 1000px on either side before measurement. Keep the
+ * original crop when scripts are off. The row contains the extra width while
+ * allowing the image to paint beyond the content column. */
+@media screen and (scripting: none) {
+	.panel-layout[data-so-layout='classic']:not(.so-panels-css-width, [data-so-widget-area])
+		> .panel-grid:has(> .so-stretch-image) {
+		contain: layout;
+	}
+	.panel-layout[data-so-layout='classic']:not(.so-panels-css-width, [data-so-widget-area])
+		> .panel-grid:has(> .so-stretch-image)
+		> .siteorigin-panels-stretch.so-stretch-image {
+		margin-inline: -1000px;
+		padding-inline: 1000px !important;
 	}
 }
 @media print {

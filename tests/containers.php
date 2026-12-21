@@ -83,11 +83,13 @@ try {
 	$render->enter_widget_area();
 	$render->leave_widget_area();
 	$sidebar = $render->generate_css( 21, $doc );
+	$expect( strpos( $render->render( 21, false, $doc ), 'data-so-widget-area="1"' ) !== false, 'The remaining widget area was lost.' );
 	$expect( $has( $sidebar ) && defined( 'siteorigin_css_override' ), 'Widget area did not own its container.' );
 	$expect( strpos( $sidebar, '&gt;' ) === false && strpos( $sidebar, 'padding-inline:0' ) !== false, 'Theme child selector or logical spacing was lost.' );
 	$expect( ! $has( $render->generate_css( 22, $plain ) ), 'Stretch state leaked to a subsequent layout.' );
 	$render->leave_widget_area();
 	$render->leave_widget_area();
+	$expect( strpos( $render->render( 21, false, $doc ), 'data-so-widget-area=' ) === false, 'Widget area status leaked to ordinary pages.' );
 	$expect( $archive === $render->generate_css( 21, $doc ), 'Widget area depth was not reset.' );
 	$expect( $has( $render->generate_css( 'home', $doc ) ), 'The historic home layout lost its width on the posts page.' );
 	$query->is_archive  = false;
@@ -129,6 +131,12 @@ try {
 			'background' => 'rgba(210,42,0,0.6)',
 			'padding'    => '6px 9px',
 		);
+		$paint['grids'][2]['style']  = array(
+			'row_stretch'                          => 'full-width-stretch',
+			'background_image_attachment_fallback' => home_url( '/testing/coast.png' ),
+			'background_display'                   => 'tile',
+			'padding'                              => '12px 15px',
+		);
 		$paint['grids'][3]['style'] += array(
 			'row_stretch'  => 'full',
 			'border_color' => '#144543',
@@ -141,6 +149,13 @@ try {
 		try {
 			$painted = $render->render( 27, false, $paint );
 			$fills   = $render->generate_css( 27, $paint );
+			$render->enter_widget_area();
+			try {
+				$widget = $render->render( 28, false, $paint );
+				$fills .= $render->generate_css( 28, $paint );
+			} finally {
+				$render->leave_widget_area();
+			}
 		} finally {
 			remove_filter( 'siteorigin_css_mode', $classic );
 		}
@@ -151,6 +166,7 @@ try {
 				'standard' => $render->render( 25, false, $doc ),
 				'sheet'    => $render->generate_css( 25, $doc ),
 				'painted'  => $painted,
+				'widget'   => $widget,
 				'fills'    => $fills,
 			)
 		);

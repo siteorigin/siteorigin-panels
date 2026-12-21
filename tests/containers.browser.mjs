@@ -38,20 +38,54 @@ test(
 			'Classic fills reach both edges with scripting off and no horizontal scroll',
 			async () => {
 				const page = await browser.newPage({ javaScriptEnabled: false });
-				await page.route('**/*', (route) => route.abort());
+				const tile = new PNG({ width: 7, height: 1 });
+				for (let x = 0; x < tile.width; x++) tile.data.set([x * 30, 88, 67, 255], 4 * x);
+				await page.route('**/*', (route) =>
+					route.request().url().endsWith('/testing/coast.png')
+						? route.fulfill({ contentType: 'image/png', body: PNG.sync.write(tile) })
+						: route.abort(),
+				);
 				await page.setContent(
 					'<!doctype html><style>body{margin:0;background:white;padding:14px 20% 0 32px}p{margin:0}' +
 						readFileSync(relative('../assets/front.css'), 'utf8') +
 						fixture.fills +
 						'</style>' +
-						fixture.painted,
+						fixture.painted +
+						'<aside>' +
+						fixture.widget +
+						'</aside>',
 				);
-				assert.equal(await page.locator('.so-stretch-color').count(), 2);
+				assert.equal(
+					await page.locator('body > .panel-layout .so-stretch-color').count(),
+					2,
+				);
+				assert.equal(
+					await page.locator('body > .panel-layout .so-stretch-image').count(),
+					1,
+				);
 				for (const width of [1240, 780, 390, 320]) {
 					await page.setViewportSize({ width, height: 800 });
 					const state = await page.evaluate(() => ({
 						scroll: document.documentElement.scrollWidth,
-						rows: [...document.querySelectorAll('.so-stretch-color')].map((row) => ({
+						crop: document.querySelector('.so-stretch-image').getBoundingClientRect()
+							.left,
+						photo: document.querySelector('.so-stretch-image').getBoundingClientRect()
+							.top,
+						column: document
+							.querySelector('.so-stretch-image .panel-grid-cell')
+							.getBoundingClientRect().left,
+						sidebar: [
+							...document.querySelectorAll(
+								'aside .so-stretch-color, aside .so-stretch-image',
+							),
+						].map((row) => ({
+							y: Math.round(row.getBoundingClientRect().top) + 2,
+							left: row.getBoundingClientRect().left,
+							right: row.getBoundingClientRect().right,
+						})),
+						rows: [
+							...document.querySelectorAll('body > .panel-layout .so-stretch-color'),
+						].map((row) => ({
 							y: Math.round(row.getBoundingClientRect().top) + 2,
 							left: row.querySelector('.panel-grid-cell').getBoundingClientRect()
 								.left,
@@ -59,7 +93,26 @@ test(
 						})),
 					}));
 					assert.equal(state.scroll, width);
-					const { data } = PNG.sync.read(await page.screenshot());
+					assert.equal(state.crop, 32 - 1000);
+					assert.equal(state.column, 32);
+					const { data } = PNG.sync.read(await page.screenshot({ fullPage: true }));
+					assert.equal(state.sidebar.length, 3);
+					for (const row of state.sidebar) {
+						assert.equal(row.left, 32);
+						assert.equal(row.right, width * 0.8);
+						for (const x of [2, width - 3]) {
+							const pos = (row.y * width + x) * 4;
+							assert.deepEqual([...data.subarray(pos, pos + 3)], [255, 255, 255]);
+						}
+					}
+					// The tile phase must agree at both edges and near the text.
+					for (const x of [1, 37, width - 3]) {
+						const pos = ((Math.round(state.photo) + 2) * width + x) * 4;
+						assert.deepEqual(
+							[...data.subarray(pos, pos + 3)],
+							[((x - state.crop) % 7) * 30, 88, 67],
+						);
+					}
 					for (const [index, row] of state.rows.entries()) {
 						assert.equal(row.left, 32);
 						assert.equal(row.right, width * 0.8);

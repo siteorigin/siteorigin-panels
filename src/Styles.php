@@ -288,11 +288,19 @@ class Styles {
 			if ( self::stretchColor( $style ) !== '' ) {
 				$attributes['class'][] = 'so-stretch-color';
 			}
+			if ( self::stretchImage( $style ) ) {
+				$attributes['class'][] = 'so-stretch-image';
+			}
 		}
 		if ( ! empty( $style['full_height'] ) ) {
 			$attributes['class'][] = 'so-full-height';
 		}
 		return $attributes;
+	}
+
+	private static function stretchImage( $style ): bool {
+		return ( ! empty( $style['background_image_attachment'] ) || ! empty( $style['background_image_attachment_fallback'] ) )
+			&& empty( $style['row_css'] ) && CssMode::current() === 'legacy';
 	}
 
 	/** A plain fill can extend past the content without enlarging the document. */
