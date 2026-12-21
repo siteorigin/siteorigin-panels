@@ -22,7 +22,7 @@ final class CopyTable {
 		}
 		echo '<h2>', esc_html__( 'Saved copies', 'siteorigin-panels' ), '</h2><p>',
 			esc_html__( 'When Page Builder is off, visitors may see only the HTML saved in each page. This check reads editable posts on this site without changing them. Test a copy of the site with the plugins off before relying on the result.', 'siteorigin-panels' ), '</p>';
-		echo '<p>', esc_html__( 'For a single layout, use Review page and choose Refresh the portable copy to try a draft first. Check mixed pages in the block editor. Forms, live queries and visibility rules need special attention.', 'siteorigin-panels' ), '</p>';
+		echo '<p>', esc_html__( 'Use Review page to try a refresh on a draft first. On a mixed page this refreshes copies inside Layout blocks together. Check forms, live queries and visibility rules separately.', 'siteorigin-panels' ), '</p>';
 		if ( ! siteorigin_panels_setting( 'copy-content' ) ) {
 			echo '<p class="notice notice-warning inline">', esc_html__( 'Automatic copying is off for classic layouts. Check the Page Builder settings before refreshing a copy.', 'siteorigin-panels' ), '</p>';
 		}
@@ -74,7 +74,7 @@ final class CopyTable {
 				echo ' ', esc_html( $messages['conditional'] );
 			}
 			echo '</td><td>';
-			if ( in_array( $item['type'], $types, true ) && $item['source'] !== 'mixed' ) {
+			if ( in_array( $item['type'], $types, true ) ) {
 				echo '<a href="', esc_url( Tools::link( $id ) ), '">', esc_html__( 'Review page', 'siteorigin-panels' ), '</a> ';
 			}
 			if ( $edit ) {

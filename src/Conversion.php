@@ -2,8 +2,8 @@
 namespace SiteOrigin\Panels;
 
 /**
- * Convert a single classic document or a single layout block. For pages with
- * surrounding blocks, edit the individual layout in Gutenberg instead.
+ * Convert a single classic document or a single layout block. In a mixed
+ * document only the HTML copies inside existing Layout blocks can be updated.
  */
 final class Conversion {
 	public static function describe( int $id ) {
@@ -56,11 +56,31 @@ final class Conversion {
 				$choices['portable'] = __( 'Static HTML only', 'siteorigin-panels' );
 			}
 		}
+		$warnings    = array();
+		$conditional = Audience::document( $id );
+		$copies      = null;
+		$rows        = count( $layout['grids'] ?? array() );
+		$widgets     = count( $layout['widgets'] ?? array() );
+		if ( $source === 'mixed' || ( $source === 'block' && $layout ) ) {
+			try {
+				$copies = new BlockCopies( $state['content'], $conditional );
+				if ( $source === 'mixed' ) {
+					$choices['refresh'] = __( 'Refresh the portable copies', 'siteorigin-panels' );
+					foreach ( $copies->layouts() as $part ) {
+						$rows    += count( $part['grids'] );
+						$widgets += count( $part['widgets'] );
+						self::inspect( $part, $warnings );
+					}
+				}
+			} catch ( \InvalidArgumentException $error ) {
+				unset( $choices['refresh'] );
+				$warnings[] = $error->getMessage();
+			}
+		}
 		$backup = get_post_meta( $id, Documents::BACKUP, true );
 		if ( $source !== 'secondary' && is_array( $backup ) && isset( $backup['content'] ) ) {
 			$choices['restore'] = __( 'Restore the previous conversion', 'siteorigin-panels' );
 		}
-		$warnings       = array();
 		$reconstruction = null;
 		if ( $source === 'content' && $state['content'] !== '' ) {
 			$found          = MirrorImport::read( $state['content'] );
@@ -77,24 +97,23 @@ final class Conversion {
 			$warnings[] = __( 'WordPress content is displayed on this page. Recovering its older Page Builder layout creates a separate draft and leaves the original untouched.', 'siteorigin-panels' );
 		}
 		if ( $source === 'mixed' ) {
-			$warnings[] = __( 'This page mixes a layout with other blocks. Open it in the block editor to convert individual layouts.', 'siteorigin-panels' );
+			$warnings[] = __( 'A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts.', 'siteorigin-panels' );
 		} elseif ( ! $layout ) {
 			$warnings[] = __( 'This layout is incomplete. Recover a previous version before converting.', 'siteorigin-panels' );
 		} else {
 			self::inspect( $layout, $warnings );
 		}
-		$meta        = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
-		$rule        = $meta['toggle_visibility'] ?? null;
-		$conditional = Audience::document( $id );
+		$meta = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+		$rule = $meta['toggle_visibility'] ?? null;
 		if ( Audience::conditional( $attrs['siteoriginPremium'] ?? null ) ) {
 			unset( $choices['builder'], $choices['portable'] );
 			$warnings[] = __( 'Keep this Layout block to preserve its block visibility rules.', 'siteorigin-panels' );
-		} elseif ( $conditional || ( $layout && Audience::contains( $layout ) ) ) {
+		} elseif ( $conditional || ( $copies && $copies->conditional() ) || ( $layout && Audience::contains( $layout ) ) ) {
 			unset( $choices['portable'] );
 			$warnings[] = __( 'The static copy omits conditional content. Keep the layout to preserve all visibility settings.', 'siteorigin-panels' );
 		}
 		$token = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule ) ) );
-		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction' );
+		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets' );
 	}
 
 	private static function wrap( string $body ): array {
@@ -169,11 +188,12 @@ final class Conversion {
 		if ( ! $inPlace && ( ! $type || ! current_user_can( $type->cap->create_posts ) ) ) {
 			return new \WP_Error( 'so_copy_forbidden', __( 'You cannot create a draft of this post type.', 'siteorigin-panels' ) );
 		}
-		$data = $to === 'reconstruct' ? $plan['reconstruction'] : $plan['layout'];
+		$data   = $to === 'reconstruct' ? $plan['reconstruction'] : $plan['layout'];
+		$copies = $to === 'refresh' ? $plan['copies'] : null;
 		try {
 			$original = $plan['source'] === 'content' ? null : $data;
 			// Clones and A-to-B conversions must not grant new markup privileges.
-			$prepared = Widgets::prepare( $data, $original, $to === 'reconstruct' || ! current_user_can( 'unfiltered_html' ) );
+			$prepared = $copies ? null : Widgets::prepare( $data, $original, $to === 'reconstruct' || ! current_user_can( 'unfiltered_html' ) );
 			if ( $to === 'reconstruct' ) {
 				$prepared = StyleFields::forSave( $prepared, true );
 			}
@@ -185,7 +205,7 @@ final class Conversion {
 			$format = 'builder';
 		}
 		$restricted = Audience::document( $id );
-		$portable   = $restricted ? '' : Portable::layout( $prepared );
+		$portable   = $to === 'portable' && ! $restricted ? Portable::layout( $prepared ) : '';
 		if ( $to === 'portable' && trim( $portable ) === '' ) {
 			return new \WP_Error( 'so_conversion_empty', __( 'There is no readable static content to save.', 'siteorigin-panels' ) );
 		}
@@ -228,23 +248,18 @@ final class Conversion {
 			}
 		}
 		$meta = null;
-		$body = $portable;
-		if ( $format === 'builder' ) {
+		if ( $copies ) {
+			$body = $copies;
+		} elseif ( $format === 'builder' ) {
 			$meta = $prepared;
 			if ( siteorigin_panels_setting( 'sidebars-emulator' ) && ( $to !== 'refresh' || ! $inPlace ) ) {
 				$meta['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $meta['widgets'], $target );
 			}
 			$body = new Mirror( $meta );
 		} elseif ( $format === 'block' ) {
-			$node = Blocks::block( $prepared, $plan['attrs'], $restricted );
-			try {
-				$body = $plan['source'] === 'block' ? BlockSpans::refresh( $plan['state']['content'], $node ) : serialize_block( $node );
-			} catch ( \InvalidArgumentException $error ) {
-				if ( ! $inPlace ) {
-					wp_delete_post( $target, true );
-				}
-				return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
-			}
+			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'], $restricted ) );
+		} else {
+			$body = $portable;
 		}
 		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block' );
 		if ( is_wp_error( $result ) && ! $inPlace ) {

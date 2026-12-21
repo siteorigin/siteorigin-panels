@@ -130,7 +130,7 @@ try {
 	ob_start();
 	Tools::screen();
 	$html = ob_get_clean();
-	$expect( false !== strpos( $html, esc_url( Tools::link( $first ) ) ) && false === strpos( $html, esc_url( Tools::link( $mixed ) ) ), 'Link single layouts to review and mixed layouts to the editor.' );
+	$expect( false !== strpos( $html, esc_url( Tools::link( $first ) ) ) && false !== strpos( $html, esc_url( Tools::link( $mixed ) ) ), 'Link single and mixed layouts to the review screen.' );
 	$expect( false === strpos( $html, 'A walk' ) && false === strpos( $html, 'method="post"' ), 'Keep widget content and writes out of the report.' );
 	$expect( ! $called && array_map( array( Documents::class, 'read' ), $created ) === $source, 'The admin view is read only.' );
 	wp_set_current_user( 0 );

@@ -65,8 +65,8 @@ final class Commands {
 			$rows[] = array(
 				'id'       => $id,
 				'source'   => $plan['source'],
-				'rows'     => count( $plan['layout']['grids'] ?? array() ),
-				'widgets'  => count( $plan['layout']['widgets'] ?? array() ),
+				'rows'     => $plan['rows'],
+				'widgets'  => $plan['widgets'],
 				'targets'  => implode( ',', array_keys( $plan['choices'] ) ),
 				'warnings' => implode( ' ', $plan['warnings'] ),
 			);

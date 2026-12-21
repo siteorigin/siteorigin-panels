@@ -60,11 +60,6 @@ final class BlockSpans {
 		return self::replace( $body, $flags );
 	}
 
-	/** Used only after the converter has identified exactly one Layout block. */
-	public static function refresh( string $body, array $node ): string {
-		return self::replace( $body, array( $node ) );
-	}
-
 	/**
 	 * Core's parser returns associative arrays, so {} and {"0":...} otherwise
 	 * become lists. Recover only container types from the submitted delimiter.

@@ -220,9 +220,9 @@ final class Tools {
 		);
 		echo '<h2>', esc_html( get_the_title( $id ) ), '</h2><p>', esc_html( $labels[ $plan['source'] ] ), ' · ',
 			/* translators: %d is the number of layout rows. */
-			esc_html( sprintf( _n( '%d row', '%d rows', count( $plan['layout']['grids'] ?? array() ), 'siteorigin-panels' ), count( $plan['layout']['grids'] ?? array() ) ) ),
+			esc_html( sprintf( _n( '%d row', '%d rows', $plan['rows'], 'siteorigin-panels' ), $plan['rows'] ) ),
 			/* translators: %d is the number of widgets. */
-			' · ', esc_html( sprintf( _n( '%d widget', '%d widgets', count( $plan['layout']['widgets'] ?? array() ), 'siteorigin-panels' ), count( $plan['layout']['widgets'] ?? array() ) ) ),
+			' · ', esc_html( sprintf( _n( '%d widget', '%d widgets', $plan['widgets'], 'siteorigin-panels' ), $plan['widgets'] ) ),
 			' · <a href="', esc_url( get_edit_post_link( $id ) ), '">', esc_html__( 'Open editor', 'siteorigin-panels' ), '</a></p>';
 		foreach ( $plan['warnings'] as $warning ) {
 			echo '<p class="notice notice-warning inline">', esc_html( $warning ), '</p>';

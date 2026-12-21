@@ -47,13 +47,15 @@ Without `--write` the converter reports what it would do. With `--write` it crea
 | --- | --- |
 | `block` | Create a SiteOrigin Layout block with the widget data and a readable copy. |
 | `builder` | Create a classic layout with Page Builder metadata. |
-| `refresh` | Update the portable copy in the existing format. |
+| `refresh` | Update saved HTML in the existing format. On mixed pages, refresh the Layout blocks together while retaining their settings and surrounding blocks. |
 | `portable` | Keep only static HTML. Warnings about missing equivalents can block this operation. |
 | `recover` | Open an older secondary layout in a separate draft. |
 | `reconstruct` | Rebuild rows from a recognizable historical or portable HTML copy in a separate draft. Check for missing widget settings and media. |
 | `restore` | Restore the previous conversion on the original. Requires `--in-place`. |
 
-For mixed block pages use the editor to change individual Layout blocks. Converting the whole page can remove surrounding content. A Gutenberg Group transform may simplify styles and interactive widgets, so review the result before publishing.
+On a mixed page, choose **Refresh the portable copies** to try a separate draft. Check the draft with the plugins off. Page Builder skips the entire refresh if it finds an incomplete layout, handwritten HTML inside a Layout block or a save filter that would rewrite the document. An empty copy can be intentional inside a Group with visibility rules.
+
+Use the block editor to convert individual Layout blocks. A Gutenberg Group transform may simplify styles and interactive widgets, so review the result before publishing.
 
 ### Visibility and deactivation
 
