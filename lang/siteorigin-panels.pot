@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T21:51:24+00:00\n"
+"POT-Creation-Date: 2026-12-21T21:52:07+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -851,12 +851,12 @@ msgstr ""
 msgid "You cannot edit this content."
 msgstr ""
 
-#: src/EditorRequests.php:90
+#: src/EditorRequests.php:91
 msgid "Choose a widget and check its settings."
 msgstr ""
 
-#: src/EditorRequests.php:150
-#: src/EditorRequests.php:174
+#: src/EditorRequests.php:151
+#: src/EditorRequests.php:175
 msgid "Choose a valid layout to preview."
 msgstr ""
 
@@ -1942,11 +1942,11 @@ msgstr ""
 msgid "Could not preview an incomplete layout."
 msgstr ""
 
-#: src/Routes.php:152
+#: src/Routes.php:153
 msgid "Widget unavailable."
 msgstr ""
 
-#: src/Routes.php:171
+#: src/Routes.php:184
 msgid "Choose a registered widget."
 msgstr ""
 
@@ -2387,19 +2387,25 @@ msgstr ""
 msgid "Find SiteOrigin Widgets Bundle under Plugins → Add Plugin."
 msgstr ""
 
-#: src/Widgets.php:238
+#. translators: %s: Saved widget class.
+#: src/Widgets.php:108
+#, php-format
+msgid "Restore the plugin or theme that provides %s to edit this widget again."
+msgstr ""
+
+#: src/Widgets.php:247
 msgid "The widget declined the update."
 msgstr ""
 
-#: src/Widgets.php:241
+#: src/Widgets.php:250
 msgid "The widget did not return any settings."
 msgstr ""
 
-#: src/Widgets.php:322
+#: src/Widgets.php:331
 msgid "An imported WordPress widget contains an invalid field."
 msgstr ""
 
-#: src/Widgets.php:345
+#: src/Widgets.php:354
 msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
