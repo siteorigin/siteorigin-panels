@@ -25,6 +25,70 @@ import {
 } from './editor-page.mjs';
 
 test(
+	'A Group without a layout keeps its audience rules around an ordinary Layout block',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const rules = { disable_logged_out: true, disable_mobile: true, animation_hide: false };
+		const marker = 'Private coastal notes';
+		const raw = await page.evaluate(
+			({ rules, marker, name, title }) => {
+				const { createBlock, serialize } = wp.blocks;
+				const panelsData = {
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [
+						{
+							title: 'For members',
+							text: marker,
+							panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+						},
+					],
+				};
+				// Some releases migrate Groups without a layout through their
+				// deprecated schema even when the stored markup is valid.
+				const group = createBlock('core/group', { siteoriginPremium: rules }, [
+					createBlock(name, { panelsData }),
+				]);
+				delete group.attributes.layout;
+				wp.data.dispatch('core/editor').editPost({ title });
+				wp.data.dispatch('core/block-editor').resetBlocks([group]);
+				return serialize([group]);
+			},
+			{ rules, marker, name: blockName, title },
+		);
+		assert.match(raw, /"siteoriginPremium"/);
+		assert.doesNotMatch(raw.split('-->')[0], /"layout"/);
+		await board.waitFor();
+		const id = await saveBlock(page);
+		async function reopen(heading) {
+			const current = await gutenberg(page, id);
+			await current.waitFor();
+			const [group] = await getBlocks(page);
+			const [layout] = group.innerBlocks;
+			assert.ok(group.isValid && layout.isValid);
+			assert.deepEqual(group.attributes.siteoriginPremium, rules);
+			assert.equal(layout.name, blockName);
+			assert.ok(!layout.attributes.siteoriginPremium?.disable_logged_out);
+			assert.equal(layout.attributes.panelsData.widgets[0].text, marker);
+			assert.equal(layout.attributes.panelsData.widgets[0].title, heading);
+			assert.ok(!layout.attributes.soFallback?.includes(marker));
+			assert.ok(!layout.attributes.contentPreview?.includes(marker));
+			return current;
+		}
+		const current = await reopen('For members');
+		if (await current.locator('.sop-preview-edit').count())
+			await current.locator('.sop-preview-edit').click();
+		await current.locator('.sop-card-main').click();
+		await textbox(page, 'Title').fill('Revised notes');
+		await apply(page);
+		assert.equal(await saveBlock(page), id);
+		await reopen('Revised notes');
+	},
+);
+
+test(
 	'Classic, live editor, Layout block, native blocks and undo preserve a real page',
 	{ skip, timeout: 100000 },
 	async (t) => {
