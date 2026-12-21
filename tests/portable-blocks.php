@@ -222,9 +222,19 @@ try {
 			'The product provider received a stored title or URL.'
 		);
 		$expect( substr_count( $copy, 'Sea mist' ) === 2 && strpos( $copy, '/current-catalog/' ) !== false && strpos( $copy, 'Previous' ) === false, 'The copy needs its neighbors and a current product link.' );
-		foreach ( array( -2, 0, '3.14', true, false, array( 'id' => 2 ), '123456789123456789123456' ) as $id ) {
-			$invalidProduct = get_comment_delimited_block_content( 'siteorigin-premium/product', array( 'product' => $id ), '<p>Earlier offer</p>' );
-			$expect( ! $html( $invalidProduct ) && count( $productCalls ) === 1, 'An invalid product ID selected a different product.' );
+		set_error_handler(
+			static function ( $severity, $message ) {
+				throw new RuntimeException( $message );
+			},
+			E_WARNING
+		);
+		try {
+			foreach ( array( -2, 0, '3.14', '02', '2e3', '+2', '2 ', true, false, array( 'id' => 2 ), '123456789123456789123456' ) as $id ) {
+				$invalidProduct = get_comment_delimited_block_content( 'siteorigin-premium/product', array( 'product' => $id ), '<p>Earlier offer</p>' );
+				$expect( ! $html( $invalidProduct ) && count( $productCalls ) === 1, 'An invalid product ID selected a different product.' );
+			}
+		} finally {
+			restore_error_handler();
 		}
 		$expect( PortableBlocks::content( $product, Layout::MAX_DEPTH ) === '' && count( $productCalls ) === 1, 'A nested product bypassed the shared limit.' );
 	} finally {

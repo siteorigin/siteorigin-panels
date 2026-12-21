@@ -136,8 +136,7 @@ final class PortableBlocks {
 			}
 			$copy = apply_filters( 'siteorigin_panels_portable_mirror', '', $attrs, $level + 1 );
 		} else {
-			$id = $attrs['product'] ?? null;
-			if ( ( ! is_int( $id ) && ! is_string( $id ) ) || (int) $id <= 0 || (string) (int) $id !== (string) $id ) {
+			if ( ! Layout::positiveInt( $attrs['product'] ?? null ) ) {
 				return '';
 			}
 			unset( $attrs['title'], $attrs['url'] );

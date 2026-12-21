@@ -75,10 +75,11 @@ final class Commands {
 	}
 
 	private static function id( $raw ): int {
-		if ( ! preg_match( '/^[1-9][0-9]*\z/', (string) $raw ) ) {
+		$id = Layout::positiveInt( $raw );
+		if ( ! $id ) {
 			\WP_CLI::error( 'Use a positive post ID.' );
 		}
-		return (int) $raw;
+		return $id;
 	}
 
 	/**

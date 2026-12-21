@@ -5,14 +5,7 @@ namespace SiteOrigin\Panels;
 final class MediaCache {
 	/** Ignore malformed selections and imported IDs that exceed PHP's integer range. */
 	public static function id( $value ): int {
-		if ( is_int( $value ) ) {
-			return max( 0, $value );
-		}
-		if ( ! is_string( $value ) || ! preg_match( '/^[0-9]+\z/', $value ) ) {
-			return 0;
-		}
-		$id = (int) $value;
-		return (string) $id === ltrim( $value, '0' ) ? $id : 0;
+		return Layout::positiveInt( $value, true );
 	}
 
 	/** Only these widget fields unambiguously represent one selected attachment. */

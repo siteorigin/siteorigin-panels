@@ -23,20 +23,15 @@ class Translations {
 				$out[ $key ] = $field;
 			}
 		}
-		if ( $this->linked( self::postId( $from ), self::postId( $to ) ) ) {
+		$source = Layout::positiveInt( $from );
+		$target = Layout::positiveInt( $to );
+		if ( $this->linked( $source, $target ) ) {
 			$out[] = 'panels_data';
-			if ( metadata_exists( 'post', (int) $from, ClassicMaps::KEY ) || metadata_exists( 'post', (int) $to, ClassicMaps::KEY ) ) {
+			if ( metadata_exists( 'post', $source, ClassicMaps::KEY ) || metadata_exists( 'post', $target, ClassicMaps::KEY ) ) {
 				$out[] = ClassicMaps::KEY;
 			}
 		}
 		return $out;
-	}
-
-	private static function postId( $value ): int {
-		if ( is_int( $value ) || ( is_string( $value ) && (string) (int) $value === $value ) ) {
-			return max( 0, (int) $value );
-		}
-		return 0;
 	}
 
 	private function linked( int $source, int $target ): bool {
@@ -71,7 +66,7 @@ class Translations {
 		}
 		$posts = array();
 		foreach ( $value as $language => $page ) {
-			$id = self::postId( $page );
+			$id = Layout::positiveInt( $page );
 			if ( ! $id || ! is_string( $language ) || $language === '' ) {
 				continue;
 			}

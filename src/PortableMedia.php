@@ -20,13 +20,13 @@ final class PortableMedia {
 	}
 
 	private static function number( $value ): int {
-		return ( is_int( $value ) || is_string( $value ) ) && preg_match( '/^[0-9]+\z/', (string) $value ) ? (int) $value : 0;
+		return Layout::positiveInt( $value, true );
 	}
 
 	/** An orphaned ID may have an authored external fallback. A known
 	 * restricted attachment must be omitted together with its cached URL. */
 	public static function restricted( $id ): bool {
-		$id   = is_numeric( $id ) ? absint( $id ) : 0;
+		$id   = MediaCache::id( $id );
 		$file = $id ? get_post( $id ) : null;
 		return $file && ! self::visible( $file );
 	}
@@ -81,7 +81,7 @@ final class PortableMedia {
 	public static function bundleImage( array $input ): string {
 		$data  = array_filter( $input, 'is_scalar' );
 		$file  = $data['image'] ?? $data['attachment_id'] ?? '';
-		$id    = is_numeric( $file ) ? absint( $file ) : 0;
+		$id    = MediaCache::id( $file );
 		$media = $id ? get_post( $id ) : null;
 		if ( $media && ! self::visible( $media ) ) {
 			return '';
@@ -98,7 +98,8 @@ final class PortableMedia {
 		}
 		$url = $data['url'] ?? '';
 		if ( preg_match( '/^post:\s*(\d+)$/', $url, $match ) ) {
-			$url = (int) $match[1] ? get_permalink( (int) $match[1] ) : '';
+			$target = Layout::positiveInt( $match[1], true );
+			$url    = $target ? get_permalink( $target ) : '';
 		}
 		$values = array(
 			'image_title'       => wp_strip_all_tags( $title ),
@@ -191,7 +192,7 @@ final class PortableMedia {
 
 	private static function file( array $fields, string $key, string $type ): string {
 		$value = $fields[ $key ] ?? '';
-		$id    = is_numeric( $value ) ? absint( $value ) : 0;
+		$id    = MediaCache::id( $value );
 		$media = $id ? get_post( $id ) : null;
 		if ( $media ) {
 			// Imports can have a media URL and MIME type before a local file

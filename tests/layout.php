@@ -57,4 +57,21 @@ unset( $sparse['widgets'][0] );
 expectLayout( Layout::forWrite( $sparse, $example ) === null, 'Never treat a partial submission as a widget deletion' );
 expectLayout( Layout::forWrite( $sparse, $sparse ) === $sparse, 'Keep the numbering on an older sparse layout' );
 expectLayout( Layout::identifier( 'a-b_4/東京' ) === 'a-b_4東京', 'Preserve Unicode selectors' );
+set_error_handler(
+	static function ( $severity, $message ) {
+		throw new RuntimeException( $message );
+	},
+	E_WARNING
+);
+try {
+	$limit = (string) PHP_INT_MAX;
+	$above = substr( $limit, 0, -1 ) . '8';
+	foreach ( array( $above, $limit . '0', '0', -1, true, 1.5, ' 12', '12 ', '2e2', '+10', "10\n", '12.0', array( 12 ) ) as $value ) {
+		expectLayout( Layout::positiveInt( $value ) === 0 && Layout::positiveInt( $value, true ) === 0, 'Ignore malformed or out-of-range numbers without conversion warnings.' );
+	}
+	expectLayout( Layout::positiveInt( '00012' ) === 0 && Layout::positiveInt( '00012', true ) === 12, 'Only old media fields allow padded numbers.' );
+	expectLayout( Layout::positiveInt( $limit ) === PHP_INT_MAX && Layout::positiveInt( '000' . $limit, true ) === PHP_INT_MAX, 'Accept the largest integer supported by this PHP build.' );
+} finally {
+	restore_error_handler();
+}
 echo "Layout tests passed\n";

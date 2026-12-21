@@ -41,6 +41,24 @@ final class Layout {
 		return self::decode( $input );
 	}
 
+	/** Oversized IDs from other platforms must never select PHP_INT_MAX.
+	 * Check digits and native range before casting, including on 32-bit PHP. */
+	public static function positiveInt( $value, bool $padded = false ): int {
+		if ( is_int( $value ) ) {
+			return max( 0, $value );
+		}
+		if ( ! is_string( $value ) ) {
+			return 0;
+		}
+		$digits = $padded ? ltrim( $value, '0' ) : $value;
+		$limit  = (string) PHP_INT_MAX;
+		$size   = strlen( $digits );
+		if ( $size > strlen( $limit ) || ( $size === strlen( $limit ) && strcmp( $digits, $limit ) > 0 ) ) {
+			return 0;
+		}
+		return preg_match( '/^[1-9][0-9]*\z/', $digits ) ? (int) $digits : 0;
+	}
+
 	public static function identifier( $value ): string {
 		if ( is_int( $value ) ) {
 			return (string) $value;
