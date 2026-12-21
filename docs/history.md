@@ -106,6 +106,7 @@ This record links older commits on the develop branch to observable behavior in 
 | d6810408, ff216d48, a8edce5b, 46bb6d64, 158ef25a | Reject partial saves. On display, keep correctly addressed widgets and use ordinal rows or cell indexes only when the saved structure permits this. Leave the layout untouched, avoid guesses on conditional content and compare very large column numbers without casting. | `tests/damaged-layouts.php`, `tests/keyed-layouts.php`, `tests/layout.php` |
 | 2d8b572d | Keep the bare support flag distinct from a theme supplying options. Let WordPress parse the first argument, preserve explicit null, object and query-string declarations, then apply saved choices and the final settings filter. Recursive reads during discovery see defaults. | `tests/preferences.php` |
 | 55da3d74, 58fdceac | An old integer cast can move a named widget to the first row. If an export reset the grid keys, match names only when every cell in exactly one complete row confirms the mapping. Reject ambiguous and conditional projections. | `tests/damaged-layouts.php` |
+| 4cc27a85, f29d48b1, 4903f4e5, 51cb5e65 | Independent translations keep their layouts. Consult the current Polylang term after the WPML config filter, and require one language per source and destination. A duplicate ID in the term must never let array order choose the sync group. | `tests/polylang.php` |
 
 ## Reviewing changes
 

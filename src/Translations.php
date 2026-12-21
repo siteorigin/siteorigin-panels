@@ -23,43 +23,62 @@ class Translations {
 				$out[ $key ] = $field;
 			}
 		}
-		if ( $from && $to && $this->linked( (int) $from, (int) $to ) ) {
+		if ( $this->linked( self::postId( $from ), self::postId( $to ) ) ) {
 			$out[] = 'panels_data';
 		}
 		return $out;
 	}
 
-	/** Read the same term Polylang uses. The cache can be cold for programmatic copies. */
+	private static function postId( $value ): int {
+		if ( is_int( $value ) || ( is_string( $value ) && (string) (int) $value === $value ) ) {
+			return max( 0, (int) $value );
+		}
+		return 0;
+	}
+
 	private function linked( int $source, int $target ): bool {
 		if ( $source <= 0 || $target <= 0 || $target === $source ) {
 			return false;
 		}
+		$data = $this->get_pll_language_cache( $source );
+		if ( ! isset( $data['posts'][ $source ], $data['posts'][ $target ] ) ) {
+			return false;
+		}
+		$first  = $data['sync'][ $data['posts'][ $source ] ] ?? null;
+		$second = $data['sync'][ $data['posts'][ $target ] ] ?? null;
+		return ! empty( $first ) && is_scalar( $first ) && $first === $second;
+	}
+
+	/** Use WordPress's term cache so imports can change the group during the request. */
+	private function get_pll_language_cache( int $source ): array {
 		$terms = get_object_term_cache( $source, 'post_translations' );
 		if ( $terms === false && taxonomy_exists( 'post_translations' ) ) {
 			$terms = wp_get_object_terms( $source, 'post_translations' );
 		}
-		if ( ! is_array( $terms ) || ! $terms ) {
-			return false;
+		if ( ! is_array( $terms ) || count( $terms ) !== 1 ) {
+			return array();
 		}
 		$value = reset( $terms )->description ?? null;
 		if ( is_string( $value ) && is_serialized( $value ) ) {
 			// Editable term data is never allowed to load PHP classes.
 			$value = @unserialize( trim( $value ), array( 'allowed_classes' => false ) );
 		}
-		if ( ! is_array( $value ) || ! is_array( $value['sync'] ?? null ) ) {
-			return false;
+		if ( ! is_array( $value ) || empty( $value['sync'] ) || ! is_array( $value['sync'] ) ) {
+			return array();
 		}
-		$groups = array();
-		foreach ( $value['sync'] as $locale => $group ) {
-			$id = $value[ $locale ] ?? null;
-			if ( ! ( is_int( $id ) || ( is_string( $id ) && preg_match( '/^[0-9]+\z/', $id ) ) ) ) {
+		$posts = array();
+		foreach ( $value as $language => $page ) {
+			$id = self::postId( $page );
+			if ( ! $id || ! is_string( $language ) || $language === '' ) {
 				continue;
 			}
-			if ( ! empty( $group ) && is_scalar( $group ) ) {
-				$groups[ (int) $id ] = $group;
-			}
+			// A page listed twice is ambiguous even if only one entry has sync enabled.
+			$posts[ $id ] = array_key_exists( $id, $posts ) ? null : $language;
 		}
-		return isset( $groups[ $source ], $groups[ $target ] ) && $groups[ $source ] === $groups[ $target ];
+		return array(
+			'posts' => $posts,
+			'sync'  => $value['sync'],
+		);
 	}
 
 	/** Strip just the URL segment selected by WPML. The directory can differ from the language code. */

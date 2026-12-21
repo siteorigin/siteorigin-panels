@@ -137,6 +137,12 @@ try {
 	$input = array( '_thumbnail_id', 'panels_data', 'panels_data', Documents::BACKUP, '_so_layout_revision', Sources::ARCHIVED );
 	$keys  = apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two );
 	$expect( count( array_keys( $keys, 'panels_data', true ) ) === 1 && in_array( '_thumbnail_id', $keys, true ), 'Linked translation missing its layout or duplicated keys.' );
+	$keys = apply_filters( 'pll_copy_post_metas', $input, true, (string) $source, (string) $target, $two );
+	$expect( in_array( 'panels_data', $keys, true ), 'A copy with decimal string IDs was omitted.' );
+	foreach ( array( $target . 'x', true, array( $target ), $target + 0.2 ) as $other ) {
+		$invalid = apply_filters( 'pll_copy_post_metas', $input, true, $source, $other, $two );
+		$expect( ! in_array( 'panels_data', $invalid, true ), 'A malformed target identifier was treated as a real translation.' );
+	}
 	$expect( ! in_array( Documents::BACKUP, $keys, true ) && ! in_array( '_so_layout_revision', $keys, true ), 'A translation received private restore metadata.' );
 	$expect( ! in_array( Sources::ARCHIVED, $keys, true ), 'A translation inherited another editor’s source decision.' );
 	$first = Widgets::update(
@@ -180,6 +186,26 @@ try {
 	wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $pages + array( 'sync' => $sync ) ) ) );
 	update_object_term_cache( $source, 'page' );
 	$expect( ! in_array( 'panels_data', apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two ), true ), 'A changed language grouping was cached for too long.' );
+	// Two locales can temporarily point to the same page during an import.
+	// The order of entries must not decide which translation gets overwritten.
+	$duplicate           = $pages;
+	$duplicate[ $three ] = (string) $target;
+	$sync[ $three ]      = $sync[ $one ];
+	try {
+		foreach ( array( $sync, array_reverse( $sync, true ) ) as $mapping ) {
+			$details = $duplicate + array( 'sync' => $mapping );
+			$result  = wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $details ) ) );
+			$expect( ! is_wp_error( $result ), 'The ambiguous translation fixture could not be saved.' );
+			clean_object_term_cache( $source, 'page' );
+			$keys = apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two );
+			$expect( ! in_array( 'panels_data', $keys, true ), 'Duplicate translation IDs allowed one locale to overwrite another.' );
+			$keys = apply_filters( 'pll_copy_post_metas', $input, true, $target, $source, $one );
+			$expect( ! in_array( 'panels_data', $keys, true ), 'An ambiguous translation was used as a source.' );
+		}
+	} finally {
+		wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $pages ) ) );
+		clean_object_term_cache( $source, 'page' );
+	}
 	WP_CLI::success( "$checks Polylang checks passed with " . count( $languages ) . ' languages.' );
 } finally {
 	foreach ( array_merge( $drafts, $pages ) as $id ) {
