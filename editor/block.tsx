@@ -174,7 +174,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		[clientId, supports.revertToEditor, protectedContent],
 	);
 	return (
-		<div {...props}>
+		<div {...props} data-so-layout-owner={clientId}>
 			{stats && (
 				<>
 					<BlockControls group="block">

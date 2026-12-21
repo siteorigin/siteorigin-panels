@@ -934,6 +934,31 @@ function Editor({
 	const canvas = (
 		<Canvas
 			hasOtherLayouts={!!otherLayouts}
+			siblings={
+				!live && otherLayouts
+					? {
+							list: otherLayouts,
+							drop: (layout, to) => {
+								const action = () => {
+									close();
+									try {
+										if (layout.place(to, false)) return;
+									} catch {
+										// A target can change during the drag or while reviewing it.
+									}
+									fail(
+										wp.i18n.__(
+											'The layouts could not be updated together. Check both layouts and try again.',
+											'siteorigin-panels',
+										),
+									);
+								};
+								if (layout.requiresReview(to)) open({ kind: 'audience', action });
+								else action();
+							},
+						}
+					: undefined
+			}
 			container={scope.grid}
 			supports={supports}
 			page={page}

@@ -10,7 +10,7 @@ import {
 	widgetSubtitle,
 	widgetTitle,
 } from './config.ts';
-import { useReorder } from './drag.ts';
+import { useReorder, type SiblingDrag } from './drag.ts';
 import {
 	bool,
 	cloneColumn,
@@ -49,6 +49,7 @@ type Props = {
 	container: React.MutableRefObject<HTMLDivElement | null>;
 	supports: Supports;
 	hasOtherLayouts: boolean;
+	siblings?: SiblingDrag;
 	page: Page;
 	apply: (page: Page, label: string, group?: string) => void;
 	editRow: (index?: number, styles?: boolean) => void;
@@ -71,6 +72,7 @@ export function Canvas({
 	container,
 	supports,
 	hasOtherLayouts,
+	siblings,
 	page,
 	apply,
 	editRow,
@@ -88,7 +90,7 @@ export function Canvas({
 	toggleSelection,
 	fromContent,
 }: Props) {
-	const reorder = useReorder(page, apply, moveWidget, toggleSelection);
+	const reorder = useReorder(page, apply, moveWidget, toggleSelection, siblings);
 	const [draft, setDraft] = useState<Row | null>(null);
 	const [width, updateWidth] = useState(0);
 	const [resizing, keepDivider] = useState('');
@@ -271,14 +273,16 @@ export function Canvas({
 						icon="drag"
 						className="sop-handle"
 						label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), title)}
-						onPointerDown={(event) => reorder(event, { kind: 'widget', from: target })}
+						onPointerDown={(event) =>
+							reorder.start(event, { kind: 'widget', from: target })
+						}
 						onKeyDown={(event) => {
 							if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
 							event.preventDefault();
 							event.stopPropagation();
 							move(event.key === 'ArrowUp' ? -1 : 1);
 						}}
-						onClick={() => moveWidget(target)}
+						onClick={(event) => reorder.activate(event, () => moveWidget(target))}
 					/>
 				)}
 				<button
@@ -437,9 +441,12 @@ export function Canvas({
 											'Drag or use the up and down arrow keys',
 											'siteorigin-panels',
 										)}
-										disabled={page.rows.length === 1}
+										disabled={page.rows.length === 1 && !hasOtherLayouts}
+										onClick={(event) =>
+											reorder.activate(event, () => moveRow(ri))
+										}
 										onPointerDown={(event) =>
-											reorder(event, { kind: 'row', index: ri })
+											reorder.start(event, { kind: 'row', index: ri })
 										}
 										onKeyDown={(event) => {
 											if (
