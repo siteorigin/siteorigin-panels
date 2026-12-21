@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T18:50:35+00:00\n"
+"POT-Creation-Date: 2026-12-21T19:04:34+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -3279,6 +3279,22 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Choose another widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Previous widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Apply changes and edit the previous widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Next widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Apply changes and edit the next widget"
 msgstr ""
 
 #: assets/editor.js:5
