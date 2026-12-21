@@ -5,6 +5,21 @@ export function hex(value: unknown) {
 	return /^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i.test(string(value));
 }
 
+// Match the renderer's default when a theme omits the placeholder.
+// A heading block can preserve the level and classes of a simple wrapper.
+// Additional markup, attributes or text belong to the original widget.
+export function widgetHeading(value: unknown) {
+	const markup = string(value);
+	if (!markup.includes('{{title}}')) return { level: 3, className: 'widget-title' };
+	const heading =
+		/^\s*<h([1-6])(?:\s+class\s*=\s*(["'])([\w\s-]*)\2)?\s*>\s*\{\{title\}\}\s*<\/h\1\s*>\s*$/i.exec(
+			markup,
+		);
+	if (!heading) return;
+	const className = heading[3]?.trim().replace(/\s+/g, ' ');
+	return { level: Number(heading[1]), ...(className ? { className } : {}) };
+}
+
 function sides(value: unknown) {
 	const parts = string(value).trim().split(/\s+/);
 	if (parts.length > 4 || !parts.every((part) => length.test(part))) return;

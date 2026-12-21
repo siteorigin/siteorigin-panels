@@ -335,3 +335,47 @@ test(
 		);
 	},
 );
+
+test(
+	'Configured heading markup keeps its level, classes and color or the complete widget',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		const data = layout([
+			{
+				title: 'High tide',
+				text: 'Check the tide table.',
+				panels_info: info(text, 0, { heading_color: '#234567' }),
+			},
+		]);
+		const result = await page.evaluate((data) => {
+			const api = window.SiteOriginPanels;
+			const source = api.read(data);
+			const settings = window.SiteOriginPanelsConfig.settings;
+			const previous = settings['title-html'];
+			try {
+				settings['title-html'] = '<h2 class="widget-title tidal-chart">{{title}}</h2>';
+				const html = wp.blocks.serialize([api.asGroup(source)]);
+				const parsed = wp.blocks.parse(html);
+				settings['title-html'] = '<h2><span>{{title}}</span></h2>';
+				const preserved = api.asGroup(source);
+				return { html, parsed, preserved };
+			} finally {
+				settings['title-html'] = previous;
+			}
+		}, data);
+		assert.match(result.html, /<h2\b[^>]*>High tide<\/h2>/);
+		const heading = flatten(result.parsed).find((b) => b.name === 'core/heading');
+		assert.ok(heading.isValid);
+		assert.equal(heading.attributes.level, 2);
+		assert.equal(heading.attributes.className, 'widget-title tidal-chart');
+		assert.equal(heading.attributes.style.color.text, '#234567');
+		const retained = flatten([result.preserved]).find((b) => b.name === blockName);
+		assert.equal(retained.attributes.panelsData.widgets[0].title, 'High tide');
+		assert.equal(
+			retained.attributes.panelsData.widgets[0].panels_info.style.heading_color,
+			'#234567',
+		);
+	},
+);

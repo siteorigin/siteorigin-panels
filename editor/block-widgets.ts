@@ -1,8 +1,8 @@
-import { hex, portableStyle } from './block-styles.ts';
+import { hex, portableStyle, widgetHeading } from './block-styles.ts';
 import { imageSource, type Attachments } from './block-media.ts';
 import { make, only, type Block } from './block-data.ts';
 import { editorFilter } from './hooks.ts';
-import { blockName, className, layoutClass, display } from './config.ts';
+import { blockName, className, config, layoutClass, display } from './config.ts';
 import {
 	bool,
 	detached,
@@ -235,17 +235,6 @@ export function convertWidget(
 		if (result.length && result.every((block) => block.isValid !== false)) return result;
 		return [];
 	}
-	const title = string(data.title);
-	const heading = () =>
-		title
-			? [
-					make('core/heading', {
-						level: 3,
-						content: encoded(title),
-						...(color ? { style: { color: { text: color } } } : {}),
-					}),
-				]
-			: [];
 	if (
 		id === 'WP_Widget_Custom_HTML' ||
 		id === 'WP_Widget_Text' ||
@@ -253,8 +242,9 @@ export function convertWidget(
 		id === 'SiteOrigin_Widget_Editor_Widget'
 	) {
 		const body = string(id === 'WP_Widget_Custom_HTML' ? data.content : data.text);
+		const heading = nativeTitle(data, color);
 		if (
-			/<[^>]+>|\[.+?\]/.test(title) ||
+			!heading ||
 			/<!--\s*\/?wp:|<(?:script|style|form|iframe|object|embed)\b|\[.+?\]/i.test(body)
 		)
 			return [];
@@ -262,16 +252,16 @@ export function convertWidget(
 			id === 'WP_Widget_Custom_HTML' ||
 			('autop' in data && !bool(data.autop)) ||
 			('filter' in data && !bool(data.filter) && !bool(data.visual));
-		return [...heading(), ...(raw ? [htmlBlock(body)] : textBlocks(body))];
+		return [...heading, ...(raw ? [htmlBlock(body)] : textBlocks(body))];
 	}
 	if (id === 'WP_Widget_Media_Image' || id === 'SiteOrigin_Widget_Image_Widget') {
 		const core = id === 'WP_Widget_Media_Image';
-		if (core && /<[^>]+>|\[.+?\]/.test(title)) return [];
 		const image = nativeImage(data, core, attachments);
 		if (!image) return core ? [] : registeredWidget(widget);
 		// A Bundle image title is an image attribute unless the widget
 		// explicitly displays it. It must never appear as an extra heading.
-		return core ? [...heading(), image] : [image];
+		const heading = core ? nativeTitle(data) : [];
+		return heading ? [...heading, image] : [];
 	}
 	if (id === 'SiteOrigin_Widget_Button_Widget') {
 		const button = nativeButton(data);
@@ -280,6 +270,26 @@ export function convertWidget(
 	if (id === 'SiteOrigin_Widget_Headline_Widget')
 		return nativeHeadline(data) ?? registeredWidget(widget);
 	return registeredWidget(widget);
+}
+
+function nativeTitle(data: Data, color?: unknown) {
+	const title = string(data.title);
+	if (!title) return [];
+	if (title === '0' || /<[^>]+>|\[.+?\]/.test(title)) return;
+	const wrapper = widgetHeading(config.settings['title-html']);
+	if (!wrapper) return;
+	const heading = make('core/heading', {
+		...wrapper,
+		content: encoded(title),
+		...(color ? { style: { color: { text: color } } } : {}),
+	});
+	if (
+		heading.attributes.level !== wrapper.level ||
+		(wrapper.className && heading.attributes.className !== wrapper.className) ||
+		(color && fields(fields(heading.attributes.style).color).text !== color)
+	)
+		return;
+	return [heading];
 }
 
 function nativeButton(data: Data) {

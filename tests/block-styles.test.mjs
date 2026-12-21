@@ -6,7 +6,32 @@ import {
 	inheritedAlignment,
 	nativeStyles,
 	portableStyle,
+	widgetHeading,
 } from '../editor/block-styles.ts';
+
+test('Widget titles keep the configured heading levels and simple class names', () => {
+	for (const level of [1, 2, 3, 4, 5, 6]) {
+		assert.deepEqual(widgetHeading(`<h${level}>{{title}}</h${level}>`), { level });
+	}
+	assert.deepEqual(widgetHeading(" <h4 class='widget-title   trail'> {{title}} </h4>"), {
+		level: 4,
+		className: 'widget-title trail',
+	});
+	for (const absent of ['', undefined, 'A template without a title']) {
+		assert.deepEqual(widgetHeading(absent), { level: 3, className: 'widget-title' });
+	}
+	for (const wrapper of [
+		'{{title}}',
+		'<p>{{title}}</p>',
+		'<h1>{{title}}</h2>',
+		'<h7>{{title}}</h7>',
+		'<h3>Fixed text {{title}}</h3>',
+		'<h3><em>{{title}}</em></h3>',
+		'<h3 class="trail" data-id="1">{{title}}</h3>',
+		'<h3>{{title}}</h3><h3>{{title}}</h3>',
+	])
+		assert.equal(widgetHeading(wrapper), undefined);
+});
 
 test('Conversion checks both the target schema and the attributes named by bindings', () => {
 	const attrs = {
