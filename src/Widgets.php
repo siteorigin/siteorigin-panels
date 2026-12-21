@@ -3,6 +3,8 @@ namespace SiteOrigin\Panels;
 
 /** Isolate mutable WP_Widget state between editor requests and sibling instances. */
 final class Widgets {
+	const CALENDARS = array( 'WP_Widget_Calendar', 'WP_Syntex\Polylang\Widgets\Calendar', 'PLL_Widget_Calendar' );
+
 	/** WordPress has used three identity formats for registrations by object. */
 	public static function catalogKey( $key, $widget ) {
 		if ( $key === spl_object_hash( $widget ) ) {
@@ -33,6 +35,15 @@ final class Widgets {
 		foreach ( $instances as $instance ) {
 			if ( $instance instanceof \WP_Widget && strcasecmp( $key, get_class( $instance ) ) === 0 ) {
 				return $instance;
+			}
+		}
+		if ( in_array( $key, self::CALENDARS, true ) ) {
+			// Polylang unregisters the core widget to supply translated queries.
+			// Resolve both directions without changing the stored class.
+			foreach ( $instances as $instance ) {
+				if ( $instance instanceof \WP_Widget_Calendar && $instance->id_base === 'calendar' ) {
+					return $instance;
+				}
 			}
 		}
 		// A dormant historic widget can still render stored instances without
@@ -143,6 +154,9 @@ final class Widgets {
 		$edited  += AdvancedFields::take( $widget, $input, $previous );
 		$options  = self::widgetOptions( $input, $previous );
 		$options += self::language( $input, $previous );
+		if ( $class === 'AMP_Widget_Text' && $widget && get_class( $widget ) === 'WP_Widget_Text' && isset( $input['amp'] ) ) {
+			$options['amp'] = self::clean( $input['amp'] );
+		}
 		if ( $limit ) {
 			$input = self::clean( $input );
 		}
@@ -152,8 +166,15 @@ final class Widgets {
 		$input   = self::coreDefaults( $widget, $input );
 		$changed = self::isolated(
 			$widget,
-			static function () use ( $widget, $input, $previous ) {
+			static function () use ( $widget, $input, $previous, $options ) {
 				$updated = $widget->update( $input, $previous );
+				if ( is_array( $updated ) ) {
+					// Text starts with the old instance, while other widgets build a
+					// fresh one. Give both the current option set before providers
+					// validate it. A provider may intentionally remove a value.
+					unset( $updated['extended_widget_opts'], $updated['pll_lang'] );
+					$updated = $options + $updated;
+				}
 				if ( isset( $input['extended_widget_opts'] ) && class_exists( 'WP_Widget_Options' ) ) {
 					// Widget Options distinguishes a layout update from a sidebar by this flag.
 					$input['siteorigin'] = true;
@@ -167,7 +188,6 @@ final class Widgets {
 		if ( ! is_array( $changed ) ) {
 			throw new \InvalidArgumentException( __( 'The widget did not return any settings.', 'siteorigin-panels' ) );
 		}
-		$changed += $options;
 		return $edited + ( $limit ? self::clean( $changed ) : $changed );
 	}
 
@@ -240,7 +260,11 @@ final class Widgets {
 			'WP_Widget_Tag_Cloud'       => $title + array( 'taxonomy' => 'post_tag' ),
 			'WP_Nav_Menu_Widget'        => $title + array( 'nav_menu' => 0 ),
 		);
-		foreach ( $defaults[ get_class( $widget ) ] ?? array() as $key => $empty ) {
+		$class    = get_class( $widget );
+		if ( in_array( $class, self::CALENDARS, true ) ) {
+			$class = 'WP_Widget_Calendar';
+		}
+		foreach ( $defaults[ $class ] ?? array() as $key => $empty ) {
 			$value = $values[ $key ] ?? $empty;
 			if ( ! is_scalar( $value ) ) {
 				throw new \InvalidArgumentException( __( 'An imported WordPress widget contains an invalid field.', 'siteorigin-panels' ) );

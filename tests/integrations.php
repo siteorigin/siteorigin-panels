@@ -88,6 +88,30 @@ try {
 	$expect( siteorigin_panels_photon_exclude_parallax( false, '', '<img data-siteorigin-parallax>' ) && ! siteorigin_panels_photon_exclude_parallax( false, '', array() ), 'Parallax image recognition failed.' );
 	$expect( ! siteorigin_panels_photon_exclude_parallax_srcset( true, '', array() ), 'Parallax source set should not be rewritten.' );
 	$expect( Widgets::registered( 'AMP_Widget_Text' ) instanceof WP_Widget_Text, 'Historic AMP Text has no core successor.' );
+	$amp = Widgets::update(
+		'AMP_Widget_Text',
+		array(
+			'text' => 'New',
+			'amp'  => array( 'custom' => 'café' ),
+		),
+		array(),
+		true
+	);
+	$expect( ( $amp['amp']['custom'] ?? null ) === 'café', 'An imported AMP widget lost its own settings.' );
+	$amp['amp']['custom'] = 'fjord';
+	$again                = Widgets::update(
+		'AMP_Widget_Text',
+		array(
+			'text' => 'Changed',
+			'amp'  => array( 'custom' => 'crête' ),
+		),
+		$amp,
+		true
+	);
+	$expect( ( $again['amp']['custom'] ?? null ) === 'crête' && $again['text'] === 'Changed', 'An AMP widget could not update its own settings.' );
+	$calendar = Widgets::registered( 'WP_Widget_Calendar' );
+	$expect( $calendar === Widgets::registered( 'PLL_Widget_Calendar' ), 'A Polylang 3.7 calendar could not be opened.' );
+	$expect( $calendar instanceof WP_Widget_Calendar && $calendar === Widgets::registered( 'WP_Syntex\Polylang\Widgets\Calendar' ), 'Polylang Calendar could not be resolved after a plugin state change.' );
 	$input    = array(
 		'extended_widget_opts' => array(
 			'devices' => array(
@@ -101,6 +125,30 @@ try {
 	);
 	$settings = Widgets::update( 'WP_Widget_Text', $input, array(), true );
 	$expect( ! empty( $settings['extended_widget_opts']['devices']['mobile'] ) && ! isset( $settings['siteorigin'] ), 'A core widget discarded extension settings or retained the transient flag.' );
+	// REST requests may have no admin-only update callbacks. WP_Widget_Text
+	// also carries every previous field forward, including unselected options.
+	$revised = $input;
+	unset( $revised['extended_widget_opts']['devices']['mobile'] );
+	$revised['extended_widget_opts']['class']['classes'] = 'revised-coast';
+	$saved = Widgets::update( 'WP_Widget_Text', $revised, $settings, true );
+	$expect( ! isset( $saved['extended_widget_opts']['devices']['mobile'] ) && ( $saved['extended_widget_opts']['class']['classes'] ?? '' ) === 'revised-coast', 'A second save retained the first device settings.' );
+	$missing = Widgets::update( 'WP_Widget_Text', array( 'text' => 'New text only' ), $saved, true );
+	$expect( $missing['extended_widget_opts'] === $saved['extended_widget_opts'], 'Omitting the provider panel cleared its settings.' );
+	$all = Widgets::update( 'WP_Widget_Text', array( 'pll_lang' => '0' ), array( 'pll_lang' => 'fr' ), true );
+	$expect( ! isset( $all['pll_lang'] ), 'A second save could not clear the language outside the admin.' );
+	$filter = static function ( $value, $new, $prior ) {
+		if ( ! empty( $prior['extended_widget_opts']['devices']['mobile'] ) ) {
+			unset( $value['extended_widget_opts'] );
+		}
+		return $value;
+	};
+	add_filter( 'widget_update_callback', $filter, PHP_INT_MAX, 3 );
+	try {
+		$filtered = Widgets::update( 'WP_Widget_Text', $revised, $settings, true );
+		$expect( ! isset( $filtered['extended_widget_opts'] ), 'A callback could not remove extension data.' );
+	} finally {
+		remove_filter( 'widget_update_callback', $filter, PHP_INT_MAX );
+	}
 	if ( class_exists( 'WP_Widget_Options' ) ) {
 		$providers[]                = 'Widget Options';
 		$withOptions                = $doc;
