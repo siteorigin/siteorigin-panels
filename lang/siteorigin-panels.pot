@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T14:09:13+00:00\n"
+"POT-Creation-Date: 2026-12-21T14:12:11+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -82,45 +82,49 @@ msgstr ""
 msgid "Choose an existing post."
 msgstr ""
 
-#: src/Abilities.php:257
+#: src/Abilities.php:234
+msgid "Recover the unreadable layout before updating it."
+msgstr ""
+
+#: src/Abilities.php:261
 msgid "Choose a valid block_index from layout-get."
 msgstr ""
 
-#: src/Abilities.php:288
+#: src/Abilities.php:292
 msgid "The selected layout is no longer present."
 msgstr ""
 
-#: src/Abilities.php:305
+#: src/Abilities.php:309
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:316
-#: src/Admin.php:330
+#: src/Admin.php:317
+#: src/Admin.php:331
 msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
-#: src/Admin.php:325
+#: src/Admin.php:326
 msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
 msgstr ""
 
-#: src/Admin.php:376
+#: src/Admin.php:377
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:403
+#: src/Admin.php:404
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:407
+#: src/Admin.php:408
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:410
+#: src/Admin.php:411
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:434
+#: src/Admin.php:435
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
@@ -963,52 +967,52 @@ msgstr ""
 msgid "Watch video"
 msgstr ""
 
-#: src/Home.php:28
-#: src/Home.php:197
+#: src/Home.php:27
+#: src/Home.php:199
 msgid "Home Page Builder"
 msgstr ""
 
-#: src/Home.php:29
+#: src/Home.php:28
 msgid "Home Page"
 msgstr ""
 
-#: src/Home.php:103
+#: src/Home.php:102
 msgid "You cannot edit or publish this home page."
 msgstr ""
 
-#: src/Home.php:107
+#: src/Home.php:106
 msgid "The home page changed while you were editing. Reload and try again."
 msgstr ""
 
-#: src/Home.php:118
+#: src/Home.php:117
 msgid "The home page layout is incomplete. No changes were saved."
 msgstr ""
 
-#: src/Home.php:126
+#: src/Home.php:125
 msgid "Home"
 msgstr ""
 
-#: src/Home.php:199
+#: src/Home.php:201
 msgid "This layout needs to be recovered before it can be edited."
 msgstr ""
 
-#: src/Home.php:203
+#: src/Home.php:205
 msgid "Home page saved."
 msgstr ""
 
-#: src/Home.php:209
+#: src/Home.php:211
 msgid "Publish this page as the site home page"
 msgstr ""
 
-#: src/Home.php:211
+#: src/Home.php:213
 msgid "Edit page details"
 msgstr ""
 
-#: src/Home.php:213
+#: src/Home.php:215
 msgid "Disabling this home page saves it as a draft and restores the previous front page when available."
 msgstr ""
 
-#: src/Home.php:215
+#: src/Home.php:217
 msgid "Save home page"
 msgstr ""
 
@@ -2197,7 +2201,7 @@ msgstr ""
 msgid "An imported WordPress widget contains an invalid field."
 msgstr ""
 
-#: src/Widgets.php:324
+#: src/Widgets.php:325
 msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
