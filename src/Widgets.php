@@ -146,7 +146,7 @@ final class Widgets {
 		return self::clean( self::prepare( self::clean( $data ), $prior ) );
 	}
 
-	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array() ): array {
+	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array(), $report = null ): array {
 		$doc = Layout::forWrite( $data, $old );
 		if ( $doc === null || $depth > Layout::MAX_DEPTH ) {
 			throw new \InvalidArgumentException( __( 'This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels' ) );
@@ -206,6 +206,9 @@ final class Widgets {
 			// Preserve the original order of surviving options. An order change
 			// alone can mark an imported block dirty every time it is opened.
 			$doc['widgets'][ $i ] = array_replace( array_intersect_key( $widget, $values ), $values );
+			if ( $report ) {
+				$report->widget( $i, $doc['widgets'][ $i ] );
+			}
 		}
 		return $doc;
 	}

@@ -58,7 +58,7 @@ final class LayoutChanges {
 		return $next;
 	}
 
-	public static function prepare( array $input, array $old, $post, string $storage, array &$kept ): array {
+	public static function prepare( array $input, array $old, $post, string $storage, array &$kept, $report = null ): array {
 		$input = BeforeWrite::detach( $input );
 		unset( $input['sanitize_signature'] );
 		if ( is_array( $input['widgets'] ?? null ) ) {
@@ -79,7 +79,11 @@ final class LayoutChanges {
 			throw new \InvalidArgumentException( __( 'A layout requires grids and grid_cells with a valid row and cell for each widget.', 'siteorigin-panels' ) );
 		}
 		$data['widgets'] = self::preserve( $data['widgets'], (array) ( $old['widgets'] ?? array() ), $kept );
-		$data            = Widgets::prepare( $data, $old, true, 0, $kept );
+		if ( $report ) {
+			$report->next();
+			$report->start( $data );
+		}
+		$data = Widgets::prepare( $data, $old, true, 0, $kept, $report );
 		if ( $storage === 'meta' ) {
 			if ( siteorigin_panels_setting( 'sidebars-emulator' ) ) {
 				$data['widgets'] = Sidebars::single()->generate_sidebar_widget_ids( $data['widgets'], $post->ID );
@@ -88,7 +92,7 @@ final class LayoutChanges {
 				}
 			}
 		}
-		$data = StyleFields::forSave( $data, true );
+		$data = StyleFields::forSave( $data, true, $report );
 		if ( $storage === 'meta' ) {
 			$filtered = BeforeWrite::detach( apply_filters( 'siteorigin_panels_data_pre_save', $data, $post, $post->ID ) );
 			if ( $filtered !== $data ) {

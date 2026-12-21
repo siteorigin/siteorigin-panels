@@ -20,6 +20,7 @@ This record links older commits on the develop branch to observable behavior in 
 | Premium 0378204a | The post type builder uses a boolean to decide whether to inherit a template change or retain a user's edit. A core widget discards settings it does not own, so the flag must stay separate from those settings. | tests/editor-saves.php checks both boolean values and late type registration. |
 | c2df684c, 65cb31c4, 5f8f372c | Layout exports from 2.29.9 through 2.32.1 can be double encoded. Accept up to three JSON layers, stop on scalar values, and preserve quotes and backslashes on download. | tests/library.php and tests/wordpress-patterns.browser.mjs exercise temporary uploads and the actual classic AJAX responses. |
 | dc36ebad, 38d7ab72, 65509360 | The directory paginates its own results. Keep all entries it returned, distinguish network failure from an empty page and reset the expansion state of cloned field groups. | tests/library.php uses a local HTTP transport fixture, including consent, revocation, cache isolation and search. |
+| 3bbde13d, 00747396, 9d070049, 73e88eec | When save filters remove markup, extensions need to know where it changed without receiving private widget contents. A moved element is still present, and duplicate widget IDs are ambiguous. Hook exceptions must not leave later notifications broken. | tests/markup.php covers REST, WordPress save filters, Abilities, mixed permissions, nested blocks, interrupted listeners and a vetoed write. |
 
 ## Reviewing changes
 

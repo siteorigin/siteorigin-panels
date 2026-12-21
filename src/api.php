@@ -24,6 +24,7 @@ foreach ( array(
 	'SiteOrigin_Panels_Styles_Admin'            => 'StyleFields',
 	'SiteOrigin_Panels_Admin'                   => 'Admin',
 	'SiteOrigin_Panels_Admin_Layouts'           => 'Library',
+	'SiteOrigin_Panels_Markup_Removal'          => 'Markup',
 	'SiteOrigin_Panels_Compat_Layout_Block'     => 'Blocks',
 	'SiteOrigin_Panels_Abilities'               => 'Abilities',
 	'SiteOrigin_Panels_AI_Exposure'             => 'Layouts',

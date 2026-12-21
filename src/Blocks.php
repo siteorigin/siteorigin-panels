@@ -2,10 +2,11 @@
 namespace SiteOrigin\Panels;
 
 final class Blocks {
-	const BLOCK_NAME         = Editor::BLOCK;
-	private static $depth    = 0;
-	private static $saving   = false;
-	private static $prepared = array();
+	const BLOCK_NAME           = Editor::BLOCK;
+	private static $depth      = 0;
+	private static $saving     = array();
+	private static $prepared   = array();
+	private static $restWrites = array();
 
 	/** Recognize only the exact final document that already passed the ability filters. */
 	public static function storePrepared( int $id, string $body ) {
@@ -52,17 +53,29 @@ final class Blocks {
 	}
 
 	public static function check( $post, $request ) {
-		if ( is_wp_error( $post ) || ! isset( $post->post_content ) || ! has_block( self::BLOCK_NAME, $post->post_content ) ) {
+		if ( is_wp_error( $post ) || ! is_string( $post->post_content ?? null ) || ! has_block( self::BLOCK_NAME, $post->post_content ) ) {
 			return $post;
 		}
+		$id  = (int) ( $post->ID ?? $request['id'] ?? 0 );
+		$key = self::writer( $id );
+		if ( ( self::$restWrites[ $key ] ?? null ) === hash( 'sha256', $post->post_content ) ) {
+			return $post;
+		}
+		$report = new BlockReport();
 		try {
-			$id     = (int) ( $post->ID ?? $request['id'] ?? 0 );
-			$before = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
-			self::map( parse_blocks( $post->post_content ), true, $before ? parse_blocks( $before ) : array() );
+			$before             = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
+			$post->post_content = self::sanitizeContent( $post->post_content, $before, false, '', $report );
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'invalid_panels_layout', $error->getMessage(), array( 'status' => 400 ) );
+		} finally {
+			$report->finish( $id, 'rest_pre_insert' );
 		}
+		self::$restWrites[ $key ] = hash( 'sha256', $post->post_content );
 		return $post;
+	}
+
+	private static function writer( int $id ): string {
+		return $id . ':' . get_current_user_id() . ':' . (int) current_user_can( 'unfiltered_html' );
 	}
 
 	/** Decode imported attributes before core applies the block.json object schema. */
@@ -125,29 +138,41 @@ final class Blocks {
 	}
 
 	public static function post( $data, $postarr, $unfiltered = array() ) {
-		if ( self::$saving || empty( $data['post_content'] ) || in_array( $data['post_type'] ?? '', array( 'revision', 'customize_changeset' ), true ) ) {
+		if ( ! is_string( $data['post_content'] ?? null ) || in_array( $data['post_type'] ?? '', array( 'revision', 'customize_changeset' ), true ) ) {
 			return $data;
 		}
-		$content = wp_unslash( $data['post_content'] );
-		if ( ! has_block( self::BLOCK_NAME, $content ) ) {
+		$content  = wp_unslash( $data['post_content'] );
+		$original = is_string( $unfiltered['post_content'] ?? null ) ? wp_unslash( $unfiltered['post_content'] ) : '';
+		if ( ! has_block( self::BLOCK_NAME, $content ) && ! has_block( self::BLOCK_NAME, $original ) ) {
 			return $data;
 		}
-		$id  = (int) ( $postarr['ID'] ?? 0 );
-		$old = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
-		if ( $content === $old || ( self::$prepared[ $id ] ?? null ) === $content ) {
+		$id     = (int) ( $postarr['ID'] ?? 0 );
+		$key    = self::writer( $id );
+		$old    = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
+		$active = $key . ':' . hash( 'sha256', $content );
+		if ( isset( self::$saving[ $active ] ) || count( self::$saving ) > Layout::MAX_DEPTH ) {
+			$data['post_content'] = wp_slash( $old );
 			return $data;
 		}
-		self::$saving = true;
+		$submitted = $original ?: $content;
+		$validated = ( self::$prepared[ $id ] ?? null ) === $submitted || ( self::$restWrites[ $key ] ?? null ) === hash( 'sha256', $submitted );
+		unset( self::$restWrites[ $key ] );
+		$report                  = new BlockReport();
+		self::$saving[ $active ] = true;
 		try {
-			$original   = is_string( $unfiltered['post_content'] ?? null ) ? wp_unslash( $unfiltered['post_content'] ) : '';
-			$normalized = self::sanitizeContent( $content, $old, ! current_user_can( 'unfiltered_html' ), $original );
+			$report->filtered( $original, $content );
+			if ( ! has_block( self::BLOCK_NAME, $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
+				return $data;
+			}
+			$normalized = self::sanitizeContent( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $report );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {
 			$data['post_content'] = wp_slash( $old );
 			Admin::notice( $error->getMessage() );
 		} finally {
-			self::$saving = false;
+			unset( self::$saving[ $active ] );
+			$report->finish( $id, 'wp_insert_post_data' );
 		}
 		return $data;
 	}
@@ -174,18 +199,21 @@ final class Blocks {
 		return $new;
 	}
 
-	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '' ): string {
+	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null ): string {
 		$previous = $before && has_block( self::BLOCK_NAME, $before ) ? parse_blocks( $before ) : array();
 		$blocks   = parse_blocks( $content );
 		$input    = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
-		$next     = self::map( $blocks, false, $previous, $repair, $input );
+		$next     = self::map( $blocks, $previous, $repair, $input, $report );
 		return BlockSpans::rewrite( $content, $blocks, $next );
 	}
 
-	private static function map( array $blocks, bool $verify, array $previous, bool $repair = false, array $submitted = array() ): array {
+	private static function map( array $blocks, array $previous, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false ): array {
 		foreach ( $blocks as $index => $node ) {
 			$old = $previous[ $index ] ?? array();
 			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
+				if ( $report ) {
+					$report->next();
+				}
 				$attrs = (array) $node['attrs'];
 				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() ) {
 					continue;
@@ -198,17 +226,23 @@ final class Blocks {
 				if ( ! $input ) {
 					throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
 				}
-				if ( $verify ) {
-					continue;
-				}
 				if ( $repair ) {
 					$input = BlockInputs::repair( $input, Layout::decode( $submitted[ $index ]['attrs']['panelsData'] ?? null ) );
 				}
-				$filtered         = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
-				$next             = $filtered === $input ? Widgets::prepare( $input, $prior ) : Widgets::prepare( $filtered, $prior, true );
-				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $filtered !== $input ), $attrs );
+				unset( $input['sanitize_signature'] );
+				if ( $prior === $input && ! $untrusted ) {
+					$blocks[ $index ] = self::block( $input, $attrs );
+					continue;
+				}
+				$filtered = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
+				$limit    = $untrusted || $filtered !== $input;
+				if ( $report ) {
+					$report->start( $filtered );
+				}
+				$next             = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $report );
+				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $limit, $report ), $attrs );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
-				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $verify, $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array() );
+				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $old['innerBlocks'] ?? array(), $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted );
 			}
 		}
 		return $blocks;
@@ -254,7 +288,33 @@ final class Blocks {
 	}
 
 	public function sanitize_blocks( $block ) {
-		return self::map( array( $block ), false, array() )[0];
+		return self::map( array( $block ), array() )[0];
+	}
+
+	public function sanitize_block_untrusted( $block ) {
+		return self::map( array( $block ), array(), false, array(), null, true )[0];
+	}
+
+	public static function prepareAbility( array $next, array $old, $post, int $index, array &$kept ): array {
+		$report = new BlockReport();
+		try {
+			return LayoutChanges::prepare( $next, $old, $post, 'block', $kept, $report );
+		} finally {
+			$report->finish( $post->ID, 'ability', $index );
+		}
+	}
+
+	public function sanitize_block_for_layout_update( $block, $post_id, $block_index, $stored = null, $object_keys = array() ) {
+		$attrs = $block['attrs'] ?? array();
+		$input = Layout::decode( $attrs['panelsData'] ?? null );
+		if ( ! $input ) {
+			return $block;
+		}
+		$kept = array();
+		$post = get_post( $post_id ) ?: (object) array( 'ID' => (int) $post_id );
+		$data = self::prepareAbility( $input, (array) $stored, $post, (int) $block_index, $kept );
+		BeforeWrite::run( $data, $post_id, 'block', $block_index );
+		return self::block( $data, $attrs );
 	}
 
 	public function sanitize_block( $block ) {

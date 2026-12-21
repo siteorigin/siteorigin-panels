@@ -14,14 +14,17 @@ final class StyleFields {
 	}
 
 	/** Apply the extension migration once at the document boundary, never on a preview. */
-	public static function forSave( array $document, bool $restrict = false ): array {
-		$normalized = self::single()->sanitize_all( $document );
+	public static function forSave( array $document, bool $restrict = false, $report = null ): array {
+		$normalized = self::single()->sanitize_all( $document, $report );
 		$valid      = Layout::forWrite( $normalized, $document );
 		if ( ! $valid ) {
 			throw new \InvalidArgumentException( __( 'A style extension returned an incomplete layout. The saved document was kept.', 'siteorigin-panels' ) );
 		}
 		if ( $valid !== $document && ( $restrict || ! current_user_can( 'unfiltered_html' ) ) ) {
 			$valid = self::cleanChanges( $document, $valid );
+		}
+		if ( $report ) {
+			$report->snapshot( $valid );
 		}
 		return $valid;
 	}

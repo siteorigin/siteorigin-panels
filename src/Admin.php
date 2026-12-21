@@ -178,7 +178,7 @@ final class Admin {
 			unset( $meta['raw'] );
 			$values['panels_info'] = $meta;
 			if ( is_callable( $callback ) ) {
-				$callback( $i, $values );
+				$callback( $i, $widget, $values );
 			}
 			$out[ $i ] = $values;
 		}

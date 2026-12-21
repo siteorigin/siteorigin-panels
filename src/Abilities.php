@@ -205,7 +205,7 @@ final class Abilities {
 		$before         = $blocks;
 		$attrs          = $blocks[ $key ]['attrs'];
 		$kept           = array();
-		$data           = LayoutChanges::prepare( $next, Layout::decode( $attrs['panelsData'] ) ?: array(), $post, 'block', $kept );
+		$data           = Blocks::prepareAbility( $next, Layout::decode( $attrs['panelsData'] ) ?: array(), $post, $index, $kept );
 		$blocks[ $key ] = Blocks::block( $data, $attrs );
 		$serialized     = BlockSpans::rewrite( $post->post_content, $before, $blocks );
 		if ( ! current_user_can( 'unfiltered_html' ) ) {

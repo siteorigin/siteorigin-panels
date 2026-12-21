@@ -123,10 +123,13 @@ trait StyleValues {
 		);
 	}
 
-	public function sanitize_all( $panels_data ) {
+	public function sanitize_all( $panels_data, $report = null ) {
 		$watch                   = $this->migrationObserver;
 		$this->migrationObserver = null;
 		$migrated                = apply_filters( 'siteorigin_panels_data_migration', $panels_data );
+		if ( $report ) {
+			$report->snapshot( $migrated );
+		}
 		if ( $watch ) {
 			$watch( $migrated );
 		}
