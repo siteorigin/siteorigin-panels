@@ -14,14 +14,16 @@ import { Preview } from './preview.tsx';
 import { copied, download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
 import { Busy, Button, Dialog, Icon, Message, Search, Switch, columnName, rowName } from './ui.tsx';
 
-const { __, sprintf } = wp.i18n;
+const { __, _n, sprintf } = wp.i18n;
 const { useEffect, useState, useRef } = wp.element;
 
 function summary(page: Page) {
-	return sprintf(
-		__('%1$d rows · %2$d widgets', 'siteorigin-panels'),
-		page.rows.length,
-		targets(page).length,
+	const rows = page.rows.length;
+	const widgets = targets(page).length;
+	return (
+		sprintf(_n('%d row', '%d rows', rows, 'siteorigin-panels'), rows) +
+		' · ' +
+		sprintf(_n('%d widget', '%d widgets', widgets, 'siteorigin-panels'), widgets)
 	);
 }
 

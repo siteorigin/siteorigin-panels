@@ -85,7 +85,7 @@ function input(value: unknown): History | null {
 
 function downloadable(value: unknown): string {
 	try {
-		return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+		return typeof value === 'string' ? value : JSON.stringify(value);
 	} catch {
 		return '';
 	}
@@ -224,7 +224,7 @@ function Editor({
 	function publish(next: History, label: string) {
 		if (!hostState.current || hostState.current === next) return;
 		const data = write(current(next));
-		changed.current = typeof value === 'string' ? JSON.stringify(data) : downloadable(data);
+		changed.current = downloadable(data);
 		onChange(data);
 		hostState.current = next;
 		render(next);
@@ -800,9 +800,12 @@ function Editor({
 							<Preview page={page} device={device} live edit={editWidget} />
 						</div>
 					</div>
+					{/* WordPress opens nested dialogs inside the parent modal context.
+					    Sibling modals dismiss each other. */}
+					{modal && renderModal(modal, history)}
 				</Dialog>
 			)}
-			{modal && renderModal(modal, history)}
+			{!live && modal && renderModal(modal, history)}
 		</div>
 	);
 }

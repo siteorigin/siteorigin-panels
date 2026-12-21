@@ -1,4 +1,5 @@
 import { registerBlock } from './block.tsx';
+import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config } from './config.ts';
 import { bool, read, write, type Layout } from './layout.ts';
@@ -48,15 +49,34 @@ function hasRows(value: unknown) {
 		return true;
 	}
 }
-function saveForm(form: HTMLFormElement) {
-	const button = form.querySelector<HTMLButtonElement>(
-		'#save-post:not([disabled]),#publish:not([disabled])',
-	);
-	if (button) {
-		button.click();
+function saveForm(form: HTMLFormElement, home: boolean, quickLink: boolean) {
+	if (home) {
+		form.requestSubmit();
 		return;
 	}
-	form.requestSubmit?.();
+	// Never substitute Publish for a disabled Save Draft. Only Update is safe
+	// when a post is already published, scheduled or private.
+	const original = form.querySelector<HTMLInputElement>('#original_post_status')?.value;
+	const update = !!original && ['publish', 'private', 'future'].includes(original);
+	const button = form.querySelector<HTMLButtonElement>(update ? '#publish' : '#save-post');
+	if (!button || button.disabled)
+		throw Error(
+			__(
+				'Close the live editor and use the page save controls to save your changes.',
+				'siteorigin-panels',
+			),
+		);
+	let field: HTMLInputElement | undefined;
+	if (quickLink) {
+		field = document.createElement('input');
+		field.type = 'hidden';
+		field.name = 'so_live_editor';
+		field.value = '1';
+		form.append(field);
+	}
+	button.click();
+	// A prevented submit must not affect later saves outside Live Editor.
+	if (field) window.setTimeout(() => field?.remove(), 0);
 }
 function intent(container: HTMLElement, next: 'classic' | 'block' | 'cancel') {
 	let field = container.querySelector<HTMLInputElement>('input[name="so_panels_intent"]');
@@ -212,7 +232,11 @@ function initialize(container: HTMLElement, options: Options) {
 								}
 							: undefined
 					}
-					save={parentForm && (isPost || home) ? () => saveForm(parentForm) : undefined}
+					save={
+						parentForm && (isPost || home)
+							? () => saveForm(parentForm, home, !!live)
+							: undefined
+					}
 				/>
 				{existing && <ImportExisting commands={commands} done={() => original(false)} />}
 			</>
@@ -268,6 +292,8 @@ export const api = {
 	get: (container: HTMLElement) => mounted.get(container),
 	read,
 	write,
+	asGroup,
+	fromBlocks,
 };
 declare global {
 	interface Window {

@@ -1,0 +1,386 @@
+/**
+ * Browser tests write only to new draft pages in an explicitly opted-in site.
+ * Run on the English WordPress editor with the default Page Builder settings.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { session, skip, url } from './browser/session.mjs';
+
+const blockName = 'siteorigin-panels/layout-block';
+const title = 'Builder browser test';
+const control = (root, name) => root.getByRole('button', { name, exact: true });
+const dialog = (page) => page.locator('.sop-modal').last();
+const textbox = (page, name) => dialog(page).getByRole('textbox', { name, exact: true });
+const apply = (page) => dialog(page).locator('.sop-main-actions .sop-primary').click();
+const form = (page) => page.locator('[data-so-post] > textarea[name="panels_data"]');
+const layout = async (page) => JSON.parse(await form(page).inputValue());
+const classic = (page) => page.locator('[data-so-post] .sop-builder').first();
+const newClassic = urlPart('post-new.php?post_type=page&siteorigin_panels=1');
+function urlPart(path) {
+	return 'wp-admin/' + path;
+}
+async function open(page, path) {
+	await page.goto(url(urlPart(path)), { waitUntil: 'domcontentloaded' });
+	await page.waitForFunction(() => !!window.SiteOriginPanels);
+}
+
+async function draft(page) {
+	await page.goto(url(newClassic), { waitUntil: 'domcontentloaded' });
+	const board = classic(page);
+	await board.waitFor();
+	await page.locator('#title').fill(title);
+	assert.equal(await form(page).isDisabled(), true, 'Original textarea stays untouched on load');
+	return board;
+}
+async function saveClassic(page) {
+	const postId = Number(await page.locator('#post_ID').inputValue());
+	await Promise.all([
+		page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+		page.locator('#save-post').click(),
+	]);
+	await page.waitForFunction(() => !!window.SiteOriginPanels);
+	return postId;
+}
+async function addText(page, board, heading, body, index = 0) {
+	await board.locator('.sop-add-widget').nth(index).click();
+	await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+	await textbox(page, 'Title').fill(heading);
+	await textbox(page, 'Text').fill(body);
+	await apply(page);
+}
+async function menu(board, label, item) {
+	await control(board, label).click();
+	await board.getByRole('menuitem', { name: item, exact: true }).click();
+}
+async function dismissNotices(page) {
+	await page.waitForFunction(() => wp.data.select('core/editor')?.getCurrentPostId?.());
+	// WordPress shows its welcome guide and page-pattern chooser on a fresh install.
+	await page.evaluate(() => {
+		const prefs = wp.data.dispatch('core/preferences');
+		for (const context of ['core', 'core/edit-post']) {
+			for (const key of ['welcomeGuide', 'showWelcomeGuide', 'enableChoosePatternModal'])
+				prefs.set(context, key, false);
+		}
+	});
+	const close = page
+		.locator(
+			'.components-modal__screen-overlay:not(:has(.sop-modal)) .components-modal__header button',
+		)
+		.first();
+	if (await close.isVisible()) await close.click();
+}
+async function gutenberg(page, postId) {
+	await open(
+		page,
+		postId
+			? 'post.php?post=' + postId + '&action=edit'
+			: 'post-new.php?post_type=page&block-editor=1',
+	);
+	await dismissNotices(page);
+	await page.waitForFunction(() => wp.blocks.getBlockType('siteorigin-panels/layout-block'));
+	// Block API 3 normally runs inside an iframe. Classic meta boxes can
+	// still cause WordPress to render the canvas in the main document.
+	await page
+		.locator('iframe[name="editor-canvas"], .block-editor-writing-flow')
+		.first()
+		.waitFor();
+	const canvas = (await page.locator('iframe[name="editor-canvas"]').count())
+		? page.frameLocator('iframe[name="editor-canvas"]')
+		: page;
+	return canvas.locator('[data-so-editor="block"]').first();
+}
+const getBlocks = (page) => page.evaluate(() => wp.data.select('core/block-editor').getBlocks());
+const post = async (page, id) =>
+	page.evaluate((id) => wp.apiFetch({ path: '/wp/v2/pages/' + id + '?context=edit' }), id);
+async function insert(page, attributes = {}) {
+	await page.evaluate(
+		({ name, attributes, title }) => {
+			wp.data.dispatch('core/editor').editPost({ title });
+			wp.data
+				.dispatch('core/block-editor')
+				.insertBlocks(wp.blocks.createBlock(name, attributes));
+		},
+		{ name: blockName, attributes, title },
+	);
+}
+async function saveBlock(page) {
+	const postId = await page.evaluate(async () => {
+		const editor = wp.data.select('core/editor');
+		await wp.data.dispatch('core/editor').savePost();
+		if (!editor.didPostSaveRequestSucceed()) throw Error('WordPress failed to save this page.');
+		return editor.getCurrentPostId();
+	});
+	assert.equal((await post(page, postId)).status, 'draft');
+	return postId;
+}
+
+test(
+	'Classic, live editor, Layout block, native blocks and undo preserve a real page',
+	{ skip, timeout: 100000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		assert.equal(await form(page).isEnabled(), true);
+		await addText(page, board, 'Wind & rain', 'A walk by the water.');
+		await board.locator('.sop-add-widget').last().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
+		await textbox(page, 'Title:').fill('More stories');
+		await apply(page);
+		await control(board, 'Live editor').click();
+		const frame = page.frameLocator('iframe.sop-frame');
+		await frame.getByText('Wind & rain').waitFor();
+		await control(dialog(page), 'Mobile').click();
+		assert.equal(
+			await page.locator('iframe.sop-frame').evaluate((el) => el.style.width),
+			'390px',
+		);
+		await frame.locator('[data-so-edit="0"]').click();
+		await textbox(page, 'Title').fill('Wind & sunshine');
+		await apply(page);
+		await frame.getByText('Wind & sunshine').waitFor();
+		await control(dialog(page), 'Close').last().click();
+
+		const postId = await saveClassic(page);
+		await board.waitFor();
+		assert.equal(await form(page).isDisabled(), true);
+		const data = await layout(page);
+		assert.deepEqual(
+			data.widgets.map((w) => w.title),
+			['Wind & sunshine', 'More stories'],
+		);
+		assert.equal(data.widgets[1].panels_info.class, 'WP_Widget_Categories');
+		const saved = await post(page, postId);
+		assert.equal(saved.status, 'draft');
+		assert.match(saved.content.raw, /A walk by the water/);
+		assert.match(saved.content.rendered, /Wind &amp; sunshine/);
+
+		await menu(board, 'More layout actions', 'Convert to Layout block');
+		await apply(page);
+		assert.equal(await page.locator('[name="so_panels_intent"]').inputValue(), 'block');
+		await saveClassic(page);
+		const block = await gutenberg(page, postId);
+		await block.waitFor();
+		const converted = (await getBlocks(page))[0];
+		assert.equal(converted.name, blockName);
+		assert.equal(converted.isValid, true);
+		assert.match(converted.attributes.soFallback, /A walk by the water/);
+		assert.deepEqual(
+			converted.attributes.panelsData.widgets.map((w) => w.title),
+			data.widgets.map((w) => w.title),
+		);
+		if (await block.locator('.sop-preview-edit').count())
+			await block.locator('.sop-preview-edit').click();
+		await block.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('The tide turns');
+		await apply(page);
+		await saveBlock(page);
+		await gutenberg(page, postId);
+		await block.waitFor();
+		const updated = (await getBlocks(page))[0];
+		assert.equal(updated.isValid, true);
+		assert.match(updated.attributes.soFallback, /The tide turns/);
+		assert.doesNotMatch(updated.attributes.soFallback, /Wind &amp; sunshine/);
+		if (await block.locator('.sop-preview-edit').count())
+			await block.locator('.sop-preview-edit').click();
+		await menu(block, 'More layout actions', 'Convert to WordPress blocks');
+		await apply(page);
+		const group = (await getBlocks(page))[0];
+		assert.equal(group.name, 'core/group');
+		assert.equal(group.innerBlocks[0].name, 'core/columns');
+		const columns = group.innerBlocks[0].innerBlocks;
+		assert.deepEqual(
+			columns.map((c) => c.name),
+			['core/column', 'core/column'],
+		);
+		assert.deepEqual(
+			columns[0].innerBlocks.map((b) => b.name),
+			['core/heading', 'core/paragraph'],
+		);
+		assert.equal(
+			columns[1].innerBlocks[0].name,
+			blockName,
+			'A dynamic PHP widget keeps its original editor',
+		);
+		await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		assert.deepEqual(
+			(await getBlocks(page))[0].attributes.panelsData,
+			updated.attributes.panelsData,
+		);
+	},
+);
+
+test(
+	'New and legacy Gutenberg blocks load, save and refresh portable content',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Café', 'This is the first edition.');
+		const id = await saveBlock(page);
+		const raw = (await post(page, id)).content.raw;
+		assert.match(raw, /<!-- wp:siteorigin-panels\/layout-block/);
+		assert.match(
+			raw,
+			/This is the first edition\.[^]*<!-- \/wp:siteorigin-panels\/layout-block -->/,
+		);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const block = (await getBlocks(page))[0];
+		assert.equal(block.isValid, true);
+		assert.equal(block.attributes.panelsData.widgets[0].title, 'Café');
+		const valid = await page.evaluate((attrs) => {
+			const legacy = wp.blocks.serialize([
+				wp.blocks.createBlock('siteorigin-panels/layout-block', {
+					panelsData: attrs.panelsData,
+					contentPreview: '<h3>Legacy preview</h3>',
+				}),
+			]);
+			const parsed = wp.blocks.parse(legacy);
+			return {
+				valid: parsed[0].isValid,
+				raw: legacy,
+				title: parsed[0].attributes.panelsData.widgets[0].title,
+			};
+		}, block.attributes);
+		assert.match(valid.raw, /\/-->$/);
+		assert.equal(valid.valid, true);
+		assert.equal(valid.title, 'Café');
+	},
+);
+
+test(
+	'Row styles, pointer and keyboard moves, history and file exchange preserve content',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Add row').first().click();
+		await textbox(page, 'Row label').fill('Introduction');
+		await control(dialog(page), 'Row styles').click();
+		await dialog(page).getByRole('searchbox').fill('Background color');
+		await textbox(page, 'Background color').fill('#e5eef4');
+		await apply(page);
+		const read = () => layout(page);
+		assert.equal((await read()).grids[0].style.background, '#e5eef4');
+		const divider = board.getByRole('separator');
+		await divider.press('Shift+ArrowRight');
+		assert.ok(Math.abs((await read()).grid_cells[0].weight - 0.55) < 1e-7);
+		await control(board, 'Undo').click();
+		assert.equal((await read()).grid_cells[0].weight, 0.5);
+		await control(board, 'Redo').click();
+		assert.equal((await read()).grid_cells[0].weight, 0.55);
+		await addText(page, board, 'First', 'Move me.');
+		await addText(page, board, 'Second', 'Keep me.');
+		const handle = board.locator('.sop-card .sop-handle').last();
+		await handle.press('ArrowUp');
+		assert.deepEqual(
+			(await read()).widgets.map((w) => w.title),
+			['Second', 'First'],
+		);
+		const source = board.locator('.sop-card .sop-handle').first();
+		const target = board.locator('.sop-column').last();
+		await source.dragTo(target);
+		assert.deepEqual(
+			(await read()).widgets.map((w) => [w.title, w.panels_info.cell]),
+			[
+				['First', 0],
+				['Second', 1],
+			],
+		);
+		assert.equal(
+			await page.locator('.sop-modal').count(),
+			0,
+			'Release after drag must not open the move dialog',
+		);
+		await board.locator('.sop-card .sop-handle').first().press('Enter');
+		await dialog(page).getByRole('combobox', { name: 'Destination' }).selectOption('1');
+		await apply(page);
+		assert.deepEqual(
+			(await read()).widgets.map((w) => [w.title, w.panels_info.cell]),
+			[
+				['Second', 1],
+				['First', 1],
+			],
+		);
+		await menu(board, 'Introduction actions', 'Duplicate row');
+		assert.equal((await read()).widgets.length, 4);
+		await control(board, 'Undo').click();
+		const before = await read();
+		const downloaded = page.waitForEvent('download');
+		await menu(board, 'More layout actions', 'Export layout');
+		const download = await downloaded;
+		const contents = await readFile(await download.path());
+		assert.deepEqual(JSON.parse(contents.toString('utf8')), before);
+		await menu(board, 'More layout actions', 'Layouts and import');
+		await control(dialog(page), 'Import file').click();
+		const input = dialog(page).locator('input[type="file"]');
+		const load = (buffer) =>
+			input.setInputFiles({ name: 'layout.json', mimeType: 'application/json', buffer });
+		await load(Buffer.from('incomplete file'));
+		await dialog(page).getByRole('alert').waitFor();
+		assert.deepEqual(await read(), before);
+		await load(contents);
+		await control(dialog(page), 'Replace').click();
+		assert.equal(await control(dialog(page), 'Replace layout').isDisabled(), true);
+		await control(dialog(page), 'Insert after').click();
+		await apply(page);
+		const imported = await read();
+		assert.equal(imported.widgets.length, 4);
+		assert.equal(new Set(imported.widgets.map((w) => w.panels_info.widget_id)).size, 4);
+		await control(board, 'History').click();
+		await dialog(page).getByText('Original', { exact: true }).click();
+		await apply(page);
+		assert.equal((await read()).grids.length, 0);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await read(), imported);
+	},
+);
+
+test(
+	'Nested layouts and extension fields work on a phone and survive a page reload',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 390, height: 844 } });
+		const board = await draft(page);
+		const fits = (el) => el.evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+		assert.equal(await fits(board), true);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		await dialog(page).locator('[data-so-widget="SiteOrigin_Panels_Widgets_Layout"]').click();
+		const nested = dialog(page).locator('[data-so-editor="field"]').first();
+		await control(nested, 'One column').click();
+		await addText(page, nested, 'Inside', 'A small nested page.');
+		assert.equal(await fits(nested), true);
+		await apply(page);
+		const inner = (await layout(page)).widgets[0].panels_data;
+		assert.equal(inner.widgets[0].title, 'Inside');
+		const widgets = await page.evaluate(() =>
+			Object.keys(window.SiteOriginPanelsConfig?.widgets || {}),
+		);
+		const withBundle = widgets.includes('SiteOrigin_Widget_Button_Widget');
+		if (withBundle) {
+			await board.locator('.sop-add-widget').click();
+			await dialog(page)
+				.locator('[data-so-widget="SiteOrigin_Widget_Button_Widget"]')
+				.click();
+			await textbox(page, 'Button Text').fill('See all stories');
+			await textbox(page, 'Destination URL').fill('/stories/');
+			await apply(page);
+			const button = (await layout(page)).widgets[1];
+			assert.equal(button.text, 'See all stories');
+			assert.equal(button.url, '/stories/');
+		}
+		const id = await saveClassic(page);
+		await board.waitFor();
+		assert.equal(await board.locator('.sop-card').count(), withBundle ? 2 : 1);
+		await board.locator('.sop-card-main').first().click();
+		await nested.getByText('Inside', { exact: true }).waitFor();
+		const saved = await post(page, id);
+		assert.match(saved.content.raw, /A small nested page/);
+		if (withBundle) assert.match(saved.content.raw, /See all stories/);
+	},
+);

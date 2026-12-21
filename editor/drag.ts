@@ -170,6 +170,9 @@ export function useReorder(
 				pointer.stopPropagation();
 				pointer.preventDefault();
 				const prevent = (click: MouseEvent) => {
+					// A keyboard or assistive activation can arrive before the
+					// next timer tick. Only cancel this drag's synthetic click.
+					if (!click.detail || !handle.contains(click.target as Node)) return;
 					click.preventDefault();
 					click.stopPropagation();
 				};

@@ -333,12 +333,19 @@
 	max-width: none;
 }
 .sop-modal .components-modal__content {
+	flex: 1 1 auto;
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 	overflow: hidden;
 	margin: 0;
 	padding: 0;
+}
+.sop-modal .components-modal__children-container {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1 1 auto;
 }
 .sop-modal .components-modal__content::before {
 	display: none;

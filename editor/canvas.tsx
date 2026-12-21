@@ -115,6 +115,7 @@ export function Canvas({
 		const subtitle = widgetSubtitle(widget);
 		const name = className(widget.info.class);
 		const missing = !config.widgets[name] && !window.SiteOriginWidgets?.hasWidget(name);
+		const detail = missing ? __('Widget unavailable', 'siteorigin-panels') : subtitle;
 		const locked = bool(widget.info.read_only);
 		const move = (step: number) => {
 			const position = target.position + step;
@@ -147,17 +148,14 @@ export function Canvas({
 				<button
 					type="button"
 					className="sop-card-main"
-					aria-label={sprintf(__('Edit %s', 'siteorigin-panels'), title)}
+					title={sprintf(__('Edit %s', 'siteorigin-panels'), title)}
 					onClick={() => editWidget(target)}
 				>
+					<span className="sop-sr-only">{__('Edit widget', 'siteorigin-panels')}</span>
 					<WidgetIcon name={name} />
 					<span className="sop-card-text">
 						<strong>{title}</strong>
-						{missing ? (
-							<small>{__('Widget unavailable', 'siteorigin-panels')}</small>
-						) : (
-							subtitle && <small>{subtitle}</small>
-						)}
+						{detail && <small>{detail}</small>}
 					</span>
 					{locked && <Icon name="lock" size={14} />}
 				</button>
@@ -377,7 +375,7 @@ export function Canvas({
 													<Button
 														tone="plain"
 														onClick={() => editColumn(addr)}
-														label={sprintf(
+														title={sprintf(
 															__(
 																'Edit %s styles',
 																'siteorigin-panels',
@@ -385,6 +383,15 @@ export function Canvas({
 															columnName(ci),
 														)}
 													>
+														<span className="sop-sr-only">
+															{sprintf(
+																__(
+																	'Edit %s styles',
+																	'siteorigin-panels',
+																),
+																columnName(ci),
+															)}
+														</span>
 														<span>{percentage(widths[ci])}%</span>
 														<Icon name="style" size={14} />
 													</Button>
