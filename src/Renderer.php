@@ -49,7 +49,12 @@ class Renderer {
 			return '';
 		}
 		$rows = is_array( $layout_data ) ? $layout_data : apply_filters( 'siteorigin_panels_layout_data', Layout::tree( $data ), $post_id );
-		return $rows ? Grid::compile( $this->canonicalize_layout_id( $post_id ), $data, $rows ) : '';
+		if ( ! is_array( $rows ) || ! $rows ) {
+			return '';
+		}
+		$id    = $this->canonicalize_layout_id( $post_id );
+		$theme = ThemeContainer::fromRows( $rows, $this->container, $id, $this->area > 0 );
+		return Grid::compile( $id, $data, $rows, $theme );
 	}
 
 	public function render( $post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = array(), $is_preview = false ) {
@@ -76,7 +81,9 @@ class Renderer {
 			if ( ! is_array( $layout_data ) || ! $layout_data ) {
 				return '';
 			}
-			$classes = apply_filters( 'siteorigin_panels_layout_classes', array( 'panel-layout' ), $post_id, $data );
+			$theme   = ThemeContainer::fromRows( $layout_data, $this->container, $id, $this->area > 0 );
+			$classes = $theme ? array( 'panel-layout', 'so-panels-css-width' ) : array( 'panel-layout' );
+			$classes = apply_filters( 'siteorigin_panels_layout_classes', $classes, $post_id, $data );
 			$attrs   = apply_filters(
 				'siteorigin_panels_layout_attributes',
 				array(
@@ -88,12 +95,12 @@ class Renderer {
 			);
 
 			$html = Html::capture(
-				function () use ( $attrs, $layout_data, $id, $data ) {
+				function () use ( $attrs, $layout_data, $id, $data, $theme ) {
 					echo Html::div( $attrs );
 					echo apply_filters( 'siteorigin_panels_before_content', '', $data, $id );
 					foreach ( $layout_data as $index => $row ) {
 						if ( is_array( $row ) && apply_filters( 'siteorigin_panels_output_row', true, $row, $index, $data, $id ) ) {
-							$this->row( $row, $index, $id, $data );
+							$this->row( $row, $index, $id, $data, $theme );
 						}
 					}
 					echo apply_filters( 'siteorigin_panels_after_content', '', $data, $id );
@@ -117,7 +124,7 @@ class Renderer {
 		}
 	}
 
-	private function row( array $row, $index, $id, array $data ) {
+	private function row( array $row, $index, $id, array $data, $theme ) {
 		$key      = $id . '-' . Layout::identifier( $index );
 		$style    = (array) ( $row['style'] ?? array() );
 		$wrapper  = Styles::wrapper( 'row', $style, $key );
@@ -138,6 +145,10 @@ class Renderer {
 		$attrs = apply_filters( 'siteorigin_panels_row_attributes', $attrs, $row );
 		echo apply_filters( 'siteorigin_panels_before_row', '', $row, $attrs );
 		echo Html::div( $attrs ), $wrapper;
+		$inner = $theme && ( $style['row_stretch'] ?? '' ) === 'full';
+		if ( $inner ) {
+			echo '<div class="so-panels-full-wrapper">';
+		}
 		echo apply_filters( 'siteorigin_panels_inside_row_before', '', $row );
 		foreach ( ( $row['cells'] ?? array() ) as $column => $cell ) {
 			if ( ! is_array( $cell ) ) {
@@ -149,6 +160,9 @@ class Renderer {
 			$this->cell( $cell, $index, $column, $id, $data );
 		}
 		echo apply_filters( 'siteorigin_panels_inside_row_after', '', $row );
+		if ( $inner ) {
+			echo '</div>';
+		}
 		echo $wrapper ? '</div></div>' : '</div>';
 		echo apply_filters( 'siteorigin_panels_after_row', '', $row, $attrs );
 	}

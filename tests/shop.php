@@ -1,0 +1,124 @@
+<?php
+/** Run on a local WordPress installation with WooCommerce activated. */
+use SiteOrigin\Panels\Html;
+use SiteOrigin\Panels\Plugin;
+use SiteOrigin\Panels\Renderer;
+use SiteOrigin\Panels\Shop;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! function_exists( 'wc_get_page_id' ) ) {
+	throw new RuntimeException( 'This test requires a local shop and an administrator.' );
+}
+$checks = 0;
+$expect = static function ( $condition, $details ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $details );
+	}
+	++$checks;
+};
+$shop   = wp_insert_post(
+	array(
+		'post_title'   => 'Local shop layout test',
+		'post_content' => 'Static store description',
+		'post_type'    => 'page',
+		'post_status'  => 'publish',
+	),
+	true
+);
+$expect( ! is_wp_error( $shop ), 'Could not create a local shop page.' );
+$source   = static function () use ( $shop ) {
+	return $shop;
+};
+$theme    = static function () {
+	return '.shop-page > .inside';
+};
+$width    = static function () {
+	return '1000px';
+};
+$previous = $GLOBALS['wp_query'];
+$loop     = $GLOBALS['post'] ?? null;
+$body     = static function () {
+	return Html::capture(
+		static function () {
+			do_action( 'woocommerce_archive_description' );
+		}
+	);
+};
+add_filter( 'woocommerce_get_shop_page_id', $source );
+add_filter( 'siteorigin_panels_theme_container_selector', $theme );
+add_filter( 'siteorigin_panels_theme_container_width', $width );
+try {
+	update_post_meta(
+		$shop,
+		'panels_data',
+		array(
+			'grids'      => array(
+				array(
+					'cells' => 1,
+					'style' => array( 'row_stretch' => 'full' ),
+				),
+			),
+			'grid_cells' => array(
+				array(
+					'grid'   => 0,
+					'weight' => 1,
+				),
+			),
+			'widgets'    => array(
+				array(
+					'panels_info' => array(
+						'class' => 'WP_Widget_Text',
+						'grid'  => 0,
+						'cell'  => 0,
+					),
+					'text'        => 'The coastal market',
+				),
+			),
+		)
+	);
+	$query               = new WP_Query();
+	$GLOBALS['wp_query'] = $query;
+	// WooCommerce's product loop moves the current post independently of the archive.
+	$GLOBALS['post'] = get_post( wc_get_page_id( 'checkout' ) );
+	$checkout        = $GLOBALS['post'];
+	$expect( $checkout && $checkout->ID !== $shop, 'Use the automatically generated checkout page as a separate loop post.' );
+	$expect( ! Shop::should_use_shop_page_id(), 'An unrelated query looked like a store.' );
+	$query->is_archive           = true;
+	$query->is_post_type_archive = true;
+	$query->set( 'post_type', 'product' );
+	$query->set( 'paged', 0 );
+	$expect( Shop::should_use_shop_page_id() && Plugin::single()->get_post_id() === $shop, 'Archive lost the configured shop ID.' );
+	$expect( ! Shop::is_shop_description_context(), 'Outside the archive hook, formatting terms must work normally.' );
+	$expect( strpos( wc_format_content( 'Shipping terms' ), 'Shipping terms' ) !== false, 'Checkout terms disappeared.' );
+	$first = $body();
+	$expect( strpos( $first, 'The coastal market' ) !== false && strpos( $first, 'Static store description' ) === false, 'WooCommerce did not render the shop layout.' );
+	$expect( $GLOBALS['post'] === $checkout, 'Store description changed the current post.' );
+	$expect( strpos( Renderer::single()->pending_css(), '.shop-page > .inside{width:auto;' ) !== false, 'Store lost its full-width style.' );
+	$query->set( 'paged', 1 );
+	$expect( strpos( $body(), 'The coastal market' ) !== false, 'Explicit first page lost the layout.' );
+	$query->set( 'paged', 2 );
+	$expect( strpos( $body(), 'The coastal market' ) === false, 'A second shop page showed the layout again.' );
+	$query->set( 'paged', 0 );
+	$query->is_search = true;
+	$expect( strpos( $body(), 'The coastal market' ) === false, 'Search results inherited the shop layout.' );
+	$query->is_search = false;
+	$fail             = static function () {
+		throw new RuntimeException( 'Intentional stop in shop rendering.' );
+	};
+	add_filter( 'siteorigin_panels_render', $fail );
+	try {
+		$body();
+		throw new RuntimeException( 'The stop hook was not reached.' );
+	} catch ( RuntimeException $e ) {
+		$expect( $e->getMessage() === 'Intentional stop in shop rendering.' && $GLOBALS['post'] === $checkout, 'Failed rendering left the shop post in the loop.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_render', $fail );
+	}
+	WP_CLI::success( "$checks WooCommerce archive checks passed." );
+} finally {
+	remove_filter( 'woocommerce_get_shop_page_id', $source );
+	remove_filter( 'siteorigin_panels_theme_container_selector', $theme );
+	remove_filter( 'siteorigin_panels_theme_container_width', $width );
+	$GLOBALS['wp_query'] = $previous;
+	$GLOBALS['post']     = $loop;
+	wp_delete_post( $shop, true );
+}

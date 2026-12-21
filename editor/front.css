@@ -25,11 +25,22 @@
 	--so-empty: block;
 }
 
-:where(.panel-layout) :is(.panel-grid.panel-no-style, .panel-grid > .panel-row-style) {
+:where(.panel-layout)
+	:is(.panel-grid.panel-no-style, .panel-grid > .panel-row-style, .so-panels-full-wrapper) {
 	display: grid;
 	grid-template-columns: var(--so-tracks);
 	align-items: var(--so-align);
 	gap: var(--so-row-gap) var(--so-gap);
+}
+
+.panel-layout.so-panels-css-width > .panel-grid > .panel-row-style[data-stretch-type='full'] {
+	display: block;
+}
+.panel-layout.so-panels-css-width > .panel-grid.panel-no-style,
+.panel-layout.so-panels-css-width > .panel-grid > .panel-row-style:not([data-stretch-type]),
+.panel-layout.so-panels-css-width > .panel-grid > .panel-row-style > .so-panels-full-wrapper {
+	max-width: var(--so-theme-width);
+	margin-inline: auto;
 }
 
 :where(.panel-layout) .panel-grid-cell-empty {

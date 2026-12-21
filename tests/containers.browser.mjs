@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { chromium } from 'playwright';
+
+const { WP_CLI_PATH, WP_ROOT, WP_USER } = process.env;
+const skip =
+	WP_CLI_PATH && WP_ROOT && WP_USER
+		? false
+		: 'Requires the path to a local WordPress test site and WP-CLI.';
+const relative = (name) => fileURLToPath(new URL(name, import.meta.url));
+
+test(
+	'Theme and measured containers preserve column edges across writing directions and breakpoints',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const fixture = JSON.parse(
+			execFileSync(
+				'php',
+				[
+					'-d',
+					'memory_limit=512M',
+					WP_CLI_PATH,
+					'--path=' + WP_ROOT,
+					'--user=' + WP_USER,
+					'eval-file',
+					relative('containers.php'),
+				],
+				{ encoding: 'utf8', env: { ...process.env, SO_TEST_WIDTH: 'browser' } },
+			),
+		);
+		const browser = await chromium.launch();
+		t.after(() => browser.close());
+		for (const [name, rules] of [
+			['theme', 'css'],
+			['standard', 'sheet'],
+		]) {
+			const page = await browser.newPage();
+			const errors = [];
+			page.on('pageerror', (error) => errors.push(error.message));
+			await page.route('**/*', (route) => route.abort());
+			await page.setContent(
+				'<!doctype html><style>body{margin:0}.site>.container{box-sizing:border-box;width:min(100%,960px);margin:0 auto;padding-inline:20px}</style><div class="site"><div class="container">' +
+					fixture[name] +
+					'</div></div>',
+			);
+			await page.addStyleTag({ path: relative('../assets/front.css') });
+			await page.addStyleTag({ content: fixture[rules] });
+			await page.addScriptTag({ path: relative('../assets/front.js') });
+			for (const direction of ['ltr', 'rtl']) {
+				await page.evaluate((dir) => {
+					document.documentElement.dir = dir;
+				}, direction);
+				for (const width of [1440, 781, 780, 390, 320]) {
+					await page.setViewportSize({ width, height: 950 });
+					const info = await page.evaluate(async () => {
+						await new Promise((resolve) =>
+							requestAnimationFrame(() =>
+								requestAnimationFrame(() => requestAnimationFrame(resolve)),
+							),
+						);
+						const rect = (el) => {
+							const { x, y, width } = el.getBoundingClientRect();
+							return [x, y, width];
+						};
+						const rows = Array.from(document.querySelectorAll('.panel-grid'));
+						return {
+							cells: rows.map((row) =>
+								Array.from(row.querySelectorAll('.panel-grid-cell'), rect),
+							),
+							bg: rect(
+								document.querySelector('.panel-row-style[data-stretch-type=full]'),
+							),
+							scroll: document.documentElement.scrollWidth,
+							measured: document.querySelectorAll('[data-so-measured]').length,
+						};
+					});
+					const trace = [name, direction, width, JSON.stringify(info)].join(' ');
+					const inset =
+						(width - Math.min(width, 960)) / 2 + (name === 'standard' ? 20 : 0);
+					const inner = width - 2 * inset;
+					assert.equal(info.scroll, width, trace);
+					assert.equal(info.measured, name === 'theme' ? 0 : 2, trace);
+					const [[a, b], [full], [normal], [padded]] = info.cells;
+					assert.equal(info.bg[0], 0, trace);
+					assert.equal(info.bg[2], width, trace);
+					assert.equal(full[0], 0, trace);
+					assert.equal(full[2], width, trace);
+					assert.equal(normal[0], inset, trace);
+					assert.equal(normal[2], inner, trace);
+					assert.equal(padded[2], inner - 24, trace);
+					assert.equal(Math.min(a[0], b[0]), inset, trace);
+					assert.equal(a[2], width <= 780 ? inner : (inner - 30) / 2, trace);
+					assert.equal(b[2], a[2], trace);
+					assert.equal(a[1] === b[1], width > 780, trace);
+					if (width > 780) assert.equal(a[0] < b[0], direction === 'ltr', trace);
+				}
+			}
+			assert.deepEqual(errors, []);
+			await page.close();
+		}
+	},
+);

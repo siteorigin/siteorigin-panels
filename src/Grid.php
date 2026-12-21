@@ -2,7 +2,7 @@
 namespace SiteOrigin\Panels;
 
 final class Grid {
-	public static function compile( $id, array $data, array $rows ): string {
+	public static function compile( $id, array $data, array $rows, $theme = null ): string {
 		$sheet     = new Css( true );
 		$options   = Settings::single()->get();
 		$base      = '#pl-' . $id;
@@ -79,6 +79,9 @@ final class Grid {
 					}
 				}
 			}
+		}
+		if ( $theme ) {
+			$theme->add( $sheet, $base );
 		}
 		$sheet  = apply_filters( 'siteorigin_panels_css_object', $sheet, $data, $id, $rows );
 		$result = $sheet instanceof Css ? $sheet->get_css() : '';

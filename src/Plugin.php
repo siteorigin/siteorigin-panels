@@ -17,6 +17,7 @@ final class Plugin {
 		Styles::single();
 		StyleFields::register();
 		Library::single();
+		Shop::single();
 		Editor::register();
 		Home::single();
 		Tools::register();
@@ -132,10 +133,17 @@ final class Plugin {
 	}
 
 	public function get_post_id() {
+		if ( Shop::should_use_shop_page_id() ) {
+			return (int) wc_get_page_id( 'shop' );
+		}
 		return get_the_ID() ?: get_queried_object_id();
 	}
 
 	public function body_class( $classes ) {
+		$this->container = self::container_settings();
+		if ( ! empty( $this->container['css_override'] ) ) {
+			$classes[] = 'siteorigin-panels-css-container';
+		}
 		if ( self::is_panel() ) {
 			$classes[] = 'siteorigin-panels';
 			$classes[] = 'siteorigin-panels-before-js';

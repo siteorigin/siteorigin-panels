@@ -60,7 +60,10 @@
 		)) {
 			if (ready.has(el)) continue;
 			if (el.classList.contains('so-parallax')) moving.add(el);
-			if (el.classList.contains('siteorigin-panels-stretch')) {
+			if (
+				el.classList.contains('siteorigin-panels-stretch') &&
+				!el.closest('.panel-layout')?.classList.contains('so-panels-css-width')
+			) {
 				let target: Element | null = null;
 				try {
 					target = document.querySelector(el.dataset.soContainer || 'body');

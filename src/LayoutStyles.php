@@ -7,10 +7,6 @@ trait LayoutStyles {
 	private $sequence  = array();
 	public $inline_css = array();
 
-	public function front_css_url() {
-		return siteorigin_panels_url( 'assets/front.css' );
-	}
-
 	public function enqueue_styles() {
 		wp_enqueue_style( 'siteorigin-panels-front' );
 		wp_enqueue_script( 'siteorigin-panels-front' );

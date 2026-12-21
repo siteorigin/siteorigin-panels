@@ -26,6 +26,7 @@ foreach ( array(
 	'SiteOrigin_Panels_Admin_Layouts'           => 'Library',
 	'SiteOrigin_Panels_Markup_Removal'          => 'Markup',
 	'SiteOrigin_Panels_Compat_Layout_Block'     => 'Blocks',
+	'SiteOrigin_Panels_Compat_WooCommerce'      => 'Shop',
 	'SiteOrigin_Panels_Abilities'               => 'Abilities',
 	'SiteOrigin_Panels_AI_Exposure'             => 'Layouts',
 	'SiteOrigin_Panels_Layout_Update_Pre_Write' => 'BeforeWrite',
