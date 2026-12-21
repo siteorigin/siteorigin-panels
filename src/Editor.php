@@ -9,6 +9,7 @@ final class Editor {
 
 	public static function register() {
 		add_action( 'init', array( self::class, 'assets' ), 30 );
+		add_action( 'init', array( Patterns::class, 'register' ), 32 );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'admin' ) );
 		add_action( 'customize_controls_enqueue_scripts', array( self::class, 'enqueue' ) );
