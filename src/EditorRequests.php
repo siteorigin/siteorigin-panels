@@ -4,12 +4,48 @@ namespace SiteOrigin\Panels;
 /** Compatibility for extensions that register editor controls only under is_admin(). */
 trait EditorRequests {
 	private function registerEditorRequests() {
+		add_filter( 'heartbeat_received', array( $this, 'inline_saving_heartbeat_received' ), 10, 2 );
 		add_action( 'wp_ajax_so_panels_widget_input', array( $this, 'widgetInput' ) );
 		foreach ( array( 'widget_form', 'builder_content', 'builder_content_json', 'live_editor_preview' ) as $endpoint ) {
 			add_action( 'wp_ajax_so_panels_' . $endpoint, array( $this, 'action_' . $endpoint ) );
 		}
 		add_action( 'wp_ajax_so_panels_layout_block_preview', array( $this, 'layout_block_preview' ) );
 		add_action( 'wp_ajax_so_panels_dismiss_post_notice', array( $this, 'dismiss_admin_post_notice' ) );
+	}
+
+	/** Accept an explicit save from an open 2.x classic editor during an upgrade. */
+	public function inline_saving_heartbeat_received( $response, $data ) {
+		if ( ! is_array( $response ) || ! isset( $data['panels'] ) ) {
+			return $response;
+		}
+		$item   = is_string( $data['panels'] ) ? Layout::decode( $data['panels'] ) : null;
+		$number = $item['id'] ?? null;
+		$id     = ( is_int( $number ) || is_string( $number ) ) && preg_match( '/^[1-9][0-9]*\z/', (string) $number ) ? (int) $number : 0;
+		$nonce  = $item['nonce'] ?? null;
+		$post   = $id ? get_post( $id ) : null;
+		if ( ! $post || ! current_user_can( 'edit_post', $id ) || ! is_string( $nonce ) ||
+			! ( wp_verify_nonce( $nonce, 'so-panels-' . $id ) || wp_verify_nonce( $nonce, 'save' ) ) ||
+			! in_array( $post->post_type, Settings::single()->types(), true ) || $post->post_status === 'trash' ||
+			wp_is_post_revision( $post ) || Sources::blocks( $post->post_content ) || Sources::secondary( $post ) ) {
+			$response['error'] = __( 'Open this page again before saving the layout.', 'siteorigin-panels' );
+			return $response;
+		}
+		if ( ( function_exists( 'wp_check_post_lock' ) && wp_check_post_lock( $id ) ) ||
+			( isset( $item['version'] ) && $item['version'] !== Drafts::version( $id ) ) ) {
+			$response['error'] = __( 'Another editor changed the page. Review it before saving.', 'siteorigin-panels' );
+			return $response;
+		}
+		try {
+			$saved = $this->save( $id, $item['data'] ?? null );
+			if ( is_wp_error( $saved ) ) {
+				$response['error'] = $saved->get_error_message();
+			} else {
+				$response['panels'] = array( 'version' => Drafts::version( $id ) );
+			}
+		} catch ( \InvalidArgumentException $error ) {
+			$response['error'] = $error->getMessage();
+		}
+		return $response;
 	}
 
 	private static function parameter( string $key, string $default = '' ): string {

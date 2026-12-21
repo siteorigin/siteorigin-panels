@@ -146,3 +146,67 @@ test(
 		}
 	},
 );
+test(
+	'The WordPress heartbeat endpoint saves an explicit classic edit without publishing',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		await page.goto(url('wp-admin/post-new.php?post_type=page&siteorigin_panels=1'));
+		const id = await page.evaluate(
+			async () =>
+				(
+					await wp.apiFetch({
+						path: '/wp/v2/pages',
+						method: 'POST',
+						data: { title: 'Classic heartbeat test', status: 'draft' },
+					})
+				).id,
+		);
+		try {
+			await page.goto(
+				url('wp-admin/post.php?post=' + id + '&action=edit&siteorigin_panels=1'),
+			);
+			const result = await page.evaluate(async (id) => {
+				const data = {
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [
+						{
+							panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text' },
+							text: 'Dawn • 海岸',
+							visual: true,
+						},
+					],
+				};
+				const nonce = document.getElementById('_sopanels_nonce').value;
+				const version = document.querySelector('[name="so_panels_document_version"]').value;
+				const form = new URLSearchParams({
+					action: 'heartbeat',
+					screen_id: 'page',
+					_nonce: heartbeatSettings.nonce,
+					'data[panels]': JSON.stringify({ data, id, nonce, version }),
+				});
+				const response = await fetch(ajaxurl, { method: 'POST', body: form });
+				const reply = await response.json();
+				const post = await wp.apiFetch({ path: '/wp/v2/pages/' + id + '?context=edit' });
+				return {
+					allowed:
+						!!reply.panels?.version && !reply.error && reply.panels.version !== version,
+					status: post.status,
+				};
+			}, id);
+			assert.deepEqual(result, { allowed: true, status: 'draft' });
+			await page.reload();
+			const data = JSON.parse(
+				await page.locator('[data-so-post] textarea[name="panels_data"]').inputValue(),
+			);
+			assert.equal(data.widgets[0].text, 'Dawn • 海岸');
+		} finally {
+			await page.evaluate(
+				(id) =>
+					wp.apiFetch({ path: '/wp/v2/pages/' + id + '?force=true', method: 'DELETE' }),
+				id,
+			);
+		}
+	},
+);
