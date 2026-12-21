@@ -71,6 +71,10 @@ export type LegacyOptions = {
 export type Config = {
 	toolsUrl?: string;
 	styleFormTypes?: string[];
+	mediaWidgets?: Record<
+		string,
+		Record<string, { default?: unknown; enum?: string[]; minimum?: number; maximum?: number }>
+	>;
 	layoutOrders?: import('./block-order.ts').LayoutOrders;
 	postLoop?: {
 		templates: Record<string, string>;

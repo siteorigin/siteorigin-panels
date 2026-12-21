@@ -955,3 +955,86 @@ for (const mode of ['Classic', 'Gutenberg'])
 			assert.equal(page.url(), initial, 'Only Apply and save should save the entire post');
 		},
 	);
+
+test(
+	'A paged gallery keeps missing IDs, custom sizes and keyboard focus while reordering',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.setViewportSize({ width: 375, height: 812 });
+		const ids = Array.from({ length: 14 }, (_, i) => 990000 + i);
+		const document = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Unresolved photos',
+					ids,
+					size: 'former-theme-crop',
+					columns: 13,
+					link_type: 'none',
+					panels_info: { class: 'WP_Widget_Media_Gallery', grid: 0, cell: 0 },
+				},
+				{
+					title: 'From a URL',
+					url: url('wp-includes/images/blank.gif'),
+					width: 84,
+					height: 42,
+					caption: 'Line one\nLine two',
+					attachment_id: 0,
+					panels_info: { class: 'WP_Widget_Media_Image', grid: 0, cell: 0 },
+				},
+			],
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), document);
+		const cards = board.locator('.sop-card-main');
+		const modal = dialog(page);
+		const selected = (name) => modal.getByRole('combobox', { name, exact: true });
+		const image = modal.getByRole('group', { name: 'Attachment ' + ids[11], exact: true });
+		const focused = (button) =>
+			button.evaluate((element) => element === element.ownerDocument.activeElement);
+		await cards.first().click();
+		assert.equal(await selected('Image size').inputValue(), 'former-theme-crop');
+		assert.equal(await selected('Columns').inputValue(), '13');
+		assert.equal(await selected('Link to').inputValue(), 'none');
+		assert.equal(await modal.locator('.sop-media-selection li').count(), 12);
+		const down = control(image, 'Move down');
+		await down.press('Enter');
+		assert.equal(await modal.locator('.sop-media-selection li').count(), 2);
+		assert.ok(await focused(down));
+		await down.press('Space');
+		assert.ok(await focused(control(image, 'Move up')));
+		assert.ok(await modal.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth + 1));
+		await apply(page);
+		await modal.waitFor({ state: 'hidden' });
+		const after = await layout(page);
+		assert.deepEqual(after.widgets[0].ids, [...ids.slice(0, 11), ids[12], ids[13], ids[11]]);
+		assert.equal(after.widgets[0].size, 'former-theme-crop');
+		assert.equal(after.widgets[0].columns, 13);
+		await cards.first().click();
+		await control(modal, 'Clear').press('Enter');
+		assert.ok(await focused(control(modal, 'Select images')));
+		// Core debounces this event after a viewport change. In older
+		// WebKit runs the underlying TinyMCE took focus during wpAutoResize.
+		await page.evaluate(() => {
+			jQuery(document).trigger('wp-window-resized');
+		});
+		assert.ok(await focused(control(modal, 'Select images')));
+		await control(modal, 'Cancel').click();
+		await control(modal, 'Discard changes').click();
+		await modal.waitFor({ state: 'hidden' });
+		assert.deepEqual(await layout(page), after);
+		await cards.last().click();
+		assert.equal(await textbox(page, 'Caption').inputValue(), 'Line one\nLine two');
+		assert.equal(await selected('Image size').count(), 0);
+		const width = modal.getByRole('spinbutton', { name: 'Width' });
+		assert.equal(await width.inputValue(), '84');
+		await width.fill('96');
+		await apply(page);
+		const updated = (await layout(page)).widgets[1];
+		assert.equal(Number(updated.width), 96);
+		assert.equal(updated.height, 42);
+		assert.equal(updated.caption, document.widgets[1].caption);
+	},
+);

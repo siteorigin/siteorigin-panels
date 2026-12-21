@@ -1,4 +1,4 @@
-import type { FocusEvent, RefObject } from 'react';
+import type { FocusEvent as ReactFocusEvent, RefObject } from 'react';
 import type { DialogKind } from './extensions.ts';
 
 const field = [
@@ -42,7 +42,7 @@ export function useValidationFocus(issue: unknown, waiting: boolean) {
 	}, [issue, waiting]);
 	return {
 		ref,
-		onFocusCapture(event: FocusEvent<HTMLDivElement>) {
+		onFocusCapture(event: ReactFocusEvent<HTMLDivElement>) {
 			if (event.target.matches(field)) previous.current = event.target;
 		},
 	};
@@ -57,6 +57,33 @@ export function useDialogFocus(
 	body: RefObject<HTMLElement | null>,
 	ready: boolean,
 ) {
+	// Classic's editor-expand can focus #content_ifr while processing a
+	// delayed wpAutoResize command. Keep keyboard input in the foreground
+	// dialog, without taking focus from the media library or a later form.
+	wp.element.useLayoutEffect(() => {
+		const frame = body.current?.closest<HTMLElement>('.sop-modal');
+		const doc = frame?.ownerDocument;
+		if (!frame || !doc?.querySelector('[data-so-post]') || !window.jQuery) return;
+		const owner = window.jQuery(doc);
+		let last: HTMLElement | null = null;
+		function remember(event: FocusEvent) {
+			const next = event.target as HTMLElement | null;
+			if (next?.id !== 'content_ifr') last = frame?.contains(next) ? next : null;
+		}
+		function resized() {
+			queueMicrotask(() => {
+				if (doc?.activeElement?.id === 'content_ifr' && last && available(last))
+					last.focus({ preventScroll: true });
+			});
+		}
+		doc.addEventListener('focusin', remember, true);
+		owner.on('wp-window-resized.soPanelsFocus', resized);
+		return () => {
+			last = null;
+			doc.removeEventListener('focusin', remember, true);
+			owner.off('wp-window-resized.soPanelsFocus', resized);
+		};
+	}, [body]);
 	wp.element.useLayoutEffect(() => {
 		const node = body.current;
 		const frame = node?.closest('.sop-modal');
@@ -148,7 +175,7 @@ export function useBoardFocus(
 		});
 		return () => cancelAnimationFrame(frame);
 	}, [root, live, preview, dialog]);
-	return (event: FocusEvent<HTMLElement>) => {
+	return (event: ReactFocusEvent<HTMLElement>) => {
 		if (dialog) return;
 		const owner = event.target.closest('.sop-builder');
 		if (owner === root.current || (live && owner?.classList.contains('sop-live-editor')))

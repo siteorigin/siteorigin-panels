@@ -12,6 +12,7 @@ import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
 import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
+import { checkMediaWidgets } from './browser/editor-media.mjs';
 import {
 	checkClonedOrder,
 	checkDuplicateOrder,
@@ -33,6 +34,15 @@ if (process.env.WP_TEST_STYLE_FORMS === '1')
 		{ skip, timeout: 120000 },
 		checkStyles,
 	);
+
+if (process.env.WP_TEST_CORE_MEDIA === '1')
+	for (const block of [false, true])
+		test(
+			(block ? 'Gutenberg' : 'Classic') +
+				' edits WordPress Image, Gallery, Video and Audio widgets through the media library',
+			{ skip, timeout: 120000 },
+			(t) => checkMediaWidgets(t, block),
+		);
 
 if (process.env.WP_TEST_CLASSIC_FLEX === '1')
 	test(

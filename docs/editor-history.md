@@ -83,6 +83,12 @@ The original editor work in `230e36ac`, `70a3aa18`, `07d58041`, `ac811cbc` and `
 
 The [keyboard checks](../tests/browser/editor-controls.mjs) use the search box, results, title field, history and live editor in both post editors. A separate delayed WordPress form test confirms that a late response cannot take focus back after the author has moved to another control.
 
+### WordPress media widgets
+
+`e33166a2` and `f64cc7fb` added support for WordPress media widgets and repaired a wrapper that changed between releases. [Media controls](../editor/media-widget.tsx) now read the registered widgets’ field defaults, choices and limits. A Gallery’s saved link choice is `link_type`. Its shortcode uses `link` later, during rendering. A Video defaults to metadata preloading and an Audio widget defaults to none. The editor offers autoplay only when the registered widget supports that option.
+
+On a disposable installation with two unattached images, a local video and a local audio file, set `WP_TEST_CORE_MEDIA=1` for `tests/editor-surfaces.browser.mjs`. The [media checks](../tests/browser/editor-media.mjs) open the WordPress media library, edit each widget, save a draft and verify the restored controls, live output and static HTML that remains if Page Builder is disabled. The [gallery keyboard check](../tests/browser/editor-widgets.mjs) needs no attachments. It moves an unresolved image across a page boundary, keeps the original IDs and unavailable crop, cancels clearing the gallery and edits dimensions on a URL image.
+
 ### Widget providers
 
 The validation event from `af6b856e` lets a provider reject a proposal before the widget is submitted. The [widget checks](../tests/browser/editor-widgets.mjs) verify the document event, field number, focus restoration and a late reply after closing and reopening the dialog. The [save checks](../tests/browser/editor-saving.mjs) hold a keyboard save through a delayed approval and the following WordPress widget update.

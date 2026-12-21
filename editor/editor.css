@@ -600,6 +600,26 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 .sop .sop-image-field .sop-url {
 	margin-block-start: 6px;
 }
+.sop .sop-media-selection {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.sop .sop-media-selection li {
+	margin: 0;
+	padding-block: 5px;
+}
+.sop .sop-media-selection li + li {
+	border-block-start: 1px solid var(--sop-faint);
+}
+.sop .sop-media-selection img {
+	object-fit: cover;
+	border-radius: 3px;
+}
+.sop .sop-media-selection span {
+	flex: 1 1 5em;
+	overflow-wrap: anywhere;
+}
 .sop .sop-group-toggle > .sop-fields {
 	margin: 12px 0 4px;
 	padding-inline-start: 14px;

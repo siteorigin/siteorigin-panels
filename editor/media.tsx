@@ -41,7 +41,9 @@ export function Picker({ kind = 'image', multiple = false, pick, label, ids = []
 			title: label,
 			library: { type: kind },
 			button: { text: wp.i18n.__('Use selection', 'siteorigin-panels') },
-			multiple,
+			// In a gallery, a plain click should extend the selection. The
+			// default multi-select mode replaces it unless a modifier is held.
+			multiple: multiple ? 'add' : false,
 		});
 		frame.current = picker;
 		picker.on('open', () => {
