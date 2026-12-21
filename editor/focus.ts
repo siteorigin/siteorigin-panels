@@ -16,6 +16,38 @@ function available(node: HTMLElement) {
 	);
 }
 
+/** A provider may flag a field or move focus itself. If it does neither,
+ * return to the last editable control after the busy region is released. */
+export function useValidationFocus(issue: unknown, waiting: boolean) {
+	const ref = wp.element.useRef<HTMLDivElement>(null);
+	const previous = wp.element.useRef<HTMLElement | null>(null);
+	wp.element.useLayoutEffect(() => {
+		const node = ref.current;
+		const frame = node?.closest('.sop-modal');
+		if (!issue || waiting || !node || !frame) return;
+		const doc = node.ownerDocument;
+		const active = doc.activeElement;
+		if (
+			active &&
+			active !== doc.body &&
+			active !== doc.documentElement &&
+			!frame.contains(active)
+		)
+			return;
+		const controls = Array.from(node.querySelectorAll<HTMLElement>(field)).filter(available);
+		const invalid = controls.find((input) => input.matches('[aria-invalid="true"],:invalid'));
+		const last = previous.current;
+		const target = invalid || (last && controls.includes(last) ? last : controls[0]);
+		if (target && target !== active) target.focus();
+	}, [issue, waiting]);
+	return {
+		ref,
+		onFocusCapture(event: FocusEvent<HTMLDivElement>) {
+			if (event.target.matches(field)) previous.current = event.target;
+		},
+	};
+}
+
 /** WordPress records the launcher when the modal mounts. Focus after that
  * step so the search box itself does not become the focus return target.
  * An asynchronous third-party form must not take focus away from a user

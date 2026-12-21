@@ -70,6 +70,78 @@ async function formWorkspace(t, block) {
 for (const block of [false, true]) {
 	const mode = block ? 'Gutenberg' : 'Classic';
 
+	if (process.env.WP_TEST_BUNDLE_VALIDATION === '1')
+		test(
+			mode + ' respects Widgets Bundle validation before submitting an edited form',
+			{ skip, timeout: 90000 },
+			async (t) => {
+				const { page, modal, add, read, submit, reopen, save } = await formWorkspace(
+					t,
+					block,
+				);
+				const name = 'SiteOrigin_Widget_Button_Widget';
+				const modern = await page.evaluate(
+					(name) => !!window.SiteOriginWidgets?.hasWidget?.(name),
+					name,
+				);
+				const listen = () =>
+					page.evaluate((modern) => {
+						window.proposals = [];
+						jQuery(document).on('close_dialog_validation.later', () => true);
+						jQuery(document).on(
+							'sow_validate_widget_data.panelsTest',
+							(_event, valid, form, id) => {
+								if (id !== 'sow-button') return;
+								const snapshot =
+									modern && window.sowbForms.getWidgetFormValues(form);
+								const label = modern
+									? snapshot.text
+									: form.find('input[name$="[text]"]').val();
+								if (modern) snapshot.text = 'Unrelated mutation';
+								window.proposals.push([valid, id, label]);
+								return label !== 'Needs review';
+							},
+						);
+					}, modern);
+				await listen();
+				let updates = 0;
+				page.on('request', (request) => {
+					if (/siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)widget\b/i.test(request.url()))
+						updates++;
+				});
+				await add(name);
+				const text = modern
+					? modal.getByRole('textbox', { name: 'Button Text', exact: true })
+					: modal.locator('.siteorigin-widget-form input[name$="[text]"]').first();
+				await text.fill('Needs review');
+				await apply(page);
+				await modal.getByText(/widget could not be saved/).waitFor();
+				assert.equal(updates, 0);
+				assert.equal(await read(), undefined);
+				assert.deepEqual(await page.evaluate(() => window.proposals), [
+					[true, 'sow-button', 'Needs review'],
+				]);
+				assert.equal(await text.inputValue(), 'Needs review');
+				assert.ok(await text.evaluate((node) => node === document.activeElement));
+				await text.fill('Atlantic shore');
+				await submit();
+				assert.equal(updates, modern ? 0 : 1);
+				assert.equal((await read()).text, 'Atlantic shore');
+				await save();
+				await listen();
+				await reopen();
+				assert.equal(await text.inputValue(), 'Atlantic shore');
+				await text.fill('Needs review');
+				await apply(page);
+				await modal.getByText(/widget could not be saved/).waitFor();
+				assert.equal((await read()).text, 'Atlantic shore');
+				await text.fill('Sea cliffs');
+				await submit();
+				await save();
+				assert.equal((await read()).text, 'Sea cliffs');
+			},
+		);
+
 	if (process.env.WP_TEST_JETPACK_WIDGETS === '1')
 		test(
 			mode + ' loads Jetpack Social Icons, reorders links and removes the final icon',

@@ -140,7 +140,7 @@ export function extensionModel(data: Data | (() => Data), save?: (changes: Data)
 	};
 }
 
-class DialogView {
+export class DialogView {
 	readonly $el;
 	readonly events = subscriptions();
 	readonly on = this.events.on;
@@ -175,7 +175,12 @@ export const dialog = {
 };
 export type DialogKind = keyof typeof dialog;
 
-export function useDialogEvents(type: DialogKind, title: string, close: () => void) {
+export function useDialogEvents(
+	type: DialogKind,
+	title: string,
+	close: () => void,
+	current?: React.RefObject<DialogView | null>,
+) {
 	const scope = wp.element.useContext(ExtensionContext);
 	const element = wp.element.useRef<HTMLDivElement>(null);
 	const latest = wp.element.useRef(close);
@@ -184,7 +189,11 @@ export function useDialogEvents(type: DialogKind, title: string, close: () => vo
 		const body = element.current;
 		if (!body || !scope) return;
 		const frame = body.closest<HTMLElement>('.sop-modal') || body;
-		const view = new dialog[type](frame, scope.owner, title, () => latest.current());
+		let active = true;
+		const view = new dialog[type](frame, scope.owner, title, () => {
+			if (active) latest.current();
+		});
+		if (current) current.current = view;
 		scope.emit('add_dialog', view);
 		scope.documentEvent('add_dialog', view, scope.owner);
 		view.trigger('open_dialog');
@@ -192,11 +201,13 @@ export function useDialogEvents(type: DialogKind, title: string, close: () => vo
 		scope.emit('open_dialog', view);
 		scope.documentEvent('open_dialog', view);
 		return () => {
+			active = false;
+			if (current?.current === view) current.current = null;
 			view.trigger('close_dialog');
 			view.trigger('close_dialog_complete');
 			scope.emit('close_dialog', view);
 			view.off();
 		};
-	}, [scope, type]);
+	}, [scope, type, current]);
 	return element;
 }

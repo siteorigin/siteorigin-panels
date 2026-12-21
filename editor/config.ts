@@ -135,7 +135,10 @@ declare global {
 		panelsOptions?: LegacyOptions;
 		SiteOriginPanelsConfig?: Config;
 		SiteOriginWidgets?: Bundle;
-		jQuery?: (node: unknown) => any;
+		jQuery?: {
+			(node: unknown): any;
+			Event?(name: string): { isDefaultPrevented(): boolean };
+		};
 		tinymce?: { get: (id: string) => any };
 	}
 }

@@ -588,3 +588,125 @@ test(
 		}
 	},
 );
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode + ' protects form edits and focus after synchronous and delayed widget vetoes',
+		{ skip, timeout: 95000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await control(board, 'One column').click();
+			const modal = dialog(page);
+			const category = () => modal.locator('[data-so-widget="WP_Widget_Categories"]');
+			const title = textbox(page, 'Title:');
+			const values = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page);
+			const before = await values();
+			let updates = 0;
+			page.on('request', (request) => {
+				if (/siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)widget\b/i.test(request.url()))
+					updates++;
+			});
+			await page.evaluate(() => {
+				window.verdict = 'veto';
+				window.checked = [];
+				window.providerErrors = [];
+				wp.hooks.addAction(
+					'siteorigin.panels.extensionError',
+					'editor-test/checked',
+					(reason, key) => window.providerErrors.push([reason.message, key]),
+				);
+				jQuery(document).on('open_dialog.test', (_event, view) => {
+					if (view.$el.find('[data-so-dialog="widget"]').length) window.opened = view;
+				});
+				jQuery(document).on(
+					'close_dialog_validation.test',
+					(event, instance, widget, id, view, signal) => {
+						const field = view.$el.find('input[name$="[title]"]')[0];
+						window.checked.push([
+							widget,
+							instance.title,
+							view === window.opened,
+							field.name === 'widget-categories[' + id + '][title]',
+							signal.aborted,
+						]);
+						instance.title = 'Unrelated change';
+						if (window.verdict === 'veto') {
+							field.setAttribute('aria-invalid', 'true');
+							return false;
+						}
+						field.removeAttribute('aria-invalid');
+						if (window.verdict === 'prevent') {
+							event.preventDefault();
+							return true;
+						}
+						if (window.verdict === 'wait')
+							return new Promise((resolve, reject) => {
+								window.pendingCheck = { view, resolve, reject, signal };
+							});
+						return true;
+					},
+				);
+			});
+			await board.locator('.sop-add-widget').first().click();
+			await category().click();
+			await title.fill('Tidal flats');
+			await modal.locator('.sop-legacy-form input[type=checkbox]').last().check();
+			const vetoed = async () => {
+				await modal.getByText(/widget could not be saved/).waitFor();
+				assert.equal(await title.inputValue(), 'Tidal flats');
+				assert.ok(await title.evaluate((node) => node === document.activeElement));
+				assert.equal(updates, 0);
+				assert.deepEqual(await values(), before);
+			};
+			await apply(page);
+			await vetoed();
+			assert.deepEqual(await page.evaluate(() => window.checked), [
+				['WP_Widget_Categories', 'Tidal flats', true, true, false],
+			]);
+			await page.evaluate(() => (window.verdict = 'prevent'));
+			await apply(page);
+			await vetoed();
+			await page.evaluate(() => (window.verdict = 'wait'));
+			await apply(page);
+			await control(modal, 'Stop waiting').waitFor();
+			await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s');
+			await page.evaluate(() => window.pendingCheck.reject(Error('Check the entry')));
+			await vetoed();
+			assert.deepEqual(await page.evaluate(() => window.providerErrors), [
+				['Check the entry', 'close_dialog_validation'],
+			]);
+			await apply(page);
+			await control(modal, 'Stop waiting').click();
+			assert.equal(await page.evaluate(() => window.pendingCheck.signal.aborted), true);
+			await control(modal, 'Cancel').click();
+			await control(modal, 'Discard changes').click();
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal((await page.evaluate(() => window.checked)).length, 4);
+
+			// An old provider can retain its view and respond after another
+			// dialog opened. Neither closing it nor approving it may commit.
+			await board.locator('.sop-add-widget').first().click();
+			await category().click();
+			await title.fill('New entry');
+			await page.evaluate(async () => {
+				const { view, resolve } = window.pendingCheck;
+				view.closeDialog();
+				resolve(true);
+				await new Promise((done) =>
+					requestAnimationFrame(() => requestAnimationFrame(done)),
+				);
+				window.verdict = 'pass';
+			});
+			assert.equal(await title.inputValue(), 'New entry');
+			assert.deepEqual(await values(), before);
+			assert.equal(updates, 0);
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal((await values()).widgets[0].title, 'New entry');
+			assert.equal(updates, 1);
+		},
+	);

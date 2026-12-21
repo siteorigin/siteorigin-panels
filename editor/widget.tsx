@@ -14,7 +14,9 @@ import {
 	type LayoutInput,
 } from './config.ts';
 import { groupWidgets, plainLabel, searchWords, widgetVisible } from './widget-catalog.ts';
-import { holdSave, type ValidationHost } from './validation.ts';
+import type { DialogView } from './extensions.ts';
+import { useValidationFocus } from './focus.ts';
+import { holdSave, validateDialog, type ValidationHost } from './validation.ts';
 import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { usePostId } from './context.ts';
@@ -52,7 +54,7 @@ import {
 	type SavePreference,
 } from './ui.tsx';
 
-const { useEffect, useMemo, useRef, useState } = wp.element;
+const { useLayoutEffect, useMemo, useRef, useState } = wp.element;
 const { sprintf } = wp.i18n;
 
 const icons: Record<string, string> = {
@@ -290,8 +292,10 @@ export function WidgetDialog({
 	);
 	const isLoop = name === loopClass && !!config.postLoop;
 	const [draft, setDraft] = useState(() => detached(widget));
-	const [error, failed] = useState('');
+	const [error, failed] = useState<{ message: string } | null>(null);
 	const [waiting, busy] = useState(false);
+	const focus = useValidationFocus(error, waiting);
+	const dialog = useRef<DialogView | null>(null);
 	const [dirty, touched] = useState(false);
 	const [confirmExit, confirm] = useState(false);
 	const bridge = useRef<FormBridge | null>(null);
@@ -322,7 +326,7 @@ export function WidgetDialog({
 	const [showLabel, reveal] = useState(!!widget.info.label);
 	const wpName = label(name);
 
-	useEffect(() => () => request.current?.abort(), []);
+	useLayoutEffect(() => () => request.current?.abort(), []);
 
 	function instance(value: Data) {
 		touched(true);
@@ -350,13 +354,36 @@ export function WidgetDialog({
 	}
 	async function submit() {
 		if (waiting || !ready || readOnly || savePreference?.busy) return;
+		request.current?.abort();
 		busy(true);
-		failed('');
+		failed(null);
 		const controller = new AbortController();
 		request.current = controller;
+		let release: ReturnType<typeof holdSave> | undefined;
 		try {
 			let next = snapshot();
-			let saveRequested = false;
+			const validation = validateDialog(
+				dialog.current,
+				next.instance,
+				name,
+				bridge.current?.id || widget.key,
+				controller.signal,
+			);
+			// Keep the same WordPress save lock across a delayed extension
+			// response and the following WP_Widget update.
+			if (typeof validation !== 'boolean')
+				release = holdSave(controller.signal, validationHost);
+			const valid = typeof validation === 'boolean' ? validation : await validation;
+			if (controller.signal.aborted) return;
+			if (!valid) {
+				select('content');
+				throw Error(
+					wp.i18n.__(
+						'The widget could not be saved. Check its settings.',
+						'siteorigin-panels',
+					),
+				);
+			}
 			if (isLayout) {
 				const inner = next.instance.panels_data;
 				// Existing unconfigured panes can carry legacy empty strings.
@@ -369,17 +396,12 @@ export function WidgetDialog({
 					};
 			}
 			if (isCustom && (create || bridge.current?.touched)) {
-				const release = holdSave(controller.signal, validationHost);
-				let response;
-				try {
-					response = await post<{ instance: Data }>(
-						'widget',
-						{ postId, widgetClass: name, instance: next.instance },
-						controller.signal,
-					);
-				} finally {
-					saveRequested = release();
-				}
+				release ??= holdSave(controller.signal, validationHost);
+				const response = await post<{ instance: Data }>(
+					'widget',
+					{ postId, widgetClass: name, instance: next.instance },
+					controller.signal,
+				);
 				if (
 					!response?.instance ||
 					(!record(response.instance) && !Array.isArray(response.instance))
@@ -426,11 +448,12 @@ export function WidgetDialog({
 							info: { ...widget.info, raw: accepted.info.raw },
 						}
 					: accepted,
-				saveRequested,
+				release?.() ?? false,
 			);
 		} catch (reason) {
-			if (!controller.signal.aborted) failed(failure(reason));
+			if (!controller.signal.aborted) failed({ message: failure(reason) });
 		} finally {
+			release?.();
 			if (!controller.signal.aborted) busy(false);
 		}
 	}
@@ -483,6 +506,7 @@ export function WidgetDialog({
 	return (
 		<Dialog
 			type="widget"
+			view={dialog}
 			ready={ready}
 			savePreference={readOnly ? undefined : savePreference}
 			size={isLayout ? 'wide' : 'large'}
@@ -572,10 +596,10 @@ export function WidgetDialog({
 					</Button>
 				)}
 			</div>
-			<div className="sop-inset sop-stack">
+			<div className="sop-inset sop-stack" {...focus}>
 				{error && (
-					<Message error onClose={() => failed('')}>
-						{error}
+					<Message error onClose={() => failed(null)}>
+						{error.message}
 					</Message>
 				)}
 				{readOnly && (

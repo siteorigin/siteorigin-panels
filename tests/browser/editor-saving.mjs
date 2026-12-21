@@ -294,6 +294,7 @@ test(
 		await dialog(page).getByText('Check the route title.').waitFor();
 		assert.equal(await locked(), false);
 		assert.equal(await title.inputValue(), 'Several hiking routes');
+		assert.equal(await title.evaluate((node) => node === document.activeElement), true);
 		await title.fill('A better route');
 		await whileValidating(page, async () => {
 			await held();
@@ -309,6 +310,30 @@ test(
 		assert.equal(saved.status, 'draft');
 		assert.match(saved.content.raw, /Coastal routes/);
 		assert.doesNotMatch(saved.content.raw, /Several hiking routes|A better route/);
+
+		// A second approval can precede the normal WP_Widget update. A
+		// keyboard save requested during that first step still belongs to
+		// this dialog and must wait for both checks.
+		await board.locator('.sop-card-main').first().click();
+		await title.fill('Windward routes');
+		await page.evaluate(() => {
+			jQuery(document).one(
+				'close_dialog_validation.approval',
+				() =>
+					new Promise((resolve) => {
+						window.approveWidget = resolve;
+					}),
+			);
+		});
+		await apply(page);
+		await control(dialog(page), 'Stop waiting').waitFor();
+		assert.equal(await locked(), true);
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s');
+		assert.equal((await post(page, id)).content.raw, saved.content.raw);
+		await page.evaluate(() => window.approveWidget(true));
+		await persisted(page, 'Windward routes');
+		assert.equal(await locked(), false);
+		assert.match((await post(page, id)).content.raw, /Windward routes/);
 	},
 );
 

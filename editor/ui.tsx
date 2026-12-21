@@ -1,4 +1,4 @@
-import { useDialogEvents, type DialogKind } from './extensions.ts';
+import { useDialogEvents, type DialogKind, type DialogView } from './extensions.ts';
 import { useDialogFocus } from './focus.ts';
 import { composing } from './locale.ts';
 import { reportExtensionError } from './hooks.ts';
@@ -110,14 +110,16 @@ type ModalProps = {
 	size?: 'small' | 'large' | 'wide' | 'fullscreen';
 	busy?: boolean;
 	classname?: string;
+	view?: React.RefObject<DialogView | null>;
 };
 function DialogBody({
 	type = 'confirm',
 	title,
 	close,
+	view,
 	children,
-}: Pick<ModalProps, 'type' | 'title' | 'close' | 'children'>) {
-	const ref = useDialogEvents(type, title, close);
+}: Pick<ModalProps, 'type' | 'title' | 'close' | 'view' | 'children'>) {
+	const ref = useDialogEvents(type, title, close, view);
 	return (
 		<div
 			className={
@@ -148,6 +150,7 @@ export function Dialog({
 	size = 'large',
 	busy = false,
 	classname = '',
+	view,
 	savePreference,
 }: ModalProps) {
 	const Modal = wp.components.Modal;
@@ -171,7 +174,7 @@ export function Dialog({
 			shouldCloseOnClickOutside={false}
 			onRequestClose={dismiss}
 		>
-			<DialogBody type={type} title={title} close={dismiss}>
+			<DialogBody type={type} title={title} close={dismiss} view={view}>
 				<div ref={body} className="sop-dialog__body" aria-busy={busy}>
 					{children}
 				</div>

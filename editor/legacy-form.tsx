@@ -15,6 +15,7 @@ const { useLayoutEffect, useRef, useState } = wp.element;
 
 type FormResult = { html: string; prefix: string; builderSupports?: unknown };
 export type FormBridge = {
+	readonly id?: string;
 	snapshot: (base: Data) => Data;
 	readonly touched: boolean;
 	updated: () => void;
@@ -193,6 +194,7 @@ export function LegacyForm({
 				const extra = customFields(element, notify);
 				const events = widgetEvents(element, result.prefix, !!extensionsOnly, notify);
 				frame = {
+					id: /\[(\d+)\]$/.exec(result.prefix)?.[1],
 					snapshot: (base) => {
 						events.flush();
 						extra?.flush();
