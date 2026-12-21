@@ -14,11 +14,7 @@ final class Drafts {
 			array(
 				'methods'             => array( 'GET', 'POST', 'DELETE' ),
 				'args'                => array(
-					'postId'     => array(
-						'type'     => 'integer',
-						'minimum'  => 1,
-						'required' => true,
-					),
+					'postId'     => Routes::number( 1 ) + array( 'required' => true ),
 					'base'       => array( 'type' => 'string' ),
 					'token'      => array( 'type' => 'string' ),
 					'panelsData' => array( 'type' => 'object' ),

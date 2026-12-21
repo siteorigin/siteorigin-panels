@@ -24,11 +24,7 @@ class Layouts {
 				'permission_callback' => array( $this, 'get_layout_permissions_check' ),
 				'callback'            => array( $this, 'get_layout' ),
 				'args'                => array(
-					'id' => array(
-						'required' => true,
-						'type'     => 'integer',
-						'minimum'  => 1,
-					),
+					'id' => Routes::number( 1 ) + array( 'required' => true ),
 				),
 			)
 		);

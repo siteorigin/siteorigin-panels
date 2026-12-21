@@ -98,6 +98,54 @@ try {
 	$check( substr_count( $preview->get_data()['html'], 'class="panel-layout"' ) === 2, 'Nested preview' );
 	$track = siteorigin_panels_css_mode() === 'legacy' ? 'width:60%' : '--so-tracks';
 	$check( strpos( $preview->get_data()['css'], $track ) !== false, 'Preview stylesheet uses the selected layout.' );
+	// Core integer coercion accepts a wider range than a WordPress record ID.
+	set_error_handler(
+		static function ( $severity, $message ) {
+			throw new RuntimeException( $message );
+		},
+		E_WARNING
+	);
+	try {
+		$tooBig = (string) PHP_INT_MAX . '0';
+		$api    = '/' . Routes::API;
+		foreach ( array( $tooBig, $id . 'e0', $id . '.0', -$id, true, array( $id ) ) as $value ) {
+			foreach ( array( '/preview', '/autosave', '/library' ) as $path ) {
+				$test = new WP_REST_Request( $path === '/preview' ? 'POST' : 'GET', $api . $path );
+				$test->set_query_params(
+					array(
+						'source' => 'prebuilt',
+						'postId' => $value,
+					)
+				);
+				$test['panelsData'] = $nested;
+				$check( rest_do_request( $test )->get_status() === 400, 'An invalid post ID reached ' . $path );
+			}
+		}
+		$test = new WP_REST_Request( 'GET', '/siteorigin-panels/v1/layouts/' . $tooBig );
+		$check( rest_do_request( $test )->get_status() === 400, 'The v1 layout reader accepted an out-of-range ID.' );
+		foreach ( array( $tooBig, (string) PHP_INT_MAX, '1e4', '0' ) as $page ) {
+			$test = new WP_REST_Request( 'GET', $api . '/library' );
+			$test->set_query_params(
+				array(
+					'source' => 'prebuilt',
+					'page'   => $page,
+				)
+			);
+			$check( rest_do_request( $test )->get_status() === 400, 'The page number must allow a valid library offset.' );
+		}
+		foreach ( array( '0', 0, '00' . $id ) as $value ) {
+			$test = new WP_REST_Request( 'POST', $api . '/preview' );
+			$test->set_body_params(
+				array(
+					'postId'     => $value,
+					'panelsData' => $nested,
+				)
+			);
+			$check( rest_do_request( $test )->get_status() === 200, 'A new draft or padded legacy ID lost its preview.' );
+		}
+	} finally {
+		restore_error_handler();
+	}
 	wp_set_current_user( 0 );
 	$check( rest_do_request( $request )->get_status() === 401, 'Preview requires editing rights' );
 	wp_set_current_user( $owner );

@@ -6,6 +6,7 @@ class Library {
 	use LibraryRequests;
 
 	const LAYOUT_URL       = 'https://layouts.siteorigin.com/';
+	const PAGE_SIZE        = 16;
 	const VALID_MIME_TYPES = array( 'application/json', 'text/plain', 'text/html' );
 
 	// Scoped to a single lookup. Catalog filters always receive plain PHP arrays.
@@ -288,7 +289,7 @@ class Library {
 		$args   = array(
 			'post_type'              => $type,
 			'post_status'            => array( 'publish', 'draft', 'private', 'pending', 'future' ),
-			'posts_per_page'         => 16,
+			'posts_per_page'         => self::PAGE_SIZE,
 			'paged'                  => $page,
 			's'                      => $search,
 			'orderby'                => array(

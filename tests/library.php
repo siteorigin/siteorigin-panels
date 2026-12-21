@@ -221,18 +221,41 @@ try {
 		);
 		add_filter( 'wp_doing_ajax', '__return_true', 100 );
 		add_filter( 'wp_die_ajax_handler', $finish, 100 );
-		ob_start();
+		$tooBig      = (string) PHP_INT_MAX . '0';
+		$baseRequest = $_REQUEST;
+		set_error_handler(
+			static function ( $severity, $message ) {
+				throw new RuntimeException( $message );
+			},
+			E_WARNING
+		);
 		try {
-			$library->action_get_prebuilt_layout();
-			$expect( false, 'No response for the AJAX client.' );
-		} catch ( RuntimeException $stop ) {
-			if ( $stop !== $sent ) {
-				throw $stop;
+			foreach ( array( array(), array( 'postId' => $tooBig ), array( 'postId' => '4.5' ), array( 'page' => $tooBig ), array( 'page' => (string) PHP_INT_MAX ) ) as $extra ) {
+				$_REQUEST = $extra + $baseRequest;
+				ob_start();
+				try {
+					if ( isset( $extra['page'] ) ) {
+						$library->action_get_prebuilt_layouts();
+					} else {
+						$library->action_get_prebuilt_layout();
+					}
+					$expect( false, 'No response for the AJAX client.' );
+				} catch ( RuntimeException $stop ) {
+					if ( $stop !== $sent ) {
+						throw $stop;
+					}
+					$ajax = json_decode( ob_get_contents() );
+					if ( $extra ) {
+						$expect( isset( $ajax->success ) && ! $ajax->success, 'Invalid context reached the legacy provider.' );
+					} else {
+						$expect( $ajax->success && wp_json_encode( $ajax->data ) === wp_json_encode( $fromTheme ), 'Classic AJAX and REST returned different preset data.' );
+					}
+				} finally {
+					ob_end_clean();
+				}
 			}
-			$ajax = json_decode( ob_get_contents() );
-			$expect( $ajax->success && wp_json_encode( $ajax->data ) === wp_json_encode( $fromTheme ), 'Classic AJAX and REST returned different preset data.' );
 		} finally {
-			ob_end_clean();
+			restore_error_handler();
 			remove_filter( 'wp_die_ajax_handler', $finish, 100 );
 			remove_filter( 'wp_doing_ajax', '__return_true', 100 );
 			$_REQUEST = $request;

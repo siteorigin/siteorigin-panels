@@ -5,11 +5,7 @@ namespace SiteOrigin\Panels;
 trait LibraryRequests {
 	public function routes() {
 		$target = array(
-			'postId' => array(
-				'type'    => 'integer',
-				'minimum' => 0,
-				'default' => 0,
-			),
+			'postId' => Routes::number( 0 ) + array( 'default' => 0 ),
 		);
 		$read   = array(
 			'source' => array(
@@ -25,11 +21,7 @@ trait LibraryRequests {
 					'type'    => 'string',
 					'default' => '',
 				),
-				'page'   => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-					'default' => 1,
-				),
+				'page'   => Routes::number( 1, intdiv( PHP_INT_MAX, self::PAGE_SIZE ) ) + array( 'default' => 1 ),
 			),
 			function ( $request ) {
 				return $this->query( $request['source'], sanitize_text_field( $request['search'] ), (int) $request['page'], (int) $request['postId'] );
@@ -194,13 +186,16 @@ trait LibraryRequests {
 		return isset( $_REQUEST[ $key ] ) && is_string( $_REQUEST[ $key ] ) ? wp_unslash( $_REQUEST[ $key ] ) : $default;
 	}
 
-	private static function authorize() {
+	private static function authorize(): int {
 		check_ajax_referer( 'panels_action', '_panelsnonce' );
-		$id       = absint( self::field( 'postId' ) );
+		$value = $_REQUEST['postId'] ?? 0;
+		$id    = Routes::readNumber( $value === '' ? 0 : $value, 0 );
+		self::respond( $id );
 		$editable = $id ? current_user_can( 'edit_post', $id ) : ( current_user_can( 'edit_posts' ) || current_user_can( 'edit_pages' ) || current_user_can( 'edit_theme_options' ) );
 		if ( ! $editable ) {
 			wp_send_json_error( array( 'message' => __( 'You cannot edit this layout.', 'siteorigin-panels' ) ), 403 );
 		}
+		return $id;
 	}
 
 	private static function respond( $data ) {
@@ -215,9 +210,12 @@ trait LibraryRequests {
 	}
 
 	public function action_get_prebuilt_layouts() {
-		self::authorize();
+		$id    = self::authorize();
+		$value = $_REQUEST['page'] ?? 1;
+		$page  = Routes::readNumber( in_array( $value, array( '', '0', 0 ), true ) ? 1 : $value, 1, intdiv( PHP_INT_MAX, self::PAGE_SIZE ) );
+		self::respond( $page );
 		$source = self::field( 'type', 'directory-siteorigin' );
-		$result = $this->query( $source, sanitize_text_field( self::field( 'search' ) ), max( 1, (int) self::field( 'page' ) ), absint( self::field( 'postId' ) ) );
+		$result = $this->query( $source, sanitize_text_field( self::field( 'search' ) ), $page, $id );
 		self::respond( $result );
 		// Original clients interpolate strings into an HTML template.
 		wp_send_json(
@@ -231,9 +229,9 @@ trait LibraryRequests {
 	}
 
 	public function action_get_prebuilt_layout() {
-		self::authorize();
+		$id     = self::authorize();
 		$source = self::field( 'type' );
-		$layout = $this->select( $source, self::field( 'lid' ), absint( self::field( 'postId' ) ), true );
+		$layout = $this->select( $source, self::field( 'lid' ), $id, true );
 		self::respond( $layout );
 		wp_send_json_success( $layout );
 	}

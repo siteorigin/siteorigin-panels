@@ -4,6 +4,30 @@ namespace SiteOrigin\Panels;
 final class Routes {
 	const API = 'siteorigin-panels/v3';
 
+	public static function readNumber( $value, int $minimum, int $maximum = PHP_INT_MAX ) {
+		if ( $minimum === 0 && ( $value === 0 || $value === '0' ) ) {
+			return 0;
+		}
+		$number = Layout::positiveInt( $value, true );
+		if ( $number && $number >= $minimum && $number <= $maximum ) {
+			return $number;
+		}
+		return self::error( __( 'Enter a whole number within the allowed range.', 'siteorigin-panels' ) );
+	}
+
+	/** Check the original decimal value before core can round it or cast it
+	 * to PHP_INT_MAX. Sanitization visits every supplied parameter source. */
+	public static function number( int $minimum, int $maximum = PHP_INT_MAX ): array {
+		return array(
+			'type'              => 'integer',
+			'minimum'           => $minimum,
+			'maximum'           => $maximum,
+			'sanitize_callback' => static function ( $value ) use ( $minimum, $maximum ) {
+				return self::readNumber( $value, $minimum, $maximum );
+			},
+		);
+	}
+
 	public static function register() {
 		Drafts::register();
 		foreach ( array( 'preview', 'form', 'widget', 'analysis', 'reconstruct', 'style-fields', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
@@ -16,11 +40,7 @@ final class Routes {
 					'permission_callback' => array( self::class, 'allowed' ),
 					'callback'            => array( self::class, $layout ? 'layout' : str_replace( '-', '_', $endpoint ) ),
 					'args'                => array(
-						'postId' => array(
-							'type'    => 'integer',
-							'minimum' => 0,
-							'default' => 0,
-						),
+						'postId' => self::number( 0 ) + array( 'default' => 0 ),
 					),
 				)
 			);
