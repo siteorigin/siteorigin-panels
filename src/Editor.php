@@ -322,10 +322,9 @@ final class Editor {
 				);
 			}
 		}
-		if ( $id && has_block( self::BLOCK, $post ) ) {
-			$orders = array();
-			self::orders( parse_blocks( $post->post_content ), $orders );
-			if ( array_filter( $orders ) ) {
+		if ( $id && current_user_can( 'edit_post', $id ) ) {
+			$orders = self::layoutOrders( $post->post_content );
+			if ( $orders ) {
 				$config['layoutOrders'] = $orders;
 			}
 		}
@@ -348,6 +347,16 @@ final class Editor {
 			}
 		}
 		do_action( 'siteorigin_panel_enqueue_admin_scripts' );
+	}
+
+	/** Hints belong to the serialized entity, never to an expanded block tree. */
+	public static function layoutOrders( string $body ): array {
+		if ( ! has_block( self::BLOCK, $body ) ) {
+			return array();
+		}
+		$orders = array();
+		self::orders( parse_blocks( $body ), $orders );
+		return array_filter( $orders ) ? $orders : array();
 	}
 
 	/** Match the client block traversal, including empty slots before any keyed layout. */

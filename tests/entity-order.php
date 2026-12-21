@@ -1,0 +1,123 @@
+<?php
+/** Keyed layouts in reusable content need hints for their own document. */
+use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Layout;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Run on a local test installation with an administrator.' );
+}
+$checks   = 0;
+$expect   = static function ( $ok, $note ) use ( &$checks ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $note );
+	}
+	++$checks;
+};
+$block    = static function ( $key, $id ) {
+	$doc = array(
+		'grids'      => array( array( 'cells' => 1 ) ),
+		'grid_cells' => array(
+			array(
+				'grid'   => 0,
+				'weight' => 1,
+			),
+		),
+		'widgets'    => array(),
+	);
+	foreach ( array( $key, 2 ) as $slot ) {
+		$doc['widgets'][ $slot ] = array(
+			'panels_info' => array(
+				'grid'  => 0,
+				'cell'  => 0,
+				'class' => 'WP_Widget_Text',
+			),
+			'text'        => 'Notes for the editor ' . $slot,
+		);
+	}
+	return serialize_block( Blocks::block( $doc, array( 'builder_id' => $id ) ) );
+};
+$plain    = serialize_block( Blocks::block( Layout::emptyLayout() ) );
+$expected = static function ( $key, $id ) {
+	return array(
+		'order'     => array( 'widgets' => array( (string) $key, '2' ) ),
+		'builderId' => $id,
+	);
+};
+$group    = static function ( $body ) {
+	return '<!-- wp:group --><div class="wp-block-group">' . $body . '</div><!-- /wp:group -->';
+};
+$expect( Editor::layoutOrders( $plain ) === array(), 'Plain blocks should not need metadata.' );
+$expect( Editor::layoutOrders( $group( $plain . $block( 9, 'walk' ) ) ) === array( null, $expected( 9, 'walk' ) ), 'A null slot was lost before a keyed layout.' );
+$read = static function ( $url, $context, $fields = '' ) {
+	$get            = new WP_REST_Request( 'GET', $url );
+	$get['context'] = $context;
+	if ( $fields ) {
+		$get['_fields'] = $fields;
+	}
+	$response = rest_do_request( $get );
+	if ( $response->get_status() !== 200 ) {
+		throw new RuntimeException( 'Could not open ' . $url . ' ' . wp_json_encode( $response->get_data() ) );
+	}
+	return $response->get_data();
+};
+$ids  = array();
+$seed = static function ( $type, $body ) use ( &$ids, $expect ) {
+	$id = wp_insert_post(
+		array(
+			'post_type'   => $type,
+			'post_status' => 'draft',
+			'post_title'  => 'A walk in the bay',
+		),
+		true
+	);
+	$expect( ! is_wp_error( $id ) && $id, 'Cannot create test source.' );
+	$ids[] = $id;
+	$expect( Blocks::storePrepared( $id, $body ) === $id, 'Cannot seed the raw layout.' );
+	return $id;
+};
+try {
+	$source  = $block( 11, 'coast' );
+	$pattern = $seed( 'wp_block', $source );
+	$ref     = '<!-- wp:block {"ref":' . $pattern . '} /-->';
+	$body    = $ref . $plain . $group( $block( 7, 'coast' ) ) . $ref;
+	$page    = $seed( 'page', $body );
+	foreach ( array(
+		'blocks/' . $pattern => array( $expected( 11, 'coast' ) ),
+		'pages/' . $page     => array( null, $expected( 7, 'coast' ) ),
+	) as $route => $orders ) {
+		$route = '/wp/v2/' . $route;
+		$edit  = $read( $route, 'edit' );
+		$expect( ( $edit['siteoriginLayoutOrders'] ?? null ) === $orders, 'Order belongs to a different entity at ' . $route );
+		$expect( ! isset( $read( $route, 'view' )['siteoriginLayoutOrders'] ), 'View requests received editor hints.' );
+		$expect( ! isset( $read( $route, 'edit', 'id,title' )['siteoriginLayoutOrders'] ), 'No raw content was requested.' );
+	}
+	$expect( get_post_field( 'post_content', $pattern, 'raw' ) === $source && get_post_field( 'post_content', $page, 'raw' ) === $body, 'A read modified the pattern or its host.' );
+
+	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
+		$controller            = get_post_type_object( $type )->get_rest_controller();
+		$template              = new WP_Block_Template();
+		$template->type        = $type;
+		$template->id          = get_stylesheet() . '//so-entity-order';
+		$template->theme       = get_stylesheet();
+		$template->source      = 'theme';
+		$template->slug        = 'so-entity-order';
+		$template->title       = 'Template for a test';
+		$template->description = '';
+		$template->status      = 'publish';
+		$template->content     = $body;
+		$edit                  = new WP_REST_Request( 'GET', '/wp/v2/' . get_post_type_object( $type )->rest_base . '/' . $template->id );
+		$edit['context']       = 'edit';
+		$edit['_fields']       = 'content,siteoriginLayoutOrders';
+		$rendered              = $controller->prepare_item_for_response( clone $template, $edit );
+		$expect( ! is_wp_error( $rendered ) && ( $rendered->get_data()['siteoriginLayoutOrders'] ?? null ) === array( null, $expected( 7, 'coast' ) ), 'Missing template order hints in ' . $type );
+		$edit['context'] = 'view';
+		$rendered        = $controller->prepare_item_for_response( clone $template, $edit );
+		$expect( ! isset( $rendered->get_data()['siteoriginLayoutOrders'] ), 'Template view received editor hints.' );
+	}
+} finally {
+	foreach ( array_reverse( $ids ) as $id ) {
+		wp_delete_post( $id, true );
+	}
+}
+WP_CLI::success( $checks . ' checks for keyed widgets in pages, patterns, templates and template parts.' );

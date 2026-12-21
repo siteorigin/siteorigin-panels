@@ -116,10 +116,16 @@ final class BlockSpans {
 	public static function editResponse( $response, $post, $request ) {
 		$body = $response->data['content']['raw'] ?? null;
 		if ( ( $request['context'] ?? '' ) !== 'edit' || ! is_string( $body ) || ! ( $post instanceof \WP_Post ) ||
-			$body === $post->post_content || ! current_user_can( 'edit_post', $post->ID ) ) {
+			! has_block( Editor::BLOCK, $body ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return $response;
 		}
 		$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
+		// A post, a reusable pattern and its host may all have a first Layout.
+		// Describe only the keys present in this editor response after filtering.
+		$orders = Editor::layoutOrders( $response->data['content']['raw'] );
+		if ( $orders ) {
+			$response->data['siteoriginLayoutOrders'] = $orders;
+		}
 		return $response;
 	}
 

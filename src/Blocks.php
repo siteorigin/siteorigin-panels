@@ -91,6 +91,29 @@ class Blocks {
 		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
 			add_filter( 'rest_prepare_' . $type, array( BlockSpans::class, 'editResponse' ), 90, 3 );
 		}
+		// Templates can come from a theme file. Their controllers do not run
+		// the ordinary post response filters, even for user overrides.
+		register_rest_field(
+			array( 'wp_template', 'wp_template_part' ),
+			'siteoriginLayoutOrders',
+			array(
+				'get_callback' => array( self::class, 'templateOrders' ),
+				'schema'       => array(
+					'type'     => 'array',
+					'items'    => array( 'type' => array( 'object', 'null' ) ),
+					'context'  => array( 'edit' ),
+					'readonly' => true,
+				),
+			)
+		);
+	}
+
+	public static function templateOrders( $object, $field, $request ): array {
+		$body = $object['content']['raw'] ?? null;
+		if ( ( $request['context'] ?? '' ) !== 'edit' || ! is_string( $body ) || ! current_user_can( 'edit_theme_options' ) ) {
+			return array();
+		}
+		return Editor::layoutOrders( $body );
 	}
 
 	public static function check( $post, $request ) {

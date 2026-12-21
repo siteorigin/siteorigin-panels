@@ -113,6 +113,7 @@ This record links older commits on the develop branch to observable behavior in 
 | ae83ef1c, f4178993, 2d6a12ca | A missing third-party widget keeps its wrapper and full stored settings. An unknown title or field named text is not a public fallback. Providers can supply an explicit replacement and known SiteOrigin widgets can still produce portable copies. | `tests/stored-layouts.php`, `tests/legacy.php`, `tests/integrations.php` |
 | 5add38e4, 25f47c07, ef18ae9b, 04c72f77 | In Classic, themes set the box model of the inner column. Widget margins live on the outer element even for inline output. Switching off stacking leaves responsive padding in place. | `tests/grid.browser.mjs` |
 | 978ca6b4, 569b5e2f, ae83ef1c, a8edce5b | Layout Builder populated child metadata before the page reader could translate the old `info` field. On 2.39 these children kept their positions but displayed no contents. Preserve their placement through edits, copies and portable output. Only activate them in a separately requested recovery draft. Empty builders do not render wrappers. | tests/nested-recovery.php, tests/nested.test.mjs, tests/browser/editor-nested.mjs |
+| a8c9b1e5, 88f58eb6, 09782d70 | Synced patterns are stored separately even when they appear inside a page. Supply key order from each entity’s editable raw response and keep the ordinal slots for its own blocks. Repeating a reference must not move the host’s keys into its pattern. | tests/entity-order.php, tests/block-writes.php |
 
 ## Reviewing changes
 
