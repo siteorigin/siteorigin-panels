@@ -101,8 +101,8 @@ export function ImageField({
 		};
 	}, [id]);
 	return (
-		<div className="sop-field sop-image-field">
-			<span>{label}</span>
+		<fieldset className="sop-field sop-image-field">
+			<legend>{label}</legend>
 			{preview && <img src={preview} alt="" />}
 			<div className="sop-actions">
 				<Picker
@@ -131,6 +131,6 @@ export function ImageField({
 					onChange={(e) => onChange('', e.target.value)}
 				/>
 			</label>
-		</div>
+		</fieldset>
 	);
 }

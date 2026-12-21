@@ -1458,3 +1458,57 @@ test(
 		assert.equal((await layout(page)).widgets.length, 0);
 	},
 );
+
+test(
+	'The WordPress media picker stays usable over a block editor dialog',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'One column').click();
+		await control(board, 'Edit Row 1').click();
+		const modal = dialog(page);
+		await control(modal, 'Row styles').click();
+		await modal.getByRole('searchbox').fill('Background image');
+		const field = modal.getByRole('group', { name: 'Background image', exact: true });
+		const media = page.locator('.media-modal').last();
+		await control(field, 'Choose image').click();
+		await media.waitFor();
+		await media.locator('.media-modal-close').click();
+		await media.waitFor({ state: 'hidden' });
+		assert.equal(await field.isVisible(), true);
+		const files = await page.evaluate(() =>
+			wp.apiFetch({ path: '/wp/v2/media?media_type=image&per_page=1' }),
+		);
+		if (files.length) {
+			const id = files[0].id;
+			await control(field, 'Choose image').click();
+			await media.waitFor();
+			const library = media.getByRole('tab', { name: 'Media Library' });
+			if (await library.isVisible()) await library.click();
+			await media
+				.locator('[data-id="' + id + '"]')
+				.first()
+				.click();
+			await control(media, 'Use selection').click();
+			await media.waitFor({ state: 'hidden' });
+			await field.locator('img').waitFor();
+			await apply(page);
+			assert.equal(
+				(await getBlocks(page))[0].attributes.panelsData.grids[0].style
+					.background_image_attachment,
+				id,
+			);
+		} else {
+			const input = field.getByRole('textbox', { name: 'Image URL' });
+			await input.fill(url('wp-includes/images/w-logo-blue.png'));
+			await apply(page);
+			assert.equal(
+				(await getBlocks(page))[0].attributes.panelsData.grids[0].style
+					.background_image_attachment_fallback,
+				url('wp-includes/images/w-logo-blue.png'),
+			);
+		}
+	},
+);
