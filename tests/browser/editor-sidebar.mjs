@@ -188,6 +188,22 @@ async function blockBoard(page, create) {
 	return board;
 }
 
+async function leave(page, keep) {
+	const warning = page.waitForEvent('dialog').then(async (prompt) => {
+		if (keep) await prompt.dismiss();
+		else await prompt.accept();
+		return prompt.type();
+	});
+	// Dismissing beforeunload cancels navigation. No load event follows.
+	if (keep) await page.evaluate(() => window.location.reload());
+	else assert.equal((await page.reload({ waitUntil: 'domcontentloaded' })).ok(), true);
+	assert.equal(
+		await warning,
+		'beforeunload',
+		'WordPress should warn before discarding the applied widget',
+	);
+}
+
 async function blocks(page, marker) {
 	const board = await blockBoard(page, true);
 	await newCompass(page, board, marker);
@@ -212,6 +228,19 @@ async function blocks(page, marker) {
 		);
 	});
 	await publicMarker(page, marker);
+	const again = await blockBoard(page, false);
+	await again.locator('.sop-card-main').click();
+	await textbox(page, 'Route marker').fill('Leave without saving');
+	await apply(page);
+	await dialog(page).waitFor({ state: 'hidden' });
+	assert.equal(
+		await page.evaluate(
+			() => wp.data.select('core/edit-widgets').getEditedWidgetAreas().length,
+		),
+		1,
+	);
+	await leave(page, false);
+	await publicMarker(page, marker);
 }
 
 async function customize(page, mode, marker, edited) {
@@ -231,7 +260,16 @@ async function customize(page, mode, marker, edited) {
 	// A modal underneath the Customizer preview cannot receive this click.
 	await apply(page);
 	await dialog(page).waitFor({ state: 'hidden' });
-	await page.waitForFunction(() => !wp.customize.state('saved').get());
+	if (mode === 'blocks') {
+		assert.equal(await page.evaluate(() => wp.customize.state('saved').get()), false);
+		await leave(page, true);
+		await target.locator('.customize-section-back').first().click();
+		await page.waitForFunction((id) => !wp.customize.section(id).expanded.get(), section);
+		await page.evaluate((id) => wp.customize.section(id).expand(), section);
+		await board.waitFor();
+	} else {
+		await page.waitForFunction(() => !wp.customize.state('saved').get());
+	}
 	const keys = await page.evaluate(() => Object.keys(wp.customize.dirtyValues()));
 	const name =
 		mode === 'classic' ? /^widget_siteorigin-panels-builder\[\d+\]$/ : /^widget_block\[\d+\]$/;
@@ -283,6 +321,8 @@ export async function checkSidebars(t) {
 	cli('option', 'update', option, 'blocks');
 	await blocks(page, 'Fog & rock');
 	await customize(page, 'blocks', 'Fog & rock', 'Crossing & tide');
+	clearSidebar();
+	await checkBundleFields(page, t);
 	assert.ok(previews.length > 0);
 	assert.deepEqual([...new Set(previews)], [0], 'Sidebars must not edit the previewed post');
 	await nestedControls(page);
@@ -373,4 +413,111 @@ async function nestedControls(page) {
 		[true, 'Open route'],
 		[true, 'Locked route'],
 	]);
+}
+
+async function addBundleFields(page, board) {
+	const independent = ['SiteOrigin_Widget_Button_Widget', 'SiteOrigin_Widgets_ImageGrid_Widget'];
+	const active = await page.evaluate(
+		(names) => names.every((name) => window.SiteOriginWidgets?.hasWidget?.(name)),
+		independent,
+	);
+	if (!active) return;
+	const [file] = await page.evaluate(() =>
+		wp.apiFetch({ path: '/wp/v2/media?media_type=image&per_page=1' }),
+	);
+	if (!file) return;
+	const box = dialog(page);
+	const field = (name) => box.locator('[data-field="' + name + '"]');
+	const choose = async (widget) => {
+		await board.locator('.sop-add-widget').first().click();
+		await box.locator('[data-so-widget="' + widget + '"]').click();
+	};
+	await choose(independent[0]);
+	await textbox(page, 'Button Text').fill('Coast guide');
+	await textbox(page, 'Destination URL').fill('/trail/');
+	await box
+		.locator('summary')
+		.filter({ hasText: /^Icon$/ })
+		.click();
+	await control(box, 'Choose icon').click();
+	const icons = page.locator('.sowb-icon-modal');
+	await icons.getByRole('searchbox', { name: 'Search icons' }).fill('anchor');
+	await icons.locator('.sowb-glyphs button').first().click();
+	await box
+		.locator('summary')
+		.filter({ hasText: /Design and Layout/ })
+		.click();
+	await field('align').locator('select').selectOption('right');
+	await field('font').locator('input').fill('Georgia');
+	await apply(page);
+	await choose(independent[1]);
+	await control(box, 'Add Image').click();
+	await control(box, 'Media Library').click();
+	const media = page.locator('.media-modal').last();
+	const library = media.getByRole('tab', { name: 'Media Library' });
+	if (await library.isVisible()) await library.click();
+	await media
+		.locator('[data-id="' + file.id + '"]')
+		.first()
+		.click();
+	await media.locator('.media-button-select').click();
+	await media.waitFor({ state: 'hidden' });
+	await field('alt').locator('input').fill('The headland');
+	await field('title').locator('input').fill('Rock pool');
+	await apply(page);
+	return file.id;
+}
+
+async function checkBundleFields(page, t) {
+	const board = await blockBoard(page, true);
+	await control(board, 'One column').click();
+	const file = await addBundleFields(page, board);
+	if (!file) {
+		t.diagnostic(
+			'Enable Widgets Bundle Button and Image Grid and add one local image to include repeated field saves.',
+		);
+		return;
+	}
+	const save = async () => {
+		await control(page, 'Update').click();
+		await page.waitForFunction(() => {
+			const widgets = wp.data.select('core/edit-widgets');
+			return !widgets.isSavingWidgetAreas() && !widgets.getEditedWidgetAreas().length;
+		});
+	};
+	const stored = async (expected) => {
+		const [button, grid] = await page.evaluate((id) => {
+			const editor = wp.data.select('core/block-editor');
+			const area = editor.getBlocks().find((block) => block.attributes.id === id);
+			const [block] = editor.getBlocks(area.clientId);
+			return block.attributes.panelsData.widgets;
+		}, id);
+		assert.equal(button.text, expected);
+		assert.equal(button.design.align, 'right');
+		assert.equal(button.design.font, 'Georgia');
+		assert.match(button.button_icon.icon_selected, /anchor/);
+		assert.equal(Number(grid.images[0].image), file);
+		assert.equal(grid.images[0].alt, 'The headland');
+		assert.equal(grid.images[0].title, 'Rock pool');
+	};
+	await save();
+	await stored('Coast guide');
+	if (await board.locator('.sop-preview-edit').count())
+		await board.locator('.sop-preview-edit').click();
+	await board.locator('.sop-card-main').first().click();
+	await textbox(page, 'Button Text').fill('Map and guide');
+	await apply(page);
+	await save();
+	await stored('Map and guide');
+	await page.goto(url(''), { waitUntil: 'domcontentloaded' });
+	const root = page.locator('[data-test-sidebar]');
+	const button = root.locator('.ow-button-align-right a');
+	assert.equal((await button.innerText()).trim(), 'Map and guide');
+	assert.equal(await button.locator('[data-sow-icon]').count(), 1);
+	assert.match(await button.evaluate((el) => getComputedStyle(el).fontFamily), /Georgia/);
+	const image = root.locator('.sow-image-grid-wrapper img');
+	assert.equal(await image.getAttribute('alt'), 'The headland');
+	assert.equal(await image.getAttribute('title'), 'Rock pool');
+	await blockBoard(page, false);
+	await stored('Map and guide');
 }
