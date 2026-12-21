@@ -2,6 +2,8 @@
 /** WPML public filters and the normal WordPress widget registration process. */
 use SiteOrigin\Panels\Sidebars;
 use SiteOrigin\Panels\Translations;
+use SiteOrigin\Panels\PreviewLanguage;
+use SiteOrigin\Panels\Routes;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Run with an administrator on a local site.' );
@@ -53,6 +55,70 @@ $option = get_option( 'widget_text' );
 add_filter( 'wpml_current_language', $language );
 add_filter( 'wpml_language_codes_map', $prefix );
 try {
+	if ( ! function_exists( 'pll_get_post_language' ) ) {
+		$postLocale = 'ar';
+		$details    = static function ( $value, $postId ) use ( $id, &$postLocale ) {
+			return $postId === $id ? array(
+				'language_code' => 'generic',
+				'locale'        => $postLocale,
+			) : $value;
+		};
+		add_filter( 'wpml_post_language_details', $details, 500, 2 );
+		$localeObject  = $GLOBALS['wp_locale'];
+		$siteLocale    = get_locale();
+		$siteDirection = is_rtl();
+		$layout        = array(
+			'grids'      => array( array( 'cells' => 2 ) ),
+			'grid_cells' => array(
+				array(
+					'grid'   => 0,
+					'weight' => 0.5,
+				),
+				array(
+					'grid'   => 0,
+					'weight' => 0.5,
+				),
+			),
+			'widgets'    => array(),
+		);
+		try {
+			foreach ( array(
+				'ar'      => 'rtl',
+				'fr_FR'   => 'ltr',
+				'fa_IR'   => 'rtl',
+				'en_US'   => 'ltr',
+				'pa_Arab' => 'rtl',
+				'az_Latn' => 'ltr',
+			) as $postLocale => $expected ) {
+				$response = Routes::preview(
+					array(
+						'postId'          => $id,
+						'panelsData'      => $layout,
+						'previewLanguage' => 'unregistered',
+					)
+				);
+				$expect( $response['previewLang'] === str_replace( '_', '-', $postLocale ) && $response['previewDir'] === $expected, 'Wrong translated preview attributes.' );
+				if ( siteorigin_panels_setting( 'responsive' ) && siteorigin_panels_setting( 'legacy-layout' ) !== 'always' ) {
+					$expect( (bool) preg_match( '/[;{]\s*order\s*:\s*2\b/', $response['css'] ) === ( $expected === 'rtl' ), 'The CSS used the editor direction instead of the post.' );
+				}
+				$expect( get_locale() === $siteLocale && is_rtl() === $siteDirection && $GLOBALS['wp_locale'] === $localeObject, 'A translated preview changed the editor locale.' );
+			}
+			$postLocale = 'he_IL';
+			try {
+				PreviewLanguage::render(
+					$id,
+					null,
+					static function () {
+						throw new RuntimeException( 'Widget stopped' );
+					}
+				);
+			} catch ( RuntimeException $exception ) {
+				$expect( $exception->getMessage() === 'Widget stopped' && get_locale() === $siteLocale && $GLOBALS['wp_locale'] === $localeObject && is_rtl() === $siteDirection, 'A failed preview leaked its language.' );
+			}
+		} finally {
+			remove_filter( 'wpml_post_language_details', $details, 500 );
+		}
+	}
 	$expect( Translations::path( '/de-de/product/' ) === '/product/', 'Mapped prefix survived.' );
 	$expect( Translations::path( '/de-de/de-de/' ) === '/de-de/', 'A second path component was also removed.' );
 	$expect( Translations::path( '/de-de/' ) === '/', 'Translated front-page path did not resolve.' );

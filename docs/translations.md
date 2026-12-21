@@ -13,3 +13,9 @@ On a disposable WordPress installation, install the Page Builder ZIP from `npm r
 Put the generated MO and JSON files from `test-results/fr_FR/` in the installed plugin’s `lang/` directory. Set the [browser environment variables](editor.md) and run `WP_TEST_FRENCH_PACK=1 node --test tests/language-pack.browser.mjs`. Move the files to `wp-content/languages/plugins/` and repeat. Use a fresh site without an existing French Page Builder pack for these checks. Neither the test pack nor the test account belongs in a release.
 
 The WPML configuration describes translatable page content. Run `wp eval-file tests/languages.php --user=operator` as a local administrator for the field and callback checks. Testing real WPML translation jobs requires a separately installed WPML environment.
+
+## Previewing a translated page
+
+The editor uses the visitor language and direction for its preview while the controls stay in the account language. The preview endpoint accepts a selected Polylang slug only if it matches a configured language. Without a valid selection it consults the post, then the site. See the [Polylang function reference](https://polylang.pro/documentation/support/developers/function-reference/) and [WPML post language filter](https://wpml.org/wpml-hook/wpml_post_language_details/).
+
+Set up a local Polylang site with at least three languages including a right-to-left language. Run `wp eval-file tests/polylang.php --user=operator` and try a live language change in the editor. Check column order at the mobile breakpoint and verify that the admin UI retains the signed-in user's language.

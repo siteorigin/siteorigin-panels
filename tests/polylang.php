@@ -1,6 +1,7 @@
 <?php
 /** Real Polylang term groups, the plugin's metadata copier and independent translated layouts. */
 use SiteOrigin\Panels\Documents;
+use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Translations;
 use SiteOrigin\Panels\Sources;
 use SiteOrigin\Panels\Widgets;
@@ -56,6 +57,29 @@ try {
 		update_post_meta( $id, 'panels_data', wp_slash( $docs[ $lang ] ) );
 	}
 	pll_save_post_translations( $pages );
+	$beforeLocale    = get_locale();
+	$beforeDirection = is_rtl();
+	foreach ( $pages as $lang => $id ) {
+		$choice    = array(
+			'postId'     => $id,
+			'panelsData' => $docs[ $lang ],
+		);
+		$locale    = str_replace( '_', '-', pll_get_post_language( $id, 'locale' ) );
+		$direction = pll_get_post_language( $id, 'is_rtl' ) ? 'rtl' : 'ltr';
+		foreach ( array( '', 'unregistered', array( $lang ) ) as $invalid ) {
+			$preview = Routes::preview( $choice + array( 'previewLanguage' => $invalid ) );
+			$expect( $preview['previewLang'] === $locale && $preview['previewDir'] === $direction, 'The stored translation lost its preview language.' );
+		}
+		$new = Routes::preview(
+			array(
+				'postId'          => reset( $pages ),
+				'panelsData'      => $docs[ $lang ],
+				'previewLanguage' => $lang,
+			)
+		);
+		$expect( $new['previewLang'] === $locale && $new['previewDir'] === $direction, 'A draft could not preview the selected Polylang language.' );
+		$expect( get_locale() === $beforeLocale && is_rtl() === $beforeDirection && pll_get_post_language( reset( $pages ) ) === $languages[0], 'An unsaved preview changed the site, user or post language.' );
+	}
 	list( $one, $two, $three ) = $languages;
 	$source                    = $pages[ $one ];
 	$target                    = $pages[ $two ];

@@ -111,8 +111,9 @@ trait EditorRequests {
 		}
 		$response = Routes::preview(
 			array(
-				'postId'     => $id,
-				'panelsData' => $doc,
+				'postId'          => $id,
+				'panelsData'      => $doc,
+				'previewLanguage' => self::parameter( 'previewLanguage' ),
 			)
 		);
 		if ( is_wp_error( $response ) ) {
@@ -136,6 +137,8 @@ trait EditorRequests {
 			array(
 				'post_content'          => $layout['contentPreview'] ?? '',
 				'preview'               => $layout['html'] ?? '',
+				'previewLang'           => $layout['previewLang'] ?? '',
+				'previewDir'            => $layout['previewDir'] ?? '',
 				'sanitized_panels_data' => $layout['sanitized_panels_data'] ?? '',
 			)
 		);
@@ -168,7 +171,7 @@ trait EditorRequests {
 		if ( ! $frame ) {
 			wp_die( esc_html__( 'Choose a valid layout to preview.', 'siteorigin-panels' ), '', array( 'response' => 400 ) );
 		}
-		echo '<!doctype html><html ', get_language_attributes(), '><head><meta charset="', esc_attr( get_bloginfo( 'charset' ) ), '">',
+		echo '<!doctype html><html lang="', esc_attr( $frame['previewLang'] ), '" dir="', esc_attr( $frame['previewDir'] ), '"><head><meta charset="', esc_attr( get_bloginfo( 'charset' ) ), '">',
 			'<meta name="viewport" content="width=device-width,initial-scale=1">',
 			'<link rel="stylesheet" href="', esc_url( get_stylesheet_uri() ), '"></head><body><main id="content" class="site-content"><div class="entry-content">';
 		self::printFrame( $frame );

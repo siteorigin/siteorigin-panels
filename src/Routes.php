@@ -91,14 +91,20 @@ final class Routes {
 			$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = true;
 			// Updating a widget can send notifications or consume an old value.
 			// A preview only needs the submitted values with unsafe markup removed.
-			$data     = Widgets::clean( $input );
-			$renderer = Plugin::renderer();
-			$html     = $renderer->render( $key, false, $data, $tree, true );
-			$css      = $renderer->generate_css( $key, $data, $tree ) . $renderer->pending_css();
-			return array(
-				'html'           => $html,
-				'css'            => $css,
-				'contentPreview' => Audience::document( $id ) ? '' : Portable::layout( $data ),
+			$data = Widgets::clean( $input );
+			return PreviewLanguage::render(
+				$id,
+				$request['previewLanguage'] ?? null,
+				static function () use ( $id, $key, $data ) {
+					$renderer = Plugin::renderer();
+					$html     = $renderer->render( $key, false, $data, $tree, true );
+					$css      = $renderer->generate_css( $key, $data, $tree ) . $renderer->pending_css();
+					return array(
+						'html'           => $html,
+						'css'            => $css,
+						'contentPreview' => Audience::document( $id ) ? '' : Portable::layout( $data ),
+					);
+				}
 			);
 		} catch ( \InvalidArgumentException $error ) {
 			return self::error( $error->getMessage() );
