@@ -174,6 +174,15 @@ final class Widgets {
 		$edited  += AdvancedFields::take( $widget, $input, $previous );
 		$options  = self::widgetOptions( $input, $previous );
 		$options += self::language( $input, $previous );
+		// A conversion creates a fresh instance. There is no old Text instance
+		// for core to carry translations from, and Custom HTML rebuilds its fields.
+		$translations = $widget && in_array( get_class( $widget ), array( 'WP_Widget_Text', 'WP_Widget_Custom_HTML' ), true );
+		if ( $translations ) {
+			$locales = array_key_exists( 'languages', $input ) ? $input['languages'] : ( $previous['languages'] ?? null );
+			if ( is_array( $locales ) || $locales instanceof \stdClass ) {
+				$options['languages'] = self::clean( $locales );
+			}
+		}
 		if ( $class === 'AMP_Widget_Text' && $widget && get_class( $widget ) === 'WP_Widget_Text' && isset( $input['amp'] ) ) {
 			$options['amp'] = self::clean( $input['amp'] );
 		}
@@ -186,13 +195,16 @@ final class Widgets {
 		$input   = self::coreDefaults( $widget, $input );
 		$changed = self::isolated(
 			$widget,
-			static function () use ( $widget, $input, $previous, $options ) {
+			static function () use ( $widget, $input, $previous, $options, $translations ) {
 				$updated = $widget->update( $input, $previous );
 				if ( is_array( $updated ) ) {
 					// Text starts with the old instance, while other widgets build a
 					// fresh one. Give both the current option set before providers
 					// validate it. A provider may intentionally remove a value.
 					unset( $updated['extended_widget_opts'], $updated['pll_lang'] );
+					if ( $translations ) {
+						unset( $updated['languages'] );
+					}
 					$updated = $options + $updated;
 				}
 				if ( isset( $input['extended_widget_opts'] ) && class_exists( 'WP_Widget_Options' ) ) {

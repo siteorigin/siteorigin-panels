@@ -136,16 +136,37 @@ try {
 	$expect( $missing['extended_widget_opts'] === $saved['extended_widget_opts'], 'Omitting the provider panel cleared its settings.' );
 	$all = Widgets::update( 'WP_Widget_Text', array( 'pll_lang' => '0' ), array( 'pll_lang' => 'fr' ), true );
 	$expect( ! isset( $all['pll_lang'] ), 'A second save could not clear the language outside the admin.' );
+	foreach ( array(
+		'WP_Widget_Text'        => 'text',
+		'WP_Widget_Custom_HTML' => 'content',
+	) as $class => $field ) {
+		$translated = array(
+			$field      => 'The coast',
+			'languages' => array(
+				'fr' => '<em>La côte</em>',
+				'de' => 'Die Küste',
+			),
+		);
+		$first      = Widgets::update( $class, $translated, array(), true );
+		$expect( ( $first['languages'] ?? null ) === $translated['languages'], 'A fresh widget lost translations during conversion.' );
+		$second = Widgets::update( $class, array( $field => 'The trail' ), $first, true );
+		$expect( $second['languages'] === $first['languages'], 'An editor without translation fields removed prior translations.' );
+		$locales = array( 'fr' => 'Le sentier' );
+		$third   = Widgets::update( $class, array( 'languages' => $locales ) + $translated, $second, true );
+		$expect( $third['languages'] === $locales, 'A translation edit restored an old locale.' );
+		$removed = Widgets::update( $class, array( 'languages' => null ) + $translated, $third, true );
+		$expect( ! isset( $removed['languages'] ), 'The translations could not be cleared.' );
+	}
 	$filter = static function ( $value, $new, $prior ) {
 		if ( ! empty( $prior['extended_widget_opts']['devices']['mobile'] ) ) {
-			unset( $value['extended_widget_opts'] );
+			unset( $value['extended_widget_opts'], $value['languages'] );
 		}
 		return $value;
 	};
 	add_filter( 'widget_update_callback', $filter, PHP_INT_MAX, 3 );
 	try {
-		$filtered = Widgets::update( 'WP_Widget_Text', $revised, $settings, true );
-		$expect( ! isset( $filtered['extended_widget_opts'] ), 'A callback could not remove extension data.' );
+		$filtered = Widgets::update( 'WP_Widget_Text', $revised + array( 'languages' => $locales ), $settings, true );
+		$expect( ! isset( $filtered['extended_widget_opts'] ) && ! isset( $filtered['languages'] ), 'A callback could not remove extension data.' );
 	} finally {
 		remove_filter( 'widget_update_callback', $filter, PHP_INT_MAX );
 	}
