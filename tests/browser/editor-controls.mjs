@@ -15,6 +15,7 @@ import {
 	gutenberg,
 	getBlocks,
 	insert,
+	post,
 } from './editor-page.mjs';
 
 test(
@@ -1533,3 +1534,151 @@ test(
 		assert.deepEqual(await layout(page), original);
 	},
 );
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode +
+			' keeps untouched row metadata and protects pending column edits from an accidental close',
+		{ skip, timeout: 75000 },
+		async (t) => {
+			const page = await session(t);
+			const isBlock = mode === 'Gutenberg';
+			const board = isBlock ? await gutenberg(page) : await draft(page);
+			const source = {
+				grids: [{ cells: 2, style: null }],
+				grid_cells: [
+					{ grid: 0, weight: 0.5, index: 0, style: null },
+					{ grid: 0, weight: 0.5, index: 1, style: [] },
+				],
+				widgets: [
+					{
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+						title: 'Headland',
+						text: 'Sea and sky',
+					},
+					{
+						panels_info: {
+							class: 'SiteOrigin_Panels_Widgets_Layout',
+							grid: 0,
+							cell: 1,
+							id: 1,
+						},
+						panels_data: '""',
+					},
+				],
+			};
+			if (isBlock) {
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			await board.locator('.sop-row').waitFor();
+			const saved = async () =>
+				isBlock ? (await getBlocks(page))[0].attributes.panelsData : layout(page);
+			const modal = dialog(page);
+			const before = await saved();
+			await page.evaluate(() => {
+				window.publishedChanges = 0;
+				wp.hooks.addAction(
+					'siteorigin.panels.changed',
+					'editor-test/untouched',
+					() => window.publishedChanges++,
+				);
+			});
+			const count = () => page.evaluate(() => window.publishedChanges);
+			async function column() {
+				await menu(board, 'Row 1, Column 2 actions', 'Column styles');
+				await modal.getByRole('searchbox').first().fill('Background color');
+				return textbox(page, 'Background color');
+			}
+			await control(board, 'Styles for Row 1').click();
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			await column();
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			await board.locator('.sop-card-main').first().click();
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			await board.locator('.sop-card-main').nth(1).click();
+			await modal.locator('[data-so-editor="field"]').first().waitFor();
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal(await count(), 0);
+			assert.deepEqual(await saved(), before);
+			const input = await column();
+			await input.fill('#225588');
+			await input.press('Escape');
+			await control(modal, 'Keep editing').click();
+			assert.equal(await input.inputValue(), '#225588');
+			await page.waitForFunction(
+				() => document.activeElement?.getAttribute('aria-label') === 'Background color',
+			);
+			await control(modal, 'Cancel').click();
+			await control(modal, 'Discard changes').click();
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal(await count(), 0);
+			assert.deepEqual(await saved(), before);
+			await column();
+			await input.fill('#225588');
+			await input.fill('');
+			await input.press('Escape');
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal(await count(), 0);
+			await column();
+			await input.fill('#225588');
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal(await count(), 1);
+			assert.equal((await saved()).grid_cells[1].style.background, '#225588');
+			await control(board, 'Undo').click();
+			assert.deepEqual(await saved(), before);
+
+			// A provider can change a value at Apply time without any typing.
+			await page.evaluate(() => {
+				wp.hooks.addFilter(
+					'siteorigin.panels.beforeApplyWidget',
+					'editor-test/record',
+					(next) => ({
+						...next,
+						instance: { ...next.instance, title: 'Recorded at review' },
+					}),
+				);
+			});
+			await board.locator('.sop-card-main').first().click();
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal((await saved()).widgets[0].title, 'Recorded at review');
+			assert.equal((await saved()).widgets[1].panels_data, '""');
+
+			// Apply and save still needs to save earlier edits to the page,
+			// even if the column currently being inspected is unchanged.
+			const id = isBlock
+				? await page.evaluate(() => wp.data.select('core/editor').getCurrentPostId())
+				: Number(await page.locator('#post_ID').inputValue());
+			await column();
+			await modal.getByRole('checkbox', { name: 'Save all changes now' }).check();
+			if (isBlock) {
+				await control(modal, 'Apply and save').click();
+				await page.waitForFunction(() => {
+					const editor = wp.data.select('core/editor');
+					return (
+						!editor.isSavingPost() &&
+						editor.didPostSaveRequestSucceed() &&
+						editor.getCurrentPost()?.content?.includes('Recorded at review')
+					);
+				});
+			} else {
+				await classicSaveReady(page);
+				await Promise.all([
+					page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+					control(modal, 'Apply and save').click(),
+				]);
+				await board.waitFor();
+			}
+			const persisted = await post(page, id);
+			assert.equal(persisted.status, 'draft');
+			assert.match(persisted.content.raw, /Recorded at review/);
+		},
+	);

@@ -490,7 +490,10 @@ function Editor({
 			close();
 			return;
 		}
-		publish(commit(history, next, label, group), label);
+		// Reviewing an existing item leaves the saved metadata, history and
+		// autosave untouched. An explicit host save can still proceed.
+		if (fromDialog && next === current(history)) close();
+		else publish(commit(history, next, label, group), label);
 		if (fromDialog && save && saveNow) void saveHost();
 		return true;
 	}
@@ -661,6 +664,10 @@ function Editor({
 		open({ kind: 'existing', content });
 	}
 
+	function saveRow(index: number, row: Row, label: string) {
+		const next = row === page.rows[index] ? page : rowEdit(page, index, row);
+		apply(next, label, undefined, true);
+	}
 	function renderModal(state: Modal, timeline: History) {
 		switch (state.kind) {
 			case 'row':
@@ -681,11 +688,10 @@ function Editor({
 									true,
 								);
 							} else
-								apply(
-									rowEdit(page, state.index, row),
+								saveRow(
+									state.index,
+									row,
 									wp.i18n.__('Edit row', 'siteorigin-panels'),
-									undefined,
-									true,
 								);
 						}}
 					/>
@@ -698,11 +704,10 @@ function Editor({
 						index={state.where.column}
 						close={close}
 						apply={(row) =>
-							apply(
-								rowEdit(page, state.where.row, row),
+							saveRow(
+								state.where.row,
+								row,
 								wp.i18n.__('Style column', 'siteorigin-panels'),
-								undefined,
-								true,
 							)
 						}
 					/>
@@ -726,7 +731,9 @@ function Editor({
 							const accepted = state.create
 								? insertWidget(state.to, widget, true)
 								: apply(
-										widgetEdit(page, state.to, widget),
+										JSON.stringify(widget) === JSON.stringify(state.widget)
+											? page
+											: widgetEdit(page, state.to, widget),
 										wp.i18n.__('Edit widget', 'siteorigin-panels'),
 										undefined,
 										true,

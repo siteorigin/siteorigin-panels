@@ -685,30 +685,48 @@ export function RowDialog({
 			</div>
 			{review && <ConfirmAudience cancel={() => warn(false)} ok={() => apply(base)} />}
 			{confirmExit && (
-				<Dialog
-					type="confirm"
+				<DiscardDialog
 					title={wp.i18n.__('Discard changes to this row?', 'siteorigin-panels')}
-					close={() => setExit(false)}
-					size="small"
-					actions={
-						<>
-							<Button onClick={() => setExit(false)}>
-								{wp.i18n.__('Keep editing', 'siteorigin-panels')}
-							</Button>
-							<Button tone="warning" onClick={close}>
-								{wp.i18n.__('Discard changes', 'siteorigin-panels')}
-							</Button>
-						</>
-					}
-				>
-					<p className="sop-inset">
-						{wp.i18n.__(
-							'Changes made in this dialog have not been applied yet.',
-							'siteorigin-panels',
-						)}
-					</p>
-				</Dialog>
+					cancel={() => setExit(false)}
+					discard={close}
+				/>
 			)}
+		</Dialog>
+	);
+}
+
+function DiscardDialog({
+	title,
+	cancel,
+	discard,
+}: {
+	title: string;
+	cancel: () => void;
+	discard: () => void;
+}) {
+	return (
+		<Dialog
+			type="confirm"
+			title={title}
+			close={cancel}
+			size="small"
+			actions={
+				<>
+					<Button onClick={cancel}>
+						{wp.i18n.__('Keep editing', 'siteorigin-panels')}
+					</Button>
+					<Button tone="warning" onClick={discard}>
+						{wp.i18n.__('Discard changes', 'siteorigin-panels')}
+					</Button>
+				</>
+			}
+		>
+			<p className="sop-inset">
+				{wp.i18n.__(
+					'Changes made in this dialog have not been applied yet.',
+					'siteorigin-panels',
+				)}
+			</p>
 		</Dialog>
 	);
 }
@@ -727,32 +745,36 @@ export function ColumnDialog({
 	savePreference?: SavePreference;
 }) {
 	const column = row.columns[index];
-	const [style, set] = useState(fields(column.fields.style));
+	const initial = fields(column.fields.style);
+	const [draft, set] = useState<Data>();
+	const [confirmExit, setExit] = useState(false);
+	const style = draft ?? initial;
+	const changed = !!draft && JSON.stringify(style) !== JSON.stringify(initial);
+	function softClose() {
+		changed ? setExit(true) : close();
+	}
+	function submit() {
+		if (!changed) return apply(row);
+		const columns = row.columns.slice();
+		columns[index] = { ...column, fields: { ...column.fields, style } };
+		apply({ ...row, columns });
+	}
 	return (
 		<Dialog
 			type="cell"
 			savePreference={savePreference}
 			title={sprintf(wp.i18n.__('Column %d styles', 'siteorigin-panels'), index + 1)}
-			close={close}
+			close={softClose}
 			actions={
 				<>
-					<Button tone="plain" onClick={close}>
+					<Button tone="plain" onClick={softClose}>
 						{wp.i18n.__('Cancel', 'siteorigin-panels')}
 					</Button>
 					<Button
 						icon="check"
 						tone="primary"
 						disabled={savePreference?.busy}
-						onClick={() =>
-							apply({
-								...row,
-								columns: row.columns.map((item, i) =>
-									i === index
-										? { ...item, fields: { ...item.fields, style } }
-										: item,
-								),
-							})
-						}
+						onClick={submit}
 					>
 						{savePreference?.checked
 							? wp.i18n.__('Apply and save', 'siteorigin-panels')
@@ -764,6 +786,13 @@ export function ColumnDialog({
 			<div className="sop-inset">
 				<Styles type="cell" cellIndex={index} style={style} onChange={set} />
 			</div>
+			{confirmExit && (
+				<DiscardDialog
+					title={wp.i18n.__('Discard changes to this column?', 'siteorigin-panels')}
+					cancel={() => setExit(false)}
+					discard={close}
+				/>
+			)}
 		</Dialog>
 	);
 }

@@ -8,6 +8,8 @@ If the HTML contains a saved Page Builder layout, **Use existing content** check
 
 Select a widget to edit its content and styles. **Apply changes** updates the layout. A surrounding dialog can still be canceled, including a parent widget that contains a nested layout. Save the page, template, template part or widget area through its WordPress controls. The optional **Save all changes now** control uses the active editor's save path. Use WordPress’s Publish control when the page is ready for publication.
 
+Opening and applying a row, column or widget without changes leaves the layout history alone. If you press Escape while editing column settings, choose **Keep editing** to return to the field or **Discard changes** to close the dialog. **Apply and save** still saves earlier edits to the page.
+
 Some older Layout Builder widgets contain entries that never appeared on the page. A notice identifies these layouts. You can edit the visible widgets, but the nested row and column structure stays locked so each hidden entry keeps its position. Copies and conversions keep the entries hidden. Where the notice links to **Tools → Page Builder**, open it to recover the hidden widgets on a separate draft. Review that draft before publishing it. The recovery action leaves the source page unchanged.
 
 If the editor cannot place a widget or read a layout, choose **Download original data** to keep a copy. On a saved post, **Review recovery options** opens the tools for that post in another tab. If the tools offer **Review unplaced widgets in a new draft**, you can inspect the recovered content before deciding what to keep.

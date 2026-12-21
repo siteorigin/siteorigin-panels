@@ -359,12 +359,14 @@ export function WidgetDialog({
 			let saveRequested = false;
 			if (isLayout) {
 				const inner = next.instance.panels_data;
-				if (emptyPane(inner))
+				// Existing unconfigured panes can carry legacy empty strings.
+				// Only initialize a new widget when no nested edit was made.
+				if (!emptyPane(inner)) readStored(inner, widget.nestedOrder);
+				else if (create)
 					next = {
 						...next,
 						instance: { ...next.instance, panels_data: write(emptyPage()) },
 					};
-				else readStored(inner, widget.nestedOrder);
 			}
 			if (isCustom && (create || bridge.current?.touched)) {
 				const release = holdSave(controller.signal, validationHost);
