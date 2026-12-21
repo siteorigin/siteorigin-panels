@@ -13,6 +13,7 @@ import {
 } from './config.ts';
 import { available, groupWidgets, plainLabel, searchWords } from './widget-catalog.ts';
 import { holdSave, type ValidationHost } from './validation.ts';
+import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { usePostId } from './context.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
@@ -292,7 +293,9 @@ export function WidgetDialog({
 	const isCore = coreWidgets.has(name);
 	const isCustom = !isBundle && !isLayout && !isCore && !isLoop;
 	const definition = widgetDefinition(name);
-	const hasFields = !!(definition?.acf || definition?.formExtensions);
+	const filtered = isLayout && !!config.layoutBuilderSupports;
+	const [controls, setControls] = useState<Supports>();
+	const hasFields = !!(definition?.acf || definition?.formExtensions || filtered);
 	const [ready, status] = useState(!isCustom && !hasFields);
 	const [preview, setPreview] = useState<Widget | null>(null);
 	const lockedLayout = useMemo(() => {
@@ -431,9 +434,11 @@ export function WidgetDialog({
 			return (
 				<PostLoop value={draft.instance} onChange={instance} settings={config.postLoop} />
 			);
+		if (filtered && !controls) return null;
 		if (isLayout)
 			return (
 				<Nested
+					supports={controls}
 					value={
 						draft.instance.panels_data === undefined
 							? write(emptyPage())
@@ -586,6 +591,7 @@ export function WidgetDialog({
 					{hasFields && !isCustom && (
 						<LegacyForm
 							extensionsOnly
+							controls={filtered ? setControls : undefined}
 							widgetClass={name}
 							value={widget.instance}
 							bridge={bridge}

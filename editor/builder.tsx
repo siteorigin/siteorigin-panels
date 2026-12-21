@@ -1,6 +1,8 @@
 import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
 import { useViewEvents } from './view-events.ts';
-import { permissions, allowedChange, editable, recoveryPage } from './supports.ts';
+import { permissions, allowedChange, editable, recoveryPage, type Supports } from './supports.ts';
+import { usePostId } from './context.ts';
+import { fieldControls } from './legacy-form.tsx';
 import { Canvas } from './canvas.tsx';
 import {
 	config,
@@ -53,7 +55,7 @@ import { ColumnDialog, RowDialog } from './row.tsx';
 import { ExistingContent } from './reconstruct.tsx';
 import { copy } from './clipboard.ts';
 import { download, downloadSource } from './transfer.ts';
-import { Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
+import { Busy, Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
 import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
 import type { ValidationHost } from './validation.ts';
@@ -170,12 +172,68 @@ export function Builder(props: BuilderProps) {
 	);
 }
 
-export function LayoutField({ value, onChange }: LayoutInput) {
+function FilteredField({ value, onChange }: LayoutInput) {
+	const postId = usePostId();
+	const fingerprint = downloadable(value);
+	const [result, resolved] = useState<{
+		postId: number;
+		fingerprint: string;
+		controls: Supports;
+	}>();
+	const [problem, failed] = useState('');
+	const [retry, again] = useState(0);
+	const local = useRef<string | null>(null);
+	const current =
+		result?.postId === postId &&
+		(result.fingerprint === fingerprint || local.current === fingerprint);
+	// The same component can receive a different repeater item after a move.
+	// Keep local edits and their history mounted, but check every new item.
+	useEffect(() => {
+		if (current) return;
+		const request = new AbortController();
+		local.current = null;
+		failed('');
+		fieldControls(postId, value, request.signal)
+			.then((controls) => {
+				if (!request.signal.aborted) resolved({ postId, fingerprint, controls });
+			})
+			.catch((reason) => {
+				if (!request.signal.aborted) failed(failure(reason));
+			});
+		return () => request.abort();
+	}, [current, postId, fingerprint, retry]);
+	if (current)
+		return (
+			<LayoutField
+				value={value}
+				supports={result.controls}
+				onChange={(next) => {
+					local.current = downloadable(next);
+					onChange(next);
+				}}
+			/>
+		);
+	if (problem)
+		return (
+			<Message error>
+				{problem}{' '}
+				<Button onClick={() => again((i) => i + 1)}>
+					{wp.i18n.__('Retry', 'siteorigin-panels')}
+				</Button>
+			</Message>
+		);
+	return <Busy>{wp.i18n.__('Loading widget settings…', 'siteorigin-panels')}</Busy>;
+}
+
+export function LayoutField({ value, onChange, supports }: LayoutInput) {
+	if (config.layoutBuilderSupports && !supports)
+		return <FilteredField value={value} onChange={onChange} />;
 	// Empty strings represent a new, unconfigured *nested* field only.
 	const empty = emptyPane(value);
 	return (
 		<Builder
 			kind="field"
+			supports={supports}
 			value={empty ? false : value}
 			onChange={(layout) =>
 				onChange(typeof value === 'string' ? JSON.stringify(layout) : layout)
@@ -199,16 +257,20 @@ function Editor({
 	otherLayouts,
 	save,
 	validationHost,
+	supports: controls,
 	toggleSelection,
 	live: initialLive = false,
 }: BuilderProps) {
 	const localCommands = useRef<Commands | null>(null);
 	const commands = suppliedCommands ?? localCommands;
-	const scope = useMemo(
-		() => extensionScope(owner ?? editorView('', commands)),
-		[owner, commands],
+	const supports = useMemo(
+		() => permissions(kind === 'field' ? controls : config.builderSupports),
+		[kind, controls, config.builderSupports],
 	);
-	const supports = permissions(kind === 'field' ? undefined : config.builderSupports);
+	const scope = useMemo(
+		() => extensionScope(owner ?? editorView('', commands, supports)),
+		[owner, commands, supports],
+	);
 	const [history, render] = useState<History | null>(() => input(value));
 	const [modal, open] = useState<Modal | null>(null);
 	const [active, choose] = useState<Address | undefined>(undefined);
@@ -962,7 +1024,6 @@ function Editor({
 				onKeyDown={(event) => {
 					if (
 						modal ||
-						!supports.history ||
 						kind === 'block' ||
 						!(event.metaKey || event.ctrlKey) ||
 						event.key.toLowerCase() !== 'z' ||

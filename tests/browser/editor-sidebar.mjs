@@ -9,6 +9,8 @@ import {
 	blockName,
 	control,
 	dialog,
+	draft,
+	layout,
 	open,
 	textbox,
 	whileValidating,
@@ -256,6 +258,12 @@ async function customize(page, mode, marker, edited) {
 		mode === 'classic'
 			? (await classicBoard(page, false)).board
 			: await blockBoard(page, false);
+	if (mode === 'classic') {
+		// The PHP filter restricts this specific marker to instance edits.
+		assert.equal(await control(reloaded, 'Add row').count(), 0);
+		assert.equal(await control(reloaded, 'Live editor').count(), 0);
+		assert.equal(await reloaded.locator('.sop-card-main').isEnabled(), true);
+	}
 	await reloaded.locator('.sop-card-main').click();
 	assert.equal(await textbox(page, 'Route marker').inputValue(), edited);
 	await control(dialog(page), 'Cancel').click();
@@ -277,4 +285,92 @@ export async function checkSidebars(t) {
 	await customize(page, 'blocks', 'Fog & rock', 'Crossing & tide');
 	assert.ok(previews.length > 0);
 	assert.deepEqual([...new Set(previews)], [0], 'Sidebars must not edit the previewed post');
+	await nestedControls(page);
+}
+
+async function nestedControls(page) {
+	const board = await draft(page);
+	const widgetClass = 'SiteOrigin_Panels_Widgets_Layout';
+	const child = (title) => ({
+		grids: [{ cells: 1 }],
+		grid_cells: [{ grid: 0, weight: 1 }],
+		widgets: [
+			{ title, text: 'Notes.', panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 } },
+		],
+	});
+	const children = [child('Locked route'), child('Open route')];
+	const data = {
+		grids: [{ cells: 1 }],
+		grid_cells: [{ grid: 0, weight: 1 }],
+		widgets: children.map((panels_data, id) => ({
+			panels_data,
+			panels_info: { class: widgetClass, grid: 0, cell: 0, id },
+		})),
+	};
+	await page.evaluate((value) => {
+		if (!window.SiteOriginPanelsConfig.layoutBuilderSupports)
+			throw Error('The per-layout PHP filter is unavailable.');
+		window.soPanelsBuilderView.setData(value);
+	}, data);
+	const checks = [];
+	page.on('request', (request) => {
+		if (!/siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)form\b/i.test(request.url())) return;
+		const payload = request.postDataJSON();
+		if (payload.widgetClass === widgetClass)
+			checks.push([payload.extensionsOnly, payload.instance.panels_data.widgets[0].title]);
+	});
+	const nested = dialog(page).locator('[data-so-editor="field"]').first();
+	const cards = board.locator('.sop-card-main');
+	await cards.first().click();
+	await nested.getByText('Locked route', { exact: true }).waitFor();
+	assert.equal(await nested.locator('.sop-card-main').isDisabled(), true);
+	assert.equal(await control(nested, 'Add row').count(), 0);
+	assert.equal(await control(nested, 'Live editor').count(), 0);
+	await control(dialog(page), 'Cancel').click();
+	await cards.last().click();
+	await nested.getByText('Open route', { exact: true }).waitFor();
+	await nested.locator('.sop-card-main').click();
+	await textbox(page, 'Title').fill('Updated route');
+	await apply(page);
+	await nested.getByText('Updated route', { exact: true }).waitFor();
+	await apply(page);
+	const stored = (await layout(page)).widgets;
+	assert.equal(stored[0].panels_data.widgets[0].title, 'Locked route');
+	assert.equal(stored[1].panels_data.widgets[0].title, 'Updated route');
+	assert.deepEqual(checks, [
+		[true, 'Locked route'],
+		[true, 'Open route'],
+	]);
+
+	// Repeater fields can reuse a component at the same array index. Local
+	// editing should keep its history, a different item must get fresh controls.
+	await page.evaluate((value) => {
+		const host = document.createElement('div');
+		host.id = 'so-test-repeater';
+		document.getElementById('wpbody-content').prepend(host);
+		function Repeater() {
+			const [child, change] = wp.element.useState(value);
+			window.replaceTestField = change;
+			return wp.element.createElement(window.SiteOriginPanels.LayoutField, {
+				value: child,
+				onChange: change,
+			});
+		}
+		wp.element.createRoot(host).render(wp.element.createElement(Repeater));
+	}, children[1]);
+	const field = page.locator('#so-test-repeater');
+	await field.locator('.sop-card-main').click();
+	await textbox(page, 'Title').fill('A local draft');
+	await apply(page);
+	await field.getByText('A local draft', { exact: true }).waitFor();
+	await control(field, 'Undo').click();
+	await field.getByText('Open route', { exact: true }).waitFor();
+	assert.equal(checks.length, 3);
+	await page.evaluate((value) => window.replaceTestField(value), children[0]);
+	await field.getByText('Locked route', { exact: true }).waitFor();
+	assert.equal(await field.locator('.sop-card-main').isDisabled(), true);
+	assert.deepEqual(checks.slice(2), [
+		[true, 'Open route'],
+		[true, 'Locked route'],
+	]);
 }

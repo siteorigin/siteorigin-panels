@@ -1,6 +1,7 @@
 import type { Commands } from './builder.tsx';
 import { eventHub, type EventHub } from './events.ts';
 import { detached, record, type Data, type Page, type Target } from './layout.ts';
+import { permissions, supportsFeature, type Feature, type Supports } from './supports.ts';
 
 function report(reason: unknown, event: string) {
 	// A third-party listener should not interrupt the surrounding editor
@@ -58,13 +59,19 @@ export function builderModel(
 	};
 }
 
-export function editorView(clientId: string, api: React.MutableRefObject<Commands | null>) {
+export function editorView(
+	clientId: string,
+	api: React.MutableRefObject<Commands | null>,
+	controls: Supports = permissions(),
+) {
 	const events = subscriptions();
 	const getData = () => api.current?.getData();
 	const setData = (value: unknown) => api.current?.setData(value);
 	return {
 		...events,
 		clientId,
+		supports: (feature: Feature) => supportsFeature(controls, feature),
+		config: { supports: controls },
 		getData,
 		setData,
 		model: builderModel(events, getData, setData),

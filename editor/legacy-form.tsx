@@ -1,14 +1,15 @@
-import { className, config, failure, post, widgetDefinition } from './config.ts';
+import { className, config, failure, layoutClass, post, widgetDefinition } from './config.ts';
 import { usePostId } from './context.ts';
 import { readForm } from './controls.ts';
 import { useFieldPortals } from './field-portals.tsx';
 import { detached, type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
 import { widgetOptions } from './widget-options.ts';
+import { panePermissions, type Supports } from './supports.ts';
 
 const { useEffect, useRef, useState } = wp.element;
 
-type FormResult = { html: string; prefix: string };
+type FormResult = { html: string; prefix: string; builderSupports?: unknown };
 export type FormBridge = { snapshot: (base: Data) => Data; touched: boolean };
 type LegacyProps = {
 	extensionsOnly?: boolean;
@@ -17,7 +18,25 @@ type LegacyProps = {
 	bridge: React.RefObject<FormBridge | null>;
 	status: (ready: boolean) => void;
 	dirty: () => void;
+	controls?: (value: Supports) => void;
 };
+
+function layoutControls(result: FormResult) {
+	const controls = panePermissions(result.builderSupports);
+	if (!controls)
+		throw Error(
+			wp.i18n.__('The available layout controls could not be loaded.', 'siteorigin-panels'),
+		);
+	return controls;
+}
+
+// A standalone Widgets Bundle field has no parent Layout Builder form.
+// Only ask PHP to evaluate the child filter when one is actually registered.
+export async function fieldControls(postId: number, value: unknown, signal: AbortSignal) {
+	return layoutControls(
+		await widgetForm(postId, layoutClass, { panels_data: value }, true, signal),
+	);
+}
 
 async function widgetForm(
 	postId: number,
@@ -163,6 +182,7 @@ export function LegacyForm({
 	bridge,
 	status,
 	dirty,
+	controls,
 	extensionsOnly,
 }: LegacyProps) {
 	const postId = usePostId();
@@ -172,8 +192,8 @@ export function LegacyForm({
 	const [problem, setProblem] = useState('');
 	const [loading, busy] = useState(true);
 	const [retry, again] = useState(0);
-	const callbacks = useRef({ status, dirty });
-	callbacks.current = { status, dirty };
+	const callbacks = useRef({ status, dirty, controls });
+	callbacks.current = { status, dirty, controls };
 
 	useEffect(() => {
 		const element = root.current;
@@ -194,6 +214,7 @@ export function LegacyForm({
 							'siteorigin-panels',
 						),
 					);
+				const supported = callbacks.current.controls ? layoutControls(result) : undefined;
 				mountForm(element, result.html);
 				const idBase = widgetDefinition(widgetClass)?.id_base || '';
 				widgetOptions(element, result.prefix, idBase);
@@ -228,6 +249,7 @@ export function LegacyForm({
 					widgetClass,
 					detached(initial.current),
 				);
+				if (supported) callbacks.current.controls?.(supported);
 				callbacks.current.status(true);
 			})
 			.catch((reason) => {

@@ -1,5 +1,12 @@
 import { test } from 'node:test';
-import { allowedChange, editable, permissions, recoveryPage } from '../editor/supports.ts';
+import {
+	allowedChange,
+	editable,
+	panePermissions,
+	permissions,
+	supportsFeature,
+	recoveryPage,
+} from '../editor/supports.ts';
 import assert from 'node:assert/strict';
 import * as graph from '../editor/layout.ts';
 import * as replay from '../editor/history.ts';
@@ -387,4 +394,17 @@ test('Only exact empty pane values are interpreted as an unconfigured nested edi
 	}
 	for (const input of ['" "', null, 'null', ' "" \n', '"\\"\\""', '0', '[]', false, {}, []])
 		assert.equal(graph.emptyPane(input), false);
+});
+
+test('Nested controls accept PHP maps and empty arrays without changing another pane', () => {
+	const pane = panePermissions('{"editWidget":0,"editRow":false,"addRow":"0","deleteRow":false}');
+	assert.equal(pane.editWidget, false);
+	assert.equal(supportsFeature(pane, 'rowAction'), false);
+	assert.equal(supportsFeature(pane, 'widgetAction'), true);
+	assert.deepEqual(panePermissions([]), permissions());
+	assert.deepEqual(panePermissions('{}'), permissions());
+	assert.equal(panePermissions('[{"history":false}]'), null);
+	assert.equal(panePermissions('{invalid'), null);
+	assert.equal(panePermissions(null), null);
+	assert.equal(panePermissions({}).editWidget, true);
 });

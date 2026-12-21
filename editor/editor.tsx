@@ -1,6 +1,13 @@
 import { subscriptions, hub, dialog, builderModel } from './extensions.ts';
 import { analysis, installAnalysis } from './seo.ts';
-import { permissions, type Supports } from './supports.ts';
+import {
+	panePermissions,
+	permissions,
+	readOnly,
+	supportsFeature,
+	type Feature,
+	type Supports,
+} from './supports.ts';
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
@@ -15,7 +22,12 @@ import { Button, Message } from './ui.tsx';
 
 const { useState, useLayoutEffect } = wp.element;
 
-type Options = { value?: unknown; onChange?: (next: Layout) => void; live?: boolean };
+type Options = {
+	value?: unknown;
+	onChange?: (next: Layout) => void;
+	live?: boolean;
+	supports?: Partial<Supports>;
+};
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
 const selector = '[data-so-builder],.siteorigin-page-builder-widget';
 function sourceField(node: Element) {
@@ -88,7 +100,16 @@ function initialize(container: HTMLElement, options: Options) {
 	const source = sourceField(container);
 	const isPost = container.hasAttribute('data-so-post');
 	const home = container.hasAttribute('data-so-home');
-	const supports = permissions(isPost || home ? config.builderSupports : undefined);
+	const selected =
+		options.supports ??
+		container.getAttribute('data-builder-supports') ??
+		window.jQuery?.(container).data('builderSupports');
+	const supports =
+		isPost || home
+			? permissions(config.builderSupports)
+			: selected == null
+				? permissions()
+				: panePermissions(selected) || { ...readOnly };
 	const initial =
 		options.value !== undefined ? detached(options.value) : source ? source.value : false;
 	const legacy = container.classList.contains('siteorigin-page-builder-widget');
@@ -158,12 +179,7 @@ function initialize(container: HTMLElement, options: Options) {
 			builderType: isPost || home ? config.builderType : 'standalone',
 			supports,
 		},
-		supports: (feature: keyof Supports | 'rowAction' | 'widgetAction') =>
-			feature === 'rowAction'
-				? supports.addRow || supports.editRow || supports.deleteRow
-				: feature === 'widgetAction'
-					? supports.addWidget || supports.editWidget || supports.deleteWidget
-					: supports[feature],
+		supports: (feature: Feature) => supportsFeature(supports, feature),
 		getData: () =>
 			loaded === 'locked'
 				? null
@@ -286,6 +302,7 @@ function initialize(container: HTMLElement, options: Options) {
 		return (
 			<Builder
 				kind={isPost ? 'classic' : home ? 'home' : 'field'}
+				supports={supports}
 				commands={commands}
 				owner={controller}
 				value={value}

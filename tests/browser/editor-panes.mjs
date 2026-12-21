@@ -130,12 +130,29 @@ test(
 			],
 		};
 		const prefix = 'widget-legacy-pane[3]';
+		const restricted = Object.fromEntries(
+			[
+				'addRow',
+				'editRow',
+				'moveRow',
+				'deleteRow',
+				'addWidget',
+				'editWidget',
+				'moveWidget',
+				'deleteWidget',
+				'prebuilt',
+				'history',
+				'liveEditor',
+			].map((key) => [key, false]),
+		);
 		// Simulate a third-party widget's public field contract. Its original
 		// code is not needed or executed by the test.
 		const panes = [original, '', invalid]
 			.map(
 				(value, i) =>
-					'<section class="siteorigin-page-builder-widget" data-type="layout_widget">' +
+					'<section class="siteorigin-page-builder-widget" data-type="layout_widget" data-builder-supports="' +
+					JSON.stringify(i === 0 ? restricted : []).replaceAll('"', '&quot;') +
+					'">' +
 					'<input type="hidden" class="panels-data" data-panels-filter="json_parse" name="' +
 					prefix +
 					'[panes][' +
@@ -174,6 +191,29 @@ test(
 		);
 		assert.equal(await roots.locator('[data-so-root]').count(), 3);
 		await roots.first().getByText('Original title').waitFor();
+		assert.equal(await roots.first().locator('.sop-card-main').isDisabled(), true);
+		assert.equal(await control(roots.first(), 'Add row').count(), 0);
+		assert.equal(await control(roots.first(), 'Live editor').count(), 0);
+		assert.deepEqual(
+			await roots.first().evaluate((el) => {
+				const builder = window.jQuery(el).data('builderView');
+				builder.displayAddRowDialog();
+				builder.displayAddWidgetDialog();
+				builder.displayAddPrebuiltDialog();
+				builder.displayHistoryDialog();
+				builder.displayLiveEditor();
+				builder.setData({});
+				builder.undo();
+				builder.redo();
+				return [
+					builder.supports('rowAction'),
+					builder.supports('widgetAction'),
+					builder.getData().widgets[0].title,
+				];
+			}),
+			[false, false, 'Original title'],
+		);
+		assert.equal(await page.locator('.sop-modal').count(), 1);
 		const empty = roots.nth(1);
 		await control(empty, 'One column').click();
 		await addText(page, empty, 'In the new pane', 'Visible alongside the existing content.');

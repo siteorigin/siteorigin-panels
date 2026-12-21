@@ -14,6 +14,23 @@ if ( ! in_array( $so_panels_test_mode, array( 'classic', 'blocks' ), true ) ) {
 
 add_filter( 'use_widgets_block_editor', 'blocks' === $so_panels_test_mode ? '__return_true' : '__return_false', PHP_INT_MAX );
 
+add_filter(
+	'siteorigin_panels_layout_builder_supports',
+	static function ( $supports, $encoded ) {
+		$doc      = json_decode( $encoded, true );
+		$widget   = $doc['widgets'][0] ?? array();
+		$locked   = ( $widget['title'] ?? '' ) === 'Locked route';
+		$editable = ( $widget['marker'] ?? '' ) === 'Cliffs & sea';
+		if ( ! $locked && ! $editable ) {
+			return $supports;
+		}
+		$disabled = array( 'addRow', 'editRow', 'deleteRow', 'moveRow', 'addWidget', 'deleteWidget', 'moveWidget', 'history', 'prebuilt', 'liveEditor' );
+		return array_merge( $supports, array_fill_keys( $disabled, false ), array( 'editWidget' => $editable ) );
+	},
+	10,
+	2
+);
+
 add_action(
 	'widgets_init',
 	static function () {

@@ -1,4 +1,4 @@
-import { bool, fields, type Page, type Widget } from './layout.ts';
+import { bool, fields, record, type Page, type Widget } from './layout.ts';
 
 const features = [
 	'addRow',
@@ -16,6 +16,14 @@ const features = [
 ] as const;
 
 export type Supports = Record<(typeof features)[number], boolean>;
+export type Feature = keyof Supports | 'rowAction' | 'widgetAction';
+
+export function supportsFeature(values: Supports, feature: Feature) {
+	if (feature === 'rowAction') return values.addRow || values.editRow || values.deleteRow;
+	if (feature === 'widgetAction')
+		return values.addWidget || values.editWidget || values.deleteWidget;
+	return values[feature];
+}
 
 /** A missing setting keeps its historical default of true. */
 export function permissions(value?: unknown): Supports {
@@ -24,6 +32,22 @@ export function permissions(value?: unknown): Supports {
 		features.map((key) => [key, !(key in options) || bool(options[key])]),
 	) as Supports;
 }
+
+/** Older Layout Builder widgets include an encoded array directly on each
+ * pane. PHP serializes its empty options map as [] as well as {}. */
+export function panePermissions(value: unknown): Supports | null {
+	if (typeof value === 'string') {
+		try {
+			value = JSON.parse(value);
+		} catch {
+			return null;
+		}
+	}
+	if (Array.isArray(value) && !value.length) return permissions();
+	return record(value) ? permissions(value) : null;
+}
+
+export const readOnly = Object.fromEntries(features.map((key) => [key, false])) as Supports;
 
 export function editable(widget: Widget, supports: Supports): boolean {
 	return supports.editWidget && !bool(widget.info.read_only);

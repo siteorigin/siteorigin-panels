@@ -1,6 +1,7 @@
 import { fields, string, type Data, type Layout, type Widget } from './layout.ts';
 import { caption } from './widget-catalog.ts';
 import { colorKey } from './presets.ts';
+import type { Supports } from './supports.ts';
 
 export const layoutClass = 'SiteOrigin_Panels_Widgets_Layout';
 export const loopClass = 'SiteOrigin_Panels_Widgets_PostLoop';
@@ -40,8 +41,16 @@ export type StyleField = {
 };
 export type Group = { name?: string; label?: string; priority?: number };
 export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
-export type BuilderInput = { value: unknown; onChange: (layout: Layout) => void };
-export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) => void };
+export type BuilderInput = {
+	value: unknown;
+	onChange: (layout: Layout) => void;
+	supports?: Partial<Supports>;
+};
+export type LayoutInput = {
+	value: unknown;
+	onChange: (layout: Layout | string) => void;
+	supports?: Partial<Supports>;
+};
 export type LegacyOptions = {
 	user?: unknown;
 	default_columns?: unknown;
@@ -71,6 +80,7 @@ export type Config = {
 	directoryEnabled?: boolean;
 	builderType?: string;
 	builderSupports?: Record<string, boolean>;
+	layoutBuilderSupports?: boolean;
 	contextualActions?: Partial<
 		Record<
 			'widget' | 'row' | 'cell' | 'builder',
