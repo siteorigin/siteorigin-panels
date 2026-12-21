@@ -7,12 +7,14 @@ namespace SiteOrigin\Panels;
  */
 final class BlockCopies {
 	private $body;
+	private $recover;
 	private $layouts     = array();
 	private $conditional = false;
 
-	public function __construct( string $content, bool $restricted ) {
-		$before = parse_blocks( $content );
-		$after  = $this->visit( $before, $restricted );
+	public function __construct( string $content, bool $restricted, bool $recover = false ) {
+		$this->recover = $recover;
+		$before        = parse_blocks( $content );
+		$after         = $this->visit( $before, $restricted );
 		if ( ! $this->layouts ) {
 			throw new \InvalidArgumentException( __( 'No complete SiteOrigin Layout block was found.', 'siteorigin-panels' ) );
 		}
@@ -48,6 +50,11 @@ final class BlockCopies {
 			if ( ! $doc || ! empty( $block['innerBlocks'] ) ) {
 				throw new \InvalidArgumentException( __( 'Check incomplete or nested Layout blocks in the editor before refreshing.', 'siteorigin-panels' ) );
 			}
+			if ( $this->recover && ! NestedPlacement::available( $doc ) ) {
+				// Leave unrelated Layout blocks byte-for-byte intact in a recovery draft.
+				$this->layouts[] = $doc;
+				continue;
+			}
 			$inner = trim( $block['innerHTML'] ?? '' );
 			if ( $inner !== '' && ( $inner !== ( $attrs['contentPreview'] ?? null ) ||
 				strpos( $inner, '<div class="so-content">' ) !== 0 || substr( $inner, -6 ) !== '</div>' ) ) {
@@ -56,13 +63,23 @@ final class BlockCopies {
 			if ( ! current_user_can( 'unfiltered_html' ) && Widgets::clean( $doc ) !== $doc ) {
 				throw new \InvalidArgumentException( __( 'A user who can save the original widget markup must refresh this layout.', 'siteorigin-panels' ) );
 			}
+			if ( $this->recover ) {
+				$doc = NestedPlacement::recover( $doc );
+				// JSON from old widget forms may have contained encoded markup.
+				// Validate again after decoding it, without filtering away saved fields.
+				if ( ! current_user_can( 'unfiltered_html' ) && Widgets::clean( $doc ) !== $doc ) {
+					throw new \InvalidArgumentException( __( 'A user who can save the original widget markup must restore this layout.', 'siteorigin-panels' ) );
+				}
+			}
 			$conditional       = $hidden || Audience::contains( $doc );
 			$this->conditional = $this->conditional || $conditional;
 			$this->layouts[]   = $doc;
 			$next              = Blocks::block( $doc, $attrs, $hidden );
 			// The original can be JSON in a string or use keyed collections.
 			// The readable copy is independent of that storage convention.
-			$next['attrs']['panelsData'] = $attrs['panelsData'];
+			if ( ! $this->recover ) {
+				$next['attrs']['panelsData'] = $attrs['panelsData'];
+			}
 			if ( $inner !== '' && $next['innerHTML'] === '' && ! $conditional ) {
 				throw new \InvalidArgumentException( __( 'A widget no longer has a readable copy. Check its plugin before removing the existing HTML.', 'siteorigin-panels' ) );
 			}

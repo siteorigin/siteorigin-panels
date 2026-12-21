@@ -92,7 +92,7 @@ class Sidebars {
 		$sequence += $segments;
 		$next      = 0;
 		foreach ( $items as $i => $item ) {
-			if ( ! is_array( $item ) ) {
+			if ( ! is_array( $item ) || ( $depth > 0 && NestedPlacement::hidden( $item ) ) ) {
 				continue;
 			}
 			$name   = Layout::info( $item )['class'] ?? '';
@@ -162,7 +162,7 @@ class Sidebars {
 			return;
 		}
 		foreach ( $widgets as $item ) {
-			if ( ! is_array( $item ) ) {
+			if ( ! is_array( $item ) || ( $depth > 0 && NestedPlacement::hidden( $item ) ) ) {
 				continue;
 			}
 			$class  = Layout::info( $item )['class'] ?? '';

@@ -10,6 +10,7 @@ use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\LoopTemplates;
 use SiteOrigin\Panels\LoopQuery;
+use SiteOrigin\Panels\NestedPlacement;
 use SiteOrigin\Panels\StyleFields;
 use SiteOrigin\Panels\Widgets;
 
@@ -47,7 +48,7 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 		}
 		try {
 			$prior = $old['panels_data'] ?? null;
-			$data  = Widgets::prepare( Layout::nested( $new['panels_data'], $prior ), Layout::decode( $prior ) );
+			$data  = Widgets::prepare( Layout::nested( $new['panels_data'], $prior ), Layout::decode( $prior ), false, 1 );
 			return array(
 				'panels_data' => StyleFields::forSave( $data ),
 				'builder_id'  => $old['builder_id'] ?? wp_generate_uuid4(),
@@ -59,11 +60,11 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 
 	public function widget( $args, $instance ) {
 		$layout = Layout::decode( $instance['panels_data'] ?? null );
-		if ( ! $layout || empty( $layout['grids'] ) ) {
+		if ( ! $layout || empty( $layout['grids'] ) || empty( $layout['widgets'] ) ) {
 			return;
 		}
 		$key  = Layout::identifier( $instance['builder_id'] ?? '' ) ?: wp_unique_id( 'layout-' );
-		$body = siteorigin_panels_render( BlockStyles::forWidget( $key ), true, $layout );
+		$body = siteorigin_panels_render( BlockStyles::forWidget( $key ), true, NestedPlacement::display( $layout ) );
 		if ( $body !== '' ) {
 			echo $args['before_widget'], $body, $args['after_widget'];
 		}

@@ -311,11 +311,16 @@ final class Editor {
 				'nonce' => wp_create_nonce( 'siteorigin-widget-input' ),
 			);
 		}
-		if ( $id && current_user_can( 'edit_post', $id ) && in_array( $post->post_type, Settings::single()->types(), true ) && Sources::secondary( $post ) ) {
-			$config['legacyLayout'] = array(
-				'toolsUrl'  => Tools::link( $id ),
-				'editorUrl' => get_edit_post_link( $id, 'raw' ),
-			);
+		if ( $id && current_user_can( 'edit_post', $id ) && in_array( $post->post_type, Settings::single()->types(), true ) ) {
+			if ( ! in_array( $post->post_status, array( 'auto-draft', 'trash' ), true ) && ! wp_is_post_revision( $id ) ) {
+				$config['toolsUrl'] = Tools::link( $id );
+			}
+			if ( Sources::secondary( $post ) ) {
+				$config['legacyLayout'] = array(
+					'toolsUrl'  => Tools::link( $id ),
+					'editorUrl' => get_edit_post_link( $id, 'raw' ),
+				);
+			}
 		}
 		if ( $id && has_block( self::BLOCK, $post ) ) {
 			$orders = array();

@@ -165,7 +165,7 @@ final class Portable {
 		}
 		if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
 			$inner = Layout::decode( $data['panels_data'] ?? null );
-			return $inner ? self::layout( $inner, $depth + 1 ) : '';
+			return $inner ? self::layout( NestedPlacement::display( $inner, true ), $depth + 1 ) : '';
 		}
 		$title  = is_string( $data['title'] ?? null ) && $data['title'] !== '' ? '<h3>' . esc_html( $data['title'] ) . '</h3>' : '';
 		$text   = static function ( $key ) use ( $data ) {

@@ -42,6 +42,10 @@ To switch the whole site, go to Settings > Page Builder > Layout > SiteOrigin st
 
 The conversion tool can recognize some complete HTML copies. When available, choose Rebuild rows and widgets in a separate draft. The optional PHP DOM extension is needed to inspect the HTML. Review every warning and verify text, links and media before publishing. A copy cannot recreate data that was never stored in it.
 
+= What if Page Builder finds hidden widgets in an older layout? =
+
+Earlier versions skipped some nested widgets. They remain hidden on upgrade. Under Tools → Page Builder, choose Restore hidden widgets in a new draft to review them. The original stays unchanged.
+
 = What happens after deactivation? =
 
 With content copying enabled, saving a classic page updates its readable HTML copy. A new Layout block stores fallback HTML. Previously published pages may still have an older copy. Preview the static output on staging with the plugins deactivated. Forms, post queries, scripts and other dynamic features depend on their providers.

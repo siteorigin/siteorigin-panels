@@ -77,6 +77,15 @@ final class Conversion {
 				$warnings[] = $error->getMessage();
 			}
 		}
+		$candidates = $copies ? $copies->layouts() : ( $source === 'builder' && $layout ? array( $layout ) : array() );
+		foreach ( $candidates as $candidate ) {
+			if ( NestedPlacement::available( $candidate ) ) {
+				$choices['nested'] = __( 'Restore hidden widgets in a new draft', 'siteorigin-panels' );
+				$warnings[]        = __( 'Older versions skipped some widgets inside Layout Builder. They stay hidden when you update or convert this page. You can restore them in a separate draft for review.', 'siteorigin-panels' );
+				unset( $choices['portable'] );
+				break;
+			}
+		}
 		$backup = get_post_meta( $id, Documents::BACKUP, true );
 		if ( $source !== 'secondary' && is_array( $backup ) && isset( $backup['content'] ) ) {
 			$choices['restore'] = __( 'Restore the previous conversion', 'siteorigin-panels' );
@@ -183,7 +192,7 @@ final class Conversion {
 		if ( ! isset( $plan['choices'][ $to ] ) ) {
 			return new \WP_Error( 'so_conversion_unsupported', __( 'This conversion is unavailable for the selected page.', 'siteorigin-panels' ) );
 		}
-		if ( in_array( $to, array( 'recover', 'reconstruct' ), true ) && $inPlace ) {
+		if ( in_array( $to, array( 'recover', 'reconstruct', 'nested' ), true ) && $inPlace ) {
 			return new \WP_Error( 'so_recover_draft', __( 'You can recover an older layout only as a separate draft.', 'siteorigin-panels' ) );
 		}
 		if ( $inPlace && function_exists( 'wp_check_post_lock' ) && wp_check_post_lock( $id ) ) {
@@ -203,6 +212,13 @@ final class Conversion {
 		$data   = $to === 'reconstruct' ? $plan['reconstruction'] : $plan['layout'];
 		$copies = $to === 'refresh' ? $plan['copies'] : null;
 		try {
+			if ( $to === 'nested' ) {
+				if ( $plan['copies'] ) {
+					$copies = new BlockCopies( $plan['state']['content'], Audience::document( $id ), true );
+				} else {
+					$data = NestedPlacement::recover( $data );
+				}
+			}
 			$original = $plan['source'] === 'content' ? null : $data;
 			// Clones and A-to-B conversions must not grant new markup privileges.
 			$prepared = $copies ? null : Widgets::prepare( $data, $original, $to === 'reconstruct' || ! current_user_can( 'unfiltered_html' ) );
@@ -212,7 +228,7 @@ final class Conversion {
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
 		}
-		$format = $to === 'refresh' ? $plan['source'] : $to;
+		$format = in_array( $to, array( 'refresh', 'nested' ), true ) ? $plan['source'] : $to;
 		if ( in_array( $to, array( 'recover', 'reconstruct' ), true ) ) {
 			$format = 'builder';
 		}

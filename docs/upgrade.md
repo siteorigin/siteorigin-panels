@@ -20,7 +20,15 @@ Open **Settings → Page Builder → Layout → SiteOrigin styles**. **Automatic
 
 The existing **Legacy layout** option selects the much older float renderer. Leave it at the site's previous value. Forcing floats overrides the choice of flexbox or CSS Grid.
 
+One known exception affects some right-to-left pages. When the window changes width, a full-width background can extend past the viewport in Page Builder 2. The new renderer keeps that background inside the viewport in both modes.
+
 Developers can query `siteorigin_panels_css_mode()` for `legacy` or `modern` and `siteorigin_panels_is_css_preview()` for a private preview. If you cache generated output, include the site ID and effective mode in the key and skip the cache in previews. The shared `siteorigin_css_mode` filter can set the normal display mode. A signed administrator preview takes precedence. These APIs change rendering only. Saved layout and block formats are independent of the styling choice.
+
+### Review widgets that older versions skipped
+
+Some early layouts use `info` for widget placement. Page Builder 2.39 displayed these widgets at page level but skipped them inside Layout Builder. Version 3 keeps the same visibility in Classic and Modern styles. Editing the page, making a copy or refreshing its portable HTML will not activate those hidden widgets.
+
+For a page with a warning about hidden widgets, open **Tools → Page Builder**, select the page and choose **Restore hidden widgets in a new draft**. The draft keeps the source format. Preview it, check all the restored text, media and visibility settings, and decide which parts you want. You can discard the draft without changing the original. The option is available only when Page Builder can verify the layout and its saved blocks.
 
 ### Moving a site with a WordPress XML export
 
@@ -69,6 +77,7 @@ Without `--write` the converter reports what it would do. With `--write` it crea
 | `refresh` | Update saved HTML in the existing format. On mixed pages, refresh the Layout blocks together while retaining their settings and surrounding blocks. |
 | `portable` | Keep only static HTML. Warnings about missing equivalents can block this operation. |
 | `recover` | Open an older secondary layout in a separate draft. |
+| `nested` | Restore previously hidden Layout Builder widgets for review. Always creates a new draft when written. |
 | `reconstruct` | Rebuild rows from a recognizable historical or portable HTML copy in a separate draft. Check for missing widget settings and media. |
 | `restore` | Restore the previous conversion on the original. Requires `--in-place`. |
 

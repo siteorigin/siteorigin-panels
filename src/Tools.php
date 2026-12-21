@@ -231,6 +231,16 @@ final class Tools {
 		foreach ( $plan['warnings'] as $warning ) {
 			echo '<p class="notice notice-warning inline">', esc_html( $warning ), '</p>';
 		}
+		if ( isset( $plan['choices']['nested'] ) ) {
+			// Keep draft recovery separate from the option to overwrite the page.
+			echo '<form method="post" action="', esc_url( admin_url( 'admin-post.php' ) ), '" id="so-recover-nested">',
+				'<input type="hidden" name="_wpnonce" value="', esc_attr( wp_create_nonce( 'so-panels-convert-' . $id ) ), '">',
+				'<input type="hidden" name="action" value="so_panels_convert"><input type="hidden" name="source" value="', $id,
+				'"><input type="hidden" name="version" value="', esc_attr( $plan['token'] ), '"><input type="hidden" name="target" value="nested">';
+			submit_button( $plan['choices']['nested'], 'secondary', 'recover-nested' );
+			echo '</form>';
+			unset( $plan['choices']['nested'] );
+		}
 		if ( $plan['choices'] ) {
 			echo '<form method="post" action="', esc_url( admin_url( 'admin-post.php' ) ), '" id="so-convert">';
 			wp_nonce_field( 'so-panels-convert-' . $id );

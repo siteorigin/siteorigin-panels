@@ -76,7 +76,7 @@ final class Widgets {
 	}
 
 	public static function values( array $widget ): array {
-		if ( ! isset( $widget['panels_info'] ) && isset( $widget['info']['class'], $widget['info']['grid'], $widget['info']['cell'] ) ) {
+		if ( NestedPlacement::hidden( $widget ) ) {
 			unset( $widget['info'] );
 		}
 		unset( $widget['panels_info'] );
@@ -380,7 +380,9 @@ final class Widgets {
 			$values        = $state + $values;
 			$meta['class'] = $class;
 			unset( $meta['raw'] );
-			$values['panels_info'] = $limit ? self::clean( $meta ) : $meta;
+			// Editing the surrounding layout must not publish previously dormant children.
+			$placement            = $depth && ( NestedPlacement::hidden( $widget ) || NestedPlacement::hidden( $prior ) ) ? 'info' : 'panels_info';
+			$values[ $placement ] = $limit ? self::clean( $meta ) : $meta;
 			// Preserve the original order of surviving options. An order change
 			// alone can mark an imported block dirty every time it is opened.
 			$doc['widgets'][ $i ] = array_replace( array_intersect_key( $widget, $values ), $values );

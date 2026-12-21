@@ -329,7 +329,12 @@ class Renderer {
 		);
 		$args['before_widget'] .= $style_wrapper . apply_filters( 'siteorigin_panels_inside_widget_before', '', $widget_info );
 		$args['after_widget']   = apply_filters( 'siteorigin_panels_inside_widget_after', '', $widget_info ) . ( $style_wrapper ? '</div>' : '' ) . $args['after_widget'];
-		$replacement            = apply_filters( 'siteorigin_panels_the_widget_html', '', $object, $args, $instance );
+		if ( $class === NestedPlacement::class ) {
+			// A parked child occupies the old slot. It's not a missing plugin.
+			echo $args['before_widget'], $args['after_widget'];
+			return;
+		}
+		$replacement = apply_filters( 'siteorigin_panels_the_widget_html', '', $object, $args, $instance );
 		if ( is_string( $replacement ) && $replacement !== '' ) {
 			echo $args['before_widget'], $replacement, $args['after_widget'];
 		} elseif ( $object ) {
