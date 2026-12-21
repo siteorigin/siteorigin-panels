@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { weights } from '../editor/layout.ts';
-import { initialRow, configuredPresets, colorKey, swatches } from '../editor/presets.ts';
+import {
+	columnCounts,
+	initialRow,
+	configuredPresets,
+	colorKey,
+	swatches,
+} from '../editor/presets.ts';
 
 test('Default columns retain independent styles while invalid presets have a safe fallback', () => {
 	const source = [{ weight: '20', style: { padding: '4px' } }, { weight: 35 }, { weight: 45 }];
@@ -78,4 +84,16 @@ test('Color swatches accept theme entries and associative PHP arrays without rep
 		{ name: 'rgba(32,87,96,.55)', color: 'rgba(32,87,96,.55)' },
 	]);
 	assert.deepEqual(swatches(false), []);
+});
+
+test('Filtered counts step from the minimum and constrain only new choices', () => {
+	const limits = { min: 3, max: 8, step: 2, disabled: false };
+	assert.deepEqual(columnCounts(limits, 12), [3, 5, 7]);
+	assert.equal(columnCounts().length, 32);
+	assert.equal(columnCounts(undefined, 37).length, 37);
+	assert.equal(initialRow(null, limits).columns.length, 3);
+	assert.equal(initialRow(Array(12).fill(1), limits).columns.length, 7);
+	assert.deepEqual(weights(initialRow([2, 1, 1], limits)), [0.5, 0.25, 0.25]);
+	assert.deepEqual(columnCounts({ min: 99, max: 1, step: 0 }), [32]);
+	assert.equal(columnCounts({ min: 0, max: NaN, step: -1 }).length, 32);
 });

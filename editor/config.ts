@@ -1,6 +1,6 @@
 import { fields, string, type Data, type Layout, type Widget } from './layout.ts';
 import { caption } from './widget-catalog.ts';
-import { colorKey } from './presets.ts';
+import { colorKey, type CountLimits } from './presets.ts';
 import type { Supports } from './supports.ts';
 
 export const layoutClass = 'SiteOrigin_Panels_Widgets_Layout';
@@ -77,6 +77,8 @@ export type Config = {
 	seo?: { yoast?: boolean; rankMath?: boolean; aioseo?: boolean; seopress?: boolean };
 	documentVersion?: string;
 	layoutSources?: Record<string, { title: string; external: boolean }>;
+	layoutTabs?: { prebuilt?: string; import?: string };
+	columnCount?: CountLimits;
 	directoryEnabled?: boolean;
 	builderType?: string;
 	builderSupports?: Record<string, boolean>;
@@ -177,6 +179,16 @@ export function widgetDefinition(id: string): WidgetDefinition | undefined {
 export function textWidget() {
 	const key = className(string(legacy().text_widget).trim());
 	return key && widgetDefinition(key) ? key : 'WP_Widget_Text';
+}
+export function layoutTab(key: 'prebuilt' | 'import', fallback: string): string | undefined {
+	if (!config.layoutTabs) return fallback;
+	const title = config.layoutTabs[key];
+	if (typeof title === 'string') return display(title).trim() || fallback;
+}
+export function libraryLabel() {
+	return config.layoutTabs && typeof config.layoutTabs.import !== 'string'
+		? wp.i18n.__('Layouts', 'siteorigin-panels')
+		: wp.i18n.__('Layouts and import', 'siteorigin-panels');
 }
 export function display(value: string): string {
 	// Decode text entities occasionally returned by older widget registries.

@@ -9,6 +9,8 @@ import {
 	failure,
 	layoutClass,
 	legacy,
+	libraryLabel,
+	layoutTab,
 	loopClass,
 	type BuilderInput,
 	type LayoutInput,
@@ -806,13 +808,14 @@ function Editor({
 	}
 	const actions: MenuAction[] = [
 		{
-			label: wp.i18n.__('Layouts and import', 'siteorigin-panels'),
+			label: libraryLabel(),
 			hidden: !supports.prebuilt,
 			icon: 'grid',
 			run: () => open({ kind: 'library' }),
 		},
 		{
 			label: wp.i18n.__('Export layout', 'siteorigin-panels'),
+			hidden: !layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels')),
 			icon: 'download',
 			run: () => download(page),
 			disabled: !page.rows.length,

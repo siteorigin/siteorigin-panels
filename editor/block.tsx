@@ -4,7 +4,7 @@ import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
 import { asGroup, transforms } from './blocks.ts';
 import { Builder, type Commands } from './builder.tsx';
-import { blockName, config } from './config.ts';
+import { blockName, config, libraryLabel } from './config.ts';
 import { PostContext, postNumber } from './context.ts';
 import { bool, read, targets, type Data, type Layout } from './layout.ts';
 import { Icon } from './ui.tsx';
@@ -216,7 +216,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 									disabled={!supports.prebuilt}
 									onClick={() => api.current?.showLibrary()}
 								>
-									{wp.i18n.__('Layouts and import', 'siteorigin-panels')}
+									{libraryLabel()}
 								</Button>
 								<Button
 									variant="secondary"

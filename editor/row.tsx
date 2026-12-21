@@ -1,5 +1,5 @@
 import { config, legacy, rowColor, rowColorKey } from './config.ts';
-import { configuredPresets, initialRow } from './presets.ts';
+import { columnCounts, configuredPresets, initialRow } from './presets.ts';
 import {
 	fields,
 	ratios,
@@ -236,11 +236,18 @@ export function RowDialog({
 	close,
 	apply,
 }: RowInput) {
-	const [base, setBase] = useState<Row>(() => row || initialRow(legacy().default_columns));
+	const limits = config.columnCount;
+	const [base, setBase] = useState<Row>(
+		() => row || initialRow(legacy().default_columns, limits),
+	);
 	const [draft, setDraft] = useState<Row | null>(null);
 	const pool = useRef(base.columns);
 	const current = draft || base;
 	const count = current.columns.length;
+	const counts = columnCounts(limits, row?.columns.length);
+	const previous = counts.filter((n) => n < count).pop();
+	const next = counts.find((n) => n > count);
+	const fixed = !!limits?.disabled || (counts.length === 1 && counts[0] === count);
 	const [tab, setTab] = useState<'layout' | 'row' | 'column'>(initialStyles ? 'row' : 'layout');
 	const [selected, select] = useState(initialColumn);
 	const [customRatio, ratio] = useState(string(base.fields.ratio) || '1.618');
@@ -269,8 +276,7 @@ export function RowDialog({
 		});
 	}
 	function countChange(total: number) {
-		if (!Number.isInteger(total) || total < 1 || total > Math.max(32, row?.columns.length || 0))
-			return;
+		if (fixed || !counts.includes(total)) return;
 		select(Math.min(selected, total - 1));
 		// Remember every original column separately. Trying several different
 		// counts must not move or merge widgets until Apply is pressed.
@@ -359,8 +365,8 @@ export function RowDialog({
 								<Tool
 									icon="left"
 									label={wp.i18n.__('Remove a column', 'siteorigin-panels')}
-									disabled={count <= 1}
-									onClick={() => countChange(count - 1)}
+									disabled={fixed || !previous}
+									onClick={() => previous && countChange(previous)}
 								/>
 								<select
 									aria-label={wp.i18n.__(
@@ -368,22 +374,25 @@ export function RowDialog({
 										'siteorigin-panels',
 									)}
 									value={count}
+									disabled={fixed}
 									onChange={(e) => countChange(Number(e.target.value))}
 								>
-									{Array.from(
-										{ length: Math.max(32, row?.columns.length || 0) },
-										(_, i) => (
-											<option value={i + 1} key={i}>
-												{i + 1}
-											</option>
-										),
+									{!counts.includes(count) && (
+										<option value={count} disabled>
+											{count}
+										</option>
 									)}
+									{counts.map((n) => (
+										<option value={n} key={n}>
+											{n}
+										</option>
+									))}
 								</select>
 								<Tool
 									icon="add"
 									label={wp.i18n.__('Add a column', 'siteorigin-panels')}
-									disabled={count >= Math.max(32, row?.columns.length || 0)}
-									onClick={() => countChange(count + 1)}
+									disabled={fixed || !next}
+									onClick={() => next && countChange(next)}
 								/>
 							</div>
 						</div>

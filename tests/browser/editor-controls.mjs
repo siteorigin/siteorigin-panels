@@ -673,3 +673,127 @@ test(
 		assert.deepEqual((await layout(page)).grids[0].style, style);
 	},
 );
+
+test(
+	'Filtered row counts preserve stored columns, step through valid choices and respect disabled controls',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const modal = dialog(page);
+		const count = modal.getByRole('combobox', { name: 'Number of columns' });
+		await control(board, 'Three columns').click();
+		await addText(page, board, 'Last column', 'Saved deliberately.', 2);
+		const original = await layout(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.columnCount = {
+				min: 2,
+				max: 7,
+				step: 2,
+				disabled: false,
+			};
+		});
+		await control(board, 'Edit Row 1').click();
+		assert.equal(await count.inputValue(), '3');
+		assert.deepEqual(await count.locator('option:enabled').allTextContents(), ['2', '4', '6']);
+		await textbox(page, 'Row label').fill('Stored row');
+		await apply(page);
+		const preserved = await layout(page);
+		assert.deepEqual(preserved.grid_cells, original.grid_cells);
+		assert.deepEqual(preserved.widgets, original.widgets);
+		await board
+			.locator('.sop-row')
+			.first()
+			.getByRole('button', { name: /^Edit Stored row/ })
+			.click();
+		await control(modal, 'Add a column').click();
+		assert.equal(await count.inputValue(), '4');
+		await control(modal, 'Add a column').click();
+		assert.equal(await count.inputValue(), '6');
+		assert.equal(await control(modal, 'Add a column').isDisabled(), true);
+		await control(modal, 'Remove a column').click();
+		await apply(page);
+		const changed = await layout(page);
+		assert.equal(changed.grid_cells.length, 4);
+		assert.deepEqual(changed.widgets, original.widgets);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.columnCount = {
+				min: 5,
+				max: 11,
+				step: 3,
+				disabled: true,
+			};
+		});
+		await board
+			.locator('.sop-row')
+			.first()
+			.getByRole('button', { name: /^Edit Stored row/ })
+			.click();
+		assert.equal(await count.inputValue(), '4');
+		assert.equal(await count.isDisabled(), true);
+		for (const label of ['Add a column', 'Remove a column'])
+			assert.equal(await control(modal, label).isDisabled(), true);
+		await apply(page);
+		assert.equal((await layout(page)).grid_cells.length, 4);
+		await page.evaluate(() => window.soPanelsBuilderView.setData({}));
+		assert.equal(await control(board, 'One column').count(), 0);
+		await control(board, '5 columns').click();
+		assert.equal((await layout(page)).grid_cells.length, 5);
+		await control(board, 'Add row').first().click();
+		assert.equal(await count.inputValue(), '5');
+		assert.equal(await count.isDisabled(), true);
+	},
+);
+
+test(
+	'Filtered layout tabs can rename or hide saved layouts and JSON transfer without hiding starters or clipboard',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const modal = dialog(page);
+		await page.evaluate(() => {
+			const config = window.SiteOriginPanelsConfig;
+			config.layouts = { shore: { name: 'Shoreline guide' } };
+			config.layoutSources = {
+				clone_page: { title: 'From a page', external: false },
+				clone_post: { title: 'From a post', external: false },
+			};
+			config.layoutTabs = { prebuilt: 'Route library', import: 'Transfer a file' };
+		});
+		await control(board, 'Two columns').click();
+		await menu(board, 'More layout actions', 'Layouts and import');
+		const source = modal.getByRole('combobox', { name: 'Browse layouts' });
+		assert.deepEqual(await source.locator('option').allTextContents(), [
+			'Route library',
+			'From a page',
+			'From a post',
+		]);
+		await modal.getByText('Shoreline guide', { exact: true }).waitFor();
+		await control(modal, 'Transfer a file').click();
+		assert.equal(await control(modal, 'Choose file').isVisible(), true);
+		assert.equal(await control(modal, 'Export layout').isEnabled(), true);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.layoutTabs = {};
+		});
+		await control(modal, 'Cancel').click();
+		await control(board, 'More layout actions').click();
+		assert.equal(await page.getByRole('menuitem', { name: 'Export layout' }).count(), 0);
+		await page.getByRole('menuitem', { name: 'Layouts', exact: true }).click();
+		assert.equal(await control(modal, 'Import file').count(), 0);
+		assert.equal(await control(modal, 'Transfer a file').count(), 0);
+		assert.equal(await control(modal, 'Export layout').count(), 0);
+		assert.equal(await modal.getByText('Shoreline guide', { exact: true }).count(), 0);
+		assert.equal(await modal.locator('.sop-starter').count(), 4);
+		assert.deepEqual(await source.locator('option').allTextContents(), [
+			'Starter layouts',
+			'From a page',
+			'From a post',
+		]);
+		await control(modal, 'Clipboard').click();
+		assert.equal(await modal.locator('input[type="file"]').count(), 0);
+		await control(modal, 'Cancel').click();
+		await control(board, 'Undo').click();
+		await control(board, 'One column').waitFor();
+	},
+);

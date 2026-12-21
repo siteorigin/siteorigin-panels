@@ -1,4 +1,4 @@
-import { config, display, endpoint, failure, post } from './config.ts';
+import { config, display, endpoint, failure, layoutTab, post } from './config.ts';
 import { usePostId } from './context.ts';
 import { record, string } from './layout.ts';
 import { Starters } from './patterns.tsx';
@@ -223,10 +223,16 @@ export function Catalog({ view, change, load, pick }: Input) {
 		}
 	};
 	const search = () => change({ ...view, query: draft.trim(), page: 1, requested: true });
-	const layouts = Object.entries(config.layouts).filter(([, entry]) =>
-		(entry.name + ' ' + (entry.description || ''))
-			.toLocaleLowerCase()
-			.includes(view.query.trim().toLocaleLowerCase()),
+	const saved = layoutTab(
+		'prebuilt',
+		wp.i18n.__('Saved and starter layouts', 'siteorigin-panels'),
+	);
+	const layouts = Object.entries(config.layouts).filter(
+		([, entry]) =>
+			saved &&
+			(entry.name + ' ' + (entry.description || ''))
+				.toLocaleLowerCase()
+				.includes(view.query.trim().toLocaleLowerCase()),
 	);
 	return (
 		<>
@@ -246,7 +252,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 							}}
 						>
 							<option value="">
-								{wp.i18n.__('Saved and starter layouts', 'siteorigin-panels')}
+								{saved || wp.i18n.__('Starter layouts', 'siteorigin-panels')}
 							</option>
 							{sources.map(([id, item]) => (
 								<option key={id} value={id}>
@@ -320,6 +326,9 @@ export function Catalog({ view, change, load, pick }: Input) {
 				)
 			) : (
 				<>
+					{saved && !sources.length && config.layoutTabs && !!layouts.length && (
+						<h3>{saved}</h3>
+					)}
 					{layouts.map(([slug, entry]) => (
 						<button
 							key={slug}

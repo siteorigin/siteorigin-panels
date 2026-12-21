@@ -1,6 +1,9 @@
 import { editable, type Supports } from './supports.ts';
+import { columnCounts, initialRow } from './presets.ts';
 import {
 	className,
+	config,
+	legacy,
 	label,
 	rowColor,
 	widgetDefinition,
@@ -106,6 +109,9 @@ export function Canvas({
 					{wp.i18n.__('No rows in this template.', 'siteorigin-panels')}
 				</div>
 			);
+		const counts = config.columnCount?.disabled
+			? [initialRow(legacy().default_columns, config.columnCount).columns.length]
+			: columnCounts(config.columnCount);
 		const choices = [
 			{ layout: [1], label: wp.i18n.__('One column', 'siteorigin-panels') },
 			{ layout: [1, 1], label: wp.i18n.__('Two columns', 'siteorigin-panels') },
@@ -113,7 +119,15 @@ export function Canvas({
 			{ layout: [2, 1], label: wp.i18n.__('Narrow right', 'siteorigin-panels') },
 			{ layout: [1, 1, 1], label: wp.i18n.__('Three columns', 'siteorigin-panels') },
 			{ layout: [1, 1, 1, 1], label: wp.i18n.__('Four columns', 'siteorigin-panels') },
-		];
+		].filter((item) => counts.includes(item.layout.length));
+		if (!choices.length)
+			choices.push({
+				layout: Array(counts[0]).fill(1),
+				label: sprintf(
+					wp.i18n._n('%d column', '%d columns', counts[0], 'siteorigin-panels'),
+					counts[0],
+				),
+			});
 		return (
 			<div className="sop-empty">
 				<div className="sop-empty-title">

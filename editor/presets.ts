@@ -20,9 +20,32 @@ function sizes(items: unknown, count: number) {
 	return normalize(input);
 }
 
-export function initialRow(defaults: unknown): Row {
+export type CountLimits = { min: number; max: number; step: number; disabled: boolean };
+
+/** Count controls define the valid choices for a new count. Existing rows
+ * retain their stored columns until the author explicitly picks a new count. */
+export function columnCounts(limits?: CountLimits, existing = 0) {
+	const number = (value: number | undefined, fallback: number) =>
+		value && Number.isSafeInteger(value) && value > 0 ? Math.min(value, 32) : fallback;
+	const min = number(limits?.min, 1);
+	const max = limits ? Math.max(min, number(limits.max, 32)) : Math.max(existing, 32);
+	const step = number(limits?.step, 1);
+	return Array.from({ length: Math.floor((max - min) / step) + 1 }, (_, i) => min + step * i);
+}
+
+export function initialRow(defaults: unknown, limits?: CountLimits): Row {
 	const columns = Array.isArray(defaults) ? defaults : Object.values(fields(defaults));
 	const widths = sizes(columns, columns.length);
+	if (limits) {
+		const counts = columnCounts(limits);
+		const wanted = widths?.length ?? 2;
+		if (!counts.includes(wanted)) {
+			const nearest = counts.reduce((best, next) =>
+				Math.abs(next - wanted) < Math.abs(best - wanted) ? next : best,
+			);
+			return newRow(Array(nearest).fill(1));
+		}
+	}
 	if (!widths) return newRow([1, 1]);
 	const row = newRow(widths);
 	return {

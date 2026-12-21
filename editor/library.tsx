@@ -1,4 +1,4 @@
-import { failure, label } from './config.ts';
+import { failure, label, layoutTab } from './config.ts';
 import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
 import { detached, targets, widgetAt, write, type Page, type Side, type Target } from './layout.ts';
@@ -41,6 +41,7 @@ export function LayoutLibrary({
 	allowNewRow,
 }: LibraryInput) {
 	const [view, changeView] = useState(localView);
+	const fileLabel = layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels'));
 	const libraryActions = wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
 		layout: detached(write(page)),
 		onImport: pick,
@@ -141,14 +142,16 @@ export function LayoutLibrary({
 			close={close}
 			size="large"
 			aside={
-				<Button
-					icon="download"
-					tone="plain"
-					disabled={!page.rows.length}
-					onClick={() => download(page)}
-				>
-					{wp.i18n.__('Export layout', 'siteorigin-panels')}
-				</Button>
+				fileLabel && (
+					<Button
+						icon="download"
+						tone="plain"
+						disabled={!page.rows.length}
+						onClick={() => download(page)}
+					>
+						{wp.i18n.__('Export layout', 'siteorigin-panels')}
+					</Button>
+				)
 			}
 			actions={
 				<>
@@ -179,11 +182,9 @@ export function LayoutLibrary({
 							label: wp.i18n.__('Library', 'siteorigin-panels'),
 							icon: 'grid',
 						},
-						{
-							id: 'file',
-							label: wp.i18n.__('Import file', 'siteorigin-panels'),
-							icon: 'upload',
-						},
+						...(fileLabel
+							? ([{ id: 'file', label: fileLabel, icon: 'upload' }] as const)
+							: []),
 						{
 							id: 'clipboard',
 							label: wp.i18n.__('Clipboard', 'siteorigin-panels'),
