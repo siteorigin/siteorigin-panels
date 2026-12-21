@@ -330,7 +330,9 @@ export function WidgetDialog({
 	const definition = widgetDefinition(name);
 	const filtered = isLayout && !!config.layoutBuilderSupports;
 	const [controls, setControls] = useState<Supports>();
-	const hasFields = !!(definition?.acf || definition?.formExtensions || filtered);
+	const required = !!(definition?.acf || definition?.formExtensions || filtered);
+	const probe = !required && !isCustom && !!definition?.id_base && !!config.widgetExtensionAjax;
+	const hasFields = required || probe;
 	const [ready, status] = useState(!isCustom && !hasFields);
 	const [preview, setPreview] = useState<Widget | null>(null);
 	const lockedLayout = useMemo(() => {
@@ -727,6 +729,7 @@ export function WidgetDialog({
 					{hasFields && !isCustom && (
 						<LegacyForm
 							extensionsOnly
+							probe={probe}
 							controls={filtered ? setControls : undefined}
 							widgetClass={source}
 							value={widget.instance}

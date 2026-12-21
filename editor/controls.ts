@@ -1,6 +1,33 @@
 import { record, type Data } from './layout.ts';
 
 export type ControlValue = { name: string; value?: unknown };
+
+/** Only an unchanged widget object in the same document can reuse a blank
+ * extension result. No form HTML or serialized widget data is retained. */
+export function emptyFormMemory(now = Date.now) {
+	let documentId: number | undefined;
+	let entries = new WeakMap<Data, { widget: string; until: number }>();
+	const clear = () => {
+		entries = new WeakMap();
+	};
+	return {
+		clear,
+		request(postId: number, widget: string, instance: Data) {
+			if (documentId !== postId) {
+				clear();
+				documentId = postId;
+			}
+			const active = entries;
+			const prior = active.get(instance);
+			if (prior && prior.widget === widget && prior.until > now()) return;
+			// A late response can't repopulate the cache after invalidation.
+			return () => {
+				active.set(instance, { widget, until: now() + 30_000 });
+			};
+		},
+	};
+}
+
 export function pathFor(name: string, prefix: string): string[] | null {
 	if (!prefix || !name.startsWith(prefix)) return null;
 	const rest = name.slice(prefix.length);

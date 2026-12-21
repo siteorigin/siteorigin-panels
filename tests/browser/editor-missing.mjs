@@ -256,3 +256,105 @@ export async function checkProviderFields(t) {
 		await verify();
 	}
 }
+
+export async function checkNativeExtensions(t) {
+	mountFixture(t, 'so-panels-test-ferry.php', new URL('./editor-provider.php', import.meta.url));
+	const page = await session(t);
+	const original = {
+		grids: [{ cells: 1 }],
+		grid_cells: [{ grid: 0, weight: 1 }],
+		widgets: ['Welcome', 'Ferries'].map((title, i) => ({
+			title,
+			text: 'Visit the coast',
+			...(i && { ferry_timetable: 'Every hour' }),
+			panels_info: {
+				class: 'WP_Widget_Text',
+				grid: 0,
+				cell: 0,
+				id: i + 1,
+				widget_id: 'ferry-' + i,
+			},
+		})),
+	};
+	const requests = [];
+	page.on('request', (request) => {
+		if (
+			request.url().includes('/admin-ajax.php') &&
+			request.postData()?.includes('so_panels_widget_input')
+		)
+			requests.push(request.postData());
+	});
+	const modal = dialog(page);
+	const timetable = textbox(page, 'Timetable');
+	let interrupt = false;
+	await page.route(url('wp-admin/admin-ajax.php'), (route) => {
+		if (!interrupt || !route.request().postData()?.includes('so_panels_widget_input'))
+			return route.fallback();
+		interrupt = false;
+		return route.fulfill({
+			status: 503,
+			json: { success: false, data: { message: 'Temporarily unavailable' } },
+		});
+	});
+	async function edit(board, index, retry = false) {
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').nth(index).click();
+		await textbox(page, 'Title').waitFor();
+		if (retry) {
+			await modal.getByText(/Temporarily unavailable/).waitFor();
+			assert.ok(await modal.locator('.sop-main-actions .sop-primary').isDisabled());
+			await control(modal, 'Retry').click();
+		}
+		await modal.locator('.sop-main-actions .sop-primary:enabled').waitFor();
+	}
+	for (const block of [false, true]) {
+		const board = block ? await gutenberg(page) : await draft(page);
+		if (block) await insert(page, { panelsData: original });
+		else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), original);
+		requests.length = 0;
+		await page.waitForLoadState('load');
+		for (let visit = 0; visit < 2; visit++) {
+			await edit(board, 0);
+			assert.equal(await timetable.count(), 0);
+			await control(modal, 'Cancel').click();
+		}
+		assert.equal(requests.length, 1, 'The same untouched widget needs no second request');
+		await page.evaluate(() => wp.hooks.doAction('siteorigin.panels.invalidateWidgetForms'));
+		interrupt = true;
+		await edit(board, 0, true);
+		assert.equal(
+			requests.length,
+			3,
+			'Recheck after an external change and retry a failed check',
+		);
+		await control(modal, 'Cancel').click();
+		await edit(board, 1);
+		assert.equal(
+			await timetable.count(),
+			1,
+			'The theme adds its field only to the second Text instance',
+		);
+		assert.equal(await timetable.inputValue(), 'Every hour');
+		assert.equal(requests.length, 4);
+		assert.ok(requests.every((body) => /name="extensionsOnly"\s+1\b/.test(body)));
+		await textbox(page, 'Title').fill('Ferry times');
+		await timetable.fill('Every half hour');
+		await apply(page);
+		await modal.waitFor({ state: 'hidden' });
+		await edit(board, 1);
+		assert.equal(await timetable.inputValue(), 'Every half hour');
+		await control(modal, 'Cancel').click();
+		await edit(board, 1);
+		assert.equal(await timetable.inputValue(), 'Every half hour');
+		assert.equal(requests.length, 6, 'A populated form must be fresh on every edit');
+		await control(modal, 'Cancel').click();
+		if (block) await gutenberg(page, await saveBlock(page));
+		else await saveClassic(page);
+		const doc = block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page);
+		assert.equal(doc.widgets[0].ferry_timetable, undefined);
+		assert.equal(doc.widgets[1].ferry_timetable, 'Every half hour');
+		assert.equal(doc.widgets[1].title, 'Ferry times');
+	}
+}

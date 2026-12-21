@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	collect,
+	emptyFormMemory,
 	listedControls,
 	pathFor,
 	readForm,
@@ -213,4 +214,28 @@ test('Empty checked values and filtered checkbox and radio groups respect select
 		route: { number: 0 },
 		seat: '',
 	});
+});
+
+test('Empty field checks expire on document switches and never replay a late response', () => {
+	let now = 1;
+	const memory = emptyFormMemory(() => now);
+	const text = { title: 'Coast' };
+	const ask = (postId = 10, widget = 'Text', value = text) =>
+		memory.request(postId, widget, value);
+	const interrupted = ask();
+	assert.ok(ask(), 'A failed request must not suppress Retry');
+	interrupted();
+	assert.equal(ask(), undefined);
+	assert.ok(ask(10, 'Calendar'));
+	assert.ok(ask(10, 'Text', { ...text }));
+	assert.ok(ask(20));
+	assert.ok(ask(10), 'Returning to the first post gets a fresh result');
+	const arrive = ask();
+	memory.clear();
+	arrive();
+	assert.ok(ask(), 'A change while loading invalidates even a matching response');
+	ask()();
+	assert.equal(ask(), undefined);
+	now += 30_000;
+	assert.ok(ask());
 });

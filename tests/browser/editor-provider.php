@@ -71,3 +71,29 @@ add_filter(
 	10,
 	4
 );
+
+// This theme field exists on one kind of Text instance in wp-admin only.
+if ( is_admin() ) {
+	add_action(
+		'in_widget_form',
+		static function ( $widget, $result, $instance ) {
+			if ( $widget instanceof \WP_Widget_Text && isset( $instance['ferry_timetable'] ) ) {
+				echo '<label>Timetable <input name="', esc_attr( $widget->get_field_name( 'ferry_timetable' ) ), '" value="', esc_attr( $instance['ferry_timetable'] ), '"></label>';
+			}
+		},
+		10,
+		3
+	);
+}
+
+add_filter(
+	'widget_update_callback',
+	static function ( $updated, $input, $previous, $widget ) {
+		if ( $widget instanceof \WP_Widget_Text && is_array( $updated ) && isset( $input['ferry_timetable'] ) ) {
+			$updated['ferry_timetable'] = sanitize_text_field( $input['ferry_timetable'] );
+		}
+		return $updated;
+	},
+	10,
+	4
+);

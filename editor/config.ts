@@ -95,6 +95,7 @@ export type Config = {
 	legacyOptions?: LegacyOptions;
 	legacyLayout?: { toolsUrl: string; editorUrl: string };
 	widgetFormAjax?: { url: string; nonce: string; only?: string[] };
+	widgetExtensionAjax?: { url: string; nonce: string };
 	seo?: { yoast?: boolean; rankMath?: boolean; aioseo?: boolean; seopress?: boolean };
 	documentVersion?: string;
 	layoutSources?: Record<string, { title: string; external: boolean }>;

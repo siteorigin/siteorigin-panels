@@ -340,6 +340,13 @@ final class Editor {
 				'url'   => admin_url( 'admin-ajax.php' ),
 				'nonce' => wp_create_nonce( 'siteorigin-widget-input' ),
 			);
+		} elseif ( self::additionalWidgetFields() ) {
+			// An in_widget_form extension may be registered only in wp-admin.
+			// Native editors request just the extra fields for the open instance.
+			$config['widgetExtensionAjax'] = array(
+				'url'   => admin_url( 'admin-ajax.php' ),
+				'nonce' => wp_create_nonce( 'siteorigin-widget-input' ),
+			);
 		}
 		if ( $id && current_user_can( 'edit_post', $id ) && in_array( $post->post_type, Settings::single()->types(), true ) ) {
 			if ( ! in_array( $post->post_status, array( 'auto-draft', 'trash' ), true ) && ! wp_is_post_revision( $id ) ) {
@@ -377,6 +384,34 @@ final class Editor {
 			}
 		}
 		do_action( 'siteorigin_panel_enqueue_admin_scripts' );
+	}
+
+	/** Avoid running every provider against every registered widget at startup.
+	 * ACF already advertises matching field groups. Polylang's administration
+	 * callback explicitly limits its chooser to sidebars and the Customizer.
+	 */
+	private static function additionalWidgetFields(): bool {
+		global $wp_filter;
+		if ( ! has_action( 'in_widget_form' ) ) {
+			return false;
+		}
+		foreach ( $wp_filter['in_widget_form']->callbacks as $handlers ) {
+			foreach ( $handlers as $handler ) {
+				$callback = $handler['function'];
+				if ( 'widgetopts_in_widget_form' === $callback ) {
+					continue;
+				}
+				if ( is_array( $callback ) && is_object( $callback[0] ) ) {
+					$class = get_class( $callback[0] );
+					if ( ( 'acf_form_widget' === $class && 'edit_widget' === $callback[1] ) ||
+						( 'PLL_Admin_Filters_Widgets_Options' === $class && 'in_widget_form' === $callback[1] ) ) {
+						continue;
+					}
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Hints belong to the serialized entity, never to an expanded block tree. */

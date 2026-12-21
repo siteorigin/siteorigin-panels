@@ -9,7 +9,7 @@ import {
 	widgetEditor,
 } from './config.ts';
 import { usePostId } from './context.ts';
-import { listedControls, readForm } from './controls.ts';
+import { emptyFormMemory, listedControls, readForm } from './controls.ts';
 import { bundleLists } from './bundle-form.ts';
 import { useFieldPortals } from './field-portals.tsx';
 import { announce } from './hooks.ts';
@@ -37,6 +37,7 @@ export type FormBridge = {
 };
 type LegacyProps = {
 	extensionsOnly?: boolean;
+	probe?: boolean;
 	widgetClass: string;
 	value: Data;
 	bridge: React.RefObject<FormBridge | null>;
@@ -70,7 +71,8 @@ async function widgetForm(
 	extensionsOnly: boolean,
 	signal: AbortSignal,
 ): Promise<FormResult> {
-	const ajax = config.widgetFormAjax;
+	const ajax: typeof config.widgetFormAjax =
+		(extensionsOnly && config.widgetExtensionAjax) || config.widgetFormAjax;
 	if (!ajax || (ajax.only && !ajax.only.includes(widgetClass)))
 		return post<FormResult>(
 			'form',
@@ -157,6 +159,21 @@ function customFields(element: HTMLElement, notify: () => void) {
 	};
 }
 
+const emptyForms = emptyFormMemory();
+if (config.widgetExtensionAjax) {
+	document.addEventListener('change', emptyForms.clear, true);
+	document.addEventListener('visibilitychange', emptyForms.clear);
+	window.addEventListener('pageshow', (event) => {
+		if (event.persisted) emptyForms.clear();
+	});
+	window.addEventListener('popstate', emptyForms.clear);
+	wp.hooks?.addAction?.(
+		'siteorigin.panels.invalidateWidgetForms',
+		'siteorigin-panels/editor',
+		emptyForms.clear,
+	);
+}
+
 export function LegacyForm({
 	widgetClass,
 	value,
@@ -166,6 +183,7 @@ export function LegacyForm({
 	dirty,
 	controls,
 	extensionsOnly,
+	probe,
 }: LegacyProps) {
 	const postId = usePostId();
 	const root = useRef<HTMLDivElement>(null);
@@ -188,6 +206,14 @@ export function LegacyForm({
 		busy(true);
 		setProblem('');
 		element.replaceChildren();
+		const remember = probe
+			? emptyForms.request(postId, widgetClass, initial.current)
+			: undefined;
+		if (probe && !remember) {
+			callbacks.current.status(true);
+			busy(false);
+			return;
+		}
 		callbacks.current.status(false);
 		widgetForm(postId, className(widgetClass), initial.current, !!extensionsOnly, abort.signal)
 			.then((result) => {
@@ -208,6 +234,11 @@ export function LegacyForm({
 					return;
 				}
 				const supported = callbacks.current.controls ? layoutControls(result) : undefined;
+				if (remember && !result.html.trim()) {
+					remember();
+					callbacks.current.status(true);
+					return;
+				}
 				mountForm(element, result.html);
 				const idBase = widgetDefinition(widgetClass)?.id_base || '';
 				widgetOptions(element, result.prefix, idBase);
@@ -271,7 +302,7 @@ export function LegacyForm({
 			unsubscribe?.();
 			if (bridge.current === frame) bridge.current = null;
 		};
-	}, [widgetClass, bridge, retry, postId, extensionsOnly]);
+	}, [widgetClass, bridge, retry, postId, extensionsOnly, probe]);
 	// Retry disappears while a request runs. Leave focus on the dialog so
 	// the usual first-field behavior can take over. If the provider is
 	// still absent, restore the button unless focus has since moved.
