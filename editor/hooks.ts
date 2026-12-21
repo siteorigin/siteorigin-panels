@@ -23,7 +23,8 @@ type Filter =
 	| 'libraryActions'
 	| 'menuActions'
 	| 'styleControl'
-	| 'styleFields';
+	| 'styleFields'
+	| 'widgetVisible';
 
 /** A failed save filter must stop the save. Optional controls and native
  * conversions have different fallbacks, so let each caller handle failure. */

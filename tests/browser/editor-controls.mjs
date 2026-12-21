@@ -1252,3 +1252,57 @@ test(
 		assert.equal(await board.locator('.sop-card-main').count(), 0);
 	},
 );
+
+test(
+	'Screen-specific widget choices leave the registered widget and existing instances intact',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await control(board, 'One column').click();
+			await addText(page, board, 'Harbour notes', 'At dawn.');
+			await page.evaluate(() => {
+				window.panelsOptions.contextual.default_widgets = [
+					'WP_Widget_Text',
+					'WP_Widget_Custom_HTML',
+				];
+				wp.hooks.addFilter(
+					'siteorigin.panels.widgetVisible',
+					'local/editor-test',
+					(visible, widget, definition) => {
+						if (widget !== 'WP_Widget_Text') return visible;
+						definition.name = 'Changed by an extension';
+						return false;
+					},
+				);
+			});
+			const popup = dialog(page);
+			const text = popup.locator('[data-so-widget="WP_Widget_Text"]');
+			await board.locator('.sop-add-widget').first().click();
+			await popup.locator('[data-so-widget="WP_Widget_Custom_HTML"]').waitFor();
+			assert.equal(await text.count(), 0);
+			await page.keyboard.press('Escape');
+			await control(board, 'Row 1, Column 1 actions').click();
+			const menu = page.getByRole('menuitem');
+			await menu.filter({ hasText: 'Add Custom HTML' }).first().waitFor();
+			assert.equal(await menu.filter({ hasText: 'Add Text' }).count(), 0);
+			await page.keyboard.press('Escape');
+
+			await board.locator('.sop-card-main').first().click();
+			assert.equal(await textbox(page, 'Title').inputValue(), 'Harbour notes');
+			await textbox(page, 'Title').fill('New harbour notes');
+			await apply(page);
+			await board.getByText('New harbour notes', { exact: true }).waitFor();
+			const name = await page.evaluate(() => {
+				wp.hooks.removeFilter('siteorigin.panels.widgetVisible', 'local/editor-test');
+				return window.SiteOriginPanelsConfig.widgets.WP_Widget_Text.name;
+			});
+			assert.equal(name, 'Text');
+			await board.locator('.sop-add-widget').first().click();
+			await text.waitFor();
+			await page.keyboard.press('Escape');
+		}
+	},
+);

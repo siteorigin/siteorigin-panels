@@ -1,5 +1,6 @@
 import type { WidgetDefinition } from './config.ts';
-import { bool, fields, record, string } from './layout.ts';
+import { bool, detached, fields, record, string } from './layout.ts';
+import { editorFilter } from './hooks.ts';
 
 type Entry = [string, WidgetDefinition];
 type Group = { id: string; label: string; message?: string; members: Set<string> };
@@ -10,6 +11,15 @@ export function available(widget?: WidgetDefinition) {
 		!!(string(widget.name) || string(widget.title)) &&
 		(widget.installed === undefined || bool(widget.installed))
 	);
+}
+
+/** A screen may disallow new instances without disabling the registered
+ * widget or changing how existing instances are displayed and edited. */
+export function widgetVisible(id: string, widget: WidgetDefinition) {
+	if (!available(widget)) return false;
+	if (wp.hooks?.hasFilter?.('siteorigin.panels.widgetVisible') === false) return true;
+	const visible = editorFilter('widgetVisible', true, id, detached(widget));
+	return !visible.ok || visible.value !== false;
 }
 
 export function names(value: unknown): string[] {

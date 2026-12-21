@@ -1,4 +1,4 @@
-import { available, names } from './widget-catalog.ts';
+import { names, widgetVisible } from './widget-catalog.ts';
 import { className, config, display, label as widgetLabel, legacy } from './config.ts';
 import {
 	columnAt,
@@ -177,7 +177,7 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 		for (const id of shortcuts) {
 			if (
 				!Object.prototype.hasOwnProperty.call(config.widgets, id) ||
-				!available(config.widgets[id])
+				!widgetVisible(id, config.widgets[id])
 			)
 				continue;
 			custom.push({

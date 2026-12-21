@@ -13,7 +13,7 @@ import {
 	widgetDefinition,
 	type LayoutInput,
 } from './config.ts';
-import { available, groupWidgets, plainLabel, searchWords } from './widget-catalog.ts';
+import { groupWidgets, plainLabel, searchWords, widgetVisible } from './widget-catalog.ts';
 import { holdSave, type ValidationHost } from './validation.ts';
 import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
@@ -122,7 +122,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 	const needle = searchWords(query);
 	const { entries, categories } = useMemo(() => {
 		const entries = Object.entries(config.widgets)
-			.filter(([, item]) => available(item))
+			.filter(([id, item]) => widgetVisible(id, item))
 			.sort(([a], [b]) => label(a).localeCompare(label(b)));
 		const categories = groupWidgets(entries, legacy().widget_dialog_tabs, recent, {
 			all: wp.i18n.__('All widgets', 'siteorigin-panels'),

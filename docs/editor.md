@@ -128,6 +128,7 @@ A failed control in an extension leaves the surrounding editor and its history a
 | `libraryActions` | `null` and `{ layout, onImport }`. The layout is a detached, portable copy. Return React controls. Pass the chosen layout to `onImport` for insertion through normal history. |
 | `menuActions` | An action list and `{ context, subject, element, getTransfer }`. An entry has `label` and `run` with optional `priority` and `confirm`. |
 | `beforeApplyWidget` | The proposed widget, original widget and a Boolean for new widgets. Return a widget containing `info` and `instance`. |
+| `widgetVisible` | A Boolean initially set to `true`, the widget class and a copy of its registry entry. Return `false` to hide a widget in the picker and contextual shortcuts for this screen. Existing cards, imports and saved widget settings are unaffected. |
 | `convertWidget` | `null`, normalized class name, instance and widget metadata. Return a nonempty array of Gutenberg blocks only if the conversion retains the required data. |
 
 | Action | Arguments |
