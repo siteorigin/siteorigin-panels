@@ -65,7 +65,7 @@ final class MediaCache {
 				$pending[] = $child;
 			}
 		}
-		self::load( $ids );
+		self::primeIds( array_keys( $ids ) );
 	}
 
 	/**
@@ -93,13 +93,14 @@ final class MediaCache {
 				}
 			}
 		}
-		self::load( $ids );
+		self::primeIds( array_keys( $ids ) );
 		return array_keys( $bundle );
 	}
 
-	private static function load( array $ids ) {
+	/** Receives the unique positive IDs collected from the current document. */
+	public static function primeIds( array $ids ) {
 		if ( count( $ids ) > 1 && ! wp_suspend_cache_addition() ) {
-			foreach ( array_chunk( array_keys( $ids ), 100 ) as $batch ) {
+			foreach ( array_chunk( $ids, 100 ) as $batch ) {
 				_prime_post_caches( $batch, false, true );
 			}
 		}

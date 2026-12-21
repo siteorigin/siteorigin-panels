@@ -196,6 +196,29 @@ try {
 	$saved   = Documents::read( $draft );
 	$expect( strpos( $saved['content'], 'dunes-small.png' ) === false && strpos( $saved['content'], '/external.png' ) !== false && strpos( $saved['content'], 'A sheltered path.' ) !== false, 'A gallery draft lost its neighbors or retained an unavailable image.' );
 	$expect( $saved['layout']['widgets'][0]['content'] === $nestedGallery && $original === Documents::read( $oldGallery ), 'The original gallery or its editable data changed.' );
+	// The earlier Gallery block stored list items, links and captions as one HTML fragment.
+	$legacyItem      = static function ( $body, $caption ) {
+		return '<li class="blocks-gallery-item"><figure>' . $body . '<figcaption class="blocks-gallery-item__caption">' . $caption . '</figcaption></figure></li>';
+	};
+	$first           = $legacyItem( '<img src="https://other.example/dunes-small.png">', 'First view' );
+	$last            = $legacyItem( '<img data-id="' . $classic . '" src="/other.png">', 'Final view' );
+	$oldItems        = $first .
+		$legacyItem( '<a href="/detail/">' . $picture . '</a>', 'Restricted close-up' ) .
+		$legacyItem( '<img src="/cdn/image.jpg" data-id="' . $image . '">', 'Restricted CDN' ) .
+		$legacyItem( '<img src="' . esc_url( $small ) . '?size=small">', 'Restricted size' ) .
+		$last;
+	$legacyBody      = '<figure class="wp-block-gallery"><ul class="blocks-gallery-grid">' . $oldItems . '</ul><figcaption class="blocks-gallery-caption">Around the coast</figcaption></figure>';
+	$legacyGallery   = get_comment_delimited_block_content( 'core/gallery', array( 'ids' => array( $image, $classic ) ), $legacyBody );
+	$expectedGallery = str_replace( $oldItems, $first . $last, $legacyBody );
+	$expect( $publicCopy( $legacyGallery ) === Portable::safe( $expectedGallery ), 'The old Gallery lost public items, captions or order, or left a restricted selection.' );
+	$embedded['widgets'][0]['content'] = $legacyGallery;
+	$expect( MediaReview::stale( $embedded, $legacyBody ) && ! MediaReview::stale( $embedded, $expectedGallery ), 'The old Gallery and its reviewed copy must be distinguishable.' );
+	$cdnOnly = '<img src="/cdn/image.jpg" data-id="' . $image . '">';
+	$expect( MediaReview::stale( $embedded, '<ul>' . $legacyItem( $cdnOnly, 'Coast' ) . '</ul>' ), 'An old Gallery data-id was missed after the URL changed.' );
+	$expect( ! MediaReview::stale( $embedded, '<ul>' . $first . '</ul>' . $cdnOnly ), 'An unrelated data-id outside a Gallery item was treated as a media selection.' );
+	$unclosed = '<ul>' . $first . '<li class="blocks-gallery-item">' . $picture . '</ul>';
+	$expect( $publicCopy( get_comment_delimited_block_content( 'core/gallery', array(), $unclosed ) ) === Portable::safe( $unclosed ), 'A broken list was partially rewritten.' );
+	$expect( $publicCopy( get_comment_delimited_block_content( 'core/html', array(), $legacyBody ) ) === Portable::safe( $legacyBody ), 'A handwritten list must not be rewritten as a Gallery.' );
 	$restrictedSources = array(
 		'core/image'      => $picture,
 		'core/video'      => '<video src="' . esc_url( $file ) . '"></video>',
@@ -238,6 +261,7 @@ try {
 	$again       = $report();
 	$galleryHtml = $publicCopy( $nestedGallery );
 	$expect( substr_count( $galleryHtml, '<img' ) === 2 && strpos( $galleryHtml, 'Cliff edge' ) !== false, 'A public photo did not return with its custom description.' );
+	$expect( $publicCopy( $legacyGallery ) === Portable::safe( $legacyBody ), 'A restored old gallery changed its original image links or captions.' );
 	$expect( $again[ $classic ]['status'] === 'present' && ! isset( Conversion::describe( $classic )['choices']['media'] ), 'A public attachment still reports restricted.' );
 	$expired = Conversion::run( $classic, 'media', false, $reviewToken );
 	$expect( is_wp_error( $expired ) && $expired->get_error_code() === 'so_conversion_stale', 'A previous decision applied after the parent became public.' );

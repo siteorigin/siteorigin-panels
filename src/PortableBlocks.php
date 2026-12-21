@@ -154,6 +154,9 @@ final class PortableBlocks {
 		if ( $name === self::MIRROR || $name === self::PRODUCT ) {
 			return self::premium( $name, $block['attrs'], $level );
 		}
+		if ( $name === 'core/gallery' && empty( $block['innerBlocks'] ) ) {
+			return MediaReview::gallery( $block['innerHTML'] ?? '', $block['attrs'] );
+		}
 		$id = $name === '' ? 0 : MediaCache::blockId( $name, $block['attrs'] );
 		if ( $id && get_post_type( $id ) === 'attachment' && PortableMedia::restricted( $id ) ) {
 			// A Cover or Media & Text block can own independent paragraphs,

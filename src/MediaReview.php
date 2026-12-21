@@ -108,18 +108,35 @@ final class MediaReview {
 		return preg_replace( '~[?#].*\z~s', '', $href );
 	}
 
-	private static function references( string $html, array &$files, array &$classes ) {
-		foreach ( wp_html_split( $html ) as $tag ) {
-			if ( ! preg_match( '/^<(?:img|video|audio|source|a)\s/i', $tag ) ) {
+	private static function attributes( string $tag ): array {
+		$parts = wp_kses_attr_parse( $tag );
+		return $parts ? array_change_key_case( wp_kses_hair( implode( '', array_slice( $parts, 1, -1 ) ), wp_allowed_protocols() ) ) : array();
+	}
+
+	private static function galleryItem( string $tag ): bool {
+		$class = self::attributes( $tag )['class']['value'] ?? '';
+		return (bool) preg_match( '/(?:^|\s)blocks-gallery-item(?:\s|$)/', $class );
+	}
+
+	private static function references( array $tags, array &$files, array &$classes ) {
+		$gallery = false;
+		foreach ( $tags as $tag ) {
+			if ( ! preg_match( '~^<(/?li|img|video|audio|source|a)(?:\s|>)~i', $tag, $match ) ) {
 				continue;
 			}
-			$parts = wp_kses_attr_parse( $tag );
-			if ( ! $parts ) {
+			$type = strtolower( $match[1] );
+			if ( $type === 'li' || $type === '/li' ) {
+				$gallery = $type === 'li' && self::galleryItem( $tag );
 				continue;
 			}
-			$attrs = array_change_key_case( wp_kses_hair( implode( '', array_slice( $parts, 1, -1 ) ), wp_allowed_protocols() ) );
-			if ( preg_match( '/^<img\s/i', $tag ) && preg_match( '/(?:^|\s)wp-image-(\d+)(?:\s|$)/', $attrs['class']['value'] ?? '', $match ) ) {
-				self::add( $classes, $match[1] );
+			$attrs = self::attributes( $tag );
+			if ( $type === 'img' ) {
+				if ( preg_match( '/(?:^|\s)wp-image-(\d+)(?:\s|$)/', $attrs['class']['value'] ?? '', $match ) ) {
+					self::add( $classes, $match[1] );
+				}
+				if ( $gallery ) {
+					self::add( $classes, $attrs['data-id']['value'] ?? 0 );
+				}
 			}
 			foreach ( array( 'href', 'src', 'poster' ) as $key ) {
 				if ( isset( $attrs[ $key ]['value'] ) ) {
@@ -134,6 +151,82 @@ final class MediaReview {
 		}
 	}
 
+	private static function restricted( array $ids ): \Generator {
+		MediaCache::primeIds( array_keys( $ids ) );
+		foreach ( $ids as $id => $unused ) {
+			if ( get_post_type( $id ) === 'attachment' && PortableMedia::restricted( $id ) ) {
+				yield $id;
+			}
+		}
+	}
+
+	private static function addresses( int $id ): array {
+		$full = wp_get_attachment_url( $id );
+		if ( ! $full ) {
+			return array();
+		}
+		$file   = self::address( $full );
+		$files  = array( $file => true );
+		$folder = dirname( $file ) . '/';
+		$meta   = wp_get_attachment_metadata( $id );
+		foreach ( (array) ( $meta['sizes'] ?? array() ) as $size ) {
+			if ( is_string( $size['file'] ?? null ) ) {
+				$files[ $folder . $size['file'] ] = true;
+			}
+		}
+		return $files;
+	}
+
+	/** Before nested Image blocks, Gallery saved one list with an optional caption.
+	 * Keep complete public items, including custom links. Leave ambiguous lists for review. */
+	public static function gallery( string $html, array $attrs ): string {
+		if ( stripos( $html, 'blocks-gallery-item' ) === false ) {
+			return $html;
+		}
+		$ids = array();
+		foreach ( (array) ( $attrs['ids'] ?? array() ) as $id ) {
+			self::add( $ids, $id );
+		}
+		$items = array();
+		$parts = wp_html_split( $html );
+		$start = null;
+		foreach ( $parts as $index => $tag ) {
+			if ( preg_match( '/^<li(?:\s|>)/i', $tag ) ) {
+				if ( $start !== null || ! self::galleryItem( $tag ) ) {
+					return $html;
+				}
+				$start = $index;
+			} elseif ( preg_match( '~^</li\s*>~i', $tag ) ) {
+				if ( $start === null ) {
+					return $html;
+				}
+				$files   = array();
+				$classes = array();
+				self::references( array_slice( $parts, $start, $index - $start + 1 ), $files, $classes );
+				$ids    += $classes;
+				$items[] = array( $start, $index, $files, $classes );
+				$start   = null;
+			}
+		}
+		if ( $start !== null || ! $items ) {
+			return $html;
+		}
+		$hidden = array();
+		$urls   = array();
+		foreach ( self::restricted( $ids ) as $id ) {
+			$hidden[ $id ] = true;
+			$urls         += self::addresses( $id );
+		}
+		foreach ( $items as list( $first, $last, $files, $classes ) ) {
+			if ( array_intersect_key( $classes, $hidden ) || array_intersect_key( $files, $urls ) ) {
+				for ( $i = $first; $i <= $last; ++$i ) {
+					$parts[ $i ] = '';
+				}
+			}
+		}
+		return implode( '', $parts );
+	}
+
 	/** Return only a decision. Reports must not include attachment details. */
 	public static function stale( array $layout, string $html ): bool {
 		if ( ! preg_match( '/<(?:img|video|audio|source|a)\s/i', $html ) ) {
@@ -141,38 +234,15 @@ final class MediaReview {
 		}
 		$ids = array();
 		self::collect( $layout, $ids, 0 );
-		if ( ! $ids && stripos( $html, 'wp-image-' ) === false ) {
+		if ( ! $ids && stripos( $html, 'wp-image-' ) === false && stripos( $html, 'blocks-gallery-item' ) === false ) {
 			return false;
 		}
 		$files   = array();
 		$classes = array();
-		self::references( $html, $files, $classes );
-		$ids += $classes;
-		if ( ! $ids ) {
-			return false;
-		}
-		_prime_post_caches( array_keys( $ids ), false, true );
-		foreach ( $ids as $id => $unused ) {
-			if ( get_post_type( $id ) !== 'attachment' || ! PortableMedia::restricted( $id ) ) {
-				continue;
-			}
-			if ( isset( $classes[ $id ] ) ) {
+		self::references( wp_html_split( $html ), $files, $classes );
+		foreach ( self::restricted( $ids + $classes ) as $id ) {
+			if ( isset( $classes[ $id ] ) || array_intersect_key( self::addresses( $id ), $files ) ) {
 				return true;
-			}
-			$full = wp_get_attachment_url( $id );
-			if ( ! $full ) {
-				continue;
-			}
-			$file = self::address( $full );
-			if ( isset( $files[ $file ] ) ) {
-				return true;
-			}
-			$folder = dirname( $file ) . '/';
-			$meta   = wp_get_attachment_metadata( $id );
-			foreach ( (array) ( $meta['sizes'] ?? array() ) as $size ) {
-				if ( is_string( $size['file'] ?? null ) && isset( $files[ $folder . $size['file'] ] ) ) {
-					return true;
-				}
 			}
 		}
 		return false;
