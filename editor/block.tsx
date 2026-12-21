@@ -79,15 +79,17 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		(select: (store: string) => any) => entityOrders(select('core/editor'), config),
 		[config.postId, config.layoutOrders],
 	);
-	const layoutOrder = wp.element.useMemo(
-		() =>
+	const layoutOrder = wp.data.useSelect(
+		(select: (store: string) => any) =>
 			orderForBlock(
 				orders,
-				registry.select('core/block-editor'),
+				select('core/block-editor'),
 				clientId,
 				attributes.builder_id,
+				select('core'),
+				context,
 			),
-		[clientId, attributes.builder_id, registry, orders],
+		[clientId, attributes.builder_id, orders, context?.postType, context?.postId],
 	);
 	const controls = registry.dispatch('core/block-editor');
 	const editor = registry.select('core/editor');

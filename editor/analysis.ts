@@ -1,6 +1,7 @@
 import { readStored, previewLayout, type Layout } from './layout.ts';
 import { containsAudience, markers, restrictedHeader } from './audience.ts';
 import { orderForRecord, type LayoutOrders } from './block-order.ts';
+import type { LayoutOrder } from './collections.ts';
 
 export type Fragment = { key: string; layout?: Layout; fallback: string };
 export type Document = (string | Fragment)[];
@@ -19,7 +20,12 @@ export function fragment(data: unknown, fallback = '', order?: unknown): Fragmen
 }
 
 const layoutName = 'siteorigin-panels/layout-block';
-function decode(text: string, fallback: string, orders: LayoutOrders | undefined, ordinal: number) {
+function decode(
+	text: string,
+	fallback: string,
+	orders: LayoutOrders | undefined,
+	position: number | LayoutOrder,
+) {
 	try {
 		const fields = JSON.parse(text || '{}');
 		return fragment(
@@ -29,7 +35,9 @@ function decode(text: string, fallback: string, orders: LayoutOrders | undefined
 				: typeof fields?.contentPreview === 'string'
 					? fields.contentPreview
 					: '',
-			orderForRecord(orders, ordinal, fields?.builder_id, fields?.panelsData),
+			typeof position === 'number'
+				? orderForRecord(orders, position, fields?.builder_id, fields?.panelsData)
+				: position,
 		);
 	} catch {
 		return fragment(null, fallback);
@@ -41,7 +49,11 @@ function decode(text: string, fallback: string, orders: LayoutOrders | undefined
  * Splice just complete Layout blocks out of that string. A layout can be
  * self-closing, have portable HTML, or be nested in another block.
  */
-export function parts(source: string, orders?: LayoutOrders, positions?: number[]): Document {
+export function parts(
+	source: string,
+	orders?: LayoutOrders,
+	positions?: (number | LayoutOrder)[],
+): Document {
 	if (!source.includes('wp:siteorigin-panels/layout-block')) return [source];
 	const result: Document = [];
 	let start = 0;
@@ -55,7 +67,7 @@ export function parts(source: string, orders?: LayoutOrders, positions?: number[
 		// can repeat the same builder ID with an unrelated collection order.
 		const index = positions?.[ordinal] ?? ordinal;
 		ordinal++;
-		return decode(attributes, fallback, index < 0 ? undefined : orders, index);
+		return decode(attributes, fallback, index === -1 ? undefined : orders, index);
 	}
 	let hidden: { start: number; depth: number; layouts: number } | undefined;
 	function endHidden(end: number) {

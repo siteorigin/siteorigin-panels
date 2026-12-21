@@ -43,6 +43,8 @@ Some upgraded pages contain two separate documents. If WordPress blocks are curr
 
 WordPress can display the children of a synced pattern while its parent post contains only a reference. The analysis copy follows each visible instance, including supported core block overrides on individual instances. A pattern restricted by an ancestor’s audience settings contributes no visitor content. The editor leaves the saved reference and the source pattern intact.
 
+The entity boundaries involved in `e39c4117` and `a8c9b1e5` also matter when an older layout mixes names and integer keys. For example, the host page and its synced pattern can have the same builder ID and the same three widgets in different orders. The editor and analysis use each occurrence’s nearest loaded WordPress record. They leave other records alone and make no additional requests for edit access.
+
 The [pattern tests](../tests/editor-patterns.test.mjs) check independent ordering, cycles, missing records, overrides and a provider fallback that repeated the entire post at each unresolved reference. The fallback is replaced only when every part matches. Two intentional copies of a paragraph remain two copies.
 
 Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mjs` on a disposable local block editor with pattern overrides, Widgets Bundle’s Button widget and one supported SEO provider. The [browser check](../tests/browser/editor-pattern-analysis.mjs) creates two temporary published patterns on that local site and a draft page, edits the draft, removes a reference and deletes the temporary records. It verifies the shared analysis filter and requests, the late Yoast content callback if active and the assembled AIOSEO views if active. Run each provider separately.

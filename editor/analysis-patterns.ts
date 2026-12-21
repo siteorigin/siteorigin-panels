@@ -1,4 +1,5 @@
 import { conditional, markers, restrictedHeader } from './audience.ts';
+import type { LayoutOrder } from './collections.ts';
 import { fields, record, type Data } from './layout.ts';
 
 const layout = 'siteorigin-panels/layout-block';
@@ -128,10 +129,11 @@ export function patternContent(
 	children: (id: string) => Block[],
 	serialize: (blocks: Block[]) => string,
 	supported: Record<string, string[]> = coreFields,
+	order?: (id: string) => LayoutOrder | undefined,
 ) {
 	if (source.length > limit || !/<!--\s*wp:(?:core\/)?block(?=\s|\/)/.test(source)) return;
 	const ids: string[] = [];
-	const positions: number[] = [];
+	const positions: (number | LayoutOrder)[] = [];
 	const watches = new Map<string, Block[]>();
 	let remaining = limit - source.length;
 	let ordinal = 0;
@@ -142,7 +144,7 @@ export function patternContent(
 			for (const block of nodes) {
 				if (block.name === layout) {
 					ids.push(block.clientId);
-					positions.push(ancestors.length ? -1 : ordinal++);
+					positions.push(ancestors.length ? (order?.(block.clientId) ?? -1) : ordinal++);
 					continue;
 				}
 				const hidden = restricted || conditional(block.attributes?.siteoriginPremium);

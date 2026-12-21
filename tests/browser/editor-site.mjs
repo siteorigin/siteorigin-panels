@@ -372,7 +372,7 @@ export async function checkSiteOrder(t) {
 			],
 			[shared, ['core/post-content', {}]],
 		);
-		await add(
+		const entry = await add(
 			'page',
 			'Shore page',
 			['0', 'north', '7'],
@@ -380,9 +380,26 @@ export async function checkSiteOrder(t) {
 			[shared, paragraph],
 			{ template: template.slug },
 		);
+		const updatedTitles = (source) => {
+			const { keys, title } = entities.find(({ item }) => item === source);
+			return ['Updated ' + title, ...keys.slice(1).map((key) => title + ' ' + key)];
+		};
+		async function sharedPreview(index, source) {
+			const titles = updatedTitles(source);
+			const board = await preview(page, index, titles[0]);
+			const headings = board.frameLocator('iframe.sop-frame').locator('h3');
+			assert.deepEqual(await headings.allTextContents(), titles);
+		}
 		for (const { item, title, keys, index } of entities) {
 			await editSite(page, item);
 			const board = await preview(page, index, title + ' ' + keys[0]);
+			// Each placement reads its own source order even when every builder
+			// ID and every widget key matches that of the host document.
+			if (item === template) await sharedPreview(0, part);
+			if (index) {
+				await sharedPreview(index - 1, pattern);
+				await sharedPreview(index + 1, pattern);
+			}
 			const active = await page.evaluate(
 				() => wp.data.select('core/editor').getCurrentPost()?.siteoriginLayoutOrders,
 			);
@@ -422,10 +439,7 @@ export async function checkSiteOrder(t) {
 				{ path: item.path, name: blockName, keys },
 			);
 			assert.deepEqual(stored.order, keys);
-			assert.deepEqual(stored.titles, [
-				next,
-				...keys.slice(1).map((key) => title + ' ' + key),
-			]);
+			assert.deepEqual(stored.titles, updatedTitles(item));
 			assert.deepEqual(stored.references, index ? [pattern.id, pattern.id] : []);
 			await editSite(page, item);
 			const reloaded = await preview(page, index, next);
@@ -433,6 +447,26 @@ export async function checkSiteOrder(t) {
 			assert.ok(
 				(await reloaded.locator('.sop-card-main').first().textContent()).includes(next),
 			);
+		}
+		await open(page, 'post.php?post=' + entry.id + '&action=edit&block-editor=1');
+		await sharedPreview(0, pattern);
+		await sharedPreview(1, entry);
+		await sharedPreview(2, pattern);
+		if (
+			await page.evaluate(() => Object.values(SiteOriginPanelsConfig.seo || {}).some(Boolean))
+		) {
+			await page.waitForFunction((expected) => {
+				const views = window.soPanelsBuilderView;
+				if (!Array.isArray(views) || views.length !== expected.length) return false;
+				return views.every((view, index) => {
+					const container = document.createElement('template');
+					container.innerHTML = view.layoutPreview;
+					const headings = Array.from(container.content.querySelectorAll('h3'), (node) =>
+						node.textContent.trim(),
+					);
+					return JSON.stringify(headings) === JSON.stringify(expected[index]);
+				});
+			}, [pattern, entry, pattern].map(updatedTitles));
 		}
 	} finally {
 		await fixture.remove();

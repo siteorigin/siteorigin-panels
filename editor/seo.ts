@@ -11,7 +11,7 @@ import {
 } from './analysis.ts';
 import { blockName, config, post } from './config.ts';
 import { patternContent } from './analysis-patterns.ts';
-import { entityOrders, ownedLayout, type LayoutOrders } from './block-order.ts';
+import { entityOrders, orderForBlock, ownedLayout, type LayoutOrders } from './block-order.ts';
 import type { editorView } from './extensions.ts';
 import { previewLayout, readStored } from './layout.ts';
 
@@ -303,17 +303,21 @@ function syncBlocks(force = false) {
 			return html;
 		},
 		blocks?.getSettings?.()?.__experimentalBlockBindingsSupportedAttributes,
+		(id) => orderForBlock(undefined, blocks, id, undefined, wp.data.select('core')),
 	);
 	const body = preview?.body ?? raw;
 	if (!body.includes('wp:siteorigin-panels/layout-block')) return clearBlocks(postId);
 	const ids = preview?.ids ?? all.filter((id) => ownedLayout(blocks, id));
 	const previous = patterns?.body ?? lastContent;
+	const priorPositions = patterns?.positions;
 	patterns = preview;
 	if (
 		context === postId &&
 		raw === lastContent &&
 		body === previous &&
 		orders === nextOrders &&
+		priorPositions?.length === preview?.positions.length &&
+		!preview?.positions.some((position, index) => position !== priorPositions?.[index]) &&
 		ids.join() === blockOrder.join()
 	) {
 		if (force) publish();

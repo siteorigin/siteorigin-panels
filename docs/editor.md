@@ -92,6 +92,8 @@ Older records can have named rows or gaps in the keys of saved cells and widgets
 
 Field and style edits retain existing keys. A set of consecutive integer keys in a different order becomes a list in the displayed order on its first edit. A structural change, such as moving a row, reindexes the records and updates their references. Exports contain consecutive lists so they can be imported on another site.
 
+For the Site Editor, `siteoriginLayoutOrders` on an editable WordPress record belongs to that record alone. Template parts and synced patterns can reuse the same builder IDs as the page. The preview and analysis read the order from the closest matching record that WordPress already loaded. WordPress can load a synced pattern in view context. Page Builder supplies its order there only when raw content is present and the user can edit that pattern.
+
 A non-React form can include a direct child textarea. Give each instance a unique name in the form. Populate its initial value with escaped JSON from the server.
 
 ```html

@@ -61,6 +61,80 @@ function board(clientId) {
 const paragraph = (markup) => ({ name: 'core/paragraph', markup, attributes: {} });
 const serialize = (items) => items.map((item) => item.markup).join('');
 
+test('Repeated nested patterns use the closest loaded record without resolving another context', () => {
+	const order = (keys) => ({ builderId: 'route', order: { widgets: keys } });
+	const own = order(['0', 'north', '7']);
+	const part = order(['north', '7', '0']);
+	const first = order(['7', '0', 'north']);
+	const second = order(['north', '0', '7']);
+	const parents = {
+		header: ['part'],
+		first: ['part', 'before', 'group'],
+		second: ['part', 'before'],
+		repeat: ['after'],
+		missing: ['unknown'],
+		entry: ['post'],
+	};
+	const dependencies = {
+		part: { name: 'core/template-part', attributes: { theme: 'theme', slug: 'header' } },
+		post: { name: 'core/post-content', attributes: {} },
+		before: pattern(42, 'before'),
+		after: pattern(42, 'after'),
+		unknown: pattern(43, 'unknown'),
+		group: { name: 'core/group', attributes: {} },
+	};
+	const blocks = {
+		getClientIdsWithDescendants: () => Object.keys(parents),
+		getBlockName: (id) => dependencies[id]?.name || layoutName,
+		getBlock: (id) => dependencies[id] || board(id),
+		getBlockParents: (id) => parents[id],
+	};
+	const entities = {
+		hasEntityRecord: (kind, type, key) =>
+			(type === 'wp_template_part' && key === 'theme//header') ||
+			(type === 'page' && key === 90),
+		getEditedEntityRecord: (kind, type) => {
+			assert.ok(['wp_template_part', 'page'].includes(type));
+			return { siteoriginLayoutOrders: [type === 'page' ? own : part] };
+		},
+		hasFinishedResolution: (name, key) => {
+			assert.equal(name, 'getEntityRecord');
+			return key[2] === 42;
+		},
+		getEntityRecord(...args) {
+			assert.deepEqual(args, ['postType', 'wp_block', 42, { context: 'view' }]);
+			return { siteoriginLayoutOrders: [first, second] };
+		},
+	};
+	const lookup = (id, context) => orderForBlock([own], blocks, id, undefined, entities, context);
+	assert.equal(lookup('first'), first.order);
+	assert.equal(lookup('second'), second.order);
+	assert.equal(lookup('repeat'), first.order);
+	assert.equal(lookup('header'), part.order);
+	assert.equal(lookup('missing'), undefined);
+	assert.equal(lookup('entry'), undefined);
+	assert.equal(lookup('entry', { postType: 'page', postId: 90 }), own.order);
+	const tree = [dependencies.before, board('direct'), dependencies.after];
+	const projection = patternContent(
+		serialize(tree),
+		tree,
+		(id) => (id === 'before' ? [board('first'), board('second')] : [board('repeat')]),
+		serialize,
+		undefined,
+		lookup,
+	);
+	const records = layouts(parts(projection.body, [own], projection.positions));
+	assert.deepEqual(
+		records.map((record) => record.layout.widgets.map((widget) => widget.text)),
+		[
+			['seven', 'zero', 'north'],
+			['north', 'zero', 'seven'],
+			['zero', 'north', 'seven'],
+			['seven', 'zero', 'north'],
+		],
+	);
+});
+
 test('Synced patterns expand once per placement, retain native neighbours and stay outside the host order hints', () => {
 	const first = pattern(8, 'before');
 	const last = pattern(8, 'after');

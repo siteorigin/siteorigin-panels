@@ -11,8 +11,18 @@ type Store = {
 	getBlockParents?: (id: string) => string[];
 	areInnerBlocksControlled?: (id: string) => boolean;
 	getBlockName: (id: string) => string;
+	getBlockAttributes?: (id: string) => Data | null;
 	getBlock: (id: string) => { attributes: Data } | null;
 };
+type Entity = { siteoriginLayoutOrders?: LayoutOrders };
+type EntityKey = ['postType', string, string | number];
+type Entities = {
+	hasEntityRecord?: (...key: EntityKey) => boolean;
+	getEditedEntityRecord?: (...key: EntityKey) => Entity | undefined;
+	hasFinishedResolution?: (selector: string, args: unknown[]) => boolean;
+	getEntityRecord?: (...args: [...EntityKey, { context: 'view' }]) => Entity | undefined;
+};
+type Context = { postId?: string | number; postType?: string };
 
 /** The Site Editor can switch between entities without a page load. The
  * original PHP settings are valid only for the post that supplied them. */
@@ -29,17 +39,57 @@ export function entityOrders(
 
 /** Descendants of a synced pattern or template part are rendered beside
  * the page but their source and occurrence numbers belong to another file. */
-export function ownedLayout(
+function boundary(
 	store: Pick<Store, 'getBlockParents' | 'getBlockName' | 'areInnerBlocksControlled'>,
 	id: string,
 ) {
-	return !(store.getBlockParents?.(id) || []).some(
-		(parent) =>
+	const parents = store.getBlockParents?.(id) || [];
+	for (let index = parents.length - 1; index >= 0; index--) {
+		const parent = parents[index];
+		if (
 			store.areInnerBlocksControlled?.(parent) ||
 			['core/block', 'core/template-part', 'core/post-content', 'core/widget-area'].includes(
 				store.getBlockName(parent),
-			),
-	);
+			)
+		)
+			return parent;
+	}
+}
+export function ownedLayout(...args: Parameters<typeof boundary>) {
+	return !boundary(...args);
+}
+
+/** Read only records WordPress has already loaded to display this entity.
+ * A reusable block is generally read with view context, whereas a template
+ * part is normally available as an editable record. Never issue a request
+ * for an edit context or inherit the enclosing page's collection order. */
+function childOrders(store: Store, root: string, core: Entities, context?: Context) {
+	const attrs = store.getBlockAttributes?.(root) ?? store.getBlock(root)?.attributes;
+	let key: EntityKey;
+	switch (store.getBlockName(root)) {
+		case 'core/block':
+			if (typeof attrs?.ref !== 'number' || !attrs.ref) return;
+			key = ['postType', 'wp_block', attrs.ref];
+			break;
+		case 'core/template-part':
+			if (!attrs?.theme || !attrs.slug) return;
+			key = ['postType', 'wp_template_part', attrs.theme + '//' + attrs.slug];
+			break;
+		case 'core/post-content':
+			if (!context?.postType || !context.postId) return;
+			key = ['postType', context.postType, context.postId];
+			break;
+		default:
+			return;
+	}
+	if (core.hasEntityRecord?.(...key)) {
+		const orders = core.getEditedEntityRecord?.(...key)?.siteoriginLayoutOrders;
+		if (Array.isArray(orders)) return orders;
+	}
+	const view = [...key, { context: 'view' }] as [...EntityKey, { context: 'view' }];
+	if (!core.hasFinishedResolution?.('getEntityRecord', view)) return;
+	const orders = core.getEntityRecord?.(...view)?.siteoriginLayoutOrders;
+	if (Array.isArray(orders)) return orders;
 }
 
 function matches(data: Data, order: LayoutOrder) {
@@ -112,15 +162,19 @@ export function orderForBlock(
 	store: Store,
 	id: string,
 	builder?: unknown,
+	core?: Entities,
+	context?: Context,
 ) {
-	if (!entries?.length || !ownedLayout(store, id)) return;
-	const attributes = store.getBlock(id)?.attributes;
+	const root = boundary(store, id);
+	if (root) entries = core && childOrders(store, root, core, context);
+	if (!entries?.length) return;
+	const attributes = store.getBlockAttributes?.(id) ?? store.getBlock(id)?.attributes;
 	const ids = store.getClientIdsWithDescendants?.() || [];
 	const ordinal = ids
 		.filter(
 			(key) =>
 				store.getBlockName(key) === 'siteorigin-panels/layout-block' &&
-				ownedLayout(store, key),
+				boundary(store, key) === root,
 		)
 		.indexOf(id);
 	return orderForRecord(
