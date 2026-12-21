@@ -3,6 +3,7 @@
 
 use SiteOrigin\Panels\BlockInputs;
 use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Widgets;
 
@@ -189,6 +190,61 @@ try {
 	$stored['attrs']['panelsData']['widgets'][0]['plain'] = 'New headline';
 	$edited = $block_api->sanitize_blocks( $stored );
 	$expect( $edited['attrs']['siteoriginPremium'] === $premium && $edited['attrs']['panelsData']['widgets'][0]['plain'] === 'New headline', 'A later widget edit retains add-on metadata including falsey and nested values.' );
+
+	$shapes                      = array(
+		'emptyMap'  => new stdClass(),
+		'emptyList' => array(),
+		'numbered'  => (object) array( null, 0, (object) array( false ) ),
+		'ordered'   => array( null, 0, array( false ) ),
+		'discard'   => (object) array( 'unrecognized' ),
+	);
+	$doc['widgets'][0]['shapes'] = $shapes;
+	$shaped                      = get_comment_delimited_block_content(
+		Editor::BLOCK,
+		array(
+			'extra'      => new stdClass(),
+			'panelsData' => $doc,
+		),
+		''
+	);
+	$checkShapes                 = static function ( $body, $step ) use ( $expect ) {
+		foreach ( array( '"extra":{}', '"emptyMap":{}', '"emptyList":[]', '"numbered":{"0":null,"1":0,"2":{"0":false}}', '"ordered":[null,0,[false]]' ) as $marker ) {
+			$expect( substr_count( $body, $marker ) === 1, $step . ' changed JSON at ' . $marker );
+		}
+		$expect( strpos( $body, '"discard"' ) === false && strpos( $body, 'unrecognized' ) === false, $step . ' put back a field removed by the provider.' );
+	};
+	$remove                      = static function ( $out ) {
+		unset( $out['shapes']['discard'] );
+		return $out;
+	};
+	add_filter( 'widget_update_callback', $remove, 1000 );
+	try {
+		$clean = Blocks::sanitizeContent( $left . $shaped . $right );
+		$checkShapes( $clean, 'Nested edit' );
+		$checkShapes( Blocks::visibility( $clean, $id, true ), 'Visibility change' );
+		$encoded = get_comment_delimited_block_content(
+			Editor::BLOCK,
+			array(
+				'extra'      => new stdClass(),
+				'panelsData' => wp_json_encode( $doc ),
+			),
+			''
+		);
+		$checkShapes( Blocks::sanitizeContent( $encoded ), 'String document import' );
+		wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $id,
+					'post_content' => "\n" . $shaped . "\n",
+				)
+			)
+		);
+		$checkShapes( get_post_field( 'post_content', $id, 'raw' ), 'Post write' );
+		$expect( Conversion::run( $id, 'refresh', true ) === $id, 'Failed to refresh a block with structured fields.' );
+		$checkShapes( get_post_field( 'post_content', $id, 'raw' ), 'In-place refresh' );
+	} finally {
+		remove_filter( 'widget_update_callback', $remove, 1000 );
+	}
 } finally {
 	wp_set_current_user( $owner );
 	unregister_widget( $widget );

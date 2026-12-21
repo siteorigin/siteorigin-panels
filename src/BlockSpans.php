@@ -14,7 +14,7 @@ final class BlockSpans {
 				if ( ! $next || $next['blockName'] !== Editor::BLOCK ) {
 					throw new \InvalidArgumentException( __( 'The structure of the page changed during the save.', 'siteorigin-panels' ) );
 				}
-				$queue[] = $next === $block ? null : serialize_block( $next );
+				$queue[] = $next === $block ? null : $next;
 			} elseif ( ! empty( $block['innerBlocks'] ) ) {
 				self::plan( $block['innerBlocks'], $next['innerBlocks'] ?? array(), $queue );
 			}
@@ -60,6 +60,51 @@ final class BlockSpans {
 		return self::replace( $body, $flags );
 	}
 
+	/** Used only after the converter has identified exactly one Layout block. */
+	public static function refresh( string $body, array $node ): string {
+		return self::replace( $body, array( $node ) );
+	}
+
+	/**
+	 * Core's parser returns associative arrays, so {} and {"0":...} otherwise
+	 * become lists. Recover only container types from the submitted delimiter.
+	 * All keys and values come from the validated result, including removals.
+	 */
+	private static function containers( array $clean, $source, int $depth = 0 ) {
+		if ( $depth > 256 || ( ! is_array( $source ) && ! ( $source instanceof \stdClass ) ) ) {
+			return $clean;
+		}
+		$keys = (array) $source;
+		foreach ( $clean as $name => $value ) {
+			if ( is_array( $value ) && isset( $keys[ $name ] ) ) {
+				$clean[ $name ] = self::containers( $value, $keys[ $name ], $depth + 1 );
+			}
+		}
+		if ( $depth && $source instanceof \stdClass && ( ! $clean || array_key_exists( 0, $keys ) ) &&
+			array_keys( $clean ) === array_keys( $keys ) ) {
+			return (object) $clean;
+		}
+		return $clean;
+	}
+
+	private static function encode( array $block, string $opening ): string {
+		$first = strpos( $opening, '{' );
+		$last  = strrpos( $opening, '}' );
+		if ( $first !== false && $last > $first && preg_match( '/\{\s*(?:\}|"(?:0|\\\\u0030)"\s*:)|"panelsData"\s*:\s*"/', $opening ) ) {
+			$json  = substr( $opening, $first, $last - $first + 1 );
+			$input = json_decode( $json, false, 512, JSON_BIGINT_AS_STRING );
+			if ( $input instanceof \stdClass ) {
+				if ( is_array( $block['attrs']['panelsData'] ?? null ) ) {
+					for ( $level = 0; $level < 3 && is_string( $input->panelsData ?? null ); ++$level ) {
+						$input->panelsData = json_decode( $input->panelsData, false, 512, JSON_BIGINT_AS_STRING );
+					}
+				}
+				$block['attrs'] = self::containers( $block['attrs'], $input );
+			}
+		}
+		return serialize_block( $block );
+	}
+
 	private static function replace( string $body, array $queue ): string {
 		$text   = '';
 		$cursor = 0;
@@ -78,7 +123,9 @@ final class BlockSpans {
 			$start = $open ?? $at;
 			if ( isset( $queue[ $index ] ) ) {
 				$swap = $queue[ $index ];
-				if ( $swap === true ) {
+				if ( is_array( $swap ) ) {
+					$swap = self::encode( $swap, substr( $body, $start, $open === null ? $length : $size ) );
+				} elseif ( $swap === true ) {
 					if ( $open === null || substr( $body, $open + $size - 3, 3 ) !== '-->' ) {
 						throw new \InvalidArgumentException( __( 'Could not verify the Layout block delimiter.', 'siteorigin-panels' ) );
 					}

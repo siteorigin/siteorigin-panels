@@ -236,7 +236,15 @@ final class Conversion {
 			}
 			$body = new Mirror( $meta );
 		} elseif ( $format === 'block' ) {
-			$body = serialize_block( Blocks::block( $prepared, $plan['attrs'], $restricted ) );
+			$node = Blocks::block( $prepared, $plan['attrs'], $restricted );
+			try {
+				$body = $plan['source'] === 'block' ? BlockSpans::refresh( $plan['state']['content'], $node ) : serialize_block( $node );
+			} catch ( \InvalidArgumentException $error ) {
+				if ( ! $inPlace ) {
+					wp_delete_post( $target, true );
+				}
+				return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
+			}
 		}
 		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block' );
 		if ( is_wp_error( $result ) && ! $inPlace ) {

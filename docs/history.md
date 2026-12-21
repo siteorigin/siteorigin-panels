@@ -75,6 +75,7 @@ This record links older commits on the develop branch to observable behavior in 
 | d7cd704a, 6457fba0 | Stop a render that re-enters its own post. Preserve password checks and allow an embedded Blog widget to show a different post, including the same numeric ID on another site. | `tests/integrations.php`, `tests/multisite.php` exercise cycles, repeated siblings and network switches. |
 | 18eb2254, Premium f79a00eb, c7ed7544 | Visibility can depend on who visits a page and when. Generate the public copy independently, account for legacy role and schedule locations and preserve child settings through Group changes. | `tests/audience.php`, `tests/portability.browser.mjs` and Gutenberg saves with Premium enabled and disabled. |
 | ae83ef1c, 085ecc68, 93a93060 | Both grid and legacy layouts depend on the visitor direction. Render translated previews using the language attached to the post or the registered selection for an unsaved change, independently of account settings. | `tests/languages.php` tests WPML filter contracts and CSS, `tests/polylang.php` tests real translation groups. |
+| 6692962d, fc13e91e, 378b5db0 | JSON object maps and lists have different meanings to block extensions. Preserve their container types when core parses both into arrays, and rebuild only from values accepted by the widget. | `tests/block-writes.php` covers nested, serialized and numeric maps, provider removal, visibility and a conversion refresh. |
 
 ## Reviewing changes
 
