@@ -33,7 +33,8 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 			return $old_instance;
 		}
 		try {
-			$data = Widgets::prepare( Layout::decode( $new_instance['panels_data'] ), $old_instance['panels_data'] ?? null );
+			$prior = $old_instance['panels_data'] ?? null;
+			$data  = Widgets::prepare( Layout::nested( $new_instance['panels_data'], $prior ), Layout::decode( $prior ) );
 			return array(
 				'panels_data' => StyleFields::forSave( $data ),
 				'builder_id'  => $old_instance['builder_id'] ?? wp_generate_uuid4(),

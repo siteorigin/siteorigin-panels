@@ -27,6 +27,20 @@ final class Layout {
 		return is_array( $input ) ? $input : null;
 	}
 
+	/** Old pane forms JSON-encoded an empty string. Only an empty inner editor may treat it as a layout. */
+	public static function nested( $input, $previous = null ) {
+		if ( $input === '""' ) {
+			if ( $previous !== null && $previous !== '""' && $previous !== '' ) {
+				$saved = self::validate( self::decode( $previous ), true );
+				if ( ! $saved || $saved['grids'] || $saved['widgets'] ) {
+					return null;
+				}
+			}
+			return self::emptyLayout();
+		}
+		return self::decode( $input );
+	}
+
 	public static function identifier( $value ): string {
 		if ( ! is_string( $value ) && ! is_int( $value ) ) {
 			return '';
