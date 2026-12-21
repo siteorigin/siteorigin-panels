@@ -129,7 +129,12 @@ try {
 					echo apply_filters( 'siteorigin_panels_inside_row_before', '', $context );
 				}
 			);
-			$expect( preg_match( '/^<div class="panel-background-overlay"[^>]*><div class="so-premium-video-background".*?<video\b.*?demo\.mp4.*?<\/video><\/div><\/div>$/s', trim( $video ) ), 'Original Premium video must stay inside the overlay.' );
+			// Premium 2 adds accessibility attributes and a cover class to the same wrapper.
+			$dom = new DOMDocument();
+			$dom->loadHTML( '<body>' . $video . '</body>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
+			$xpath  = new DOMXPath( $dom );
+			$layers = $xpath->query( '/html/body/div[@class="panel-background-overlay"][@aria-hidden="true"]/div[contains(concat(" ",normalize-space(@class)," ")," so-premium-video-background ")]/video/source' );
+			$expect( 1 === $layers->length && 1 === $dom->getElementsByTagName( 'video' )->length && home_url( '/demo.mp4' ) === $layers->item( 0 )->getAttribute( 'src' ), 'Premium must render exactly one video inside the overlay.' );
 		}
 	}
 } finally {
