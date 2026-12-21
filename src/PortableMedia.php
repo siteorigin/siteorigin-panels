@@ -23,6 +23,14 @@ final class PortableMedia {
 		return ( is_int( $value ) || is_string( $value ) ) && preg_match( '/^[0-9]+\z/', (string) $value ) ? (int) $value : 0;
 	}
 
+	/** An orphaned ID may have an authored external fallback. A known
+	 * restricted attachment must be omitted together with its cached URL. */
+	public static function restricted( $id ): bool {
+		$id   = is_numeric( $id ) ? absint( $id ) : 0;
+		$file = $id ? get_post( $id ) : null;
+		return $file && ! self::visible( $file );
+	}
+
 	/** A URL cached by the widget must not bypass the attachment's current visibility. */
 	private static function visible( \WP_Post $media ): bool {
 		if ( $media->post_type !== 'attachment' || ! in_array( $media->post_status, array( 'inherit', 'publish' ), true ) ||
@@ -68,6 +76,54 @@ final class PortableMedia {
 		return $body === '' ? '' : '<div class="so-content-gallery" style="display:flex;flex-wrap:wrap">' . $body . '</div>';
 	}
 
+	/** The Bundle's title is a tooltip unless its position explicitly
+	 * requests a heading. Preserve that choice when the provider is off. */
+	public static function bundleImage( array $input ): string {
+		$data  = array_filter( $input, 'is_scalar' );
+		$file  = $data['image'] ?? $data['attachment_id'] ?? '';
+		$id    = is_numeric( $file ) ? absint( $file ) : 0;
+		$media = $id ? get_post( $id ) : null;
+		if ( $media && ! self::visible( $media ) ) {
+			return '';
+		}
+		$title = trim( $data['title'] ?? '' );
+		if ( $title === '' && $media && apply_filters( 'siteorigin_widgets_auto_title', true, 'sow-image' ) ) {
+			$title = $media->post_excerpt;
+			if ( $title === '' ) {
+				$path = get_post_meta( $id, '_wp_attached_file', true );
+				if ( is_string( $path ) && sanitize_title( $media->post_title ) !== sanitize_title( pathinfo( $path, PATHINFO_FILENAME ) ) ) {
+					$title = $media->post_title;
+				}
+			}
+		}
+		$url = $data['url'] ?? '';
+		if ( preg_match( '/^post:\s*(\d+)$/', $url, $match ) ) {
+			$url = (int) $match[1] ? get_permalink( (int) $match[1] ) : '';
+		}
+		$values = array(
+			'image_title'       => wp_strip_all_tags( $title ),
+			'alt'               => $data['alt'] ?? '',
+			'url'               => ! empty( $data['image_fallback'] ) ? $data['image_fallback'] : ( is_numeric( $file ) ? '' : $file ),
+			'size'              => $data['size'] ?? 'large',
+			'link_url'          => $url,
+			'link_target_blank' => $data['new_window'] ?? false,
+			'link_rel'          => $data['rel'] ?? '',
+		);
+		$image  = self::image( $media, $values );
+		if ( $image === '' && $media && $values['url'] !== '' ) {
+			$image = self::image( null, $values );
+		}
+		if ( $image === '' || $title === '' || ! in_array( $data['title_position'] ?? '', array( 'above', 'below' ), true ) ) {
+			return $image;
+		}
+		$title = wp_kses_post( $title );
+		if ( rest_sanitize_boolean( $data['link_title'] ?? false ) && ! preg_match( '/<a\b/i', $title ) ) {
+			$title = self::link( $url, $title, $values );
+		}
+		$title = '<h3 class="widget-title">' . $title . '</h3>';
+		return $data['title_position'] === 'above' ? $title . $image : $image . $title;
+	}
+
 	private static function image( $attachment, array $data, string $style = '' ): string {
 		$width  = self::number( $data['width'] ?? 0 );
 		$height = self::number( $data['height'] ?? 0 );
@@ -110,21 +166,86 @@ final class PortableMedia {
 		} elseif ( $kind === 'post' && $attachment ) {
 			$url = get_attachment_link( $attachment->ID );
 		}
-		if ( $url && esc_url( $url ) ) {
-			$blank = ! empty( $data['link_target_blank'] ) && rest_sanitize_boolean( $data['link_target_blank'] );
-			$link  = array(
-				'href'   => esc_url( $url ),
-				'class'  => $data['link_classes'] ?? '',
-				'rel'    => array( $data['link_rel'] ?? '', $blank ? 'noopener' : '' ),
-				'target' => $blank ? '_blank' : null,
-			);
-			$image = '<a' . Html::attributes( $link ) . '>' . $image . '</a>';
-		}
+		$image   = self::link( $url, $image, $data );
 		$caption = trim( $data['caption'] ?? '' );
 		if ( $caption !== '' ) {
 			$image .= '<figcaption>' . wp_kses_post( $caption ) . '</figcaption>';
 		}
 		return $style !== '' || $caption !== '' ? '<figure' . Html::attributes( array( 'style' => $style ?: 'margin:0' ) ) . '>' . $image . '</figure>' : $image;
+	}
+
+	private static function link( $url, string $body, array $data ): string {
+		$url = $url ? esc_url( $url ) : '';
+		if ( $url === '' ) {
+			return $body;
+		}
+		$blank = ! empty( $data['link_target_blank'] ) && rest_sanitize_boolean( $data['link_target_blank'] );
+		$link  = array(
+			'href'   => $url,
+			'class'  => $data['link_classes'] ?? '',
+			'rel'    => array( $data['link_rel'] ?? '', $blank ? 'noopener' : '' ),
+			'target' => $blank ? '_blank' : null,
+		);
+		return '<a' . Html::attributes( $link ) . '>' . $body . '</a>';
+	}
+
+	private static function file( array $fields, string $key, string $type ): string {
+		$value = $fields[ $key ] ?? '';
+		$id    = is_numeric( $value ) ? absint( $value ) : 0;
+		$media = $id ? get_post( $id ) : null;
+		if ( $media ) {
+			// Imports can have a media URL and MIME type before a local file
+			// path exists. Older WordPress versions require a path for wp_attachment_is().
+			if ( ! self::visible( $media ) || ( strpos( $media->post_mime_type, $type . '/' ) !== 0 && ! wp_attachment_is( $type, $media ) ) ) {
+				return '';
+			}
+			$file = wp_get_attachment_url( $id );
+			if ( $file ) {
+				return $file;
+			}
+		}
+		$fallback = $fields[ $key . '_fallback' ] ?? '';
+		if ( is_string( $fallback ) && $fallback !== '' ) {
+			return $fallback;
+		}
+		return is_string( $value ) && ! is_numeric( $value ) ? $value : '';
+	}
+
+	/** The original picker held one file. The repeater takes precedence once
+	 * populated, even if a previous single selection is still stored. */
+	public static function bundleVideo( array $data ): string {
+		$video = $data['video'] ?? null;
+		if ( ! is_array( $video ) ) {
+			return '';
+		}
+		$host = $data['host_type'] ?? '';
+		$self = ! empty( $video['self_sources'] ) || ! empty( $video['self_video'] ) || ! empty( $video['self_video_fallback'] );
+		if ( $host === 'external' || ( $host === '' && ! $self ) ) {
+			foreach ( array( 'external_video', 'video_url', 'oembed' ) as $key ) {
+				if ( ! empty( $video[ $key ] ) && is_string( $video[ $key ] ) ) {
+					return self::player( 'video', null, array( 'url' => $video[ $key ] ) );
+				}
+			}
+			return '';
+		}
+		$sources = ! empty( $video['self_sources'] ) ? (array) $video['self_sources'] : array( $video );
+		foreach ( $sources as $source ) {
+			$url = is_array( $source ) ? self::file( $source, 'self_video', 'video' ) : '';
+			if ( $url !== '' ) {
+				$player = self::player(
+					'video',
+					null,
+					array(
+						'url'    => $url,
+						'poster' => self::file( $video, 'self_poster', 'image' ),
+					)
+				);
+				if ( $player !== '' ) {
+					return $player;
+				}
+			}
+		}
+		return '';
 	}
 
 	private static function player( string $type, $attachment, array $data ): string {
@@ -155,7 +276,10 @@ final class PortableMedia {
 			'preload' => in_array( $preload, array( 'metadata', 'none', 'auto' ), true ) ? $preload : ( $type === 'audio' ? 'none' : 'metadata' ),
 			'loop'    => ! empty( $data['loop'] ) && rest_sanitize_boolean( $data['loop'] ) ? 'loop' : null,
 		);
-		$tracks  = '';
+		if ( $type === 'video' && ! empty( $data['poster'] ) ) {
+			$attrs['poster'] = esc_url( $data['poster'], array( 'http', 'https' ) );
+		}
+		$tracks = '';
 		if ( $type === 'video' && ! empty( $data['content'] ) ) {
 			$tracks = wp_kses( $data['content'], array_intersect_key( wp_kses_allowed_html( 'post' ), array( 'track' => true ) ) );
 		}

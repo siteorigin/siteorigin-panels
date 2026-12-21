@@ -175,6 +175,9 @@ final class Portable {
 		if ( $data === null ) {
 			return '';
 		}
+		if ( $class === 'SiteOrigin_Widget_Image_Widget' && PortableMedia::restricted( $data['image'] ?? $data['attachment_id'] ?? '' ) ) {
+			return '';
+		}
 		if ( isset( Historic::WIDGETS[ $class ] ) ) {
 			return self::safe( Historic::render( Historic::WIDGETS[ $class ], $data, true ) );
 		}
@@ -214,13 +217,7 @@ final class Portable {
 					$output = $media !== '' ? $title . $media : '';
 					break;
 				case 'SiteOrigin_Widget_Image_Widget':
-					$media = $data['image'] ?? $data['attachment_id'] ?? '';
-					$image = is_numeric( $media ) ? wp_get_attachment_image( (int) $media, 'large', false, array( 'alt' => $text( 'alt' ) ) ) : '';
-					$src   = $text( 'image_fallback' );
-					if ( ! $image && $src ) {
-						$image = '<img src="' . esc_url( $src ) . '" alt="' . esc_attr( $text( 'alt' ) ) . '">';
-					}
-					$output = $title . self::link( $text( 'url' ), $image ?: '' );
+					$output = PortableMedia::bundleImage( $data );
 					break;
 				case 'WP_Widget_Custom_HTML':
 					$output = $title . $text( 'content' );

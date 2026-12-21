@@ -275,7 +275,9 @@ final class Historic {
 			case 'gallery':
 				if ( $portable ) {
 					foreach ( wp_parse_id_list( $data['ids'] ?? '' ) as $id ) {
-						$body .= wp_get_attachment_image( $id, $data['size'] ?? 'medium' );
+						if ( $id && ! PortableMedia::restricted( $id ) ) {
+							$body .= wp_get_attachment_image( $id, $data['size'] ?? 'medium' );
+						}
 					}
 				} else {
 					$body = gallery_shortcode( array_filter( $data ) );

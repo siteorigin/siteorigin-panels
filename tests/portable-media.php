@@ -2,6 +2,7 @@
 /** Readable content is also used in themes with no media-width defaults. */
 use SiteOrigin\Panels\MirrorImport;
 use SiteOrigin\Panels\Portable;
+use SiteOrigin\Panels\PortableMedia;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use an administrator on a local WordPress site.' );
@@ -131,6 +132,93 @@ try {
 	$expect( false !== strpos( $view, 'href="' . esc_url( wp_get_attachment_url( $one ) ) . '"' ) && substr_count( $view, 'max-width:100%' ) === 2, 'Use linked, responsive gallery images.' );
 	$gallery['ids'] = "$two, $one";
 	$expect( false !== strpos( Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Alt lagoon' ), 'Read comma-separated gallery selections.' );
+	$originalGallery = array( 'ids' => "$two,$one" );
+	$originalClass   = 'SiteOrigin_Panels_Widgets_Gallery';
+	$photoClass      = 'SiteOrigin_Widget_Image_Widget';
+	$photoValues     = array(
+		'image'          => (string) $one,
+		'image_fallback' => 'https://example.org/old-beach-image.png',
+		'title'          => 'In the bay',
+		'url'            => '/shore/',
+		'new_window'     => true,
+		'rel'            => 'nofollow',
+	);
+	$view            = Portable::widget( $photoClass, $photoValues );
+	$expect( false !== strpos( $view, 'Alt beach' ) && false === strpos( wp_strip_all_tags( $view ), 'In the bay' ), 'An Image title stays hidden by default and the library provides the alt text.' );
+	$expect( false !== strpos( $view, '/shore/' ) && false !== strpos( $view, 'target="_blank"' ) && false !== strpos( $view, 'nofollow' ), 'Losing the provider changed the image destination.' );
+	$expectedTitle = array(
+		'below' => false,
+		'above' => true,
+	);
+	foreach ( $expectedTitle as $position => $first ) {
+		$view = Portable::widget(
+			$photoClass,
+			array(
+				'title_position' => $position,
+				'link_title'     => true,
+			) + $photoValues
+		);
+		$expect( substr_count( $view, 'href="/shore/"' ) === 2 && strpos( wp_strip_all_tags( $view ), 'In the bay' ) !== false, 'The linked caption lost its destination.' );
+		$expect( ( strpos( $view, '>In the bay<' ) < strpos( $view, '<img' ) ) === $first, 'The linked caption changed sides.' );
+	}
+	$externalImage = array(
+		'image' => 'https://example.org/the-sea.jpg',
+		'alt'   => 'Ocean',
+	);
+	$expect( false !== strpos( Portable::widget( $photoClass, $externalImage ), 'the-sea.jpg' ), 'A direct external source disappeared.' );
+	$player    = static function ( $source, $host = 'self' ) {
+		$data = array(
+			'host_type' => $host,
+			'video'     => $source,
+		);
+		return function_exists( 'siteorigin_widgets_render_fallback' ) ?
+			Portable::safe( PortableMedia::bundleVideo( $data ) ) :
+			Portable::widget( 'SiteOrigin_Widget_Video_Widget', $data );
+	};
+		$movie = array(
+			'external_video'       => 'https://vimeo.com/125',
+			'self_video'           => 0,
+			'self_video_fallback'  => '/coast/shoreline.mp4',
+			'self_poster_fallback' => '/coast/poster.jpg',
+		);
+		$local = $player( $movie );
+		$expect( false !== strpos( $local, '<video' ) && false !== strpos( $local, 'controls' ) && false !== strpos( $local, '/coast/shoreline.mp4' ) && false === strpos( $local, 'vimeo' ), 'The historical single video lost its direct file or used an inactive host.' );
+		$expect( false !== strpos( $local, 'poster="/coast/poster.jpg"' ), 'The saved poster disappeared.' );
+		$hosted = $player( $movie, 'external' );
+		$expect( false !== strpos( $hosted, 'href="https://vimeo.com/125"' ) && false === strpos( $hosted, 'shoreline.mp4' ) && false === strpos( $hosted, '<iframe' ), 'A hosted film needs its own link.' );
+		$expect( false !== strpos( $player( array( 'self_video_fallback' => 'https://vimeo.com/126' ) ), 'href="https://vimeo.com/126"' ), 'An old hosted URL in the local picker needs a link.' );
+		$expect( false !== strpos( $player( array( 'self_video' => 'https://example.org/movies/dawn.mp4' ) ), 'dawn.mp4' ), 'A direct video address was lost.' );
+		$expect(
+			false !== strpos(
+				$player(
+					array(
+						'self_video'          => 987654321,
+						'self_video_fallback' => '/coast/trip.mp4',
+					)
+				),
+				'trip.mp4'
+			),
+			'A missing imported file must keep its external fallback.'
+		);
+	$filmID = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'video/mp4',
+			'post_title'     => 'Ferry crossing',
+			'post_status'    => 'inherit',
+			'guid'           => home_url( '/film/crossing.mp4' ),
+		)
+	);
+	$expect( $filmID && ! is_wp_error( $filmID ), 'A video attachment is required.' );
+	$attachments[] = $filmID;
+	$media         = array(
+		'self_video'          => $filmID,
+		'self_video_fallback' => '/previous.mp4',
+		'self_poster'         => $one,
+	);
+	$file          = $player( $media );
+	$expect( strpos( $file, 'crossing.mp4' ) !== false && strpos( $file, 'previous.mp4' ) === false && strpos( $file, 'poster=' ) !== false, 'Prefer the current public video and its selected poster.' );
+	update_attached_file( $filmID, 'so-media-' . wp_generate_uuid4() . '/replacement.mp4' );
+	$expect( strpos( $player( $media ), 'replacement.mp4' ) !== false && strpos( $player( $media ), 'crossing.mp4' ) === false, 'Follow the Media Library when a local file replaces an imported URL.' );
 	$expect( '' === Portable::widget( 'WP_Widget_Media_Gallery', array( 'ids' => array() ) ), 'An empty gallery cannot include unrelated attachments.' );
 	update_post_meta(
 		$two,
@@ -147,6 +235,9 @@ try {
 	$custom['attachment_id'] = $two;
 	$custom['url']           = wp_get_attachment_url( $two );
 	$expect( '' === Portable::widget( 'WP_Widget_Media_Image', $custom ), 'Do not fall back to a cached address for a restricted attachment.' );
+	$historic = Portable::widget( $originalClass, $originalGallery );
+	$expect( false === strpos( $historic, 'lagoon' ) && false !== strpos( $historic, 'Alt beach' ), 'The original Page Builder gallery must use the same attachment rules.' );
+	$expect( PortableMedia::restricted( $two ) && ! PortableMedia::restricted( $one ) && ! PortableMedia::restricted( 0 ) && ! PortableMedia::restricted( 'https://example.org/the-sea.jpg' ), 'Only a known restricted media ID blocks an external fallback.' );
 	$parent = wp_insert_post(
 		array(
 			'post_title'    => 'Staff itinerary',
@@ -164,14 +255,41 @@ try {
 		'Could not attach the image to its parent.'
 	);
 	$expect( '' === Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'The gallery included a picture from a password-protected post.' );
+	$expect( '' === Portable::widget( $photoClass, $photoValues ), 'A protected image or its stale fallback reached the static copy.' );
+	$expect( PortableMedia::restricted( $parent ) && PortableMedia::restricted( (string) $one ), 'A page cannot be used as a media ID, and a protected parent must be checked.' );
+	$expect( '' === Portable::widget( $originalClass, $originalGallery ), 'The original gallery displayed a protected picture.' );
+	$expect( strpos( $player( $media ), 'poster=' ) === false, 'The poster parent became restricted.' );
 	wp_update_post(
 		array(
-			'ID'            => $parent,
-			'post_status'   => 'private',
-			'post_password' => '',
+			'ID'          => $filmID,
+			'post_parent' => $parent,
 		)
 	);
+	$expect( $player( $media ) === '', 'The video parent became restricted.' );
+		$playlist = array(
+			'self_sources'         => array(
+				array(
+					'self_video'          => $one,
+					'self_video_fallback' => '/skip.mp4',
+				),
+				array( 'self_video_fallback' => '/public.mp4' ),
+			),
+			'self_poster'          => $two,
+			'self_poster_fallback' => '/cached.jpg',
+		);
+		$play     = $player( $playlist );
+		$expect( false !== strpos( $play, 'public.mp4' ) && false === strpos( $play, 'skip.mp4' ) && false === strpos( $play, 'poster=' ), 'Skip restricted sources and posters when another file is available.' );
+		unset( $playlist['self_sources'][1] );
+		$expect( $player( $playlist + $movie ) === '', 'Inactive single-file fields must not replace a restricted playlist.' );
+		wp_update_post(
+			array(
+				'ID'            => $parent,
+				'post_status'   => 'private',
+				'post_password' => '',
+			)
+		);
 	$expect( '' === Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Do not save private attachments in a public gallery.' );
+	$expect( '' === Portable::widget( $photoClass, $photoValues ), 'A private image reached the static copy.' );
 	wp_update_post(
 		array(
 			'ID'          => $parent,
@@ -179,6 +297,7 @@ try {
 		)
 	);
 	$expect( false !== strpos( Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Alt beach' ), 'Check the current publication status of an attachment parent.' );
+	$expect( false !== strpos( Portable::widget( $photoClass, $photoValues ), 'Alt beach' ), 'The readable image did not return after its parent was published.' );
 } finally {
 	foreach ( $attachments as $attachment_id ) {
 		wp_delete_attachment( $attachment_id, true );

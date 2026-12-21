@@ -195,21 +195,8 @@ final class MissingWidget {
 				);
 				break;
 			case 'SiteOrigin_Widget_Video_Widget':
-				$video = $data['video'] ?? array();
-				$url   = self::text( $video, 'video_url' ) ?: self::text( $video, 'oembed' );
-				foreach ( self::entries( $video, 'self_sources' ) as $source ) {
-					$file = $source['self_video'] ?? null;
-					$url  = $url ?: ( is_numeric( $file ) ? wp_get_attachment_url( (int) $file ) : self::text( $source, 'self_video_fallback' ) );
-				}
-				if ( $url ) {
-					$body .= self::link(
-						array(
-							'text' => __( 'Watch video', 'siteorigin-panels' ),
-							'url'  => $url,
-						)
-					);
-				}
-				break;
+				$body = PortableMedia::bundleVideo( $data );
+				return $body !== '' ? $heading . $body : '';
 			case 'SiteOrigin_Widgets_ContactForm_Widget':
 				break;
 			default:
