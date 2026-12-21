@@ -33,6 +33,9 @@ final class Editor {
 			'wp-dom-ready',
 			'wp-plugins',
 		);
+		if ( wp_script_is( 'wp-block-serialization-default-parser', 'registered' ) ) {
+			$deps[] = 'wp-block-serialization-default-parser';
+		}
 		if ( wp_script_is( 'sowb-editor', 'registered' ) ) {
 			$deps[] = 'sowb-editor';
 		}
