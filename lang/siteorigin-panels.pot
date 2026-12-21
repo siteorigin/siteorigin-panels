@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T13:00:15+00:00\n"
+"POT-Creation-Date: 2026-12-21T13:06:28+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -99,7 +99,7 @@ msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
 #: src/Admin.php:372
-#: src/Blocks.php:14
+#: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
@@ -137,7 +137,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:311
+#: src/Blocks.php:325
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -478,8 +478,8 @@ msgstr ""
 msgid "Could not save a recovery copy."
 msgstr ""
 
-#: src/Editor.php:84
-#: src/Editor.php:413
+#: src/Editor.php:98
+#: src/Editor.php:427
 #: src/EditorScreen.php:49
 #: src/Patterns.php:45
 #: src/PostList.php:25
@@ -491,35 +491,35 @@ msgstr ""
 msgid "Page Builder"
 msgstr ""
 
-#: src/Editor.php:107
+#: src/Editor.php:121
 msgid "This post uses WordPress blocks. Its older Page Builder layout is still available."
 msgstr ""
 
-#: src/Editor.php:108
+#: src/Editor.php:122
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:338
+#: src/Editor.php:352
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:380
+#: src/Editor.php:394
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:384
+#: src/Editor.php:398
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:388
+#: src/Editor.php:402
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:392
+#: src/Editor.php:406
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:396
+#: src/Editor.php:410
 msgid "Gold"
 msgstr ""
 
@@ -3015,6 +3015,10 @@ msgstr ""
 msgid "Move widget"
 msgstr ""
 
+#: assets/editor.js:5
+msgid "Duplicate widget"
+msgstr ""
+
 #. translators: %s: Name of the item to move.
 #: assets/editor.js:5
 #, js-format
@@ -3052,10 +3056,6 @@ msgid "Duplicate"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Duplicate widget"
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Copy"
 msgstr ""
 
@@ -3065,6 +3065,10 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Delete widget"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Duplicate row"
 msgstr ""
 
 #: assets/editor.js:5
@@ -3079,10 +3083,6 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Move row to…"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Duplicate row"
 msgstr ""
 
 #: assets/editor.js:5
