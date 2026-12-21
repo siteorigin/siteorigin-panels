@@ -3,7 +3,8 @@ namespace SiteOrigin\Panels;
 
 /** Keep the existing option names, including read-through for pre-2.0 sites. */
 class Settings {
-	const OPTION = 'siteorigin_panels_settings';
+	const OPTION     = 'siteorigin_panels_settings';
+	const TITLE_HTML = '<h3 class="widget-title">{{title}}</h3>';
 	private $values;
 	public $fields         = array();
 	public $settings_saved = false;
@@ -49,7 +50,7 @@ class Settings {
 			'home-page'                          => false,
 			'home-page-default'                  => false,
 			'home-template'                      => 'home-panels.php',
-			'title-html'                         => '<h3 class="widget-title">{{title}}</h3>',
+			'title-html'                         => self::TITLE_HTML,
 			'add-widget-class'                   => true,
 			'bundled-widgets'                    => false,
 			'recommended-widgets'                => true,

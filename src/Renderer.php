@@ -12,7 +12,8 @@ class Renderer {
 	private static $site  = null;
 	private $area         = 0;
 	private $preview      = false;
-	public $container     = array();
+	private $defaultTitle;
+	public $container = array();
 
 	public function __construct() {
 		// Both layout engines share one sidebar depth counter.
@@ -102,6 +103,8 @@ class Renderer {
 		}
 		self::$site                                = $site;
 		$oldPreview                                = $this->preview;
+		$oldTitle                                  = $this->defaultTitle;
+		$this->defaultTitle                        = array();
 		$this->preview                             = $oldPreview || $is_preview;
 		$GLOBALS['siteorigin_panels_current_post'] = $post_id;
 		++self::$depth;
@@ -136,6 +139,7 @@ class Renderer {
 			--self::$depth;
 			self::$site                                = $priorSite;
 			$this->preview                             = $oldPreview;
+			$this->defaultTitle                        = $oldTitle;
 			$GLOBALS['siteorigin_panels_current_post'] = $previous;
 		}
 	}
@@ -293,6 +297,45 @@ class Renderer {
 		echo apply_filters( 'siteorigin_panels_after_cell', '', $cell, $attrs );
 	}
 
+	/** Unknown KSES filters may change the title policy between adjacent widgets. */
+	private static function standardTitlePolicy(): bool {
+		global $wp_filter, $allowedposttags;
+		if ( isset( $wp_filter['all'] ) || ( $allowedposttags['h3']['class'] ?? null ) !== true ) {
+			return false;
+		}
+		foreach ( array(
+			'pre_kses'                    => array( 'wp_pre_kses_less_than', 'wp_pre_kses_block_attributes' ),
+			'wp_kses_allowed_html'        => array( '_wp_kses_allow_note_mention_span' ),
+			'wp_kses_force_legacy_parser' => array( '__return_false', '__return_true' ),
+		) as $hook => $core ) {
+			foreach ( $wp_filter[ $hook ]->callbacks ?? array() as $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					if ( ! in_array( $callback['function'] ?? null, $core, true ) ) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	private function titleParts(): array {
+		$source = (string) siteorigin_panels_setting( 'title-html' );
+		// Reuse only the built-in literal that WordPress already accepted unchanged
+		// for this layout. Custom markup and standalone widgets always go through KSES.
+		$standard = $source === Settings::TITLE_HTML && $this->defaultTitle !== null &&
+			self::$site === get_current_blog_id() && self::standardTitlePolicy();
+		if ( $standard && $this->defaultTitle ) {
+			return $this->defaultTitle;
+		}
+		$clean = wp_kses_post( $source );
+		$parts = explode( '{{title}}', $clean, 2 );
+		if ( $standard && $clean === $source ) {
+			$this->defaultTitle = $parts;
+		}
+		return $parts;
+	}
+
 	public function the_widget( $widget_info, $instance, $grid_index, $cell_index, $widget_index, $is_first, $is_last, $post_id = false, $style_wrapper = '' ) {
 		// Direct callers can supply the position separately. Render hooks,
 		// including Premium's video background, expect it in both arguments.
@@ -349,7 +392,7 @@ class Renderer {
 			}
 		}
 		$attributes             = apply_filters( 'siteorigin_panels_widget_attributes', $attributes, $widget_info );
-		$parts                  = explode( '{{title}}', wp_kses_post( (string) siteorigin_panels_setting( 'title-html' ) ), 2 );
+		$parts                  = $this->titleParts();
 		$args                   = apply_filters(
 			'siteorigin_panels_widget_args',
 			array(

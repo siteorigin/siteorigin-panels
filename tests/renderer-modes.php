@@ -154,6 +154,73 @@ try {
 		remove_filter( 'siteorigin_css_mode', $observe, 99 );
 	}
 
+	// A plugin may override title markup or the permitted headings between widgets.
+	$titles = $doc;
+	for ( $n = 0; $n < 6; $n++ ) {
+		$titles['widgets'][] = array(
+			'title'       => 'Tide ' . $n,
+			'text'        => 'High water',
+			'panels_info' => array(
+				'class' => 'WP_Widget_Text',
+				'grid'  => 0,
+				'cell'  => 0,
+			),
+		);
+	}
+	$markup   = Settings::TITLE_HTML;
+	$template = static function ( $settings ) use ( &$markup ) {
+		$settings['title-html'] = $markup;
+		return $settings;
+	};
+	$replace  = static function ( $value ) {
+		return $value === Settings::TITLE_HTML ? '<h4>{{title}}</h4>' : $value;
+	};
+	$limit    = static function ( $tags, $context ) {
+		if ( $context === 'post' ) {
+			unset( $tags['h3'] );
+		}
+		return $tags;
+	};
+	$seen     = array();
+	$capture  = static function ( $args ) use ( &$seen, &$markup, $replace, $limit ) {
+		$seen[] = $args['before_title'] . '|' . $args['after_title'];
+		switch ( count( $seen ) ) {
+			case 2:
+				add_filter( 'pre_kses', $replace, 100 );
+				break;
+			case 3:
+				remove_filter( 'pre_kses', $replace, 100 );
+				add_filter( 'wp_kses_allowed_html', $limit, 100, 2 );
+				break;
+			case 4:
+				remove_filter( 'wp_kses_allowed_html', $limit, 100 );
+				$markup = '<h2><so-heading>{{title}}</so-heading></h2>';
+				Settings::single()->clear_cache();
+				break;
+			case 5:
+				$markup = Settings::TITLE_HTML;
+				Settings::single()->clear_cache();
+				break;
+		}
+		return $args;
+	};
+	add_filter( 'siteorigin_panels_settings', $template, 200 );
+	add_filter( 'siteorigin_panels_widget_args', $capture, -100 );
+	Settings::single()->clear_cache();
+	try {
+		$render->render( 'title-changes', false, $titles );
+		$normal = '<h3 class="widget-title">|</h3>';
+		$expect( count( $seen ) === 6 && $seen[0] === $normal && $seen[1] === $normal, 'All widgets should receive the normal theme arguments.' );
+		$expect( $seen[2] === '<h4>|</h4>' && $seen[3] === '|', 'New WordPress title filters must take effect immediately.' );
+		$expect( $seen[4] === '<h2>|</h2>' && $seen[5] === $normal, 'Respect updated and restored title settings, with only permitted markup.' );
+	} finally {
+		remove_filter( 'pre_kses', $replace, 100 );
+		remove_filter( 'wp_kses_allowed_html', $limit, 100 );
+		remove_filter( 'siteorigin_panels_settings', $template, 200 );
+		remove_filter( 'siteorigin_panels_widget_args', $capture, -100 );
+		Settings::single()->clear_cache();
+	}
+
 	// A theme may supply its own rows after running the layout filters.
 	$doc['widgets'][] = array(
 		'text'        => 'Original text',

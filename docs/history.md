@@ -145,6 +145,7 @@ This record links older commits on the develop branch to observable behavior in 
 | fc13e91e, e08c5eaf, 6692962d, c4c49750 | A PHP extension can decode a JSON layout with object rows and pass it straight to the renderer. Use a detached array for display, allow only plain records and leave write, style migration and recovery rules unchanged. | tests/damaged-layouts.php and tests/snapshots.php |
 | 3321b887, 93a93060 | A render and the stylesheet it queues need the same style preference. Isolate the decision for another layout, site or translated preview, including when an extension stops a render. | `tests/renderer-modes.php`, `tests/languages.php`, `tests/multisite.php` |
 | 51dc9df6, f64cc7fb | WordPress registers the four media widgets separately. Read the active widgets’ choices, numeric limits and defaults after theme and plugin filters so the editor follows the site's image sizes, gallery targets and preload settings. | tests/editor-defaults.php and tests/core-widgets.php |
+| 49efddfd, a249d926 | Give every widget the filtered theme arguments. Reuse the built-in title markup within one layout only when WordPress accepted it unchanged. Honor updated settings and additional HTML rules between adjacent widgets. | tests/renderer-modes.php |
 
 ## Reviewing changes
 
