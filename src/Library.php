@@ -260,11 +260,11 @@ class Library {
 		);
 	}
 
-	private static function cloneable( $post ): array {
+	private static function cloneable( $post, &$sources = null ): array {
 		if ( ! $post || ! current_user_can( 'edit_post', $post->ID ) || ! in_array( $post->post_status, array( 'publish', 'private', 'draft', 'pending', 'future' ), true ) ) {
 			return array();
 		}
-		$read = Layouts::single()->read_layouts( $post->ID );
+		$read = Layouts::single()->records( $post->ID, $sources );
 		return is_wp_error( $read ) ? array() : $read['layouts'];
 	}
 
@@ -409,6 +409,10 @@ class Library {
 	}
 
 	public function item( string $source, string $id, int $postId = 0 ) {
+		return $this->select( $source, $id, $postId, false );
+	}
+
+	private function select( string $source, string $id, int $postId, bool $json ) {
 		if ( $source === 'prebuilt' ) {
 			return self::normalize( self::preset( $id, $postId ), true, false );
 		}
@@ -424,7 +428,17 @@ class Library {
 		if ( ! $post || $post->post_type !== $type ) {
 			return self::unavailable();
 		}
-		$layouts = self::cloneable( $post );
-		return self::normalize( $layouts[ (int) ( $matches[2] ?? 0 ) ]['panels_data'] ?? null, false, false );
+		$types   = $json ? array() : null;
+		$layouts = self::cloneable( $post, $types );
+		$index   = (int) ( $matches[2] ?? 0 );
+		$layout  = $layouts[ $index ]['panels_data'] ?? null;
+		$copy    = self::normalize( $layout, false, false );
+		if ( ! is_array( $copy ) || empty( $types[ $index ] ) ) {
+			return $copy;
+		}
+		// Reindex the surviving shape in the same order as EditorCopy. Never
+		// bring the unfiltered values or original widget form IDs into a copy.
+		$typed = ClassicMaps::apply( $layout, $types[ $index ] );
+		return BlockSpans::restoreContainers( $copy, self::fileShape( wp_json_encode( $typed ) ) );
 	}
 }

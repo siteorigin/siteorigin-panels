@@ -113,6 +113,44 @@ final class BlockSpans {
 		return self::layoutObject( $attrs->panelsData ?? null );
 	}
 
+	/** Match the parser's top-level keys to raw opening comments. Nested and
+	 * incomplete Layout blocks occupy a position even when the library skips them. */
+	public static function topLevelSources( string $body, array $blocks ): array {
+		if ( ! self::hasMaps( $body ) ) {
+			return array();
+		}
+		$ranges  = self::attributes( $body );
+		$sources = array();
+		$index   = 0;
+		foreach ( $blocks as $key => $block ) {
+			if ( ( $block['blockName'] ?? null ) === Editor::BLOCK ) {
+				$json = $ranges[ $index++ ][1] ?? '';
+				$data = $block['attrs']['panelsData'] ?? null;
+				if ( is_array( $data ) && self::hasMaps( $json ) &&
+					( json_decode( $json, true )['panelsData'] ?? null ) === $data ) {
+					$sources[ $key ] = json_decode( $json, false, 512, JSON_BIGINT_AS_STRING )->panelsData ?? null;
+				}
+			}
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$index += self::layoutCount( $block['innerBlocks'] );
+			}
+		}
+		return $index === count( $ranges ) ? $sources : array();
+	}
+
+	private static function layoutCount( array $blocks ): int {
+		$count = 0;
+		foreach ( $blocks as $block ) {
+			if ( ( $block['blockName'] ?? null ) === Editor::BLOCK ) {
+				++$count;
+			}
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$count += self::layoutCount( $block['innerBlocks'] );
+			}
+		}
+		return $count;
+	}
+
 	private static function hasMaps( string $opening ): bool {
 		return (bool) preg_match( '/\{\s*(?:\}|"(?:0|\\\\u0030)"\s*:)/', $opening );
 	}

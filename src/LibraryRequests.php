@@ -44,7 +44,7 @@ trait LibraryRequests {
 				),
 			),
 			function ( $request ) {
-				$data = $this->item( $request['source'], (string) $request['id'], (int) $request['postId'] );
+				$data = $this->select( $request['source'], (string) $request['id'], (int) $request['postId'], true );
 				return is_wp_error( $data ) ? $data : array( 'panelsData' => $data );
 			}
 		);
@@ -233,7 +233,7 @@ trait LibraryRequests {
 	public function action_get_prebuilt_layout() {
 		self::authorize();
 		$source = self::field( 'type' );
-		$layout = $this->item( $source, self::field( 'lid' ), absint( self::field( 'postId' ) ) );
+		$layout = $this->select( $source, self::field( 'lid' ), absint( self::field( 'postId' ) ), true );
 		self::respond( $layout );
 		wp_send_json_success( $layout );
 	}
@@ -254,8 +254,9 @@ trait LibraryRequests {
 		if ( filesize( $file ) > LayoutDirectory::LIMIT ) {
 			wp_send_json_error( array( 'message' => __( 'The selected layout exceeds the size limit.', 'siteorigin-panels' ) ), 413 );
 		}
-		$input = $this->decode_panels_data( file_get_contents( $file ), $file );
-		$data  = self::normalize( $input, true, true );
+		$source = file_get_contents( $file );
+		$input  = $this->decode_panels_data( $source, $file );
+		$data   = self::normalize( $input, true, true );
 		self::respond( $data );
 		try {
 			$data['widgets'] = Admin::single()->process_raw_widgets( $data['widgets'], array(), true, true );
@@ -263,13 +264,14 @@ trait LibraryRequests {
 		} catch ( \InvalidArgumentException $error ) {
 			wp_send_json_error( array( 'message' => $error->getMessage() ), 400 );
 		}
-		wp_send_json( $data );
+		$shape = BlockSpans::layoutObject( $source );
+		wp_send_json( BlockSpans::restoreContainers( $data, self::fileShape( $shape->panels_data ?? $shape ) ) );
 	}
 
 	public function action_export_layout() {
 		self::authorize();
-		$source = $_POST['panels_export_data'] ?? null;
-		$data   = is_string( $source ) ? Layout::decode( wp_unslash( $source ) ) : null;
+		$source = isset( $_POST['panels_export_data'] ) && is_string( $_POST['panels_export_data'] ) ? wp_unslash( $_POST['panels_export_data'] ) : '';
+		$data   = Layout::decode( $source );
 		if ( ! Layout::validate( $data, true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Choose a complete layout to export.', 'siteorigin-panels' ) ), 400 );
 		}
@@ -279,6 +281,6 @@ trait LibraryRequests {
 		}
 		$file = sanitize_file_name( $title ?: 'layout-' . gmdate( 'dmY' ) );
 		header( 'Content-Disposition: attachment; filename="' . $file . '.json"' );
-		wp_send_json( $data );
+		wp_send_json( ClassicMaps::apply( $data, ClassicMaps::capture( $data, $source ) ) );
 	}
 }

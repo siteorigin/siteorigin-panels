@@ -113,6 +113,7 @@ test(
 			const text = 'Surf & sand, "a walk" and C:\\Trail';
 			const doc = {
 				name: 'My coastline',
+				languages: { fr: {}, en: { 0: 'Coast' }, ar: [] },
 				grids: [{ cells: 1 }],
 				grid_cells: [{ grid: 0, weight: 1 }],
 				widgets: [
@@ -144,6 +145,8 @@ test(
 				filename,
 				exported: exported.widgets[0].text === text,
 				imported: uploaded.widgets[0].text === text,
+				exportedTypes: exported.languages,
+				importedTypes: uploaded.languages,
 				listed: Array.isArray(list.items),
 				selected: dom.querySelector('select[name="style[background_image_size]"]')?.value,
 			};
@@ -151,6 +154,8 @@ test(
 		assert.match(result.filename, /my-coastline\.json/);
 		assert.equal(result.exported, true);
 		assert.equal(result.imported, true);
+		assert.deepEqual(result.exportedTypes, { fr: {}, en: { 0: 'Coast' }, ar: [] });
+		assert.deepEqual(result.importedTypes, result.exportedTypes);
 		assert.equal(result.listed, true);
 		assert.equal(result.selected, 'thumb');
 	},

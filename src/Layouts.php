@@ -45,7 +45,20 @@ class Layouts {
 
 	public function get_layout( $request ) {
 		$permission = $this->get_layout_permissions_check( $request );
-		return is_wp_error( $permission ) ? $permission : rest_ensure_response( $this->read_layouts( (int) $request['id'] ) );
+		if ( is_wp_error( $permission ) ) {
+			return $permission;
+		}
+		$sources = array();
+		$result  = $this->records( (int) $request['id'], $sources );
+		if ( ! is_wp_error( $result ) ) {
+			foreach ( $sources as $key => $maps ) {
+				if ( $maps ) {
+					$data                                     = $result['layouts'][ $key ]['panels_data'];
+					$result['layouts'][ $key ]['panels_data'] = ClassicMaps::apply( $data, $maps );
+				}
+			}
+		}
+		return rest_ensure_response( $result );
 	}
 
 	public function layout_block_name() {
@@ -53,11 +66,17 @@ class Layouts {
 	}
 
 	public function get_qualifying_block_layouts( $post ) {
+		return $this->qualifying( $post );
+	}
+
+	private function qualifying( $post, &$sources = null ) {
 		$list = array();
 		if ( ! $post || ! Sources::hasLayout( $post->post_content ) ) {
 			return $list;
 		}
-		foreach ( parse_blocks( $post->post_content ) as $offset => $node ) {
+		$blocks = parse_blocks( $post->post_content );
+		$types  = is_array( $sources ) ? BlockSpans::topLevelSources( $post->post_content, $blocks ) : array();
+		foreach ( $blocks as $offset => $node ) {
 			if ( ( $node['blockName'] ?? '' ) !== Editor::BLOCK || empty( $node['attrs']['panelsData'] ) ) {
 				continue;
 			}
@@ -67,6 +86,10 @@ class Layouts {
 			}
 			$layout = apply_filters( 'siteorigin_panels_data', $data, (int) $post->ID );
 			if ( is_array( $layout ) && $layout ) {
+				if ( is_array( $sources ) ) {
+					$raw       = $node['attrs']['panelsData'];
+					$sources[] = ClassicMaps::capture( $layout, is_string( $raw ) ? $raw : ( $types[ $offset ] ?? null ) );
+				}
 				$list[] = array(
 					'block_index' => count( $list ),
 					'block_key'   => $offset,
@@ -78,16 +101,28 @@ class Layouts {
 	}
 
 	public function read_layouts( $post_id ) {
-		$id   = (int) $post_id;
+		return $this->records( (int) $post_id );
+	}
+
+	/** Keep the source container types separate from the PHP arrays consumed
+	 * by extensions. Only JSON endpoints request the list of type hints. */
+	public function records( int $id, &$sources = null ) {
+		if ( is_array( $sources ) ) {
+			$sources = array();
+		}
 		$post = $id > 0 ? get_post( $id ) : null;
 		if ( ! $post ) {
 			return new \WP_Error( 'rest_layout_not_found', __( 'The post could not be found.', 'siteorigin-panels' ), array( 'status' => 404 ) );
 		}
 		$entries = array();
-		$classic = Layout::decode( get_post_meta( $id, 'panels_data', true ) );
+		$stored  = get_post_meta( $id, 'panels_data', true );
+		$classic = Layout::decode( $stored );
 		if ( $classic ) {
 			$classic = apply_filters( 'siteorigin_panels_data', $classic, $id );
 			if ( is_array( $classic ) && $classic ) {
+				if ( is_array( $sources ) ) {
+					$sources[] = ClassicMaps::capture( $classic, ClassicMaps::source( $stored, ClassicMaps::read( $id, $stored ) ) );
+				}
 				$entries[] = array(
 					'storage'     => 'meta',
 					'block_index' => null,
@@ -95,7 +130,7 @@ class Layouts {
 				);
 			}
 		}
-		$blocks = $this->get_qualifying_block_layouts( $post );
+		$blocks = $this->qualifying( $post, $sources );
 		foreach ( $blocks as $entry ) {
 			$entries[] = array(
 				'storage'     => 'block',

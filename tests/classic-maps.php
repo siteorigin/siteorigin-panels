@@ -11,6 +11,8 @@ use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Drafts;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\Layouts;
+use SiteOrigin\Panels\Library;
 use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Sources;
 
@@ -127,6 +129,57 @@ try {
 	$expect( ! isset( $visible->extension->map->en ) && $visible->widgets[0]->languages->en->{0} === 'Cape', 'Removed or filtered values reappeared.' );
 	$expect( ClassicMaps::apply( $changed, $hints ) === $changed, 'Stale hints affected different data.' );
 	$expect( is_protected_meta( ClassicMaps::KEY, 'post' ), 'Shape metadata exposed in Custom Fields.' );
+
+	// Page templates can contain several layouts with equal PHP values and
+	// different JSON types. Only the top-level layouts appear in the picker.
+	$mixed       = $postPage();
+	$nested      = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $plain ), '' );
+	$firstBlock  = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $input ), '' );
+	$emptyBlock  = get_comment_delimited_block_content( Editor::BLOCK, array(), '' );
+	$secondBlock = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $plain ), '' );
+	$body        = '<!-- wp:group -->' . $nested . '<!-- /wp:group -->' . $emptyBlock . $firstBlock . $secondBlock;
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $mixed,
+				'post_content' => $body,
+			)
+		)
+	);
+	update_post_meta( $mixed, 'panels_data', wp_slash( $plain ) );
+	ClassicMaps::store( $mixed, $plain, $hints );
+	$original = Documents::read( $mixed );
+	$clone    = static function ( $index ) use ( $mixed ) {
+		$request           = new WP_REST_Request( 'GET', '/' . Routes::API . '/library/item' );
+		$request['id']     = $mixed . ':' . $index;
+		$request['source'] = 'clone_page';
+		return rest_do_request( $request )->get_data()['panelsData'] ?? array();
+	};
+	$expect( $matches( $clone( 0 ) ), 'Cloning the Classic source flattened its maps.' );
+	$expect( $matches( $clone( 1 ) ), 'The first top-level block used a nested or empty block’s types.' );
+	$expect( ( $clone( 2 )['widgets'][0]['languages'] ?? null ) === $plain['widgets'][0]['languages'], 'The second block inherited its sibling’s types.' );
+	$api = rest_do_request( new WP_REST_Request( 'GET', '/siteorigin-panels/v1/layouts/' . $mixed ) )->get_data()['layouts'] ?? array();
+	$expect( count( $api ) === 3 && $matches( $api[0]['panels_data'] ) && $matches( $api[1]['panels_data'] ) && ! $matches( $api[2]['panels_data'] ), 'Layout REST results lost the source-specific maps.' );
+	$records = Layouts::single()->read_layouts( $mixed );
+	$phpCopy = Library::single()->item( 'clone_page', $mixed . ':1' );
+	$expect( is_array( $records['layouts'][1]['panels_data']['widgets'][0]['languages']['en'] ) && is_array( $phpCopy['extension']['map']['fr'] ), 'PHP consumers must continue to see arrays.' );
+	$translate = static function ( $doc, $origin ) use ( $mixed ) {
+		if ( (int) $origin === $mixed && isset( $doc['widgets'][0]['languages'] ) ) {
+			unset( $doc['extension']['map'] );
+			$doc['widgets'][0]['languages']['en'][0] = 'Cliff';
+		}
+		return $doc;
+	};
+	add_filter( 'siteorigin_panels_data', $translate, 90, 2 );
+	try {
+		foreach ( array( 0, 1 ) as $position ) {
+			$result = json_decode( wp_json_encode( $clone( $position ) ) );
+			$expect( ! isset( $result->extension->map ) && ( $result->widgets[0]->languages->en->{0} ?? null ) === 'Cliff', 'A copy reinstated a field that an extension removed or translated.' );
+		}
+	} finally {
+		remove_filter( 'siteorigin_panels_data', $translate, 90 );
+	}
+	$expect( Documents::read( $mixed ) === $original, 'Copying a layout changed its source.' );
 
 	$id = $postPage();
 	$submit( $id, $input );
