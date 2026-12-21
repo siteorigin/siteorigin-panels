@@ -3,7 +3,7 @@ import { orderForBlock } from './block-order.ts';
 import { permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
-import { asGroup, transforms } from './blocks.ts';
+import { asGroup, canMakeGroup, transforms } from './blocks.ts';
 import { inheritedAudience, restrictedLayout } from './audience.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, display, libraryLabel } from './config.ts';
@@ -28,10 +28,14 @@ type Edit = {
 	clientId: string;
 	toggleSelection?: (enabled: boolean) => void;
 };
-function describe(value: unknown) {
+function describe(value: unknown, attributes: Attributes) {
 	try {
 		const page = readStored(value);
-		return { rows: page.rows.length, widgets: targets(page).length };
+		return {
+			rows: page.rows.length,
+			widgets: targets(page).length,
+			portable: canMakeGroup(page, attributes),
+		};
 	} catch {
 		return null;
 	}
@@ -52,7 +56,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	);
 	wp.element.useEffect(() => blockView(clientId, owner), [clientId, owner]);
 	const data = attributes.panelsData ?? false;
-	const stats = wp.element.useMemo(() => describe(data), [data]);
+	const stats = wp.element.useMemo(() => describe(data, attributes), [data, attributes]);
 	const protectedContent = wp.element.useMemo(
 		() => restrictedLayout(data, attributes.siteoriginPremium),
 		[data, attributes.siteoriginPremium],
@@ -176,13 +180,14 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 			const root = blocks.getBlockRootClientId?.(clientId);
 			return (
 				supports.revertToEditor &&
+				!!stats?.portable &&
 				!protectedContent &&
 				!inheritedAudience(blocks, clientId) &&
 				blocks.canRemoveBlock?.(clientId) !== false &&
 				blocks.canInsertBlockType?.('core/group', root) !== false
 			);
 		},
-		[clientId, supports.revertToEditor, protectedContent],
+		[clientId, supports.revertToEditor, protectedContent, stats?.portable],
 	);
 	return (
 		<div {...props} data-so-layout-owner={clientId}>

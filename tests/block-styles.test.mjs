@@ -1,11 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { carriesWrapper } from '../editor/block-data.ts';
 import {
 	alignment,
 	inheritedAlignment,
 	nativeStyles,
 	portableStyle,
 } from '../editor/block-styles.ts';
+
+test('Conversion checks both the target schema and the attributes named by bindings', () => {
+	const attrs = {
+		anchor: 'trailhead',
+		className: 'trail-guide',
+		lock: { remove: false },
+		metadata: {
+			name: 'Area',
+			bindings: { className: { source: 'core/post-meta', args: { key: 'guide' } } },
+		},
+	};
+	const schema = { anchor: {}, className: {}, metadata: {}, lock: {} };
+	assert.ok(carriesWrapper(attrs, schema));
+	assert.ok(!carriesWrapper(attrs, { anchor: {}, className: {}, lock: {} }));
+	assert.ok(!carriesWrapper({ metadata: attrs.metadata }, { metadata: {} }));
+	assert.ok(!carriesWrapper({ metadata: { bindings: { panelsData: {} } } }, schema));
+	assert.ok(!carriesWrapper({ siteoriginPremium: { disable_mobile: true } }, schema));
+	assert.ok(carriesWrapper({ siteoriginPremium: { disable_mobile: true } }, schema, true));
+});
 
 test('Native columns keep the four box sides, explicit zeroes and supported styles', () => {
 	const style = {

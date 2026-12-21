@@ -835,3 +835,143 @@ test(
 		await check(titles);
 	},
 );
+
+test(
+	'Native conversion keeps document extensions editable and round-trips anchors, metadata and bindings',
+	{ skip, timeout: 100000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		const result = await page.evaluate((name) => {
+			const api = window.SiteOriginPanels;
+			const { createBlock, getBlockType, parse, serialize } = wp.blocks;
+			const schema = getBlockType(name);
+			const groupSchema = getBlockType('core/group');
+			const transform = schema.transforms.to.find((entry) =>
+				entry.blocks.includes('core/group'),
+			);
+			const extension = { disabled: false, index: 0, heading: '', preferences: {} };
+			const supports = (key) => schema.attributes[key] && groupSchema.attributes[key];
+			const wrapper = { anchor: 'harbor-walk', className: 'harbor-map', align: 'wide' };
+			if (supports('metadata')) wrapper.metadata = { name: 'Harbor walk' };
+			if (supports('lock')) wrapper.lock = { move: true, remove: false };
+			const ordinary = {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						text: 'Along the coast',
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+					},
+				],
+			};
+			function convert(panelsData, options = {}) {
+				return api.asGroup(api.read(panelsData), { ...options, panelsData });
+			}
+			const protectedFields = Object.entries(extension).map(([key, value]) => {
+				const panelsData = { ...ordinary, [key]: value };
+				const child = convert(panelsData);
+				return [
+					transform.isMatch({ panelsData }),
+					child.name,
+					child.attributes.panelsData?.[key],
+				];
+			});
+			const unsupportedBinding = convert(ordinary, {
+				metadata: {
+					bindings: { panelsData: { source: 'core/post-meta', args: { key: 'layout' } } },
+				},
+			});
+			const top = convert({ ...ordinary, ...extension }, { anchor: 'extension-map' });
+			const inner = convert({
+				...ordinary,
+				widgets: [
+					{
+						panels_data: { ...ordinary, ...extension },
+						builder_id: 'nested-harbor',
+						panels_info: {
+							class: 'SiteOrigin_Panels_Widgets_Layout',
+							grid: 0,
+							cell: 0,
+						},
+					},
+				],
+			});
+			const signature = convert({ ...ordinary, sanitize_signature: 'expired' });
+			const binding = { source: 'core/post-meta', args: { key: 'harbor_note' } };
+			const supportsContent = !!getBlockType('core/paragraph').attributes.metadata;
+			const paragraph = createBlock('core/paragraph', {
+				content: 'Viewpoint',
+				anchor: 'harbor-note',
+				...(supportsContent
+					? { metadata: { name: 'Viewpoint', bindings: { content: binding } } }
+					: {}),
+			});
+			const native = convert(
+				{
+					...ordinary,
+					widgets: [
+						{
+							content: serialize([paragraph]),
+							panels_info: { class: 'WP_Widget_Block', grid: 0, cell: 0 },
+						},
+					],
+				},
+				wrapper,
+			);
+			const inverse = api.fromBlocks(parse(serialize([native])));
+			const shared = {};
+			for (const key of Object.keys(wrapper)) shared[key] = inverse.attributes[key];
+			const serialized = inverse.attributes.panelsData.widgets[0].content;
+			const returned = parse(serialized)[0];
+			const rebound = convert(inverse.attributes.panelsData, inverse.attributes);
+			wp.data.dispatch('core/editor').editPost({ title: 'Converted harbor guide' });
+			wp.data.dispatch('core/block-editor').resetBlocks([top, inner, rebound]);
+			return {
+				protectedFields,
+				extension,
+				unsupportedBinding: unsupportedBinding.name,
+				wrapper,
+				shared,
+				binding,
+				supportsContent,
+				returned: returned.attributes,
+				signature: signature.name,
+				native: native.name,
+			};
+		}, blockName);
+		assert.deepEqual(
+			result.protectedFields,
+			Object.values(result.extension).map((value) => [false, blockName, value]),
+		);
+		assert.equal(result.unsupportedBinding, blockName);
+		assert.equal(result.signature, 'core/group');
+		assert.equal(result.native, 'core/group');
+		assert.deepEqual(result.shared, result.wrapper);
+		assert.equal(result.returned.anchor, 'harbor-note');
+		if (result.supportsContent)
+			assert.deepEqual(result.returned.metadata.bindings.content, result.binding);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		const [top, inner, native] = await getBlocks(page);
+		assert.equal(top.name, blockName);
+		assert.equal(top.attributes.anchor, 'extension-map');
+		const firstChild = (group) => group.innerBlocks[0].innerBlocks[0].innerBlocks[0];
+		const nested = firstChild(inner);
+		assert.equal(nested.name, blockName);
+		const pane = nested.attributes.panelsData.widgets[0];
+		assert.equal(pane.builder_id, 'nested-harbor');
+		for (const [key, expected] of Object.entries(result.extension)) {
+			assert.deepEqual(top.attributes.panelsData[key], expected, key);
+			assert.deepEqual(pane.panels_data[key], expected, key);
+		}
+		assert.equal(native.name, 'core/group');
+		for (const [key, expected] of Object.entries(result.wrapper))
+			assert.deepEqual(native.attributes[key], expected, key);
+		const recovered = firstChild(native);
+		assert.equal(recovered.name, 'core/paragraph');
+		assert.equal(recovered.attributes.anchor, 'harbor-note');
+		if (result.supportsContent)
+			assert.deepEqual(recovered.attributes.metadata.bindings.content, result.binding);
+	},
+);

@@ -1,4 +1,4 @@
-import { make, only, type Block } from './block-data.ts';
+import { carriesWrapper, make, only, wrapperFields, type Block } from './block-data.ts';
 import { inheritedAudience, restrictedLayout } from './audience.ts';
 import { standalone, convertWidget } from './block-widgets.ts';
 import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './block-styles.ts';
@@ -22,7 +22,27 @@ import {
 	type Widget,
 } from './layout.ts';
 
+/** Keep extension-owned document settings with their original renderer.
+ * The old save signature cannot describe a newly converted layout. */
+export function canMakeGroup(page: Page, attributes: Data) {
+	return (
+		only(page.extra, 'sanitize_signature') &&
+		only(
+			attributes,
+			'panelsData',
+			'builder_id',
+			'contentPreview',
+			'soFallback',
+			...wrapperFields,
+		) &&
+		carriesWrapper(attributes, wp.blocks.getBlockType('core/group')?.attributes, true)
+	);
+}
+
 function convertRows(page: Page, depth: number): Block[] {
+	// A nested Layout Builder with additional settings must remain a
+	// complete widget, including its builder ID and the original instance.
+	if (depth && !only(page.extra, 'sanitize_signature')) return [];
 	return page.rows.map((row) => {
 		if (
 			!row.columns.length ||
@@ -82,7 +102,6 @@ function convertRows(page: Page, depth: number): Block[] {
 
 // Presentation settings belong to the whole layout, including when its
 // content becomes core columns. Keep them on the new outer block.
-const wrapperFields = ['anchor', 'className', 'align', 'metadata', 'lock', 'siteoriginPremium'];
 function sharedAttributes(source: Data) {
 	const attrs: Data = {};
 	for (const key of wrapperFields)
@@ -105,12 +124,16 @@ export function asGroup(page: Page, attributes: Data = {}): Block {
 	// Public callers can bypass the transform picker. A restricted layout
 	// must remain a dynamic block even when the rule provider is disabled.
 	const data = write(page);
-	if (restrictedLayout(data, attributes.siteoriginPremium) || inheritedByAttributes(attributes))
+	if (
+		!canMakeGroup(page, attributes) ||
+		restrictedLayout(data, attributes.siteoriginPremium) ||
+		inheritedByAttributes(attributes)
+	)
 		return make(blockName, detached({ ...attributes, panelsData: data }));
 	// An older Group schema may have nowhere to store these settings.
 	// Keep the original block until that schema is registered again.
 	if (
-		Object.keys(fields(attributes.siteoriginPremium)).length &&
+		attributes.siteoriginPremium !== undefined &&
 		!wp.blocks.getBlockType('core/group')?.attributes?.siteoriginPremium
 	)
 		return make('core/group', {}, [
@@ -247,8 +270,7 @@ export function fromBlocks(blocks: Block[]): Block {
 		group.innerBlocks.length === 1 &&
 		(!group.attributes.tagName || group.attributes.tagName === 'div') &&
 		only(group.attributes, 'tagName') &&
-		group.innerBlocks[0].name === blockName &&
-		group.innerBlocks[0].attributes.siteoriginPremium
+		group.innerBlocks[0].name === blockName
 	)
 		return make(blockName, detached(group.innerBlocks[0].attributes));
 	if (
@@ -256,6 +278,7 @@ export function fromBlocks(blocks: Block[]): Block {
 		group.innerBlocks.length &&
 		(!group.attributes.tagName || group.attributes.tagName === 'div') &&
 		only(group.attributes, 'tagName', ...wrapperFields) &&
+		carriesWrapper(group.attributes, wp.blocks.getBlockType(blockName)?.attributes) &&
 		group.innerBlocks.every((block) => block.name === 'core/columns')
 	) {
 		blocks = group.innerBlocks;
@@ -280,15 +303,17 @@ export const transforms = {
 			blocks: ['core/group'],
 			isMatch: (attributes: Data, block?: { clientId?: string }) => {
 				try {
+					const page = readStored(attributes.panelsData);
 					return (
 						permissions(config.builderSupports).revertToEditor &&
+						canMakeGroup(page, attributes) &&
 						(!block?.clientId ||
 							!inheritedAudience(
 								wp.data.select('core/block-editor'),
 								block.clientId,
 							)) &&
 						!restrictedLayout(attributes.panelsData, attributes.siteoriginPremium) &&
-						!!readStored(attributes.panelsData).rows.length
+						!!page.rows.length
 					);
 				} catch {
 					return false;

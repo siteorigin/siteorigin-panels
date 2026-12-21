@@ -41,6 +41,8 @@ If current WordPress blocks coexist with an older classic layout, use **View rec
 
 Core blocks can preserve a simple button’s link settings and an image’s alternative text and tooltip. A linked headline, a button with an icon, responsive styles and custom widget fields may need a Widgets Bundle or Layout block.
 
+Conversion keeps the layout’s anchor, alignment, CSS class and supported block metadata. A document with extra settings from an extension stays in its Layout block. This also applies when the destination cannot represent an attribute named by a block binding. An affected nested layout stays editable inside its Layout Builder widget.
+
 If a Premium rule limits readers by account, role or date, Page Builder keeps the layout dynamic. The conversion command is unavailable for a restricted Layout, a child of a restricted Group or a layout containing restricted widgets. WordPress may still let you wrap the existing Layout in a Group. Device visibility and animation settings alone allow conversion.
 
 Moving content out of a restricted row, column or Layout can change who sees it. Page Builder asks before a move or a copy to another Layout removes an inherited rule. This also applies to dragging a widget and to merging columns. Cancel to review the destination or keep the original placement. Equivalent rules in the destination do not require confirmation. When using the clipboard or JSON files, check the destination yourself because those copies can come from another site.
@@ -84,7 +86,9 @@ Set a field’s optional `supports` prop or put an escaped JSON object in `data-
 
 Use `SiteOriginPanels.get(element)` for an existing host or `SiteOriginPanels.mount(element, { value, onChange })` to mount explicitly. The returned controller exposes `getData()`, `setData(layout)`, `undo()`, `redo()`, `displayAddRowDialog()`, `displayAddWidgetDialog()`, `displayAddPrebuiltDialog()`, `displayHistoryDialog()`, `displayLiveEditor()` and `remove()`. Getters return snapshots. Use `setData` to make a change. Older consumers can read `window.soPanelsBuilderView` on a classic post page or retrieve `builderView` from the host’s jQuery data. The adapter implements the data and event methods used by these integrations. It does not expose the old Backbone view tree.
 
-`read(layout)` validates and creates an editor model. `write(model)` reconstructs the saved structure. `asGroup(model, blockAttributes)` creates a Gutenberg Group for an eligible layout. Pass the original block attributes to retain its settings and check the returned block name. When reader conditions must be preserved the result is a SiteOrigin Layout block. `fromBlocks(blocks)` also returns a SiteOrigin Layout block. These conversions require WordPress’s registered block types. `analysis(markup)` replaces known Layout blocks with public analysis content and omits restricted groups containing those blocks.
+`read(layout)` validates imported data and creates an editor model. For an existing document with named or sparse keys, use `readStored(layout, order)` with the order supplied by WordPress in `data-so-order` or the corresponding `SiteOriginPanelsConfig.layoutOrders` entry’s `order` property. `write(model)` reconstructs the saved structure.
+
+`asGroup(model, blockAttributes)` creates a Gutenberg Group for an eligible layout. Pass the original block attributes to retain its settings and check the returned block name. The result stays a SiteOrigin Layout block when it needs to preserve audience rules, document extensions or unsupported bindings. `fromBlocks(blocks)` also returns a SiteOrigin Layout block. These conversions require WordPress’s registered block types. `analysis(markup)` replaces known Layout blocks with public analysis content and omits restricted groups containing those blocks.
 
 ## Extend the editor
 
