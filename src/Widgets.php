@@ -36,13 +36,28 @@ final class Widgets {
 		return Historic::instance( $key );
 	}
 
-	public static function resolve( $name, array $input = array() ) {
+	public static function resolve( $name, array $input = array(), &$resolved = null ) {
 		$class = apply_filters( 'siteorigin_panels_widget_class', Layout::widgetClass( $name ) );
 		if ( ! is_string( $class ) || $class === '' ) {
 			return null;
 		}
-		$widget = apply_filters( 'siteorigin_panels_widget_object', self::registered( $class ), $class, $input );
+		$resolved = $class;
+		$widget   = apply_filters( 'siteorigin_panels_widget_object', self::registered( $class ), $class, $input );
 		return $widget instanceof \WP_Widget ? $widget : null;
+	}
+
+	/** The registry uses a single object for many unrelated widget instances. */
+	public static function isolated( \WP_Widget $widget, callable $work ) {
+		$number  = $widget->number;
+		$id      = $widget->id;
+		$updated = $widget->updated;
+		try {
+			return $work();
+		} finally {
+			$widget->number  = $number;
+			$widget->id      = $id;
+			$widget->updated = $updated;
+		}
 	}
 
 	public static function values( array $widget ): array {
@@ -61,26 +76,29 @@ final class Widgets {
 				'prefix' => '',
 			);
 		}
-		$previous = $widget->number;
-		$number   = wp_rand( 10000, 9999999 );
-		$widget->_set( $number );
+		$number = wp_rand( 10000, 9999999 );
 		$prefix = 'widget-' . $widget->id_base . '[' . $number . ']';
-		$level  = ob_get_level();
-		ob_start();
-		try {
-			$values = apply_filters( 'widget_form_callback', $values, $widget );
-			if ( $values !== false ) {
-				$status = $widget->form( $values );
-				do_action_ref_array( 'in_widget_form', array( &$widget, &$status, &$values ) );
+		$html   = self::isolated(
+			$widget,
+			static function () use ( $number, $widget, &$values ) {
+				$widget->_set( $number );
+				return Html::capture(
+					static function () use ( $widget, &$values ) {
+						do_action( 'siteorigin_panels_before_widget_form', $widget, $values );
+						try {
+							$values = apply_filters( 'widget_form_callback', $values, $widget );
+							if ( $values !== false ) {
+								$status = $widget->form( $values );
+								do_action_ref_array( 'in_widget_form', array( &$widget, &$status, &$values ) );
+							}
+						} finally {
+							do_action( 'siteorigin_panels_after_widget_form', $widget, $values );
+						}
+					}
+				);
 			}
-			$html = ob_get_contents();
-		} finally {
-			while ( ob_get_level() > $level ) {
-				ob_end_clean();
-			}
-			$widget->_set( $previous );
-		}
-		$html = apply_filters( 'siteorigin_panels_widget_form', $html, $name, $values );
+		);
+		$html   = apply_filters( 'siteorigin_panels_widget_form', $html, $name, $values );
 		return array(
 			'html'   => $html,
 			'prefix' => $prefix,
@@ -123,8 +141,13 @@ final class Widgets {
 		if ( ! $widget ) {
 			return $edited + $input;
 		}
-		$changed = $widget->update( $input, $previous );
-		$changed = apply_filters( 'widget_update_callback', $changed, $input, $previous, $widget );
+		$input   = self::coreDefaults( $widget, $input );
+		$changed = self::isolated(
+			$widget,
+			static function () use ( $widget, $input, $previous ) {
+				return apply_filters( 'widget_update_callback', $widget->update( $input, $previous ), $input, $previous, $widget );
+			}
+		);
 		if ( $changed === false ) {
 			throw new \InvalidArgumentException( __( 'The widget declined the update.', 'siteorigin-panels' ) );
 		}
@@ -132,6 +155,47 @@ final class Widgets {
 			throw new \InvalidArgumentException( __( 'The widget did not return any settings.', 'siteorigin-panels' ) );
 		}
 		return $edited + ( $limit ? self::clean( $changed ) : $changed );
+	}
+
+	/**
+	 * Imports often omit the empty fields that a WordPress widget form would
+	 * send. Fill only fields read directly by an exact core widget class.
+	 */
+	private static function coreDefaults( \WP_Widget $widget, array $values ): array {
+		$title    = array( 'title' => '' );
+		$defaults = array(
+			'WP_Widget_Custom_HTML'     => $title + array( 'content' => '' ),
+			'WP_Widget_Block'           => array( 'content' => '' ),
+			'WP_Widget_Text'            => $title + array( 'text' => '' ),
+			'WP_Widget_Archives'        => $title + array(
+				'count'    => 0,
+				'dropdown' => 0,
+			),
+			'WP_Widget_Categories'      => $title,
+			'WP_Widget_Calendar'        => $title,
+			'WP_Widget_Links'           => array(
+				'orderby'  => 'name',
+				'category' => 0,
+			),
+			'WP_Widget_Meta'            => $title,
+			'WP_Widget_Pages'           => $title + array(
+				'sortby'  => 'post_title',
+				'exclude' => '',
+			),
+			'WP_Widget_Recent_Comments' => $title + array( 'number' => 5 ),
+			'WP_Widget_Recent_Posts'    => $title + array( 'number' => 5 ),
+			'WP_Widget_Search'          => $title,
+			'WP_Widget_Tag_Cloud'       => $title + array( 'taxonomy' => 'post_tag' ),
+			'WP_Nav_Menu_Widget'        => $title + array( 'nav_menu' => 0 ),
+		);
+		foreach ( $defaults[ get_class( $widget ) ] ?? array() as $key => $empty ) {
+			$value = $values[ $key ] ?? $empty;
+			if ( ! is_scalar( $value ) ) {
+				throw new \InvalidArgumentException( __( 'An imported WordPress widget contains an invalid field.', 'siteorigin-panels' ) );
+			}
+			$values[ $key ] = is_string( $empty ) ? (string) $value : $value;
+		}
+		return $values;
 	}
 
 	private static function templateState( array $settings ): array {

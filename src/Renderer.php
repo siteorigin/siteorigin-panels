@@ -208,13 +208,13 @@ class Renderer {
 
 	public function the_widget( $widget_info, $instance, $grid_index, $cell_index, $widget_index, $is_first, $is_last, $post_id = false, $style_wrapper = '' ) {
 		$class    = Layout::widgetClass( $widget_info['class'] ?? '' );
-		$object   = Widgets::resolve( $class, (array) $instance );
+		$object   = Widgets::resolve( $class, (array) $instance, $class );
 		$instance = apply_filters( 'siteorigin_panels_widget_instance', $instance, $object, $class );
 		if ( ! is_array( $instance ) ) {
 			return;
 		}
 		$position = implode( '-', array_map( array( Layout::class, 'identifier' ), array( $grid_index, $cell_index, $widget_index ) ) );
-		$key      = 'panel-' . $this->canonicalize_layout_id( $post_id ?: get_the_ID() ) . '-' . $position;
+		$key      = 'panel-' . $this->canonicalize_layout_id( $post_id === false ? Plugin::single()->get_post_id() : $post_id ) . '-' . $position;
 		$classes  = array( 'so-panel' );
 		if ( siteorigin_panels_setting( 'add-widget-class' ) ) {
 			$classes[] = 'widget';
@@ -256,13 +256,18 @@ class Renderer {
 		$args['before_widget'] .= $style_wrapper . apply_filters( 'siteorigin_panels_inside_widget_before', '', $widget_info );
 		$args['after_widget']   = apply_filters( 'siteorigin_panels_inside_widget_after', '', $widget_info ) . ( $style_wrapper ? '</div>' : '' ) . $args['after_widget'];
 		$replacement            = apply_filters( 'siteorigin_panels_the_widget_html', '', $object, $args, $instance );
-		if ( $replacement !== '' ) {
-			echo $replacement;
+		if ( is_string( $replacement ) && $replacement !== '' ) {
+			echo $args['before_widget'], $replacement, $args['after_widget'];
 		} elseif ( $object ) {
 			// Keep a secondary query or a form widget from changing the outer loop.
 			echo Html::capture(
 				function () use ( $object, $args, $instance ) {
-					$object->widget( $args, $instance );
+					Widgets::isolated(
+						$object,
+						static function () use ( $object, $args, $instance ) {
+							$object->widget( $args, $instance );
+						}
+					);
 				}
 			);
 		} else {
