@@ -310,14 +310,12 @@ export function Canvas({
 				return (
 					<div
 						key={row.key}
-						className="sop-row so-row"
+						className={'sop-row so-row' + (rowStyle ? ' sop-row--colored' : '')}
 						data-so-row-index={ri}
 						data-so-menu="row"
 						role="group"
 						aria-label={name}
-						style={
-							rowStyle ? { borderInlineStart: '3px solid ' + rowStyle } : undefined
-						}
+						style={rowStyle as React.CSSProperties}
 					>
 						<div className="sop-row-heading">
 							<div className="sop-row-name">

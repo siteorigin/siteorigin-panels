@@ -657,10 +657,10 @@
 	height: 30px;
 	width: 3px;
 	border-radius: 5px;
-	background: #a6b6c6;
+	background: var(--sop-divider, #a6b6c6);
 }
 .sop .sop-divider:is(:hover, :focus-visible, :active)::before {
-	background: var(--sop-accent);
+	background: var(--sop-divider-hover, var(--sop-accent));
 }
 .sop .sop-presets,
 .sop .sop-widths {
@@ -719,6 +719,17 @@
 .sop .sop-meta .sop-swatches {
 	min-height: 36px;
 	gap: 8px;
+}
+.sop .sop-palette {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	max-height: 110px;
+	padding: 5px;
+	overflow: auto;
+}
+.sop .sop-palette .sop-btn .sop-icon {
+	filter: drop-shadow(0 0 1px #192b3a);
 }
 .sop .sop-swatches .sop-btn {
 	border-radius: 50%;
@@ -1070,6 +1081,12 @@
 	border-radius: var(--sop-radius);
 	background: #fff;
 	box-shadow: 0 1px 3px #21354c05;
+}
+.sop .sop-row--colored {
+	border-inline-start: 3px solid var(--sop-row-rest);
+}
+.sop .sop-row--colored:is(:hover, :focus-within) {
+	border-inline-start-color: var(--sop-row-active);
 }
 .sop .sop-row-heading,
 .sop .sop-row-name,

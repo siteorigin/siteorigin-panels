@@ -1,4 +1,5 @@
 import { fields, string, type Data, type Layout, type Widget } from './layout.ts';
+import { colorKey } from './presets.ts';
 
 export const layoutClass = 'SiteOrigin_Panels_Widgets_Layout';
 export const blockName = 'siteorigin-panels/layout-block';
@@ -68,7 +69,15 @@ export type Config = {
 	styleGroups: Record<Scope, Record<string, Group>>;
 	rowColors: Record<
 		string,
-		string | { name: string; color?: string; active?: string; inactive?: string }
+		| string
+		| {
+				name: string;
+				color?: string;
+				active?: string;
+				inactive?: string;
+				cell_divider?: string;
+				cell_divider_hover?: string;
+		  }
 	>;
 	settings: Data;
 	layouts: Record<string, { name: string; description?: string }>;
@@ -173,9 +182,21 @@ export function widgetSubtitle(widget: Widget) {
 			.slice(0, 160),
 	);
 }
-export function rowColor(id: unknown): string | undefined {
-	const value = config.rowColors[string(id)];
-	return typeof value === 'string' ? value : value?.color || value?.active || value?.inactive;
+export function rowColorKey(id: unknown) {
+	return colorKey(id, config.rowColors, legacy().row_color);
+}
+export function rowColor(id: unknown) {
+	const spec = config.rowColors[rowColorKey(id)];
+	const value: Exclude<Config['rowColors'][string], string> =
+		typeof spec === 'string' ? { name: spec, color: spec } : spec;
+	const active = value?.active || value?.color || value?.inactive;
+	if (!active) return;
+	return {
+		'--sop-row-active': active,
+		'--sop-row-rest': value?.inactive || active,
+		'--sop-divider': value?.cell_divider,
+		'--sop-divider-hover': value?.cell_divider_hover,
+	};
 }
 export function failure(reason: unknown) {
 	const status = Number(fields(fields(reason).data).status);

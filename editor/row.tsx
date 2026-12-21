@@ -1,7 +1,7 @@
-import { config, rowColor } from './config.ts';
+import { config, legacy, rowColor, rowColorKey } from './config.ts';
+import { configuredPresets, initialRow } from './presets.ts';
 import {
 	fields,
-	newRow,
 	ratios,
 	resizeRow,
 	split,
@@ -68,7 +68,8 @@ export function defaultPresets(count: number) {
 		);
 	if (count === 4)
 		options.push({ label: '1 · 2 · 2 · 1', values: [1, 2, 2, 1], ratio: 0, reverse: false });
-	return options;
+	const { column_sizes, row_layouts } = legacy();
+	return configuredPresets(count, column_sizes, row_layouts, options);
 }
 
 // Dividers preview a pair of columns during pointer capture. Only the final
@@ -235,7 +236,7 @@ export function RowDialog({
 	close,
 	apply,
 }: RowInput) {
-	const [base, setBase] = useState<Row>(() => row || newRow([1, 1]));
+	const [base, setBase] = useState<Row>(() => row || initialRow(legacy().default_columns));
 	const [draft, setDraft] = useState<Row | null>(null);
 	const pool = useRef(base.columns);
 	const current = draft || base;
@@ -247,6 +248,7 @@ export function RowDialog({
 	const [dirty, touched] = useState(false);
 	const [confirmExit, setExit] = useState(false);
 	const values = weights(current);
+	const labelColor = rowColorKey(current.fields.color_label);
 	const column = current.columns[selected];
 	function update(next: Row) {
 		touched(true);
@@ -424,7 +426,7 @@ export function RowDialog({
 								<div className="sop-presets">
 									{defaultPresets(count).map((item) => (
 										<Button
-											key={item.label}
+											key={item.values.join('/')}
 											aria-pressed={item.values.every(
 												(weight, i) =>
 													Math.abs(
@@ -511,19 +513,20 @@ export function RowDialog({
 										<Tool
 											icon="close"
 											label={__('No color', 'siteorigin-panels')}
-											aria-pressed={!current.fields.color_label}
+											aria-pressed={!labelColor}
 											onClick={() => editMeta({ color_label: '' })}
 										/>
 										{Object.entries(config.rowColors).map(([id, entry]) => (
 											<Button
 												key={id}
-												style={{ backgroundColor: rowColor(id) }}
+												style={{
+													backgroundColor:
+														rowColor(id)?.['--sop-row-active'],
+												}}
 												label={
 													typeof entry === 'string' ? entry : entry.name
 												}
-												aria-pressed={
-													id === string(current.fields.color_label)
-												}
+												aria-pressed={id === labelColor}
 												onClick={() => editMeta({ color_label: id })}
 											>
 												<Icon name="check" size={15} />

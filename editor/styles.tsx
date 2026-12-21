@@ -1,5 +1,13 @@
 import { bool, string, fields, type Data } from './layout.ts';
-import { config, display, type Scope, type StyleField, type StyleContext } from './config.ts';
+import {
+	config,
+	display,
+	legacy,
+	type Scope,
+	type StyleField,
+	type StyleContext,
+} from './config.ts';
+import { swatches } from './presets.ts';
 import { ImageField } from './media.tsx';
 import { Button, Icon, Search, Tool } from './ui.tsx';
 
@@ -24,28 +32,61 @@ function Color({
 	label: string;
 }) {
 	const well = /^#[a-f0-9]{6}$/i.test(value) ? value : '#ffffff';
+	const preference = legacy().wpColorPickerOptions?.palettes;
+	const palette = wp.element.useMemo(() => {
+		const source =
+			preference === undefined || preference === true
+				? wp.data?.select?.('core/block-editor')?.getSettings?.()?.colors
+				: preference;
+		return swatches(source).filter(({ color }) => CSS.supports('color', color));
+	}, [preference]);
 	return (
-		<span className="sop-color-input">
-			<input
-				type="color"
-				aria-label={sprintf(__('Pick %s', 'siteorigin-panels'), label)}
-				value={well}
-				onChange={(e) => set(e.target.value)}
-			/>
-			<input
-				value={value}
-				onChange={(e) => set(e.target.value)}
-				aria-label={label}
-				placeholder={__('Inherit', 'siteorigin-panels')}
-			/>
-			{value && (
-				<Tool
-					icon="close"
-					label={sprintf(__('Clear %s', 'siteorigin-panels'), label)}
-					onClick={() => set('')}
+		<>
+			<span className="sop-color-input">
+				<input
+					type="color"
+					aria-label={sprintf(__('Pick %s', 'siteorigin-panels'), label)}
+					value={well}
+					onChange={(e) => set(e.target.value)}
 				/>
+				<input
+					value={value}
+					onChange={(e) => set(e.target.value)}
+					aria-label={label}
+					placeholder={__('Inherit', 'siteorigin-panels')}
+				/>
+				{value && (
+					<Tool
+						icon="close"
+						label={sprintf(__('Clear %s', 'siteorigin-panels'), label)}
+						onClick={() => set('')}
+					/>
+				)}
+			</span>
+			{!!palette.length && (
+				<div
+					className="sop-swatches sop-palette"
+					role="group"
+					aria-label={sprintf(__('Palette for %s', 'siteorigin-panels'), label)}
+				>
+					{palette.map(({ color, name }) => (
+						<Button
+							key={color}
+							style={{ backgroundColor: color }}
+							label={sprintf(
+								__('Use %1$s for %2$s', 'siteorigin-panels'),
+								display(name),
+								label,
+							)}
+							aria-pressed={value.toLowerCase() === color.toLowerCase()}
+							onClick={() => set(color)}
+						>
+							<Icon name="check" size={14} />
+						</Button>
+					))}
+				</div>
 			)}
-		</span>
+		</>
 	);
 }
 

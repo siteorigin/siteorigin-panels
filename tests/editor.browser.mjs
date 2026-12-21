@@ -2195,3 +2195,76 @@ test(
 		assert.equal(await board.locator('.sop-card--unavailable').count(), 0);
 	},
 );
+
+test(
+	'Default columns, custom widths and palette choices survive label migration and a draft save',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			Object.assign(window.panelsOptions, {
+				default_columns: [
+					{ weight: 0.2, style: { padding: '7px' } },
+					{ weight: 0.35 },
+					{ weight: 0.45 },
+				],
+				column_sizes: {
+					3: [
+						[15, 50, 35],
+						[40, 60],
+						[0, 1, 2],
+					],
+				},
+				row_layouts: { sidebar: { title: 'Sidebar and feature', columns: [1, 1, 2] } },
+				row_color: { default: 'lake', migrations: { 1: 'lake', 2: 'meadow' } },
+				wpColorPickerOptions: {
+					palettes: { 2: '#589273', 9: { name: 'Deep water', color: '#0d3854' } },
+				},
+			});
+			window.SiteOriginPanelsConfig.rowColors = {
+				lake: { name: 'Lake', active: '#0d3854', inactive: '#92bed1' },
+				meadow: {
+					name: 'Meadow',
+					active: '#589273',
+					inactive: '#abdfb1',
+					cell_divider: '#348345',
+				},
+			};
+		});
+		await control(board, 'Add row').first().click();
+		const modal = dialog(page);
+		assert.equal(
+			await modal.getByRole('combobox', { name: 'Number of columns' }).inputValue(),
+			'3',
+		);
+		assert.equal(await control(modal, 'Lake').getAttribute('aria-pressed'), 'true');
+		assert.equal(await modal.locator('.sop-presets button').count(), 2);
+		await control(modal, 'Sidebar and feature').click();
+		await control(modal, '15 · 50 · 35').click();
+		assert.equal(await control(modal, '15 · 50 · 35').getAttribute('aria-pressed'), 'true');
+		await control(modal, 'Meadow').click();
+		await control(modal, 'Row styles').click();
+		await modal.getByRole('searchbox').fill('Background color');
+		await control(modal, 'Use Deep water for Background color').click();
+		assert.equal(await textbox(page, 'Background color').inputValue(), '#0d3854');
+		await apply(page);
+		const candidate = await layout(page);
+		assert.deepEqual(
+			candidate.grid_cells.map((c) => c.weight),
+			[0.15, 0.5, 0.35],
+		);
+		assert.equal(candidate.grid_cells[0].style.padding, '7px');
+		assert.equal(candidate.grids[0].color_label, 'meadow');
+		assert.equal(candidate.grids[0].style.background, '#0d3854');
+		await saveClassic(page);
+		await board.locator('.sop-row').waitFor();
+		const saved = await layout(page);
+		assert.deepEqual(
+			saved.grid_cells.map((c) => c.weight),
+			[0.15, 0.5, 0.35],
+		);
+		assert.equal(saved.grids[0].style.background, '#0d3854');
+		assert.equal(saved.grids[0].color_label, 'meadow');
+	},
+);
