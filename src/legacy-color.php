@@ -29,3 +29,37 @@ function origin_widgets_less_lumlighten( $args ) {
 function origin_widgets_less_lumdarken( $args ) {
 	return origin_widgets_less_lum_change( $args );
 }
+
+function origin_widgets_less_texture( $texture ) {
+	if ( ( $texture[0] ?? null ) !== 'list' || ! is_array( $texture[2] ?? null ) ) {
+		return '';
+	}
+	$parts = array();
+	foreach ( $texture[2] as $token ) {
+		$text = $token[1] ?? '';
+		if ( ! is_string( $text ) ) {
+			continue;
+		}
+		if ( ( $token[0] ?? '' ) === 'keyword' && $text !== 'none' && preg_match( '/^[A-Za-z0-9_-]+\z/', $text ) ) {
+			$url = SiteOrigin\Panels\LegacyFiles::image( 'textures/' . $text . '.png' );
+			if ( $url ) {
+				$parts[] = 'url(' . esc_url( $url ) . ') repeat';
+			}
+		} elseif ( ( $token[0] ?? '' ) === 'raw_color' && sanitize_hex_color( $text ) ) {
+			$parts[] = $text;
+		}
+	}
+	return implode( ' ', $parts );
+}
+
+function origin_widgets_less_widgetimage( $url ) {
+	$path = '';
+	foreach ( (array) ( $url[2] ?? array() ) as $piece ) {
+		$value = is_array( $piece ) ? ( $piece[1] ?? '' ) : $piece;
+		if ( ! is_string( $value ) ) {
+			return '';
+		}
+		$path .= $value;
+	}
+	return SiteOrigin\Panels\LegacyFiles::image( $path );
+}

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "node build.mjs --watch",
+    "build:images": "node tools/legacy-images.mjs",
     "translations": "node tools/translations.mjs && npm run build && node tools/pot.mjs",
     "check:translations": "npm run build && node tools/pot.mjs --check",
     "check": "tsc --noEmit && node tools/translations.mjs --check",
@@ -24,6 +25,7 @@
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
     "playwright": "1.66.1",
+    "pngjs": "7.0.0",
     "prettier": "3.10.3",
     "typescript": "7.1.2"
   },

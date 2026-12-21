@@ -22,6 +22,7 @@ for (const [base, pattern] of [
 	['assets', /\.(?:css|js)$/],
 	['src', /\.php$/],
 	['editor/patterns', /\.json$/],
+	['widgets/img', /\.png$/],
 ]) {
 	for (const file of readdirSync(base, { recursive: true, withFileTypes: true })) {
 		if (file.isDirectory() || file.name.startsWith('.')) continue;
@@ -38,9 +39,15 @@ for (const path of paths.sort()) {
 	const contents = readFileSync(path);
 	assert.ok(contents.length > 0, 'Empty runtime file ' + path);
 	if (path.endsWith('.json')) JSON.parse(contents);
+	if (path.endsWith('.png')) {
+		assert.equal(contents.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+		const dimensions = path.includes('/checks/') ? [14, 11] : [72, 72];
+		assert.deepEqual([contents.readUInt32BE(16), contents.readUInt32BE(20)], dimensions);
+	}
 	files[name + '/' + path] = [contents, { mtime: built }];
 }
 assert.ok(files[name + '/assets/dashboard.css'], 'Missing dashboard styles');
+assert.equal(paths.filter((file) => file.startsWith('widgets/img/')).length, 13);
 for (const entry of ['editor', 'front', 'preferences', 'post-list']) {
 	for (const extension of ['js', 'css']) {
 		assert.ok(

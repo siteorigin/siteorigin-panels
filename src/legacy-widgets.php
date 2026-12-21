@@ -7,6 +7,7 @@
 use SiteOrigin\Panels\Historic;
 use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\Html;
+use SiteOrigin\Panels\LegacyFiles;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -107,6 +108,18 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 
 	public function get_styles() {
 		return array( 'simple' => __( 'Simple', 'siteorigin-panels' ) );
+	}
+
+	public static function get_widget_folders() {
+		return LegacyFiles::folders( false );
+	}
+
+	public static function get_image_folders() {
+		return LegacyFiles::folders( true );
+	}
+
+	public function get_widget_paths() {
+		return array_keys( static::get_widget_folders() );
 	}
 
 	public function get_style_presets( $style_id ) {

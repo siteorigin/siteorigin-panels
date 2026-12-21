@@ -50,4 +50,21 @@ $shadow = Styles::generate_box_shadow_css(
 	)
 );
 $verify( strpos( $shadow, 'rgba(170,187,204,0.25)' ) !== false, 'Three-digit colors retain shadow opacity.' );
+foreach ( array( 'blue', 'tirquoise', 'turquoise', 'charcoal', 'orange', 'slate', 'green', 'pink', 'purple', 'black', 'light' ) as $ink ) {
+	$path   = 'checks/' . $ink . '.png';
+	$result = origin_widgets_less_widgetimage( array( 'string', '"', array( 'checks/', array( 'keyword', $ink ), '.png' ) ) );
+	$verify( $result === siteorigin_panels_url( 'widgets/img/' . $path ), 'Missing list marker ' . $ink );
+}
+$pattern = array( 'list', ' ', array( array( 'keyword', 'none' ), array( 'keyword', 'light-dashed' ), array( 'raw_color', '#bbb' ) ) );
+$verify( origin_widgets_less_texture( $pattern ) === 'url(' . siteorigin_panels_url( 'widgets/img/textures/light-dashed.png' ) . ') repeat #bbb', 'Textured surfaces resolve through the historical URL.' );
+$alt = static function ( $paths ) {
+	return array( dirname( SITEORIGIN_PANELS_BASE_FILE ) . '/widgets/img' => 'https://appeal.invalid/theme' ) + $paths;
+};
+add_filter( 'siteorigin_widget_image_folders', $alt );
+try {
+	$verify( strpos( origin_widgets_less_texture( $pattern ), 'https://appeal.invalid/theme/' ) !== false, 'Theme override folder was ignored.' );
+	$verify( origin_widgets_less_widgetimage( array( 'string', '', array( 'checks/lost.png' ) ) ) === '', 'Absent image had a URL.' );
+} finally {
+	remove_filter( 'siteorigin_widget_image_folders', $alt );
+}
 WP_CLI::success( "$checks preset and color checks passed." );
