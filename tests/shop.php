@@ -82,12 +82,37 @@ try {
 	$checkout        = $GLOBALS['post'];
 	$expect( $checkout && $checkout->ID !== $shop, 'Use the automatically generated checkout page as a separate loop post.' );
 	$expect( ! Shop::should_use_shop_page_id(), 'An unrelated query looked like a store.' );
+	$expect( false === strpos( siteorigin_panels_render( false, false ), 'The coastal market' ), 'An unrelated loop inherited the shop page.' );
+	$query->is_page           = true;
+	$query->queried_object    = get_post( $shop );
+	$query->queried_object_id = $shop;
+	$expect( Shop::should_use_shop_page_id() && false !== strpos( siteorigin_panels_render( false, false ), 'The coastal market' ), 'The configured shop page lost its own layout.' );
+	$query->queried_object    = $checkout;
+	$query->queried_object_id = $checkout->ID;
+	$expect( ! Shop::should_use_shop_page_id(), 'An ordinary page query inherited the shop ID.' );
+	$query->is_page              = false;
 	$query->is_archive           = true;
 	$query->is_post_type_archive = true;
 	$query->set( 'post_type', 'product' );
 	$query->set( 'paged', 0 );
 	$expect( Shop::should_use_shop_page_id() && Plugin::single()->get_post_id() === $shop, 'Archive lost the configured shop ID.' );
+	foreach ( array( false, null, '', 0, '0' ) as $implicit ) {
+		$html = siteorigin_panels_render( $implicit, false );
+		$expect( false !== strpos( $html, 'The coastal market' ) && false !== strpos( $html, 'id="pl-' . $shop . '"' ), 'An implicit render used the loop post instead of the store.' );
+	}
+	$expect( false === strpos( siteorigin_panels_render( $checkout->ID, false ), 'The coastal market' ), 'An explicit post was replaced by the shop.' );
+	$embedded = siteorigin_panels_render( 'sale-block', false, get_post_meta( $shop, 'panels_data', true ) );
+	$expect( false !== strpos( $embedded, 'id="pl-sale-block"' ) && $GLOBALS['post'] === $checkout, 'An embedded layout lost its own identity in the archive.' );
 	$expect( ! Shop::is_shop_description_context(), 'Outside the archive hook, formatting terms must work normally.' );
+	$unsetShop = static function () {
+		return 0;
+	};
+	add_filter( 'woocommerce_get_shop_page_id', $unsetShop, 20 );
+	try {
+		$expect( ! Shop::should_use_shop_page_id() && Plugin::single()->get_post_id() === $checkout->ID, 'An unassigned store must not substitute an invalid ID.' );
+	} finally {
+		remove_filter( 'woocommerce_get_shop_page_id', $unsetShop, 20 );
+	}
 	$expect( strpos( wc_format_content( 'Shipping terms' ), 'Shipping terms' ) !== false, 'Checkout terms disappeared.' );
 	$first = $body();
 	$expect( strpos( $first, 'The coastal market' ) !== false && strpos( $first, 'Static store description' ) === false, 'WooCommerce did not render the shop layout.' );
@@ -101,7 +126,22 @@ try {
 	$query->is_search = true;
 	$expect( strpos( $body(), 'The coastal market' ) === false, 'Search results inherited the shop layout.' );
 	$query->is_search = false;
-	$fail             = static function () {
+	$locked           = wp_update_post(
+		array(
+			'ID'            => $shop,
+			'post_password' => 'local-fixture',
+		)
+	);
+	$expect( $locked === $shop && post_password_required( $shop ), 'Password protection was not set.' );
+	$expect( '' === Plugin::renderer()->render() && false === strpos( $body(), 'The coastal market' ), 'A shop description must respect the page password.' );
+	wp_update_post(
+		array(
+			'ID'            => $shop,
+			'post_password' => '',
+		)
+	);
+	$expect( false !== strpos( Plugin::renderer()->render( null, false ), 'The coastal market' ) && $GLOBALS['post'] === $checkout, 'An unlocked shop failed to render or replaced the current post.' );
+	$fail = static function () {
 		throw new RuntimeException( 'Intentional stop in shop rendering.' );
 	};
 	add_filter( 'siteorigin_panels_render', $fail );

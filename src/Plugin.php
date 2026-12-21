@@ -243,10 +243,7 @@ class Plugin {
 	}
 
 	public function get_post_id() {
-		if ( Shop::should_use_shop_page_id() ) {
-			return (int) wc_get_page_id( 'shop' );
-		}
-		return PostPreview::postId( get_the_ID() ?: get_queried_object_id() );
+		return Shop::archiveId() ?: PostPreview::postId( get_the_ID() ?: get_queried_object_id() );
 	}
 
 	public function body_class( $classes ) {

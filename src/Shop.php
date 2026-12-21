@@ -23,20 +23,32 @@ class Shop {
 	}
 
 	public static function should_use_shop_page_id() {
+		return self::archiveId() > 0;
+	}
+
+	/** The product loop can replace the global post while the shop is still the main query. */
+	public static function archiveId(): int {
 		if ( ! class_exists( 'WooCommerce' ) || ! function_exists( 'is_shop' ) || ! is_shop() || ! function_exists( 'wc_get_page_id' ) ) {
-			return false;
+			return 0;
 		}
 		$id = (int) wc_get_page_id( 'shop' );
-		return $id > 0 && ( is_post_type_archive( 'product' ) || $id === (int) get_queried_object_id() );
+		return $id > 0 && ( is_post_type_archive( 'product' ) || $id === (int) get_queried_object_id() ) ? $id : 0;
+	}
+
+	public static function readablePage( int $id ) {
+		$page = $id > 0 ? get_post( $id ) : null;
+		if ( ! $page || post_password_required( $page ) ) {
+			return null;
+		}
+		return is_post_publicly_viewable( $page ) || current_user_can( 'read_post', $id ) ? $page : null;
 	}
 
 	public function generate_shop_content( $content, $_raw_content = '' ) {
 		if ( ! self::is_shop_description_context() || ! function_exists( 'wc_get_page_id' ) ) {
 			return $content;
 		}
-		$id   = (int) wc_get_page_id( 'shop' );
-		$page = $id > 0 ? get_post( $id ) : null;
-		if ( ! $page || post_password_required( $page ) ) {
+		$page = self::readablePage( (int) wc_get_page_id( 'shop' ) );
+		if ( ! $page ) {
 			return $content;
 		}
 		$previous = $GLOBALS['post'] ?? null;

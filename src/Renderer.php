@@ -79,9 +79,15 @@ class Renderer {
 	}
 
 	public function render( $post_id = false, $enqueue_css = true, $panels_data = false, &$layout_data = array(), $is_preview = false ) {
-		$post_id = $post_id === false || $post_id === null || $post_id === '' ? get_the_ID() : $post_id;
 		if ( self::$depth >= Layout::MAX_DEPTH ) {
 			return '';
+		}
+		if ( in_array( $post_id, array( false, null, '', 0, '0' ), true ) ) {
+			$shop = Shop::archiveId();
+			if ( $shop && $panels_data === false && ! Shop::readablePage( $shop ) ) {
+				return '';
+			}
+			$post_id = $shop ?: get_the_ID();
 		}
 		$previous  = $GLOBALS['siteorigin_panels_current_post'] ?? null;
 		$site      = get_current_blog_id();

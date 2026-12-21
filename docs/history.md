@@ -139,6 +139,7 @@ This record links older commits on the develop branch to observable behavior in 
 | d5036579, 1f70e74f, 3cba803d | An old float layout can also be a Classic layout. Keep the pixel width of a WordPress Image caption on upgrades. Only Modern limits the caption and gallery images to the column. | `tests/grid.browser.mjs` checks the original 1,024 pixel caption, theme rules, flexbox, floats and Grid. |
 | 2d6a12ca, 0209cc58 | A missing widget may keep its settings but lose its public text. A refresh without visibility rules should not drop existing sections even if other widgets still work. Do not strip a readable block on downgrade if a nested source is incomplete. | `tests/copy-review.php` removes and restores a provider in a classic page, a Layout block and a mixed page. `tests/audience.php` checks deliberate omissions. |
 | c11e5bcc, 82abf449, 34b7293d, d5036579 | Only loading a stored stylesheet source needs the post data filter. Themes may supply prepared rows to both renderers. Reverse float columns for display without changing the source order each time the theme reuses the rows. | tests/renderer-modes.php |
+| 0c58cc0c, 91625df1, 82995e92 | A theme may ask the public renderer for the current layout while the shop loop points at a different post. Use the assigned store for implicit IDs and preserve explicit page and block IDs. Respect the page password and handle an unassigned shop. | tests/shop.php |
 
 ## Reviewing changes
 
