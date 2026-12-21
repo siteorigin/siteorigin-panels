@@ -26,6 +26,38 @@ try {
 	add_theme_support( 'siteorigin-panels' );
 	$settings->clear_cache();
 	$expect( is_array( $settings->get() ), 'Boolean theme support' );
+	add_theme_support( 'siteorigin-panels', null );
+	$settings->clear_cache();
+	$expect( $settings->get( 'margin-bottom' ) === 30, 'Theme support with a null argument' );
+	$expect(
+		has_filter( 'siteorigin_panels_settings_defaults', array( $settings, 'settings_defaults' ) ) === 10 &&
+		has_filter( 'siteorigin_panels_settings_fields', array( $settings, 'settings_fields' ) ) === 10,
+		'Extensions can remove both settings callbacks at their original priorities.'
+	);
+	add_theme_support( 'siteorigin-panels', 'margin-bottom=18&theme-name=Evening+walk' );
+	$settings->clear_cache();
+	$expect( $settings->get( 'margin-bottom' ) === '18' && $settings->get( 'theme-name' ) === 'Evening walk', 'WordPress query-string theme settings' );
+	add_theme_support( 'siteorigin-panels', (object) array( 'margin-bottom' => 15 ) );
+	$settings->clear_cache();
+	$expect( $settings->get( 'margin-bottom' ) === 15, 'WordPress object theme settings' );
+	$nested = static function ( $values ) {
+		$values['extension-default'] = siteorigin_panels_setting( 'margin-bottom' );
+		return $values;
+	};
+	$select = static function ( $values ) {
+		unset( $values['display-teaser'] );
+		return $values;
+	};
+	add_filter( 'siteorigin_panels_settings_defaults', $nested, 90 );
+	add_filter( 'siteorigin_panels_settings', $select, 100 );
+	try {
+		$settings->clear_cache();
+		$expect( $settings->get( 'extension-default' ) === 30 && $settings->get( 'margin-bottom' ) === 15, 'Recursive access to defaults changed precedence.' );
+		$expect( ! array_key_exists( 'display-teaser', $settings->get() ), 'A setting removed by the final filter was reintroduced.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_settings_defaults', $nested, 90 );
+		remove_filter( 'siteorigin_panels_settings', $select, 100 );
+	}
 	add_theme_support( 'siteorigin-panels', array( 'margin-bottom' => 42 ) );
 	$settings->clear_cache();
 	$expect( $settings->get( 'margin-bottom' ) === 42, 'Theme defaults' );

@@ -9,9 +9,9 @@ class Settings {
 	public $settings_saved = false;
 
 	public function __construct() {
-		add_filter( 'siteorigin_panels_settings_defaults', array( $this, 'settings_defaults' ), 5 );
+		add_filter( 'siteorigin_panels_settings_defaults', array( $this, 'settings_defaults' ) );
 		add_filter( 'siteorigin_panels_default_add_widget_class', array( $this, 'add_widget_class' ) );
-		add_filter( 'siteorigin_panels_settings_fields', array( $this, 'settings_fields' ), 5 );
+		add_filter( 'siteorigin_panels_settings_fields', array( $this, 'settings_fields' ) );
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
@@ -80,22 +80,34 @@ class Settings {
 
 	public function get( $key = '' ) {
 		if ( $this->values === null ) {
-			$options = get_option( self::OPTION, null );
-			if ( ! is_array( $options ) ) {
-				$options = (array) get_option( 'siteorigin_panels_display', array() );
-				$types   = get_option( 'siteorigin_panels_post_types' );
-				if ( is_array( $types ) && $types ) {
-					$options['post-types'] = $types;
-				}
-			}
-			$support      = get_theme_support( 'siteorigin-panels' );
-			$theme        = is_array( $support ) && is_array( $support[0] ?? null ) ? $support[0] : array();
+			// Option and theme filters may themselves ask for a Page Builder setting.
 			$this->values = self::defaults();
-			$base         = (array) apply_filters( 'siteorigin_panels_settings_defaults', array() );
-			$this->values = array_replace( $this->values, $base, $theme, $options );
-			$this->values = (array) apply_filters( 'siteorigin_panels_settings', $this->values ) + self::defaults();
+			try {
+				$this->values = $this->collect();
+			} catch ( \Throwable $error ) {
+				$this->clear_cache();
+				throw $error;
+			}
 		}
 		return $key === '' ? $this->values : ( $this->values[ $key ] ?? null );
+	}
+
+	private function collect(): array {
+		$options = get_option( self::OPTION, null );
+		if ( ! is_array( $options ) ) {
+			$options = (array) get_option( 'siteorigin_panels_display', array() );
+			$types   = get_option( 'siteorigin_panels_post_types' );
+			if ( is_array( $types ) && $types ) {
+				$options['post-types'] = $types;
+			}
+		}
+		// A declaration without arguments is true. Older themes also supply
+		// argument objects or strings accepted by the WordPress options parser.
+		$support      = get_theme_support( 'siteorigin-panels' );
+		$theme        = wp_parse_args( is_array( $support ) && array_key_exists( 0, $support ) ? $support[0] : array() );
+		$base         = (array) apply_filters( 'siteorigin_panels_settings_defaults', array() );
+		$this->values = array_merge( $base, $theme, $options );
+		return (array) apply_filters( 'siteorigin_panels_settings', $this->values );
 	}
 
 	public function clear_cache() {

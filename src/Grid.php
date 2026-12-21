@@ -9,7 +9,7 @@ final class Grid {
 
 	public static function compile( $id, array $data, array $rows, $theme = null, bool $legacy = false ): string {
 		$sheet     = new Css( true );
-		$options   = siteorigin_panels_setting();
+		$options   = siteorigin_panels_setting() + Settings::defaults();
 		$base      = '#pl-' . $id;
 		$margin    = Styles::length( $options['margin-bottom'], '30px' );
 		$widgetGap = apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $margin, false, false, $data, $id );
