@@ -7,6 +7,8 @@ defined( 'ABSPATH' ) || exit;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\LoopTemplates;
+use SiteOrigin\Panels\LoopQuery;
 use SiteOrigin\Panels\StyleFields;
 use SiteOrigin\Panels\Widgets;
 
@@ -123,6 +125,7 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 
 class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	private static $current = null;
+	private static $pagination;
 
 	public function __construct() {
 		parent::__construct(
@@ -151,47 +154,38 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	}
 
 	public static function get_current_loop_instance() {
-		return self::$current ?? array();
+		return self::$current;
 	}
 
 	public static function get_current_loop_template() {
-		return self::$current['template'] ?? '';
+		return self::$current['template'] ?? null;
 	}
 
 	public static function get_current_pagination_id() {
-		return self::$current['pagination_id'] ?? false;
+		return self::$pagination;
 	}
 
 	public function get_loop_templates() {
-		$files   = wp_get_theme()->get_files( 'php', 2, true );
-		$choices = array();
-		foreach ( array_keys( $files ) as $name ) {
-			if ( preg_match( '~^(?:[a-z0-9_-]+/){0,2}(?:content|loop)[a-z0-9_-]*\.php$~i', $name ) ) {
-				$choices[] = $name;
-			}
-		}
-		return (array) apply_filters( 'siteorigin_panels_postloop_templates', $choices );
+		return array_keys( LoopTemplates::available() );
 	}
 
 	public function validate_template_file( $filename ) {
-		return is_string( $filename ) && validate_file( $filename ) === 0 && in_array( $filename, $this->get_loop_templates(), true );
+		return is_string( $filename ) && LoopTemplates::find( $filename ) !== '';
 	}
 
 	public static function locate_template( $template_names, $load = false, $require_once = true ) {
-		$valid = array_filter(
-			(array) $template_names,
-			function ( $name ) {
-				return is_string( $name ) && validate_file( $name ) === 0 && preg_match( '~^(?:[a-z0-9_-]+/){0,2}(?:content|loop)[a-z0-9_-]*\.php$~i', $name );
-			}
-		);
-		return $valid ? locate_template( $valid, $load, $require_once ) : '';
+		$file = LoopTemplates::find( $template_names );
+		if ( $file && $load ) {
+			load_template( $file, $require_once );
+		}
+		return $file;
 	}
 
 	public function form( $instance ) {
 		echo '<p><label>', esc_html__( 'Template', 'siteorigin-panels' ), '<select class="widefat" name="', esc_attr( $this->get_field_name( 'template' ) ), '">';
 		echo '<option value="">', esc_html__( 'Title and excerpt', 'siteorigin-panels' ), '</option>';
-		foreach ( $this->get_loop_templates() as $template ) {
-			printf( '<option value="%1$s" %2$s>%1$s</option>', esc_attr( $template ), selected( $instance['template'] ?? '', $template, false ) );
+		foreach ( LoopTemplates::labels() as $template => $label ) {
+			printf( '<option value="%s" %s>%s</option>', esc_attr( $template ), selected( $instance['template'] ?? '', $template, false ), esc_html( $label ) );
 		}
 		echo '</select></label></p>';
 		foreach ( array(
@@ -218,76 +212,69 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	public function update( $new_instance, $old_instance ) {
 		$next                  = Widgets::clean( array_replace( (array) $old_instance, (array) $new_instance ) );
 		$next['more']          = ! empty( $new_instance['more'] );
-		$next['pagination_id'] = absint( $old_instance['pagination_id'] ?? wp_rand() );
-		if ( ! empty( $next['template'] ) && ! $this->validate_template_file( $next['template'] ) ) {
+		$id                    = $old_instance['pagination_id'] ?? $new_instance['pagination_id'] ?? null;
+		$next['pagination_id'] = is_numeric( $id ) && $id > 0 ? absint( $id ) : wp_rand( 1, 2147483647 );
+		// A theme can be temporarily inactive. Keep its old template name and
+		// resolve it only from the active provider list at display time.
+		if ( ! is_string( $next['template'] ?? '' ) ) {
 			$next['template'] = '';
 		}
 		return $next;
+	}
+
+	/** WP_Query may return IDs, partial records or full WP_Post objects. */
+	private static function visible( WP_Query $query ) {
+		$rows = array();
+		foreach ( is_array( $query->posts ) ? $query->posts : array() as $candidate ) {
+			if ( ! self::viewer_can_read( $candidate ) ) {
+				continue;
+			}
+			$item = $candidate instanceof WP_Post ? $candidate : get_post( (int) ( $candidate->ID ?? $candidate ) );
+			if ( $item instanceof WP_Post ) {
+				$rows[] = $item;
+			}
+		}
+		$query->posts      = $rows;
+		$query->post_count = count( $rows );
+		$query->set( 'fields', 'all' );
+		$query->post = $rows[0] ?? null;
+		$query->rewind_posts();
+		unset( $query->queried_object, $query->queried_object_id );
 	}
 
 	public function widget( $args, $instance ) {
 		if ( self::is_rendering_loop() ) {
 			return;
 		}
-		$source = $instance['posts'] ?? array();
-		if ( $source && function_exists( 'siteorigin_widget_post_selector_process_query' ) ) {
-			$source = siteorigin_widget_post_selector_process_query( $source );
-		}
-		$settings                = wp_parse_args( $instance['additional'] ?? array(), wp_parse_args( $source, $instance ) );
-		$query                   = array_intersect_key(
-			$settings,
-			array_flip(
-				array(
-					'post_type',
-					'post_status',
-					'posts_per_page',
-					'orderby',
-					'order',
-					'offset',
-					'cat',
-					'category_name',
-					'tag',
-					'tag_id',
-					'tag__in',
-					'post__in',
-					'post__not_in',
-					'author',
-					's',
-					'ignore_sticky_posts',
-					'tax_query',
-				)
-			)
-		);
-		$query['post_type']      = array_values( array_intersect( (array) ( $query['post_type'] ?? array( 'post' ) ), get_post_types( array( 'public' => true ) ) ) ) ?: array( 'post' );
-		$query['posts_per_page'] = min( 100, max( 1, (int) ( $query['posts_per_page'] ?? get_option( 'posts_per_page' ) ) ) );
-		$query['paged']          = max( 1, (int) get_query_var( 'paged' ) );
-		$query                   = apply_filters( 'siteorigin_panels_post_loop_query_args', $query, $instance );
-		$loop                    = new WP_Query( $query );
-		$loop->posts             = array_values( array_filter( $loop->posts, array( self::class, 'viewer_can_read' ) ) );
-		$loop->post_count        = count( $loop->posts );
-		$loop->rewind_posts();
-		if ( ! $loop->post_count ) {
-			return;
-		}
-		$template      = $this->validate_template_file( $instance['template'] ?? '' ) ? $instance['template'] : '';
-		self::$current = $instance;
-		echo $args['before_widget'];
-		if ( ! empty( $instance['title'] ) && is_string( $instance['title'] ) ) {
-			echo $args['before_title'], esc_html( $instance['title'] ), $args['after_title'];
-		}
+		$instance             = (array) $instance;
+		$instance['title']    = is_string( $instance['title'] ?? null ) ? $instance['title'] : '';
+		$instance['template'] = is_string( $instance['template'] ?? null ) ? $instance['template'] : '';
+		self::$current        = $instance;
 		try {
+			$settings = LoopQuery::args( $instance, self::$pagination );
+			$loop     = new WP_Query( $settings );
+			self::visible( $loop );
+			$path = $instance['template'] !== '' ? LoopTemplates::find( $instance['template'] ) : '';
+			if ( ! $loop->post_count && ! $path ) {
+				return;
+			}
+			$title = apply_filters( 'widget_title', $instance['title'], $instance, $this->id_base );
+			echo $args['before_widget'];
+			if ( is_string( $title ) && $title !== '' ) {
+				echo $args['before_title'], wp_kses_post( $title ), $args['after_title'];
+			}
 			echo Html::capture(
-				function () use ( $loop, $template, $instance ) {
+				static function () use ( $loop, $path, $instance ) {
 					$GLOBALS['wp_query'] = $loop;
 					$GLOBALS['more']     = empty( $instance['more'] );
-					if ( $template && strpos( basename( $template ), 'loop' ) === 0 ) {
-						self::locate_template( $template, true, false );
+					if ( $path && stripos( basename( $path ), 'content' ) !== 0 ) {
+						load_template( $path, false );
 						return;
 					}
 					while ( $loop->have_posts() ) {
 						$loop->the_post();
-						if ( $template ) {
-							self::locate_template( $template, true, false );
+						if ( $path ) {
+							load_template( $path, false );
 						} else {
 							printf(
 								'<article><h3><a href="%s">%s</a></h3>%s</article>',
@@ -299,9 +286,10 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 					}
 				}
 			);
+			echo $args['after_widget'];
 		} finally {
-			self::$current = null;
+			self::$current    = null;
+			self::$pagination = null;
 		}
-		echo $args['after_widget'];
 	}
 }

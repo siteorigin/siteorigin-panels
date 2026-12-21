@@ -1,0 +1,184 @@
+<?php
+/** Integration checks for theme templates and secondary queries. */
+use SiteOrigin\Panels\LoopTemplates;
+use SiteOrigin\Panels\LoopQuery;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Use a local administrator test account.' );
+}
+$count    = 0;
+$expect   = static function ( $ok, $why ) use ( &$count ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $why );
+	}
+	++$count;
+};
+$widget   = new SiteOrigin_Panels_Widgets_PostLoop();
+$render   = static function ( $instance ) use ( $widget ) {
+	$depth = ob_get_level();
+	ob_start();
+	try {
+		$widget->widget(
+			array(
+				'before_widget' => '<section>',
+				'after_widget'  => '</section>',
+				'before_title'  => '<h2>',
+				'after_title'   => '</h2>',
+			),
+			$instance
+		);
+		return ob_get_contents();
+	} finally {
+		while ( ob_get_level() > $depth ) {
+			ob_end_clean();
+		}
+	}
+};
+$initial  = array_intersect_key( $GLOBALS, array_flip( array( 'post', 'more', 'wp_query', 'siteorigin_panels_current_post' ) ) );
+$pin      = get_option( 'sticky_posts', array() );
+$get      = $_GET;
+$ids      = array();
+$observed = array();
+$watch    = static function ( $args ) use ( &$observed ) {
+	$observed[] = array( $args, SiteOrigin_Panels_Widgets_PostLoop::get_current_pagination_id(), SiteOrigin_Panels_Widgets_PostLoop::get_current_loop_template() );
+	return $args;
+};
+$names    = array( 'Cedar valley', 'Sea cliff', 'Summit path' );
+$labels   = LoopTemplates::labels();
+try {
+	foreach ( $names as $title ) {
+		$ids[] = wp_insert_post(
+			array(
+				'post_type'    => 'post',
+				'post_title'   => $title,
+				'post_content' => "More about $title",
+				'post_status'  => 'publish',
+			)
+		);
+	}
+	$parent                                    = get_post( $ids[1] );
+	$GLOBALS['post']                           = $parent;
+	$GLOBALS['siteorigin_panels_current_post'] = $parent->ID;
+	$GLOBALS['more']                           = 4;
+	$mainQuery                                 = $GLOBALS['wp_query'];
+	$instance                                  = array(
+		'title'          => 'Discover',
+		'posts_per_page' => 3,
+		'additional'     => 'orderby=post__in&post__in=' . implode( ',', $ids ),
+		'pagination_id'  => 34,
+		'template'       => '',
+	);
+	add_filter( 'siteorigin_panels_postloop_query_args', $watch );
+	$titleMarkup = static function ( $value ) {
+		return '<em>' . $value . '</em>';
+	};
+	add_filter( 'widget_title', $titleMarkup, 99 );
+	try {
+		$html = $render( $instance );
+	} finally {
+		remove_filter( 'widget_title', $titleMarkup, 99 );
+	}
+	$expect( strpos( $html, $names[0] ) !== false && strpos( $html, $names[1] ) === false && strpos( $html, $names[2] ) !== false, 'Explicit inclusions must respect the current page.' );
+	$expect( strpos( $html, '<h2><em>Discover</em></h2>' ) !== false, 'Widget title formatting was lost.' );
+	$expect( get_the_ID() === $parent->ID && $GLOBALS['wp_query'] === $mainQuery && $GLOBALS['more'] === 4, 'The loop changed the surrounding page.' );
+	$expect( ! $widget::is_rendering_loop() && $widget::get_current_loop_instance() === null, 'The loop registry leaked after a query.' );
+	$expect( $observed[0][0]['post__in'] === array( $ids[0], $ids[2] ), 'The historical query hook did not receive normalized IDs.' );
+	add_filter( 'siteorigin_panels_postloop_exclude_current_post', '__return_false' );
+	$expect( strpos( $render( $instance ), $names[1] ) !== false, 'The provider could not include the current post.' );
+	remove_filter( 'siteorigin_panels_postloop_exclude_current_post', '__return_false' );
+
+	$instance['posts_per_page'] = 1;
+	add_filter( 'siteorigin_panels_post_loop_custom_pagination', '__return_true' );
+	$_GET['page-34'] = '2';
+	$html            = $render( $instance );
+	$expect( strpos( $html, $names[2] ) !== false && strpos( $html, $names[0] ) === false && end( $observed )[1] === 34, 'A dedicated page parameter did not select its own page.' );
+	$instance['pagination_id'] = 35;
+	$html                      = $render( $instance );
+	$expect( strpos( $html, $names[0] ) !== false && strpos( $html, $names[2] ) === false && end( $observed )[1] === 35, 'Two widgets consumed the same page number.' );
+	$expect( $widget::get_current_pagination_id() === null, 'The current pagination ID leaked.' );
+	remove_filter( 'siteorigin_panels_post_loop_custom_pagination', '__return_true' );
+	$instance['posts_per_page'] = 3;
+	update_option( 'sticky_posts', array( $ids[0] ) );
+	$instance['sticky'] = 'only';
+	$html               = $render( $instance );
+	$expect( strpos( $html, $names[0] ) !== false && strpos( $html, $names[2] ) === false, 'Sticky-only filter returned another post.' );
+	$instance['sticky'] = 'exclude';
+	$html               = $render( $instance );
+	$expect( strpos( $html, $names[0] ) === false && strpos( $html, $names[2] ) !== false, 'A sticky post was included.' );
+	update_option( 'sticky_posts', array() );
+	$instance['sticky'] = 'only';
+	$expect( $render( $instance ) === '', 'No sticky posts must not become an unbounded query.' );
+	unset( $instance['sticky'] );
+
+	$structured = array(
+		'posts' => array(
+			'post_type'      => 'post',
+			'post__in'       => array_reverse( $ids ),
+			'orderby'        => 'post__in',
+			'posts_per_page' => 3,
+			'order'          => 'ASC',
+		),
+	);
+	$serialized = array( 'posts' => http_build_query( $structured['posts'] ) );
+	$normal     = $render( $structured );
+	$expect( $normal === $render( array( 'posts' => wp_json_encode( $structured['posts'] ) ) ), 'An older JSON query selected a different post list.' );
+	$expect( $normal === $render( $serialized ) && strpos( $normal, $names[2] ) < strpos( $normal, $names[0] ), 'Structured and encoded selectors differed.' );
+	$expect( strpos( $normal, $names[1] ) === false, 'The selector included its own builder page.' );
+	$instance['additional'] .= '&fields=ids';
+	$expect( substr_count( $render( $instance ), '<article>' ) === 2, 'IDs-only rows were not restored to full posts.' );
+	$instance['additional'] .= '&fields=id%3D%3Eparent';
+	$expect( substr_count( $render( $instance ), '<article>' ) === 2, 'Partial rows were not restored to full posts.' );
+
+	if ( isset( $labels['loops/loop-grid.php'] ) ) {
+		$instance['template'] = 'loops/loop-grid.php';
+		$grid                 = $render( $instance );
+		$expect( $labels['loops/loop-grid.php'] === 'Grid' && strpos( $grid, 'vantage-grid-loop' ) !== false && substr_count( $grid, '<article' ) === 2, 'Vantage Grid failed.' );
+		$expect( $widget::locate_template( array( 'absent.php', 'loops/loop-grid.php' ) ) === realpath( get_template_directory() . '/loops/loop-grid.php' ), 'Template resolution ignored the first available choice.' );
+		$expect( end( $observed )[2] === 'loops/loop-grid.php' && get_the_ID() === $parent->ID, 'The template identity escaped its context.' );
+	}
+	$expect( ! $widget->validate_template_file( 'functions.php' ) && ! $widget->validate_template_file( 'old-theme/loop-old.php' ), 'An unavailable loop was offered.' );
+	$imported = $widget->update( array( 'template' => 'old-theme/loop-old.php' ), $instance );
+	$expect( $imported['template'] === 'old-theme/loop-old.php' && $imported['pagination_id'] === 35, 'Changing themes should preserve the selection and paging ID.' );
+	if ( class_exists( 'SiteOrigin_Panels_Widgets_PostLoop_Helper' ) ) {
+		$helper = new SiteOrigin_Panels_Widgets_PostLoop_Helper( array_keys( $labels ) );
+		$legacy = array(
+			'post_type' => 'post',
+			'order'     => 'ASC',
+			'other'     => 'Retained',
+		);
+		$next   = $helper->modify_instance( $legacy );
+		$expect( $next['posts']['post_type'] === 'post' && $next['posts']['order'] === 'ASC' && $next['other'] === 'Retained' && ! isset( $next['post_type'] ), 'Legacy selection was not migrated.' );
+		$expect( $helper->modify_instance( $next ) === $next, 'A second migration changed the selector.' );
+	}
+	$stop = static function () {
+		throw new RuntimeException( 'Cancel loop' );
+	};
+	add_filter( 'siteorigin_panels_postloop_query_args', $stop, 100 );
+	try {
+		$render( $instance );
+		throw new RuntimeException( 'Listener did not fire' );
+	} catch ( RuntimeException $error ) {
+		$expect( $error->getMessage() === 'Cancel loop' && ! $widget::is_rendering_loop() && $widget::get_current_pagination_id() === null, 'An interrupted query changed the next loop.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_postloop_query_args', $stop, 100 );
+	}
+	$presets = LoopQuery::presets();
+	$expect( isset( $presets['types']->post ) && $presets['taxonomies']->category['restBase'] === 'categories', 'Missing editor post type or taxonomy.' );
+	WP_CLI::success( "$count Post Loop checks passed on " . get_template() . '.' );
+} finally {
+	remove_filter( 'siteorigin_panels_postloop_query_args', $watch );
+	remove_filter( 'siteorigin_panels_postloop_exclude_current_post', '__return_false' );
+	remove_filter( 'siteorigin_panels_post_loop_custom_pagination', '__return_true' );
+	foreach ( array( 'post', 'more', 'wp_query', 'siteorigin_panels_current_post' ) as $key ) {
+		if ( array_key_exists( $key, $initial ) ) {
+			$GLOBALS[ $key ] = $initial[ $key ];
+		} else {
+			unset( $GLOBALS[ $key ] );
+		}
+	}
+	$_GET = $get;
+	update_option( 'sticky_posts', $pin );
+	foreach ( $ids as $id ) {
+		wp_delete_post( $id, true );
+	}
+}

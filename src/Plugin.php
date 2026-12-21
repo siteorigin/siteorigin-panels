@@ -161,6 +161,9 @@ final class Plugin {
 
 	public function widgets_init() {
 		require_once __DIR__ . '/builtins.php';
+		if ( class_exists( 'SiteOrigin_Widget' ) && ! class_exists( 'SiteOrigin_Panels_Widgets_PostLoop_Helper', false ) ) {
+			require_once __DIR__ . '/loop-helper.php';
+		}
 		require_once __DIR__ . '/legacy-widgets.php';
 		if ( siteorigin_panels_setting( 'bundled-widgets' ) ) {
 			origin_widgets_init();

@@ -203,6 +203,7 @@ final class Editor {
 			'documentVersion'   => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
 			'seo'               => Compatibility::seo(),
 			'widgets'           => self::widgets(),
+			'postLoop'          => LoopQuery::presets(),
 			'styles'            => $styles,
 			'styleGroups'       => $groups,
 			'rowColors'         => self::colors(),
