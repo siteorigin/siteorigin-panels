@@ -11,8 +11,9 @@ final class MediaReview {
 	}
 
 	private static function add( array &$ids, $value ) {
-		if ( ( is_int( $value ) || is_string( $value ) ) && preg_match( '/^[0-9]+\z/', (string) $value ) && (int) $value > 0 ) {
-			$ids[ (int) $value ] = true;
+		$id = MediaCache::id( $value );
+		if ( $id ) {
+			$ids[ $id ] = true;
 		}
 	}
 
@@ -80,8 +81,9 @@ final class MediaReview {
 			$attrs = $block['attrs'] ?? null;
 			$name  = $block['blockName'] ?? '';
 			if ( is_string( $name ) && is_array( $attrs ) ) {
-				if ( in_array( $name, array( 'core/image', 'core/media-text', 'core/video', 'core/audio', 'core/cover' ), true ) ) {
-					self::add( $ids, $name === 'core/media-text' ? $attrs['mediaId'] ?? 0 : $attrs['id'] ?? 0 );
+				$id = MediaCache::blockId( $name, $attrs );
+				if ( $id ) {
+					$ids[ $id ] = true;
 				} elseif ( $name === 'core/gallery' ) {
 					foreach ( (array) ( $attrs['ids'] ?? array() ) as $id ) {
 						self::add( $ids, $id );

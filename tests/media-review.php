@@ -175,6 +175,44 @@ try {
 		'content'     => '<!-- wp:group --><div><!-- wp:image {"id":' . $image . '} --><img src="' . esc_url( $small ) . '"><!-- /wp:image --></div><!-- /wp:group -->',
 	);
 	$expect( MediaReview::stale( $embedded, '<img src="' . esc_url( $small ) . '">' ), 'A core image within a nested group was missed.' );
+	$picture       = '<img src="' . esc_url( $small ) . '" class="wp-image-' . $image . '" alt="Cliff edge">';
+	$wrapped       = get_comment_delimited_block_content( 'core/image', array( 'id' => $image ), '<figure>' . $picture . '</figure>' );
+	$neighbor      = '<!-- wp:image --><figure><img src="/external.png" alt="Another view"></figure><!-- /wp:image -->';
+	$nestedGallery = get_comment_delimited_block_content( 'core/gallery', array(), '<figure>' . $wrapped . $neighbor . '</figure>' );
+	$publicCopy    = static function ( $source ) {
+		return Portable::widget( 'WP_Widget_Block', array( 'content' => $source ) );
+	};
+	$galleryHtml   = $publicCopy( $nestedGallery );
+	$expect( strpos( $galleryHtml, 'dunes-small.png' ) === false && strpos( $galleryHtml, '/external.png' ) !== false, 'A restricted gallery image remained, or its public neighbor was lost.' );
+	$embedded['widgets'][0]['content'] = $nestedGallery;
+	$oldHtml                           = '<div class="so-content"><section>' . $picture . '<img src="/external.png"></section><section>A sheltered path.</section></div>';
+	$oldGallery                        = $create( $oldHtml, $embedded );
+	$original                          = Documents::read( $oldGallery );
+	$plan                              = Conversion::describe( $oldGallery );
+	$expect( isset( $plan['choices']['media'] ) && ! isset( $plan['choices']['refresh'] ), 'A gallery with a newly restricted photo needs a draft.' );
+	$draft = Conversion::run( $oldGallery, 'media', false, $plan['token'] );
+	$expect( $draft && ! is_wp_error( $draft ) && $draft !== $oldGallery && get_post_status( $draft ) === 'draft', 'A partial gallery could not be rebuilt in a separate draft.' );
+	$posts[] = $draft;
+	$saved   = Documents::read( $draft );
+	$expect( strpos( $saved['content'], 'dunes-small.png' ) === false && strpos( $saved['content'], '/external.png' ) !== false && strpos( $saved['content'], 'A sheltered path.' ) !== false, 'A gallery draft lost its neighbors or retained an unavailable image.' );
+	$expect( $saved['layout']['widgets'][0]['content'] === $nestedGallery && $original === Documents::read( $oldGallery ), 'The original gallery or its editable data changed.' );
+	$restrictedSources = array(
+		'core/image'      => $picture,
+		'core/video'      => '<video src="' . esc_url( $file ) . '"></video>',
+		'core/audio'      => '<audio src="' . esc_url( $file ) . '"></audio>',
+		'core/file'       => '<a href="' . esc_url( $file ) . '">Download</a>',
+		'core/cover'      => '<div class="wp-block-cover">' . $picture . $neutral . '</div>',
+		'core/media-text' => '<div class="wp-block-media-text">' . $picture . $neutral . '</div>',
+	);
+	foreach ( $restrictedSources as $name => $bodyHtml ) {
+		$source                            = get_comment_delimited_block_content( $name, array( ( $name === 'core/media-text' ? 'mediaId' : 'id' ) => (string) $image ), $bodyHtml );
+		$embedded['widgets'][0]['content'] = $source;
+		$expect( MediaReview::stale( $embedded, $bodyHtml ), 'Missed a previous attachment in ' . $name );
+		$readable = $publicCopy( $source . $neighbor );
+		$expect( strpos( $readable, 'dunes' ) === false && strpos( $readable, 'Cliff edge' ) === false && strpos( $readable, '/external.png' ) !== false, 'A restricted file or its label survived in ' . $name );
+		$expect( substr_count( $readable, 'Keep outside.' ) === substr_count( $bodyHtml, 'Keep outside.' ), 'Unwrapping a restricted ' . $name . ' changed the independent text.' );
+	}
+	$expect( strpos( $publicCopy( get_comment_delimited_block_content( 'core/image', array( 'id' => $classic ), '<img src="/copied.png">' ) ), '/copied.png' ) !== false, 'An imported ID belonging to a different kind of post hid an external image.' );
 	$embedded['widgets'][0]['content'] = '<!-- wp:sowb/siteorigin-widget-image-widget {"widgetData":{"image":' . $image . '}} /-->';
 	$expect( MediaReview::stale( $embedded, '<img src="' . esc_url( $small ) . '">' ), 'A widget block within a core Block widget was missed.' );
 	$expect( ! MediaReview::stale( $layout, '<img src="' . esc_url( dirname( $file ) . '/dunes-480x480.png' ) . '">' ), 'An unregistered size was inferred from the name.' );
@@ -197,7 +235,9 @@ try {
 			'post_password' => '',
 		)
 	);
-	$again = $report();
+	$again       = $report();
+	$galleryHtml = $publicCopy( $nestedGallery );
+	$expect( substr_count( $galleryHtml, '<img' ) === 2 && strpos( $galleryHtml, 'Cliff edge' ) !== false, 'A public photo did not return with its custom description.' );
 	$expect( $again[ $classic ]['status'] === 'present' && ! isset( Conversion::describe( $classic )['choices']['media'] ), 'A public attachment still reports restricted.' );
 	$expired = Conversion::run( $classic, 'media', false, $reviewToken );
 	$expect( is_wp_error( $expired ) && $expired->get_error_code() === 'so_conversion_stale', 'A previous decision applied after the parent became public.' );

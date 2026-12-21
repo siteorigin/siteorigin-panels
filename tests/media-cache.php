@@ -156,8 +156,40 @@ try {
 		}
 		$expect( substr_count( Portable::layout( $data ), '<img' ) === 13, 'A restored photo stayed hidden in the next copy.' );
 	}
-	foreach ( array( true, false, -2, '3px', '1.5', '/images/23.png', array( 'id' => 4 ) ) as $value ) {
+	$images = '';
+	foreach ( $selected as $index => $file ) {
+		$images .= get_comment_delimited_block_content( 'core/image', array( 'id' => $index % 2 ? '00' . $file : $file ), '<figure><img src="/coast-' . $file . '.png"></figure>' );
+	}
+	$group  = get_comment_delimited_block_content( 'core/group', array( 'id' => end( $files ) ), '<div>' . get_comment_delimited_block_content( 'core/gallery', array(), '<figure>' . $images . '</figure>' ) . '</div>' );
+	$blocks = parse_blocks( $group );
+	$clear();
+	$previous = wp_suspend_cache_addition();
+	wp_suspend_cache_addition( true );
+	try {
+		$queries = get_num_queries();
+		MediaCache::primeBlocks( $blocks );
+		$expect( get_num_queries() === $queries, 'A suspended cache should not be warmed for nested blocks.' );
+	} finally {
+		wp_suspend_cache_addition( $previous );
+	}
+	$queries = get_num_queries();
+	MediaCache::primeBlocks( $blocks );
+	$expect( get_num_queries() - $queries <= 2, 'Use one grouped query each for the gallery and its metadata.' );
+	$check();
+	$queries = get_num_queries();
+	MediaCache::primeBlocks( $blocks );
+	$expect( get_num_queries() === $queries, 'Warm gallery images were read again.' );
+	$restrict( '' );
+	try {
+		$html = Portable::widget( 'WP_Widget_Block', array( 'content' => $group ) );
+		$expect( strpos( $html, '/coast-' . $selected[0] . '.png' ) === false && substr_count( $html, '<img' ) === 11, 'A restricted image survived in a warmed gallery.' );
+	} finally {
+		delete_post_meta( $selected[0], 'siteorigin_premium_meta' );
+	}
+	$expect( substr_count( Portable::widget( 'WP_Widget_Block', array( 'content' => $group ) ), '<img' ) === 13, 'A restored gallery image stayed hidden.' );
+	foreach ( array( true, false, -2, '3px', '1.5', '/images/23.png', (string) PHP_INT_MAX . '1', array( 'id' => 4 ) ) as $value ) {
 		$expect( MediaCache::selection( 'WP_Widget_Media_Image', array( 'attachment_id' => $value ) ) === 0, 'An invalid attachment selection was coerced to an ID.' );
+		$expect( MediaCache::blockId( 'core/cover', array( 'id' => $value ) ) === 0, 'An invalid block selection was coerced to an ID.' );
 	}
 } finally {
 	foreach ( $files as $id ) {

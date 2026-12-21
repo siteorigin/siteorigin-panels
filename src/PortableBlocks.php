@@ -154,6 +154,18 @@ final class PortableBlocks {
 		if ( $name === self::MIRROR || $name === self::PRODUCT ) {
 			return self::premium( $name, $block['attrs'], $level );
 		}
+		$id = $name === '' ? 0 : MediaCache::blockId( $name, $block['attrs'] );
+		if ( $id && get_post_type( $id ) === 'attachment' && PortableMedia::restricted( $id ) ) {
+			// A Cover or Media & Text block can own independent paragraphs,
+			// headings and buttons. Keep these without the media wrapper.
+			$children = '';
+			if ( $name === 'core/cover' || $name === 'core/media-text' ) {
+				foreach ( $block['innerBlocks'] ?? array() as $child ) {
+					$children .= self::fragment( $child, $depth + 1, $level );
+				}
+			}
+			return $children;
+		}
 		if ( strpos( $name, 'sowb/' ) === 0 && Audience::contains( $block['attrs'] ) ) {
 			return '';
 		}
@@ -182,11 +194,19 @@ final class PortableBlocks {
 
 	/** Called after visibility filtering and before the final static HTML cleanup. */
 	public static function content( string $content, int $level = 0 ): string {
-		if ( ( strpos( $content, 'latest-posts' ) === false && strpos( $content, 'wp:sowb/' ) === false && strpos( $content, 'wp:siteorigin-premium/' ) === false ) || ! Sources::hasBlocks( $content ) ) {
+		if ( ! Sources::hasBlocks( $content ) ) {
 			return $content;
 		}
+		$media = preg_match( '~wp:(?:core/)?(?:image|cover|video|audio|media-text|file|gallery)(?=\s|/|-->)~', $content );
+		if ( ! $media && strpos( $content, 'latest-posts' ) === false && strpos( $content, 'wp:sowb/' ) === false && strpos( $content, 'wp:siteorigin-premium/' ) === false ) {
+			return $content;
+		}
+		$blocks = parse_blocks( $content );
+		if ( $media ) {
+			MediaCache::primeBlocks( $blocks );
+		}
 		$html = '';
-		foreach ( parse_blocks( $content ) as $block ) {
+		foreach ( $blocks as $block ) {
 			$html .= self::fragment( $block, 0, $level );
 		}
 		return $html;

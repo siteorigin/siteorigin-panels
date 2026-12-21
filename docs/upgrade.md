@@ -141,6 +141,8 @@ If a photo or video becomes restricted after you save a page, **Check saved copi
 
 Open **Review page → Review the updated media copy in a new draft**. Check the draft with the plugins switched off on staging. Page Builder keeps the attachment selection in the widget so you can replace it or change its visibility. The public page stays untouched. If even the regenerated HTML contains the restricted media, edit the affected widget directly. Review the live page too, as a static copy cannot control access to the media file.
 
+Inside a WordPress Block widget, the new copy checks the selected Media Library item for Image, Audio, Video, File, Cover and Media & Text blocks. A gallery made of Image blocks keeps its available photos in order. If a background photo becomes restricted, the copy keeps the headings, paragraphs and buttons inside the Cover. The same applies to text beside a restricted photo in Media & Text. Check imported content with missing attachment IDs and links you added by hand.
+
 ### Visibility and deactivation
 
 Conversion drafts retain the WordPress page password. If the site cannot retain that password or the unpublished draft status, Page Builder discards the new copy. For a private original, the copy starts as a draft. Choose **Private** in WordPress before publishing it to the same audience.

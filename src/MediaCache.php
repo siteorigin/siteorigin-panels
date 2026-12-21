@@ -3,6 +3,18 @@ namespace SiteOrigin\Panels;
 
 /** Warm WordPress's own post and metadata caches. Never cache markup or visibility. */
 final class MediaCache {
+	/** Ignore malformed selections and imported IDs that exceed PHP's integer range. */
+	public static function id( $value ): int {
+		if ( is_int( $value ) ) {
+			return max( 0, $value );
+		}
+		if ( ! is_string( $value ) || ! preg_match( '/^[0-9]+\z/', $value ) ) {
+			return 0;
+		}
+		$id = (int) $value;
+		return (string) $id === ltrim( $value, '0' ) ? $id : 0;
+	}
+
 	/** Only these widget fields unambiguously represent one selected attachment. */
 	public static function selection( string $class, array $widget ): int {
 		switch ( $class ) {
@@ -17,10 +29,43 @@ final class MediaCache {
 			default:
 				return 0;
 		}
-		if ( ! is_int( $id ) && ( ! is_string( $id ) || ! preg_match( '/^[0-9]+\z/', $id ) ) ) {
-			return 0;
+		return self::id( $id );
+	}
+
+	/** Only core blocks with an explicit Media Library selection. */
+	public static function blockId( string $name, array $attrs ): int {
+		switch ( $name ) {
+			case 'core/media-text':
+				return self::id( $attrs['mediaId'] ?? 0 );
+			case 'core/image':
+			case 'core/audio':
+			case 'core/video':
+			case 'core/file':
+			case 'core/cover':
+				return self::id( $attrs['id'] ?? 0 );
+			default:
+				return 0;
 		}
-		return max( 0, (int) $id );
+	}
+
+	/** Galleries can contain many nested Image blocks. Keep their order intact. */
+	public static function primeBlocks( array $pending ) {
+		$ids = array();
+		while ( $pending ) {
+			$block = array_pop( $pending );
+			$name  = $block['blockName'] ?? '';
+			$attrs = $block['attrs'] ?? null;
+			if ( is_string( $name ) && is_array( $attrs ) ) {
+				$id = self::blockId( $name, $attrs );
+				if ( $id ) {
+					$ids[ $id ] = true;
+				}
+			}
+			foreach ( $block['innerBlocks'] ?? array() as $child ) {
+				$pending[] = $child;
+			}
+		}
+		self::load( $ids );
 	}
 
 	/**
@@ -48,11 +93,15 @@ final class MediaCache {
 				}
 			}
 		}
+		self::load( $ids );
+		return array_keys( $bundle );
+	}
+
+	private static function load( array $ids ) {
 		if ( count( $ids ) > 1 && ! wp_suspend_cache_addition() ) {
 			foreach ( array_chunk( array_keys( $ids ), 100 ) as $batch ) {
 				_prime_post_caches( $batch, false, true );
 			}
 		}
-		return array_keys( $bundle );
 	}
 }
