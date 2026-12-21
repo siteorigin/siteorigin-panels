@@ -147,10 +147,13 @@ final class Styles {
 
 	public static function row_style_attributes($attrs, $style) {
 		$mode = $style['row_stretch'] ?? '';
+		if (in_array($mode, ['full-stretched','full-stretched-padded'], true)) {
+			$mode = 'full-width-stretch';
+		}
 		if (in_array($mode, ['full', 'full-width-stretch'], true)) {
 			$attrs['class'][] = 'siteorigin-panels-stretch';
 			$attrs['data-stretch-type'] = $mode;
-			$attrs['data-so-container'] = siteorigin_panels_setting('full-width-container');
+			$attrs['data-so-container'] = apply_filters('siteorigin_panels_full_width_container', siteorigin_panels_setting('full-width-container'));
 		}
 		if (!empty($style['full_height'])) {
 			$attrs['class'][] = 'so-full-height';

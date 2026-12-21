@@ -120,7 +120,7 @@ final class Abilities {
 				}
 				return $this->block($post, $doc, $entries[$index]);
 			}
-			if ($index !== null || has_block(Editor::BLOCK, $post)) {
+			if ($index !== null || has_block(Editor::BLOCK, $post->post_content)) {
 				return $this->decline($id, __('Select an existing top-level layout.', 'siteorigin-panels'));
 			}
 			return $this->meta($post, $doc, []);

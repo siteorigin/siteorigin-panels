@@ -20,7 +20,7 @@ final class Conversion {
 		if ($state['layout'] !== '') {
 			$source = 'builder';
 			$layout = Layout::validate(Layout::decode($state['layout']), true);
-		} elseif (has_block(Editor::BLOCK, $post)) {
+		} elseif (has_block(Editor::BLOCK, $post->post_content)) {
 			$items = array_values(array_filter(parse_blocks($post->post_content), static function ($block) {
 				return !empty($block['blockName']) || trim((string) $block['innerHTML']) !== '';
 			}));

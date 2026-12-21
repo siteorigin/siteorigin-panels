@@ -62,7 +62,12 @@ final class Plugin {
 	}
 
 	public static function container_settings() {
-		return (array) apply_filters('siteorigin_panels_container_settings', ['css_override' => false, 'container' => siteorigin_panels_setting('full-width-container')]);
+		$selector = apply_filters('siteorigin_panels_theme_container_selector', '');
+		$width = apply_filters('siteorigin_panels_theme_container_width', '');
+		return (array) apply_filters('siteorigin_panels_container_settings', [
+			'selector'=>$selector, 'width'=>$width, 'full_width'=>false, 'css_override'=>!empty($selector) && !empty($width),
+			'container'=>apply_filters('siteorigin_panels_full_width_container', siteorigin_panels_setting('full-width-container')),
+		]);
 	}
 
 	public function get_home_page_data() {
@@ -101,7 +106,7 @@ final class Plugin {
 			return;
 		}
 		$layout = get_post_meta($post->ID, 'panels_data', true);
-		if (!$layout && !has_block(Editor::BLOCK, $post)) {
+		if (!$layout && !has_block(Editor::BLOCK, $post->post_content)) {
 			return;
 		}
 		$renderer = self::renderer();

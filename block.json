@@ -8,6 +8,7 @@
   "description": "Arrange widgets in a responsive layout, with a readable copy saved in the page.",
   "keywords": ["page builder", "grid", "columns"],
   "textdomain": "siteorigin-panels",
+  "usesContext": ["postId", "postType"],
   "attributes": {
     "panelsData": { "type": "object" },
     "contentPreview": { "type": "string" },

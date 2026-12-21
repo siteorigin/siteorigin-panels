@@ -50,7 +50,7 @@ final class Editor {
 			return false;
 		}
 		if (($GLOBALS['pagenow'] ?? '') === 'post-new.php' && !isset($_GET['block-editor']) &&
-			siteorigin_panels_setting('use-classic') && !has_blocks($post)) {
+			siteorigin_panels_setting('use-classic') && !has_blocks($post->post_content)) {
 			return false;
 		}
 		// Existing classic content keeps its source of truth. Conversions require explicit intent.
@@ -193,7 +193,7 @@ final class Editor {
 
 	public static function state($states, $post) {
 		if (siteorigin_panels_setting('admin-post-state') &&
-			(get_post_meta($post->ID, 'panels_data', true) || has_block(self::BLOCK, $post))) {
+			(get_post_meta($post->ID, 'panels_data', true) || has_block(self::BLOCK, $post->post_content))) {
 			$states['siteorigin-panels'] = __('Page Builder', 'siteorigin-panels');
 		}
 		return $states;
