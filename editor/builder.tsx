@@ -144,8 +144,29 @@ function downloadable(value: unknown): string {
 	}
 }
 
-function InvalidLayout({ value }: { value: unknown }) {
+/** A template, a synced pattern and its host post can share one editor.
+ * Only refer to the recovery screen that belongs to this document. */
+function useReviewUrl() {
+	const postId = usePostId();
+	if (!postId || postId !== config.postId || !config.toolsUrl) return;
+	try {
+		const target = new URL(config.toolsUrl, location.href);
+		if (
+			target.origin === location.origin &&
+			!target.username &&
+			!target.password &&
+			target.searchParams.get('post') === String(postId)
+		)
+			return target.href;
+	} catch {
+		// The original download must still be available.
+	}
+}
+
+type ProtectedLayout = { value: unknown; kind: Host['kind'] };
+function InvalidLayout({ value, kind }: ProtectedLayout) {
 	const original = downloadable(value);
+	const review = useReviewUrl();
 	return (
 		<div className="sop sop-protected so-panels-load-failed-notice">
 			<Message error>
@@ -158,20 +179,27 @@ function InvalidLayout({ value }: { value: unknown }) {
 						'siteorigin-panels',
 					)}
 				</p>
-				{original && (
-					<Button
-						icon="download"
-						onClick={() => downloadSource(original, 'siteorigin-original')}
-					>
-						{wp.i18n.__('Download original data', 'siteorigin-panels')}
-					</Button>
-				)}
+				<div className="sop-actions">
+					{original && (
+						<Button
+							icon="download"
+							onClick={() => downloadSource(original, 'siteorigin-original')}
+						>
+							{wp.i18n.__('Download original data', 'siteorigin-panels')}
+						</Button>
+					)}
+					{(kind === 'classic' || kind === 'block') && review && (
+						<a href={review} target="_blank" rel="noopener noreferrer">
+							{wp.i18n.__('Review recovery options', 'siteorigin-panels')}
+						</a>
+					)}
+				</div>
 			</Message>
 		</div>
 	);
 }
 class Guard extends wp.element.Component<
-	{ value: unknown; children: React.ReactNode },
+	ProtectedLayout & { children: React.ReactNode },
 	{ failed: boolean }
 > {
 	state = { failed: false };
@@ -182,12 +210,16 @@ class Guard extends wp.element.Component<
 		announce('editorError', error);
 	}
 	render() {
-		return this.state.failed ? <InvalidLayout value={this.props.value} /> : this.props.children;
+		return this.state.failed ? (
+			<InvalidLayout value={this.props.value} kind={this.props.kind} />
+		) : (
+			this.props.children
+		);
 	}
 }
 export function Builder(props: BuilderProps) {
 	return (
-		<Guard value={props.value}>
+		<Guard value={props.value} kind={props.kind}>
 			<Editor {...props} />
 		</Guard>
 	);
@@ -273,7 +305,7 @@ export function LayoutField({ value, onChange, supports, layoutOrder, layoutWidg
 }
 
 function HiddenWidgets({ locked }: { locked: boolean }) {
-	const postId = usePostId();
+	const review = useReviewUrl();
 	return (
 		<Message>
 			{wp.i18n.__(
@@ -285,8 +317,8 @@ function HiddenWidgets({ locked }: { locked: boolean }) {
 					'The structure of this nested layout is locked.',
 					'siteorigin-panels',
 				)}{' '}
-			{postId > 0 && postId === config.postId && config.toolsUrl && (
-				<a href={config.toolsUrl} target="_blank" rel="noopener noreferrer">
+			{review && (
+				<a href={review} target="_blank" rel="noopener noreferrer">
 					{wp.i18n.__(
 						'Recover hidden widgets in a separate draft under Tools → Page Builder.',
 						'siteorigin-panels',
@@ -579,7 +611,7 @@ function Editor({
 		toggleSelection(false);
 		return () => toggleSelection(true);
 	}, [live, toggleSelection]);
-	if (!history) return <InvalidLayout value={value} />;
+	if (!history) return <InvalidLayout value={value} kind={kind} />;
 	const page = current(history);
 	const count = targets(page).length;
 	function insertWidget(to: Target, widget: Widget, fromDialog = false, pasted = false) {

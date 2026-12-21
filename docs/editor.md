@@ -10,6 +10,8 @@ Select a widget to edit its content and styles. **Apply changes** updates the la
 
 Some older Layout Builder widgets contain entries that never appeared on the page. A notice identifies these layouts. You can edit the visible widgets, but the nested row and column structure stays locked so each hidden entry keeps its position. Copies and conversions keep the entries hidden. Where the notice links to **Tools → Page Builder**, open it to recover the hidden widgets on a separate draft. Review that draft before publishing it. The recovery action leaves the source page unchanged.
 
+If the editor cannot place a widget or read a layout, choose **Download original data** to keep a copy. On a saved post, **Review recovery options** opens the tools for that post in another tab. If the tools offer **Review unplaced widgets in a new draft**, you can inspect the recovered content before deciding what to keep.
+
 In a Text widget, **Visual** handles plain text, simple inline formatting and a single plain paragraph. Editing the words keeps the original paragraph tags. **HTML** shows the source and remains available for richer markup, including multiple paragraphs, styles and custom attributes.
 
 Use **Duplicate widget** or **Duplicate row** to make a copy directly after the original. These buttons appear beside the item when there is enough space. The actions menu also offers **Duplicate** at any width. **Undo** removes the copy.

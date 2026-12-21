@@ -112,6 +112,7 @@ test(
 			window.SiteOriginPanels.mount(host, { live: true });
 		}, raw);
 		await page.locator('[data-so-post] .so-panels-load-failed-notice').waitFor();
+		assert.equal(await page.getByRole('link', { name: 'Review recovery options' }).count(), 0);
 		assert.equal(await form(page).inputValue(), raw);
 		assert.equal(await form(page).isDisabled(), true);
 		assert.equal(await page.locator('#postdivrich').evaluate((el) => el.hidden), false);
@@ -541,6 +542,10 @@ test(
 		for (const [i, source] of damaged.entries()) {
 			await insert(page, { panelsData: source });
 			await notices.nth(i).waitFor();
+			assert.equal(
+				await notices.nth(i).getByRole('link', { name: 'Review recovery options' }).count(),
+				0,
+			);
 			const [file] = await Promise.all([
 				page.waitForEvent('download'),
 				control(notices.nth(i), 'Download original data').click(),
@@ -572,3 +577,79 @@ test(
 		assert.equal(second.panels_info.class, 'WP_Widget_Text');
 	},
 );
+
+for (const mode of ['Classic', 'Gutenberg']) {
+	test(
+		mode + ' offers the current post’s recovery tools alongside the original download',
+		{ skip, timeout: 75000 },
+		async (t) => {
+			const page = await session(t);
+			const source = {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, index: 0, weight: 1 }],
+				widgets: [
+					{
+						title: 'Island guide',
+						text: 'Recover a misplaced note',
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+					},
+				],
+			};
+			const missing = structuredClone(source);
+			missing.widgets[0].panels_info.grid = 7;
+			let id;
+			let notice;
+			if (mode === 'Classic') {
+				const board = await draft(page);
+				await page.evaluate((value) => window.soPanelsBuilderView.setData(value), source);
+				await board.locator('.sop-card-main').waitFor();
+				id = await saveClassic(page);
+				await board.locator('.sop-card-main').waitFor();
+				await page.evaluate((value) => {
+					const host = document.querySelector('[data-so-post]');
+					window.SiteOriginPanels.get(host).remove();
+					host.querySelector('textarea').value = JSON.stringify(value);
+					window.SiteOriginPanels.mount(host);
+				}, missing);
+				notice = page.locator('[data-so-post] .so-panels-load-failed-notice');
+				await notice.waitFor();
+				assert.equal(await form(page).isDisabled(), true);
+				assert.deepEqual(await layout(page), missing);
+			} else {
+				const board = await gutenberg(page);
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				id = await saveBlock(page);
+				const existing = await gutenberg(page, id);
+				await existing.waitFor();
+
+				const canvas = (await page.locator('iframe[name="editor-canvas"]').count())
+					? page.frameLocator('iframe[name="editor-canvas"]')
+					: page;
+				await page.evaluate((value) => {
+					const block = wp.data.select('core/block-editor').getBlocks()[0];
+					wp.data
+						.dispatch('core/block-editor')
+						.updateBlockAttributes(block.clientId, { panelsData: value });
+				}, missing);
+				notice = canvas.locator('[data-so-layout-owner] .so-panels-load-failed-notice');
+				await notice.waitFor();
+				assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, missing);
+			}
+			const review = notice.getByRole('link', { name: 'Review recovery options' });
+			const address = new URL(await review.getAttribute('href'));
+			assert.equal(address.origin, new URL(page.url()).origin);
+			assert.ok(address.pathname.endsWith('/wp-admin/tools.php'));
+			assert.equal(address.searchParams.get('post'), String(id));
+			assert.equal(
+				address.href,
+				await page.evaluate(() => window.SiteOriginPanelsConfig.toolsUrl),
+			);
+			assert.equal(await review.getAttribute('target'), '_blank');
+			assert.equal(await control(notice, 'Download original data').isEnabled(), true);
+			const saved = await post(page, id);
+			assert.equal(saved.status, 'draft');
+			assert.match(saved.content.raw, /Recover a misplaced note/);
+		},
+	);
+}
