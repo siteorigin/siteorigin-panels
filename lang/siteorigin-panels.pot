@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T13:06:28+00:00\n"
+"POT-Creation-Date: 2026-12-21T13:39:22+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -268,7 +268,8 @@ msgid "Recover the older layout as a new draft"
 msgstr ""
 
 #: src/Conversion.php:49
-#: src/Tools.php:206
+#: src/CopyTable.php:49
+#: src/Tools.php:216
 msgid "SiteOrigin Layout block"
 msgstr ""
 
@@ -374,6 +375,120 @@ msgstr ""
 
 #: src/Conversion.php:226
 msgid "The draft could not retain the original page visibility rules."
+msgstr ""
+
+#: src/CopyReview.php:14
+msgid "Only site administrators can check saved copies across the site."
+msgstr ""
+
+#: src/CopyReview.php:17
+msgid "Use a nonnegative starting ID and a batch size from 1 to 100."
+msgstr ""
+
+#: src/CopyReview.php:36
+msgid "The saved copies could not be read. Try again."
+msgstr ""
+
+#: src/CopyTable.php:23
+msgid "Saved copies"
+msgstr ""
+
+#: src/CopyTable.php:24
+msgid "When Page Builder is off, visitors may see only the HTML saved in each page. This check reads editable posts on this site without changing them. Test a copy of the site with the plugins off before relying on the result."
+msgstr ""
+
+#: src/CopyTable.php:25
+msgid "For a single layout, use Review page and choose Refresh the portable copy to try a draft first. Check mixed pages in the block editor. Forms, live queries and visibility rules need special attention."
+msgstr ""
+
+#: src/CopyTable.php:27
+msgid "Automatic copying is off for classic layouts. Check the Page Builder settings before refreshing a copy."
+msgstr ""
+
+#: src/CopyTable.php:32
+msgid "No editable Page Builder layouts in this batch."
+msgstr ""
+
+#: src/CopyTable.php:36
+msgid "Start again"
+msgstr ""
+
+#: src/CopyTable.php:39
+msgid "Check next batch"
+msgstr ""
+
+#: src/CopyTable.php:41
+msgid "End of the post list."
+msgstr ""
+
+#: src/CopyTable.php:48
+#: src/Tools.php:215
+msgid "Classic Page Builder"
+msgstr ""
+
+#: src/CopyTable.php:50
+#: src/Tools.php:217
+msgid "Mixed block page"
+msgstr ""
+
+#: src/CopyTable.php:51
+#: src/Tools.php:218
+msgid "Older Page Builder layout"
+msgstr ""
+
+#: src/CopyTable.php:54
+msgid "Review the layout data before making changes."
+msgstr ""
+
+#: src/CopyTable.php:55
+msgid "A layout has no readable HTML."
+msgstr ""
+
+#: src/CopyTable.php:56
+msgid "Compare the existing content before replacing it."
+msgstr ""
+
+#: src/CopyTable.php:57
+msgid "Check visibility rules. An empty or partial copy can be intentional."
+msgstr ""
+
+#: src/CopyTable.php:58
+msgid "Saved HTML found. Check the result on a test site."
+msgstr ""
+
+#: src/CopyTable.php:59
+msgid "No widgets in the layout."
+msgstr ""
+
+#: src/CopyTable.php:60
+msgid "WordPress content is active. Keep the older layout for recovery."
+msgstr ""
+
+#: src/CopyTable.php:63
+msgid "Page or post"
+msgstr ""
+
+#: src/CopyTable.php:63
+msgid "Source"
+msgstr ""
+
+#: src/CopyTable.php:63
+msgid "Saved copy"
+msgstr ""
+
+#: src/CopyTable.php:63
+#: src/Installer/Admin.php:191
+msgid "Actions"
+msgstr ""
+
+#: src/CopyTable.php:78
+#: src/Tools.php:188
+msgid "Review page"
+msgstr ""
+
+#: src/CopyTable.php:81
+#: src/Tools.php:226
+msgid "Open editor"
 msgstr ""
 
 #: src/Dashboard.php:41
@@ -896,10 +1011,6 @@ msgstr ""
 
 #: src/Installer/Admin.php:191
 msgid "Status"
-msgstr ""
-
-#: src/Installer/Admin.php:191
-msgid "Actions"
 msgstr ""
 
 #: src/Installer/Admin.php:197
@@ -1943,10 +2054,6 @@ msgstr ""
 msgid "Page or post ID"
 msgstr ""
 
-#: src/Tools.php:188
-msgid "Review page"
-msgstr ""
-
 #. translators: %d is the number of Layout blocks changed.
 #: src/Tools.php:191
 #, php-format
@@ -1955,28 +2062,20 @@ msgid_plural "%d Layout blocks updated."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Tools.php:195
+#: src/Tools.php:201
 msgid "Choose Convert layout from any page or post in the WordPress list, or enter its ID here."
 msgstr ""
 
-#: src/Tools.php:205
-msgid "Classic Page Builder"
+#: src/Tools.php:203
+msgid "Check saved copies"
 msgstr ""
 
-#: src/Tools.php:207
-msgid "Mixed block page"
-msgstr ""
-
-#: src/Tools.php:208
-msgid "Older Page Builder layout"
-msgstr ""
-
-#: src/Tools.php:209
+#: src/Tools.php:219
 msgid "WordPress content"
 msgstr ""
 
 #. translators: %d is the number of layout rows.
-#: src/Tools.php:213
+#: src/Tools.php:223
 #: assets/editor.js:5
 #, js-format,php-format
 msgid "%d row"
@@ -1985,7 +2084,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d is the number of widgets.
-#: src/Tools.php:215
+#: src/Tools.php:225
 #: assets/editor.js:5
 #, js-format,php-format
 msgid "%d widget"
@@ -1993,31 +2092,27 @@ msgid_plural "%d widgets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Tools.php:216
-msgid "Open editor"
-msgstr ""
-
-#: src/Tools.php:225
+#: src/Tools.php:235
 msgid "Conversion"
 msgstr ""
 
-#: src/Tools.php:232
+#: src/Tools.php:242
 msgid "Create recovery draft"
 msgstr ""
 
-#: src/Tools.php:235
+#: src/Tools.php:245
 msgid "Update the original page"
 msgstr ""
 
-#: src/Tools.php:236
+#: src/Tools.php:246
 msgid "By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original."
 msgstr ""
 
-#: src/Tools.php:237
+#: src/Tools.php:247
 msgid "Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor."
 msgstr ""
 
-#: src/Tools.php:238
+#: src/Tools.php:248
 msgid "Apply conversion"
 msgstr ""
 
