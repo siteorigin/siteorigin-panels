@@ -55,7 +55,7 @@ type Props = {
 	editColumn: (target: Address) => void;
 	editWidget: (target: Target, styles?: boolean) => void;
 	addWidget: (target?: Target, name?: string) => void;
-	moveWidget: (target: Target) => void;
+	moveWidget: (target: Target, to?: Target) => void;
 	moveColumn: (target: Address) => void;
 	moveRow: (index: number) => void;
 	copy: (item: Widget | Column | Row) => void;
@@ -88,7 +88,7 @@ export function Canvas({
 	toggleSelection,
 	fromContent,
 }: Props) {
-	const reorder = useReorder(page, apply, toggleSelection);
+	const reorder = useReorder(page, apply, moveWidget, toggleSelection);
 	const [draft, setDraft] = useState<Row | null>(null);
 	const [width, updateWidth] = useState(0);
 	const [resizing, keepDivider] = useState('');

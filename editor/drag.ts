@@ -1,5 +1,5 @@
 import { widgetTitle } from './config.ts';
-import { rowMove, sameColumn, widgetAt, widgetMove, type Page, type Target } from './layout.ts';
+import { rowMove, sameColumn, widgetAt, type Page, type Target } from './layout.ts';
 import { rowName } from './ui.tsx';
 
 const { useEffect, useRef } = wp.element;
@@ -19,6 +19,7 @@ function slot(
 	element: Element | null,
 	y: number,
 	change: (page: Page, label: string) => void,
+	dropWidget: (from: Target, to: Target) => void,
 ): Slot | null {
 	if (!element || !grid.contains(element)) return null;
 	if (source.kind === 'row') {
@@ -60,11 +61,7 @@ function slot(
 	return {
 		anchor,
 		side: before ? 'before' : widgets.length ? 'after' : 'inside',
-		commit: () =>
-			change(
-				widgetMove(page, source.from, final),
-				wp.i18n.__('Move widget', 'siteorigin-panels'),
-			),
+		commit: () => dropWidget(source.from, final),
 	};
 }
 
@@ -79,6 +76,7 @@ function scrollable(element: HTMLElement): HTMLElement | undefined {
 export function useReorder(
 	page: Page,
 	change: (next: Page, label: string) => void,
+	dropWidget: (from: Target, to: Target) => void,
 	toggleSelection?: (enabled: boolean) => void,
 ) {
 	const cleanup = useRef<(() => void) | null>(null);
@@ -110,7 +108,7 @@ export function useReorder(
 		handle.setPointerCapture(id);
 		const highlight = () => {
 			selection?.anchor.removeAttribute('data-so-insert');
-			selection = slot(grid, page, source, doc.elementFromPoint(x, y), y, change);
+			selection = slot(grid, page, source, doc.elementFromPoint(x, y), y, change, dropWidget);
 			if (selection) selection.anchor.dataset.soInsert = selection.side;
 		};
 		const scroll = () => {

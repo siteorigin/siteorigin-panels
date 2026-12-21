@@ -1,7 +1,7 @@
-import type { Piece, OtherLayouts } from './exchange.ts';
+import { changesAudience, type Piece, type OtherLayouts } from './exchange.ts';
 import { widgetTitle } from './config.ts';
 import { addresses, columnAt, sameColumn, type Page, type Target } from './layout.ts';
-import { Button, Dialog, Message, columnName, rowName } from './ui.tsx';
+import { Button, ConfirmAudience, Dialog, Message, columnName, rowName } from './ui.tsx';
 
 const { sprintf } = wp.i18n;
 const { useState } = wp.element;
@@ -146,6 +146,7 @@ export function MoveDialog({
 	from,
 	allowNewRow,
 	otherLayouts,
+	audience,
 	close,
 	apply,
 }: {
@@ -154,6 +155,7 @@ export function MoveDialog({
 	from: Target;
 	allowNewRow: boolean;
 	otherLayouts?: OtherLayouts;
+	audience?: () => unknown[];
 	close: () => void;
 	apply: (to: Target) => void;
 }) {
@@ -162,6 +164,7 @@ export function MoveDialog({
 	const [id, open] = useState('');
 	const [copy, keep] = useState(false);
 	const [failed, fail] = useState(false);
+	const [review, warn] = useState(false);
 	const other = options.find((layout) => layout.id === id);
 	function selectLayout(next: string) {
 		const layout = options.find((item) => item.id === next)?.page;
@@ -187,6 +190,15 @@ export function MoveDialog({
 			// Leave the original positions visible if another editor changed them.
 		}
 		fail(true);
+	}
+	function submit() {
+		if (
+			other
+				? other.requiresReview(selected)
+				: changesAudience(page, kind, from, selected, audience?.())
+		)
+			warn(true);
+		else confirm();
 	}
 
 	const title =
@@ -215,7 +227,7 @@ export function MoveDialog({
 								sameColumn(from, selected) &&
 								selected.position === from.position)
 						}
-						onClick={confirm}
+						onClick={submit}
 					>
 						{copy
 							? wp.i18n.__('Copy', 'siteorigin-panels')
@@ -288,6 +300,16 @@ export function MoveDialog({
 					</Message>
 				)}
 			</div>
+			{review && (
+				<ConfirmAudience
+					copy={copy}
+					cancel={() => warn(false)}
+					ok={() => {
+						warn(false);
+						confirm();
+					}}
+				/>
+			)}
 		</Dialog>
 	);
 }

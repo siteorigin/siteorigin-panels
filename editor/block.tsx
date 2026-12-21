@@ -1,4 +1,4 @@
-import { hasOtherLayouts, otherLayouts } from './block-transfer.ts';
+import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
 import { permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
@@ -281,6 +281,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					commands={api}
 					owner={owner}
 					kind="block"
+					audience={() => audienceScope(registry.select('core/block-editor'), clientId)}
 					exportName={exportName}
 					otherLayouts={shared ? otherLayouts(registry, clientId, supports) : undefined}
 					toggleSelection={toggleSelection}

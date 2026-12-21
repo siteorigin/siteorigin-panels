@@ -50,14 +50,14 @@ import {
 	type Widget,
 } from './layout.ts';
 import { MoveDialog } from './placement.tsx';
-import type { Piece, OtherLayouts } from './exchange.ts';
+import { changesAudience, type Piece, type OtherLayouts } from './exchange.ts';
 import { LayoutLibrary, HistoryDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
 import { ExistingContent } from './reconstruct.tsx';
 import { copy } from './clipboard.ts';
 import { download, downloadSource } from './transfer.ts';
-import { Busy, Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
+import { Busy, Button, Confirm, ConfirmAudience, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
 import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
 import type { ValidationHost } from './validation.ts';
@@ -74,6 +74,7 @@ type Modal =
 	| { kind: 'history' }
 	| { kind: 'paste' | 'library'; to?: Target }
 	| { kind: 'delete'; label: string; action: () => void }
+	| { kind: 'audience'; action: () => void }
 	| { kind: 'convert'; intent: 'block' | 'classic' }
 	| { kind: 'existing'; content: string }
 	| { kind: 'core' };
@@ -104,6 +105,7 @@ type Host = {
 	exportName?: () => string | undefined;
 	toBlocks?: (layout: Page) => void;
 	otherLayouts?: OtherLayouts;
+	audience?: () => unknown[];
 	save?: () => void | Promise<void>;
 	validationHost?: ValidationHost;
 	toggleSelection?: (enabled: boolean) => void;
@@ -259,6 +261,7 @@ function Editor({
 	exportName,
 	toBlocks,
 	otherLayouts,
+	audience,
 	save,
 	validationHost,
 	supports: controls,
@@ -553,6 +556,7 @@ function Editor({
 			case 'row':
 				return (
 					<RowDialog
+						audience={audience}
 						savePreference={savePreference}
 						row={state.index === undefined ? undefined : page.rows[state.index]}
 						initialStyles={state.styles}
@@ -633,6 +637,7 @@ function Editor({
 			case 'move':
 				return (
 					<MoveDialog
+						audience={audience}
 						otherLayouts={otherLayouts}
 						page={page}
 						from={state.from}
@@ -725,6 +730,8 @@ function Editor({
 						}}
 					/>
 				);
+			case 'audience':
+				return <ConfirmAudience cancel={close} ok={state.action} />;
 			case 'delete':
 				return (
 					<Confirm
@@ -935,7 +942,17 @@ function Editor({
 			editColumn={(where) => open({ kind: 'column', where })}
 			addWidget={begin}
 			editWidget={editWidget}
-			moveWidget={(from) => open({ kind: 'move', piece: 'widget', from })}
+			moveWidget={(from, to) => {
+				if (!to) return open({ kind: 'move', piece: 'widget', from });
+				const action = () =>
+					apply(
+						widgetMove(page, from, to),
+						wp.i18n.__('Move widget', 'siteorigin-panels'),
+					);
+				if (changesAudience(page, 'widget', from, to, audience?.()))
+					open({ kind: 'audience', action });
+				else action();
+			}}
 			moveColumn={(from) =>
 				open({ kind: 'move', piece: 'column', from: { ...from, position: 0 } })
 			}

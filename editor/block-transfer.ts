@@ -1,5 +1,11 @@
 import { blockName, widgetSubtitle, widgetTitle } from './config.ts';
-import { exchange, locked, type OtherLayout, type OtherLayouts } from './exchange.ts';
+import {
+	changesAudience,
+	exchange,
+	locked,
+	type OtherLayout,
+	type OtherLayouts,
+} from './exchange.ts';
 import { detached, fields, read, string, write, type Data, type Page } from './layout.ts';
 import { allowedChange, type Supports } from './supports.ts';
 
@@ -97,8 +103,16 @@ function describe(block: Block, page: Page, index: number) {
 		(!page.rows.length ? wp.i18n.__('Empty layout', 'siteorigin-panels') : '');
 	return name ? title + ' · ' + name.slice(0, 72) : title;
 }
-function fingerprint(block: Block | null) {
-	return JSON.stringify(block?.attributes.panelsData ?? false);
+export function audienceScope(blocks: Selectors, id: string) {
+	return [id, ...(blocks.getBlockParents?.(id) ?? [])].map(
+		(key) => blocks.getBlock(key)?.attributes.siteoriginPremium,
+	);
+}
+function fingerprint(blocks: Selectors, id: string) {
+	return JSON.stringify([
+		blocks.getBlock(id)?.attributes.panelsData ?? false,
+		audienceScope(blocks, id),
+	]);
 }
 function attributes(page: Page) {
 	return { panelsData: detached(write(page)), soFallback: undefined, contentPreview: undefined };
@@ -111,7 +125,8 @@ export function otherLayouts(registry: Registry, id: string, supports: Supports)
 		const blocks = registry.select(store);
 		const root = blocks.getBlockRootClientId(id);
 		if (!shared(blocks, id, root)) return [];
-		const start = fingerprint(blocks.getBlock(id));
+		const start = fingerprint(blocks, id);
+		const sourceScope = audienceScope(blocks, id);
 		const options: OtherLayout[] = [];
 		const ids = blocks
 			.getBlockOrder(root)
@@ -126,18 +141,21 @@ export function otherLayouts(registry: Registry, id: string, supports: Supports)
 			} catch {
 				return;
 			}
-			const original = fingerprint(target);
+			const original = fingerprint(blocks, other);
+			const targetScope = audienceScope(blocks, other);
 			options.push({
 				id: other,
 				title: describe(target, page, index),
 				page,
+				requiresReview: (to) =>
+					changesAudience(source, kind, from, to, sourceScope, page, targetScope),
 				place(to, copy) {
 					const current = registry.select(store);
 					if (
 						!shared(current, id, root) ||
 						!editable(current, other, root) ||
-						start !== fingerprint(current.getBlock(id)) ||
-						original !== fingerprint(current.getBlock(other))
+						start !== fingerprint(current, id) ||
+						original !== fingerprint(current, other)
 					)
 						return false;
 					const pair = exchange(source, page, kind, from, to, copy);

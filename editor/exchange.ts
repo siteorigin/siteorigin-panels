@@ -1,3 +1,4 @@
+import { losesRule } from './audience.ts';
 import {
 	LayoutError,
 	bool,
@@ -19,6 +20,7 @@ import {
 	widgetInsert,
 	type Column,
 	type Page,
+	type Row,
 	type Target,
 	type Widget,
 } from './layout.ts';
@@ -28,11 +30,59 @@ export type OtherLayout = {
 	id: string;
 	title: string;
 	page: Page;
+	requiresReview: (to: Target) => boolean;
 	place: (to: Target, copy: boolean) => boolean;
 };
 export type OtherLayouts = (page: Page, kind: Piece, from: Target) => OtherLayout[];
 
 const nested = 'SiteOrigin_Panels_Widgets_Layout';
+
+/** Compare the inherited permissions, including rules carried into the
+ * destination by the row, column or widget that is actually moving. */
+export function changesAudience(
+	source: Page,
+	kind: Piece,
+	from: Target,
+	to: Target,
+	sourceScope: unknown[] = [],
+	target: Page = source,
+	targetScope = sourceScope,
+) {
+	const row = source.rows[from.row];
+	const dest = target.rows[to.row];
+	if (kind === 'row') return losesRule(sourceScope, [...targetScope, row.fields.style]);
+	const column = row.columns[from.column];
+	const original = [...sourceScope, row.fields.style];
+	const next = [...targetScope, dest?.fields.style];
+	if (kind === 'column') return losesRule(original, [...next, column.fields.style]);
+	const item = column.widgets[from.position];
+	return losesRule(
+		[...original, column.fields.style],
+		[
+			...next,
+			dest?.columns[to.column]?.fields.style,
+			item.info.style,
+			item.instance.siteoriginPremium,
+		],
+	);
+}
+
+/** Reducing a row's column count also moves its overflow widgets. */
+export function mergeChangesAudience(row: Row, next: Row, scope: unknown[] = []) {
+	if (row.columns.length <= next.columns.length) return false;
+	const destination = next.columns[next.columns.length - 1];
+	const target = [...scope, next.fields.style, destination?.fields.style];
+	return row.columns
+		.slice(next.columns.length)
+		.some((column) =>
+			column.widgets.some((item) =>
+				losesRule(
+					[row.fields.style, column.fields.style],
+					[...target, item.info.style, item.instance.siteoriginPremium],
+				),
+			),
+		);
+}
 
 export function locked(source: Page, kind: Piece, at: Target): boolean {
 	const frozen = (widget: Widget) => bool(widget.info.read_only);

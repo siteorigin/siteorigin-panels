@@ -110,3 +110,57 @@ export function inheritedAudience(blocks: Blocks | undefined, clientId: string) 
 		?.getBlockParents?.(clientId)
 		?.some((id) => conditional(blocks.getBlockAttributes?.(id)?.siteoriginPremium));
 }
+
+/** Project only active audience rules. Color, spacing, animation and screen
+ * choices may differ between two places with the same readership. */
+function rules(value: unknown): string[] {
+	if (!conditional(value)) return [];
+	const style = fields(value);
+	if (enabled(style.disable_row) || enabled(style.disable_widget)) return ['hidden'];
+	const result: string[] = [];
+	for (const name of ['disable_logged_in', 'disable_logged_out'])
+		if (enabled(style[name])) result.push(name);
+	const group = fields(style.toggle_user_role);
+	const roles = group.roles ?? style.toggle_user_role_roles;
+	if (present(roles) && active(style.toggle_user_role)) {
+		const ids =
+			typeof roles === 'object' && roles
+				? Object.entries(roles).map(([key, id]) => (id === true ? key : String(id)))
+				: [String(roles)];
+		const mode = group.toggle_display ?? style.toggle_user_role_toggle_display ?? 'show';
+		result.push(JSON.stringify(['roles', mode, [...new Set(ids)].sort()]));
+	}
+	if (style.toggle_scheduling == null || active(style.toggle_scheduling)) {
+		const schedule = fields(style.toggle_scheduling);
+		const get = (key: string) =>
+			style['toggle_scheduling_' + key] ?? schedule[key] ?? style[key];
+		const from = get('toggle_date_from'),
+			until = get('toggle_date_to');
+		if (present(from) || present(until))
+			result.push(
+				JSON.stringify([
+					'date',
+					get('toggle_display') || 'show',
+					from || '',
+					(from && get('toggle_time_from')) || '',
+					until || '',
+					(until && get('toggle_time_to')) || '',
+				]),
+			);
+	}
+	return result;
+}
+
+/** No prompt for equivalent destinations or when the item retains the
+ * restriction itself. Different active dates or roles need a human decision. */
+export function losesRule(before: unknown[], after: unknown[]) {
+	const inherited = before.flatMap(rules);
+	if (!inherited.length) return false;
+	const remaining = new Set(after.flatMap(rules));
+	if (
+		remaining.has('hidden') ||
+		(remaining.has('disable_logged_in') && remaining.has('disable_logged_out'))
+	)
+		return false;
+	return inherited.some((rule) => !remaining.has(rule));
+}

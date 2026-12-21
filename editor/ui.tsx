@@ -325,6 +325,36 @@ export function Confirm({
 	);
 }
 
+export function ConfirmAudience({
+	copy,
+	ok,
+	cancel,
+}: {
+	copy?: boolean;
+	ok: () => void;
+	cancel: () => void;
+}) {
+	return (
+		<Confirm
+			warning
+			title={wp.i18n.__('Change who can see this content?', 'siteorigin-panels')}
+			accept={
+				copy
+					? wp.i18n.__('Copy anyway', 'siteorigin-panels')
+					: wp.i18n.__('Move anyway', 'siteorigin-panels')
+			}
+			ok={ok}
+			cancel={cancel}
+		>
+			<p>
+				{wp.i18n.__(
+					'The destination does not have the same visibility rules. More people may be able to see this content after you save.',
+					'siteorigin-panels',
+				)}
+			</p>
+		</Confirm>
+	);
+}
 export function rowName(index: number, label?: unknown) {
 	return (
 		(typeof label === 'string' && label.trim()) ||

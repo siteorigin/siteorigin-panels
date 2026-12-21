@@ -765,3 +765,148 @@ test(
 		);
 	},
 );
+
+test(
+	'Moving widgets across row rules or merging restricted columns requires a targeted confirmation',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const original = {
+			grids: [{ cells: 2, style: { disable_logged_out: true } }, { cells: 1 }],
+			grid_cells: [
+				{ grid: 0, weight: 0.5 },
+				{ grid: 0, weight: 0.5 },
+				{ grid: 1, weight: 1 },
+			],
+			widgets: [
+				{
+					title: 'Club',
+					text: 'Club details',
+					panels_info: { class: 'WP_Widget_Text', id: 0, grid: 0, cell: 0 },
+				},
+			],
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), original);
+		const modal = dialog(page);
+		const location = async () => {
+			const { grid, cell } = (await layout(page)).widgets[0].panels_info;
+			return [grid, cell];
+		};
+		const pick = (name, value) =>
+			modal.getByRole('combobox', { name, exact: true }).selectOption(String(value));
+		const review = control(modal, 'Move anyway');
+		await menu(board, 'Text actions', 'Move to…');
+		await pick('Destination', 1);
+		await apply(page);
+		assert.deepEqual(await location(), [0, 1]);
+		assert.equal(await modal.count(), 0);
+		await menu(board, 'Text actions', 'Move to…');
+		await pick('Destination', 2);
+		await apply(page);
+		await review.waitFor();
+		assert.deepEqual(await location(), [0, 1]);
+		await control(modal, 'Cancel').click();
+		assert.equal(await modal.getByRole('combobox', { name: 'Destination' }).inputValue(), '2');
+		await apply(page);
+		await review.click();
+		assert.deepEqual(await location(), [1, 0]);
+		await control(board, 'Undo').click();
+		const drag = () =>
+			board.locator('.sop-card .sop-handle').dragTo(board.locator('.sop-column').last());
+		await drag();
+		await review.waitFor();
+		assert.deepEqual(await location(), [0, 1]);
+		await page.keyboard.press('Escape');
+		await modal.waitFor({ state: 'hidden' });
+		await drag();
+		await review.click();
+		assert.deepEqual(await location(), [1, 0]);
+		await control(board, 'Undo').click();
+		const current = await layout(page);
+		current.grid_cells[1].style = { toggle_scheduling_toggle_date_to: '2028-01-01' };
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), current);
+		await control(board, 'Edit Row 1').click();
+		await pick('Number of columns', 1);
+		await apply(page);
+		await review.waitFor();
+		assert.deepEqual(await location(), [0, 1]);
+		await control(modal, 'Cancel').click();
+		assert.equal(
+			await modal.getByRole('combobox', { name: 'Number of columns' }).inputValue(),
+			'1',
+		);
+		await apply(page);
+		await review.click();
+		assert.deepEqual(await location(), [0, 0]);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), current);
+	},
+);
+test(
+	'Moving or copying a row between Layout blocks checks their audience again before committing',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const ids = await page.evaluate((name) => {
+			const row = (title, siteoriginPremium) =>
+				wp.blocks.createBlock(name, {
+					siteoriginPremium,
+					panelsData: {
+						grids: [{ cells: 1 }],
+						grid_cells: [{ grid: 0, weight: 1 }],
+						widgets: [
+							{
+								title,
+								text: title,
+								panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+							},
+						],
+					},
+				});
+			const settings = { disable_logged_out: true };
+			const source = row('Members', settings),
+				dest = row('Other', {});
+			wp.data.dispatch('core/block-editor').resetBlocks([source, dest]);
+			return [source.clientId, dest.clientId];
+		}, blockName);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const count = async () =>
+			(await getBlocks(page)).map((item) => item.attributes.panelsData.widgets.length);
+		const modal = dialog(page);
+		async function pick(copy = false) {
+			await menu(board, 'Row 1 actions', 'Move row to…');
+			await modal.getByRole('combobox', { name: 'Layout block' }).selectOption(ids[1]);
+			if (copy)
+				await modal.getByRole('checkbox', { name: 'Keep a copy in this layout' }).check();
+			await apply(page);
+		}
+		await pick(true);
+		await control(modal, 'Copy anyway').waitFor();
+		assert.deepEqual(await count(), [1, 1]);
+		await control(modal, 'Cancel').click();
+		await control(modal, 'Cancel').click();
+		await pick();
+		await control(modal, 'Move anyway').waitFor();
+		assert.deepEqual(await count(), [1, 1]);
+		await page.evaluate(
+			(id) =>
+				wp.data.dispatch('core/block-editor').updateBlockAttributes(id, {
+					siteoriginPremium: { disable_logged_out: '1', disable_mobile: true },
+				}),
+			ids[1],
+		);
+		await control(modal, 'Move anyway').click();
+		await modal.getByText(/could not be updated together/).waitFor();
+		assert.deepEqual(await count(), [1, 1]);
+		await control(modal, 'Cancel').click();
+		await pick();
+		await modal.waitFor({ state: 'hidden' });
+		assert.deepEqual(await count(), [0, 2]);
+		await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		assert.deepEqual(await count(), [1, 1]);
+	},
+);

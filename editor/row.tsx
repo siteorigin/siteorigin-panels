@@ -11,8 +11,10 @@ import {
 	type Row,
 } from './layout.ts';
 import { Styles } from './styles.tsx';
+import { mergeChangesAudience } from './exchange.ts';
 import {
 	Button,
+	ConfirmAudience,
 	Dialog,
 	Icon,
 	Message,
@@ -25,6 +27,7 @@ const { sprintf } = wp.i18n;
 const { useState, useRef } = wp.element;
 type RowInput = {
 	row?: Row;
+	audience?: () => unknown[];
 	initialColumn?: number;
 	close: () => void;
 	apply: (row: Row) => void;
@@ -230,6 +233,7 @@ function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (ro
 
 export function RowDialog({
 	row,
+	audience,
 	initialColumn = 0,
 	savePreference,
 	initialStyles = false,
@@ -254,6 +258,7 @@ export function RowDialog({
 	const [reverse, flip] = useState(base.fields.ratio_direction === 'right');
 	const [dirty, touched] = useState(false);
 	const [confirmExit, setExit] = useState(false);
+	const [review, warn] = useState(false);
 	const values = weights(current);
 	const labelColor = rowColorKey(current.fields.color_label);
 	const column = current.columns[selected];
@@ -319,7 +324,11 @@ export function RowDialog({
 					<Button
 						icon={row ? 'check' : 'add'}
 						tone="primary"
-						onClick={() => apply(base)}
+						onClick={() => {
+							if (row && narrowed && mergeChangesAudience(row, base, audience?.()))
+								warn(true);
+							else apply(base);
+						}}
 						disabled={count === 0 || savePreference?.busy}
 					>
 						{savePreference?.checked
@@ -630,6 +639,7 @@ export function RowDialog({
 					</>
 				)}
 			</div>
+			{review && <ConfirmAudience cancel={() => warn(false)} ok={() => apply(base)} />}
 			{confirmExit && (
 				<Dialog
 					type="confirm"

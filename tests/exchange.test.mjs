@@ -111,3 +111,49 @@ test('A rejected destination or locked widget never removes its original group',
 		assert.deepEqual(write(recipient), after);
 	}
 });
+
+test('Placements prompt only when a row, column or Layout rule no longer protects the moved content', async () => {
+	const { changesAudience, mergeChangesAudience } = await import('../editor/exchange.ts');
+	const { resizeRow } = await import('../editor/layout.ts');
+	const page = sample();
+	const block = { disable_logged_out: true };
+	const style = { toggle_user_role: { roles: ['reader', 'member'], toggle_display: 'show' } };
+	const equivalent = {
+		toggle_user_role: true,
+		toggle_user_role_roles: { member: 'member', reader: 'reader' },
+		animation_type: 'pulse',
+	};
+	const row = page.rows[0];
+	row.fields.style = block;
+	row.columns[0].fields.style = style;
+	const next = { ...origin, row: 1 };
+	assert.equal(changesAudience(page, 'widget', origin, origin), false);
+	assert.equal(changesAudience(page, 'row', origin, next), false);
+	assert.equal(changesAudience(page, 'widget', origin, next), true);
+	assert.equal(changesAudience(page, 'column', origin, next), true);
+	assert.equal(changesAudience(page, 'column', origin, next, [block]), false);
+	assert.equal(changesAudience(page, 'widget', origin, next, [block]), true);
+	assert.equal(changesAudience(page, 'widget', origin, next, [block, equivalent]), false);
+	assert.equal(
+		changesAudience(page, 'row', origin, origin, [block], emptyPage(), []),
+		false,
+		'The row carries its own account rule',
+	);
+	assert.equal(changesAudience(page, 'row', origin, origin, [style], emptyPage(), []), true);
+	const target = sample('Bay');
+	target.rows[0].fields.style = block;
+	target.rows[0].columns[0].fields.style = equivalent;
+	assert.equal(changesAudience(page, 'widget', origin, origin, [], target, []), false);
+	target.rows[0].columns[0].fields.style = {
+		...equivalent,
+		toggle_user_role_toggle_display: 'hide',
+	};
+	assert.equal(changesAudience(page, 'widget', origin, origin, [], target, []), true);
+	const expanded = resizeRow(row, [0.5, 0.5]);
+	expanded.columns.reverse();
+	const narrowed = resizeRow(expanded, [1]);
+	assert.equal(mergeChangesAudience(expanded, narrowed), true);
+	assert.equal(mergeChangesAudience(expanded, narrowed, [equivalent]), false);
+	narrowed.columns[0].fields.style = equivalent;
+	assert.equal(mergeChangesAudience(expanded, narrowed), false);
+});
