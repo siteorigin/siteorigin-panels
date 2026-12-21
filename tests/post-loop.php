@@ -97,6 +97,25 @@ try {
 	$expect( strpos( $html, $names[0] ) !== false && strpos( $html, $names[2] ) === false && end( $observed )[1] === 35, 'Two widgets consumed the same page number.' );
 	$expect( $widget::get_current_pagination_id() === null, 'The current pagination ID leaked.' );
 	remove_filter( 'siteorigin_panels_post_loop_custom_pagination', '__return_true' );
+	$window  = array(
+		'post__in'            => $ids,
+		'post_type'           => 'post',
+		'orderby'             => 'post__in',
+		'posts_per_page'      => 1,
+		'offset'              => 1,
+		'paged'               => 2,
+		'posts_limit'         => 2,
+		'ignore_sticky_posts' => true,
+	);
+	$limited = LoopQuery::run( $window );
+	$expect( $limited->posts[0]->ID === $ids[2] && $limited->max_num_pages === 2, 'An offset repeated the first page of results.' );
+	$window['paged'] = 3;
+	$expect( ! LoopQuery::run( $window )->have_posts(), 'A page beyond the limit repeated earlier posts.' );
+	$window['posts_per_page'] = 2;
+	$window['paged']          = 1;
+	$window['posts_limit']    = 1;
+	$limited                  = LoopQuery::run( $window );
+	$expect( $limited->post_count === 1 && $limited->posts[0]->ID === $ids[1] && $limited->found_posts === 1, 'A short result limit was ignored.' );
 	$instance['posts_per_page'] = 3;
 	update_option( 'sticky_posts', array( $ids[0] ) );
 	$instance['sticky'] = 'only';

@@ -197,4 +197,37 @@ final class LoopQuery {
 		$query = apply_filters( 'siteorigin_panels_postloop_query_args', $query, $instance );
 		return (array) apply_filters( 'siteorigin_panels_post_loop_query_args', $query, $instance );
 	}
+
+	/** Core treats an offset as absolute, even on the second and later pages. */
+	public static function run( array $query ): \WP_Query {
+		$offset = max( 0, (int) ( $query['offset'] ?? 0 ) );
+		$limit  = (int) ( $query['posts_limit'] ?? 0 );
+		if ( $limit < 1 && ! $offset ) {
+			unset( $query['offset'] );
+			return new \WP_Query( $query );
+		}
+		$page    = max( 1, (int) ( $query['paged'] ?? 1 ) );
+		$perPage = (int) ( $query['posts_per_page'] ?? get_option( 'posts_per_page' ) );
+		$from    = max( 0, $perPage ) * ( $page - 1 );
+		if ( $limit > 0 && $from >= $limit ) {
+			$empty = new \WP_Query();
+			$empty->parse_query( $query );
+			$empty->posts = array();
+			return $empty;
+		}
+		if ( $perPage < 1 && $limit > 0 ) {
+			$query['posts_per_page'] = $limit;
+		}
+		$query['offset'] = $offset + $from;
+		$loop            = new \WP_Query( $query );
+		$total           = max( 0, (int) $loop->found_posts - $offset );
+		if ( $limit > 0 ) {
+			$total            = min( $total, $limit );
+			$loop->posts      = array_slice( (array) $loop->posts, 0, $limit - $from );
+			$loop->post_count = count( $loop->posts );
+		}
+		$loop->found_posts   = $total;
+		$loop->max_num_pages = $perPage > 0 ? (int) ceil( $total / $perPage ) : (int) ( $total > 0 );
+		return $loop;
+	}
 }

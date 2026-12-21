@@ -252,7 +252,7 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 		self::$current        = $instance;
 		try {
 			$settings = LoopQuery::args( $instance, self::$pagination );
-			$loop     = new WP_Query( $settings );
+			$loop     = LoopQuery::run( $settings );
 			self::visible( $loop );
 			$path = $instance['template'] !== '' ? LoopTemplates::find( $instance['template'] ) : '';
 			if ( ! $loop->post_count && ! $path ) {
