@@ -3042,3 +3042,71 @@ test(
 		assert.equal(restored.grid_cells[3].style.padding, '7px');
 	},
 );
+
+test(
+	'Widgets Bundle visual editor captures the final keystroke and preserves original HTML in both editors',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			let board = block ? await gutenberg(page) : await draft(page);
+			const enabled = await page.evaluate(() =>
+				window.SiteOriginWidgets?.hasWidget('SiteOrigin_Widget_Editor_Widget'),
+			);
+			if (!enabled)
+				return t.skip(
+					'Activate SiteOrigin Editor in Widgets Bundle to exercise the visual editor.',
+				);
+			if (block) await insert(page);
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').first().click();
+			await dialog(page)
+				.locator('[data-so-widget="SiteOrigin_Widget_Editor_Widget"]')
+				.click();
+			const rich = dialog(page).locator('[data-field="text"] .sowb-rich-editor');
+			const html = control(rich, 'HTML');
+			const editor = rich.locator('textarea');
+			await html.click();
+			const original = '<p>Black <em>oystercatcher</em></p>';
+			await editor.fill(original);
+			await control(rich, 'Visual').click();
+			const body = rich.frameLocator('.sowb-visual iframe').locator('body');
+			await body.getByText('oystercatcher').waitFor();
+			await body.click();
+			await page.keyboard.press('Control+End');
+			await page.keyboard.type(' off the rocks');
+			await apply(page);
+			const value = async () => {
+				const layoutData = block
+					? (await getBlocks(page))[0].attributes.panelsData
+					: await layout(page);
+				return layoutData.widgets[0].text;
+			};
+			await board.locator('.sop-card-main').waitFor();
+			assert.match(await value(), /off the rocks/);
+			await board.locator('.sop-card-main').click();
+			await html.click();
+			const source = '<p>  Morning <strong>light</strong>  </p>' + '\n\n' + '[gull id="73"]';
+			await editor.fill(source);
+			await apply(page);
+			assert.equal(await value(), source);
+			if (block) board = await gutenberg(page, await saveBlock(page));
+			else await saveClassic(page);
+			await board.waitFor();
+			assert.equal(await value(), source);
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+			await board.locator('.sop-card-main').click();
+			await control(rich, 'Visual').click();
+			await body.getByText('light').waitFor();
+			await html.click();
+			assert.equal(
+				await editor.inputValue(),
+				source,
+				'An untouched visual tab must not normalize source markup',
+			);
+			await apply(page);
+			assert.equal(await value(), source);
+		}
+	},
+);
