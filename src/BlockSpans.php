@@ -70,27 +70,37 @@ final class BlockSpans {
 	 * become lists. Recover only container types from the submitted delimiter.
 	 * All keys and values come from the validated result, including removals.
 	 */
-	private static function containers( array $clean, $source, int $depth = 0 ) {
+	private static function containers( $clean, $source, int $depth = 0, &$changed = null ) {
 		if ( $depth > 256 || ( ! is_array( $source ) && ! ( $source instanceof \stdClass ) ) ) {
 			return $clean;
 		}
-		$keys = (array) $source;
+		$object = $clean instanceof \stdClass;
+		$clean  = (array) $clean;
+		$keys   = (array) $source;
 		foreach ( $clean as $name => $value ) {
-			if ( is_array( $value ) && isset( $keys[ $name ] ) ) {
-				$clean[ $name ] = self::containers( $value, $keys[ $name ], $depth + 1 );
+			if ( ( is_array( $value ) || $value instanceof \stdClass ) && isset( $keys[ $name ] ) ) {
+				$clean[ $name ] = self::containers( $value, $keys[ $name ], $depth + 1, $changed );
 			}
+		}
+		if ( $object ) {
+			return (object) $clean;
 		}
 		if ( $depth && $source instanceof \stdClass && ( ! $clean || array_key_exists( 0, $keys ) ) &&
 			array_keys( $clean ) === array_keys( $keys ) ) {
+			$changed = true;
 			return (object) $clean;
 		}
 		return $clean;
 	}
 
+	private static function hasMaps( string $opening ): bool {
+		return (bool) preg_match( '/\{\s*(?:\}|"(?:0|\\\\u0030)"\s*:)/', $opening );
+	}
+
 	private static function encode( array $block, string $opening ): string {
 		$first = strpos( $opening, '{' );
 		$last  = strrpos( $opening, '}' );
-		if ( $first !== false && $last > $first && preg_match( '/\{\s*(?:\}|"(?:0|\\\\u0030)"\s*:)|"panelsData"\s*:\s*"/', $opening ) ) {
+		if ( $first !== false && $last > $first && ( self::hasMaps( $opening ) || preg_match( '/"panelsData"\s*:\s*"/', $opening ) ) ) {
 			$json  = substr( $opening, $first, $last - $first + 1 );
 			$input = json_decode( $json, false, 512, JSON_BIGINT_AS_STRING );
 			if ( $input instanceof \stdClass ) {
@@ -103,6 +113,77 @@ final class BlockSpans {
 			}
 		}
 		return serialize_block( $block );
+	}
+
+	/** The core hooked-block pass on REST reads can also coerce objects to lists. */
+	public static function editResponse( $response, $post, $request ) {
+		$body = $response->data['content']['raw'] ?? null;
+		if ( ( $request['context'] ?? '' ) !== 'edit' || ! is_string( $body ) || ! ( $post instanceof \WP_Post ) ||
+			$body === $post->post_content || ! current_user_can( 'edit_post', $post->ID ) ) {
+			return $response;
+		}
+		$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
+		return $response;
+	}
+
+	/** Reconcile core block hooks and KSES reserialization without undoing either. */
+	public static function restoreMaps( string $source, string $body ): string {
+		if ( $body === $source || $source === '' || ! has_block( Editor::BLOCK, $body ) || ! self::hasMaps( $source ) ) {
+			return $body;
+		}
+		$saved   = self::attributes( $source );
+		$current = self::attributes( $body );
+		if ( count( $saved ) !== count( $current ) ) {
+			return $body;
+		}
+		$out    = '';
+		$cursor = 0;
+		foreach ( $current as $index => $range ) {
+			list( $start, $json ) = $range;
+			$old                  = $saved[ $index ][1];
+			if ( $old === $json || ! self::hasMaps( $old ) ) {
+				continue;
+			}
+			$prior = json_decode( $old, true, 512, JSON_BIGINT_AS_STRING );
+			$now   = json_decode( $json, true, 512, JSON_BIGINT_AS_STRING );
+			if ( ! isset( $prior['panelsData'] ) || $prior['panelsData'] !== ( $now['panelsData'] ?? null ) ) {
+				continue;
+			}
+			// Keep new hook metadata, removals and translated values. Never replace
+			// the response with the database content or touch a sibling's bytes.
+			$before = json_decode( $old );
+			$attrs  = json_decode( $json );
+			if ( ! ( $before instanceof \stdClass ) || ! ( $attrs instanceof \stdClass ) ) {
+				continue;
+			}
+			$changed = false;
+			$fixed   = self::containers( $attrs, $before, 0, $changed );
+			if ( ! $changed ) {
+				continue;
+			}
+			$encoded = serialize_block_attributes( (array) $fixed );
+			if ( json_decode( $encoded, true, 512, JSON_BIGINT_AS_STRING ) !== $now ) {
+				continue;
+			}
+			$out   .= substr( $body, $cursor, $start - $cursor ) . $encoded;
+			$cursor = $start + strlen( $json );
+		}
+		return $cursor ? $out . substr( $body, $cursor ) : $body;
+	}
+
+	private static function attributes( string $body ): array {
+		$ranges = array();
+		foreach ( self::delimiters( $body ) as $entry ) {
+			list( $kind, $at, $length ) = $entry;
+			if ( $kind === 'closer' ) {
+				continue;
+			}
+			$token    = substr( $body, $at, $length );
+			$first    = strpos( $token, '{' );
+			$end      = strrpos( $token, '}' );
+			$ranges[] = $first !== false && $end > $first ? array( $at + $first, substr( $token, $first, $end - $first + 1 ) ) : array( $at, '' );
+		}
+		return $ranges;
 	}
 
 	private static function replace( string $body, array $queue ): string {

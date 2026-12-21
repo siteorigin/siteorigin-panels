@@ -2,6 +2,7 @@
 /** Run with wp eval-file tests/block-writes.php --user=<administrator> on a disposable install. */
 
 use SiteOrigin\Panels\BlockInputs;
+use SiteOrigin\Panels\BlockSpans;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Editor;
@@ -20,6 +21,10 @@ class SiteOrigin_Test_Query_Widget extends WP_Widget {
 	public function update( $new_instance, $old_instance ) {
 		++$this->updates;
 		return $new_instance;
+	}
+
+	public function widget( $args, $instance ) {
+		echo esc_html( $instance['plain'] ?? 'Query fixture' );
 	}
 }
 
@@ -242,6 +247,28 @@ try {
 		$checkShapes( get_post_field( 'post_content', $id, 'raw' ), 'Post write' );
 		$expect( Conversion::run( $id, 'refresh', true ) === $id, 'Failed to refresh a block with structured fields.' );
 		$checkShapes( get_post_field( 'post_content', $id, 'raw' ), 'In-place refresh' );
+		$raw       = get_post_field( 'post_content', $id, 'raw' );
+		$insert    = '<!-- wp:paragraph { "className" : "added" } --><p>Hooked</p><!-- /wp:paragraph -->';
+		$processed = $insert . serialize_blocks( parse_blocks( $raw ) );
+		$fixed     = BlockSpans::restoreMaps( $raw, $processed );
+		$checkShapes( $fixed, 'Matching hooked block' );
+		$expect( strpos( $fixed, $insert ) === 0, 'Restoring maps modified a hooked sibling.' );
+		$other = str_replace( 'emptyMap', 'differentData', $processed );
+		$expect( BlockSpans::restoreMaps( $raw, $other ) === $other, 'An unrelated layout acquired the wrong object types.' );
+		$expect( BlockSpans::restoreMaps( $raw, $processed . $processed ) === $processed . $processed, 'An ambiguous new Layout block received the old types.' );
+		$route          = '/wp/v2/pages/' . $id;
+		$get            = new WP_REST_Request( 'GET', $route );
+		$get['context'] = 'edit';
+		$open           = rest_do_request( $get );
+		$expect( $open->get_status() === 200, 'Could not read the editor document.' );
+		$checkShapes( $open->get_data()['content']['raw'], 'Editor read' );
+		$put            = new WP_REST_Request( 'POST', $route );
+		$put['context'] = 'edit';
+		$put['content'] = $insert . $open->get_data()['content']['raw'];
+		$written        = rest_do_request( $put );
+		$expect( $written->get_status() === 200, 'Could not save the editor document.' );
+		$checkShapes( $written->get_data()['content']['raw'], 'Editor write response' );
+		$checkShapes( get_post_field( 'post_content', $id, 'raw' ), 'Editor save' );
 	} finally {
 		remove_filter( 'widget_update_callback', $remove, 1000 );
 	}

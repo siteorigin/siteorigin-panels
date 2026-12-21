@@ -52,6 +52,7 @@ final class Blocks {
 	public static function rest() {
 		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
 			add_filter( 'rest_pre_insert_' . $type, array( self::class, 'check' ), 50, 2 );
+			add_filter( 'rest_prepare_' . $type, array( BlockSpans::class, 'editResponse' ), 90, 3 );
 		}
 	}
 
@@ -59,8 +60,13 @@ final class Blocks {
 		if ( is_wp_error( $post ) || ! is_string( $post->post_content ?? null ) || ! has_block( self::BLOCK_NAME, $post->post_content ) ) {
 			return $post;
 		}
-		$id  = (int) ( $post->ID ?? $request['id'] ?? 0 );
-		$key = self::writer( $id );
+		$id        = (int) ( $post->ID ?? $request['id'] ?? 0 );
+		$key       = self::writer( $id );
+		$requested = $request['content'] ?? '';
+		$requested = is_array( $requested ) ? ( $requested['raw'] ?? '' ) : $requested;
+		if ( is_string( $requested ) ) {
+			$post->post_content = BlockSpans::restoreMaps( $requested, $post->post_content );
+		}
 		if ( ( self::$restWrites[ $key ] ?? null ) === hash( 'sha256', $post->post_content ) ) {
 			return $post;
 		}
@@ -169,6 +175,11 @@ final class Blocks {
 		$original = is_string( $unfiltered['post_content'] ?? null ) ? wp_unslash( $unfiltered['post_content'] ) : '';
 		if ( ! has_block( self::BLOCK_NAME, $content ) && ! has_block( self::BLOCK_NAME, $original ) ) {
 			return $data;
+		}
+		$repaired = BlockSpans::restoreMaps( $original, $content );
+		if ( $repaired !== $content ) {
+			$content              = $repaired;
+			$data['post_content'] = wp_slash( $content );
 		}
 		$id     = (int) ( $postarr['ID'] ?? 0 );
 		$key    = self::writer( $id );

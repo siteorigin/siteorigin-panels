@@ -77,6 +77,7 @@ This record links older commits on the develop branch to observable behavior in 
 | ae83ef1c, 085ecc68, 93a93060 | Both grid and legacy layouts depend on the visitor direction. Render translated previews using the language attached to the post or the registered selection for an unsaved change, independently of account settings. | `tests/languages.php` tests WPML filter contracts and CSS, `tests/polylang.php` tests real translation groups. |
 | 6692962d, fc13e91e, 378b5db0 | JSON object maps and lists have different meanings to block extensions. Preserve their container types when core parses both into arrays, and rebuild only from values accepted by the widget. | `tests/block-writes.php` covers nested, serialized and numeric maps, provider removal, visibility and a conversion refresh. |
 | 08ee6774, Premium video-background | A Premium 1 video or an older theme can request the shared `fitvids` handle. Register a small responsive embed adapter, defer to a theme provider and avoid a global script on normal pages. | `tests/embeds.browser.mjs` covers old Premium, duplicate calls, exclusions, custom selectors, three widths and provider precedence. |
+| 03023ed5, a964fe1a, 3de4e2d0 | A stored block can have different container types in an edit response after WordPress runs block hooks. Repair only matching Layout delimiters across reads, writes and the KSES pass. Preserve the filtered data and additional hooked blocks. | `tests/block-writes.php` checks REST reopen and resave, including siblings and ambiguous insertions. |
 
 ## Reviewing changes
 
