@@ -8,29 +8,30 @@ use SiteOrigin\Panels\Historic;
 use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\LegacyFiles;
+use SiteOrigin\Panels\LoopQuery;
 
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/legacy-color.php';
 
 abstract class SiteOrigin_Panels_Widget extends WP_Widget {
-	public $origin_id;
-	public $origin_form;
+	protected $origin_id;
+	public $form_args;
 	public $sub_widgets = array();
-	private $demo;
+	protected $demo;
 
 	public function __construct( $name = '', $widget_options = array(), $control_options = array(), $form = array(), $demo = array() ) {
-		$key               = get_class( $this );
-		$slug              = Historic::WIDGETS[ $key ] ?? sanitize_key( str_replace( '_', '-', preg_replace( '/^SiteOrigin_Panels_Widget_/', '', $key ) ) );
-		$this->origin_id   = $slug;
-		$this->origin_form = $form ?: Historic::fields( $slug );
-		$this->demo        = $demo;
-		$prefix            = strpos( $key, 'SiteOrigin_Panels_Widgets_' ) === 0 ? 'siteorigin-panels-' : 'origin_';
+		$key             = get_class( $this );
+		$slug            = Historic::WIDGETS[ $key ] ?? sanitize_key( str_replace( '_', '-', preg_replace( '/^SiteOrigin_Panels_Widget_/', '', $key ) ) );
+		$this->origin_id = $slug;
+		$this->form_args = $form ?: Historic::fields( $slug );
+		$this->demo      = $demo;
+		$prefix          = strpos( $key, 'SiteOrigin_Panels_Widgets_' ) === 0 ? 'siteorigin-panels-' : 'origin_';
 		parent::__construct( $prefix . $slug, $name ?: ( Historic::names()[ $slug ] ?? $slug ), $widget_options, $control_options );
 	}
 
 	public function form( $instance ) {
-		$fields = $this->origin_form;
+		$fields = $this->form_args;
 		if ( $this->origin_id === 'gallery' ) {
 			$types                     = apply_filters( 'siteorigin_panels_gallery_types', array() );
 			$fields['size']['default'] = apply_filters( 'siteorigin_panels_gallery_default_size', '' );
@@ -81,7 +82,7 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	}
 
 	public function update( $new_instance, $old_instance ) {
-		return Historic::clean( $this->origin_form, (array) $new_instance ) + (array) $old_instance;
+		return Historic::clean( $this->form_args, (array) $new_instance ) + (array) $old_instance;
 	}
 
 	public function widget( $args, $instance ) {
@@ -120,6 +121,78 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 
 	public function get_widget_paths() {
 		return array_keys( static::get_widget_folders() );
+	}
+
+	/** Theme widgets may add the original six query fields to a custom form. */
+	public function add_post_query_fields() {
+		$choices = static function ( $label, $items ) {
+			return array(
+				'type'    => 'select',
+				'label'   => $label,
+				'options' => $items,
+			);
+		};
+		$types   = array();
+		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $type ) {
+			$types[ $type->name ] = $type->labels->name;
+		}
+		$this->form_args['query_post_type']      = $choices( __( 'Post type', 'siteorigin-panels' ), $types );
+		$this->form_args['query_posts_per_page'] = array(
+			'label'   => __( 'Posts per page', 'siteorigin-panels' ),
+			'type'    => 'number',
+			'default' => 10,
+		);
+		$this->form_args['query_orderby']        = $choices(
+			__( 'Order by', 'siteorigin-panels' ),
+			array(
+				'none'          => __( 'None', 'siteorigin-panels' ),
+				'ID'            => __( 'Post ID', 'siteorigin-panels' ),
+				'author'        => __( 'Author', 'siteorigin-panels' ),
+				'name'          => __( 'Name', 'siteorigin-panels' ),
+				'title'         => __( 'Title', 'siteorigin-panels' ),
+				'date'          => __( 'Date', 'siteorigin-panels' ),
+				'modified'      => __( 'Modified', 'siteorigin-panels' ),
+				'parent'        => __( 'Parent', 'siteorigin-panels' ),
+				'rand'          => __( 'Random', 'siteorigin-panels' ),
+				'comment_count' => __( 'Comment count', 'siteorigin-panels' ),
+				'menu_order'    => __( 'Menu order', 'siteorigin-panels' ),
+			)
+		);
+		$this->form_args['query_order']          = $choices(
+			__( 'Order', 'siteorigin-panels' ),
+			array(
+				'DESC' => __( 'Descending', 'siteorigin-panels' ),
+				'ASC'  => __( 'Ascending', 'siteorigin-panels' ),
+			)
+		);
+		$this->form_args['query_sticky']         = $choices(
+			__( 'Sticky posts', 'siteorigin-panels' ),
+			array(
+				''        => __( 'Default', 'siteorigin-panels' ),
+				'ignore'  => __( 'Ignore sticky status', 'siteorigin-panels' ),
+				'exclude' => __( 'Exclude sticky posts', 'siteorigin-panels' ),
+				'only'    => __( 'Only sticky posts', 'siteorigin-panels' ),
+			)
+		);
+		$this->form_args['query_additional']     = array(
+			'type'  => 'text',
+			'label' => __( 'Additional arguments', 'siteorigin-panels' ),
+		);
+	}
+
+	public static function get_query_posts( $instance ) {
+		$values = array();
+		foreach ( (array) $instance as $key => $value ) {
+			if ( strpos( $key, 'query_' ) === 0 ) {
+				$values[ substr( $key, 6 ) ] = $value;
+			}
+		}
+		$loop             = LoopQuery::run( LoopQuery::args( $values, $pagination, false ) );
+		$loop->posts      = array_values( array_filter( (array) $loop->posts, array( 'SiteOrigin_Panels_Widgets_PostLoop', 'viewer_can_read' ) ) );
+		$loop->post_count = count( $loop->posts );
+		$loop->post       = $loop->posts[0] ?? null;
+		$loop->rewind_posts();
+		return $loop;
 	}
 
 	public function get_style_presets( $style_id ) {

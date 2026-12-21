@@ -132,7 +132,7 @@ final class LoopQuery {
 		return max( 1, $page );
 	}
 
-	public static function args( array $instance, &$pagination ): array {
+	public static function args( array $instance, &$pagination, bool $excludeOwner = true ): array {
 		$source = self::selector( $instance );
 		$query  = array_intersect_key( $source, array_flip( self::SELECTOR ) );
 		if ( ! empty( $instance['posts'] ) && function_exists( 'siteorigin_widget_post_selector_process_query' ) ) {
@@ -182,7 +182,7 @@ final class LoopQuery {
 			}
 		}
 		$owner = $GLOBALS['siteorigin_panels_current_post'] ?? 0;
-		if ( apply_filters( 'siteorigin_panels_postloop_exclude_current_post', true, $instance ) && is_numeric( $owner ) && $owner > 0 ) {
+		if ( $excludeOwner && apply_filters( 'siteorigin_panels_postloop_exclude_current_post', true, $instance ) && is_numeric( $owner ) && $owner > 0 ) {
 			$exclude[] = (int) $owner;
 		}
 		if ( $exclude ) {

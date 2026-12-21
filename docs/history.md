@@ -64,6 +64,7 @@ This record links older commits on the develop branch to observable behavior in 
 | bc8d008c, db27b3ef, b518023c | Existing presets use D65 Lab lightness scaled to one. Preserve component edits and theme functions, including fractional gray values and old shorthand shadow colors with zero opacity. | tests/colors.php, tests/styles.php |
 | 8e06f413, 625791ca, a15a9dee, 104ffd94 | Expose the old widget base before themes load, retain optional registration, preserve gallery choices and support self-hosted media. Keep historical conversion callable without rewriting a layout on read. | tests/legacy.php |
 | 75f00864, 8cc26137 | Data attributes and hidden controls can contain literal named and numeric HTML entities. Keep style JSON readable through the browser parser and preserve exact text when KSES only pads a decimal entity. | tests/reconstruction.php, tests/block-writes.php |
+| 8e06f413 | Theme widgets addressed the query controls by query_ keys. Keep their own-page selection, negative page size, URL-encoded arguments, sticky behavior and result shape through WP_Query. | tests/post-loop.php |
 
 ## Reviewing changes
 

@@ -145,6 +145,11 @@ final class Historic {
 				continue;
 			}
 			$raw = $input[ $key ];
+			if ( $key === 'query_additional' ) {
+				// A query string can legitimately contain percent-encoded delimiters.
+				$result[ $key ] = wp_strip_all_tags( wp_kses_no_null( wp_check_invalid_utf8( (string) $raw ) ), true );
+				continue;
+			}
 			switch ( $definition['type'] ?? 'text' ) {
 				case 'checkbox':
 					$value = rest_sanitize_boolean( $raw );
@@ -159,7 +164,7 @@ final class Historic {
 					$value = isset( $definition['options'][ $raw ] ) || strpos( $key, 'origin_style' ) === 0 ? sanitize_text_field( $raw ) : '';
 					break;
 				case 'number':
-					$value = absint( $raw );
+					$value = $key === 'query_posts_per_page' && (string) $raw === '-1' ? -1 : absint( $raw );
 					break;
 				default:
 					$value = sanitize_text_field( $raw );

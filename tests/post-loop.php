@@ -61,7 +61,24 @@ try {
 	$GLOBALS['siteorigin_panels_current_post'] = $parent->ID;
 	$GLOBALS['more']                           = 4;
 	$mainQuery                                 = $GLOBALS['wp_query'];
-	$instance                                  = array(
+	$legacy                                    = new SiteOrigin_Panels_Widget_List();
+	$legacy->add_post_query_fields();
+	$expect( count( array_intersect( array_keys( $legacy->form_args ), array( 'query_post_type', 'query_posts_per_page', 'query_orderby', 'query_order', 'query_sticky', 'query_additional' ) ) ) === 6, 'Theme widget query controls were lost.' );
+	$criteria = array(
+		'query_post_type'      => 'post',
+		'query_posts_per_page' => -1,
+		'query_additional'     => 'orderby=post__in&post__in=' . implode( '%2C', $ids ) . '&fields=ids',
+		'query_sticky'         => 'ignore',
+	);
+	$cleaned  = $legacy->update( $criteria, array() );
+	$expect( $cleaned['query_posts_per_page'] === -1 && $cleaned['query_additional'] === $criteria['query_additional'], 'Theme widget query settings changed on save.' );
+	$found = SiteOrigin_Panels_Widget::get_query_posts( $cleaned );
+	$expect( $found instanceof WP_Query && $found->posts === $ids && $GLOBALS['wp_query'] === $mainQuery, 'Legacy queries support fields=ids and can include the current post.' );
+	update_option( 'sticky_posts', array( $ids[1] ) );
+	$cleaned['query_sticky'] = 'only';
+	$expect( SiteOrigin_Panels_Widget::get_query_posts( $cleaned )->posts === array( $ids[1] ), 'Theme widget sticky mode missed the requested post.' );
+	update_option( 'sticky_posts', $pin );
+	$instance = array(
 		'title'          => 'Discover',
 		'posts_per_page' => 3,
 		'additional'     => 'orderby=post__in&post__in=' . implode( ',', $ids ),
