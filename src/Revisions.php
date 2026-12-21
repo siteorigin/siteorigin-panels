@@ -76,11 +76,12 @@ class Revisions {
 	}
 
 	public function revisions_fields( $fields ) {
-		if ( function_exists( 'get_current_screen' ) ) {
-			$screen = get_current_screen();
-			if ( $screen && $screen->base === 'revision' && ! doing_action( 'wp_after_insert_post' ) ) {
-				$fields['panels_data_field'] = __( 'Page Builder layout', 'siteorigin-panels' );
-			}
+		// Core preloads one comparison on the revision screen. Dragging the
+		// slider loads the rest through admin-ajax, which has no current screen.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! doing_action( 'wp_after_insert_post' ) &&
+			( ( $screen && $screen->base === 'revision' ) || doing_action( 'wp_ajax_get-revision-diffs' ) ) ) {
+			$fields['panels_data_field'] = __( 'Page Builder layout', 'siteorigin-panels' );
 		}
 		return $fields;
 	}

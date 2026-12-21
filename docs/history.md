@@ -99,6 +99,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 6457fba0, 7e24a671 | Carry WordPress password protection through every draft conversion, invalidate stale protection reviews and keep private sources unpublished when copied. | tests/draft-visibility.php |
 | 3a600b7a, f132df4f, 0e584fc8 | Preserve independent, removable print hooks for editor assets and list actions. Enqueue early for compatibility filters, avoid a second widget setup and leave intentionally dequeued files alone. | tests/admin-assets.php and tests/post-list.browser.mjs |
 | f31070f5, 6972a512, 61d5debc, 61bd57ad | Keep a single immutable copy for imported and WordPress revisions, skip preview saves and respect native revisioned fields. A missing snapshot must never look like an intentional move away from Page Builder. Decode historical JSON for validation and keep its exact bytes through copy refresh and restore. | `tests/revision-compat.php`, `tests/revisions.php`, `tests/post-preview.php` |
+| 913bfd31, 61d5debc | WordPress renders the first revision diff on the screen and fetches subsequent comparisons over AJAX. Show layout-only changes through both paths without adding synthetic fields to normal post saves. | `tests/revision-screen.browser.mjs` |
 
 ## Reviewing changes
 
