@@ -379,7 +379,7 @@ class Styles {
 	private static function devices(): array {
 		$devices = array( '' => 1920 );
 		if ( siteorigin_panels_setting( 'responsive' ) && siteorigin_panels_setting( 'tablet-layout' ) && Settings::width( 'tablet' ) > Settings::width( 'mobile' ) ) {
-			$devices['tablet_'] = Settings::width( 'tablet' ) . ':' . ( Settings::width( 'mobile' ) + 1 );
+			$devices['tablet_'] = Settings::width( 'tablet' ) . ':' . ( Settings::width( 'mobile' ) + ( CssMode::current() === 'legacy' ? 0 : 1 ) );
 		}
 		if ( siteorigin_panels_setting( 'responsive' ) ) {
 			$devices['mobile_'] = Css::maximum( Settings::width( 'mobile' ) );

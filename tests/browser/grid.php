@@ -4,10 +4,16 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || wp_get_environment_type() !== 'local' 
 	throw new RuntimeException( 'Use an isolated local WordPress site.' );
 }
 
-$mode                                 = $args[0] ?? 'standard';
-$inStyle                              = strpos( $mode, 'inline' ) !== false;
-$oldGrid                              = strpos( $mode, 'legacy' ) !== false;
-$rtl                                  = strpos( $mode, 'rtl' ) !== false;
+$mode    = $args[0] ?? 'standard';
+$inStyle = strpos( $mode, 'inline' ) !== false;
+$oldGrid = strpos( $mode, 'legacy' ) !== false;
+$rtl     = strpos( $mode, 'rtl' ) !== false;
+add_filter(
+	'siteorigin_css_mode',
+	static function () use ( $mode ) {
+		return strpos( $mode, 'classic' ) !== false ? 'legacy' : 'modern';
+	}
+);
 $GLOBALS['wp_locale']->text_direction = $rtl ? 'rtl' : 'ltr';
 $overrides                            = array(
 	'tablet-layout'      => true,
@@ -152,7 +158,7 @@ if ( strpos( $mode, 'addons' ) !== false ) {
 }
 $html = SiteOrigin_Panels::renderer()->render( 317, false, $data );
 $css  = SiteOrigin_Panels::renderer()->generate_css( 317, $data );
-echo '<!doctype html><html dir="', $rtl ? 'rtl' : 'ltr', '"><head><meta charset="utf-8"><title>Coast</title>',
+echo '<!doctype html><html data-php-major="', (int) PHP_MAJOR_VERSION, '" dir="', $rtl ? 'rtl' : 'ltr', '"><head><meta charset="utf-8"><title>Coast</title>',
 	'<link rel="stylesheet" href="', esc_url( SiteOrigin_Panels::front_css_url() ), '">',
 	'<style>html,body,h3,p{margin:0}body{font:16px/20px sans-serif;box-sizing:border-box;padding:30px}',
 	$css, '</style></head><body>', $html, '</body></html>';

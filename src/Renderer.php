@@ -106,15 +106,18 @@ class Renderer {
 			$theme   = ThemeContainer::fromRows( $layout_data, $this->container, $id, $this->area > 0 );
 			$classes = $theme ? array( 'panel-layout', 'so-panels-css-width' ) : array( 'panel-layout' );
 			$classes = apply_filters( 'siteorigin_panels_layout_classes', $classes, $post_id, $data );
-			$attrs   = apply_filters(
-				'siteorigin_panels_layout_attributes',
-				array(
-					'id'    => 'pl-' . $id,
-					'class' => Html::tokens( $classes ),
-				),
-				$post_id,
-				$data
+			if ( is_rtl() ) {
+				$classes   = (array) $classes;
+				$classes[] = 'panel-is-rtl';
+			}
+			$attrs = array(
+				'id'    => 'pl-' . $id,
+				'class' => Html::tokens( $classes ),
 			);
+			if ( ! $this instanceof LegacyRenderer && CssMode::current() === 'legacy' ) {
+				$attrs['data-so-layout'] = 'classic';
+			}
+			$attrs = apply_filters( 'siteorigin_panels_layout_attributes', $attrs, $post_id, $data );
 
 			$html = Html::capture(
 				function () use ( $attrs, $layout_data, $id, $data, $theme ) {
@@ -194,7 +197,9 @@ class Renderer {
 			echo '<div class="so-panels-full-wrapper">';
 		}
 		echo apply_filters( 'siteorigin_panels_inside_row_before', '', $row );
-		foreach ( $this->modify_row_cells( $row['cells'] ?? array(), $row ) as $column => $cell ) {
+		$cells       = $this->modify_row_cells( $row['cells'] ?? array(), $row );
+		$beforeEmpty = count( $cells ) - 2;
+		foreach ( $cells as $column => $cell ) {
 			if ( ! is_array( $cell ) || ( Audience::conditional( $cell['style'] ?? null ) && ( $this->publicOnly() ||
 				( ! $this->preview && ! apply_filters( 'siteorigin_premium_block_visible', true, $cell['style'], array() ) ) ) ) ) {
 				continue;
@@ -202,7 +207,7 @@ class Renderer {
 			if ( empty( $cell['style']['class'] ) && ! empty( $style['cell_class'] ) ) {
 				$cell['style']['class'] = $style['cell_class'];
 			}
-			$this->cell( $cell, $index, $column, $id, $data );
+			$this->cell( $cell, $index, $column, $id, $data, $column === $beforeEmpty && empty( $cells[ $beforeEmpty + 1 ]['widgets'] ) );
 		}
 		echo apply_filters( 'siteorigin_panels_inside_row_after', '', $row );
 		if ( $inner ) {
@@ -212,11 +217,14 @@ class Renderer {
 		echo apply_filters( 'siteorigin_panels_after_row', '', $row, $attrs );
 	}
 
-	private function cell( array $cell, $row, $column, $id, array $data ) {
+	private function cell( array $cell, $row, $column, $id, array $data, bool $mobileLast ) {
 		$key     = $id . '-' . Layout::identifier( $row ) . '-' . Layout::identifier( $column );
 		$classes = array( 'panel-grid-cell' );
 		if ( empty( $cell['widgets'] ) ) {
 			$classes[] = 'panel-grid-cell-empty';
+		}
+		if ( $mobileLast ) {
+			$classes[] = 'panel-grid-cell-mobile-last';
 		}
 		if ( Styles::has_overlay( $cell ) ) {
 			$classes[] = 'panel-has-overlay';
@@ -302,7 +310,7 @@ class Renderer {
 				$gap   = Styles::length( siteorigin_panels_setting( 'margin-bottom' ), '30px' );
 				$space = Styles::length( apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $gap, false, false, array(), $post_id ) );
 				if ( $space !== '' ) {
-					$attributes['style'] = 'margin-bottom:var(--so-widget-gap,' . $space . ')';
+					$attributes['style'] = 'margin-bottom:' . ( CssMode::current() === 'legacy' ? $space : 'var(--so-widget-gap,' . $space . ')' );
 				}
 			}
 		}

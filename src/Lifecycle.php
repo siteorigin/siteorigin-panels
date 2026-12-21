@@ -6,6 +6,8 @@ trait Lifecycle {
 	private $upgrading = array();
 
 	private function lifecycle() {
+		add_action( 'switch_blog', array( CssMode::class, 'discover' ), 5 );
+		add_action( 'init', array( CssPreview::class, 'start' ), -10 );
 		add_action( 'init', array( $this, 'init' ), 0 );
 		add_action( 'plugins_loaded', array( $this, 'version_check' ) );
 		add_action( 'activated_plugin', array( $this, 'activated_plugin' ), 10, 2 );
@@ -21,6 +23,7 @@ trait Lifecycle {
 	}
 
 	public static function activate() {
+		CssMode::discover();
 		$prior = get_option( 'siteorigin_panels_active_version' );
 		if ( $prior || get_option( Settings::OPTION, null ) === null ) {
 			add_option( 'siteorigin_panels_initial_version', $prior ?: SITEORIGIN_PANELS_VERSION, '', false );
@@ -29,6 +32,7 @@ trait Lifecycle {
 	}
 
 	public function version_check() {
+		CssMode::discover();
 		$site  = get_current_blog_id();
 		$prior = get_option( 'siteorigin_panels_active_version' );
 		if ( $prior === SITEORIGIN_PANELS_VERSION || isset( $this->upgrading[ $site ] ) ) {

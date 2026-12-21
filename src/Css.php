@@ -9,9 +9,11 @@ class Css {
 	public $css    = array();
 	private $order = array();
 	private $compact;
+	private $classic;
 
-	public function __construct( bool $compact = false ) {
+	public function __construct( bool $compact = false, bool $classic = false ) {
 		$this->compact = $compact;
+		$this->classic = $classic;
 	}
 
 	public function compact(): bool {
@@ -116,14 +118,20 @@ class Css {
 
 	public function get_css() {
 		$screens = array_keys( $this->css );
-		usort(
-			$screens,
-			static function ( $a, $b ) {
-				$a = (string) $a === '1920' ? PHP_INT_MAX : ( (int) $a ?: PHP_INT_MAX - 1 );
-				$b = (string) $b === '1920' ? PHP_INT_MAX : ( (int) $b ?: PHP_INT_MAX - 1 );
-				return $b <=> $a;
-			}
-		);
+		if ( $this->classic ) {
+			// Mixed integer and range keys determined which rules won on upgraded sites.
+			// In particular 960:601 and 1024:601 used to fall on opposite sides of 1920.
+			rsort( $screens, SORT_REGULAR );
+		} else {
+			usort(
+				$screens,
+				static function ( $a, $b ) {
+					$a = (string) $a === '1920' ? PHP_INT_MAX : ( (int) $a ?: PHP_INT_MAX - 1 );
+					$b = (string) $b === '1920' ? PHP_INT_MAX : ( (int) $b ?: PHP_INT_MAX - 1 );
+					return $b <=> $a;
+				}
+			);
+		}
 		$output = '';
 		foreach ( $screens as $width ) {
 			if ( ! is_array( $this->css[ $width ] ) ) {

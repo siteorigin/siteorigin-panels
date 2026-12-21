@@ -85,6 +85,12 @@ test(
 			'legacy-rtl',
 			'legacy-inline',
 			'legacy-addons',
+			'classic',
+			'classic-inline',
+			'classic-zero-rtl',
+			'classic-inline-rtl',
+			'classic-addons',
+			'classic-addons-inline',
 		]) {
 			await t.test(mode, async () => {
 				const html = documentFor(mode);
@@ -94,8 +100,11 @@ test(
 				const zero = mode.includes('zero');
 				const rtl = mode.includes('rtl');
 				const legacy = mode.includes('legacy');
+				const classic = mode.includes('classic');
+				const inline = mode.includes('inline');
 				assert.equal(html.includes('panel-legacy-grid'), legacy);
-				const gutter = zero ? 0 : 18;
+				assert.equal(html.includes('data-so-layout="classic"'), classic);
+				const gutter = zero ? (classic ? 24 : 0) : 18;
 				for (const width of [1320, 961, 960, 601, 600, 390, 320]) {
 					const phone = width <= 600,
 						tablet = width <= 960 && !phone;
@@ -113,26 +122,33 @@ test(
 					} = state;
 					assert.equal(state.overflow, 0);
 					assert.equal(heading.color, 'rgb(37, 69, 112)');
-					assert.equal(outer.padding, phone ? '4px' : tablet ? '12px' : '20px');
-					assert.equal(row.margin, phone ? '21px' : tablet ? '36px' : '47px');
+					// With Classic's 960px range, desktop declarations follow tablet
+					// declarations on PHP 8. Inline responsive styles take precedence.
+					const useTablet =
+						tablet && (!classic || inline || html.includes('data-php-major="7"'));
+					assert.equal(outer.padding, phone ? '4px' : useTablet ? '12px' : '20px');
+					assert.equal(row.margin, phone ? '21px' : useTablet ? '36px' : '47px');
 					assert.equal(
 						widget.margin,
 						phone
 							? addons
 								? '4px'
 								: zero
-									? '0px'
+									? classic
+										? '13px'
+										: '0px'
 									: '7px'
-							: tablet
+							: useTablet
 								? addons
 									? '7px'
 									: '11px'
 								: '13px',
 					);
-					assert.equal(decor.padding, phone ? '2px' : tablet ? '9px' : '18px');
+					assert.equal(decor.padding, phone ? '2px' : useTablet ? '9px' : '18px');
 					assert.equal(decor.margin, '0px');
 					assert.equal(widget.border, addons ? '3px' : '0px');
-					assert.equal(last.margin, addons ? '2px' : '0px');
+					assert.equal(last.margin, addons && !(classic && inline) ? '2px' : '0px');
+					if (classic) assert.equal(outer.mode, 'flex');
 					assert.equal(state.layers, addons ? 1 : 0);
 					near(tall.height, addons ? 600 : 800, 'Full height');
 					near(kept[0].y, kept[1].y, 'Never collapse');
@@ -150,6 +166,14 @@ test(
 						);
 						near(left.width, width - 68, 'Collapsed width');
 						near(left.x, right.x, 'Collapsed alignment');
+					} else if (classic && tablet) {
+						near(
+							left.width,
+							(width - (useTablet ? 84 : 100)) / 2,
+							'Classic tablet column with inner gutter',
+						);
+						near(middle.x - left.x, left.width, 'Paired columns');
+						near(left.y - right.y - right.height, 47, 'Reverse the pair order');
 					} else if (legacy) {
 						const available = width - 60 - (tablet ? 24 : 40) + gutter;
 						assert.equal(outer.mode, 'block');
@@ -165,7 +189,7 @@ test(
 					} else {
 						near(left.y, middle.y, 'First two on a line');
 						near(
-							(rtl ? left.x - middle.x : middle.x - left.x) - left.width,
+							(rtl && !classic ? left.x - middle.x : middle.x - left.x) - left.width,
 							gutter,
 							'Horizontal gap',
 						);

@@ -21,7 +21,7 @@
 
 /* Some imported Features widgets have neither an icon nor a position.
  * In Bundle 1 the empty wrapper still reserves 84px in every flex item. */
-:where(.panel-layout .widget_sow-features)
+:where(.panel-layout:not([data-so-layout='classic']) .widget_sow-features)
 	.sow-features-feature.sow-icon-container-position-
 	> .sow-icon-container.sow-container-none:not(:has(*)) {
 	display: none;
@@ -56,6 +56,43 @@
 :where(.panel-layout) .panel-grid-cell-empty {
 	display: var(--so-empty);
 }
+
+/* The Classic renderer distributes the unused width between columns. Limit
+ * these rules to the current layout so nested block and sidebar rows work. */
+:where(.panel-layout[data-so-layout='classic']) > .panel-grid.panel-no-style,
+:where(.panel-layout[data-so-layout='classic']) > .panel-grid.panel-has-style > .panel-row-style,
+:where(.panel-layout[data-so-layout='classic'])
+	> .panel-grid
+	> .panel-row-style
+	> .so-panels-full-wrapper {
+	display: flex;
+	flex-wrap: nowrap;
+	justify-content: space-between;
+	gap: normal;
+	align-items: normal;
+}
+:where(.panel-layout[data-so-layout='classic'])
+	> .panel-grid
+	> .panel-row-style
+	> .so-panels-full-wrapper {
+	width: 100%;
+	align-items: flex-start;
+}
+:where(.panel-layout[data-so-layout='classic'].panel-is-rtl) > .panel-grid.panel-no-style,
+:where(.panel-layout[data-so-layout='classic'].panel-is-rtl)
+	> .panel-grid.panel-has-style
+	> .panel-row-style {
+	flex-direction: row-reverse;
+}
+:where(.panel-layout[data-so-layout='classic']) .panel-grid-cell > .panel-cell-style {
+	height: 100%;
+	min-block-size: 0;
+}
+:where(.panel-layout[data-so-layout='classic']) .so-panel::before {
+	content: '';
+	display: block;
+}
+
 /* Sites that select the historic float renderer also need pre-Grid selectors. */
 .panel-grid.panel-legacy-grid.panel-no-style,
 .panel-grid.panel-legacy-grid > .panel-row-style,

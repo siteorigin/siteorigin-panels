@@ -99,6 +99,7 @@ async function browserTests({ work, run, values, env }, { site, origin, cli, ext
 				'tests/editor.browser.mjs',
 				'tests/post-list.browser.mjs',
 				'tests/preferences.browser.mjs',
+				'tests/css-preview.browser.mjs',
 			],
 			{
 				extra: {

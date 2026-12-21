@@ -27,6 +27,11 @@ Settings::single()->clear_cache();
 $render             = Renderer::single();
 $css                = $render->inline_css;
 $render->inline_css = array();
+$appearance         = 'modern';
+$pick               = static function () use ( &$appearance ) {
+	return $appearance;
+};
+add_filter( 'siteorigin_css_mode', $pick );
 try {
 	$automatic = array(
 		'Mozilla/5.0 Trident/7.0 rv:11.0'      => true,
@@ -89,7 +94,13 @@ try {
 	$rules = siteorigin_panels_generate_css( 'historic', $doc );
 	$expect( strpos( $rules, 'padding-left:0.75em' ) !== false && strpos( $rules, 'width:60%' ) !== false && strpos( $rules, '--so-tracks' ) === false, 'Floats use explicit dimensions.' );
 	$expect( strpos( $render->generate_css( 'modern', $doc ), '--so-tracks' ) !== false, 'Directly requesting a grid is independent of the selected renderer.' );
+	$appearance = 'legacy';
+	$expect( strpos( $render->render( 'flex', false, $doc ), 'data-so-layout="classic"' ) !== false, 'Classic opts into flex rows.' );
+	$flex = $render->generate_css( 'flex', $doc );
+	$expect( strpos( $flex, 'width:60%' ) !== false && strpos( $flex, 'column-reverse' ) !== false && strpos( $flex, '--so-tracks' ) === false, 'Classic uses flex widths and reversed stacking.' );
+	$expect( $floats->generate_css( 'historic', $doc ) === $rules, 'Explicit float layouts remain independent of the style preference.' );
 } finally {
+	remove_filter( 'siteorigin_css_mode', $pick );
 	if ( $before === null ) {
 		unset( $_SERVER['HTTP_USER_AGENT'] );
 	} else {

@@ -15,20 +15,28 @@ trait Spacing {
 		add_filter( 'siteorigin_panels_css_widget_mobile_margin', array( $this, 'filter_widget_mobile_margin' ), 10, 5 );
 	}
 
+	/** Old controls used a bare zero for inheritance, but accepted a zero with a unit. */
+	private static function overrideLength( $value, $default = '' ) {
+		if ( ( $value === '0' || $value === 0 || $value === 0.0 ) && CssMode::current() === 'legacy' ) {
+			return $default;
+		}
+		return self::length( $value, $default );
+	}
+
 	public static function filter_row_gutter( $gutter, $grid ) {
-		return self::length( $grid['style']['gutter'] ?? null, $gutter );
+		return self::overrideLength( $grid['style']['gutter'] ?? null, $gutter );
 	}
 
 	public static function filter_row_bottom_margin( $margin, $grid ) {
-		return self::length( $grid['style']['bottom_margin'] ?? null, $margin );
+		return self::overrideLength( $grid['style']['bottom_margin'] ?? null, $margin );
 	}
 
 	public static function filter_row_mobile_bottom_margin( $margin, $grid ) {
-		return self::length( $grid['style']['mobile_bottom_margin'] ?? null, $margin );
+		return self::overrideLength( $grid['style']['mobile_bottom_margin'] ?? null, $margin );
 	}
 
 	public static function filter_row_cell_bottom_margin( $margin, $cell, $ci, $row, $ri ) {
-		return self::length( $row['style']['mobile_cell_margin'] ?? null, $margin );
+		return self::overrideLength( $row['style']['mobile_cell_margin'] ?? null, $margin );
 	}
 
 	public static function filter_widget_tablet_margin( $margin, $widget, $wi, $panels_data, $post_id ) {
@@ -42,7 +50,7 @@ trait Spacing {
 	}
 
 	public static function filter_widget_style_css( $widget_css, $widget_style_data ) {
-		$space = self::length( $widget_style_data['margin'] ?? null );
+		$space = self::overrideLength( $widget_style_data['margin'] ?? null );
 		if ( $space !== '' && ! siteorigin_panels_setting( 'inline-styles' ) ) {
 			$widget_css['margin'] = $space;
 		}

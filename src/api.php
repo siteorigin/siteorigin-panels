@@ -66,6 +66,15 @@ function siteorigin_panels_setting( $key = '' ) {
 	return Settings::single()->get( $key );
 }
 
+/** Effective style generation for this site, including an administrator's preview. */
+function siteorigin_panels_css_mode(): string {
+	return SiteOrigin\Panels\CssMode::current();
+}
+
+function siteorigin_panels_is_css_preview(): bool {
+	return SiteOrigin\Panels\CssPreview::mode() !== '';
+}
+
 function siteorigin_panels_is_home() {
 	return Plugin::is_home();
 }

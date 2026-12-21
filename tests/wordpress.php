@@ -96,7 +96,8 @@ try {
 	$preview = rest_do_request( $request );
 	$check( $preview->get_status() === 200, 'Preview status' );
 	$check( substr_count( $preview->get_data()['html'], 'class="panel-layout"' ) === 2, 'Nested preview' );
-	$check( strpos( $preview->get_data()['css'], '--so-tracks' ) !== false, 'Preview stylesheet' );
+	$track = siteorigin_panels_css_mode() === 'legacy' ? 'width:60%' : '--so-tracks';
+	$check( strpos( $preview->get_data()['css'], $track ) !== false, 'Preview stylesheet uses the selected layout.' );
 	wp_set_current_user( 0 );
 	$check( rest_do_request( $request )->get_status() === 401, 'Preview requires editing rights' );
 	wp_set_current_user( $owner );

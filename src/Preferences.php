@@ -61,7 +61,7 @@ final class Preferences {
 			'legacy-layout'                      => self::control(
 				__( 'Legacy layout', 'siteorigin-panels' ),
 				'select',
-				'',
+				__( 'Use the original float layout for older browsers. Leave this on automatic for Classic flexbox or Modern CSS Grid.', 'siteorigin-panels' ),
 				array(
 					'auto'   => __( 'Detect automatically', 'siteorigin-panels' ),
 					'always' => __( 'Always', 'siteorigin-panels' ),
@@ -226,6 +226,9 @@ final class Preferences {
 		wp_nonce_field( 'panels-settings' );
 		foreach ( $groups as $id => $group ) {
 			echo '<section id="so-', esc_attr( sanitize_title( $id ) ), '"><h2 tabindex="-1">', esc_html( $group['title'] ?? $id ), '</h2>';
+			if ( $id === 'layout' ) {
+				CssMode::field();
+			}
 			foreach ( $group['fields'] as $key => $field ) {
 				$settings->display_field( $key, $field );
 			}

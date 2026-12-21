@@ -9,6 +9,19 @@ Work on a copy of the site with local mail delivery and scheduled integrations d
 3. In **Tools → Page Builder**, review a page by ID, then create a draft. The **Convert layout** action on the post list opens the same screen. Exercise two edits in both editors and reopen the draft after each save. Check unaffected widgets and inspect changes to reusable layouts separately.
 4. Deactivate the plugins on the copy and check actual visitor output. Reactivate them before editing. Legacy self-closing Layout blocks have no portable HTML until they are saved with a readable copy. Check warnings for forms, live queries, unavailable widgets and widgets that have no static equivalent.
 
+### Keep the old layout or preview the new styles
+
+Open **Settings → Page Builder → Layout → SiteOrigin styles**. **Automatic (Classic)** keeps the flexbox layout on an upgrade. A fresh installation starts on **Automatic (Modern)** and uses CSS Grid. Page Builder 3, Widgets Bundle 2 and Premium 2 share this choice for the current site. It applies to both editors.
+
+1. Open an existing page while signed in as an administrator. In the toolbar, open the site name and select **Preview Modern styles**. The links in the settings screen preview the home page.
+2. Use **Compare Classic** and **Compare Modern** to switch back and forth. Check column widths, custom gutters, wrapping at the tablet breakpoint, reversed rows on phones and any CSS supplied by the theme. **Exit preview** returns to the current styles. The preview lasts for that page view and leaves visitor pages alone.
+3. To change the whole site, choose **Modern** in settings and save. Clear any full-page caches and check the site while signed out.
+4. To restore the previous appearance, choose **Classic**, save and clear those caches again. No page conversion, edit or plugin downgrade is needed. **Automatic** returns to the default based on the site's upgrade history. An explicit choice survives subsequent upgrades.
+
+The existing **Legacy layout** option selects the much older float renderer. Leave it at the site's previous value. Forcing floats overrides the choice of flexbox or CSS Grid.
+
+Developers can query `siteorigin_panels_css_mode()` for `legacy` or `modern` and `siteorigin_panels_is_css_preview()` for a private preview. If you cache generated output, include the site ID and effective mode in the key and skip the cache in previews. The shared `siteorigin_css_mode` filter can set the normal display mode. A signed administrator preview takes precedence. These APIs change rendering only. Saved layout and block formats are independent of the styling choice.
+
 ### Moving a site with a WordPress XML export
 
 Keep the XML file until the destination site has been checked. During a [WordPress Importer](https://wordpress.org/plugins/wordpress-importer/) import, Page Builder accepts complete historical Layout blocks with named rows or gaps in their keys. Widget values go through the usual validation. This treatment is limited to a new imported document.

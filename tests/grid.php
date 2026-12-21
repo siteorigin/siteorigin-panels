@@ -27,6 +27,10 @@ $options  = static function ( $current ) use ( &$config ) {
 	return $config + $current;
 };
 $settings = Settings::single();
+$modern   = static function () {
+	return 'modern';
+};
+add_filter( 'siteorigin_css_mode', $modern );
 add_filter( 'siteorigin_panels_settings', $options, 100 );
 $settings->clear_cache();
 $style = array(
@@ -141,6 +145,7 @@ try {
 	remove_filter( 'siteorigin_panels_overlay_content', $filter );
 	remove_filter( 'siteorigin_panels_css_widget_css', $arguments, 19 );
 	remove_filter( 'siteorigin_panels_settings', $options, 100 );
+	remove_filter( 'siteorigin_css_mode', $modern );
 	$settings->clear_cache();
 }
 WP_CLI::success( "$checks layout styling checks passed." );

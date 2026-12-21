@@ -13,6 +13,7 @@ const job = await context({
 		'admin/classic-notice.ts',
 		'admin/block-attributes.ts',
 		'admin/preferences.css',
+		'admin/css-preview.css',
 		'admin/post-list.ts',
 		'admin/post-list.css',
 		'admin/dashboard.css',

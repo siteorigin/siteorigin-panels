@@ -220,6 +220,7 @@ class Settings {
 			update_option( 'siteorigin_installer', (string) rest_sanitize_boolean( $values['installer'] ) );
 			unset( $values['installer'] );
 		}
+		CssMode::save( $_POST[ CssMode::OPTION ] ?? null );
 		update_option( self::OPTION, $values );
 		$this->clear_cache();
 		$this->settings_saved = true;

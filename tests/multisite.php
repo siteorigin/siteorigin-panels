@@ -6,6 +6,7 @@
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\BlockStyles;
 use SiteOrigin\Panels\Conversion;
+use SiteOrigin\Panels\CssMode;
 use SiteOrigin\Panels\Drafts;
 use SiteOrigin\Panels\Plugin;
 use SiteOrigin\Panels\Rollback;
@@ -18,14 +19,14 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! is_multisite() || ! is_super_admin()
 	! get_site( $second ) || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
 	throw new RuntimeException( 'Select two different test sites and a super administrator on a disposable network.' );
 }
-$checks   = 0;
-$expect   = static function ( $condition, $note ) use ( &$checks ) {
+$checks     = 0;
+$expect     = static function ( $condition, $note ) use ( &$checks ) {
 	if ( ! $condition ) {
 		throw new RuntimeException( $note );
 	}
 	++$checks;
 };
-$visit    = static function ( $site, $callback ) {
+$visit      = static function ( $site, $callback ) {
 	switch_to_blog( $site );
 	try {
 		return $callback();
@@ -33,17 +34,18 @@ $visit    = static function ( $site, $callback ) {
 		restore_current_blog();
 	}
 };
-$admin    = get_current_user_id();
-$user     = 0;
-$created  = array();
-$settings = array();
-$sites    = array( $first, $second );
-$top      = static function () {
+$admin      = get_current_user_id();
+$user       = 0;
+$created    = array();
+$settings   = array();
+$appearance = array();
+$sites      = array( $first, $second );
+$top        = static function () {
 	global $wpdb;
 	return (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" );
 };
-$id       = max( $top(), $visit( $second, $top ) ) + 2;
-$doc      = array(
+$id         = max( $top(), $visit( $second, $top ) ) + 2;
+$doc        = array(
 	'grids'      => array( array( 'cells' => 1 ) ),
 	'grid_cells' => array(
 		array(
@@ -63,8 +65,8 @@ $doc      = array(
 		),
 	),
 );
-$raw      = serialize_block( Blocks::block( $doc ) );
-$draft    = static function ( $save = null ) use ( $id ) {
+$raw        = serialize_block( Blocks::block( $doc ) );
+$draft      = static function ( $save = null ) use ( $id ) {
 	$request           = new WP_REST_Request( $save ? 'POST' : 'GET' );
 	$request['postId'] = $id;
 	if ( $save ) {
@@ -77,7 +79,7 @@ try {
 	foreach ( $sites as $blog ) {
 		$visit(
 			$blog,
-			static function () use ( $id, $blog, $raw, $expect, &$created, &$settings, $first ) {
+			static function () use ( $id, $blog, $raw, $expect, &$created, &$settings, &$appearance, $first ) {
 				$post = wp_insert_post(
 					array(
 						'import_id'   => $id,
@@ -91,7 +93,9 @@ try {
 					$created[ $blog ] = $post;
 				}
 				$expect( $post === $id && Blocks::storePrepared( $id, $raw ) === $id, 'Create equivalent pages.' );
-				$settings[ $blog ] = get_option( Settings::OPTION, null );
+				$settings[ $blog ]   = get_option( Settings::OPTION, null );
+				$appearance[ $blog ] = get_option( CssMode::OPTION, null );
+				CssMode::save( $blog === $first ? 'legacy' : 'modern' );
 				Settings::single()->set( 'margin-bottom', $blog + 22 );
 				Settings::single()->set( 'legacy-layout', $blog === $first ? 'never' : 'always' );
 				$expect( siteorigin_panels_setting( 'margin-bottom' ) === $blog + 22, 'Store site-specific margins.' );
@@ -108,6 +112,9 @@ try {
 	$expect( $rollback['count'] === 1 && $conversion['source'] === 'block', 'Both tools recognized the first page.' );
 	$sheet = Plugin::renderer();
 	$expect( ! ( $sheet instanceof SiteOrigin_Panels_Renderer_Legacy ), 'Original site selected grid.' );
+	$expect( siteorigin_panels_css_mode() === 'legacy', 'Classic on the primary site.' );
+	$expect( $visit( $second, 'siteorigin_panels_css_mode' ) === 'modern', 'Modern on the second site.' );
+	$expect( siteorigin_panels_css_mode() === 'legacy', 'Restore the style after a nested network call.' );
 	$sheet->add_inline_css( $id, '.first-site{padding:1px}' );
 	$instance = static function () {
 		return BlockStyles::forRender( array( 'builder_id' => 'shared-layout' ), array(), null );
@@ -242,11 +249,18 @@ try {
 	foreach ( $created as $blog => $post ) {
 		$visit(
 			$blog,
-			static function () use ( $post, $settings, $blog, $user ) {
+			static function () use ( $post, $settings, $appearance, $blog, $user ) {
 				if ( is_int( $user ) ) {
 					delete_transient( 'so_panels_draft_' . $user . '_' . $post );
 				}
 				wp_delete_post( $post, true );
+				if ( array_key_exists( $blog, $appearance ) ) {
+					if ( $appearance[ $blog ] === null ) {
+						delete_option( CssMode::OPTION );
+					} else {
+						update_option( CssMode::OPTION, $appearance[ $blog ] );
+					}
+				}
 				if ( array_key_exists( $blog, $settings ) ) {
 					if ( $settings[ $blog ] === null ) {
 						delete_option( Settings::OPTION );

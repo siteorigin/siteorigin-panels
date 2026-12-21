@@ -1,5 +1,7 @@
 <?php
 /** Exercise fresh installs, upgrades, nested version listeners and cache invalidation. */
+use SiteOrigin\Panels\CssMode;
+use SiteOrigin\Panels\CssPreview;
 use SiteOrigin\Panels\Plugin;
 use SiteOrigin\Panels\Settings;
 
@@ -17,7 +19,7 @@ $plugin  = Plugin::single();
 $initial = 'siteorigin_panels_initial_version';
 $active  = 'siteorigin_panels_active_version';
 $opts    = array();
-foreach ( array( $initial, $active, Settings::OPTION ) as $key ) {
+foreach ( array( $initial, $active, Settings::OPTION, CssMode::MARKER, CssMode::OPTION, 'siteorigin_panels_display', 'siteorigin_panels_post_types' ) as $key ) {
 	$opts[ $key ] = get_option( $key, null );
 }
 $observed = array();
@@ -40,6 +42,7 @@ try {
 	}
 	Plugin::activate();
 	$expect( get_option( $initial ) === SITEORIGIN_PANELS_VERSION, 'Record the first activation.' );
+	$expect( siteorigin_panels_css_mode() === 'modern' && get_option( CssMode::OPTION ) === false, 'New sites start on Modern without recording an explicit choice.' );
 	$expect( ! siteorigin_panels_setting( 'use-classic' ), 'Default to the block editor for a new site.' );
 	delete_option( $initial );
 	update_option( $active, '2.39.0' );
@@ -52,6 +55,29 @@ try {
 	add_action( 'siteorigin_panels_version_changed', $listener, 90, 2 );
 	$plugin->version_check();
 	$plugin->version_check();
+	$expect( siteorigin_panels_css_mode() === 'legacy' && get_option( CssMode::OPTION ) === false, 'An upgrade retains Classic without changing settings.' );
+	$expect( ! siteorigin_panels_is_css_preview() && CssPreview::url( 'modern', 'https://example.invalid/a' ) === '', 'Style previews stay on this site.' );
+	CssMode::save( 'modern' );
+	$plugin->version_check();
+	Plugin::activate();
+	foreach ( array( null, 'INVALID', array( 'legacy' ), true ) as $invalid ) {
+		CssMode::save( $invalid );
+	}
+	$expect( get_option( CssMode::OPTION ) === 'modern' && siteorigin_panels_css_mode() === 'modern', 'Reactivation and unrelated settings leave an explicit choice intact.' );
+	foreach ( array( 'siteorigin_widgets_css_mode', 'siteorigin_premium_css_mode' ) as $mode ) {
+		if ( function_exists( $mode ) ) {
+			$expect( $mode() === 'modern', 'Active plugins agree when an administrator chooses Modern.' );
+		}
+	}
+	CssMode::save( 'auto' );
+	$expect( siteorigin_panels_css_mode() === 'legacy' && get_option( CssMode::OPTION ) === false, 'Automatic uses the original upgrade history.' );
+	delete_option( CssMode::MARKER );
+	delete_option( $active );
+	delete_option( $initial );
+	CssMode::discover();
+	$expect( siteorigin_panels_css_mode() === 'legacy', 'Detect upgrades with only old settings.' );
+	update_option( $initial, '2.39.0' );
+	update_option( $active, SITEORIGIN_PANELS_VERSION );
 	$expect( $observed === array( array( '2.39.0', SITEORIGIN_PANELS_VERSION, '2.39.0' ) ), 'Version observers run once with the old value still available.' );
 	$expect( get_option( $active ) === SITEORIGIN_PANELS_VERSION && get_option( $initial ) === '2.39.0', 'Update active release without replacing original activation history.' );
 	$expect( get_option( Settings::OPTION ) === $existing && ! get_transient( $page ), 'Expire only the previous directory cache.' );

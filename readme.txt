@@ -32,6 +32,12 @@ The plugin uses WordPress widgets and works with the optional SiteOrigin Widgets
 
 No. A layout can stay in its current format. Tools > Page Builder lets you review the source and create a conversion draft. By default the original page stays in place. An in-place conversion keeps one previous conversion snapshot. Each further in-place conversion can replace it.
 
+= Can I preview the new CSS before I switch? =
+
+Yes. Upgrades keep Classic styles by default. Open a page as an administrator and choose Preview Modern styles under the site name in the toolbar. Select Compare Classic or Exit preview to return. Visitors keep seeing the current styles.
+
+To switch the whole site, go to Settings > Page Builder > Layout > SiteOrigin styles. Save Modern to use CSS Grid or Classic to return to flexbox. Clear full-page caches after switching. Neither choice changes saved pages.
+
 = What if only an old HTML copy is left? =
 
 The conversion tool can recognize some complete HTML copies. When available, choose Rebuild rows and widgets in a separate draft. The optional PHP DOM extension is needed to inspect the HTML. Review every warning and verify text, links and media before publishing. A copy cannot recreate data that was never stored in it.
@@ -49,6 +55,7 @@ The included patterns, local pages and JSON imports work locally. The optional S
 = 3.0.0 – Development build =
 * Rebuilt the editing experience for Gutenberg and classic WordPress pages.
 * Added responsive grid output and portable saved content.
+* Kept Classic styles on upgrades and added a private preview and reversible site-wide style choice.
 * Added draft conversions, HTML recovery and WP-CLI inspection tools.
 * Added checks for layout structure, conflicting sources, revisions and nested widget changes.
 
