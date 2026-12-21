@@ -867,6 +867,12 @@ test(
 			button_icon: { icon_selected: 'fontawesome-map' },
 			attributes: { title: 'Map title' },
 		};
+		const destinations = [
+			{ text: 'Trail', url: '[plugin_destination place="Harbour"]' },
+			{ text: 'Directory', url: '/go/[plugin_destination]' },
+			{ text: 'Event', url: 'https://example.test/[soirée date="demain" /]' },
+		];
+		const search = { text: 'Trail map', url: '/search?filters[route]=harbour' };
 		const linkedTitle = {
 			headline: {
 				tag: 'h2',
@@ -895,6 +901,8 @@ test(
 				},
 			],
 			[button, otherButton],
+			...destinations.map((value) => [button, value]),
+			[button, search],
 			[headline, linkedTitle],
 			[
 				image,
@@ -975,7 +983,13 @@ test(
 		);
 		assert.equal(attrs('core/heading')[0].content, 'A &amp; B');
 		assert.equal(attrs('core/paragraph')[0].content, 'Wind &amp; water');
-		const [ticket] = attrs('core/button');
+		const nativeButtons = attrs('core/button');
+		assert.deepEqual(
+			nativeButtons.map(({ text }) => text),
+			['Ticket', search.text],
+		);
+		const [ticket, query] = nativeButtons;
+		assert.equal(query.url, search.url);
 		assert.equal(ticket.rel, 'sponsored nofollow noopener');
 		assert.equal(ticket.linkTarget, '_blank');
 		assert.equal(ticket.title, 'Ticket title');
@@ -990,6 +1004,14 @@ test(
 		assert.equal(photo.rel, 'nofollow noopener');
 		assert.equal(photo.title, 'Photo title');
 		const retained = attrs(blockName).map((entry) => entry.panelsData.widgets[0]);
+		const destinationValues = [
+			...retained.filter((item) => item.panels_info.class === button),
+			...items
+				.filter((item) => item.attributes.widgetClass === button)
+				.map((item) => item.attributes.widgetData),
+		];
+		for (const { text, url } of destinations)
+			assert.equal(destinationValues.find((item) => item.text === text)?.url, url);
 		assert.deepEqual(retained.find((item) => item.text === 'Place A').panels_info.extension, {
 			key: 'page-only',
 		});

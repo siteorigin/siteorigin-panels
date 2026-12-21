@@ -33,7 +33,14 @@ function encoded(text: string) {
 }
 function safeLink(value: unknown) {
 	const url = string(value).trim();
-	return /^(?:https?:\/\/|mailto:|tel:|\/|#|\?)/i.test(url) ? url : '';
+	if (!/^(?:https?:\/\/|mailto:|tel:|\/|#|\?)/i.test(url)) return '';
+	// A widget can resolve a shortcode inside a path or query. Leave
+	// bracketed query keys (filters[route]=...) and IPv6 hosts alone.
+	for (const [, body] of url.matchAll(/\[([^\[\]]+)\](?!=)/g)) {
+		const tag = body.split(/\s/, 1)[0].replace(/\/$/, '');
+		if (/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(tag)) return '';
+	}
+	return url;
 }
 export function standalone(widget: Widget): Block {
 	const page = widgetInsert(
