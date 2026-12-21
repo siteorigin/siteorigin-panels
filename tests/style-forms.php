@@ -96,6 +96,54 @@ try {
 	$types       = StyleFields::formTypes( array( $definitions, $definitions ) );
 	$assert( 1 === count( array_keys( $types, 'so_tide', true ) ) && in_array( 'so_note', $types, true ), 'Register each renderer once, including priority zero and nested fields.' );
 	$assert( ! in_array( 'so_unavailable', $types, true ), 'A missing extension has no advertised renderer.' );
+
+	// Older animation fields only advertise slide transitions inside the
+	// Layout Slider. A normal form must still run its filters just once.
+	global $wp_widget_factory;
+	$factory = $wp_widget_factory->widgets;
+	$slider  = 'SiteOrigin_Widget_LayoutSlider_Widget';
+	$context = array(
+		'builderType'     => 'editor_attached',
+		'builderSupports' => (object) array( 'history' => true ),
+	);
+	$base    = array(
+		'animation_type'  => array( 'type' => 'select' ),
+		'animation_event' => array(
+			'type'    => 'select',
+			'options' => array( 'enter' => 'Enter' ),
+		),
+	);
+	$frames  = static function ( $fields, $post_id, $args ) use ( $base ) {
+		if ( 'layout_slider_builder' === ( $args['builderType'] ?? '' ) ) {
+			$fields['animation_event']                             = $base['animation_event'];
+			$fields['animation_event']['options']['slide_display'] = 'Show slide';
+			$fields['animation_type_slide_out']                    = array( 'type' => 'select' );
+		}
+		return $fields;
+	};
+	add_filter( 'siteorigin_panels_general_style_fields', $frames, 1000, 3 );
+	try {
+		$events = array();
+		unset( $wp_widget_factory->widgets[ $slider ] );
+		$assert( ! StyleFields::sliderFields( array( 'row' => $base ), $id, $context ) && ! $events, 'No extra field registration without a slider.' );
+		$wp_widget_factory->widgets[ $slider ] = new WP_Widget_Text();
+		$normal                                = array(
+			'cell'   => array(),
+			'row'    => array( 'animation_type_slide_out' => array( 'type' => 'hidden' ) ) + $base,
+			'widget' => $base,
+		);
+		$normal['widget']['animation_event']['options']['slide_display'] = 'Show';
+		$assert( ! StyleFields::sliderFields( $normal, $id, $context ) && ! $events, 'No extra field registration for unrelated scopes or current animation controls.' );
+		$normal['widget'] = $base;
+		$changed          = StyleFields::sliderFields( $normal, $id, $context );
+		$assert( array( 'widget' ) === array_keys( $changed ) && array( 'animation_event', 'animation_type_slide_out' ) === array_keys( $changed['widget'] ), 'Keep the two slider controls separate from the page fields.' );
+		$assert( 'Show slide' === $changed['widget']['animation_event']['options']['slide_display'] && ! isset( $normal['widget']['animation_event']['options']['slide_display'] ), 'Use the registered options only within a slide.' );
+		$assert( 1 === count( $events ) && $id === $events[0][1] && 'widget' === $events[0][2]['section'] && 'layout_slider_builder' === $events[0][2]['builderType'] && $context['builderSupports'] === $events[0][2]['builderSupports'], 'Fetch the affected scope once with its own builder type and the existing document context.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_general_style_fields', $frames, 1000 );
+		$wp_widget_factory->widgets = $factory;
+	}
+
 	$events   = array();
 	$original = array( get_post_field( 'post_modified_gmt', $id ), get_post_meta( $id, 'panels_data', true ) );
 	$response = $call(

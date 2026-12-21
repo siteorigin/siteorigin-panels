@@ -91,6 +91,33 @@ trait StyleForms {
 		return array_values( $types );
 	}
 
+	/**
+	 * Premium 1 registers two select fields differently for a slider frame.
+	 * Resolve just those definitions on sites with both providers. The
+	 * current add-on handles the context in the editor without a PHP pass.
+	 */
+	public static function sliderFields( array $definitions, int $id, array $context ): array {
+		$context['builderType'] = 'layout_slider_builder';
+		$changes                = array();
+		foreach ( $definitions as $scope => $base ) {
+			if ( ! isset( $base['animation_type'], $base['animation_event'] )
+				|| isset( $base['animation_event']['options']['slide_display'] )
+				|| isset( $base['animation_type_slide_out'] ) ) {
+				continue;
+			}
+			if ( ! Widgets::registered( 'SiteOrigin_Widget_LayoutSlider_Widget' ) ) {
+				break;
+			}
+			$fields = self::fields( $scope, $id, $context );
+			foreach ( array( 'animation_event', 'animation_type_slide_out' ) as $key ) {
+				if ( 'select' === ( $fields[ $key ]['type'] ?? '' ) && $fields[ $key ] !== ( $base[ $key ] ?? null ) ) {
+					$changes[ $scope ][ $key ] = $fields[ $key ];
+				}
+			}
+		}
+		return $changes;
+	}
+
 	/** Only site-registered fields may select a PHP callback. */
 	public static function controls( string $scope, int $id, array $args, array $styles ): array {
 		$current = self::currentStyles( $styles, $id, $scope, $args );

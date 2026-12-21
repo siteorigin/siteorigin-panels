@@ -1,7 +1,7 @@
 /** Upgrade Page Builder before the other plugins. Use actual WB 1.77.1
  * forms, including its deferred editors, templates and media picker. */
 import assert from 'node:assert/strict';
-import { addText, control, getBlocks, gutenberg, post, saveBlock } from './editor-page.mjs';
+import { addText, apply, control, getBlocks, gutenberg, post, saveBlock } from './editor-page.mjs';
 import { session, url } from './session.mjs';
 
 const entries = (list) =>
@@ -159,8 +159,39 @@ export async function choices({ page, modal, add, read, submit, save, reopen }) 
 	assert.deepEqual(await values(), [[], ['One person']]);
 }
 
+const hasLegacyAnimations = (page) =>
+	page.evaluate(() => {
+		const fields = SiteOriginPanelsConfig.styles.widget;
+		return !!(
+			fields.animation_type &&
+			fields.animation_event &&
+			!fields.animation_event.options?.slide_display &&
+			!fields.animation_type_slide_out
+		);
+	});
+
+async function chooseAnimation(modal, edit = false) {
+	const animation = (key) =>
+		modal.locator('[data-so-style-field="animation_' + key + '"] select');
+
+	await control(modal, 'Styles').click();
+	const group = modal.locator('[data-so-style-group="animations"]');
+	if (!(await animation('event').isVisible())) await group.locator('summary').click();
+	assert.equal(await animation('event').inputValue(), 'slide_display');
+	if (edit) {
+		assert.equal(await animation('type').inputValue(), 'fadeIn');
+		assert.equal(await animation('type_slide_out').inputValue(), 'fadeOut');
+		await animation('event').selectOption('hover');
+		await animation('type_slide_out').selectOption('bounce');
+	} else {
+		await animation('type').selectOption('fadeIn');
+		await animation('type_slide_out').selectOption('fadeOut');
+	}
+}
+
 export async function slider({ page, modal, add, read, submit, save, reopen }) {
 	await add('SiteOrigin_Widget_LayoutSlider_Widget');
+	const oldAnimations = await hasLegacyAnimations(page);
 	const list = modal.locator('.siteorigin-widget-field-repeater').first();
 	const frames = entries(list);
 	const live = page.locator('.sop-modal--fullscreen').last();
@@ -186,6 +217,18 @@ export async function slider({ page, modal, add, read, submit, save, reopen }) {
 			.click();
 		await live.waitFor({ state: 'hidden' });
 	};
+	const animate = async (edit) => {
+		await live.locator('.sop-card-main').first().click();
+		await chooseAnimation(modal, edit);
+		await apply(page);
+		await live.waitFor();
+	};
+	const savedAnimation = async (event, exit) => {
+		const style = (await read()).frames.at(-1).content.widgets[0].panels_info.style;
+		assert.equal(style.animation_type, 'fadeIn');
+		assert.equal(style.animation_type_slide_out, exit);
+		assert.equal(style.animation_event, event);
+	};
 	for (const [i, title, text] of [
 		[0, 'Dunes', 'South coast'],
 		[1, 'Pier', 'West coast'],
@@ -195,21 +238,35 @@ export async function slider({ page, modal, add, read, submit, save, reopen }) {
 		await control(live, 'One column').click();
 		await addText(page, live, title, text);
 		await live.locator('.sop-card-main').first().waitFor();
+		if (oldAnimations && i === 1) await animate(false);
 		await done();
+	}
+	if (oldAnimations) {
+		await control(modal, 'Styles').click();
+		const event = modal.locator('[data-so-style-field="animation_event"] select');
+		assert.equal(await event.inputValue(), 'enter');
+		assert.equal(await event.locator('option[value="slide_display"]').count(), 0);
+		assert.equal(
+			await modal.locator('[data-so-style-field="animation_type_slide_out"]').count(),
+			0,
+		);
 	}
 	await submit();
 	const values = async () => (await read()).frames.map((frame) => frame.content.widgets[0].text);
 	assert.deepEqual(await values(), ['South coast', 'West coast']);
 	await save();
 	assert.deepEqual(await values(), ['South coast', 'West coast']);
+	if (oldAnimations) await savedAnimation('slide_display', 'fadeOut');
 	await reopen();
 	await editor(frames.nth(1));
 	assert.match(await live.locator('.sop-card-main').first().innerText(), /Pier/);
+	if (oldAnimations) await animate(true);
 	await done();
 	await remove(page, frames.first());
 	await submit();
 	await save();
 	assert.deepEqual(await values(), ['West coast']);
+	if (oldAnimations) await savedAnimation('hover', 'bounce');
 }
 
 export async function picture({ page, modal, add, read, submit, save, reopen }) {
@@ -278,6 +335,8 @@ export async function nativeSlider(t) {
 	await text.click();
 	await text.pressSequentially('At dawn');
 	assert.match(await text.innerText(), /At dawn/);
+	const oldAnimations = await hasLegacyAnimations(page);
+	if (oldAnimations) await chooseAnimation(modal);
 	await modal.locator('.sop-main-actions .sop-primary').click();
 	await live.locator('.sop-card-main').first().waitFor();
 	await live
@@ -296,6 +355,19 @@ export async function nativeSlider(t) {
 	assert.match((await post(page, id)).content.rendered, /At dawn/);
 	await page.goto(url('?page_id=' + id + '&preview=true'), { waitUntil: 'domcontentloaded' });
 	await page.getByText('At dawn', { exact: true }).first().waitFor({ state: 'attached' });
+	if (oldAnimations) {
+		const attributes = await page
+			.locator('[data-so-animation]')
+			.evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.dataset.soAnimation)));
+		assert.ok(
+			attributes.some(
+				(item) =>
+					item.animation === 'fadeIn' &&
+					item.animation_type_slide_out === 'fadeOut' &&
+					item.event === 'slide_display',
+			),
+		);
+	}
 	await gutenberg(page, id);
 	const [saved] = await getBlocks(page);
 	assert.ok(saved.isValid);
@@ -303,4 +375,6 @@ export async function nativeSlider(t) {
 	const content = JSON.parse(saved.attributes.widgetData.frames[0].content);
 	assert.equal(content.widgets[0].title, 'Tide');
 	assert.equal(content.widgets[0].text, 'At dawn');
+	if (oldAnimations)
+		assert.equal(content.widgets[0].panels_info.style.animation_event, 'slide_display');
 }

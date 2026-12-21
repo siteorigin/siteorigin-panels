@@ -319,6 +319,10 @@ final class Editor {
 				)
 			),
 		);
+		$slider  = StyleFields::sliderFields( $styles, $id, $context );
+		if ( $slider ) {
+			$config['styleOverrides']['layout_slider_builder'] = $slider;
+		}
 		if ( Compatibility::optionFields() ) {
 			wp_enqueue_script( 'jquery-ui-tabs' );
 			$config['widgetFormAjax'] = array(

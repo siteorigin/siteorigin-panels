@@ -458,6 +458,8 @@ export function Styles({
 	const [search, setSearch] = useState('');
 	const [reset, confirmReset] = useState(false);
 	let specs = config.styles[type] || {};
+	const scoped = builderType && config.styleOverrides?.[builderType]?.[type];
+	if (scoped) specs = { ...specs, ...scoped };
 	let failed = false;
 	if (
 		wp.hooks?.hasFilter?.('siteorigin.panels.styleFields') !== false ||
@@ -469,6 +471,23 @@ export function Styles({
 	}
 	const form = useStyleForm(specs, context, onChange);
 	if (failed) return <ExtensionNotice />;
+	function change(next: Data) {
+		// Older add-ons render an absent trigger as “enter”, even when
+		// their slide form shows “slide display”. Record that selection
+		// only when the author actually chooses a slide animation.
+		if (
+			scoped &&
+			scoped.animation_event &&
+			specs.animation_event?.default === 'slide_display' &&
+			next.animation_event === undefined &&
+			style.animation_event === undefined &&
+			['animation_type', 'animation_type_slide_out'].some(
+				(key) => next[key] && next[key] !== style[key],
+			)
+		)
+			return onChange({ ...next, animation_event: 'slide_display' });
+		onChange(next);
+	}
 	const groups = { ...config.styleGroups[type] };
 	const remaining = defaultsFor(style, specs, form);
 	const query = searchCase(search.trim());
@@ -543,7 +562,7 @@ export function Styles({
 										style={style}
 										context={context}
 										form={form}
-										onChange={onChange}
+										onChange={change}
 									/>
 									{spec.description && (
 										<p className="sop-help">{display(spec.description)}</p>

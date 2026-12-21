@@ -79,6 +79,7 @@ export type LegacyOptions = {
 export type Config = {
 	toolsUrl?: string;
 	styleFormTypes?: string[];
+	styleOverrides?: Record<string, Partial<Record<Scope, Record<string, StyleField>>>>;
 	mediaWidgets?: Record<
 		string,
 		Record<string, { default?: unknown; enum?: string[]; minimum?: number; maximum?: number }>
