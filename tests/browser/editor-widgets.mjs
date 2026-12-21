@@ -136,6 +136,25 @@ test(
 					.background_image_attachment,
 				id,
 			);
+			await control(board, 'Edit Row 1').click();
+			await control(modal, 'Row styles').click();
+			await modal.getByRole('searchbox').fill('Background image');
+			await control(field, 'Replace image').click();
+			await media.waitFor();
+			if (await library.isVisible()) await library.click();
+			await media
+				.locator('.attachment.selected[data-id="' + id + '"]')
+				.first()
+				.waitFor();
+			await media.locator('.media-modal-close').click();
+			await media.waitFor({ state: 'hidden' });
+			await field.locator('img').waitFor();
+			await apply(page);
+			assert.equal(
+				(await getBlocks(page))[0].attributes.panelsData.grids[0].style
+					.background_image_attachment,
+				id,
+			);
 		} else {
 			const input = field.getByRole('textbox', { name: 'Image URL' });
 			await input.fill(url('wp-includes/images/w-logo-blue.png'));

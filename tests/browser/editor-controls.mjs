@@ -888,3 +888,85 @@ test(
 		assert.deepEqual(await layout(page), source);
 	},
 );
+
+test(
+	'Column percentages commit on blur, respect RTL and preserve every widget during count previews',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const source = {
+			grids: [{ cells: 3 }],
+			grid_cells: [0.2, 0.5, 0.3].map((weight, index) => ({
+				grid: 0,
+				index,
+				weight,
+				style: { padding: index + 10 + 'px' },
+			})),
+			widgets: [0, 1, 2].map((cell) => ({
+				title: 'Column ' + cell,
+				text: 'Content ' + cell,
+				panels_info: { class: 'WP_Widget_Text', grid: 0, cell, id: cell },
+			})),
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+		const modal = dialog(page);
+		const count = modal.getByRole('combobox', { name: 'Number of columns' });
+		const exact = modal.getByText('Exact widths and ratios', { exact: true });
+		const field = modal.locator('.sop-width').first();
+		const width = field.locator('input');
+		await control(board, 'Edit Row 1').click();
+		await count.selectOption('1');
+		await count.selectOption('5');
+		await count.selectOption('3');
+		await exact.click();
+		for (const dir of ['ltr', 'rtl']) {
+			await modal.evaluate((el, dir) => el.setAttribute('dir', dir), dir);
+			const unit = field.locator('div');
+			const box = await unit.boundingBox();
+			await unit.click({
+				position: { x: dir === 'rtl' ? 5 : box.width - 5, y: box.height / 2 },
+			});
+			assert.equal(
+				await width.evaluate((input) => input === input.ownerDocument.activeElement),
+				true,
+			);
+			await width.fill('35.5');
+			await width.press('Enter');
+			assert.equal(Number(await width.inputValue()), 35.5);
+		}
+		await width.fill('41.25');
+		await apply(page);
+		const saved = await layout(page);
+		assert.ok(Math.abs(saved.grid_cells[0].weight - 0.4125) < 0.00001);
+		assert.ok(
+			Math.abs(saved.grid_cells[1].weight / saved.grid_cells[2].weight - 5 / 3) < 0.00001,
+		);
+		assert.deepEqual(
+			saved.grid_cells.map((c) => c.style),
+			source.grid_cells.map((c) => c.style),
+		);
+		assert.deepEqual(saved.widgets, source.widgets);
+		await control(board, 'Edit Row 1').click();
+		await exact.click();
+		await modal.getByRole('spinbutton', { name: 'Ratio', exact: true }).fill('1.5');
+		await control(modal, 'Reverse ratio').click();
+		await control(modal, 'Apply ratio').click();
+		await control(modal, 'Apply ratio').click();
+		await apply(page);
+		const applied = await layout(page);
+		for (const i of [0, 1])
+			assert.ok(
+				Math.abs(applied.grid_cells[i + 1].weight / applied.grid_cells[i].weight - 1.5) <
+					0.00001,
+			);
+		assert.equal(applied.grids[0].ratio, 1.5);
+		assert.equal(applied.grids[0].ratio_direction, 'right');
+		await saveClassic(page);
+		await board.waitFor();
+		assert.deepEqual(
+			(await layout(page)).grid_cells.map((c) => c.style),
+			source.grid_cells.map((c) => c.style),
+		);
+	},
+);
