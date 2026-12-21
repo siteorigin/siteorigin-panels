@@ -1,0 +1,230 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as graph from '../editor/layout.ts';
+import * as replay from '../editor/history.ts';
+
+const seed = () => ({
+	layoutId: 'custom',
+	grids: [
+		{ cells: 2, label: 'Features', style: { padding: '1em', show: 'weekends' } },
+		{ cells: 1 },
+	],
+	grid_cells: [
+		{ grid: 0, index: 0, weight: 0.7, style: { class: 'intro' } },
+		{ grid: 0, index: 1, weight: 0.3 },
+		{ grid: 1, index: 0, weight: 1 },
+	],
+	widgets: [
+		{
+			text: 'One',
+			opaque: { x: 7 },
+			panels_info: { class: 'Test_First', grid: 0, cell: 0, id: 0, widget_id: 'abc' },
+		},
+		{
+			text: 'Two',
+			items: [{ nested: 'x' }],
+			panels_info: { class: 'Test_Second', grid: 0, cell: 0, id: 1, widget_id: 'def' },
+		},
+		{
+			text: 'Three',
+			info: {
+				class: 'Test_Third',
+				grid: 1,
+				cell: 0,
+				id: 2,
+				widget_id: 'ghi',
+				label: 'Third title',
+			},
+		},
+	],
+});
+const first = { row: 0, column: 0, position: 0 };
+const last = { row: 1, column: 0, position: 0 };
+const noDrop = (page) => {
+	const stored = graph.write(page);
+	assert.deepEqual(stored.widgets.map((w) => w.text).sort(), ['One', 'Three', 'Two']);
+	assert.equal(new Set(stored.widgets.map((w) => (w.info || w.panels_info).widget_id)).size, 3);
+	assert.deepEqual(graph.write(graph.read(stored)), stored);
+};
+
+test('loading, doubly encoded exports and no-op saves preserve the input exactly', () => {
+	const data = seed();
+	for (const raw of [
+		data,
+		JSON.stringify(data),
+		JSON.stringify(JSON.stringify(data)),
+		'\ufeff' + JSON.stringify(data),
+	]) {
+		assert.deepEqual(graph.write(graph.read(raw)), data);
+	}
+	const { widgets, ...without } = data;
+	assert.deepEqual(graph.write(graph.read(without)), { ...without, widgets: [] });
+	for (const placeholder of [{}, [], false])
+		assert.deepEqual(graph.write(graph.read(placeholder)), {
+			grids: [],
+			grid_cells: [],
+			widgets: [],
+		});
+	for (const file of [{}, [], false])
+		assert.throws(() => graph.read(file, false), graph.LayoutError);
+});
+
+test('refuse incomplete and mixed layouts before handing out any partial state', () => {
+	const d = seed();
+	for (const malformed of [
+		null,
+		'null',
+		0,
+		1,
+		'',
+		'""',
+		'invalid',
+		'{}{}',
+		{ widgets: [] },
+		{ ...d, grid_cells: null },
+		{ ...d, grids: [false] },
+		{ ...d, grids: { 1: { cells: 1 } } },
+		{ ...d, widgets: [...d.widgets, {}] },
+		{ ...d, grid_cells: [{ grid: -1 }] },
+		{ ...d, widgets: [{ panels_info: { class: 'X', grid: 0, cell: '01' } }] },
+		{ ...d, widgets: [{ panels_info: { class: 'X', grid: 1, cell: 1 } }] },
+		{ ...d, widgets: [{ panels_info: { class: '', grid: 0, cell: 0 } }] },
+	])
+		assert.throws(() => graph.read(malformed), graph.LayoutError);
+});
+
+test('legacy references and keyed rows survive a field edit', () => {
+	const data = {
+		grids: { café: { label: 'Notes', cells: 1 } },
+		grid_cells: { 0: { grid: 'café', index: 0, weight: 1 } },
+		widgets: {
+			0: {
+				content: 'A',
+				info: { class: 'Namespaced\\Class', grid: 'café', cell: '0', id: 0 },
+			},
+		},
+	};
+	const page = graph.read(data);
+	const item = graph.widgetAt(page, first);
+	const result = graph.write(
+		graph.widgetEdit(page, first, { ...item, instance: { content: 'B' } }),
+	);
+	assert.deepEqual(result.widgets[0], { ...data.widgets[0], content: 'B' });
+	assert.deepEqual(result.grids, data.grids);
+	assert.deepEqual(result.grid_cells, [data.grid_cells[0]]);
+	const merged = graph.write(graph.rowInsert(page, 0, graph.newRow()));
+	assert.equal(Object.keys(merged.grids).length, 2);
+	assert.equal(merged.widgets[0].info.grid, 'café');
+	assert.equal(graph.read(merged).rows[1].fields.label, 'Notes');
+});
+
+test('visual order can differ from storage order until the next change', () => {
+	const data = seed();
+	data.widgets.unshift(data.widgets.pop());
+	const page = graph.read(data);
+	assert.deepEqual(graph.targetForIndex(page, 0), last);
+	assert.deepEqual(graph.write(page), data);
+	const update = graph.rowEdit(page, 0, {
+		...page.rows[0],
+		fields: { ...page.rows[0].fields, label: 'New' },
+	});
+	assert.deepEqual(graph.targetForIndex(update, 0), first);
+	assert.equal(graph.write(update).widgets[0].text, 'One');
+});
+
+test('moving widgets and rows is atomic even when source and destination coincide', () => {
+	const seedData = seed();
+	const page = graph.read(seedData);
+	const moved = graph.widgetMove(page, first, last);
+	assert.deepEqual(
+		graph.write(moved).widgets.map((w) => w.text),
+		['Two', 'One', 'Three'],
+	);
+	const reordered = graph.widgetMove(page, first, { ...first, position: 1 });
+	assert.deepEqual(
+		graph.write(reordered).widgets.map((w) => w.text),
+		['Two', 'One', 'Three'],
+	);
+	const swapped = graph.rowMove(moved, 0, 1);
+	assert.equal(graph.write(swapped).widgets[0].panels_info.grid, 0);
+	assert.deepEqual(graph.write(swapped).widgets[0].opaque, { x: 7 });
+	assert.equal(graph.write(swapped).grids[1].style.show, 'weekends');
+	for (const item of [page, moved, reordered, swapped]) noDrop(item);
+	assert.throws(() => graph.widgetMove(page, first, { ...first, position: 99 }));
+	assert.deepEqual(seedData, seed());
+});
+
+test('narrowing a row never deletes its widgets; adjacent resize preserves the other columns', () => {
+	const page = graph.read(seed());
+	const moved = graph.widgetMove(page, last, { ...first, column: 1 });
+	const shrunk = graph.rowEdit(moved, 0, graph.resizeRow(moved.rows[0], [1]));
+	noDrop(shrunk);
+	assert.equal(shrunk.rows[0].columns[0].widgets.length, 3);
+	const wide = graph.resizeRow(shrunk.rows[0], [1, 2, 3]);
+	const next = graph.split(wide, 0, 0.3);
+	assert.deepEqual(graph.weights(next), [0.3, 0.2, 0.5]);
+	assert.equal(graph.weights(graph.split(wide, 0, -99))[0], 0.05);
+	assert.throws(() => graph.resizeRow(wide, [0, 2]));
+	assert.throws(() => graph.ratios(100000000));
+	assert.equal(graph.ratios(4, 2)[0], graph.ratios(4, 2, true)[3]);
+});
+
+test('cloning allocates distinct identities without sharing mutable payload objects', () => {
+	const original = graph.read(seed());
+	const merged = graph.merge(original, original, 'after');
+	assert.equal(merged.rows.length, 4);
+	const ids = graph.write(merged).widgets.map((w) => (w.panels_info || w.info).widget_id);
+	assert.equal(new Set(ids).size, 6);
+	const cloned = graph.widgetAt(merged, { row: 2, column: 0, position: 0 });
+	cloned.instance.opaque.x = 8;
+	assert.equal(graph.widgetAt(original, first).instance.opaque.x, 7);
+});
+
+test('history can restore the exact first state, undo restore, and discard a branch on edit', () => {
+	const original = graph.read(seed());
+	let history = replay.start(original);
+	assert.equal(replay.jump(history, -1), history);
+	for (let i = 0; i < 100; i++)
+		history = replay.commit(history, graph.rowMove(replay.current(history), 0, 1), 'Move');
+	assert.equal(history.entries.length, replay.MAX_ENTRIES);
+	const previous = replay.current(history);
+	history = replay.restore(history, 0, 'Restore');
+	assert.equal(replay.current(history), original);
+	assert.equal(replay.current(replay.jump(history, history.cursor - 1)), previous);
+	history = replay.commit(replay.jump(history, 0), graph.rowDelete(original, 1), 'Remove');
+	assert.equal(history.entries.length, 2);
+	history = replay.commit(history, graph.rowDelete(original, 0), 'Resize', 'adjacent', 100);
+	history = replay.commit(history, graph.rowDelete(original, 1), 'Resize', 'adjacent', 102);
+	assert.equal(history.entries.length, 3);
+});
+
+test('5,000 deterministic drag and resize transactions retain each widget exactly once', () => {
+	let page = graph.read(seed());
+	let state = 8871;
+	const index = (n) => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) % n;
+	for (let i = 0; i < 5000; i++) {
+		const positions = graph.targets(page);
+		const columns = graph.addresses(page);
+		const from = positions[index(positions.length)];
+		const target = columns[index(columns.length)];
+		const count = graph.columnAt(page, target).widgets.length;
+		switch (index(3)) {
+			case 0:
+				page = graph.widgetMove(page, from, {
+					...target,
+					position: index(count + (graph.sameColumn(from, target) ? 0 : 1)),
+				});
+				break;
+			case 1:
+				page = graph.rowMove(page, 0, 1);
+				break;
+			default:
+				page = graph.rowEdit(
+					page,
+					target.row,
+					graph.resizeRow(page.rows[target.row], graph.ratios(1 + index(6))),
+				);
+		}
+		noDrop(page);
+	}
+});

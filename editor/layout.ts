@@ -1,0 +1,394 @@
+/**
+ * Page Builder uses parallel arrays on disk. Keep the widget payload separate
+ * from the coordinates so moving a widget never rewrites its form fields.
+ */
+export type Data = Record<string, unknown>;
+export type Layout = Data & {
+	grids: Data[] | Record<string, Data>;
+	grid_cells: Data[];
+	widgets: Data[];
+};
+export type Widget = {
+	key: string;
+	instance: Data;
+	info: Data & { class: string };
+	placement: 'panels_info' | 'info';
+	originalIndex?: number;
+};
+export type Column = { key: string; fields: Data; widgets: Widget[] };
+export type Row = { key: string; id?: string; fields: Data; columns: Column[] };
+export type Page = { extra: Data; rows: Row[]; original?: Layout; initial?: Row[] };
+export type Address = { row: number; column: number };
+export type Target = Address & { position: number };
+export type Side = 'before' | 'after' | 'replace';
+
+export class LayoutError extends Error {
+	constructor(reason: string) {
+		super(reason);
+		this.name = 'LayoutError';
+	}
+}
+
+let serial = 0;
+function key(): string {
+	return 'so-' + ++serial;
+}
+
+// Uniqueness for links between widgets, not an authentication token.
+export function identity(): string {
+	if (typeof globalThis.crypto?.randomUUID === 'function') return crypto.randomUUID();
+	const bytes = crypto.getRandomValues(new Uint8Array(16));
+	bytes[6] = (bytes[6] & 15) | 64;
+	bytes[8] = (bytes[8] & 63) | 128;
+	const h = [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
+	return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
+}
+
+export function record(value: unknown): value is Data {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+export function fields(value: unknown): Data {
+	return record(value) ? value : {};
+}
+export function string(value: unknown): string {
+	return ['number', 'string'].includes(typeof value) ? String(value) : '';
+}
+export function bool(value: unknown): boolean {
+	return value !== '0' && value !== 'false' && !!value;
+}
+
+function dictionary(value: unknown): Data {
+	// PHP's empty associative array becomes [] in JSON.
+	if (Array.isArray(value) && !value.length) return {};
+	if (!record(value)) throw new LayoutError('object');
+	return value;
+}
+
+function sequence(value: unknown): Data[] {
+	if (!value || typeof value !== 'object') throw new LayoutError('list');
+	const entries = Object.entries(value);
+	if (entries.some(([id], i) => id !== String(i))) throw new LayoutError('indices');
+	return entries.map(([, item]) => dictionary(item));
+}
+
+export function decode(value: unknown): unknown {
+	// Some older exports contain a JSON string around the actual document.
+	for (let pass = 0; pass < 3 && typeof value === 'string'; ++pass) {
+		if (value.length > 16 * 1024 * 1024) throw new LayoutError('size');
+		try {
+			value = JSON.parse(value.replace(/^\uFEFF/, ''));
+		} catch {
+			throw new LayoutError('json');
+		}
+	}
+	return value;
+}
+
+export function emptyPage(): Page {
+	return { rows: [], extra: {} };
+}
+
+function widgetFrom(item: Data): Widget {
+	const placement = record(item.panels_info) ? 'panels_info' : 'info';
+	const { [placement]: raw, ...instance } = item;
+	if (!record(raw) || typeof raw.class !== 'string' || !raw.class.trim())
+		throw new LayoutError('widget');
+	return { key: key(), instance, info: raw as Widget['info'], placement };
+}
+
+export function read(value: unknown, allowEmpty = true): Page {
+	const data = decode(value);
+	if (
+		allowEmpty &&
+		(data === false || (data !== null && typeof data === 'object' && !Object.keys(data).length))
+	)
+		return emptyPage();
+	if (!record(data)) throw new LayoutError('shape');
+	const { grids, grid_cells, widgets = [], ...extra } = data;
+	if (!grids || typeof grids !== 'object') throw new LayoutError('rows');
+	const keyed = !Array.isArray(grids) && Object.keys(grids).some((id) => !/^\d+$/.test(id));
+	const lookup = new Map<string, Row>();
+	let index = 0;
+	for (const [id, fields] of Object.entries(grids)) {
+		if (keyed ? !/^[\p{L}\p{N}\p{M}_-]+$/u.test(id) || /^\d+$/.test(id) : id !== String(index))
+			throw new LayoutError('indices');
+		lookup.set(id, {
+			key: key(),
+			id: keyed ? id : undefined,
+			fields: dictionary(fields),
+			columns: [],
+		});
+		index++;
+	}
+	for (const column of sequence(grid_cells)) {
+		const row = lookup.get(string(column.grid));
+		if (!row) throw new LayoutError('column');
+		row.columns.push({ key: key(), fields: column, widgets: [] });
+	}
+	for (const [index, item] of sequence(widgets).entries()) {
+		const widget = widgetFrom(item);
+		widget.originalIndex = index;
+		const row = lookup.get(string(widget.info.grid));
+		const ref = string(widget.info.cell);
+		if (!row || !/^(0|[1-9]\d*)$/.test(ref) || !row.columns[Number(ref)])
+			throw new LayoutError('position');
+		row.columns[Number(ref)].widgets.push(widget);
+	}
+	const rows = [...lookup.values()];
+	const original = {
+		...data,
+		grids: keyed ? grids : Object.values(grids),
+		grid_cells: Object.values(grid_cells as Data[]),
+		widgets: Object.values(widgets as Data[]),
+	} as Layout;
+	return { rows, extra, initial: rows, original };
+}
+
+function sameIndex(value: unknown, next: string | number): string | number {
+	return typeof value === 'string' && value === String(next) ? value : next;
+}
+
+export function write(page: Page): Layout {
+	if (page.rows === page.initial && page.original) return page.original;
+	const keyed = page.rows.some((row) => !!row.id);
+	const cells: Data[] = [];
+	const widgets: Data[] = [];
+	const entries: [string, Data][] = [];
+	const keys = new Set(page.rows.map((row) => row.id).filter(Boolean));
+	page.rows.forEach((row, ri) => {
+		let id: string | number = ri;
+		if (keyed) {
+			if (row.id) id = row.id;
+			else {
+				id = 'row-' + row.key;
+				while (keys.has(id)) id += '_';
+				keys.add(id);
+			}
+		}
+		entries.push([
+			String(id),
+			{ ...row.fields, cells: sameIndex(row.fields.cells, row.columns.length) },
+		]);
+		row.columns.forEach((column, ci) => {
+			const fields = column.fields;
+			cells.push({
+				...fields,
+				grid: sameIndex(fields.grid, id),
+				index: sameIndex(fields.index, ci),
+			});
+			for (const widget of column.widgets) {
+				const info = widget.info;
+				const location: Data = {
+					...info,
+					grid: sameIndex(info.grid, id),
+					cell: sameIndex(info.cell, ci),
+					id: sameIndex(info.id, widgets.length),
+				};
+				if ('widget_index' in location) location.widget_index = widgets.length;
+				if ('cell_index' in location) location.cell_index = ci;
+				widgets.push({ ...widget.instance, [widget.placement]: location });
+			}
+		});
+	});
+	return {
+		...page.extra,
+		grids: keyed ? Object.fromEntries(entries) : entries.map(([, val]) => val),
+		grid_cells: cells,
+		widgets,
+	};
+}
+
+export function createWidget(name: string, instance: Data = {}): Widget {
+	return {
+		key: key(),
+		instance,
+		placement: 'panels_info',
+		info: { class: name, widget_id: identity(), style: {}, raw: true },
+	};
+}
+
+export function cloneWidget(widget: Widget): Widget {
+	const instance = JSON.parse(JSON.stringify(widget.instance));
+	// Two Layout Builder widgets must not generate the same layout container.
+	if (widget.info.class === 'SiteOrigin_Panels_Widgets_Layout')
+		instance.builder_id = identity().replace(/-/g, '');
+	return {
+		...widget,
+		originalIndex: undefined,
+		key: key(),
+		instance,
+		info: { ...widget.info, widget_id: identity() },
+	};
+}
+
+export function cloneRow(row: Row): Row {
+	return {
+		key: key(),
+		fields: { ...row.fields },
+		columns: row.columns.map((column) => ({
+			...column,
+			key: key(),
+			widgets: column.widgets.map(cloneWidget),
+		})),
+	};
+}
+
+export function newRow(weights: number[] = [1]): Row {
+	return resizeRow({ key: key(), fields: { style: {} }, columns: [] }, weights);
+}
+
+export function weights(row: Row): number[] {
+	return normalize(
+		row.columns.map((column) => {
+			const weight = Number(column.fields.weight);
+			return Number.isFinite(weight) && weight > 0 ? weight : 1 / (row.columns.length || 1);
+		}),
+	);
+}
+export function normalize(values: number[]): number[] {
+	if (values.some((n) => !Number.isFinite(n) || n <= 0)) throw new LayoutError('weight');
+	const sum = values.reduce((total, n) => total + n, 0);
+	if (!Number.isFinite(sum)) throw new LayoutError('weight');
+	return values.map((n) => n / sum);
+}
+export function ratios(count: number, ratio = 1, reverse = false): number[] {
+	if (!Number.isInteger(count) || count < 1 || count > 32) throw new LayoutError('count');
+	return normalize(
+		Array.from({ length: count }, (_, i) => ratio ** (reverse ? i : count - i - 1)),
+	);
+}
+
+// Removing columns folds their widgets into the last surviving column in order.
+export function resizeRow(row: Row, values: number[]): Row {
+	if (!values.length) throw new LayoutError('count');
+	const columns = normalize(values).map((weight, i) => {
+		const previous = row.columns[i];
+		const widgets = previous?.widgets || [];
+		return {
+			key: previous?.key || key(),
+			fields: { ...previous?.fields, weight },
+			widgets:
+				i === values.length - 1 && row.columns.length > values.length
+					? [
+							...widgets,
+							...row.columns.slice(values.length).flatMap((column) => column.widgets),
+						]
+					: widgets,
+		};
+	});
+	return { ...row, columns };
+}
+
+export function split(row: Row, divider: number, first: number): Row {
+	const values = weights(row);
+	if (divider < 0 || divider >= values.length - 1) throw new LayoutError('divider');
+	const total = values[divider] + values[divider + 1];
+	const floor = Math.min(0.05, total / 3);
+	values[divider] = Math.max(floor, Math.min(total - floor, first));
+	values[divider + 1] = total - values[divider];
+	return resizeRow(row, values);
+}
+
+function replace<T>(items: T[], index: number, item: T): T[] {
+	if (!Number.isInteger(index) || index < 0 || index >= items.length)
+		throw new LayoutError('index');
+	const next = items.slice();
+	next[index] = item;
+	return next;
+}
+export function insert<T>(items: T[], index: number, item: T): T[] {
+	if (!Number.isInteger(index) || index < 0 || index > items.length)
+		throw new LayoutError('index');
+	const next = items.slice();
+	next.splice(index, 0, item);
+	return next;
+}
+function remove<T>(items: T[], index: number): T[] {
+	if (!Number.isInteger(index) || index < 0 || index >= items.length)
+		throw new LayoutError('index');
+	const next = items.slice();
+	next.splice(index, 1);
+	return next;
+}
+export function move<T>(items: T[], index: number, to: number): T[] {
+	return index === to ? items : insert(remove(items, index), to, items[index]);
+}
+export function rowEdit(page: Page, index: number, row: Row): Page {
+	return { ...page, rows: replace(page.rows, index, row) };
+}
+export function rowInsert(page: Page, index: number, row: Row): Page {
+	return { ...page, rows: insert(page.rows, index, row) };
+}
+export function rowDelete(page: Page, index: number): Page {
+	return { ...page, rows: remove(page.rows, index) };
+}
+export function rowMove(page: Page, index: number, to: number): Page {
+	return { ...page, rows: move(page.rows, index, to) };
+}
+export function columnAt(page: Page, addr: Address): Column {
+	const column = page.rows[addr.row]?.columns[addr.column];
+	if (!column) throw new LayoutError('column');
+	return column;
+}
+export function columnEdit(page: Page, addr: Address, column: Column): Page {
+	const row = page.rows[addr.row];
+	return rowEdit(page, addr.row, { ...row, columns: replace(row.columns, addr.column, column) });
+}
+export function widgetAt(page: Page, target: Target): Widget {
+	const widget = columnAt(page, target).widgets[target.position];
+	if (!widget) throw new LayoutError('widget');
+	return widget;
+}
+export function widgetInsert(page: Page, target: Target, widget: Widget): Page {
+	const column = columnAt(page, target);
+	return columnEdit(page, target, {
+		...column,
+		widgets: insert(column.widgets, target.position, widget),
+	});
+}
+export function widgetEdit(page: Page, target: Target, widget: Widget): Page {
+	const column = columnAt(page, target);
+	return columnEdit(page, target, {
+		...column,
+		widgets: replace(column.widgets, target.position, widget),
+	});
+}
+export function widgetDelete(page: Page, target: Target): Page {
+	const column = columnAt(page, target);
+	return columnEdit(page, target, {
+		...column,
+		widgets: remove(column.widgets, target.position),
+	});
+}
+export function sameColumn(a: Address, b: Address): boolean {
+	return a.row === b.row && a.column === b.column;
+}
+// The destination is always an index in the final array, after the removal.
+export function widgetMove(page: Page, from: Target, to: Target): Page {
+	if (sameColumn(from, to) && from.position === to.position) return page;
+	return widgetInsert(widgetDelete(page, from), to, widgetAt(page, from));
+}
+
+export function targetForIndex(page: Page, index: number): Target | undefined {
+	const list = targets(page);
+	return page.initial === page.rows
+		? list.find((target) => widgetAt(page, target).originalIndex === index)
+		: list[index];
+}
+export function addresses(page: Page): Address[] {
+	return page.rows.flatMap((r, row) => r.columns.map((_, column) => ({ row, column })));
+}
+export function targets(page: Page): Target[] {
+	return addresses(page).flatMap((addr) =>
+		columnAt(page, addr).widgets.map((_, position) => ({ ...addr, position })),
+	);
+}
+
+export function merge(page: Page, incoming: Page, side: Side): Page {
+	if (side === 'replace') return incoming;
+	const added = incoming.rows.map(cloneRow);
+	return {
+		...page,
+		rows: side === 'before' ? [...added, ...page.rows] : [...page.rows, ...added],
+	};
+}
