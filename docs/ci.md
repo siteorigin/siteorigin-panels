@@ -52,7 +52,9 @@ These checks use the last selected profile on `wordpress.zip` and the default PH
 
 Set `WP_BROWSER` to `chromium`, `firefox` or `webkit` when running a browser test directly. Each suite uses this setting. Restart the server between plugin archives if you extract files with preserved timestamps, since an existing PHP opcode cache can retain an earlier build.
 
-Two suites need separate disposable loopback sites with `WP_ALLOW_WRITES=1`, `WP_ROOT`, `WP_CLI_PATH`, `WP_BASE_URL` and an administrator login name in `WP_USER`. Run them one at a time.
+When the browser profile includes Widgets Bundle, CI also tests deactivation on the fresh install. It checks a Classic page and a Layout block in all four plugin states, changes an article while Page Builder is off, then verifies the live list after reactivation. The runner checks that every plugin in the profile is active again.
+
+For manual runs of the following suites, use disposable loopback sites with `WP_ALLOW_WRITES=1`, `WP_ROOT`, `WP_CLI_PATH`, `WP_BASE_URL` and an administrator login name in `WP_USER`. Run them one at a time.
 
 * `WP_TOGGLE_PLUGINS=1 node --test tests/portability.browser.mjs` starts with Page Builder and Widgets Bundle active, switches through all four activation states and reactivates both plugins.
 * `WP_TEST_LAZY_LOAD=1 node --test tests/backgrounds.browser.mjs` requires Lazy Load by WP Rocket with images enabled and a local image in the media library. Run it with each parallax setting. It checks ordinary, transparent and parallax backgrounds with scripting enabled and disabled.

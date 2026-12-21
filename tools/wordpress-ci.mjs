@@ -59,7 +59,10 @@ async function loopback() {
 	return '127.0.0.1:' + port;
 }
 
-async function browserTests({ work, run, values, env }, { site, origin, cli, extra, password }) {
+async function browserTests(
+	{ work, run, values, env },
+	{ site, origin, cli, extra, password, widgets },
+) {
 	const log = openSync(join(dirname(site), 'http.log'), 'wx');
 	const php = spawn(
 		'php',
@@ -105,6 +108,7 @@ async function browserTests({ work, run, values, env }, { site, origin, cli, ext
 				'tests/grid.browser.mjs',
 				'tests/parallax.browser.mjs',
 				'tests/widget-sizing.browser.mjs',
+				...(widgets ? ['tests/portability.browser.mjs'] : []),
 			],
 			{
 				extra: {
@@ -113,6 +117,7 @@ async function browserTests({ work, run, values, env }, { site, origin, cli, ext
 					WP_USER: 'builder',
 					WP_PASSWORD: password,
 					WP_ALLOW_WRITES: '1',
+					WP_TOGGLE_PLUGINS: widgets ? '1' : '0',
 					WP_CLI_PATH: cli,
 					WP_ROOT: site,
 					WP_BROWSER: values.browser,
@@ -261,7 +266,15 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser }) {
 				join(site, 'wp-includes/images/media/default.png'),
 				'--porcelain',
 			]);
-			await browserTests(ctx, { site, origin, cli, extra, password });
+			await browserTests(ctx, {
+				site,
+				origin,
+				cli,
+				extra,
+				password,
+				widgets: hosts.includes('widgets'),
+			});
+			for (const host of hosts) wp(['plugin', 'is-active', plugins[host]]);
 			checkDebugLog(folder);
 		}
 	} finally {
