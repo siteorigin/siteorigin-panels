@@ -7,6 +7,7 @@
     "node": ">=22.14"
   },
   "scripts": {
+    "ci": "node tools/ci.mjs",
     "dev": "node build.mjs --watch",
     "build:images": "node tools/legacy-images.mjs",
     "translations": "node tools/translations.mjs && npm run build && node tools/pot.mjs",

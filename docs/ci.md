@@ -1,0 +1,51 @@
+# Checking a Page Builder release
+
+Install Node 22.14 or newer, npm, Composer and a current PHP CLI with DOM, JSON, mbstring, XML and SQLite support. On a developer machine, install the locked dependencies once. The build uses WordPress's own copy of React on the site.
+
+```sh
+npm ci
+composer install
+npm run ci
+```
+
+The check builds a temporary copy of the working tree, rebuilds the tracked assets from scratch and compares every byte. It runs the native PHP checks, WordPress coding standards, PHP compatibility checks, TypeScript tests, WPML field generation and packaging. Packing a second time in another time zone must produce an identical ZIP. Use `composer format` to apply PHP formatting, `npm run build` to update compiled assets and `npm run translations` after changing translatable text or source locations.
+
+With WP-CLI on the path, or `WP_CLI_PHAR` set to an absolute PHAR path, the local checks also regenerate and compare the translation template and compile a small test language pack. The WordPress fixtures below always run this step.
+
+## Testing a release ZIP in WordPress
+
+Use trusted, unconfigured WordPress archives and the SQLite Database Integration release from WordPress.org. Put these inputs in a separate directory. The runner does not download software or use an existing WordPress site.
+
+| File | Purpose |
+| --- | --- |
+| `wp-cli.phar` | WP-CLI with its i18n commands |
+| `wordpress.zip` | Current WordPress with bundled default themes |
+| `sqlite.zip` | Current SQLite Database Integration with its db.copy drop-in |
+| `wp71.zip`, `wp66.zip` | Optional WordPress 7.1 and 6.6 installations |
+| `wp59.zip`, `sqlite2.zip` | Optional WordPress 5.9 and the 2.1.16 test drop-in for the older Page Builder profile |
+| `wp-cli-legacy.phar` | Compatible WP-CLI for PHP below 7.2.24. An absolute path in `WP_CLI_LEGACY_PHAR` also works. |
+
+```sh
+npm run package
+npm run ci -- --fixtures=/path/to/fixtures \
+  --panels=dist/siteorigin-panels-3.0.0.zip \
+  --widgets=/path/to/so-widgets-bundle-2.0.0.zip \
+  --premium=/path/to/siteorigin-premium.2.0.0.zip
+```
+
+The optional `--panels` argument requires a byte-for-byte match with the fresh build. Omit either companion ZIP to test without it. With both companions available the runner checks standalone, Widgets Bundle, Premium and all three together. Use `--profiles=standalone,both` to select a subset. A 5.9 fixture runs Page Builder alone. The PHP matrix accepts repeated `--php=/absolute/path/to/php` arguments. Build tooling and code formatting always use the default PHP.
+
+Each installation gets a private folder, its own SQLite database and local administrator, random authentication material, blocked outgoing WordPress HTTP requests, suppressed mail and disabled scheduled jobs. The older profiles disallow file modifications. Tests load the packaged plugin, with a separate sample extension for template and preset overrides. The temporary tree is removed on normal completion and on failed checks.
+
+The runner reports when an older WordPress version lacks the Abilities API. Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
+
+## Browser checks
+
+Install the Playwright browser you want to test. Then append `--browser`, `--browser=webkit` or `--browser=firefox` to the WordPress command. The default is Chromium.
+
+```sh
+npx playwright install chromium
+npm run ci -- --fixtures=/path/to/fixtures --browser
+```
+
+These checks use the last selected profile on `wordpress.zip` and the default PHP binary. They start a short-lived server bound to the loopback address and exercise drafts, the classic editor, Gutenberg, rendering, conversion, post lists and settings. The server runs only inside the disposable site. Use a new server process when comparing two archives extracted with preserved timestamps, since an existing PHP opcode cache can retain an earlier build.

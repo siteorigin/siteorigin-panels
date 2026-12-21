@@ -10,7 +10,8 @@ foreach ( array( 'seo-compat', 'background-compat', 'rocket' ) as $provider ) {
 }
 // This fixture contains names, required/optional status and types only.
 // A question mark after a name marks an optional argument.
-$api = json_decode( file_get_contents( $base . '/tests/fixtures/2.39-api.json' ), true );
+$fixtures = getenv( 'SITEORIGIN_TEST_FIXTURES' ) ?: $base . '/tests/fixtures';
+$api      = json_decode( file_get_contents( $fixtures . '/2.39-api.json' ), true );
 if ( ! is_array( $api ) || count( $api ) !== 49 ) {
 	throw new RuntimeException( 'Missing API inventory.' );
 }

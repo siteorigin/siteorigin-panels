@@ -94,7 +94,8 @@ $test( LegacyPresets::split( 'invalid' ) === array( 'default', 'default' ), 'Inc
 $unknown = array( 'origin_style' => 'retired:sand' );
 $test( strpos( Widgets::form( get_class( $button ), $unknown )['html'], 'value="retired:sand" selected' ) !== false, 'A saved third-party option survives theme changes.' );
 $folder = static function ( $paths ) {
-	$sample = dirname( SITEORIGIN_PANELS_BASE_FILE ) . '/tests/fixtures/widgets';
+	$fixtures = getenv( 'SITEORIGIN_TEST_FIXTURES' ) ?: dirname( SITEORIGIN_PANELS_BASE_FILE ) . '/tests/fixtures';
+	$sample   = $fixtures . '/widgets';
 	return array( $sample => siteorigin_panels_url( '/tests/fixtures/widgets' ) ) + $paths;
 };
 $extra  = static function ( $options ) {
