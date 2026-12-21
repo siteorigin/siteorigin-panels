@@ -2,6 +2,7 @@
 /** Validate configuration supplied to both editor shells by themes. */
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\EditorDefaults;
+use SiteOrigin\Panels\Widgets;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local administrator test account.' );
@@ -49,8 +50,43 @@ try {
 		return $values;
 	};
 	add_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
-	Editor::enqueue();
-	remove_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
+	$gallery = static function ( $schema ) {
+		$schema['link_type']['default'] = 'file';
+		$schema['columns']['minimum']   = '2';
+		$schema['columns']['maximum']   = 6;
+		$schema['size']['enum'][]       = 'coastal-panorama';
+		$schema['note']                 = array( 'description' => 'Private schema notes' );
+		return $schema;
+	};
+	add_filter( 'widget_media_gallery_instance_schema', $gallery );
+	try {
+		Editor::enqueue();
+	} finally {
+		remove_filter( 'widget_media_gallery_instance_schema', $gallery );
+		remove_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
+	}
+	$media = (array) $settings['mediaWidgets'];
+	$expect( count( $media ) === 4 && ! isset( $media['WP_Widget_Text'] ), 'Only core media controls should receive media defaults.' );
+	$expect( $media['WP_Widget_Media_Gallery']['link_type']['default'] === 'file' && in_array( 'coastal-panorama', $media['WP_Widget_Media_Gallery']['size']['enum'], true ), 'A gallery lost its filtered link target or thumbnail size.' );
+	$expect( ! isset( $media['WP_Widget_Media_Gallery']['note'] ) && $media['WP_Widget_Media_Gallery']['ids'] === array( 'default' => array() ), 'Unexpected schema information reached the editor.' );
+	$columns = $media['WP_Widget_Media_Gallery']['columns'];
+	$expect( $columns['minimum'] === 2 && $columns['maximum'] === 6, 'Use the range offered by a filtered gallery schema.' );
+	$expect( $media['WP_Widget_Media_Gallery']['columns']['default'] === 3 && $media['WP_Widget_Media_Audio']['loop']['default'] === false && $media['WP_Widget_Media_Image']['width']['default'] === 0, 'Keep the original types for empty or numeric media settings.' );
+	$expect( $media['WP_Widget_Media_Audio']['preload']['default'] === 'none' && $media['WP_Widget_Media_Video']['preload']['default'] === 'metadata', 'Audio and video use different preload defaults.' );
+	$image = Widgets::registered( 'WP_Widget_Media_Image' )->get_instance_schema();
+	$expect( $media['WP_Widget_Media_Image']['size']['enum'] === array_values( $image['size']['enum'] ), 'The Image widget should offer the registered image sizes.' );
+	$registry = $GLOBALS['wp_widget_factory']->widgets;
+	try {
+		foreach ( $registry as $key => $widget ) {
+			if ( $widget instanceof WP_Widget_Media_Gallery ) {
+				unset( $GLOBALS['wp_widget_factory']->widgets[ $key ] );
+			}
+		}
+		$available = EditorDefaults::mediaWidgets();
+		$expect( ! isset( $available['WP_Widget_Media_Gallery'] ) && count( $available ) === 3, 'An unregistered media widget should be omitted from the editor.' );
+	} finally {
+		$GLOBALS['wp_widget_factory']->widgets = $registry;
+	}
 	$expect( isset( $settings['previewStyles'] ) && in_array( get_stylesheet_uri(), $settings['previewStyles'], true ), 'Theme CSS missing from preview.' );
 	$expect( ! in_array( '', $settings['previewStyles'], true ), 'Previews must omit empty stylesheet URLs.' );
 	if ( defined( 'SOW_BUNDLE_VERSION' ) && defined( 'SOW_BUNDLE_BASE_FILE' ) ) {

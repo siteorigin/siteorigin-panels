@@ -3,6 +3,38 @@ namespace SiteOrigin\Panels;
 
 /** Editor presets are part of the PHP extension API, including legacy slugs. */
 final class EditorDefaults {
+	/** Use the registered widgets' own defaults, ranges and choices, including theme image sizes. */
+	public static function mediaWidgets(): array {
+		$media = array();
+		foreach ( array( 'Image', 'Gallery', 'Audio', 'Video' ) as $kind ) {
+			$class  = 'WP_Widget_Media_' . $kind;
+			$widget = Widgets::registered( $class );
+			if ( ! $widget instanceof $class || ! $widget instanceof \WP_Widget_Media ) {
+				continue;
+			}
+			foreach ( (array) $widget->get_instance_schema() as $name => $field ) {
+				if ( ! is_string( $name ) || ! is_array( $field ) ) {
+					continue;
+				}
+				$default = $field['default'] ?? null;
+				if ( is_scalar( $default ) && ( ! is_float( $default ) || is_finite( $default ) ) ) {
+					$media[ $class ][ $name ]['default'] = $default;
+				} elseif ( $name === 'ids' && is_array( $default ) ) {
+					$media[ $class ][ $name ]['default'] = array_values( array_filter( $default, 'is_numeric' ) );
+				}
+				if ( is_array( $field['enum'] ?? null ) ) {
+					$media[ $class ][ $name ]['enum'] = array_values( array_filter( $field['enum'], 'is_string' ) );
+				}
+				foreach ( array( 'minimum', 'maximum' ) as $bound ) {
+					if ( is_numeric( $field[ $bound ] ?? null ) && is_finite( (float) $field[ $bound ] ) ) {
+						$media[ $class ][ $name ][ $bound ] = $field[ $bound ] + 0;
+					}
+				}
+			}
+		}
+		return $media;
+	}
+
 	/** Translate filtered template attributes into constraints for the React controls. */
 	public static function columnCount(): array {
 		if ( ! has_filter( 'siteorigin_panels_row_column_count_input' ) ) {

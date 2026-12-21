@@ -281,6 +281,7 @@ final class Editor {
 			'documentVersion'       => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
 			'seo'                   => Compatibility::seo(),
 			'widgets'               => self::widgets(),
+			'mediaWidgets'          => (object) EditorDefaults::mediaWidgets(),
 			'postLoop'              => LoopQuery::presets(),
 			'styles'                => $styles,
 			'styleFormTypes'        => StyleFields::formTypes( $styles ),
