@@ -36,6 +36,10 @@ const notes = new Map([
 	['After %s', '%s: Item preceding the insertion point.'],
 	['%s will keep one empty column.', '%s: Name of the row losing its last column.'],
 	['Page %1$d of %2$d', '1: Current page number. 2: Total number of pages.'],
+	[
+		'%d layout on this page',
+		'%d is the number of layouts visible on the current results page.',
+	],
 	['Preview %s in a new tab', '%s: Layout name.'],
 	['Column with %d widget', '%d: Number of widgets in the column.'],
 	['%d row', '%d is the number of layout rows.'],
