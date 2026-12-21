@@ -1,0 +1,141 @@
+import { fields, string, type Data, type Layout, type Widget } from './layout.ts';
+
+export const layoutClass = 'SiteOrigin_Panels_Widgets_Layout';
+export const blockName = 'siteorigin-panels/layout-block';
+export const endpoint = '/siteorigin-panels/v3/';
+
+export type WidgetDefinition = {
+	name: string;
+	description?: string;
+	icon?: string;
+	id_base: string;
+	isBundle?: boolean;
+	groups?: string[];
+};
+export type Scope = 'row' | 'cell' | 'widget';
+export type StyleField = {
+	name?: string;
+	label?: string;
+	type: string;
+	group?: string;
+	description?: string;
+	default?: unknown;
+	options?: Record<string, string>;
+	fields?: Record<string, StyleField>;
+	priority?: number;
+	min?: number;
+	max?: number;
+	step?: number;
+	multiple?: boolean;
+	placeholder?: string;
+};
+export type Group = { name?: string; label?: string; priority?: number };
+export type StyleContext = { type: Scope; style: Data; widgetClass?: string };
+export type BuilderInput = { value: unknown; onChange: (layout: Layout) => void };
+export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) => void };
+export type Config = {
+	postId: number;
+	widgets: Record<string, WidgetDefinition>;
+	styles: Record<Scope, Record<string, StyleField>>;
+	styleGroups: Record<Scope, Record<string, Group>>;
+	rowColors: Record<
+		string,
+		string | { name: string; color?: string; active?: string; inactive?: string }
+	>;
+	settings: Data;
+	layouts: Record<string, { name: string; description?: string }>;
+	previewStyles: string[];
+	ajaxUrl: string;
+	nonce: string;
+};
+
+export type Bundle = {
+	Fields: React.ComponentType<{
+		widgetClass: string;
+		value: Data;
+		onChange: (value: Data) => void;
+	}>;
+	hasWidget: (name: string) => boolean;
+	widgets: Record<string, { name: string; id: string; slug: string; blockName: string }>;
+};
+declare global {
+	interface Window {
+		SiteOriginPanelsConfig?: Config;
+		SiteOriginWidgets?: Bundle;
+		jQuery?: (node: unknown) => any;
+		tinymce?: { get: (id: string) => any };
+	}
+}
+export const config: Config = window.SiteOriginPanelsConfig || {
+	postId: 0,
+	widgets: {},
+	styles: { row: {}, cell: {}, widget: {} },
+	styleGroups: { row: {}, cell: {}, widget: {} },
+	settings: {},
+	rowColors: {},
+	layouts: {},
+	previewStyles: [],
+	ajaxUrl: '',
+	nonce: '',
+};
+export function post<T>(path: string, data: Data, signal?: AbortSignal) {
+	return wp.apiFetch<T>({
+		path: endpoint + path,
+		method: 'POST',
+		data: { postId: config.postId, ...data },
+		signal,
+	});
+}
+export function className(id: string) {
+	return id
+		.replace(/&#(?:92|x5c);/gi, '\\')
+		.replace(/\\+/g, '\\')
+		.replace(/^\\/, '');
+}
+export function display(value: string): string {
+	// Decode text entities occasionally returned by older widget registries.
+	if (!value.includes('&')) return value;
+	const el = document.createElement('textarea');
+	el.innerHTML = value.replace(/</g, '&lt;');
+	return el.value;
+}
+export function label(id: string) {
+	return display(
+		config.widgets[className(id)]?.name ||
+			window.SiteOriginWidgets?.widgets[className(id)]?.name ||
+			className(id),
+	);
+}
+export function widgetTitle(widget: Widget) {
+	return string(widget.info.label).trim() || label(widget.info.class);
+}
+export function widgetSubtitle(widget: Widget) {
+	const data = widget.instance;
+	const value =
+		string(data.title) ||
+		string(data.text) ||
+		string(data.content) ||
+		string(fields(data.headline).text) ||
+		string(data.alt);
+	return display(
+		value
+			.replace(/<!--[\s\S]*?-->|<[^>]*>/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim()
+			.slice(0, 160),
+	);
+}
+export function rowColor(id: unknown): string | undefined {
+	const value = config.rowColors[string(id)];
+	return typeof value === 'string' ? value : value?.color || value?.active || value?.inactive;
+}
+export function failure(reason: unknown) {
+	const status = Number(fields(fields(reason).data).status);
+	const message = string(fields(reason).message);
+	return (
+		(status ? status + ' · ' : '') +
+		(message
+			? display(message)
+			: wp.i18n.__('Could not complete the request. Please try again.', 'siteorigin-panels'))
+	);
+}

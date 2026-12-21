@@ -1,0 +1,382 @@
+import { bool, string, fields, type Data } from './layout.ts';
+import { config, display, type Scope, type StyleField, type StyleContext } from './config.ts';
+import { ImageField } from './media.tsx';
+import { Button, Icon, Search, Tool } from './ui.tsx';
+
+const { __, sprintf } = wp.i18n;
+const { useState } = wp.element;
+
+type ControlProps = {
+	spec: StyleField;
+	name: string;
+	style: Data;
+	onChange: (next: Data) => void;
+	context: StyleContext;
+};
+
+function Color({
+	value,
+	set,
+	label,
+}: {
+	value: string;
+	set: (value: string) => void;
+	label: string;
+}) {
+	const well = /^#[a-f0-9]{6}$/i.test(value) ? value : '#ffffff';
+	return (
+		<span className="sop-color-input">
+			<input
+				type="color"
+				aria-label={sprintf(__('Pick %s', 'siteorigin-panels'), label)}
+				value={well}
+				onChange={(e) => set(e.target.value)}
+			/>
+			<input
+				value={value}
+				onChange={(e) => set(e.target.value)}
+				aria-label={label}
+				placeholder={__('Inherit', 'siteorigin-panels')}
+			/>
+			{value && (
+				<Tool
+					icon="close"
+					label={sprintf(__('Clear %s', 'siteorigin-panels'), label)}
+					onClick={() => set('')}
+				/>
+			)}
+		</span>
+	);
+}
+
+const units = ['px', '%', 'em', 'rem', 'vw', 'vh', 'vmin', 'vmax', 'ch', 'pt'];
+function Measure({
+	value,
+	set,
+	label,
+	multiple,
+}: {
+	value: string;
+	set: (value: string) => void;
+	label: string;
+	multiple?: boolean;
+}) {
+	const values = value.trim().split(/\s+/);
+	const suffix = value.trim().match(/[A-Za-z%]+$/)?.[0] || 'px';
+	const simple = values.every((x) => !x || /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[a-z]+|%)?$/i.test(x));
+	function changeUnit(next: string) {
+		if (!simple || !value.trim()) return;
+		set(values.map((x) => x.replace(/[a-z%]*$/i, next)).join(' '));
+	}
+	const [unit, setUnit] = useState(suffix);
+	function addUnits() {
+		if (simple && values.some((x) => x !== '' && Number.isFinite(Number(x))))
+			set(
+				values
+					.map((x) =>
+						Number.isFinite(Number(x)) && x !== '' && x !== '0' ? x + unit : x,
+					)
+					.join(' '),
+			);
+	}
+	return (
+		<span className="sop-measure">
+			<input
+				type="text"
+				placeholder={multiple ? '0px 0px' : '0px'}
+				value={value}
+				aria-label={label}
+				onChange={(e) => set(e.target.value)}
+				onBlur={addUnits}
+			/>
+			<select
+				value={units.includes(suffix) && /[A-Za-z%]$/.test(value.trim()) ? suffix : unit}
+				aria-label={sprintf(__('%s unit', 'siteorigin-panels'), label)}
+				onChange={(e) => {
+					setUnit(e.target.value);
+					changeUnit(e.target.value);
+				}}
+				disabled={!simple}
+			>
+				{units.map((u) => (
+					<option key={u} value={u}>
+						{u}
+					</option>
+				))}
+			</select>
+		</span>
+	);
+}
+
+function Control({ spec, name, style, onChange, context }: ControlProps) {
+	const label = display(spec.label || spec.name || name);
+	const raw = style[name] ?? spec.default;
+	const value = string(raw);
+	const set = (input: unknown) => {
+		const next = { ...style };
+		if (input === '' && spec.default === undefined) delete next[name];
+		else next[name] = input;
+		onChange(next);
+	};
+	const options = Object.entries(spec.options || {});
+	const custom = wp.hooks?.applyFilters('siteorigin.panels.styleControl', null, {
+		spec,
+		name,
+		label,
+		style,
+		value: raw,
+		onChange: set,
+		context,
+	});
+	if (custom) return custom;
+	switch (spec.type) {
+		case 'toggle':
+		case 'checkbox':
+			return (
+				<div className="sop-group-toggle">
+					<label className="sop-check">
+						<input
+							type="checkbox"
+							checked={bool(raw)}
+							onChange={(e) => set(e.target.checked)}
+						/>
+						{label}
+					</label>
+					{bool(raw) && spec.fields && (
+						<div className="sop-fields">
+							{Object.entries(spec.fields).map(([id, field]) => (
+								<Control
+									key={id}
+									name={id.startsWith(name + '_') ? id : name + '_' + id}
+									spec={field}
+									style={style}
+									onChange={onChange}
+									context={context}
+								/>
+							))}
+						</div>
+					)}
+				</div>
+			);
+		case 'checkboxes': {
+			const selected = Array.isArray(raw)
+				? raw.map(String)
+				: Object.values(fields(raw)).map(String);
+			return (
+				<fieldset className="sop-field">
+					<legend>{label}</legend>
+					{options.map(([id, title]) => (
+						<label className="sop-check" key={id}>
+							<input
+								type="checkbox"
+								checked={selected.includes(id)}
+								onChange={(e) =>
+									set(
+										e.target.checked
+											? [...selected, id]
+											: selected.filter((i) => i !== id),
+									)
+								}
+							/>
+							{display(title)}
+						</label>
+					))}
+				</fieldset>
+			);
+		}
+		case 'image':
+			return (
+				<ImageField
+					label={label}
+					id={raw}
+					url={style[name + '_fallback']}
+					onChange={(image, url) =>
+						onChange({ ...style, [name]: image, [name + '_fallback']: url })
+					}
+				/>
+			);
+		case 'color':
+			return (
+				<div className="sop-field">
+					<span>{label}</span>
+					<Color value={value} label={label} set={set} />
+				</div>
+			);
+		case 'measurement':
+		case 'multi-measurement':
+			return (
+				<div className="sop-field">
+					<span>{label}</span>
+					<Measure
+						label={label}
+						value={value}
+						set={set}
+						multiple={spec.multiple || spec.type === 'multi-measurement'}
+					/>
+				</div>
+			);
+		case 'select':
+		case 'radio':
+			return (
+				<label className="sop-field">
+					<span>{label}</span>
+					<select value={value} onChange={(e) => set(e.target.value)}>
+						{!Object.prototype.hasOwnProperty.call(spec.options || {}, value) && (
+							<option value={value}>
+								{value || __('Default', 'siteorigin-panels')}
+							</option>
+						)}
+						{options.map(([id, title]) => (
+							<option key={id} value={id}>
+								{display(title)}
+							</option>
+						))}
+					</select>
+				</label>
+			);
+		case 'textarea':
+		case 'code':
+			return (
+				<label className="sop-field sop-span">
+					<span>{label}</span>
+					<textarea
+						className={spec.type === 'code' ? 'sop-code' : ''}
+						rows={4}
+						spellCheck={spec.type !== 'code'}
+						value={value}
+						onChange={(e) => set(e.target.value)}
+					/>
+				</label>
+			);
+		case 'slider':
+		case 'range':
+			return (
+				<label className="sop-field">
+					<span>
+						{label} <output>{value}</output>
+					</span>
+					<input
+						type="range"
+						min={spec.min ?? 0}
+						max={spec.max ?? 100}
+						step={spec.step ?? 1}
+						value={value}
+						onChange={(e) => set(Number(e.target.value))}
+					/>
+				</label>
+			);
+		case 'hidden':
+			return null;
+		default:
+			return (
+				<label className="sop-field">
+					<span>{label}</span>
+					<input
+						type={
+							['number', 'url', 'date', 'time', 'email', 'datetime-local'].includes(
+								spec.type,
+							)
+								? spec.type
+								: 'text'
+						}
+						value={value}
+						placeholder={spec.placeholder}
+						min={spec.min}
+						max={spec.max}
+						step={spec.step}
+						onChange={(e) => set(e.target.value)}
+					/>
+				</label>
+			);
+	}
+}
+
+function ordered<T extends { priority?: number }>(items: Record<string, T>): [string, T][] {
+	return Object.entries(items).sort(([, a], [, b]) => (a.priority || 0) - (b.priority || 0));
+}
+export function Styles({
+	type,
+	style,
+	widgetClass,
+	onChange,
+}: StyleContext & { onChange: (next: Data) => void }) {
+	const context = { type, style, widgetClass };
+	const specs =
+		wp.hooks?.applyFilters(
+			'siteorigin.panels.styleFields',
+			config.styles[type] || {},
+			context,
+		) || config.styles[type];
+	const groups = { ...config.styleGroups[type] };
+	const [search, setSearch] = useState('');
+	const query = search.trim().toLocaleLowerCase();
+	const byGroup = new Map<string, [string, StyleField][]>();
+	for (const [id, spec] of ordered<StyleField>(specs)) {
+		if (!spec || spec.type === 'hidden') continue;
+		const group = spec.group || 'theme';
+		if (
+			query &&
+			![id, spec.label, spec.name, group, groups[group]?.name]
+				.join(' ')
+				.toLocaleLowerCase()
+				.includes(query)
+		)
+			continue;
+		if (!groups[group]) groups[group] = { name: group, priority: 100 };
+		if (!byGroup.has(group)) byGroup.set(group, []);
+		byGroup.get(group)?.push([id, spec]);
+	}
+	const list = ordered(groups).filter(([id]) => byGroup.has(id));
+	return (
+		<div className="sop-styles">
+			<div className="sop-style-search">
+				<Search
+					value={search}
+					set={setSearch}
+					placeholder={__('Search settings', 'siteorigin-panels')}
+				/>
+			</div>
+			{!list.length && <p>{__('No settings match your search.', 'siteorigin-panels')}</p>}
+			{list.map(([id, group], index) => {
+				const entries = byGroup.get(id) || [];
+				const count = entries.filter(([key]) =>
+					Object.prototype.hasOwnProperty.call(style, key),
+				).length;
+				return (
+					<details
+						className="sop-section"
+						key={id + Boolean(query)}
+						open={!!query || index === 0}
+					>
+						<summary>
+							<Icon name="chevron" />
+							{group.label || group.name || id}
+							{count > 0 && <span className="sop-counter">{count}</span>}
+						</summary>
+						<div className="sop-fields">
+							{entries.map(([key, spec]) => (
+								<div key={key} className={'sop-control sop-control--' + spec.type}>
+									<Control
+										name={key}
+										spec={spec}
+										style={style}
+										context={context}
+										onChange={onChange}
+									/>
+									{spec.description && (
+										<p className="sop-help">{display(spec.description)}</p>
+									)}
+								</div>
+							))}
+						</div>
+					</details>
+				);
+			})}
+			{Object.keys(style).length > 0 && (
+				<Button tone="plain" icon="undo" onClick={() => onChange({})}>
+					{__('Reset styles', 'siteorigin-panels')}
+				</Button>
+			)}
+		</div>
+	);
+}

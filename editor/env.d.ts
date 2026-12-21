@@ -1,12 +1,44 @@
 import type * as React from 'react';
 declare global {
- const wp: {
-  element: typeof React & { RawHTML: React.ComponentType<{children?:string}>,createRoot?:(node:HTMLElement)=>{render(node:React.ReactNode):void;unmount():void},render?:(node:React.ReactNode,target:HTMLElement)=>void };
-  i18n: { __:(message:string,domain?:string)=>string, sprintf:(format:string,...args:unknown[])=>string };
-  apiFetch:<T>(options:{path:string;method?:string;data?:unknown;signal?:AbortSignal})=>Promise<T>;
-  blockEditor:any; components:any; blocks:any; data:any; richText:any; media:any;
-  domReady:(fn:()=>void)=>void; hooks:any; plugins:any; editor:any; editPost:any;
- };
- namespace JSX {type IntrinsicElements=React.JSX.IntrinsicElements;type Element=React.JSX.Element;interface ElementChildrenAttribute{children:{}} interface IntrinsicAttributes extends React.Attributes {}}
+	const wp: {
+		element: typeof React & {
+			RawHTML: React.ComponentType<{ children?: string }>;
+			createRoot?: (node: HTMLElement) => {
+				render(node: React.ReactNode): void;
+				unmount(): void;
+			};
+			render?: (node: React.ReactNode, target: HTMLElement) => void;
+		};
+		i18n: {
+			__: (message: string, domain?: string) => string;
+			sprintf: (format: string, ...args: unknown[]) => string;
+		};
+		apiFetch: <T>(options: {
+			path: string;
+			method?: string;
+			data?: unknown;
+			signal?: AbortSignal;
+		}) => Promise<T>;
+		blockEditor: any;
+		components: any;
+		blocks: any;
+		data: any;
+		richText: any;
+		media: any;
+		domReady: (fn: () => void) => void;
+		hooks: any;
+		plugins: any;
+		editor: any;
+		editPost: any;
+	};
+	namespace JSX {
+		type ElementType = React.JSX.ElementType;
+		type IntrinsicElements = React.JSX.IntrinsicElements;
+		type Element = React.JSX.Element;
+		interface ElementChildrenAttribute {
+			children: {};
+		}
+		interface IntrinsicAttributes extends React.Attributes {}
+	}
 }
 export {};

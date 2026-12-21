@@ -1,0 +1,623 @@
+import { config, rowColor } from './config.ts';
+import {
+	fields,
+	newRow,
+	ratios,
+	resizeRow,
+	split,
+	string,
+	weights,
+	type Data,
+	type Row,
+} from './layout.ts';
+import { Styles } from './styles.tsx';
+import { Button, Dialog, Icon, Message, Switch, Tool, columnName } from './ui.tsx';
+const { __, sprintf } = wp.i18n;
+const { useState, useRef } = wp.element;
+type RowInput = {
+	row?: Row;
+	initialColumn?: number;
+	close: () => void;
+	apply: (row: Row) => void;
+	initialStyles?: boolean;
+};
+
+export function percentage(fraction: number) {
+	return Math.round(10000 * fraction) / 100;
+}
+export function RatioPicture({ values }: { values: number[] }) {
+	return (
+		<span aria-hidden="true" className="sop-ratio">
+			{values.map((width, i) => (
+				<span key={i} style={{ flexGrow: width }} />
+			))}
+		</span>
+	);
+}
+export function defaultPresets(count: number) {
+	const options = [
+		{
+			label: __('Equal', 'siteorigin-panels'),
+			values: ratios(count),
+			ratio: 1,
+			reverse: false,
+		},
+	];
+	if (count === 2)
+		options.push(
+			{ label: '⅓ · ⅔', values: ratios(2, 2, true), ratio: 2, reverse: true },
+			{ label: '⅔ · ⅓', values: ratios(2, 2), ratio: 2, reverse: false },
+			{ label: '¼ · ¾', values: ratios(2, 3, true), ratio: 3, reverse: true },
+			{ label: '¾ · ¼', values: ratios(2, 3), ratio: 3, reverse: false },
+		);
+	if (count === 3)
+		options.push(
+			{ label: '1 · 2 · 1', values: [1, 2, 1], ratio: 0, reverse: false },
+			{ label: '2 · 1 · 1', values: [2, 1, 1], ratio: 0, reverse: false },
+			{ label: '1 · 1 · 2', values: [1, 1, 2], ratio: 0, reverse: false },
+		);
+	if (count === 4)
+		options.push({ label: '1 · 2 · 2 · 1', values: [1, 2, 2, 1], ratio: 0, reverse: false });
+	return options;
+}
+
+// Dividers preview a pair of columns during pointer capture. Only the final
+// value is committed, so one drag produces one undo step in WordPress.
+export function Divider({
+	row,
+	index,
+	onDraft,
+	onChange,
+}: {
+	row: Row;
+	index: number;
+	onDraft: (row: Row | null) => void;
+	onChange: (row: Row) => void;
+}) {
+	const active = useRef<{
+		source: Row;
+		start: number;
+		fraction: number;
+		full: number;
+		next?: Row;
+	} | null>(null);
+	const styles = weights(row);
+	const total = styles[index] + styles[index + 1];
+	const floor = Math.min(0.05, total / 3);
+	function cancel() {
+		active.current = null;
+		onDraft(null);
+	}
+	return (
+		<div
+			role="separator"
+			aria-label={sprintf(
+				__('Resize columns %d and %d', 'siteorigin-panels'),
+				index + 1,
+				index + 2,
+			)}
+			aria-orientation="vertical"
+			aria-valuenow={percentage(styles[index])}
+			aria-valuemin={percentage(floor)}
+			aria-valuemax={percentage(total - floor)}
+			aria-valuetext={percentage(styles[index]) + '%'}
+			tabIndex={0}
+			className="sop-divider"
+			onPointerDown={(event) => {
+				if (event.button !== 0 || !event.isPrimary) return;
+				const container = event.currentTarget.parentElement;
+				if (!container) return;
+				const rect = container.getBoundingClientRect();
+				if (rect.width === 0) return;
+				event.preventDefault();
+				event.stopPropagation();
+				event.currentTarget.setPointerCapture(event.pointerId);
+				active.current = {
+					source: row,
+					start: event.clientX,
+					fraction: styles[index],
+					full: rect.width * (getComputedStyle(container).direction === 'rtl' ? -1 : 1),
+				};
+			}}
+			onPointerMove={(event) => {
+				const drag = active.current;
+				if (!drag) return;
+				event.preventDefault();
+				event.stopPropagation();
+				const width =
+					Math.round((drag.fraction + (event.clientX - drag.start) / drag.full) * 1000) /
+					1000;
+				drag.next = split(drag.source, index, width);
+				onDraft(drag.next);
+			}}
+			onPointerCancel={cancel}
+			onLostPointerCapture={cancel}
+			onPointerUp={(event) => {
+				if (!active.current) return;
+				event.preventDefault();
+				event.stopPropagation();
+				const next = active.current.next;
+				cancel();
+				if (next) onChange(next);
+			}}
+			onDoubleClick={() => onChange(split(row, index, total / 2))}
+			onKeyDown={(event) => {
+				if (event.key === 'Escape' && active.current) {
+					cancel();
+					event.stopPropagation();
+					event.preventDefault();
+					return;
+				}
+				if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+				event.preventDefault();
+				event.stopPropagation();
+				const scale =
+					(event.shiftKey ? 0.05 : 0.01) *
+					(getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1);
+				const position =
+					event.key === 'Home'
+						? floor
+						: event.key === 'End'
+							? total - floor
+							: styles[index] + (event.key === 'ArrowLeft' ? -scale : scale);
+				onChange(split(row, index, position));
+			}}
+		/>
+	);
+}
+
+function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (row: Row) => void }) {
+	const [pending, draft] = useState<string | null>(null);
+	const values = weights(row);
+	function commit() {
+		draft(null);
+		if (pending === null || pending.trim() === '' || !Number.isFinite(Number(pending))) return;
+		const fraction = Math.max(0.01, Math.min(0.99, Number(pending) / 100));
+		const remaining = 1 - values[index];
+		if (remaining > 0)
+			apply(
+				resizeRow(
+					row,
+					values.map((n, i) =>
+						i === index ? fraction : (n * (1 - fraction)) / remaining,
+					),
+				),
+			);
+	}
+	return (
+		<label className="sop-width">
+			<span>{columnName(index)}</span>
+			<div>
+				<input
+					type="number"
+					min="1"
+					max="99"
+					step="any"
+					disabled={values.length === 1}
+					value={pending ?? percentage(values[index])}
+					onChange={(event) => draft(event.target.value)}
+					onBlur={commit}
+					onKeyDown={(event) => {
+						if (event.key === 'Enter') {
+							event.preventDefault();
+							event.currentTarget.blur();
+						}
+					}}
+				/>
+				%
+			</div>
+		</label>
+	);
+}
+
+export function RowDialog({
+	row,
+	initialColumn = 0,
+	initialStyles = false,
+	close,
+	apply,
+}: RowInput) {
+	const [base, setBase] = useState<Row>(() => row || newRow([1, 1]));
+	const [draft, setDraft] = useState<Row | null>(null);
+	const pool = useRef(base.columns);
+	const current = draft || base;
+	const count = current.columns.length;
+	const [tab, setTab] = useState<'layout' | 'row' | 'column'>(initialStyles ? 'row' : 'layout');
+	const [selected, select] = useState(initialColumn);
+	const [customRatio, ratio] = useState(string(base.fields.ratio) || '1.618');
+	const [reverse, flip] = useState(base.fields.ratio_direction === 'right');
+	const [dirty, touched] = useState(false);
+	const [confirmExit, setExit] = useState(false);
+	const values = weights(current);
+	const column = current.columns[selected];
+	function update(next: Row) {
+		touched(true);
+		setBase(next);
+	}
+	function editMeta(data: Data) {
+		update({ ...base, fields: { ...base.fields, ...data } });
+	}
+	function preset(next: number[], value: number, reverse: boolean) {
+		const changed = resizeRow(base, next);
+		update({
+			...changed,
+			fields: {
+				...changed.fields,
+				ratio: value || '',
+				ratio_direction: reverse ? 'right' : 'left',
+			},
+		});
+	}
+	function countChange(total: number) {
+		if (!Number.isInteger(total) || total < 1 || total > 32) return;
+		select(Math.min(selected, total - 1));
+		// Remember every original column separately. Trying several different
+		// counts must not move or merge widgets until Apply is pressed.
+		const stored = pool.current.slice();
+		base.columns.forEach((column, i) => {
+			stored[i] = { ...column, widgets: stored[i]?.widgets ?? column.widgets };
+		});
+		const source = { ...base, columns: stored };
+		const next = resizeRow(
+			source,
+			total === row?.columns.length ? weights(row) : ratios(total),
+		);
+		pool.current = stored;
+		update({ ...next, fields: { ...next.fields, ratio: '', ratio_direction: '' } });
+	}
+	function changeWeights(next: Row) {
+		update({ ...next, fields: { ...next.fields, ratio: '', ratio_direction: '' } });
+	}
+	function softClose() {
+		dirty ? setExit(true) : close();
+	}
+	const narrowed = !!row && row.columns.length > count;
+	const validFactor = Number(customRatio) >= 1 && Number(customRatio) <= 5;
+	return (
+		<Dialog
+			title={row ? __('Edit row', 'siteorigin-panels') : __('Add row', 'siteorigin-panels')}
+			size="large"
+			close={softClose}
+			actions={
+				<>
+					<Button tone="plain" onClick={softClose}>
+						{__('Cancel', 'siteorigin-panels')}
+					</Button>
+					<Button
+						icon={row ? 'check' : 'add'}
+						tone="primary"
+						onClick={() => apply(base)}
+						disabled={count === 0}
+					>
+						{row
+							? __('Apply changes', 'siteorigin-panels')
+							: __('Add row', 'siteorigin-panels')}
+					</Button>
+				</>
+			}
+		>
+			<div className="sop-tabbar">
+				<Switch
+					value={tab}
+					onChange={setTab}
+					label={__('Row settings', 'siteorigin-panels')}
+					choices={[
+						{ id: 'layout', icon: 'columns', label: __('Layout', 'siteorigin-panels') },
+						{ id: 'row', icon: 'style', label: __('Row styles', 'siteorigin-panels') },
+						{
+							id: 'column',
+							icon: 'grid',
+							label: __('Column styles', 'siteorigin-panels'),
+							disabled: !count,
+						},
+					]}
+				/>
+			</div>
+			<div className="sop-inset">
+				{tab === 'layout' && (
+					<>
+						<div className="sop-section-head">
+							<h3>{__('Columns', 'siteorigin-panels')}</h3>
+							<div className="sop-actions">
+								<Tool
+									icon="left"
+									label={__('Remove a column', 'siteorigin-panels')}
+									disabled={count <= 1}
+									onClick={() => countChange(count - 1)}
+								/>
+								<select
+									aria-label={__('Number of columns', 'siteorigin-panels')}
+									value={count}
+									onChange={(e) => countChange(Number(e.target.value))}
+								>
+									{Array.from({ length: Math.max(32, count) }, (_, i) => (
+										<option value={i + 1} key={i}>
+											{i + 1}
+										</option>
+									))}
+								</select>
+								<Tool
+									icon="add"
+									label={__('Add a column', 'siteorigin-panels')}
+									disabled={count >= 32}
+									onClick={() => countChange(count + 1)}
+								/>
+							</div>
+						</div>
+						{narrowed && (
+							<Message>
+								{__(
+									'Widgets in removed columns move to the last remaining column. Styles on removed columns will be discarded.',
+									'siteorigin-panels',
+								)}
+							</Message>
+						)}
+						<div
+							className="sop-row-config"
+							style={{
+								gridTemplateColumns: values
+									.map((w) => 'minmax(0,' + w + 'fr)')
+									.join(' 12px '),
+							}}
+						>
+							{current.columns.map((col, i) => (
+								<wp.element.Fragment key={col.key}>
+									<button
+										type="button"
+										title={__('Edit column styles', 'siteorigin-panels')}
+										onClick={() => {
+											select(i);
+											setTab('column');
+										}}
+									>
+										<span>{percentage(values[i])}%</span>
+									</button>
+									{i < count - 1 && (
+										<Divider
+											row={current}
+											index={i}
+											onDraft={setDraft}
+											onChange={changeWeights}
+										/>
+									)}
+								</wp.element.Fragment>
+							))}
+						</div>
+						{count > 1 && (
+							<>
+								<p className="sop-help">
+									{__(
+										'Drag a divider or use its arrow keys. Select a column to change its styles.',
+										'siteorigin-panels',
+									)}
+								</p>
+								<div className="sop-presets">
+									{defaultPresets(count).map((item) => (
+										<Button
+											key={item.label}
+											aria-pressed={item.values.every(
+												(weight, i) =>
+													Math.abs(
+														values[i] -
+															weight /
+																item.values.reduce(
+																	(t, v) => t + v,
+																	0,
+																),
+													) < 0.001,
+											)}
+											onClick={() =>
+												preset(item.values, item.ratio, item.reverse)
+											}
+										>
+											<RatioPicture values={item.values} />
+											{item.label}
+										</Button>
+									))}
+								</div>
+								<details className="sop-section">
+									<summary>
+										<Icon name="chevron" />
+										{__('Exact widths and ratios', 'siteorigin-panels')}
+									</summary>
+									<div className="sop-widths">
+										{current.columns.map((col, i) => (
+											<WidthInput
+												key={col.key}
+												row={current}
+												index={i}
+												apply={changeWeights}
+											/>
+										))}
+									</div>
+									<div className="sop-actions sop-ratios">
+										<label>
+											{__('Ratio', 'siteorigin-panels')}{' '}
+											<input
+												type="number"
+												value={customRatio}
+												min="1"
+												max="5"
+												step=".001"
+												onChange={(e) => ratio(e.target.value)}
+											/>
+										</label>
+										<Tool
+											icon="convert"
+											label={__('Reverse ratio', 'siteorigin-panels')}
+											aria-pressed={reverse}
+											onClick={() => flip(!reverse)}
+										/>
+										<Button
+											onClick={() =>
+												preset(
+													ratios(count, Number(customRatio), reverse),
+													Number(customRatio),
+													reverse,
+												)
+											}
+											disabled={!validFactor || count > 32}
+										>
+											{__('Apply ratio', 'siteorigin-panels')}
+										</Button>
+									</div>
+								</details>
+							</>
+						)}
+						<div className="sop-meta">
+							<label className="sop-field">
+								<span>{__('Row label', 'siteorigin-panels')}</span>
+								<input
+									type="text"
+									placeholder={__('Optional', 'siteorigin-panels')}
+									value={string(current.fields.label)}
+									onChange={(e) => editMeta({ label: e.target.value })}
+								/>
+							</label>
+							{Object.keys(config.rowColors).length > 0 && (
+								<fieldset className="sop-field">
+									<legend>{__('Label color', 'siteorigin-panels')}</legend>
+									<div className="sop-actions sop-swatches">
+										<Tool
+											icon="close"
+											label={__('No color', 'siteorigin-panels')}
+											aria-pressed={!current.fields.color_label}
+											onClick={() => editMeta({ color_label: '' })}
+										/>
+										{Object.entries(config.rowColors).map(([id, entry]) => (
+											<Button
+												key={id}
+												style={{ backgroundColor: rowColor(id) }}
+												label={
+													typeof entry === 'string' ? entry : entry.name
+												}
+												aria-pressed={
+													id === string(current.fields.color_label)
+												}
+												onClick={() => editMeta({ color_label: id })}
+											>
+												<Icon name="check" size={15} />
+											</Button>
+										))}
+									</div>
+								</fieldset>
+							)}
+						</div>
+					</>
+				)}
+				{tab === 'row' && (
+					<Styles
+						key="row"
+						type="row"
+						style={fields(current.fields.style)}
+						onChange={(style) => editMeta({ style })}
+					/>
+				)}
+				{tab === 'column' && column && (
+					<>
+						{count > 1 && (
+							<div className="sop-column-tabs">
+								<Switch
+									choices={current.columns.map((_, i) => ({
+										id: String(i),
+										label: columnName(i),
+									}))}
+									label={__('Choose column', 'siteorigin-panels')}
+									value={String(selected)}
+									onChange={(next) => select(Number(next))}
+								/>
+							</div>
+						)}
+						<Styles
+							type="cell"
+							key={column.key}
+							style={fields(column.fields.style)}
+							onChange={(style) =>
+								update({
+									...base,
+									columns: base.columns.map((col, i) =>
+										i === selected
+											? { ...col, fields: { ...col.fields, style } }
+											: col,
+									),
+								})
+							}
+						/>
+					</>
+				)}
+			</div>
+			{confirmExit && (
+				<Dialog
+					title={__('Discard changes to this row?', 'siteorigin-panels')}
+					close={() => setExit(false)}
+					size="small"
+					actions={
+						<>
+							<Button onClick={() => setExit(false)}>
+								{__('Keep editing', 'siteorigin-panels')}
+							</Button>
+							<Button tone="warning" onClick={close}>
+								{__('Discard changes', 'siteorigin-panels')}
+							</Button>
+						</>
+					}
+				>
+					<p className="sop-inset">
+						{__(
+							'Changes made in this dialog have not been applied yet.',
+							'siteorigin-panels',
+						)}
+					</p>
+				</Dialog>
+			)}
+		</Dialog>
+	);
+}
+
+export function ColumnDialog({
+	row,
+	index,
+	close,
+	apply,
+}: {
+	row: Row;
+	index: number;
+	close: () => void;
+	apply: (row: Row) => void;
+}) {
+	const column = row.columns[index];
+	const [style, set] = useState(fields(column.fields.style));
+	return (
+		<Dialog
+			title={sprintf(__('Column %d styles', 'siteorigin-panels'), index + 1)}
+			close={close}
+			actions={
+				<>
+					<Button tone="plain" onClick={close}>
+						{__('Cancel', 'siteorigin-panels')}
+					</Button>
+					<Button
+						icon="check"
+						tone="primary"
+						onClick={() =>
+							apply({
+								...row,
+								columns: row.columns.map((item, i) =>
+									i === index
+										? { ...item, fields: { ...item.fields, style } }
+										: item,
+								),
+							})
+						}
+					>
+						{__('Apply changes', 'siteorigin-panels')}
+					</Button>
+				</>
+			}
+		>
+			<div className="sop-inset">
+				<Styles type="cell" style={style} onChange={set} />
+			</div>
+		</Dialog>
+	);
+}
