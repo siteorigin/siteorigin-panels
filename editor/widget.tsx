@@ -233,7 +233,17 @@ export function WidgetDialog({
 	const isCustom = !isBundle && !isLayout && !isCore;
 	const [ready, status] = useState(!isCustom);
 	const [preview, setPreview] = useState<Widget | null>(null);
-	const readOnly = bool(widget.info.read_only);
+	const lockedLayout = useMemo(() => {
+		const nested = widget.instance.panels_data;
+		if (!isLayout || nested === undefined || nested === '') return false;
+		try {
+			read(nested);
+			return false;
+		} catch {
+			return true;
+		}
+	}, [isLayout, widget]);
+	const readOnly = bool(widget.info.read_only) || lockedLayout;
 	const [showLabel, reveal] = useState(!!widget.info.label);
 	const wpName = label(name);
 
@@ -269,7 +279,7 @@ export function WidgetDialog({
 			let next = snapshot();
 			if (isLayout) {
 				const inner = next.instance.panels_data;
-				if (inner === undefined || inner === '' || inner === '""')
+				if (inner === undefined || inner === '')
 					next = {
 						...next,
 						instance: { ...next.instance, panels_data: write(emptyPage()) },
@@ -329,7 +339,11 @@ export function WidgetDialog({
 		if (isLayout)
 			return (
 				<Nested
-					value={draft.instance.panels_data ?? write(emptyPage())}
+					value={
+						draft.instance.panels_data === undefined
+							? write(emptyPage())
+							: draft.instance.panels_data
+					}
 					onChange={(value) => instance({ ...draft.instance, panels_data: value })}
 				/>
 			);

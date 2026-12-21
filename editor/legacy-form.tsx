@@ -1,6 +1,7 @@
 import { className, failure, post } from './config.ts';
 import { usePostId } from './context.ts';
 import { readForm } from './controls.ts';
+import { useFieldPortals } from './field-portals.tsx';
 import { type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
 
@@ -64,6 +65,7 @@ function mountForm(node: HTMLElement, markup: string) {
 export function LegacyForm({ widgetClass, value, bridge, status, dirty }: LegacyProps) {
 	const postId = usePostId();
 	const root = useRef<HTMLDivElement>(null);
+	const fields = useFieldPortals(root);
 	const initial = useRef(value);
 	const [problem, setProblem] = useState('');
 	const [loading, busy] = useState(true);
@@ -151,6 +153,7 @@ export function LegacyForm({ widgetClass, value, bridge, status, dirty }: Legacy
 				className="sop-legacy-form panel-dialog widget-content"
 				data-so-form={widgetClass}
 			/>
+			{fields}
 		</>
 	);
 }

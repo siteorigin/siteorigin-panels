@@ -94,7 +94,7 @@ function downloadable(value: unknown): string {
 function InvalidLayout({ value }: { value: unknown }) {
 	const original = downloadable(value);
 	return (
-		<div className="sop sop-protected">
+		<div className="sop sop-protected so-panels-load-failed-notice">
 			<Message error>
 				<strong>
 					{__('This layout could not be opened safely.', 'siteorigin-panels')}
@@ -142,7 +142,7 @@ export function Builder(props: BuilderProps) {
 
 export function LayoutField({ value, onChange }: LayoutInput) {
 	// Empty strings represent a new, unconfigured *nested* field only.
-	const empty = value === '' || value === '""' || value === undefined;
+	const empty = value === '' || value === undefined;
 	return (
 		<Builder
 			kind="field"

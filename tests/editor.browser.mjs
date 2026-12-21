@@ -552,3 +552,151 @@ test(
 		assert.equal(new Set(combined.widgets.map((w) => w.panels_info.widget_id)).size, count * 2);
 	},
 );
+
+test(
+	'A malformed classic value stays untouched and leaves the content editor available',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		await draft(page);
+		const raw = JSON.stringify({
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0 }],
+			widgets: [
+				{
+					text: 'Keep this record',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+				{
+					text: 'Unknown address',
+					panels_info: { class: 'WP_Widget_Text', grid: 7, cell: 0 },
+				},
+			],
+		});
+		await page.evaluate((source) => {
+			const host = document.querySelector('[data-so-post]');
+			const input = host.querySelector('textarea');
+			window.SiteOriginPanels.get(host).remove();
+			input.value = source;
+			window.SiteOriginPanels.mount(host, { live: true });
+		}, raw);
+		await page.locator('[data-so-post] .so-panels-load-failed-notice').waitFor();
+		assert.equal(await form(page).inputValue(), raw);
+		assert.equal(await form(page).isDisabled(), true);
+		assert.equal(await page.locator('#postdivrich').evaluate((el) => el.hidden), false);
+		assert.equal(await page.locator('.sop-modal').count(), 0);
+		assert.equal(await page.locator('[data-so-post] .sop-toolbar').count(), 0);
+		const downloaded = page.waitForEvent('download');
+		await control(page, 'Download original data').click();
+		assert.equal(await readFile(await (await downloaded).path(), 'utf8'), raw);
+	},
+);
+
+test(
+	'Legacy pane fields open exactly once and preserve siblings, empty sentinels and invalid layouts',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const original = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					text: 'Kept',
+					title: 'Original title',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+			],
+		};
+		const invalid = {
+			...original,
+			widgets: [
+				...original.widgets,
+				{ panels_info: { class: 'WP_Widget_Text', grid: 8, cell: 0 } },
+			],
+		};
+		const prefix = 'widget-legacy-pane[3]';
+		// Simulate a third-party widget's public field contract. Its original
+		// code is not needed or executed by the test.
+		const panes = [original, '', invalid]
+			.map(
+				(value, i) =>
+					'<section class="siteorigin-page-builder-widget" data-type="layout_widget">' +
+					'<input type="hidden" class="panels-data" data-panels-filter="json_parse" name="' +
+					prefix +
+					'[panes][' +
+					i +
+					'][panels_data]" value="' +
+					JSON.stringify(value).replaceAll('"', '&quot;') +
+					'"></section>',
+			)
+			.join('');
+		await page.route(/siteorigin-panels\/v3\/form\b/, (route) =>
+			route.fulfill({ json: { html: panes, prefix } }),
+		);
+		await page.route(/siteorigin-panels\/v3\/widget\b/, (route) =>
+			route.fulfill({ json: { instance: route.request().postDataJSON().instance } }),
+		);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
+		const roots = page.locator('.sop-legacy-form .siteorigin-page-builder-widget');
+		await roots.nth(2).locator('.so-panels-load-failed-notice').waitFor();
+		await page.evaluate(
+			() =>
+				window
+					.jQuery('.siteorigin-page-builder-widget')
+					.soPanelsSetupBuilderWidget()
+					.soPanelsSetupBuilderWidget().length,
+		);
+		assert.equal(await roots.locator('[data-so-root]').count(), 3);
+		await roots.first().getByText('Original title').waitFor();
+		const empty = roots.nth(1);
+		await control(empty, 'One column').click();
+		await addText(page, empty, 'In the new pane', 'Visible alongside the existing content.');
+		await empty.getByText('In the new pane').waitFor();
+		assert.equal(
+			await page.locator('.sop-modal').count(),
+			1,
+			'Child modal did not dismiss its parent',
+		);
+		await apply(page);
+		await board.locator('.sop-card-main').waitFor();
+		const saved = (await layout(page)).widgets[0].panes;
+		assert.deepEqual(saved[0].panels_data, original);
+		assert.equal(saved[1].panels_data.widgets[0].title, 'In the new pane');
+		assert.deepEqual(saved[2].panels_data, invalid);
+	},
+);
+
+test(
+	'History restores the exact first snapshot without publishing a partial drag',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'Two columns').click();
+		await addText(page, board, 'One', 'In the first cell.');
+		await saveClassic(page);
+		await board.waitFor();
+		const initial = await layout(page);
+		await page.evaluate(() => {
+			window.builderChanges = [];
+			const host = document.querySelector('[data-so-post]');
+			window.SiteOriginPanels.get(host).on('content_change', (layout) =>
+				window.builderChanges.push(layout.widgets.length),
+			);
+		});
+		await board
+			.locator('.sop-card .sop-handle')
+			.first()
+			.dragTo(board.locator('.sop-column').last());
+		assert.deepEqual(await page.evaluate(() => window.builderChanges), [1]);
+		assert.equal((await layout(page)).widgets[0].panels_info.cell, 1);
+		await control(board, 'History').click();
+		await dialog(page).getByText('Original', { exact: true }).click();
+		await apply(page);
+		assert.deepEqual(await layout(page), initial);
+	},
+);

@@ -1,6 +1,6 @@
 import { record, type Data } from './layout.ts';
 
-export type ControlValue = { name: string; value?: string };
+export type ControlValue = { name: string; value?: unknown };
 export function pathFor(name: string, prefix: string): string[] | null {
 	if (!prefix || !name.startsWith(prefix)) return null;
 	const rest = name.slice(prefix.length);
@@ -14,27 +14,36 @@ export function pathFor(name: string, prefix: string): string[] | null {
 		return null;
 	return keys;
 }
-function writeKey(node: unknown, keys: string[], value: string | undefined): unknown {
+function own(source: unknown, key: string) {
+	return record(source) && Object.prototype.hasOwnProperty.call(source, key)
+		? source[key]
+		: undefined;
+}
+
+function writeKey(node: unknown, original: unknown, keys: string[], value: unknown): unknown {
 	if (!keys.length) return value;
 	const [head, ...tail] = keys;
 	const numeric = /^(?:0|[1-9]\d*)$/.test(head);
-	if (head === '' || (numeric && Number(head) < 10000 && !record(node))) {
-		const list = Array.isArray(node) ? node.slice() : [];
+	if (head === '' || (numeric && Number(head) < 10000 && !record(node) && !record(original))) {
+		// Parent objects initially share nested arrays with the original.
+		// Only append to a list built from controls in this collection.
+		const list = Array.isArray(node) && node !== original ? node.slice() : [];
 		if (head === '' && value === undefined) return list;
 		const i = head === '' ? list.length : Number(head);
-		list[i] = writeKey(list[i], tail, value);
+		// The controls define the list length. Preserve opaque properties of
+		// surviving rows, such as an unedited disabled layout textarea.
+		const prior = Array.isArray(original) ? original[i] : undefined;
+		list[i] = writeKey(list[i], prior, tail, value);
 		return list;
 	}
 	const obj: Data = record(node)
 		? { ...node }
 		: Array.isArray(node)
 			? Object.fromEntries(node.entries())
-			: {};
-	const item = writeKey(
-		Object.prototype.hasOwnProperty.call(obj, head) ? obj[head] : undefined,
-		tail,
-		value,
-	);
+			: record(original)
+				? { ...original }
+				: {};
+	const item = writeKey(own(node, head), own(original, head), tail, value);
 	if (item === undefined) delete obj[head];
 	else obj[head] = item;
 	return obj;
@@ -52,7 +61,7 @@ export function collect(initial: Data, prefix: string, values: ControlValue[]): 
 		const keys = pathFor(name, prefix);
 		if (!keys || (value === undefined && submitted.has(name))) continue;
 		const [root, ...path] = keys;
-		const next = writeKey(patch[root], path, value);
+		const next = writeKey(own(patch, root), own(initial, root), path, value);
 		patch[root] = next;
 		if (next === undefined) delete out[root];
 		else out[root] = next;
@@ -75,6 +84,15 @@ export function readForm(form: HTMLElement, prefix: string, initial: Data): Data
 			return;
 		}
 		if (['file', 'button', 'submit', 'image', 'reset'].includes(element.type)) return;
+		if (element.dataset.panelsFilter === 'json_parse') {
+			try {
+				values.push({ name, value: JSON.parse(element.value) });
+			} catch {
+				// A malformed legacy value must survive an unrelated field edit.
+				values.push({ name, value: element.value });
+			}
+			return;
+		}
 		if (['radio', 'checkbox'].includes(element.type) && !(element as HTMLInputElement).checked)
 			values.push({ name });
 		else values.push({ name, value: element.value });

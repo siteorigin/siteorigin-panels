@@ -53,3 +53,31 @@ test('hidden empty values and unchecked fields do not overwrite a checked option
 	];
 	assert.deepEqual(collect({ tags: ['prior'] }, prefix, entries), { enabled: '1', tags: [] });
 });
+
+test('editing a pane label preserves its disabled layout and extension metadata', () => {
+	const layout = {
+		grids: [{ cells: 1 }],
+		grid_cells: [{ grid: 0 }],
+		widgets: [{ text: 'Saved' }],
+	};
+	const original = {
+		panes: [
+			{
+				title: 'First',
+				layout,
+				settings: { accent: 'blue', enabled: true, options: ['one', 'two'] },
+			},
+			{ title: 'Removed', layout },
+		],
+	};
+	const updated = collect(original, prefix, [
+		{ name: prefix + '[panes][0][title]', value: 'Edited' },
+		{ name: prefix + '[panes][0][settings][enabled]' },
+		{ name: prefix + '[panes][0][settings][options][]', value: 'one' },
+	]);
+	assert.deepEqual(updated, {
+		panes: [{ title: 'Edited', layout, settings: { accent: 'blue', options: ['one'] } }],
+	});
+	assert.equal(original.panes.length, 2);
+	assert.equal(original.panes[0].settings.enabled, true);
+});

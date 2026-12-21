@@ -2,6 +2,7 @@ import { registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config } from './config.ts';
+import { fieldPortal } from './field-portals.tsx';
 import { bool, read, write, type Layout } from './layout.ts';
 import { classicPage } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
@@ -36,17 +37,23 @@ function eventHub() {
 type Options = { value?: unknown; onChange?: (next: Layout) => void; live?: boolean };
 const hub = eventHub();
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
+const selector = '[data-so-builder],.siteorigin-page-builder-widget';
+function sourceField(node: Element) {
+	return node.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+		':scope > textarea,:scope > input.panels-data',
+	);
+}
 
 function sourceContent() {
 	const visual = window.tinymce?.get('content');
 	if (visual && !visual.isHidden()) return String(visual.getContent() || '');
 	return document.querySelector<HTMLTextAreaElement>('#content')?.value || '';
 }
-function hasRows(value: unknown) {
+function loadState(value: unknown) {
 	try {
-		return read(value).rows.length > 0;
+		return read(value).rows.length > 0 ? 'ready' : 'empty';
 	} catch {
-		return true;
+		return 'locked';
 	}
 }
 function saveForm(form: HTMLFormElement, home: boolean, quickLink: boolean) {
@@ -93,11 +100,18 @@ function intent(container: HTMLElement, next: 'classic' | 'block' | 'cancel') {
 	field.value = next;
 }
 function initialize(container: HTMLElement, options: Options) {
-	const source = container.querySelector<HTMLTextAreaElement>(':scope > textarea');
+	const source = sourceField(container);
 	const isPost = container.hasAttribute('data-so-post');
 	const home = container.hasAttribute('data-so-home');
 	const initial = options.value !== undefined ? options.value : source ? source.value : false;
-	const blank = container.hasAttribute('data-so-nested') && (initial === '' || initial === '""');
+	const legacy = container.classList.contains('siteorigin-page-builder-widget');
+	const pane = container.hasAttribute('data-so-nested') || legacy;
+	const blank = pane && (initial === '' || initial === '""');
+	const loaded = loadState(blank ? false : initial);
+	if (loaded === 'locked' && source && isPost) source.disabled = true;
+	const trigger = legacy
+		? container.querySelector<HTMLElement>('.siteorigin-panels-display-builder')
+		: null;
 	const commands: { current: Commands | null } = { current: null };
 	const queue: ((api: Commands) => void)[] = [];
 	const element = document.createElement('div');
@@ -137,7 +151,12 @@ function initialize(container: HTMLElement, options: Options) {
 		if (commands.current) fn(commands.current);
 		else queue.push(fn);
 	}
-	const root = wp.element.createRoot?.(element);
+	const root = fieldPortal(element) ?? wp.element.createRoot?.(element);
+	function showPane(event: Event) {
+		event.preventDefault();
+		if (loaded !== 'locked') run((api) => api.openLive());
+	}
+	trigger?.addEventListener('click', showPane);
 	const bridge = {
 		...events,
 		el: element,
@@ -153,6 +172,12 @@ function initialize(container: HTMLElement, options: Options) {
 		undo: () => run((api) => api.undo()),
 		redo: () => run((api) => api.redo()),
 		remove: () => {
+			trigger?.removeEventListener('click', showPane);
+			window
+				.jQuery?.(container)
+				.removeData('builderView')
+				.removeData('soPanelsBuilderWidgetInitialized');
+			if (window.soPanelsBuilderView === controller) delete window.soPanelsBuilderView;
 			events.off();
 			if (root) root.unmount();
 			else (wp.element as any).unmountComponentAtNode?.(element);
@@ -167,14 +192,15 @@ function initialize(container: HTMLElement, options: Options) {
 	function Host() {
 		const [value, update] = useState(blank ? false : initial);
 		const [active, activate] = useState(
-			!isPost ||
-				hasRows(initial) ||
+			() =>
+				!isPost ||
+				loaded !== 'empty' ||
 				!sourceContent().trim() ||
 				bool(config.settings['load-on-attach']),
 		);
 		const [existing, original] = useState(false);
 		useLayoutEffect(() => {
-			setOriginal(active);
+			setOriginal(active && loaded !== 'locked');
 			if (active && commands.current) {
 				const api = commands.current;
 				queue.splice(0).forEach((fn) => fn(api));
@@ -182,6 +208,8 @@ function initialize(container: HTMLElement, options: Options) {
 		}, [active]);
 		useLayoutEffect(() => {
 			window.jQuery?.(container).data('builderView', controller);
+			if (legacy) window.jQuery?.(container).data('soPanelsBuilderWidgetInitialized', true);
+			if (isPost || home) window.soPanelsBuilderView = controller;
 			window.jQuery?.(document).trigger('panels_setup', [controller, api]);
 			wp.hooks?.doAction('siteorigin.panels.mounted', container, controller);
 			events.trigger('builder_attached');
@@ -266,18 +294,20 @@ function ImportExisting({
 
 function mount(container: HTMLElement, options: Options = {}) {
 	const active = mounted.get(container);
-	if (active) return active;
+	if (active && container.contains(active.el)) return active;
+	active?.remove();
 	const handle = initialize(container, options);
 	mounted.set(container, handle);
 	return handle;
 }
 function discover(node: Element) {
-	if (!node.matches('[data-so-builder]')) return;
-	const field = node.querySelector<HTMLTextAreaElement>(':scope > textarea');
+	if (!node.matches(selector)) return;
+	const field = sourceField(node);
 	if (
 		!field ||
 		field.name.includes('__i__') ||
 		field.name.includes('__number__') ||
+		field.name.includes('{{') ||
 		node.closest('#widgets-left,#available-widgets,.widget-template')
 	)
 		return;
@@ -300,27 +330,40 @@ declare global {
 		SiteOriginPanels: typeof api;
 		siteoriginPanels?: typeof api;
 		panels?: typeof api;
+		soPanelsBuilderView?: unknown;
 	}
 }
 window.SiteOriginPanels = api;
 window.siteoriginPanels ??= api;
 window.panels ??= api;
+const extensions = (window.jQuery as { fn?: Record<string, unknown> } | undefined)?.fn;
+if (extensions && !extensions.soPanelsSetupBuilderWidget) {
+	extensions.soPanelsSetupBuilderWidget = function (
+		this: { each: (fn: (this: HTMLElement) => void) => unknown },
+		force?: boolean,
+	) {
+		return this.each(function () {
+			if (force === true) mounted.get(this)?.remove();
+			discover(this);
+		});
+	};
+}
 registerBlock();
 wp.domReady(() => {
-	document.querySelectorAll('[data-so-builder]').forEach(discover);
+	document.querySelectorAll(selector).forEach(discover);
 	const observe = new MutationObserver((changes) => {
 		for (const mutation of changes) {
 			for (const item of mutation.addedNodes) {
 				if (item.nodeType !== 1) continue;
 				const node = item as Element;
 				discover(node);
-				node.querySelectorAll('[data-so-builder]').forEach(discover);
+				node.querySelectorAll(selector).forEach(discover);
 			}
 			for (const item of mutation.removedNodes) {
 				if (item.nodeType !== 1 || item.isConnected) continue;
 				const node = item as HTMLElement;
 				mounted.get(node)?.remove();
-				node.querySelectorAll<HTMLElement>('[data-so-builder]').forEach((entry) =>
+				node.querySelectorAll<HTMLElement>(selector).forEach((entry) =>
 					mounted.get(entry)?.remove(),
 				);
 			}

@@ -3,6 +3,11 @@ declare global {
 	const wp: {
 		element: typeof React & {
 			RawHTML: React.ComponentType<{ children?: string }>;
+			createPortal: (
+				content: React.ReactNode,
+				host: HTMLElement,
+				key?: string,
+			) => React.ReactNode;
 			createRoot?: (node: HTMLElement) => {
 				render(node: React.ReactNode): void;
 				unmount(): void;
