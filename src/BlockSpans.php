@@ -52,6 +52,15 @@ final class BlockSpans {
 		}
 		$queue = array();
 		self::plan( $before, $after, $queue );
+		return self::replace( $body, $queue );
+	}
+
+	/** Drop only the known portable HTML. Retain the original JSON bytes, including {}. */
+	public static function collapse( string $body, array $flags ): string {
+		return self::replace( $body, $flags );
+	}
+
+	private static function replace( string $body, array $queue ): string {
 		$text   = '';
 		$cursor = 0;
 		$index  = 0;
@@ -63,14 +72,22 @@ final class BlockSpans {
 			}
 			if ( $type === 'opener' ) {
 				$open = $at;
+				$size = $length;
 				continue;
 			}
 			$start = $open ?? $at;
-			$open  = null;
 			if ( isset( $queue[ $index ] ) ) {
-				$text  .= substr( $body, $cursor, $start - $cursor ) . $queue[ $index ];
+				$swap = $queue[ $index ];
+				if ( $swap === true ) {
+					if ( $open === null || substr( $body, $open + $size - 3, 3 ) !== '-->' ) {
+						throw new \InvalidArgumentException( __( 'Could not verify the Layout block delimiter.', 'siteorigin-panels' ) );
+					}
+					$swap = rtrim( substr( $body, $open, $size - 3 ) ) . ' /-->';
+				}
+				$text  .= substr( $body, $cursor, $start - $cursor ) . $swap;
 				$cursor = $at + $length;
 			}
+			$open = null;
 			++$index;
 		}
 		if ( $open !== null || $index !== count( $queue ) ) {

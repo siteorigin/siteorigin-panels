@@ -19,7 +19,7 @@ final class Translations {
 	public function copy_panels_data( $keys, $sync = false, $from = 0, $to = 0, $lang = '' ) {
 		$out = array();
 		foreach ( (array) $keys as $key => $field ) {
-			if ( ! in_array( $field, array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, '_so_layout_revision' ), true ) ) {
+			if ( ! in_array( $field, array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, '_so_layout_revision' ), true ) ) {
 				$out[ $key ] = $field;
 			}
 		}

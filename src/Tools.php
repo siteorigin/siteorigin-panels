@@ -12,6 +12,7 @@ final class Tools {
 			add_filter( $filter, array( self::class, 'links' ), 15, 2 );
 		}
 		add_action( 'admin_post_so_panels_convert', array( self::class, 'submit' ) );
+		add_action( 'admin_post_so_panels_rollback', array( self::class, 'rollback' ) );
 		add_action( 'admin_notices', array( self::class, 'result' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
 			\WP_CLI::add_command( 'siteorigin-panels', Commands::class );
@@ -119,6 +120,55 @@ final class Tools {
 		exit;
 	}
 
+	public static function rollback() {
+		$source = is_string( $_POST['source'] ?? null ) ? wp_unslash( $_POST['source'] ) : '';
+		if ( ! current_user_can( 'manage_options' ) || ! preg_match( '/^(?:[1-9][0-9]*|widgets)\z/', $source ) ) {
+			wp_die( esc_html__( 'Choose a page or widget areas as a site administrator.', 'siteorigin-panels' ), '', array( 'response' => 403 ) );
+		}
+		$id = (int) $source;
+		check_admin_referer( 'so-panels-rollback-' . $source );
+		$token  = is_string( $_POST['version'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['version'] ) ) : '';
+		$result = Rollback::apply( $id, ( $_POST['restore'] ?? '' ) === '1', $token );
+		$url    = self::link( $id );
+		if ( is_wp_error( $result ) ) {
+			Admin::notice( $result->get_error_message() );
+		} else {
+			$url = add_query_arg( 'so_rollback_count', $result, $url );
+		}
+		wp_safe_redirect( $url, 303 );
+		exit;
+	}
+
+	private static function downgrade( int $id ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$restore = Rollback::saved( $id );
+		$plan    = Rollback::inspect( $id, $restore );
+		if ( ! is_wp_error( $plan ) && ! $plan['count'] ) {
+			return;
+		}
+		if ( is_wp_error( $plan ) ) {
+			echo '<p class="notice notice-warning inline">', esc_html( $plan->get_error_message() ), '</p>';
+			return;
+		}
+		$source = $id ? (string) $id : 'widgets';
+		echo '<details class="so-rollback"><summary>', esc_html( $id ? __( 'Page Builder 2 compatibility for this post', 'siteorigin-panels' ) : __( 'Page Builder 2 compatibility for widget areas', 'siteorigin-panels' ) ), '</summary>';
+		echo '<p>',
+			/* translators: %d is the number of affected Layout blocks. */
+			esc_html( sprintf( _n( '%d Layout block will change.', '%d Layout blocks will change.', $plan['count'], 'siteorigin-panels' ), $plan['count'] ) ), ' ',
+			esc_html(
+				$restore ? __( 'Restore the exact HTML saved during preparation. If you also prepared Widgets Bundle blocks, reverse the changes in the opposite order.', 'siteorigin-panels' ) :
+				__( 'Use only before reinstalling Page Builder 2. The older editor requires a dynamic block. This removes the readable copy shown when Page Builder is disabled and saves a separate backup. Close other editors first.', 'siteorigin-panels' )
+			), '</p>';
+		echo '<form method="post" action="', esc_url( admin_url( 'admin-post.php' ) ), '">';
+		wp_nonce_field( 'so-panels-rollback-' . $source );
+		echo '<input type="hidden" name="action" value="so_panels_rollback"><input type="hidden" name="source" value="', esc_attr( $source ),
+			'"><input type="hidden" name="version" value="', esc_attr( $plan['token'] ), '"><input type="hidden" name="restore" value="', (int) $restore, '">';
+		submit_button( $restore ? __( 'Restore readable copies', 'siteorigin-panels' ) : __( 'Prepare for Page Builder 2', 'siteorigin-panels' ), 'secondary' );
+		echo '</form></details>';
+	}
+
 	public static function screen() {
 		$id = is_scalar( $_GET['post'] ?? null ) ? absint( $_GET['post'] ) : 0;
 		echo '<div class="wrap so-preferences"><header class="so-pref-heading"><h1 class="wp-heading-inline">',
@@ -126,12 +176,18 @@ final class Tools {
 		echo '<form method="get" class="so-home-options"><input type="hidden" name="page" value="', esc_attr( self::SLUG ), '"><label>',
 			esc_html__( 'Page or post ID', 'siteorigin-panels' ), ' <input type="number" name="post" min="1" required value="',
 			$id ?: '', '"></label><button class="button">', esc_html__( 'Review page', 'siteorigin-panels' ), '</button></form>';
+		if ( current_user_can( 'manage_options' ) && is_scalar( $_GET['so_rollback_count'] ?? null ) ) {
+			/* translators: %d is the number of Layout blocks changed. */
+			echo '<p class="notice notice-success inline">', esc_html( sprintf( _n( '%d Layout block updated.', '%d Layout blocks updated.', absint( $_GET['so_rollback_count'] ), 'siteorigin-panels' ), absint( $_GET['so_rollback_count'] ) ) ), '</p>';
+		}
 		if ( ! $id ) {
+			self::downgrade( 0 );
 			echo '<p>', esc_html__( 'Choose Convert layout from any page or post in the WordPress list, or enter its ID here.', 'siteorigin-panels' ), '</p></div>';
 			return;
 		}
 		$plan = Conversion::describe( $id );
 		if ( is_wp_error( $plan ) ) {
+			self::downgrade( $id );
 			echo '<p>', esc_html( $plan->get_error_message() ), '</p></div>';
 			return;
 		}
@@ -173,6 +229,7 @@ final class Tools {
 			}
 			echo '</form>';
 		}
+		self::downgrade( $id );
 		echo '</div>';
 	}
 }

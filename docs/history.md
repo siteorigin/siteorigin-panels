@@ -47,6 +47,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 3c371507, 8dbbf5ba, 0d49c093 | A classic HTML copy may retain row, column and widget metadata even after losing its post meta. Never execute shortcode content to recover it. Older saves can remove escaping inside the wrapper arguments. | tests/reconstruction.php covers filtered annotations, nested layouts, old hidden settings, mixed content rejection, block detection, Unicode, draft-only recovery and an unchanged source. |
 | Widgets Bundle 4f989b35 | The selector can limit total results independently of the archive page size. WordPress offsets are absolute, so later pages must account for earlier results. | tests/post-loop.php combines an offset and maximum number of results across three pages. |
 | `97c0fc5b`, `6184846e`, `0a5ea277` | Widget titles can come from a nested field. A cached Add Widget list could outlive the active theme or settings. | `legacy.php` checks both catalog naming conventions, nested title metadata, recommendations and per-request aliases. |
+| `8bb49e83` | The 2.x Gutenberg editor expects a dynamic Layout block without inner HTML. | `rollback.php` covers nested mixed content, strict byte comparisons, widget areas, unchanged neighbors and separate downgrade backups. |
 
 ## Reviewing changes
 
