@@ -99,7 +99,8 @@ try {
 				);
 				$expect( $response['previewLang'] === str_replace( '_', '-', $postLocale ) && $response['previewDir'] === $expected, 'Wrong translated preview attributes.' );
 				if ( siteorigin_panels_setting( 'responsive' ) && siteorigin_panels_setting( 'legacy-layout' ) !== 'always' ) {
-					$expect( (bool) preg_match( '/[;{]\s*order\s*:\s*2\b/', $response['css'] ) === ( $expected === 'rtl' ), 'The CSS used the editor direction instead of the post.' );
+					$reverse = siteorigin_panels_css_mode() === 'legacy' ? '/flex-direction:\s*column-reverse\b/' : '/[;{]\s*order\s*:\s*2\b/';
+					$expect( (bool) preg_match( $reverse, $response['css'] ) === ( $expected === 'rtl' ), 'The CSS used the editor direction instead of the post.' );
 				}
 				$expect( get_locale() === $siteLocale && is_rtl() === $siteDirection && $GLOBALS['wp_locale'] === $localeObject, 'A translated preview changed the editor locale.' );
 			}

@@ -88,19 +88,20 @@ try {
 	Settings::single()->clear_cache();
 	Blocks::single()->maybe_generate_layout_block_css();
 	$expect( $calls === 0 && $renderer->pending_css(), 'Header styles ran a widget or did not reach the queue.' );
-	$css = Html::capture(
+	$css      = Html::capture(
 		static function () use ( $renderer ) {
 			$renderer->print_inline_css();
 		}
 	);
-	$expect( strpos( $css, '#pl-gb_A-5{' ) !== false && strpos( $css, '#pl-gb_A-5-so-2{' ) !== false, 'An explicit ID was lost or a duplicate overwrote the first block.' );
+	$selector = siteorigin_panels_css_mode() === 'legacy' ? ' .so-panel' : '{';
+	$expect( strpos( $css, '#pl-gb_A-5' . $selector ) !== false && strpos( $css, '#pl-gb_A-5-so-2' . $selector ) !== false, 'An explicit ID was lost or a duplicate overwrote the first block.' );
 	$expect( strpos( $css, '#ffeedd' ) !== false && strpos( $css, '#ddeeff' ) !== false, 'Different row styles were combined.' );
 	$body = apply_filters( 'the_content', $raw );
 	$keys = $ids( $body );
 	$expect( count( array_unique( $keys ) ) === 4 && $keys[0] === 'gb_A-5', 'Repeated or synthetic IDs collided.' );
 	$expect( $calls === 4, 'Each widget must render exactly once per content pass.' );
 	foreach ( $keys as $key ) {
-		$expect( strpos( $css, '#pl-' . $key . '{' ) !== false, 'Generated selector missed its block.' );
+		$expect( strpos( $css, '#pl-' . $key . $selector ) !== false, 'Generated selector missed its block.' );
 	}
 	$expect( $renderer->pending_css() === '', 'The footer duplicated unchanged header CSS.' );
 	$expect( $ids( apply_filters( 'the_content', $raw ) ) === $keys, 'An earlier inspection by a content filter changed the active IDs.' );
