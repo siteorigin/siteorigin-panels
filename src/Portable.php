@@ -254,6 +254,15 @@ final class Portable {
 	/** WordPress resolves get_permalink( 0 ) against the active loop.
 	 * An empty selection must not turn into a link to the surrounding page. */
 	public static function destination( string $url ): string {
+		// Button destinations can depend on a shortcode provider that is
+		// currently inactive. Keep the label and skip the unresolved target.
+		// Bracketed hosts and nested query keys are normal URL syntax.
+		if ( strpos( $url, '[' ) !== false ) {
+			$test = preg_replace( '/[?&][^#?=&\[\]]+(?:\[[^#?=&\[\]]*\])+=/', '=', $url );
+			if ( preg_match( '/\[[\pL_][\pL\pN._-]*(?:\s+[^\[\]]*)?\/?\]/u', $test ) ) {
+				return '';
+			}
+		}
 		if ( ! preg_match( '/^post:\s*(\d+)$/', $url, $match ) ) {
 			return $url;
 		}

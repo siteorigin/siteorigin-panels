@@ -257,6 +257,30 @@ try {
 		}
 	}
 	$expect( strpos( $html( $withBody ), 'Original link' ) !== false && strpos( $html( $withBody ), 'Harbour trips' ) === false, 'Saved HTML takes precedence over an inferred link.' );
+	$lookups = 0;
+	add_shortcode(
+		'so_ferry_url',
+		static function () use ( &$lookups ) {
+			++$lookups;
+			return '/my-bookings/';
+		}
+	);
+	try {
+		foreach ( array( '[so_ferry_url]', '[so_ferry_url route=&quot;bay&quot; /]', '/visit/[so_ferry_url]/', '/tickets/?id=[old_provider]', '[coast-map numéro="7"]' ) as $token ) {
+			$expect( Portable::destination( $token ) === '', 'A copy must not guess where a dynamic link goes.' );
+			if ( ! function_exists( 'siteorigin_widgets_render_fallback' ) ) {
+				$block = str_replace( 'https://example.org/ferry/', substr( wp_json_encode( $token ), 1, -1 ), $specific );
+				$copy  = $html( $block );
+				$expect( strpos( $copy, 'Harbour trips' ) !== false && strpos( $copy, 'href=' ) === false, 'A dynamic button lost its text or gained an invented link.' );
+			}
+		}
+		$expect( $lookups === 0, 'Preparing saved button content should never resolve a visitor-specific URL.' );
+	} finally {
+		remove_shortcode( 'so_ferry_url' );
+	}
+	foreach ( array( 'https://[2001:db8::2]/', '/?filters[location][country]=za&tags[]=walks', '/?day[monday]=no', '/visit/%5Bpier%5D' ) as $direct ) {
+		$expect( Portable::destination( $direct ) === $direct, 'An ordinary URL with brackets should remain available.' );
+	}
 	$hiddenGroup = '<!-- wp:group {"siteoriginPremium":{"disable_logged_out":true}} --><div>' . $specific . '</div><!-- /wp:group -->';
 	foreach ( array(
 		$hiddenGroup,
