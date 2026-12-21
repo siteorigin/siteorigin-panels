@@ -1,6 +1,6 @@
 import { permissions, allowedChange, editable, recoveryPage } from './supports.ts';
 import { Canvas } from './canvas.tsx';
-import { config, failure, type BuilderInput, type LayoutInput } from './config.ts';
+import { config, failure, textWidget, type BuilderInput, type LayoutInput } from './config.ts';
 import { commit, current, jump, restore, start, type History } from './history.ts';
 import {
 	addresses,
@@ -551,7 +551,7 @@ function Editor({
 						title={__('Use the existing content?', 'siteorigin-panels')}
 						ok={() =>
 							apply(
-								classicPage(state.content),
+								classicPage(state.content, textWidget()),
 								__('Import existing content', 'siteorigin-panels'),
 							)
 						}
@@ -560,7 +560,7 @@ function Editor({
 					>
 						<p>
 							{__(
-								'The existing WordPress content will become a Text widget. Review it before saving the page.',
+								'The existing WordPress content will become a single widget. Review it before saving the page.',
 								'siteorigin-panels',
 							)}
 						</p>

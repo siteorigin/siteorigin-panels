@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encode, unpack } from '../editor/transfer.ts';
+import { classicPage, encode, unpack } from '../editor/transfer.ts';
 import {
 	write,
 	read,
@@ -13,6 +13,19 @@ import {
 } from '../editor/layout.ts';
 
 const first = { row: 0, column: 0, position: 0 };
+test('Classic source is passed unchanged to the configured text, editor or HTML widget', () => {
+	const content = ' \n<p>Île et côte</p>\n[old_gallery] ';
+	for (const name of [
+		'WP_Widget_Text',
+		'Custom_Text_Widget',
+		'SiteOrigin_Widget_Editor_Widget',
+		'WP_Widget_Custom_HTML',
+	]) {
+		const widget = write(classicPage(content, name)).widgets[0];
+		assert.equal(widget.panels_info.class, name);
+		assert.equal(widget.text ?? widget.content, content);
+	}
+});
 const page = widgetInsert(
 	rowInsert(emptyPage(), 0, newRow([1, 2])),
 	first,

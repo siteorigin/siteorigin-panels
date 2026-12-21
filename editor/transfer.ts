@@ -84,14 +84,17 @@ export function discardCopied() {
 	local = '';
 }
 
-export function classicPage(content: string): Page {
-	const instance: Data = { text: content, filter: false };
+export function classicPage(content: string, widgetClass = 'WP_Widget_Text'): Page {
+	const instance: Data =
+		widgetClass === 'WP_Widget_Custom_HTML' || widgetClass === 'WP_Widget_Block'
+			? { content }
+			: widgetClass === 'SiteOrigin_Widget_Editor_Widget'
+				? { text: content, autop: true }
+				: { text: content, filter: true };
 	const starter = {
 		grids: [{ cells: 1 }],
 		grid_cells: [{ grid: 0, index: 0, weight: 1 }],
-		widgets: [
-			{ ...instance, panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 } },
-		],
+		widgets: [{ ...instance, panels_info: { class: widgetClass, grid: 0, cell: 0, id: 0 } }],
 	};
 	return read(starter);
 }

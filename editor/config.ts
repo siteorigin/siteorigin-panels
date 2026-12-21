@@ -149,6 +149,10 @@ export function widgetDefinition(id: string): WidgetDefinition | undefined {
 	if (calendars.includes(key))
 		return Object.values(config.widgets).find((w) => w.id_base === 'calendar');
 }
+export function textWidget() {
+	const key = className(string(legacy().text_widget).trim());
+	return key && widgetDefinition(key) ? key : 'WP_Widget_Text';
+}
 export function display(value: string): string {
 	// Decode text entities occasionally returned by older widget registries.
 	if (!value.includes('&')) return value;

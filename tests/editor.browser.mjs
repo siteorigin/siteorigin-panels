@@ -2073,7 +2073,9 @@ test(
 			content,
 			'The text field is authoritative until a visual edit',
 		);
-		assert.equal(candidate.panels_info.class, 'WP_Widget_Text');
+		const preferred = await page.evaluate(() => window.panelsOptions.text_widget);
+		assert.equal(candidate.panels_info.class, preferred);
+		assert.equal(candidate.autop ?? candidate.filter, true);
 		assert.equal((await post(page, id)).content.raw, content, 'Import is only a draft edit');
 		await saveClassic(page);
 		assert.equal((await layout(page)).widgets[0].text, content);

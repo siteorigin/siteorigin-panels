@@ -4,7 +4,7 @@ import { permissions, type Supports } from './supports.ts';
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
-import { config } from './config.ts';
+import { config, textWidget } from './config.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { fieldPortal } from './field-portals.tsx';
 import { bool, detached, read, write, type Layout } from './layout.ts';
@@ -310,7 +310,7 @@ function ImportExisting({
 	useLayoutEffect(() => {
 		if (commands.current) {
 			const source = sourceContent();
-			commands.current.setData(write(classicPage(source)));
+			commands.current.setData(write(classicPage(source, textWidget())));
 			done();
 		}
 	}, [commands, done]);
