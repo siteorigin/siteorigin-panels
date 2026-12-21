@@ -217,6 +217,7 @@ final class Admin {
 		$callback       = $this->observer;
 		$this->observer = null;
 		$out            = array();
+		$history        = new WidgetHistory( (array) $old_widgets );
 		foreach ( (array) $widgets as $i => $widget ) {
 			if ( ! is_array( $widget ) ) {
 				continue;
@@ -227,11 +228,16 @@ final class Admin {
 				continue;
 			}
 			$values = Widgets::values( $widget );
-			$prior  = is_array( $old_widgets[ $i ] ?? null ) ? Widgets::values( $old_widgets[ $i ] ) : array();
-			if ( ! $structural_only && ( $force || ! empty( $meta['raw'] ) ) ) {
-				$values = Widgets::update( $name, $values, $prior, ! current_user_can( 'unfiltered_html' ) );
+			if ( $structural_only ) {
+				$resolved = apply_filters( 'siteorigin_panels_widget_class', $name );
+			} else {
+				// Only the server's explicit read path may skip widget validation.
+				$prior    = Widgets::values( $history->previous( $i, $widget ) );
+				$resolved = $name;
+				$values   = Widgets::update( $name, $values, $prior, ! current_user_can( 'unfiltered_html' ), $resolved );
 			}
-			$meta['class'] = $escape_classes ? str_replace( '\\', '&#92;', $name ) : $name;
+			$name          = Layout::widgetClass( $resolved ) ?: $name;
+			$meta['class'] = $escape_classes ? str_replace( '\\', '\\\\', $name ) : $name;
 			unset( $meta['raw'] );
 			$values['panels_info'] = $meta;
 			if ( is_callable( $callback ) ) {

@@ -148,12 +148,12 @@ final class Widgets {
 	 * Call update only when the instance is new or changed. Older instances may
 	 * contain data a plugin can display but no longer understands how to edit.
 	 */
-	public static function update( $class, array $input, array $previous, bool $limit ): array {
+	public static function update( $class, array $input, array $previous, bool $limit, &$resolved = null ): array {
 		// The Custom Post Type Builder tracks which instances have diverged from
 		// a shared template. Core widgets discard options they do not own.
 		$edited = self::templateState( $input );
 		unset( $input['cpt_widget_edited'], $previous['cpt_widget_edited'] );
-		$widget   = self::resolve( $class, $input );
+		$widget   = self::resolve( $class, $input, $resolved );
 		$edited  += AdvancedFields::take( $widget, $input, $previous );
 		$options  = self::widgetOptions( $input, $previous );
 		$options += self::language( $input, $previous );
@@ -294,18 +294,9 @@ final class Widgets {
 		if ( $doc === null || $depth > Layout::MAX_DEPTH ) {
 			throw new \InvalidArgumentException( __( 'This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels' ) );
 		}
-		$limit  = $restrict || ! current_user_can( 'unfiltered_html' );
-		$before = is_array( $old ) ? ( $old['widgets'] ?? array() ) : array();
-		$byId   = array();
-		foreach ( (array) $before as $previous ) {
-			if ( ! is_array( $previous ) ) {
-				continue;
-			}
-			$key = Layout::info( $previous )['widget_id'] ?? null;
-			if ( is_string( $key ) && $key !== '' ) {
-				$byId[ $key ] = $previous;
-			}
-		}
+		$limit   = $restrict || ! current_user_can( 'unfiltered_html' );
+		$before  = is_array( $old ) ? ( $old['widgets'] ?? array() ) : array();
+		$history = new WidgetHistory( (array) $before );
 		if ( $limit ) {
 			// Layout and style fields also belong to extensions.
 			$structure = $doc;
@@ -316,13 +307,9 @@ final class Widgets {
 			if ( isset( $unchanged[ $i ] ) && ( $unchanged[ $i ] === $widget || WidgetSnapshots::same( $unchanged[ $i ], $widget ) ) ) {
 				continue;
 			}
-			$meta  = Layout::info( $widget );
-			$class = Layout::widgetClass( $meta['class'] );
-			$ref   = $meta['widget_id'] ?? null;
-			$prior = is_string( $ref ) && $ref !== '' ? ( $byId[ $ref ] ?? array() ) : ( $before[ $i ] ?? array() );
-			if ( ! is_array( $prior ) || Layout::widgetClass( Layout::info( $prior )['class'] ?? null ) !== $class ) {
-				$prior = array();
-			}
+			$meta   = Layout::info( $widget );
+			$class  = Layout::widgetClass( $meta['class'] );
+			$prior  = $history->previous( $i, $widget );
 			$values = self::values( $widget );
 			$saved  = self::values( $prior );
 			if ( $prior && $prior === $widget && ! $restrict ) {

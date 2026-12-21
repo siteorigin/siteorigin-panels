@@ -18,7 +18,8 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(),
 }
 
 class Panels_Test_Saved_Note extends WP_Widget {
-	public $calls = 0;
+	public $calls    = 0;
+	public $previous = array();
 
 	public function __construct() {
 		parent::__construct( 'so-note', 'Saved note' );
@@ -26,6 +27,7 @@ class Panels_Test_Saved_Note extends WP_Widget {
 
 	public function update( $new_instance, $old_instance ) {
 		++$this->calls;
+		$this->previous[]      = $old_instance;
 		$new_instance['text'] .= '!';
 		return $new_instance;
 	}
@@ -201,6 +203,24 @@ try {
 		)
 	);
 	$expect( $widget->calls === 2, 'Saving an unchanged block is idempotent' );
+	$one = $doc['widgets'][0];
+	unset( $one['panels_info']['raw'] );
+	$one['panels_info']['widget_id'] = 'alpha';
+	$two                             = $one;
+	$two['panels_info']['widget_id'] = 'beta';
+	$two['panels_info']['raw']       = false;
+	$two['text']                     = 'Table Mountain';
+	$previousRows                    = array( $one, $two );
+	$read                            = $admin->process_raw_widgets( $previousRows, array(), false, false, true );
+	$expect( $widget->calls === 2 && ! isset( $read[1]['panels_info']['raw'] ), 'A structural read modified a widget or kept a transient flag.' );
+	$moved = siteorigin_panels_process_raw_widgets( array( $two, $one ), $previousRows );
+	$expect( $widget->calls === 4 && $moved[0]['text'] === 'Table Mountain!' && $moved[1]['text'] === 'Cape trail!', 'Both widgets must receive one update even without an editor hint.' );
+	$expect( array_column( array_slice( $widget->previous, -2 ), 'text' ) === array( 'Table Mountain', 'Cape trail' ), 'A moved widget inherited its neighbor’s options.' );
+	$admin->process_raw_widgets( array( $one ), array( $one, $one ) );
+	$expect( end( $widget->previous ) === array(), 'A duplicate widget ID selected an arbitrary baseline.' );
+	$one['panels_info']['class'] = 'Trail\Sample';
+	$escaped                     = $admin->process_raw_widgets( array( $one ), array(), true );
+	$expect( $escaped[0]['panels_info']['class'] === 'Trail\\\\Sample', 'A namespaced import lost the legacy slash transport.' );
 } finally {
 	$_POST = $previous;
 	unregister_widget( $widget );
