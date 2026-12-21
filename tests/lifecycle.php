@@ -1,0 +1,104 @@
+<?php
+/** Exercise fresh installs, upgrades, nested version listeners and cache invalidation. */
+use SiteOrigin\Panels\Plugin;
+use SiteOrigin\Panels\Settings;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Use an administrator on a disposable site.' );
+}
+$checks  = 0;
+$expect  = static function ( $ok, $description ) use ( &$checks ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $description );
+	}
+	++$checks;
+};
+$plugin  = Plugin::single();
+$initial = 'siteorigin_panels_initial_version';
+$active  = 'siteorigin_panels_active_version';
+$opts    = array();
+foreach ( array( $initial, $active, Settings::OPTION ) as $key ) {
+	$opts[ $key ] = get_option( $key, null );
+}
+$observed = array();
+$listener = static function ( $old, $next ) use ( $plugin, $active, &$observed ) {
+	$observed[] = array( $old, $next, get_option( $active ) );
+	$plugin->version_check();
+};
+$ref      = static function () {
+	return 'agency & team';
+};
+$keys     = array( 'siteorigin_panels_widgets', 'siteorigin_panels_widget_dialog_tabs' );
+$cache    = array();
+$page     = 'siteorigin_panels_layouts_directory_siteorigin_page_2';
+foreach ( array_merge( $keys, array( $page ) ) as $key ) {
+	$cache[ $key ] = get_transient( $key );
+}
+try {
+	foreach ( $opts as $key => $value ) {
+		delete_option( $key );
+	}
+	Plugin::activate();
+	$expect( get_option( $initial ) === SITEORIGIN_PANELS_VERSION, 'Record the first activation.' );
+	$expect( ! siteorigin_panels_setting( 'use-classic' ), 'Default to the block editor for a new site.' );
+	delete_option( $initial );
+	update_option( $active, '2.39.0' );
+	$existing = array(
+		'post-types' => array( 'page' ),
+		'extension'  => 'Unchanged',
+	);
+	update_option( Settings::OPTION, $existing );
+	set_transient( $page, 'old', MINUTE_IN_SECONDS );
+	add_action( 'siteorigin_panels_version_changed', $listener, 90, 2 );
+	$plugin->version_check();
+	$plugin->version_check();
+	$expect( $observed === array( array( '2.39.0', SITEORIGIN_PANELS_VERSION, '2.39.0' ) ), 'Version observers run once with the old value still available.' );
+	$expect( get_option( $active ) === SITEORIGIN_PANELS_VERSION && get_option( $initial ) === '2.39.0', 'Update active release without replacing original activation history.' );
+	$expect( get_option( Settings::OPTION ) === $existing && ! get_transient( $page ), 'Expire only the previous directory cache.' );
+	Plugin::activate();
+	$expect( siteorigin_panels_setting( 'use-classic' ) && get_option( $initial ) === '2.39.0', 'Keep the earlier editor preference after reactivation.' );
+	foreach ( array( 'activated_plugin', 'deactivated_plugin', 'after_switch_theme', 'siteorigin_panels_save_settings' ) as $event ) {
+		$callback = in_array( $event, array( 'activated_plugin', 'deactivated_plugin' ), true ) ? $event : 'clear_widget_cache';
+		$expect( has_action( $event, array( $plugin, $callback ) ) !== false, 'Register ' . $event );
+		foreach ( $keys as $key ) {
+			set_transient( $key, 'stale', MINUTE_IN_SECONDS );
+		}
+		$plugin->$callback( 'example/example.php' );
+		foreach ( $keys as $key ) {
+			$expect( get_transient( $key ) === false, 'Release cache expired after ' . $event );
+		}
+	}
+	$expect( ! get_transient( 'so_panels_welcome_' . get_current_user_id() ), 'No activation welcome for bulk or CLI operations.' );
+	add_filter( 'siteorigin_premium_affiliate_id', $ref );
+	parse_str( wp_parse_url( Plugin::premium_url( 'Menu layout' ), PHP_URL_QUERY ), $args );
+	$expect(
+		$args === array(
+			'featured_plugin' => 'siteorigin-panels',
+			'featured_addon'  => 'Menu layout',
+			'ref'             => 'agency & team',
+		),
+		'Premium links retain encoded extension values.'
+	);
+	add_filter( 'siteorigin_premium_upgrade_teaser', '__return_false', 100 );
+	$expect( ! Plugin::display_premium_teaser(), 'Respect filters hiding upgrade prompts.' );
+} finally {
+	remove_filter( 'siteorigin_premium_affiliate_id', $ref );
+	remove_filter( 'siteorigin_premium_upgrade_teaser', '__return_false', 100 );
+	remove_action( 'siteorigin_panels_version_changed', $listener, 90 );
+	foreach ( $opts as $key => $value ) {
+		if ( $value === null ) {
+			delete_option( $key );
+		} else {
+			update_option( $key, $value );
+		}
+	}
+	foreach ( $cache as $key => $value ) {
+		if ( $value === false ) {
+			delete_transient( $key );
+		} else {
+			set_transient( $key, $value, MINUTE_IN_SECONDS );
+		}
+	}
+	Settings::single()->clear_cache();
+}
+WP_CLI::success( "$checks lifecycle checks passed." );

@@ -2,6 +2,8 @@
 namespace SiteOrigin\Panels;
 
 final class Plugin {
+	use Lifecycle;
+
 	public $container  = array();
 	private $inContent = false;
 
@@ -14,6 +16,7 @@ final class Plugin {
 	}
 
 	public function __construct() {
+		$this->lifecycle();
 		Styles::single();
 		StyleFields::register();
 		Library::single();
@@ -44,10 +47,6 @@ final class Plugin {
 		add_filter( 'body_class', array( $this, 'body_class' ) );
 		add_filter( 'siteorigin_panels_data', array( $this, 'process_panels_data' ), 5 );
 		add_filter( 'siteorigin_panels_widget_class', array( Layout::class, 'widgetClass' ), 5 );
-	}
-
-	public static function activate() {
-		add_option( 'siteorigin_panels_initial_version', SITEORIGIN_PANELS_VERSION, '', false );
 	}
 
 	public static function renderer() {
@@ -213,10 +212,21 @@ final class Plugin {
 	}
 
 	public static function display_premium_teaser() {
-		return apply_filters( 'siteorigin_premium_upgrade_teaser', false );
+		return ! defined( 'SITEORIGIN_PREMIUM_VERSION' ) && siteorigin_panels_setting( 'display-teaser' ) &&
+			(bool) apply_filters( 'siteorigin_premium_upgrade_teaser', true );
 	}
 
 	public static function premium_url( $featured_addon = false ) {
-		return 'https://siteorigin.com/premium/' . ( $featured_addon ? '#' . sanitize_title( $featured_addon ) : '' );
+		$params = array( 'featured_plugin' => 'siteorigin-panels' );
+		$ref    = apply_filters( 'siteorigin_premium_affiliate_id', '' );
+		foreach ( array(
+			'featured_addon' => $featured_addon,
+			'ref'            => $ref,
+		) as $key => $value ) {
+			if ( is_scalar( $value ) && (string) $value !== '' ) {
+				$params[ $key ] = rawurlencode( (string) $value );
+			}
+		}
+		return add_query_arg( $params, 'https://siteorigin.com/downloads/premium/' );
 	}
 }
