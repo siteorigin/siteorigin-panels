@@ -54,8 +54,16 @@ The same suite has two additional switches for dedicated integration sites. Set 
 
 Set `WP_TEST_LIVEMESH=1` on a site with Livemesh SiteOrigin Widgets and its Button enabled. The browser test selects the filtered group, edits a Button, verifies the link on a WordPress draft preview and reopens both editors.
 
+Two more switches exercise the providers' own scripts and their draft output in each editor.
+
+- `WP_TEST_JETPACK_WIDGETS=1` requires Jetpack with Extra Sidebar Widgets enabled. The test adds Social Icons, drags a link using Jetpack's handle, checks the resulting links on the draft preview and removes every item.
+- `WP_TEST_BLACK_STUDIO=1` requires Black Studio TinyMCE Widget and an account with visual editing enabled. The test saves formatted text, cancels another edit, changes the HTML and verifies cleanup of the provider's TinyMCE and Quicktags instances. The unrelated Categories form exercises the same document events.
+
+Both use `node --test tests/editor-integrations.browser.mjs`. The provider tests cover these particular controls. Widgets which rely solely on scripts embedded in a form response need separately enqueued scripts or an adapter. Third-party requests outside the WordPress origin remain blocked by the browser test session.
+
 | Earlier changes | Behavior retained | Checks |
 | --- | --- | --- |
+| `ff953df3`, `0cc9a4a4`, `beda89f3` | Jetpack controls need their admin dependencies and a numbered widget. Forms with external editors need reliable mount and teardown events. | [Provider workflows](../tests/browser/editor-providers.mjs), [event and cancellation checks](../tests/browser/editor-widgets.mjs), [widget form routing](../tests/widget-controls.php) |
 | `8c96f64b`, `e0772050`, `7b8bb5f3`, `f75bcce5`, `d358bd1e` | Listeners need the right builder, the actual mounted card and the current column after a move. Canceling a dialog must leave history intact. | [Subscription tests](../tests/events.test.mjs) and “Builder and dialog events” verify both editor hosts, canceled additions, active views, extension errors, a moved widget and a stale handle after deletion. |
 | `fc72150b`, `7b78c9ef`, `17beac98`, `3b17a82d`, `4e044d1f`, `6d264a1b`, `18f72ec0`, `5c0c0833` | Older dialog tabs can use names or numeric keys, one group or many. Keep their labels, hide unavailable shortcuts and insert in the intended column. Enter chooses a single result. | [Widget catalog tests](../tests/widget-catalog.test.mjs), “Filtered widget groups” and the optional Livemesh check cover custom filters, keyboard selection and direct insertion in both editors. |
 | `97c0fc5b`, `56a5c30b`, `3870612e`, `fbe03d2f`, `75874491` | A widget can name its caption field or disable the summary. Search nested values only when the widget explicitly allows it. Skip metadata, nested layouts and extension settings. | The widget subtitle tests cover a top-level title, chosen subfields, repeated items, a hidden caption and supporting fields. |

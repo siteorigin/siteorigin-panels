@@ -15,7 +15,83 @@ import {
 	getBlocks,
 	insert,
 	saveBlock,
+	whileValidating,
 } from './editor-page.mjs';
+
+test(
+	'Custom WordPress forms announce a numbered widget, preserve jQuery edits and release it on cancel',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() => {
+			window.widgetEvents = [];
+			jQuery(document).on('widget-added widget-updated', (event, widget) => {
+				if (!widget.is('.sop-legacy-widget')) return;
+				const id = widget.find('.widget-id').val();
+				const base = widget.find('.id_base').val();
+				const number = widget.find('.widget_number').val();
+				const title = widget.find('.widget-inside .widget-content input[name$="[title]"]');
+				window.widgetEvents.push([
+					event.type,
+					widget[0].isConnected && widget.is('.widget.open') && widget[0].id.endsWith(id),
+					id === base + '-' + number,
+					title.attr('name') === 'widget-' + base + '[' + number + '][title]',
+					title.val(),
+				]);
+			});
+			jQuery(document).on('panelsopen panelsdone panelsclose', (event) => {
+				if (event.target.matches('.sop-legacy-form'))
+					window.widgetEvents.push([event.type, event.target.isConnected]);
+			});
+		});
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').first().click();
+		await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
+		const title = textbox(page, 'Title:');
+		await title.fill('Ridgelines');
+		const events = () => page.evaluate(() => window.widgetEvents);
+		const opened = (value) => [
+			['widget-added', true, true, true, value],
+			['panelsopen', true],
+		];
+		const closed = [
+			['panelsdone', true],
+			['panelsclose', true],
+		];
+		await whileValidating(page, async () => {}, true);
+		await dialog(page).getByText('Check the route title.').waitFor();
+		assert.deepEqual(await events(), opened(''));
+		const expected = [];
+		const accepted = async (initial, value) => {
+			await apply(page);
+			await title.waitFor({ state: 'hidden' });
+			expected.push(
+				...opened(initial),
+				['widget-updated', true, true, true, value],
+				...closed,
+			);
+			assert.deepEqual(await events(), expected);
+			assert.equal((await layout(page)).widgets[0].title, value);
+		};
+		await accepted('', 'Ridgelines');
+		const card = board.locator('.sop-card-main').first();
+		await card.click();
+		await title.evaluate((input) => {
+			jQuery(input).val('Glaciers').trigger('change');
+		});
+		await accepted('Ridgelines', 'Glaciers');
+		await card.click();
+		await title.evaluate((input) => {
+			jQuery(input).val('Mountain pass').parent().trigger('sortupdate');
+		});
+		await control(dialog(page), 'Cancel').click();
+		await control(dialog(page), 'Discard changes').click();
+		await title.waitFor({ state: 'hidden' });
+		assert.deepEqual(await events(), [...expected, ...opened('Glaciers'), ...closed]);
+		assert.equal((await layout(page)).widgets[0].title, 'Glaciers');
+	},
+);
 
 test(
 	'Visual formatting, keyboard commands and links round-trip in a draft without normalizing complex HTML',

@@ -338,7 +338,7 @@ export function WidgetDialog({
 		};
 	}
 	function softClose() {
-		if (!dirty) close();
+		if (!dirty && !bridge.current?.touched) close();
 		else confirm(true);
 	}
 	function cancelValidation() {
@@ -412,6 +412,7 @@ export function WidgetDialog({
 					),
 				);
 			if (create) rememberWidget(name);
+			if (create || bridge.current?.touched) bridge.current?.updated();
 			apply(
 				contentOnly
 					? {

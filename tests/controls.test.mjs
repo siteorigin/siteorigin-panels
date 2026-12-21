@@ -1,8 +1,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collect, pathFor, widgetOptionsName } from '../editor/controls.ts';
+import {
+	collect,
+	listedControls,
+	pathFor,
+	readForm,
+	widgetOptionsName,
+} from '../editor/controls.ts';
 
 const prefix = 'widget-repeater[991]';
+test('Removing the final list item clears only lists the widget actually displayed', () => {
+	const field = (path, disabled = false) => ({
+		name: prefix + path,
+		value: 'summit',
+		type: 'text',
+		dataset: {},
+		matches: () => disabled,
+	});
+	const form = (...entries) => ({ querySelectorAll: () => entries });
+	const original = {
+		icons: ['first', 'second'],
+		hidden: ['preserve'],
+		locked: ['kept'],
+		repeater: [{ links: ['per-row'] }],
+	};
+	const lists = listedControls(
+		form(
+			field('[icons][]'),
+			field('[icons][]'),
+			field('[locked][]', true),
+			field('[repeater][0][links][]'),
+		),
+		prefix,
+	);
+	const read = (...fields) => readForm(form(...fields), prefix, original, '', lists);
+	assert.deepEqual(read(field('[icons][]', true)), original);
+	assert.deepEqual(read(field('[icons][]')), { ...original, icons: ['summit'] });
+	assert.deepEqual(read(), { ...original, icons: [] });
+	assert.deepEqual(read(field('[icons]')), { ...original, icons: 'summit' });
+	assert.deepEqual(original.icons, ['first', 'second']);
+});
 test('Widget Options shares only the marked settings group for this exact form number', () => {
 	const marker = { name: 'widgets[991][siteorigin]', value: '1', type: 'hidden' };
 	const map = widgetOptionsName(prefix, 'repeater', [marker]);

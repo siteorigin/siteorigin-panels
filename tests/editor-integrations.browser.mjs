@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './browser/session.mjs';
+import './browser/editor-providers.mjs';
 import {
 	addText,
 	apply,

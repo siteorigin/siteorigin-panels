@@ -109,15 +109,37 @@ export function retainPane(input: HTMLInputElement | HTMLTextAreaElement) {
 	};
 }
 
-export function readForm(form: HTMLElement, prefix: string, initial: Data, idBase = ''): Data {
+/** A provider may remove the final input in a list, leaving no [] field in
+ * the DOM. Remember only lists that the form originally allowed editing. */
+export function listedControls(form: HTMLElement, prefix: string) {
+	const lists = new Map<string, string>();
+	for (const input of form.querySelectorAll<HTMLInputElement>(
+		'input[name$="[]"], textarea[name$="[]"], select[name$="[]"]',
+	)) {
+		const path = pathFor(input.name, prefix);
+		if (path?.length === 2 && path[1] === '' && !input.matches(':disabled'))
+			lists.set(path[0], input.name);
+	}
+	return lists;
+}
+
+export function readForm(
+	form: HTMLElement,
+	prefix: string,
+	initial: Data,
+	idBase = '',
+	lists?: ReadonlyMap<string, string>,
+): Data {
 	const controls = form.querySelectorAll<
 		HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 	>('input[name],textarea[name],select[name]');
 	const map = widgetOptionsName(prefix, idBase, controls);
 	const values: ControlValue[] = [];
+	const missing = new Map(lists);
 	controls.forEach((element) => {
 		const name = map ? map(element.name) : element.name;
 		const path = pathFor(name, prefix);
+		if (path) missing.delete(path[0]);
 		const frozen = retained.get(element);
 		if (!path || (frozen === undefined && element.matches(':disabled'))) return;
 		// ACF's render-time field lists and repeater templates are not values.
@@ -147,5 +169,6 @@ export function readForm(form: HTMLElement, prefix: string, initial: Data, idBas
 			values.push({ name });
 		else values.push({ name, value });
 	});
+	for (const name of missing.values()) values.push({ name });
 	return collect(initial, prefix, values);
 }

@@ -1,0 +1,92 @@
+<?php
+/** Provider scripts belong only to editors which have the matching widget. */
+use SiteOrigin\Panels\Widgets;
+use SiteOrigin\Panels\WidgetControls;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Use a local administrator on a disposable site.' );
+}
+$checks = 0;
+$expect = static function ( $ok, $message ) use ( &$checks ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $message );
+	}
+	++$checks;
+};
+$name        = 'WP_Widget_Black_Studio_TinyMCE';
+$active      = Widgets::registered( $name );
+$counterfeit = 'Not_A_Widget';
+$config      = array(
+	'widgets' => array(
+		'WP_Widget_Archives' => array(),
+		$counterfeit         => array(),
+		$name                => array(),
+	),
+);
+$info   = WidgetControls::adminForms( $config );
+$expect( ! $active ? $info === $config : $info['widgetFormAjax']['only'] === array( $name ), 'Only an active Black Studio widget should opt in by default' );
+$expect( WidgetControls::adminForms( array() ) === array(), 'The editor may omit its widget picker' );
+$filter = static function () use ( $counterfeit ) {
+	return array( 'WP_Widget_Archives', 'WP_Widget_Archives', 'WP_Widget_Calendar', $counterfeit, array(), false );
+};
+add_filter( 'siteorigin_panels_admin_widget_forms', $filter );
+try {
+	$routes = WidgetControls::adminForms( $config );
+	$ajax   = $routes['widgetFormAjax'];
+	$expect( $ajax['only'] === array( 'WP_Widget_Archives' ), 'Opt-in requires a registered and available widget' );
+	$expect( $ajax['url'] === admin_url( 'admin-ajax.php' ), 'Use the WordPress admin form endpoint' );
+	$expect( wp_verify_nonce( $ajax['nonce'], 'siteorigin-widget-input' ), 'The form action requires its nonce' );
+	$all    = $config + array( 'widgetFormAjax' => array( 'url' => admin_url( 'admin-ajax.php' ) ) );
+	$expect( WidgetControls::adminForms( $all ) === $all, 'Preserve Widget Options site-wide selection' );
+} finally {
+	remove_filter( 'siteorigin_panels_admin_widget_forms', $filter );
+}
+$social = Widgets::registered( 'Jetpack_Widget_Social_Icons' );
+WidgetControls::enqueue();
+$expect( wp_script_is( 'jetpack-widget-social-icons-script', 'enqueued' ) === (bool) $social, 'Load the provider script only with its widget' );
+$expect( wp_style_is( 'jetpack-widget-social-icons-admin', 'enqueued' ) === (bool) $social, 'Load the provider style with its widget' );
+if ( $social ) {
+	$expect( false !== has_action( 'admin_print_footer_scripts', array( $social, 'render_admin_js' ) ), 'Register the provider template' );
+}
+
+$key    = 'black_studio_tinymce_widget_additional_fields';
+$legacy = static function () {
+	return array( 'panels_info', 'route_guide' );
+};
+$probe  = new class() extends WP_Widget {
+	public function __construct() {
+		parent::__construct( 'route-control', 'Route control' );
+	}
+
+	public function update( $fields, $old ) {
+		if ( ! empty( $fields['exception'] ) ) {
+			throw new DomainException( 'Simulated field error.' );
+		}
+		$keep = apply_filters( 'black_studio_tinymce_widget_additional_fields', array() );
+		return array_intersect_key( $fields, array_flip( $keep ) );
+	}
+};
+add_filter( $key, $legacy );
+try {
+	$sample = array(
+		'panels_info' => array( 'class' => 'Pretend_Class' ),
+		'route_guide' => '0',
+		'text'        => 'A public path',
+	);
+	$saved  = WidgetControls::blackStudioUpdate( $probe, $sample, array() );
+	$expect( $saved === array( 'route_guide' => '0' ), 'Preserve provider fields but keep layout metadata separate' );
+	$expect( apply_filters( $key, array() ) === $legacy(), 'Restore normal provider settings after updating a widget' );
+	try {
+		WidgetControls::blackStudioUpdate( $probe, array( 'exception' => true ), array() );
+		throw new RuntimeException( 'The widget exception was swallowed' );
+	} catch ( DomainException $error ) {
+		$expect( apply_filters( $key, array() ) === $legacy(), 'Remove the scoped filter after a rejected write' );
+	}
+	if ( $active ) {
+		$saved = Widgets::update( $name, $sample, array(), false );
+		$expect( ! isset( $saved['panels_info'] ) && $saved['route_guide'] === '0' && $saved['text'] === $sample['text'], 'Black Studio updates the text and its extra fields' );
+	}
+} finally {
+	remove_filter( $key, $legacy );
+}
+WP_CLI::success( sprintf( '%d widget form controls verified.', $checks ) );

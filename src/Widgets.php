@@ -196,7 +196,9 @@ final class Widgets {
 		$changed = self::isolated(
 			$widget,
 			static function () use ( $widget, $input, $previous, $options, $translations ) {
-				$updated = $widget->update( $input, $previous );
+				$updated = $widget instanceof \WP_Widget_Black_Studio_TinyMCE
+					? WidgetControls::blackStudioUpdate( $widget, $input, $previous )
+					: $widget->update( $input, $previous );
 				if ( is_array( $updated ) ) {
 					// Text starts with the old instance, while other widgets build a
 					// fresh one. Give both the current option set before providers

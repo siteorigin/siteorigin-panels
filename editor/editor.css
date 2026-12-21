@@ -887,6 +887,17 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	padding: 5px 10px;
 	font-size: 12px;
 }
+/* The widget class and widget-inside are integration points for provider
+ * scripts. Keep WordPress's collapsed sidebar styles out of the dialog. */
+.sop .sop-legacy-widget.widget,
+.sop .sop-legacy-widget.widget > .widget-inside {
+	display: block;
+	width: auto;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	box-shadow: none;
+}
 .sop .sop-legacy-form p {
 	margin-block: 0 14px;
 }

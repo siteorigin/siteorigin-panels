@@ -1,17 +1,22 @@
 import { className, config, failure, layoutClass, post, widgetDefinition } from './config.ts';
 import { usePostId } from './context.ts';
-import { readForm } from './controls.ts';
+import { listedControls, readForm } from './controls.ts';
 import { useFieldPortals } from './field-portals.tsx';
-import { announce, reportExtensionError } from './hooks.ts';
+import { announce } from './hooks.ts';
 import { detached, type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
 import { widgetOptions } from './widget-options.ts';
+import { widgetEvents } from './widget-events.ts';
 import { panePermissions, type Supports } from './supports.ts';
 
-const { useEffect, useRef, useState } = wp.element;
+const { useLayoutEffect, useRef, useState } = wp.element;
 
 type FormResult = { html: string; prefix: string; builderSupports?: unknown };
-export type FormBridge = { snapshot: (base: Data) => Data; touched: boolean };
+export type FormBridge = {
+	snapshot: (base: Data) => Data;
+	readonly touched: boolean;
+	updated: () => void;
+};
 type LegacyProps = {
 	extensionsOnly?: boolean;
 	widgetClass: string;
@@ -47,7 +52,7 @@ async function widgetForm(
 	signal: AbortSignal,
 ): Promise<FormResult> {
 	const ajax = config.widgetFormAjax;
-	if (!ajax)
+	if (!ajax || (ajax.only && !ajax.only.includes(widgetClass)))
 		return post<FormResult>('form', { postId, widgetClass, instance, extensionsOnly }, signal);
 	// Some widget plugins only register their form hooks inside wp-admin.
 	// Send the same input to the admin endpoint only when PHP requires it.
@@ -149,7 +154,6 @@ function customFields(element: HTMLElement, notify: () => void) {
 		editors.add(editor);
 	};
 	const remove = () => {
-		root.off('.soPanelsFields');
 		acf.removeAction?.('wysiwyg_tinymce_init', attach);
 		editors.forEach((editor) => editor.off('input change undo redo', notify));
 		acf.doAction?.('remove', root);
@@ -157,10 +161,6 @@ function customFields(element: HTMLElement, notify: () => void) {
 	try {
 		acf.addAction?.('wysiwyg_tinymce_init', attach);
 		acf.doAction('append', root);
-		// ACF controls such as the color picker dispatch jQuery-only changes.
-		root.on('change.soPanelsFields', (event: { originalEvent?: Event }) => {
-			if (!event.originalEvent) notify();
-		});
 	} catch (error) {
 		remove();
 		throw error;
@@ -196,7 +196,9 @@ export function LegacyForm({
 	const callbacks = useRef({ status, dirty, controls });
 	callbacks.current = { status, dirty, controls };
 
-	useEffect(() => {
+	// Providers listen on document for panelsdone. Their cleanup needs to
+	// run before React detaches this form and its editors from the document.
+	useLayoutEffect(() => {
 		const element = root.current;
 		if (!element) return;
 		const abort = new AbortController();
@@ -219,35 +221,37 @@ export function LegacyForm({
 				mountForm(element, result.html);
 				const idBase = widgetDefinition(widgetClass)?.id_base || '';
 				widgetOptions(element, result.prefix, idBase);
+				const lists = listedControls(element, result.prefix);
+				let touched = false;
 				const notify = () => {
 					if (!frame) return;
-					frame.touched = true;
+					touched = true;
 					callbacks.current.dirty();
 				};
 				const extra = customFields(element, notify);
+				const events = widgetEvents(element, result.prefix, !!extensionsOnly, notify);
 				frame = {
 					snapshot: (base) => {
+						events.flush();
 						extra?.flush();
-						return readForm(element, result.prefix, base, idBase);
+						return readForm(element, result.prefix, base, idBase, lists);
 					},
-					touched: false,
+					get touched() {
+						return touched || !!events.changed();
+					},
+					updated: events.updated,
 				};
 				bridge.current = frame;
-				element.addEventListener('input', notify);
-				element.addEventListener('change', notify);
 				unsubscribe = () => {
 					element.removeEventListener('input', notify);
 					element.removeEventListener('change', notify);
 					announce('widgetWillUnmount', element, widgetClass);
-					try {
-						window.jQuery?.(element).trigger('panelsclose');
-					} catch (error) {
-						reportExtensionError(error, 'panelsclose');
-					}
+					events.unmount();
 					extra?.remove();
-					element.replaceChildren();
 				};
-				window.jQuery?.(element).trigger('panelsopen');
+				events.mount();
+				element.addEventListener('input', notify);
+				element.addEventListener('change', notify);
 				wp.hooks?.doAction(
 					'siteorigin.panels.widgetMounted',
 					element,
@@ -269,6 +273,16 @@ export function LegacyForm({
 			if (bridge.current === frame) bridge.current = null;
 		};
 	}, [widgetClass, bridge, retry, postId, extensionsOnly]);
+	const form = (
+		<div
+			ref={root}
+			className={
+				'sop-legacy-form panel-dialog widget-content' +
+				(extensionsOnly ? ' sop-extra-fields' : '')
+			}
+			data-so-form={widgetClass}
+		/>
+	);
 	return (
 		<>
 			{loading && <Busy>{wp.i18n.__('Loading widget settings…', 'siteorigin-panels')}</Busy>}
@@ -280,14 +294,16 @@ export function LegacyForm({
 					</Button>
 				</Message>
 			)}
-			<div
-				ref={root}
-				className={
-					'sop-legacy-form panel-dialog widget-content' +
-					(extensionsOnly ? ' sop-extra-fields' : '')
-				}
-				data-so-form={widgetClass}
-			/>
+			{extensionsOnly ? (
+				form
+			) : (
+				<div className="sop-legacy-widget widget open">
+					<div className="widget-inside">
+						{form}
+						<div data-so-identity hidden />
+					</div>
+				</div>
+			)}
 			{fields}
 		</>
 	);

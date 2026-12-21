@@ -23,6 +23,7 @@ class Compatibility {
 		Backgrounds::register();
 		if ( is_admin() ) {
 			AdminAssets::single();
+			WidgetControls::register();
 		}
 		if ( defined( 'DITTY_VERSION' ) ) {
 			new Ditty();
