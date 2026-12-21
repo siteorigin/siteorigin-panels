@@ -149,7 +149,7 @@ final class CopyReview {
 	}
 
 	private static function classify( array &$flags, $value, string $html, bool $hidden, bool $matches = true ) {
-		$layout = Layout::validate( Layout::decode( $value ), true );
+		$layout = Layout::complete( Layout::decode( $value ) );
 		$html   = trim( $html );
 		if ( ! $layout ) {
 			++$flags['invalid'];

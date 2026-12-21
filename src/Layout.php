@@ -122,6 +122,31 @@ final class Layout {
 	}
 
 	/**
+	 * A readable parent can contain an unreadable Layout Builder. Check the
+	 * entire source before offering to replace HTML, without normalizing any
+	 * inner strings, sparse keys or extension data in the returned document.
+	 */
+	public static function complete( $document, int $depth = 0 ) {
+		if ( $depth > self::MAX_DEPTH ) {
+			return null;
+		}
+		$layout = self::validate( $document, true );
+		if ( ! $layout ) {
+			return null;
+		}
+		foreach ( $layout['widgets'] as $widget ) {
+			if ( self::widgetClass( self::info( $widget )['class'] ) !== 'SiteOrigin_Panels_Widgets_Layout' ) {
+				continue;
+			}
+			$child = self::nested( $widget['panels_data'] ?? null );
+			if ( ! self::complete( $child, $depth + 1 ) ) {
+				return null;
+			}
+		}
+		return $layout;
+	}
+
+	/**
 	 * Read-only projection for a legacy document with broken references.
 	 * Never use this projection for a save, export, migration or public copy.
 	 * A damaged cell must not move a widget across a visibility boundary.

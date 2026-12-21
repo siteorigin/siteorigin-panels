@@ -135,6 +135,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 17a61a4f, 0a5ad378, ad137b67, f21f2416 | Extension callers rely on optional arguments, public data and the distinction between a loop that has never run and a completed query. Check defaults as well as names, types, access and inheritance. Verify markup capture groups separately. | `tests/public-contract.php`, `tests/post-loop.php` |
 | 51dc9df6, f64cc7fb | The WordPress media widgets are valid saved layout data. Keep attachment selections, order and links when generating plain HTML without a gallery shortcode or a player script. | `tests/portable-media.php` covers Media Library images, captions, private attachments, hosted links and native audio and video. |
 | 51dc9df6, 22eb68a6 | Core media widgets can overflow a column when the theme supplies no responsive rules. A fixed pixel width on the caption survives even when the image already has a maximum width. Fit the media locally without clipping the whole page. | `tests/grid.browser.mjs` checks Classic, float and Grid layouts and a theme overriding the caption limit. |
+| 6e194282, 1f57b0ff | A valid parent may contain a broken child layout. Review each actual Layout Builder before refreshing stored HTML. Keep historical JSON, empty editors and similarly named extension fields intact. | `tests/copy-review.php`, `tests/placement-recovery.php` and `tests/mixed-refresh.php` check both formats, mixed pages, draft recovery and refusal without a backup write. |
 
 ## Reviewing changes
 

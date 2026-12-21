@@ -23,7 +23,7 @@ final class Conversion {
 		$attrs  = array();
 		if ( $state['layout'] !== '' ) {
 			$source = Sources::secondary( $post, $state['layout'] ) ? 'secondary' : 'builder';
-			$layout = Layout::validate( Layout::decode( $state['layout'] ), true );
+			$layout = Layout::complete( Layout::decode( $state['layout'] ) );
 		} elseif ( Sources::hasLayout( $post->post_content ) ) {
 			$items = array_values(
 				array_filter(
@@ -36,7 +36,7 @@ final class Conversion {
 			if ( count( $items ) === 1 && $items[0]['blockName'] === Editor::BLOCK ) {
 				$source = 'block';
 				$attrs  = $items[0]['attrs'] ?? array();
-				$layout = Layout::validate( Layout::decode( $attrs['panelsData'] ?? null ), true );
+				$layout = Layout::complete( Layout::decode( $attrs['panelsData'] ?? null ) );
 			} else {
 				$source = 'mixed';
 			}
@@ -201,7 +201,7 @@ final class Conversion {
 		foreach ( $doc['widgets'] as $widget ) {
 			$class = Layout::widgetClass( Layout::info( $widget )['class'] );
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
-				$nested = Layout::validate( Layout::decode( $widget['panels_data'] ?? null ), true );
+				$nested = Layout::validate( Layout::nested( $widget['panels_data'] ?? null ), true );
 				if ( $nested && $depth < Layout::MAX_DEPTH ) {
 					self::inspect( $nested, $warnings, $depth + 1 );
 				} else {

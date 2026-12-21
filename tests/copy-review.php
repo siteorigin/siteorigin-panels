@@ -1,6 +1,7 @@
 <?php
 /** Inspect a batch of legacy documents without regenerating content or executing callbacks. */
 use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\CopyReview;
 use SiteOrigin\Panels\CopyTable;
 use SiteOrigin\Panels\Documents;
@@ -77,6 +78,40 @@ try {
 	$mixed   = $build( $native . $rule . $saved . $old );
 	$second  = $build( $native, $doc );
 	$invalid = $build( '<!-- wp:' . Editor::BLOCK . ' {"panelsData":"broken"} /-->' );
+
+	$inside = static function ( $child ) use ( $doc ) {
+		$outer              = $doc;
+		$outer['widgets'][] = array(
+			'panels_info' => array(
+				'class' => 'SiteOrigin_Panels_Widgets_Layout',
+				'grid'  => 0,
+				'cell'  => 0,
+			),
+			'panels_data' => $child,
+		);
+		return $outer;
+	};
+	$stack  = $doc;
+	for ( $depth = 0; $depth < Layout::MAX_DEPTH; ++$depth ) {
+		$stack = $inside( $stack );
+	}
+	$expect( Layout::complete( $stack ) === $stack && null === Layout::complete( $inside( $stack ) ), 'Use the same nesting limit as the layout editor.' );
+
+	// The first text widget still renders, hiding damage one or two editors deeper.
+	$valid                                  = $inside( wp_json_encode( $inside( $doc ) ) );
+	$prior                                  = Blocks::block( $valid );
+	$bad                                    = $inside( wp_json_encode( $inside( 'unreadable' ) ) );
+	$prior['attrs']['panelsData']           = $bad;
+	$broken                                 = array(
+		$build( $prior['innerHTML'], $bad ),
+		$build( serialize_block( $prior ) ),
+		$build( $native . $saved . serialize_block( $prior ) ),
+	);
+	$historical                             = $build( $node['innerHTML'], $inside( '""' ) );
+	$unrelated                              = $doc;
+	$unrelated['widgets'][0]['panels_data'] = 'belongs to the extension';
+	$unrelatedId                            = $build( $node['innerHTML'], $unrelated );
+
 	$changed = $build( str_replace( $node['innerHTML'], '<div class="so-content"><p>Different text.</p></div>', $saved ) );
 	$empty   = $build( '', Layout::emptyLayout() );
 	$pattern = $build( $old, null, 'wp_block' );
@@ -122,6 +157,10 @@ try {
 	$expect( $rows[ $mixed ]['source'] === 'mixed' && $rows[ $mixed ]['layouts'] === 3 && $rows[ $mixed ]['conditional'] === 1 && $rows[ $mixed ]['missing'] === 1, 'Count nested layouts individually.' );
 	$expect( $rows[ $second ]['source'] === 'secondary' && $rows[ $second ]['status'] === 'archived', 'WordPress blocks take precedence over the older metadata.' );
 	$expect( $rows[ $invalid ]['status'] === 'invalid', 'A damaged layout needs manual recovery.' );
+	foreach ( $broken as $id ) {
+		$expect( $rows[ $id ]['status'] === 'invalid', 'Readable sibling HTML cannot certify a damaged inner editor.' );
+	}
+	$expect( $rows[ $historical ]['status'] === 'present' && $rows[ $unrelatedId ]['status'] === 'present', 'Ignore unrelated widget fields and recognize the original empty Layout Builder value.' );
 	$expect( $rows[ $changed ]['status'] === 'other', 'Do not trust edited HTML just because the wrapper matches.' );
 	$expect( $rows[ $empty ]['status'] === 'empty', 'An empty layout has no widgets to show.' );
 	$expect( $rows[ $pattern ]['type'] === 'wp_block' && $rows[ $pattern ]['status'] === 'missing', 'Include separately edited patterns.' );
@@ -142,6 +181,12 @@ try {
 	$expect( false !== strpos( $html, esc_url( Tools::link( $first ) ) ) && false !== strpos( $html, esc_url( Tools::link( $mixed ) ) ), 'Link single and mixed layouts to the review screen.' );
 	$expect( false === strpos( $html, 'A walk' ) && false === strpos( $html, 'method="post"' ), 'Keep widget content and writes out of the report.' );
 	$expect( ! $called && array_map( array( Documents::class, 'read' ), $created ) === $source, 'The admin view is read only.' );
+	foreach ( $broken as $id ) {
+		$original = Documents::read( $id );
+		$expect( ! isset( Conversion::describe( $id )['choices']['refresh'] ) && is_wp_error( Conversion::run( $id, 'refresh', true ) ), 'Do not replace the saved copy with a partial result.' );
+		$expect( Documents::read( $id ) === $original && ! metadata_exists( 'post', $id, Documents::BACKUP ), 'The incomplete layout must remain recoverable.' );
+	}
+	$expect( isset( Conversion::describe( $historical )['choices']['refresh'] ), 'An empty inner editor must not block a refresh.' );
 	$link = is_callable( array( SavedCopies::class, 'url' ) ) ? esc_url( SavedCopies::url( $paired ) ) : '';
 	$expect( false !== strpos( $html, esc_html( CopyReview::bundleNotice( 2 ) ) ) && ( $link ? false !== strpos( $html, $link ) : false === strpos( $html, 'sowb-copies' ) ), 'Offer a working link when the companion tool is available.' );
 	$_GET = array( 'post' => (string) $paired );

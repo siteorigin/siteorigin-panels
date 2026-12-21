@@ -53,7 +53,7 @@ final class BlockCopies {
 			}
 			$data  = Layout::decode( $attrs['panelsData'] ?? null );
 			$prior = $placements ? $placements->changes() : 0;
-			$doc   = $placements ? $placements->arrange( $data ) : Layout::validate( $data, true );
+			$doc   = $placements ? $placements->arrange( $data ) : Layout::complete( $data );
 			if ( ! $doc || ! empty( $block['innerBlocks'] ) ) {
 				throw new \InvalidArgumentException( __( 'Check incomplete or nested Layout blocks in the editor before refreshing.', 'siteorigin-panels' ) );
 			}
