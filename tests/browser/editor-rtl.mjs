@@ -14,6 +14,7 @@ import {
 	menu,
 	post,
 	saveClassic,
+	saveConversion,
 	saveBlock,
 	textbox,
 } from './editor-page.mjs';
@@ -151,8 +152,7 @@ export async function checkRtl(t) {
 	assert.ok((await post(page, id)).content.raw.includes(body));
 	await menu(board, 'More layout actions', 'Convert to Layout block');
 	await apply(page);
-	assert.equal(await saveClassic(page), id);
-	const block = await gutenberg(page, id);
+	const block = await saveConversion(page, id);
 	await block.waitFor();
 	const inline = block.frameLocator('iframe.sop-frame');
 	await inline.getByText(updated).waitFor();

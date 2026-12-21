@@ -127,6 +127,24 @@ export async function gutenberg(page, postId, language) {
 			? 'post.php?post=' + postId + '&action=edit'
 			: 'post-new.php?post_type=page&block-editor=1' + locale,
 	);
+	return blockCanvas(page);
+}
+
+/** Exercise the actual conversion redirect. Starting another navigation
+ * while Gutenberg boots abandons the page a user will see after saving. */
+export async function saveConversion(page, expectedId) {
+	const id = await saveClassic(page);
+	if (expectedId !== undefined) assert.equal(id, expectedId);
+	assert.equal(await page.locator('body.block-editor-page').count(), 1);
+	const board = await blockCanvas(page);
+	assert.equal(
+		await page.evaluate(() => Number(wp.data.select('core/editor').getCurrentPostId())),
+		id,
+	);
+	return board;
+}
+
+async function blockCanvas(page) {
 	await dismissNotices(page);
 	await page.waitForFunction(() => wp.blocks.getBlockType('siteorigin-panels/layout-block'));
 	// Block API 3 normally runs inside an iframe. Classic meta boxes can

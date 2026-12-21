@@ -16,6 +16,7 @@ import {
 	open,
 	draft,
 	saveClassic,
+	saveConversion,
 	addText,
 	menu,
 	gutenberg,
@@ -133,8 +134,7 @@ test(
 		await menu(board, 'More layout actions', 'Convert to Layout block');
 		await apply(page);
 		assert.equal(await page.locator('[name="so_panels_intent"]').inputValue(), 'block');
-		await saveClassic(page);
-		const block = await gutenberg(page, postId);
+		const block = await saveConversion(page, postId);
 		await block.waitFor();
 		const converted = (await getBlocks(page))[0];
 		assert.equal(converted.name, blockName);

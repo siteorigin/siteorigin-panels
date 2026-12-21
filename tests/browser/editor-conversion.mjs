@@ -13,7 +13,7 @@ import {
 	menu,
 	post,
 	saveBlock,
-	saveClassic,
+	saveConversion,
 } from './editor-page.mjs';
 
 const text = 'WP_Widget_Text';
@@ -80,7 +80,7 @@ for (const classic of [true, false]) {
 				await page.evaluate((data) => window.soPanelsBuilderView.setData(data), panelsData);
 				await menu(board, 'More layout actions', 'Convert to Layout block');
 				await apply(page);
-				board = await gutenberg(page, await saveClassic(page));
+				board = await saveConversion(page);
 			} else await insert(page, { panelsData });
 			await review(board);
 			const before = (await getBlocks(page))[0].attributes.panelsData;

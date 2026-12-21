@@ -15,6 +15,7 @@ import {
 	open,
 	saveBlock,
 	saveClassic,
+	saveConversion,
 	textbox,
 } from './editor-page.mjs';
 
@@ -205,8 +206,7 @@ export async function checkHidden(t, block) {
 	if (!block) {
 		await menu(loaded, 'More layout actions', 'Convert to Layout block');
 		await apply(page);
-		await saveClassic(page);
-		ready = await gutenberg(page, id);
+		ready = await saveConversion(page, id);
 		await editMode(ready);
 	}
 	await menu(ready, 'More layout actions', 'Convert to WordPress blocks');
