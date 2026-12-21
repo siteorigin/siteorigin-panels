@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T20:19:50+00:00\n"
+"POT-Creation-Date: 2026-12-21T20:39:22+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -98,33 +98,24 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:325
-#: src/Admin.php:340
-msgid "WordPress could not restore the Page Builder layout."
-msgstr ""
-
-#: src/Admin.php:334
-msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
-msgstr ""
-
-#: src/Admin.php:386
+#: src/Admin.php:361
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:413
+#: src/Admin.php:388
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:417
+#: src/Admin.php:392
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:420
+#: src/Admin.php:395
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:450
+#: src/Admin.php:425
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
@@ -714,47 +705,55 @@ msgstr ""
 msgid "View the live page to see this Ditty ticker."
 msgstr ""
 
-#: src/Documents.php:56
+#: src/Documents.php:76
+msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
+msgstr ""
+
+#: src/Documents.php:85
+msgid "WordPress could not restore the Page Builder layout."
+msgstr ""
+
+#: src/Documents.php:99
 msgid "You cannot change this document."
 msgstr ""
 
-#: src/Documents.php:59
+#: src/Documents.php:102
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:96
+#: src/Documents.php:139
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:106
+#: src/Documents.php:149
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/Documents.php:111
+#: src/Documents.php:154
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:141
+#: src/Documents.php:184
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:170
+#: src/Documents.php:213
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:174
+#: src/Documents.php:217
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:182
+#: src/Documents.php:225
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:191
+#: src/Documents.php:234
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:198
+#: src/Documents.php:241
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -775,7 +774,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:106
-#: src/Editor.php:479
+#: src/Editor.php:483
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -796,27 +795,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:404
+#: src/Editor.php:408
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:446
+#: src/Editor.php:450
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:450
+#: src/Editor.php:454
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:454
+#: src/Editor.php:458
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:458
+#: src/Editor.php:462
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:462
+#: src/Editor.php:466
 msgid "Gold"
 msgstr ""
 
@@ -2212,13 +2211,13 @@ msgid "Choose a row, column or widget."
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:579
+#: src/Styles.php:587
 #, php-format
 msgid "%s ID"
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:585
+#: src/Styles.php:593
 #, php-format
 msgid "%s Class"
 msgstr ""
