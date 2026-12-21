@@ -369,7 +369,9 @@ export function RowDialog({
 				{tab === 'layout' && (
 					<>
 						<div className="sop-section-head">
-							<h3>{wp.i18n.__('Columns', 'siteorigin-panels')}</h3>
+							<h2 className="sop-heading">
+								{wp.i18n.__('Columns', 'siteorigin-panels')}
+							</h2>
 							<div className="sop-actions">
 								<Tool
 									icon="left"

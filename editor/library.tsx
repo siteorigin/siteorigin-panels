@@ -359,9 +359,9 @@ export function LayoutLibrary({
 						}}
 					>
 						<Icon name="upload" size={30} />
-						<h3>
+						<h2 className="sop-heading">
 							{wp.i18n.__('Drop a Page Builder JSON file here', 'siteorigin-panels')}
-						</h3>
+						</h2>
 						<Button onClick={() => file.current?.click()}>
 							{wp.i18n.__('Choose file', 'siteorigin-panels')}
 						</Button>

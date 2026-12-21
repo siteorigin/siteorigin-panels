@@ -327,7 +327,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 			) : (
 				<>
 					{saved && !sources.length && config.layoutTabs && !!layouts.length && (
-						<h3>{saved}</h3>
+						<h2 className="sop-heading">{saved}</h2>
 					)}
 					{layouts.map(([slug, entry]) => (
 						<button

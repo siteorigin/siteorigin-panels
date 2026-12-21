@@ -59,7 +59,7 @@
 	font-size: 13px;
 	line-height: 1.55;
 }
-.sop :where(h3, h4) {
+.sop :where(.sop-heading, h3, h4) {
 	font-size: 14px;
 	line-height: 1.45;
 	font-weight: 600;
@@ -1730,7 +1730,7 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 }
 
 /* Local starters use small diagrams drawn from the same layout data. */
-.sop .sop-starters h3 {
+.sop .sop-starters .sop-heading {
 	margin-block: 2px 12px;
 }
 .sop .sop-starter-grid {

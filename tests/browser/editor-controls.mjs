@@ -1165,6 +1165,7 @@ for (const mode of ['Classic', 'Gutenberg']) {
 
 			await launch('Add row').press('Enter');
 			await focused(popup.getByRole('combobox', { name: 'Number of columns' }));
+			await popup.getByRole('heading', { level: 2, name: 'Columns' }).waitFor();
 			await escape(launch('Add row'));
 			await launch('Add widget').press('Space');
 			await focused(popup.getByRole('searchbox', { name: 'Search widgets' }));
@@ -1192,6 +1193,7 @@ for (const mode of ['Classic', 'Gutenberg']) {
 			if (compact)
 				await page.getByRole('menuitem', { name: 'Layouts and import' }).press('Enter');
 			await focused(popup.getByRole('searchbox', { name: 'Search layouts' }));
+			await popup.getByRole('heading', { level: 2, name: 'Starter layouts' }).waitFor();
 			await escape(layouts);
 			await launch('Live editor').press('Enter');
 			await focused(control(popup, 'Add widget').first());

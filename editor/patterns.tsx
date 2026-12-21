@@ -76,7 +76,7 @@ export function Starters({
 		);
 	return (
 		<section className="sop-starters">
-			<h3>{wp.i18n.__('Starter layouts', 'siteorigin-panels')}</h3>
+			<h2 className="sop-heading">{wp.i18n.__('Starter layouts', 'siteorigin-panels')}</h2>
 			<div className="sop-starter-grid">
 				{available.map(({ name, description, page }) => (
 					<button
