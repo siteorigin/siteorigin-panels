@@ -285,6 +285,52 @@ test(
 				? message + ' [slide_control slide="next" label="Next frame"]'
 				: message;
 			await addText(page, nested, 'Inside', body);
+			const host = await page.evaluate(() => {
+				window.styleOwners = [];
+				wp.hooks.addFilter(
+					'siteorigin.panels.styleFields',
+					'test/nested',
+					(fields, context) => ({
+						...fields,
+						origin: { type: 'text', label: context.builderType },
+					}),
+				);
+				wp.hooks.addFilter(
+					'siteorigin.panels.styleControl',
+					'test/nested',
+					(control, field) =>
+						field.name === 'origin'
+							? wp.element.createElement(
+									'span',
+									{ 'data-style-owner': field.context.builderType },
+									field.label,
+								)
+							: control,
+				);
+				wp.hooks.addAction('siteorigin.panels.setupStyleFields', 'test/nested', (view) =>
+					window.styleOwners.push([
+						view.builderType,
+						view.builder.config.builderType,
+						view.widgetClass,
+					]),
+				);
+				return SiteOriginPanelsConfig.builderType;
+			});
+			const checkOwner = async (builderType, widgetClass) => {
+				await control(dialog(page), 'Styles').click();
+				const marker = dialog(page).locator('[data-style-owner]');
+				assert.equal(await marker.textContent(), builderType);
+				assert.equal(await marker.getAttribute('data-style-owner'), builderType);
+				assert.deepEqual(await page.evaluate(() => window.styleOwners.at(-1)), [
+					builderType,
+					builderType,
+					widgetClass,
+				]);
+			};
+			await nested.locator('.sop-card-main').first().click();
+			await checkOwner(enabled ? 'layout_slider_builder' : 'layout_widget', 'WP_Widget_Text');
+			await control(dialog(page), 'Cancel').click();
+			await checkOwner(host, type);
 			await apply(page);
 			for (const cleared of enabled ? [false, true] : [false]) {
 				if (cleared) {

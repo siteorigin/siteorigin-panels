@@ -103,6 +103,8 @@ function Section({ value, onChange }) {
 
 `LayoutField` returns JSON text when given a string, and an object when given an object. For a new nested field, pass an empty string or omit the value. `Builder` always returns a layout object. Its `value` can be a stored layout object or a JSON string.
 
+Use the optional `builderType` prop on either component to scope style controls to a particular field. A Layout Builder widget uses `layout_widget`. A Layout Slider frame uses `layout_slider_builder`. Opening the parent widget’s styles restores the surrounding editor’s context.
+
 Older records can have named rows or gaps in the keys of saved cells and widgets. WordPress supplies the original order to the Page Builder editors. Custom hosts can pass the result of `SiteOrigin\Panels\Layout::order($data)` in the optional `layoutOrder` prop or as escaped JSON in `data-so-order`. Use `SiteOriginPanels.readStored(value, layoutOrder)` for an existing record. A new file or clipboard import goes through the stricter `read(value)` check so that missing positions cannot silently remove content.
 
 Field and style edits retain existing keys. A set of consecutive integer keys in a different order becomes a list in the displayed order on its first edit. A structural change, such as moving a row, reindexes the records and updates their references. Exports contain consecutive lists so they can be imported on another site.
@@ -135,7 +137,7 @@ A failed control in an extension leaves the surrounding editor and its history a
 
 | Filter | Initial value and arguments |
 | --- | --- |
-| `styleFields` | Field definitions and `{ type, style, widgetClass, cellIndex }`. The scope is `row`, `cell` or `widget`. A column has a zero-based `cellIndex`. Return a new field map. |
+| `styleFields` | Field definitions and `{ type, style, widgetClass, cellIndex, builderType }`. The scope is `row`, `cell` or `widget`. A column has a zero-based `cellIndex`. Return a new field map. |
 | `styleControl` | `null` and `{ spec, name, label, style, value, onChange, onChangeStyle, context }`. Return a React control or keep the provided value. Use `onChange(value)` for a single field. To change related fields together, pass the complete next style to `onChangeStyle({ ...style, image, image_size })`. |
 | `libraryActions` | `null` and `{ layout, onImport }`. The layout is a detached, portable copy. Return React controls. Pass the chosen layout to `onImport` for insertion through normal history. |
 | `menuActions` | An action list and `{ context, subject, element, getTransfer }`. An entry has `label` and `run` with optional `priority` and `confirm`. |
@@ -168,7 +170,7 @@ A failed control in an extension leaves the surrounding editor and its history a
 
 For existing PHP fields, register the field type through the style field filters and return the control from `siteorigin_panels_style_field_{type}`. Use the supplied input name, such as `style[marker]`. A toggle's children use flat names, such as `style[guide_marker]`. A companion input can append a suffix to that key, for example `style[guide_marker_detail]`. A React control supplied through `styleControl` takes precedence. The media picker handles older Premium video controls.
 
-Enqueue provider scripts with WordPress. The editor removes inline scripts from returned form markup. Once the controls are mounted the editor sends `setup_style_fields` through jQuery on the document. The view exposes `el`, `$el`, `section`, `widgetClass`, `cellIndex`, `getValues()` and the current builder. Check `view.isReact` to avoid attaching a legacy control twice when a React filter already supplies it. Scope selectors to this view and trigger `change` when updating an input programmatically. Release external UI in `styleFieldsUnmounted`. Filtering settings keeps the same form mounted. Resetting styles creates a fresh form.
+Enqueue provider scripts with WordPress. The editor removes inline scripts from returned form markup. Once the controls are mounted the editor sends `setup_style_fields` through jQuery on the document. The view exposes `el`, `$el`, `section`, `widgetClass`, `cellIndex`, `builderType`, `getValues()` and the current builder. Check `view.isReact` to avoid attaching a legacy control twice when a React filter already supplies it. Scope selectors to this view and trigger `change` when updating an input programmatically. Release external UI in `styleFieldsUnmounted`. Filtering settings keeps the same form mounted. Resetting styles creates a fresh form.
 
 The compatibility event interface accepts `on`, `once`, `off` and `trigger` on a controller or on `SiteOriginPanels.events`. Use lower-case names with underscores, such as `widget_added`. Local listeners receive the same arguments as the actions above without the trailing controller. For a widget, `view.el` and `view.cell` track the current placement. `view.model.get('values')` returns a snapshot. Call `view.model.set('values', instance)` to update through layout history. A retained view cannot write to a replacement widget.
 

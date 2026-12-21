@@ -228,7 +228,7 @@ export function Builder(props: BuilderProps) {
 	);
 }
 
-function FilteredField({ value, onChange, layoutOrder, layoutWidget }: LayoutInput) {
+function FilteredField({ value, onChange, layoutOrder, layoutWidget, builderType }: LayoutInput) {
 	const postId = usePostId();
 	const fingerprint = downloadable(value);
 	const [result, resolved] = useState<{
@@ -262,6 +262,7 @@ function FilteredField({ value, onChange, layoutOrder, layoutWidget }: LayoutInp
 		return (
 			<LayoutField
 				value={value}
+				builderType={builderType}
 				layoutWidget={layoutWidget}
 				layoutOrder={layoutOrder}
 				supports={result.controls}
@@ -283,11 +284,19 @@ function FilteredField({ value, onChange, layoutOrder, layoutWidget }: LayoutInp
 	return <Busy>{wp.i18n.__('Loading widget settings…', 'siteorigin-panels')}</Busy>;
 }
 
-export function LayoutField({ value, onChange, supports, layoutOrder, layoutWidget }: LayoutInput) {
+export function LayoutField({
+	value,
+	onChange,
+	supports,
+	layoutOrder,
+	layoutWidget,
+	builderType,
+}: LayoutInput) {
 	if (config.layoutBuilderSupports && !supports)
 		return (
 			<FilteredField
 				value={value}
+				builderType={builderType}
 				onChange={onChange}
 				layoutOrder={layoutOrder}
 				layoutWidget={layoutWidget}
@@ -298,6 +307,7 @@ export function LayoutField({ value, onChange, supports, layoutOrder, layoutWidg
 	return (
 		<Builder
 			kind="field"
+			builderType={builderType}
 			layoutWidget={layoutWidget}
 			layoutOrder={layoutOrder}
 			supports={supports}
@@ -336,6 +346,7 @@ function Editor({
 	value: supplied,
 	layoutOrder: order,
 	layoutWidget = false,
+	builderType = layoutWidget ? 'layout_widget' : 'standalone',
 	recovery,
 	onChange,
 	commands: suppliedCommands,
@@ -370,8 +381,8 @@ function Editor({
 		return inMode(settings, locked && mode === 'default' ? 'contentOnly' : mode);
 	}, [kind, controls, config.builderSupports, locked, mode]);
 	const scope = useMemo(
-		() => extensionScope(owner ?? editorView('', commands, supports)),
-		[owner, commands, supports],
+		() => extensionScope(owner ?? editorView('', commands, supports, builderType)),
+		[owner, commands, supports, builderType],
 	);
 	const [history, render] = useState<History | null>(() => input(value, layoutOrder));
 	const hasHiddenWidgets = useMemo(

@@ -36,6 +36,7 @@ const { useState, useLayoutEffect } = wp.element;
 
 type Options = {
 	value?: unknown;
+	builderType?: string;
 	onChange?: (next: Layout) => void;
 	live?: boolean;
 	supports?: Partial<Supports>;
@@ -248,7 +249,11 @@ function initialize(container: HTMLElement, options: Options) {
 			editorType: isPost ? 'tinyMCE' : 'standalone',
 			postId: config.postId,
 			builderType:
-				isPost || home ? config.builderType : container.dataset.type || 'standalone',
+				isPost || home
+					? config.builderType
+					: options.builderType ||
+						container.dataset.type ||
+						(pane && !bundle ? 'layout_widget' : 'standalone'),
 			supports,
 		},
 		supports: (feature: Feature) => supportsFeature(supports, feature),

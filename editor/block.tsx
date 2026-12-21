@@ -78,8 +78,8 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	});
 	const api = useRef<Commands | null>(null);
 	const owner = wp.element.useMemo(
-		() => editorView(clientId, api, supports),
-		[clientId, supports],
+		() => editorView(clientId, api, supports, config.builderType),
+		[clientId, supports, config.builderType],
 	);
 	wp.element.useEffect(() => blockView(clientId, owner), [clientId, owner]);
 	const data = attributes.panelsData ?? false;

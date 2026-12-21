@@ -12,6 +12,7 @@ import { swatches } from './presets.ts';
 import { ImageField } from './media.tsx';
 import { Button, Confirm, ExtensionGuard, ExtensionNotice, Icon, Search, Tool } from './ui.tsx';
 import { editorFilter } from './hooks.ts';
+import { ExtensionContext } from './extensions.ts';
 import {
 	FormStatus,
 	MediaValues,
@@ -452,7 +453,8 @@ export function Styles({
 }: StyleContext & { onChange: (next: Data) => void }) {
 	// A control may update several related values at once. Never expose the
 	// shared row, cell or widget draft to a third-party callback.
-	const context = { type, style: detached(style), widgetClass, cellIndex };
+	const builderType = wp.element.useContext(ExtensionContext)?.owner.config?.builderType;
+	const context = { type, style: detached(style), widgetClass, cellIndex, builderType };
 	const [search, setSearch] = useState('');
 	const [reset, confirmReset] = useState(false);
 	let specs = config.styles[type] || {};

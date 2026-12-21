@@ -41,15 +41,23 @@ export type StyleField = {
 	placeholder?: string;
 };
 export type Group = { name?: string; label?: string; priority?: number };
-export type StyleContext = { type: Scope; style: Data; widgetClass?: string; cellIndex?: number };
+export type StyleContext = {
+	type: Scope;
+	style: Data;
+	widgetClass?: string;
+	cellIndex?: number;
+	builderType?: string;
+};
 export type BuilderInput = {
 	value: unknown;
+	builderType?: string;
 	layoutOrder?: unknown;
 	onChange: (layout: Layout) => void;
 	supports?: Partial<Supports>;
 };
 export type LayoutInput = {
 	value: unknown;
+	builderType?: string;
 	layoutOrder?: unknown;
 	layoutWidget?: boolean;
 	onChange: (layout: Layout | string) => void;

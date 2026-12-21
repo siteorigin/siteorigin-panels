@@ -99,7 +99,7 @@ export function useStyleForm(
 		}
 		apply(next);
 	}
-	const { type, widgetClass, cellIndex } = context;
+	const { type, widgetClass, cellIndex, builderType } = context;
 	const remote = !!config.styleFormTypes?.length && needsForm(fields);
 	const [version, refresh] = useState(0);
 	const [result, set] = useState<Result>();
@@ -138,6 +138,7 @@ export function useStyleForm(
 			isReact: true,
 			$: (selector: string) => $el?.find(selector),
 			builder: scope.owner,
+			builderType,
 			section: type,
 			type,
 			widgetClass,
@@ -173,7 +174,7 @@ export function useStyleForm(
 			release();
 			scope.emit('style_fields_unmounted', view);
 		};
-	}, [scope, type, widgetClass, cellIndex, ready, version]);
+	}, [scope, type, widgetClass, cellIndex, builderType, ready, version]);
 	return {
 		root,
 		patch,

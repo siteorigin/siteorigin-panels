@@ -8,6 +8,7 @@ export const subscriptions = () => eventHub(report);
 export const hub = subscriptions();
 
 export type Controller = EventHub & {
+	config?: { builderType?: string };
 	el?: HTMLElement;
 	$el?: unknown;
 	getData: () => unknown;
@@ -55,6 +56,7 @@ export function editorView(
 	clientId: string,
 	api: React.MutableRefObject<Commands | null>,
 	controls: Supports = permissions(),
+	builderType = 'standalone',
 ) {
 	const events = subscriptions();
 	const getData = () => api.current?.getData();
@@ -63,7 +65,7 @@ export function editorView(
 		...events,
 		clientId,
 		supports: (feature: Feature) => supportsFeature(controls, feature),
-		config: { supports: controls },
+		config: { supports: controls, builderType },
 		getData,
 		setData,
 		model: builderModel(events, getData, setData),
