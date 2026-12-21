@@ -384,3 +384,121 @@ test(
 		if (withBundle) assert.match(saved.content.raw, /See all stories/);
 	},
 );
+
+test(
+	'WordPress serializes mixed native blocks with their text and custom HTML intact',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const result = await page.evaluate((name) => {
+			const { createBlock, parse, serialize, switchToBlockType } = wp.blocks;
+			const api = window.SiteOriginPanels;
+			const original = '<aside class="reading-note">Bring a warm coat.</aside>';
+			const customHTML = parse('<!-- wp:html -->\n' + original + '\n<!-- /wp:html -->')[0];
+			const paragraph = createBlock('core/paragraph', {
+				content: 'Ordinary <strong>text</strong>.',
+			});
+			const first = createBlock('core/column', { width: '35%', verticalAlignment: 'top' }, [
+				customHTML,
+			]);
+			const second = createBlock('core/column', { width: '65%' }, [paragraph]);
+			const row = createBlock(
+				'core/columns',
+				{ metadata: { name: 'Section' }, isStackedOnMobile: false },
+				[first, second],
+			);
+			const group = createBlock('core/group', { align: 'wide', anchor: 'stories' }, [row]);
+			const fromGroup = switchToBlockType([group], name)[0];
+			const fromCustom = switchToBlockType([customHTML], name)[0];
+			const page = api.read(fromGroup.attributes.panelsData);
+			const out = api.asGroup(page, fromGroup.attributes);
+			const serialized = serialize([out]);
+			const flatten = (items) =>
+				items.flatMap((item) => [item, ...flatten(item.innerBlocks)]);
+			const valid = flatten(parse(serialized)).every((block) => block.isValid);
+			const widgets = [
+				{
+					title: 'Summer & autumn',
+					text: 'Wind <em>and</em> sun.',
+					panels_info: { class: 'WP_Widget_Text', id: 0, grid: 0, cell: 0 },
+				},
+				{
+					content: original,
+					panels_info: { class: 'WP_Widget_Custom_HTML', id: 1, grid: 0, cell: 1 },
+				},
+				{
+					text: 'See all stories',
+					url: '/stories/',
+					panels_info: {
+						class: 'SiteOrigin_Widget_Button_Widget',
+						id: 2,
+						grid: 0,
+						cell: 1,
+					},
+				},
+				{
+					opaque: { value: 12 },
+					panels_info: { class: 'Unavailable_Example', id: 3, grid: 0, cell: 1 },
+				},
+			];
+			const converted = api.asGroup(
+				api.read({ ...fromGroup.attributes.panelsData, widgets }),
+				fromGroup.attributes,
+			);
+			const html = serialize([converted]);
+			const convertedBlocks = flatten(parse(html));
+			return {
+				original,
+				serialized,
+				valid,
+				html,
+				validAfterConversion: convertedBlocks.every((block) => block.isValid),
+				names: convertedBlocks.map((block) => block.name),
+				fromGroup: fromGroup.attributes,
+				fromCustom: fromCustom.attributes.panelsData.widgets[0].content,
+				unknown: convertedBlocks.find((block) => block.name === name)?.attributes.panelsData
+					.widgets[0].opaque,
+			};
+		}, blockName);
+		assert.equal(result.valid, true);
+		assert.equal(result.validAfterConversion, true);
+		assert.ok(result.serialized.includes(result.original));
+		assert.ok(result.fromCustom.includes(result.original));
+		assert.ok(result.html.includes(result.original));
+		assert.match(result.html, /Wind <em>and<\/em> sun/);
+		assert.match(result.html, /Summer &amp; autumn/);
+		assert.match(result.html, /href="\/stories\/"/);
+		assert.deepEqual(result.unknown, { value: 12 });
+		assert.deepEqual(result.names, [
+			'core/group',
+			'core/columns',
+			'core/column',
+			'core/heading',
+			'core/paragraph',
+			'core/column',
+			'core/html',
+			'core/buttons',
+			'core/button',
+			blockName,
+		]);
+		const { panelsData } = result.fromGroup;
+		assert.equal(result.fromGroup.anchor, 'stories');
+		assert.equal(result.fromGroup.align, 'wide');
+		assert.equal(panelsData.grids[0].label, 'Section');
+		assert.equal(panelsData.grids[0].style.collapse_behaviour, 'no_collapse');
+		assert.deepEqual(
+			panelsData.grid_cells.map((cell) => cell.weight),
+			[0.35, 0.65],
+		);
+		await insert(page, result.fromGroup);
+		await board.waitFor();
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const saved = (await getBlocks(page))[0];
+		assert.equal(saved.isValid, true);
+		assert.ok(saved.attributes.panelsData.widgets[0].content.includes(result.original));
+		assert.match(saved.attributes.soFallback, /Bring a warm coat/);
+	},
+);
