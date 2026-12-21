@@ -1,3 +1,5 @@
+import { eventHub } from './events.ts';
+import { analysis, installAnalysis } from './seo.ts';
 import { permissions, type Supports } from './supports.ts';
 import { registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
@@ -11,30 +13,6 @@ import { Button, Message } from './ui.tsx';
 
 const { useState, useLayoutEffect } = wp.element;
 const { __ } = wp.i18n;
-
-type EventHandler = (...values: unknown[]) => void;
-function eventHub() {
-	const map = new Map<string, Set<EventHandler>>();
-	return {
-		on(name: string, fn: EventHandler) {
-			for (const action of name.split(/\s+/)) {
-				if (!map.has(action)) map.set(action, new Set());
-				map.get(action)?.add(fn);
-			}
-			return this;
-		},
-		off(name?: string, fn?: EventHandler) {
-			if (!name) map.clear();
-			else if (!fn) map.delete(name);
-			else map.get(name)?.delete(fn);
-			return this;
-		},
-		trigger(name: string, ...args: unknown[]) {
-			for (const listener of map.get(name) || []) listener(...args);
-			return this;
-		},
-	};
-}
 
 type Options = { value?: unknown; onChange?: (next: Layout) => void; live?: boolean };
 const hub = eventHub();
@@ -162,6 +140,8 @@ function initialize(container: HTMLElement, options: Options) {
 	trigger?.addEventListener('click', showPane);
 	const bridge = {
 		...events,
+		contentPreview: '',
+		$: (target: unknown) => window.jQuery?.(target),
 		el: element,
 		$el: window.jQuery?.(element),
 		config: {
@@ -348,6 +328,7 @@ function discover(node: Element) {
 }
 
 export const api = {
+	analysis,
 	Builder,
 	LayoutField,
 	mount,
@@ -383,6 +364,7 @@ if (extensions && !extensions.soPanelsSetupBuilderWidget) {
 }
 registerBlock();
 wp.domReady(() => {
+	installAnalysis();
 	document.querySelectorAll(selector).forEach(discover);
 	const observe = new MutationObserver((changes) => {
 		for (const mutation of changes) {

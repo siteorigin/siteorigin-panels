@@ -18,6 +18,14 @@ For each commit, `git show -s --format=fuller <id>` gives the original rationale
 | `597a6de2`, `9a05a8b4`, `e39c4117` | Widget areas and the Customizer need the new attributes before any preview request finishes. Templates and template parts use entity IDs such as `theme//slug`. A preview for them must not use the numeric ID of a different post. | [Post context](../editor/context.ts), [block integration](../editor/block.tsx), [server block writes](../tests/block-writes.php). The manual entity checks below also exercised these hosts on WordPress 7.2. |
 | `05fac116`, `a705bd3b`, `7063a88b`, `e4671f2f`, `f145b2bb`, `0ba555e9` | “Save all changes now” is a keyboard-operable checkbox shared by row, column and widget dialogs during one editor session. The host saves only after applying the current changes. A disabled draft control must never trigger Publish. The live block editor saves through its existing WordPress registry. | “Gutenberg inline save” and “Classic inline save” browser cases, including a second edit and a draft reload. |
 
+## Content analysis
+
+| Earlier changes | Behavior retained | Checks |
+| --- | --- | --- |
+| `8cc26137`, `753cd6b9`, `beb3366e`, `35f5bcd7`, `afb374cc` | The classic editor can supply an empty content field while the page really contains a layout. Yoast sometimes becomes ready after the builder. Load the projection on first open, support both startup orders and request analysis after applied changes. | “SEO analysis exposes only visitor content” on an isolated site with each provider enabled. Yoast's own content modification callback and the Rank Math content filter receive the resulting HTML. |
+| `0bed3f87`, `e647aecd`, `13392adb`, `b5e0a17c`, `c5e8f1b3` | Multiple layouts may be self-closing or paired with portable markup. Each contributes one copy of its visible content in order. Preserve links, image alternatives and headings while excluding form controls, scripts and layout settings. Keep other plugins' block comments intact for later filters. | [Analysis tests](../tests/analysis.test.mjs) exercise paired and self-closing syntax, historic JSON strings, nested layouts, malformed data and 44 distinct layouts in one document. The browser case includes native paragraphs, a Group and a standalone Button when the Widgets Bundle is active. |
+| `d17e7976`, `66b7e41a`, `b318988c` | AIOSEO can read the public builder views. Its classic sidebar belongs on the classic editor. In Gutenberg the combined content includes native blocks surrounding the layouts. SEOPress works with the server-rendered document. | The provider browser case also checks the mixed AIOSEO views and changes after replacement and deletion. Test sites run locally. The test supplies an empty emoji dataset for the optional AIOSEO chooser. |
+
 ## Interaction and styles
 
 | Earlier changes | Behavior retained | Checks |

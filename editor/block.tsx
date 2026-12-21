@@ -1,4 +1,5 @@
 import { permissions } from './supports.ts';
+import { blockView } from './seo.ts';
 import { asGroup, transforms } from './blocks.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config } from './config.ts';
@@ -39,6 +40,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		contentEditable: false,
 	});
 	const api = useRef<Commands | null>(null);
+	wp.element.useEffect(() => blockView(clientId, api), [clientId]);
 	const data = attributes.panelsData ?? false;
 	const stats = wp.element.useMemo(() => describe(data), [data]);
 	const filled = !!stats?.rows;
