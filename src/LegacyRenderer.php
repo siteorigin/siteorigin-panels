@@ -13,6 +13,8 @@ class LegacyRenderer extends Renderer {
 	}
 
 	protected function modify_row_cells( $cells, $row ) {
-		return Grid::reverse( (array) ( $row['style'] ?? array() ) ) ? array_reverse( $cells, true ) : $cells;
+		$style   = (array) ( $row['style'] ?? array() );
+		$reverse = CssMode::current() === 'legacy' ? ( $style['collapse_order'] ?? '' ) === 'right-top' : Grid::reverse( $style );
+		return $reverse ? array_reverse( $cells, true ) : $cells;
 	}
 }

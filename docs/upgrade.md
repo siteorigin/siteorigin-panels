@@ -18,7 +18,7 @@ Open **Settings → Page Builder → Layout → SiteOrigin styles**. **Automatic
 3. To change the whole site, choose **Modern** in settings and save. Clear any full-page caches and check the site while signed out.
 4. To restore the previous appearance, choose **Classic**, save and clear those caches again. No page conversion, edit or plugin downgrade is needed. **Automatic** returns to the default based on the site's upgrade history. An explicit choice survives subsequent upgrades.
 
-The existing **Legacy layout** option selects the much older float renderer. Leave it at the site's previous value. Forcing floats overrides the choice of flexbox or CSS Grid.
+The existing **Legacy layout** option selects the much older float renderer. Leave it at the site's previous value. Forcing floats overrides the choice of flexbox or CSS Grid. **Classic** keeps the old float spacing and mobile breakpoint. **Modern** applies the newer spacing, right-to-left order and row-specific collapse settings while keeping the floats.
 
 One known exception affects some right-to-left pages. When the window changes width, a full-width background can extend past the viewport in Page Builder 2. The new renderer keeps that background inside the viewport in both modes.
 

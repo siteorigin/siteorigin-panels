@@ -98,7 +98,9 @@ try {
 	$expect( strpos( $render->render( 'flex', false, $doc ), 'data-so-layout="classic"' ) !== false, 'Classic opts into flex rows.' );
 	$flex = $render->generate_css( 'flex', $doc );
 	$expect( strpos( $flex, 'width:60%' ) !== false && strpos( $flex, 'column-reverse' ) !== false && strpos( $flex, '--so-tracks' ) === false, 'Classic uses flex widths and reversed stacking.' );
-	$expect( $floats->generate_css( 'historic', $doc ) === $rules, 'Explicit float layouts remain independent of the style preference.' );
+	$old = $floats->generate_css( 'historic', $doc );
+	$expect( Plugin::renderer() === $floats && strpos( $old, 'float:right' ) !== false && strpos( $old, 'width:60%' ) !== false && strpos( $old, 'padding-left:0.75em' ) !== false, 'Both preferences retain explicit floats and the saved proportions.' );
+	$expect( strpos( $old, '--so-tracks' ) === false && strpos( $old, 'column-reverse' ) === false && strpos( $old, '#pl-historic .so-panel:last-child' ) !== false, 'Classic float layouts retain their own widget spacing.' );
 } finally {
 	remove_filter( 'siteorigin_css_mode', $pick );
 	if ( $before === null ) {

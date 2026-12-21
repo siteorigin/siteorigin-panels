@@ -8,15 +8,19 @@ final class Grid {
 	}
 
 	public static function compile( $id, array $data, array $rows, $theme = null, bool $legacy = false ): string {
-		$useFlex   = ! $legacy && CssMode::current() === 'legacy';
-		$sheet     = new Css( true, $useFlex );
+		$preserve  = CssMode::current() === 'legacy';
+		$useFlex   = ! $legacy && $preserve;
+		$oldFloats = $legacy && $preserve;
+		$sheet     = new Css( true, $preserve );
 		$options   = siteorigin_panels_setting() + Settings::defaults();
 		$base      = '#pl-' . $id;
 		$margin    = Styles::length( $options['margin-bottom'], '30px' );
 		$widgetGap = apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $margin, false, false, $data, $id );
 		$lastGap   = Styles::length( apply_filters( 'siteorigin_panels_css_cell_last_margin_bottom', '0px', false, false, $data, $id ) );
 		$classic   = null;
-		if ( $useFlex ) {
+		if ( $oldFloats ) {
+			LegacyGrid::defaults( $sheet, $base, $options, Styles::length( $widgetGap, $margin ), $lastGap );
+		} elseif ( $useFlex ) {
 			$classic = new ClassicGrid( $sheet, $base, $options, Styles::length( $widgetGap, $margin ), $lastGap );
 		}
 		$grid = ! $legacy && ! $classic;
@@ -37,7 +41,8 @@ final class Grid {
 		$count = count( $rows );
 		foreach ( $rows as $ri => $row ) {
 			$last     = --$count === 0;
-			$selector = '#pg-' . $id . '-' . Layout::identifier( $ri );
+			$rowKey   = $id . '-' . Layout::identifier( $ri );
+			$selector = '#pg-' . $rowKey;
 			$style    = (array) ( $row['style'] ?? array() );
 			$cells    = (array) ( $row['cells'] ?? array() );
 			$gap      = apply_filters( 'siteorigin_panels_css_row_gutter', Styles::length( $options['margin-sides'], '30px' ), $row, $ri, $data );
@@ -49,6 +54,10 @@ final class Grid {
 				// These two historical CSS callbacks receive the preceding column index.
 				$weight         = apply_filters( 'siteorigin_panels_css_cell_weight', $cell['weight'] ?? 1, $row, $ri, $cell, (int) $ci - 1, $data, $id );
 				$weights[ $ci ] = is_numeric( $weight ) && is_finite( (float) $weight ) && $weight > 0 ? min( 1000000, (float) $weight ) : 1;
+			}
+			if ( $oldFloats ) {
+				LegacyGrid::classic( $sheet, $rowKey, $weights, $gap, $style, $space, $margin, $options );
+				continue;
 			}
 			$rules                  = ! $grid ? array() : array(
 				'--so-tracks' => self::tracks( $weights, $gap ),
@@ -71,7 +80,7 @@ final class Grid {
 				LegacyGrid::row( $sheet, $id, $ri, $row, $weights, $gap, $reverse, $options['responsive'] && $stack ? $break : 0 );
 			} elseif ( $classic ) {
 				$classic->row(
-					$id . '-' . Layout::identifier( $ri ),
+					$rowKey,
 					$weights,
 					$gap,
 					$space,

@@ -13,6 +13,79 @@ final class LegacyGrid {
 		return '0px';
 	}
 
+	/** Older floats had a single mobile breakpoint for the entire layout. */
+	public static function defaults( Css $sheet, string $base, array $settings, string $between, string $last ) {
+		$sheet->add_css( "$base .so-panel", array( 'margin-bottom' => $between ) );
+		$sheet->add_css( "$base .so-panel:last-child", array( 'margin-bottom' => $last ) );
+		if ( ! $settings['responsive'] ) {
+			return;
+		}
+		$phone = Css::maximum( Settings::width( 'mobile' ) );
+		$sheet->add_css(
+			"$base .panel-grid",
+			array(
+				'margin-left'  => 0,
+				'margin-right' => 0,
+			),
+			$phone
+		);
+		$sheet->add_css(
+			"$base .panel-grid-cell",
+			array(
+				'float'   => 'none',
+				'width'   => 'auto',
+				'padding' => 0,
+			),
+			$phone
+		);
+		$sheet->add_css( "$base .panel-grid .panel-grid-cell-mobile-last", array( 'margin-bottom' => 0 ), $phone );
+		if ( ! $settings['display-empty-rows-with-background'] ) {
+			$sheet->add_css( "$base .panel-grid-cell-empty", array( 'display' => 'none' ), $phone );
+		}
+	}
+
+	/** Match the cascade used by sites that forced float layouts before 3.0. */
+	public static function classic( Css $sheet, string $key, array $weights, string $gap, array $style, string $space, string $margin, array $options ) {
+		$row    = '#pg-' . $key;
+		$half   = self::half( $gap );
+		$offset = (float) $half ? '-' . $half : '0';
+		$sheet->add_css(
+			$row,
+			array(
+				'margin-bottom' => $space,
+				'margin-left'   => $offset,
+				'margin-right'  => $offset,
+			)
+		);
+		$wrapped = "$row>.panel-row-style>.panel-grid-cell";
+		$columns = "$row>.panel-grid-cell,$wrapped";
+		$sheet->add_css(
+			$columns,
+			array(
+				'padding-left'  => $half,
+				'padding-right' => $half,
+			)
+		);
+		$right = ( $style['collapse_order'] ?? '' ) === 'right-top';
+		foreach ( $weights as $i => $weight ) {
+			$width = round( $weight * 100, 4 );
+			$sheet->add_css(
+				'#pgc-' . $key . '-' . Layout::identifier( $i ),
+				array(
+					'width' => $width . '%',
+					'float' => $right ? 'right' : 'left',
+				)
+			);
+		}
+		if ( $options['responsive'] ) {
+			// Unwrapped rows kept their trailing phone gap. Decorated rows
+			// dropped it after their final cell and retained the inner gutter.
+			$phone = Css::maximum( Settings::width( 'mobile' ) );
+			$sheet->add_css( $columns, array( 'margin-bottom' => $margin ), $phone );
+			$sheet->add_css( $wrapped . ':last-child', array( 'margin-bottom' => 0 ), $phone );
+		}
+	}
+
 	public static function row( Css $sheet, $id, $ri, array $row, array $weights, string $gap, bool $reverse, int $break ) {
 		$count = count( $weights );
 		if ( ! $count ) {

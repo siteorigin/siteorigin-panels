@@ -112,6 +112,54 @@ test(
 			},
 		);
 		for (const mode of [
+			'legacy-classic',
+			'legacy-classic-rtl',
+			'legacy-classic-inline',
+			'legacy-classic-static',
+		]) {
+			await t.test(mode, async () => {
+				const html = documentFor(mode);
+				assert.ok(html.includes('panel-legacy-grid'));
+				assert.ok(!html.includes('--so-tracks'));
+				await page.setContent(html);
+				const rtl = mode.includes('rtl');
+				for (const width of [1320, 780, 601, 600, 390]) {
+					const phone = width <= 600 && !mode.includes('static');
+					const state = await measure(page, width);
+					const {
+						cells: [left, middle, right],
+						row,
+						outer,
+						kept,
+						widget,
+						last,
+					} = state;
+					assert.equal(state.overflow, 0);
+					assert.equal(outer.mode, 'block');
+					assert.equal(row.margin, '47px');
+					assert.equal(widget.margin, mode.includes('inline') ? '13px' : '29px');
+					assert.equal(last.margin, '0px');
+					if (phone) {
+						const first = rtl ? left : right;
+						const end = rtl ? right : left;
+						near(middle.y - first.y - first.height, 29, 'Original mobile spacing');
+						near(end.y - middle.y - middle.height, 29, 'Spacing before last cell');
+						assert.equal(end.margin, '0px');
+						assert.equal(kept[1].margin, '29px');
+						near(
+							kept[1].y - kept[0].y - kept[0].height,
+							29,
+							'Same breakpoint for every floating row',
+						);
+					} else {
+						near(left.y, right.y, 'Floats share a line');
+						near(middle.x - left.x, left.width, 'Physical direction of legacy floats');
+						near(right.width, 2 * left.width, 'Stored proportions');
+					}
+				}
+			});
+		}
+		for (const mode of [
 			'standard',
 			'inline',
 			'addons',
