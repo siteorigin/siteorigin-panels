@@ -4,6 +4,7 @@ namespace SiteOrigin\Panels;
 /** WordPress integration and compatibility methods for existing admin extensions. */
 final class Admin {
 	use EditorRequests;
+	use EditorScreen;
 	use PostList;
 
 	private static $lock = 0;
@@ -23,6 +24,7 @@ final class Admin {
 		BundleInstaller::single();
 		Dashboard::single();
 		$this->registerEditorRequests();
+		$this->registerEditorScreen();
 		$this->registerPostList();
 		add_action( 'add_meta_boxes', array( $this, 'add_meta_boxes' ), 10, 2 );
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
@@ -34,7 +36,6 @@ final class Admin {
 		Revisions::single();
 		add_filter( 'wp_insert_post_data', array( $this, 'preserveSource' ), 96, 2 );
 		add_filter( 'preview_post_link', array( PostPreview::class, 'link' ), 10, 2 );
-		add_action( 'admin_notices', array( self::class, 'notices' ) );
 		add_filter( 'is_protected_meta', array( self::class, 'protectedMeta' ), 10, 3 );
 	}
 
@@ -352,17 +353,7 @@ final class Admin {
 				Drafts::clear( $id, $_POST['so_panels_autosave_token'] );
 			}
 			if ( ! is_wp_error( $result ) && ( $_POST['so_live_editor'] ?? '' ) === '1' && siteorigin_panels_setting( 'live-editor-quick-link-close-after' ) ) {
-				add_filter(
-					'redirect_post_location',
-					static function ( $location, $postId ) use ( $id ) {
-						if ( (int) $id === (int) $postId ) {
-							$location = get_post_status( $id ) === 'publish' ? get_permalink( $id ) : get_preview_post_link( $id );
-						}
-						return $location;
-					},
-					20,
-					2
-				);
+				$this->returnFromEditor( $id );
 			}
 		} catch ( \InvalidArgumentException $error ) {
 			self::notice( $error->getMessage() );

@@ -80,6 +80,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 03023ed5, a964fe1a, 3de4e2d0 | A stored block can have different container types in an edit response after WordPress runs block hooks. Repair only matching Layout delimiters across reads, writes and the KSES pass. Preserve the filtered data and additional hooked blocks. | `tests/block-writes.php` checks REST reopen and resave, including siblings and ambiguous insertions. |
 | f552af66, 17dde26d, 7adce38f, 51ebfe2e | Themes can address the Live Editor toolbar entry, a namespaced widget, the metadata permission filter and the delayed layout marker through named callbacks. A retained backup must never redirect an active block page into the classic editor. | tests/extension-api.php runs the named callbacks with administrator and guest state. tests/footer.php covers late assets. |
 | 2b0641b0, b208660b, 180bfd44 | Twenty Sixteen needs the widget class disabled by default, with explicit preferences preserved. A theme can load the Layout block and editor callback a second time without changing the registered block or its configuration. | tests/extension-screens.php, tests/preferences.browser.mjs |
+| 3f66dc9a, dea7f666, de9268ac | Live Editor should return only its own saved post, editor selection must respect the document and the author’s explicit choice, and a dismissed classic-editor notice must stay dismissed. | tests/classic-choice.php and tests/classic-hint.browser.mjs |
 
 ## Reviewing changes
 

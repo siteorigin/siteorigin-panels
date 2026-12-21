@@ -10,6 +10,7 @@ const job = await context({
 		'editor/fitvids.ts',
 		'editor/front.css',
 		'admin/preferences.ts',
+		'admin/classic-notice.ts',
 		'admin/preferences.css',
 		'admin/post-list.ts',
 		'admin/post-list.css',

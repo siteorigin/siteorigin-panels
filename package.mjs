@@ -47,6 +47,7 @@ for (const path of paths.sort()) {
 	files[name + '/' + path] = [contents, { mtime: built }];
 }
 assert.ok(files[name + '/assets/dashboard.css'], 'Missing dashboard styles');
+assert.ok(files[name + '/assets/classic-notice.js'], 'Missing classic notice control');
 assert.equal(paths.filter((file) => file.startsWith('widgets/img/')).length, 13);
 for (const entry of ['editor', 'front', 'preferences', 'post-list']) {
 	for (const extension of ['js', 'css']) {

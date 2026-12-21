@@ -182,6 +182,6 @@ trait EditorRequests {
 	public function dismiss_admin_post_notice() {
 		check_ajax_referer( 'so_panels_dismiss_post_notice' );
 		update_user_meta( get_current_user_id(), 'so_panels_hide_post_notice', 1 );
-		wp_die();
+		wp_die( get_user_meta( get_current_user_id(), 'so_panels_hide_post_notice', true ) ? '1' : '0' );
 	}
 }
