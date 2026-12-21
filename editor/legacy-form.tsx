@@ -2,6 +2,7 @@ import { className, config, failure, layoutClass, post, widgetDefinition } from 
 import { usePostId } from './context.ts';
 import { readForm } from './controls.ts';
 import { useFieldPortals } from './field-portals.tsx';
+import { announce, reportExtensionError } from './hooks.ts';
 import { detached, type Data } from './layout.ts';
 import { Busy, Button, Message } from './ui.tsx';
 import { widgetOptions } from './widget-options.ts';
@@ -237,8 +238,12 @@ export function LegacyForm({
 				unsubscribe = () => {
 					element.removeEventListener('input', notify);
 					element.removeEventListener('change', notify);
-					wp.hooks?.doAction('siteorigin.panels.widgetWillUnmount', element, widgetClass);
-					window.jQuery?.(element).trigger('panelsclose');
+					announce('widgetWillUnmount', element, widgetClass);
+					try {
+						window.jQuery?.(element).trigger('panelsclose');
+					} catch (error) {
+						reportExtensionError(error, 'panelsclose');
+					}
 					extra?.remove();
 					element.replaceChildren();
 				};

@@ -17,6 +17,7 @@ import {
 } from './layout.ts';
 import { Button, Confirm, Tool, type Mark } from './ui.tsx';
 import { encode } from './transfer.ts';
+import { announce, editorFilter, reportExtensionError } from './hooks.ts';
 
 const { useEffect, useLayoutEffect, useRef, useState } = wp.element;
 const { sprintf } = wp.i18n;
@@ -192,19 +193,37 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 			run: () => {
 				const event = details(page, apply, subject, scope, action, label);
 				window.SiteOriginPanels.events.trigger('contextual_menu_action', event);
-				wp.hooks?.doAction('siteorigin.panels.contextualMenuAction', event);
+				announce('contextualMenuAction', event);
 			},
 		});
 	}
-	const list =
-		wp.hooks?.applyFilters('siteorigin.panels.menuActions', [...standard, ...custom], {
+	const entries = [...standard, ...custom];
+	const filtered = editorFilter(
+		'menuActions',
+		entries.map((item) => ({ ...item })),
+		{
 			context,
-			subject,
+			subject: detached(subject),
 			element: scope,
 			getTransfer: transferFor(page, subject),
-		}) ?? standard;
+		},
+	);
+	const list = filtered.ok ? filtered.value : standard;
 	return (Array.isArray(list) ? list : standard)
 		.filter((item) => typeof item?.run === 'function' && typeof item.label === 'string')
+		.map((item) => {
+			if (entries.some(({ run }) => run === item.run)) return item;
+			return {
+				...item,
+				run: async () => {
+					try {
+						await item.run();
+					} catch (error) {
+						reportExtensionError(error, 'menuActions');
+					}
+				},
+			};
+		})
 		.sort((a, b) => (a.priority ?? 50) - (b.priority ?? 50));
 }
 

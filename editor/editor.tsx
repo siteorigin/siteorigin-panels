@@ -1,3 +1,4 @@
+import { announce } from './hooks.ts';
 import { subscriptions, hub, dialog, builderModel } from './extensions.ts';
 import { analysis, installAnalysis } from './seo.ts';
 import {
@@ -193,7 +194,7 @@ function initialize(container: HTMLElement, options: Options) {
 		}
 		const published = JSON.parse(serialized);
 		options.onChange?.(published);
-		wp.hooks?.doAction('siteorigin.panels.fieldChanged', container, published);
+		announce('fieldChanged', container, published);
 	}
 	function run(fn: (api: Commands) => void) {
 		if (commands.current) fn(commands.current);
@@ -255,7 +256,7 @@ function initialize(container: HTMLElement, options: Options) {
 			element.remove();
 			mounted.delete(container);
 			setOriginal(!!previousHidden);
-			wp.hooks?.doAction('siteorigin.panels.unmounted', container);
+			announce('unmounted', container);
 		},
 	};
 	const model = builderModel(events, bridge.getData, bridge.setData, loaded === 'locked');
@@ -304,7 +305,7 @@ function initialize(container: HTMLElement, options: Options) {
 			if (legacy) window.jQuery?.(container).data('soPanelsBuilderWidgetInitialized', true);
 			if (isPost || home) window.soPanelsBuilderView = controller;
 			window.jQuery?.(document).trigger('panels_setup', [controller, api]);
-			wp.hooks?.doAction('siteorigin.panels.mounted', container, controller);
+			announce('mounted', container, controller);
 			events.trigger('builder_attached');
 		}, []);
 		if (!active)
@@ -474,5 +475,5 @@ wp.domReady(() => {
 		}
 	});
 	observe.observe(document.body, { childList: true, subtree: true });
-	wp.hooks?.doAction('siteorigin.panels.ready', api);
+	announce('ready', api);
 });

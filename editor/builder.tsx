@@ -1,3 +1,4 @@
+import { announce } from './hooks.ts';
 import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
 import { useViewEvents } from './view-events.ts';
 import type { LayoutOrder } from './collections.ts';
@@ -166,7 +167,7 @@ class Guard extends wp.element.Component<
 		return { failed: true };
 	}
 	componentDidCatch(error: Error) {
-		wp.hooks?.doAction('siteorigin.panels.editorError', error);
+		announce('editorError', error);
 	}
 	render() {
 		return this.state.failed ? <InvalidLayout value={this.props.value} /> : this.props.children;
@@ -368,7 +369,7 @@ function Editor({
 		if (scope.interested('refresh_panels_data'))
 			scope.emit('refresh_panels_data', JSON.parse(serialized), { kind, label });
 		if (wp.hooks?.hasAction?.('siteorigin.panels.changed') !== false)
-			wp.hooks?.doAction('siteorigin.panels.changed', JSON.parse(serialized), {
+			announce('changed', JSON.parse(serialized), {
 				kind,
 				label,
 			});

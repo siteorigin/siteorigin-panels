@@ -1,3 +1,4 @@
+import { announce } from './hooks.ts';
 import { Message, Switch, Tool } from './ui.tsx';
 
 const { useRef, useState } = wp.element;
@@ -102,7 +103,7 @@ class Recovery extends wp.element.Component<
 	}
 	componentDidCatch(error: Error) {
 		this.props.failure();
-		wp.hooks?.doAction('siteorigin.panels.editorError', error);
+		announce('editorError', error);
 	}
 	render() {
 		return this.state.failed ? null : this.props.children;

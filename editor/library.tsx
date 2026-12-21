@@ -15,7 +15,17 @@ import { Placement } from './placement.tsx';
 import { Preview } from './preview.tsx';
 import { copied, discardCopied, previousCopy } from './clipboard.ts';
 import { MAX_BYTES, unpack, type Transfer } from './transfer.ts';
-import { Busy, Button, Dialog, Icon, Message, Switch } from './ui.tsx';
+import {
+	Busy,
+	Button,
+	Dialog,
+	ExtensionGuard,
+	ExtensionNotice,
+	Icon,
+	Message,
+	Switch,
+} from './ui.tsx';
+import { editorFilter } from './hooks.ts';
 
 const { sprintf } = wp.i18n;
 const { useEffect, useLayoutEffect, useState, useRef } = wp.element;
@@ -30,12 +40,14 @@ function LibraryActions({ page, pick }: { page: Page; pick: (value: unknown) => 
 			active.current = false;
 		};
 	}, []);
-	return wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
+	const custom = editorFilter<React.ReactNode>('libraryActions', null, {
 		layout: detached(portable(page)),
 		onImport: (value: unknown) => {
 			if (active.current) pick(value);
 		},
-	}) as React.ReactNode;
+	});
+	if (!custom.ok) return <ExtensionNotice />;
+	return <ExtensionGuard name="libraryActions">{custom.value}</ExtensionGuard>;
 }
 
 function summary(page: Page) {

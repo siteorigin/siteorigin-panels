@@ -1,4 +1,5 @@
 import { useDialogEvents, type DialogKind } from './extensions.ts';
+import { reportExtensionError } from './hooks.ts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 const { sprintf } = wp.i18n;
 const { useRef } = wp.element;
@@ -263,6 +264,35 @@ export function Busy({ children }: { children?: ReactNode }) {
 			{children || wp.i18n.__('Loading…', 'siteorigin-panels')}
 		</div>
 	);
+}
+
+export function ExtensionNotice() {
+	return (
+		<Message error>
+			{wp.i18n.__(
+				'An extension could not load its controls. Your layout is unchanged.',
+				'siteorigin-panels',
+			)}
+		</Message>
+	);
+}
+
+/** A supplied React control can fail later than the filter that created it.
+ * Isolate it from the editor and its unsaved history. */
+export class ExtensionGuard extends wp.element.Component<
+	{ name: string; children: ReactNode },
+	{ failed: boolean }
+> {
+	state = { failed: false };
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+	componentDidCatch(error: Error) {
+		reportExtensionError(error, this.props.name);
+	}
+	render() {
+		return this.state.failed ? <ExtensionNotice /> : this.props.children;
+	}
 }
 
 export function Search({

@@ -1,3 +1,4 @@
+import { announce } from './hooks.ts';
 import {
 	layouts,
 	fragment,
@@ -113,7 +114,7 @@ function attachYoast() {
 		app.registerModification('content', analysis, 'SiteOriginSeoCompat', 5);
 		activeYoast = app;
 	} catch (error) {
-		wp.hooks?.doAction('siteorigin.panels.analysisError', error);
+		announce('analysisError', error);
 	}
 }
 
@@ -126,10 +127,10 @@ function refresh() {
 		try {
 			update();
 		} catch (error) {
-			wp.hooks?.doAction('siteorigin.panels.analysisError', error);
+			announce('analysisError', error);
 		}
 	}
-	wp.hooks?.doAction('siteorigin.panels.analysisUpdated');
+	announce('analysisUpdated');
 }
 
 function display(view: View, html: string) {
@@ -211,8 +212,7 @@ function update(next: Content, postId: number) {
 				result.items.forEach((html, i) => cache.set(batch[i].key, forAnalysis(html)));
 			}
 		} catch (error) {
-			if (generation === current)
-				wp.hooks?.doAction('siteorigin.panels.analysisError', error);
+			if (generation === current) announce('analysisError', error);
 		} finally {
 			clearTimeout(timeout);
 			if (generation === current) {

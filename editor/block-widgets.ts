@@ -1,5 +1,6 @@
 import { hex, portableStyle } from './block-styles.ts';
 import { make, only, type Block } from './block-data.ts';
+import { editorFilter } from './hooks.ts';
 import { blockName, className, layoutClass, display } from './config.ts';
 import {
 	bool,
@@ -175,14 +176,21 @@ export function convertWidget(widget: Widget, nested?: (data: unknown) => Block[
 	const data = widget.instance;
 	if (!portableStyle(widget.info.style, 'widget') || bool(widget.info.read_only))
 		return [standalone(widget)];
-	const custom = wp.hooks?.applyFilters(
-		'siteorigin.panels.convertWidget',
+	const filtered = editorFilter<Block[] | null>(
+		'convertWidget',
 		null,
 		id,
 		detached(data),
 		detached(widget.info),
 	);
-	if (Array.isArray(custom) && custom.length) return custom;
+	if (!filtered.ok) return [standalone(widget)];
+	const custom = filtered.value;
+	if (Array.isArray(custom) && custom.length)
+		return custom.every(
+			(item) => item?.name && item.attributes && Array.isArray(item.innerBlocks),
+		)
+			? custom
+			: [standalone(widget)];
 	if (extensionData(id, widget)) return [standalone(widget)];
 	if (id === layoutClass && nested) {
 		try {

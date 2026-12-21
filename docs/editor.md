@@ -96,6 +96,8 @@ Use `SiteOriginPanels.get(element)` for an existing host or `SiteOriginPanels.mo
 
 Use `wp.hooks` with your own namespace. Every action and filter in the following tables has the prefix `siteorigin.panels.`.
 
+A failed control in an extension leaves the surrounding editor and its history available. Subscribe to `extensionError` to receive the exception and the hook name. If `beforeApplyWidget` throws, the widget stays open for correction and the change is withheld. If `convertWidget` throws, the original widget stays editable in a Layout block.
+
 | Filter | Initial value and arguments |
 | --- | --- |
 | `styleFields` | Field definitions and `{ type, style, widgetClass }`. The scope is `row`, `cell` or `widget`. Return a new field map. |

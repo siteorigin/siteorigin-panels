@@ -1,17 +1,9 @@
 import type { Commands } from './builder.tsx';
 import { eventHub, type EventHub } from './events.ts';
+import { reportExtensionError as report } from './hooks.ts';
 import { detached, record, type Data, type Page, type Target } from './layout.ts';
 import { permissions, supportsFeature, type Feature, type Supports } from './supports.ts';
 
-function report(reason: unknown, event: string) {
-	// A third-party listener should not interrupt the surrounding editor
-	// transaction. Report it separately from content validation errors.
-	try {
-		wp.hooks?.doAction('siteorigin.panels.extensionError', reason, event);
-	} catch {
-		/* The error listener is itself an extension. */
-	}
-}
 export const subscriptions = () => eventHub(report);
 export const hub = subscriptions();
 

@@ -9,7 +9,8 @@ import {
 } from './config.ts';
 import { swatches } from './presets.ts';
 import { ImageField } from './media.tsx';
-import { Button, Confirm, Icon, Search, Tool } from './ui.tsx';
+import { Button, Confirm, ExtensionGuard, ExtensionNotice, Icon, Search, Tool } from './ui.tsx';
+import { editorFilter } from './hooks.ts';
 
 const { sprintf } = wp.i18n;
 const { useState } = wp.element;
@@ -193,7 +194,7 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 		onChange(next);
 	};
 	const options = Object.entries(spec.options || {});
-	const custom = wp.hooks?.applyFilters('siteorigin.panels.styleControl', null, {
+	const custom = editorFilter<React.ReactNode>('styleControl', null, {
 		spec,
 		name,
 		label,
@@ -205,7 +206,8 @@ function Control({ spec, name, style, onChange, context }: ControlProps) {
 		},
 		context,
 	});
-	if (custom) return custom;
+	if (!custom.ok) return <ExtensionNotice />;
+	if (custom.value) return <ExtensionGuard name="styleControl">{custom.value}</ExtensionGuard>;
 	switch (spec.type) {
 		case 'toggle':
 		case 'checkbox':
@@ -406,15 +408,18 @@ export function Styles({
 	// A control may update several related values at once. Never expose the
 	// shared row, cell or widget draft to a third-party callback.
 	const context = { type, style: detached(style), widgetClass };
-	const specs =
-		wp.hooks?.applyFilters(
-			'siteorigin.panels.styleFields',
-			config.styles[type] || {},
-			context,
-		) || config.styles[type];
-	const groups = { ...config.styleGroups[type] };
 	const [search, setSearch] = useState('');
 	const [reset, confirmReset] = useState(false);
+	let specs = config.styles[type] || {};
+	if (
+		wp.hooks?.hasFilter?.('siteorigin.panels.styleFields') !== false ||
+		wp.hooks?.hasFilter?.('siteorigin.panels.styleControl') !== false
+	) {
+		const filtered = editorFilter('styleFields', detached(specs), context);
+		if (!filtered.ok) return <ExtensionNotice />;
+		specs = filtered.value;
+	}
+	const groups = { ...config.styleGroups[type] };
 	const remaining = defaultsFor(style, specs);
 	const query = search.trim().toLocaleLowerCase();
 	const byGroup = new Map<string, [string, StyleField][]>();

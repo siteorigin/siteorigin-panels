@@ -7,6 +7,7 @@ import './browser/editor-authoring.mjs';
 import './browser/editor-drag.mjs';
 import './browser/editor-panes.mjs';
 import './browser/editor-controls.mjs';
+import './browser/editor-extensions.mjs';
 import './browser/editor-live.mjs';
 import './browser/editor-saving.mjs';
 import './browser/editor-widgets.mjs';

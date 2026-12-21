@@ -18,6 +18,7 @@ import { holdSave, type ValidationHost } from './validation.ts';
 import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { usePostId } from './context.ts';
+import { editorFilter } from './hooks.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
 import {
 	bool,
@@ -392,13 +393,17 @@ export function WidgetDialog({
 				};
 			}
 			if (controller.signal.aborted) return;
-			const accepted =
-				wp.hooks?.applyFilters(
-					'siteorigin.panels.beforeApplyWidget',
-					next,
+			let accepted = next;
+			if (wp.hooks?.hasFilter?.('siteorigin.panels.beforeApplyWidget') !== false) {
+				const filtered = editorFilter(
+					'beforeApplyWidget',
+					detached(next),
 					detached(widget),
 					create,
-				) ?? next;
+				);
+				if (!filtered.ok) throw filtered.error;
+				accepted = detached(filtered.value);
+			}
 			if (!accepted?.info?.class || !record(accepted.instance))
 				throw Error(
 					wp.i18n.__(
