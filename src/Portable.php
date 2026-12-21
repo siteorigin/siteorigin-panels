@@ -7,9 +7,11 @@ namespace SiteOrigin\Panels;
  */
 final class Portable {
 	public static function layout(array $data, int $depth = 0): string {
-		if ($depth > Layout::MAX_DEPTH || !Layout::validate($data, true)) {
+		$data = Layout::validate($data, true);
+		if ($depth > Layout::MAX_DEPTH || !$data) {
 			return '';
 		}
+		$decorate = siteorigin_panels_setting('copy-styles');
 		$content = '';
 		foreach (Layout::tree($data) as $row) {
 			$cells = '';
@@ -19,19 +21,32 @@ final class Portable {
 					$class = Layout::info($widget)['class'];
 					$fragment = self::widget($class, Widgets::values($widget), $depth);
 					if ($fragment !== '') {
-						$items .= '<div class="so-content-item">' . $fragment . '</div>';
+						$style = $decorate ? self::styles(Layout::info($widget)['style'] ?? []) : '';
+						$items .= Html::div(['class'=>'so-content-item','style'=>$style]) . $fragment . '</div>';
 					}
 				}
 				if ($items !== '') {
-					$cells .= '<div class="so-content-column" style="flex:' .
-						esc_attr((string) max(0.01, $cell['weight'])) . ' 1 15rem;min-width:0">' . $items . '</div>';
+					$style = 'flex:' . max(0.01, $cell['weight']) . ' 1 15rem;min-width:0;';
+					$cells .= Html::div(['class'=>'so-content-column','style'=>$style . ($decorate ? self::styles($cell['style']) : '')]) . $items . '</div>';
 				}
 			}
 			if ($cells !== '') {
-				$content .= '<div class="so-content-row" style="display:flex;flex-wrap:wrap;gap:1.5rem">' . $cells . '</div>';
+				$gap = $decorate ? Styles::length($row['style']['gutter'] ?? '', '1.5rem') : '1.5rem';
+				$style = "display:flex;flex-wrap:wrap;gap:$gap;" . ($decorate ? self::styles($row['style']) : '');
+				$content .= Html::div(['class'=>'so-content-row','style'=>$style]) . $cells . '</div>';
 			}
 		}
 		return $content ? self::safe('<div class="so-content">' . $content . '</div>') : '';
+	}
+
+	private static function styles($values): string {
+		$out = '';
+		foreach (Styles::general_style_css([], (array) $values) as $name => $value) {
+			if (in_array($name, ['background-color','color','border-width','border-style','border-color','border-radius','padding','margin'], true) && is_string($value)) {
+				$out .= $name . ':' . $value . ';';
+			}
+		}
+		return $out;
 	}
 
 	public static function safe(string $html): string {
@@ -87,7 +102,7 @@ final class Portable {
 					$output = $title . (!empty($data['autop']) || !empty($data['filter']) ? wpautop($text('text')) : $text('text'));
 					break;
 				default:
-					$output = $title . wpautop($text('text') ?: $text('content_text'));
+					$output = $title . MissingWidget::body($class, $data, $depth);
 			}
 		}
 		return self::safe((string) apply_filters('siteorigin_panels_portable_widget', $output, $class, $data));

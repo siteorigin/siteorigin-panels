@@ -1,0 +1,134 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { chromium } from 'playwright';
+
+const { WP_CLI_PATH, WP_ROOT, WP_BASE_URL, WP_USER, WP_TOGGLE_PLUGINS, WP_ALLOW_WRITES } =
+	process.env;
+const skip =
+	WP_CLI_PATH &&
+	WP_ROOT &&
+	WP_BASE_URL &&
+	WP_USER &&
+	WP_TOGGLE_PLUGINS === '1' &&
+	WP_ALLOW_WRITES === '1'
+		? false
+		: 'Opt in on an isolated single-site WordPress install with WP_TOGGLE_PLUGINS=1.';
+const cli = (...args) =>
+	execFileSync(
+		'php',
+		['-d', 'memory_limit=512M', WP_CLI_PATH, '--path=' + WP_ROOT, '--user=' + WP_USER, ...args],
+		{ encoding: 'utf8' },
+	).trim();
+const panels = 'siteorigin-panels';
+const bundle = 'so-widgets-bundle';
+const matrix = [
+	[true, true],
+	[true, false],
+	[false, false],
+	[false, true],
+];
+const labels = [
+	'Out beyond the harbour',
+	'A guide to the shoreline',
+	'Field journal',
+	'Follow the headland to the lighthouse.',
+	'Read the route',
+	'A quiet place',
+	'Pack a picnic',
+	'Plan the day',
+	'The dune path',
+	'Walk at low tide',
+	'The ridge',
+	'Look for fynbos',
+	'Before you go',
+	'Arrive early.',
+	'Use the footbridge.',
+	'Bring binoculars.',
+	'Where the cliffs end',
+	'We saw dolphins.',
+	'Nested note',
+	'Keep to the path.',
+];
+
+test(
+	'Classic and block content remain readable in all four activation states',
+	{ skip, timeout: 150000 },
+	async (t) => {
+		const expected = new URL(WP_BASE_URL);
+		assert.ok(
+			['localhost', '127.0.0.1', '[::1]'].includes(expected.hostname),
+			'Use a loopback test install',
+		);
+		assert.equal(
+			cli('eval', 'echo untrailingslashit(site_url());'),
+			WP_BASE_URL.replace(/\/$/, ''),
+		);
+		assert.equal(cli('eval', 'echo wp_get_environment_type();'), 'local');
+		assert.equal(cli('eval', 'echo (int) is_multisite();'), '0');
+		for (const slug of [panels, bundle]) cli('plugin', 'is-active', slug);
+		const fixture = fileURLToPath(new URL('./browser/portable.php', import.meta.url));
+		const pages = JSON.parse(cli('eval-file', fixture, randomUUID()));
+		assert.equal(pages.length, 2);
+		const flags = [true, true];
+		const setActive = (column, enabled) => {
+			if (flags[column] === enabled) return;
+			cli('plugin', enabled ? 'activate' : 'deactivate', column ? bundle : panels);
+			flags[column] = enabled;
+		};
+		t.after(() => {
+			setActive(0, true);
+			setActive(1, true);
+			for (const { id } of pages) cli('post', 'delete', String(id), '--force');
+		});
+		const browser = await chromium.launch();
+		t.after(() => browser.close());
+		const tab = await browser.newPage({ viewport: { width: 390, height: 840 } });
+		await tab.route('**/*', (route) =>
+			new URL(route.request().url()).origin === expected.origin
+				? route.continue()
+				: route.abort(),
+		);
+		const missing = [];
+		for (const [pb, wb] of matrix) {
+			setActive(0, pb);
+			setActive(1, wb);
+			for (const { id, url } of pages) {
+				assert.equal(new URL(url).origin, expected.origin);
+				const response = await tab.goto(url, { waitUntil: 'domcontentloaded' });
+				assert.equal(response.status(), 200);
+				const content = tab.locator('main').first();
+				const text = await content.textContent();
+				for (const label of labels) {
+					if (!text.includes(label)) missing.push({ pb, wb, id, label });
+				}
+				assert.ok(
+					!text.includes('staff-only@example.test'),
+					'Private delivery details never become visible content',
+				);
+				if (!pb || !wb) {
+					assert.equal(
+						await content.locator('form input[type="hidden"][name*="nonce"]').count(),
+						0,
+					);
+					for (const link of ['/guide/', '/plan/']) {
+						if (!(await content.locator('a[href$="' + link + '"]').count()))
+							missing.push({ pb, wb, id, link });
+					}
+					const visible = await content.innerText();
+					for (const sentence of [
+						'Arrive early.',
+						'Use the footbridge.',
+						'Bring binoculars.',
+					]) {
+						if (!visible.includes(sentence))
+							missing.push({ pb, wb, id, hidden: sentence });
+					}
+				}
+			}
+		}
+		assert.deepEqual(missing, []);
+	},
+);

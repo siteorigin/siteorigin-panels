@@ -20,7 +20,7 @@ final class Editor {
 
 	public static function assets() {
 		$deps = ['wp-element', 'wp-components', 'wp-blocks', 'wp-block-editor', 'wp-data', 'wp-i18n',
-			'wp-api-fetch', 'wp-hooks', 'wp-dom-ready', 'wp-plugins', 'wp-editor'];
+			'wp-api-fetch', 'wp-hooks', 'wp-dom-ready', 'wp-plugins'];
 		if (wp_script_is('sowb-editor', 'registered')) {
 			$deps[] = 'sowb-editor';
 		}
