@@ -97,6 +97,11 @@ try {
 		'Track tag and attribute names only'
 	);
 	$expect( Markup::inventory( '<textarea><em>Text</em></textarea><!-- <h2> -->' ) === array( 't:textarea' => 1 ), 'Comments and textarea values are text' );
+	$sample = '<media-card title="Cape > Town" item-id=16 hidden>';
+	$expect( preg_match( Markup::TAG_PATTERN, $sample, $parts ) && $parts[1] === 'media-card' && $parts[0] === $sample, 'Legacy tag parser split the quoted angle bracket.' );
+	preg_match_all( Markup::ATTRIBUTE_PATTERN, $parts[2], $tokens );
+	$expect( $tokens[1] === array( 'title', 'item-id', 'hidden' ), 'Legacy attribute names changed.' );
+	$expect( in_array( 'textarea', Markup::RAW_TEXT_ELEMENTS, true ), 'Missing raw text element list.' );
 	$expect( Markup::attribute( array( array( $make( 'one', $embed ), $make( 'two', '' ) ) ), array( array( $make( 'one', '' ), $make( 'two', $embed ) ) ), 'page_builder' ) === array(), 'Moving content across widgets is not a removal' );
 	$ambiguous = Markup::attribute( array( array( $make( 'one', $embed ), $make( 'one', '' ) ) ), array( array( $make( 'one', '' ), $make( 'one', '' ) ) ), 'page_builder' );
 	$expect( count( $ambiguous ) === 1 && $ambiguous[0]['widget_id'] === null, 'Do not name a widget when IDs collide' );

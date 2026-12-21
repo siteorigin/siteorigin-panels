@@ -137,8 +137,12 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 }
 
 class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
-	private static $current = null;
-	private static $pagination;
+	/** Theme templates can read the active loop directly or through its getters. */
+	public static $rendering_loop = false;
+	public static $current_loop_template;
+	public static $current_loop_instance;
+	public static $current_pagination_id;
+	private static $running = false;
 
 	public function __construct() {
 		parent::__construct(
@@ -163,19 +167,19 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	}
 
 	public static function is_rendering_loop() {
-		return self::$current !== null;
+		return self::$rendering_loop;
 	}
 
 	public static function get_current_loop_instance() {
-		return self::$current;
+		return self::$current_loop_instance;
 	}
 
 	public static function get_current_loop_template() {
-		return self::$current['template'] ?? null;
+		return self::$current_loop_template;
 	}
 
 	public static function get_current_pagination_id() {
-		return self::$pagination;
+		return self::$current_pagination_id;
 	}
 
 	public function get_loop_templates() {
@@ -256,15 +260,18 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	}
 
 	public function widget( $args, $instance ) {
-		if ( self::is_rendering_loop() ) {
+		if ( self::$running || self::is_rendering_loop() ) {
 			return;
 		}
-		$instance             = (array) $instance;
-		$instance['title']    = is_string( $instance['title'] ?? null ) ? $instance['title'] : '';
-		$instance['template'] = is_string( $instance['template'] ?? null ) ? $instance['template'] : '';
-		self::$current        = $instance;
+		$instance                    = (array) $instance;
+		$instance['title']           = is_string( $instance['title'] ?? null ) ? $instance['title'] : '';
+		$instance['template']        = is_string( $instance['template'] ?? null ) ? $instance['template'] : '';
+		self::$running               = true;
+		self::$rendering_loop        = true;
+		self::$current_loop_instance = $instance;
+		self::$current_loop_template = $instance['template'];
 		try {
-			$settings = LoopQuery::args( $instance, self::$pagination );
+			$settings = LoopQuery::args( $instance, self::$current_pagination_id );
 			$loop     = LoopQuery::run( $settings );
 			self::visible( $loop );
 			$path = $instance['template'] !== '' ? LoopTemplates::find( $instance['template'] ) : '';
@@ -301,8 +308,11 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 			);
 			echo $args['after_widget'];
 		} finally {
-			self::$current    = null;
-			self::$pagination = null;
+			self::$current_pagination_id = null;
+			self::$current_loop_template = null;
+			self::$current_loop_instance = null;
+			self::$rendering_loop        = false;
+			self::$running               = false;
 		}
 	}
 }

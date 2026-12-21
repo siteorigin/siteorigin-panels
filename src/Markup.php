@@ -6,7 +6,11 @@ namespace SiteOrigin\Panels;
  * are included in notifications, including when identity is ambiguous.
  */
 final class Markup {
-	const ACTION = 'siteorigin_panels_layout_block_markup_removed';
+	const ACTION            = 'siteorigin_panels_layout_block_markup_removed';
+	const RAW_TEXT_ELEMENTS = array( 'title', 'textarea', 'script', 'style', 'iframe', 'xmp', 'noembed', 'noframes' );
+	// Public match groups for extensions using the earlier markup inventory API.
+	const TAG_PATTERN       = '~\G<([a-z][^\s/>]*)((?:"[^"]*"|\'[^\']*\'|[^\'">]++)*)>~i';
+	const ATTRIBUTE_PATTERN = '~([^<>\s/"\'=\x60]+)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+))?~';
 
 	public static function inventory( $value, $counts = array() ) {
 		foreach ( self::fragments( $value ) as $html ) {
@@ -106,7 +110,7 @@ final class Markup {
 			foreach ( array_keys( $attributes ) as $attribute ) {
 				yield 'a:' . $tag . '@' . $attribute;
 			}
-			if ( in_array( $tag, array( 'title', 'textarea', 'script', 'style', 'iframe', 'xmp', 'noembed', 'noframes' ), true ) ) {
+			if ( in_array( $tag, self::RAW_TEXT_ELEMENTS, true ) ) {
 				if ( ! preg_match( '~</' . $tag . '(?=[\s/>])[^>]*>~i', $html, $close, PREG_OFFSET_CAPTURE, $cursor ) ) {
 					return;
 				}

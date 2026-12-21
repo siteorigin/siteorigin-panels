@@ -39,7 +39,12 @@ $pin      = get_option( 'sticky_posts', array() );
 $get      = $_GET;
 $ids      = array();
 $observed = array();
-$watch    = static function ( $args ) use ( &$observed ) {
+$watch    = static function ( $args ) use ( &$observed, $expect, $widget ) {
+	$expect(
+		$widget::$rendering_loop && $widget::$current_loop_instance === $widget::get_current_loop_instance() &&
+		$widget::$current_loop_template === $widget::get_current_loop_template() && $widget::$current_pagination_id === $widget::get_current_pagination_id(),
+		'Theme fields and the active Post Loop disagree.'
+	);
 	$observed[] = array( $args, SiteOrigin_Panels_Widgets_PostLoop::get_current_pagination_id(), SiteOrigin_Panels_Widgets_PostLoop::get_current_loop_template() );
 	return $args;
 };
@@ -199,6 +204,7 @@ try {
 		remove_filter( 'siteorigin_panels_postloop_query_args', $stop, 100 );
 	}
 	$presets = LoopQuery::presets();
+	$expect( ! $widget::$rendering_loop && $widget::$current_pagination_id === null && $widget::$current_loop_instance === null && $widget::$current_loop_template === null, 'Theme fields survived an interrupted query.' );
 	$expect( isset( $presets['types']->post ) && $presets['taxonomies']->category['restBase'] === 'categories', 'Missing editor post type or taxonomy.' );
 	WP_CLI::success( "$count Post Loop checks passed on " . get_template() . '.' );
 } finally {
