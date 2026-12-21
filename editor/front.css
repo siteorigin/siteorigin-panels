@@ -47,7 +47,10 @@
 :where(.panel-layout) :is(img, video) {
 	block-size: auto;
 }
-:where(.panel-layout) :is(.panel-widget-style, .so-panel, .panel-cell-style)::after {
+:where(.panel-layout) .so-panel .widget-title {
+	margin-block-start: 0;
+}
+:where(.panel-layout) .so-panel::after {
 	clear: both;
 	content: '';
 	display: table;
@@ -80,9 +83,9 @@
 	margin-left: var(--so-offset-left, 0);
 	margin-right: var(--so-offset-right, 0);
 }
-:where(.panel-layout) .siteorigin-panels-stretch[data-stretch-type='full'] {
-	padding-left: calc(var(--so-pad-left, 0px) - var(--so-offset-left, 0px));
-	padding-right: calc(var(--so-pad-right, 0px) - var(--so-offset-right, 0px));
+:where(.panel-layout) .siteorigin-panels-stretch[data-stretch-type='full'][data-so-measured] {
+	padding-left: calc(0px - var(--so-offset-left, 0px)) !important;
+	padding-right: calc(0px - var(--so-offset-right, 0px)) !important;
 }
 @media (prefers-reduced-motion: no-preference) {
 	:where(.panel-layout) .so-parallax {

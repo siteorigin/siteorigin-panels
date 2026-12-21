@@ -10,12 +10,7 @@
 	function measure() {
 		const entries = [...marked].filter(([row]) => row.isConnected);
 		for (const [row] of entries) {
-			for (const key of [
-				'--so-offset-left',
-				'--so-offset-right',
-				'--so-pad-left',
-				'--so-pad-right',
-			])
+			for (const key of ['--so-offset-left', '--so-offset-right'])
 				row.style.removeProperty(key);
 		}
 		const sizes = entries.map(([row, target]) => {
@@ -24,20 +19,17 @@
 			const left = target === document.body ? 0 : parent.left;
 			const right =
 				target === document.body ? document.documentElement.clientWidth : parent.right;
-			const computed = getComputedStyle(row);
+
 			return {
 				row,
 				a: Math.min(0, left - bounds.left),
 				b: Math.min(0, bounds.right - right),
-				pl: computed.paddingLeft,
-				pr: computed.paddingRight,
 			};
 		});
-		for (const { row, a, b, pl, pr } of sizes) {
+		for (const { row, a, b } of sizes) {
 			row.style.setProperty('--so-offset-left', a + 'px');
 			row.style.setProperty('--so-offset-right', b + 'px');
-			row.style.setProperty('--so-pad-left', pl);
-			row.style.setProperty('--so-pad-right', pr);
+			row.dataset.soMeasured = 'true';
 		}
 	}
 	function update() {
@@ -62,6 +54,7 @@
 	}
 	const observer = 'ResizeObserver' in window ? new ResizeObserver(() => schedule()) : null;
 	function scan() {
+		document.body.classList.remove('siteorigin-panels-before-js');
 		for (const el of document.querySelectorAll<HTMLElement>(
 			'.siteorigin-panels-stretch,.so-parallax',
 		)) {
