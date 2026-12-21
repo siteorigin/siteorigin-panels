@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './browser/session.mjs';
 import './browser/editor-providers.mjs';
+import { checkPatternAnalysis } from './browser/editor-pattern-analysis.mjs';
 import {
 	addText,
 	apply,
@@ -23,6 +24,13 @@ import {
 	saveClassic,
 	textbox,
 } from './browser/editor-page.mjs';
+
+if (process.env.WP_TEST_PATTERN_ANALYSIS === '1')
+	test(
+		'Post analysis follows visible synced patterns, repeated references and mixed SiteOrigin blocks',
+		{ skip, timeout: 150000 },
+		checkPatternAnalysis,
+	);
 
 if (process.env.WP_LEGACY_LAYOUT_POST_ID)
 	test(

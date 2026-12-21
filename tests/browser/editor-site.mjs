@@ -45,16 +45,18 @@ function layout(title) {
 	];
 }
 
-function fixtures(page) {
+export function editorRecords(page) {
 	const created = [];
 	const suffix = randomUUID().slice(0, 10);
 	async function add(type, name, entries, fields = {}) {
-		const slug = 'so-test-' + type.replaceAll('_', '-') + '-' + suffix;
+		const slug = 'so-test-' + type.replaceAll('_', '-') + '-' + suffix + '-' + created.length;
 		const title = name + ' ' + suffix;
 		const path = collection[type];
 		const record = await page.evaluate(
 			async ({ type, path, slug, title, entries, fields }) => {
-				const blocks = entries.map(([name, attrs]) => wp.blocks.createBlock(name, attrs));
+				const create = ([name, attrs, children]) =>
+					wp.blocks.createBlock(name, attrs, children?.map(create));
+				const blocks = entries.map(create);
 				const data = {
 					...(type === 'page' ? { status: 'draft' } : { status: 'publish', slug }),
 					title,
@@ -220,7 +222,7 @@ export async function checkSiteEditor(t) {
 		page.locator('.components-modal__screen-overlay .components-guide:visible').first(),
 		() => page.keyboard.press('Escape'),
 	);
-	const fixture = fixtures(page);
+	const fixture = editorRecords(page);
 	try {
 		const part = await fixture.add(
 			'wp_template_part',
@@ -336,7 +338,7 @@ export async function checkSiteOrder(t) {
 		page.locator('.components-modal__screen-overlay .components-guide:visible').first(),
 		() => page.keyboard.press('Escape'),
 	);
-	const fixture = fixtures(page);
+	const fixture = editorRecords(page);
 	try {
 		const entities = [];
 		async function add(type, title, keys, above = [], below = [], fields = {}) {

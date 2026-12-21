@@ -39,6 +39,14 @@ Some upgraded pages contain two separate documents. If WordPress blocks are curr
 | `0bed3f87`, `e647aecd`, `13392adb`, `b5e0a17c`, `c5e8f1b3` | Multiple layouts may be self-closing or paired with portable markup. Each contributes one copy of its visible content in order. Preserve links, image alternatives and headings while excluding form controls, scripts and layout settings. Keep other plugins' block comments intact for later filters. | [Analysis tests](../tests/analysis.test.mjs) exercise paired and self-closing syntax, historic JSON strings, nested layouts, malformed data and 44 distinct layouts in one document. The browser case includes native paragraphs, a Group and a standalone Button when the Widgets Bundle is active. |
 | `d17e7976`, `66b7e41a`, `b318988c` | AIOSEO can read the public builder views. Its classic sidebar belongs on the classic editor. In Gutenberg the combined content includes native blocks surrounding the layouts. SEOPress works with the server-rendered document. | The provider browser case also checks the mixed AIOSEO views and changes after replacement and deletion. Test sites run locally. The test supplies an empty emoji dataset for the optional AIOSEO chooser. |
 
+### Synced patterns
+
+WordPress can display the children of a synced pattern while its parent post contains only a reference. The analysis copy follows each visible instance, including supported core block overrides on individual instances. A pattern restricted by an ancestor’s audience settings contributes no visitor content. The editor leaves the saved reference and the source pattern intact.
+
+The [pattern tests](../tests/editor-patterns.test.mjs) check independent ordering, cycles, missing records, overrides and a provider fallback that repeated the entire post at each unresolved reference. The fallback is replaced only when every part matches. Two intentional copies of a paragraph remain two copies.
+
+Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mjs` on a disposable local block editor with pattern overrides, Widgets Bundle’s Button widget and one supported SEO provider. The [browser check](../tests/browser/editor-pattern-analysis.mjs) creates two temporary published patterns on that local site and a draft page, edits the draft, removes a reference and deletes the temporary records. It verifies the shared analysis filter and requests, the late Yoast content callback if active and the assembled AIOSEO views if active. Run each provider separately.
+
 ## Interaction and styles
 
 To run the [ACF browser check](../tests/editor-integrations.browser.mjs), activate Advanced Custom Fields and the SiteOrigin Button widget on the disposable test site. Give one local ACF group alternative widget locations `text`, `custom_html`, `archives`, `sow-button` and `siteorigin-panels-builder`. Use these field definitions.

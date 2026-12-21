@@ -67,6 +67,8 @@ Moving content out of a restricted row, column or Layout can change who sees it.
 
 The generated public HTML and SEO analysis omit a Layout when the Layout or one of its parent Groups restricts the audience. Its settings and editable content remain in the block data. When a rule applies to an individual row, column or widget, the server projects the public portions for analysis. Use WordPress access controls for confidential content.
 
+When a post includes a Layout inside a synced pattern, Page Builder’s editor analysis follows each visible use of that pattern. A supported core paragraph or heading override changes the text analyzed for that instance. Editing the surrounding post leaves the original pattern intact.
+
 The classic post editor saves a private recovery copy after applied changes. It waits for five quiet seconds and schedules a save at least every 30 seconds during continuous editing. A copy can expire after 24 hours or earlier if the host clears temporary data. The editor offers restore, download and discard controls, and warns about a newer saved page. It never silently restores or publishes a copy. Gutenberg, the Customizer, sidebars and nested fields use their host’s save mechanisms. If the layout cannot be read safely, download the original data before trying to repair it.
 
 If another editor has moved rows since your session closed, choose **Download copy** before restoring. The file keeps the order of the rows and nested widgets from your session and can be imported into a separate draft. Restoring replaces the open layout. Use **Undo** to return to the newer layout before saving.

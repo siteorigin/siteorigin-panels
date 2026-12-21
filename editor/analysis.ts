@@ -41,7 +41,7 @@ function decode(text: string, fallback: string, orders: LayoutOrders | undefined
  * Splice just complete Layout blocks out of that string. A layout can be
  * self-closing, have portable HTML, or be nested in another block.
  */
-export function parts(source: string, orders?: LayoutOrders): Document {
+export function parts(source: string, orders?: LayoutOrders, positions?: number[]): Document {
 	if (!source.includes('wp:siteorigin-panels/layout-block')) return [source];
 	const result: Document = [];
 	let start = 0;
@@ -50,6 +50,13 @@ export function parts(source: string, orders?: LayoutOrders): Document {
 	let body = 0;
 	let header = '';
 	let ordinal = 0;
+	function item(attributes: string, fallback: string) {
+		// The host post numbers only the blocks it owns. A synced pattern
+		// can repeat the same builder ID with an unrelated collection order.
+		const index = positions?.[ordinal] ?? ordinal;
+		ordinal++;
+		return decode(attributes, fallback, index < 0 ? undefined : orders, index);
+	}
 	let hidden: { start: number; depth: number; layouts: number } | undefined;
 	function endHidden(end: number) {
 		if (hidden?.layouts) {
@@ -80,14 +87,11 @@ export function parts(source: string, orders?: LayoutOrders): Document {
 		if (!layout) continue;
 		if (closing) {
 			if (!depth || --depth) continue;
-			result.push(
-				source.slice(start, opening),
-				decode(header, source.slice(body, left), orders, ordinal++),
-			);
+			result.push(source.slice(start, opening), item(header, source.slice(body, left)));
 			start = cursor;
 		} else if (single) {
 			if (depth) continue;
-			result.push(source.slice(start, left), decode(entry.header, '', orders, ordinal++));
+			result.push(source.slice(start, left), item(entry.header, ''));
 			start = cursor;
 		} else if (!depth++) {
 			opening = left;

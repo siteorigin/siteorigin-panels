@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { entityOrders, orderForBlock } from '../editor/block-order.ts';
+import { patternContent } from '../editor/analysis-patterns.ts';
+import { layouts, parts } from '../editor/analysis.ts';
 
 const layoutName = 'siteorigin-panels/layout-block';
 test('Layout order belongs only to the currently edited entity and skips controlled descendants', () => {
@@ -31,4 +33,198 @@ test('Layout order belongs only to the currently edited entity and skips control
 	assert.equal(orderForBlock(active, document, 'pattern'), undefined);
 	assert.equal(orderForBlock(active, document, 'first'), records[0].order);
 	assert.equal(orderForBlock(active, document, 'second'), records[1].order);
+});
+
+const pattern = (ref, clientId) => ({
+	name: 'core/block',
+	clientId,
+	attributes: { ref },
+	markup: '<!-- wp:block {"ref":' + ref + '} /-->',
+});
+function board(clientId) {
+	const widget = (text) => ({ text, panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text' } });
+	const attributes = {
+		builder_id: 'route',
+		panelsData: {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: { north: widget('north'), 7: widget('seven'), 0: widget('zero') },
+		},
+	};
+	return {
+		name: layoutName,
+		clientId,
+		attributes,
+		markup: '<!-- wp:' + layoutName + ' ' + JSON.stringify(attributes) + ' /-->',
+	};
+}
+const paragraph = (markup) => ({ name: 'core/paragraph', markup, attributes: {} });
+const serialize = (items) => items.map((item) => item.markup).join('');
+
+test('Synced patterns expand once per placement, retain native neighbours and stay outside the host order hints', () => {
+	const first = pattern(8, 'before');
+	const last = pattern(8, 'after');
+	const page = [
+		paragraph('<p>Opening</p>'),
+		first,
+		board('own'),
+		last,
+		paragraph('<p>Closing</p>'),
+	];
+	const raw = serialize(page);
+	const entries = {
+		before: [paragraph('<p>First override</p>'), board('a')],
+		after: [paragraph('<p>Second override</p>'), board('b')],
+	};
+	const mapped = patternContent(raw, page, (id) => entries[id], serialize);
+	assert.deepEqual(mapped.ids, ['a', 'own', 'b']);
+	assert.deepEqual(mapped.positions, [-1, 0, -1]);
+	const output = mapped.expand(raw);
+	assert.match(output, /Opening.*First override.*Second override.*Closing/);
+	assert.equal(mapped.expand('Prefix ' + raw + ' Suffix'), 'Prefix ' + output + ' Suffix');
+	assert.equal(mapped.expand(raw.replaceAll(first.markup, raw)), output);
+	assert.equal(mapped.expand(raw.replace(first.markup, raw)), output);
+	assert.equal(
+		mapped.expand(raw + raw),
+		raw + raw,
+		'Two intentional full repetitions are not a placeholder error',
+	);
+	const unrelated = raw.replaceAll(first.markup, pattern(12, 'foreign').markup);
+	assert.equal(mapped.expand(unrelated), unrelated);
+	const orders = [{ builderId: 'route', order: { widgets: ['north', '7', '0'] } }];
+	const items = layouts(parts(output, orders, mapped.positions));
+	assert.deepEqual(
+		items[1].layout.widgets.map((item) => item.text),
+		['north', 'seven', 'zero'],
+	);
+	assert.deepEqual(Object.keys(items[0].layout.widgets), ['0', '7', 'north']);
+	assert.deepEqual(items[0], items[2]);
+	assert.equal(mapped.current(), true);
+	entries.before = [board('changed')];
+	assert.equal(mapped.current(), false);
+});
+
+test('Only active controlled lists expand and recursive references stop before reading the same pattern', () => {
+	const ref = pattern(5, 'parent');
+	const sub = pattern(9, 'sub');
+	const loop = pattern(5, 'loop');
+	const source = [ref, board('end')];
+	const state = { parent: [board('first'), sub], sub: [loop, board('second')] };
+	const visited = [];
+	const mapped = patternContent(
+		serialize(source),
+		source,
+		(id) => {
+			visited.push(id);
+			return state[id];
+		},
+		serialize,
+	);
+	assert.deepEqual(visited, ['parent', 'sub']);
+	assert.deepEqual(mapped.ids, ['first', 'second', 'end']);
+	assert.equal(layouts(parts(mapped.body)).length, 3);
+	const changed = serialize([pattern(404, 'unused'), board('end')]);
+	assert.equal(
+		patternContent(changed, source, (id) => state[id], serialize),
+		undefined,
+	);
+	assert.equal(
+		patternContent(
+			serialize(source),
+			source,
+			() => {
+				throw Error('Unavailable');
+			},
+			serialize,
+		),
+		undefined,
+	);
+	const partial = '<!-- wp:block {bad} /-->' + source[1].markup;
+	assert.equal(
+		patternContent(partial, source, () => [], serialize),
+		undefined,
+	);
+});
+
+test('Hidden pattern references never ask for children and a marker inside an opaque fallback stays untouched', () => {
+	const ref = pattern(7, 'private');
+	const auth = { siteoriginPremium: { disable_logged_out: true } };
+	const shared = { ...ref, attributes: { ...ref.attributes, ...auth } };
+	const own = board('page');
+	const fallback =
+		own.markup.replace(' /-->', ' -->') + ref.markup + '<!-- /wp:' + layoutName + ' -->';
+	const underGroup = { name: 'core/group', attributes: auth, innerBlocks: [ref] };
+	const tree = [shared, own, underGroup];
+	const source =
+		shared.markup +
+		fallback +
+		'<!-- wp:group ' +
+		JSON.stringify(auth) +
+		' -->' +
+		ref.markup +
+		'<!-- /wp:group -->';
+	const mapped = patternContent(
+		source,
+		tree,
+		() => assert.fail('Restricted child list accessed'),
+		serialize,
+	);
+	assert.deepEqual(mapped.ids, ['page']);
+	assert.equal(
+		mapped.body,
+		fallback + '<!-- wp:group ' + JSON.stringify(auth) + ' --><!-- /wp:group -->',
+	);
+	assert.equal(layouts(parts(mapped.body)).length, 1);
+});
+
+test('Pattern overrides affect only supported bound fields in this instance and never mutate the source', () => {
+	const ref = pattern(7, 'current');
+	ref.attributes.content = {
+		Intro: { content: 'Custom title', className: 'injected' },
+		Photo: { alt: 'New alt', url: 'wrong' },
+	};
+	const source = [
+		{
+			name: 'core/heading',
+			attributes: {
+				content: 'Original',
+				className: 'base',
+				metadata: {
+					name: 'Intro',
+					bindings: { __default: { source: 'core/pattern-overrides' } },
+				},
+			},
+		},
+		{
+			name: 'core/image',
+			attributes: {
+				alt: 'Original',
+				url: 'original.jpg',
+				metadata: {
+					name: 'Photo',
+					bindings: {
+						alt: { source: 'core/pattern-overrides' },
+						url: { source: 'core/post-meta' },
+					},
+				},
+			},
+		},
+		{ name: 'core/paragraph', attributes: { content: 'Local', metadata: { name: 'Intro' } } },
+	];
+	const before = structuredClone(source);
+	const result = patternContent(
+		ref.markup,
+		[ref],
+		() => source,
+		(items) =>
+			items
+				.map(({ attributes }) =>
+					[attributes.content, attributes.className, attributes.alt, attributes.url]
+						.filter(Boolean)
+						.join(' '),
+				)
+				.join('/'),
+	);
+	assert.equal(result.body, 'Custom title base/New alt original.jpg/Local');
+	assert.deepEqual(source, before);
 });

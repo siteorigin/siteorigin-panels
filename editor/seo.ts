@@ -10,6 +10,8 @@ import {
 	type Document as Content,
 } from './analysis.ts';
 import { blockName, config, post } from './config.ts';
+import { patternContent } from './analysis-patterns.ts';
+import { entityOrders, ownedLayout, type LayoutOrders } from './block-order.ts';
 import type { editorView } from './extensions.ts';
 import { previewLayout, readStored } from './layout.ts';
 
@@ -87,6 +89,8 @@ let classic: { view: View; preview: string } | undefined;
 const blockViews = new Map<string, ReturnType<typeof editorView>>();
 let blockOrder: string[] = [];
 let source: Content = [];
+let patterns: ReturnType<typeof patternContent>;
+let orders: LayoutOrders | undefined;
 let generation = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let inFlight: AbortController | undefined;
@@ -103,7 +107,16 @@ export function analysis(markup: string): string {
 	if (typeof markup !== 'string') return markup;
 	if (classic && active) return classic.preview;
 	if (!markup && source.length) return replaceLayouts(source, render);
-	return replaceLayouts(parts(markup, config.layoutOrders), render);
+	const expanded = patterns?.expand(markup) ?? markup;
+	if (patterns && expanded === patterns.body) return replaceLayouts(source, render);
+	return replaceLayouts(
+		parts(
+			expanded,
+			orders ?? config.layoutOrders,
+			expanded === markup ? undefined : patterns?.positions,
+		),
+		render,
+	);
 }
 
 function attachYoast() {
@@ -241,36 +254,75 @@ export function blockView(clientId: string, view: ReturnType<typeof editorView>)
 
 let lastContent = '';
 let lastTree: unknown;
+// Editing a neighbouring paragraph should not serialize every unchanged
+// pattern again. WordPress replaces the list on a controlled block edit.
+const serializedPatterns = new WeakMap<object, string>();
+
+function clearBlocks(postId: number) {
+	patterns = undefined;
+	orders = undefined;
+	if (!lastContent) return;
+	lastContent = '';
+	lastTree = undefined;
+	blockOrder = [];
+	if (Array.isArray(window.soPanelsBuilderView)) delete window.soPanelsBuilderView;
+	update([], postId);
+}
 function syncBlocks(force = false) {
 	if (!document.body.classList.contains('block-editor-page')) return;
 	const editor = wp.data.select('core/editor');
 	const postId = Number(editor?.getCurrentPostId?.());
-	if (!postId) return;
+	if (!postId || postId !== config.postId) return clearBlocks(0);
 	const blocks = wp.data.select('core/block-editor');
 	const tree = blocks?.getBlocks?.();
-	if (!force && tree === lastTree && context === postId) return;
+	const nextOrders = entityOrders(editor, config);
+	if (
+		!force &&
+		tree === lastTree &&
+		context === postId &&
+		orders === nextOrders &&
+		(!patterns || patterns.current())
+	)
+		return;
 	lastTree = tree;
-	const ids: string[] =
+	const all: string[] =
 		blocks?.getBlocksByName?.(blockName) ||
 		(blocks?.getClientIdsWithDescendants?.() || []).filter(
 			(id: string) => blocks.getBlockName(id) === blockName,
 		);
-	const raw: string = ids.length ? editor?.getEditedPostContent?.() || '' : '';
-	if (!raw.includes('wp:siteorigin-panels/layout-block')) {
-		if (!lastContent) return;
-		lastContent = '';
-		blockOrder = [];
-		if (Array.isArray(window.soPanelsBuilderView)) delete window.soPanelsBuilderView;
-		update([], postId);
-		return;
-	}
-	if (context === postId && raw === lastContent && ids.join() === blockOrder.join()) {
+	const raw: string = all.length ? editor?.getEditedPostContent?.() || '' : '';
+	const preview = patternContent(
+		raw,
+		tree || [],
+		(id) => blocks.getBlocks(id),
+		(items) => {
+			const previous = serializedPatterns.get(items);
+			if (previous !== undefined) return previous;
+			const html = wp.blocks.serialize(items);
+			serializedPatterns.set(items, html);
+			return html;
+		},
+		blocks?.getSettings?.()?.__experimentalBlockBindingsSupportedAttributes,
+	);
+	const body = preview?.body ?? raw;
+	if (!body.includes('wp:siteorigin-panels/layout-block')) return clearBlocks(postId);
+	const ids = preview?.ids ?? all.filter((id) => ownedLayout(blocks, id));
+	const previous = patterns?.body ?? lastContent;
+	patterns = preview;
+	if (
+		context === postId &&
+		raw === lastContent &&
+		body === previous &&
+		orders === nextOrders &&
+		ids.join() === blockOrder.join()
+	) {
 		if (force) publish();
 		return;
 	}
 	lastContent = raw;
 	blockOrder = ids;
-	update(parts(raw, config.layoutOrders), postId);
+	orders = nextOrders;
+	update(parts(body, orders, patterns?.positions), postId);
 }
 
 function syncClassic(container: HTMLElement, view: View) {
