@@ -1,5 +1,5 @@
 import { useDialogEvents, type DialogKind, type DialogView } from './extensions.ts';
-import { useDialogFocus } from './focus.ts';
+import { historyShortcut, useDialogFocus } from './focus.ts';
 import { composing } from './locale.ts';
 import { reportExtensionError } from './hooks.ts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
@@ -133,6 +133,9 @@ function DialogBody({
 				// Older WordPress modals treat an IME's Escape as a request
 				// to dismiss the entire dialog. Keep the native input event.
 				if (composing(event.nativeEvent)) event.stopPropagation();
+				// Gutenberg also listens on the document. A field can use the
+				// browser's own Undo without rolling back the surrounding post.
+				if (type !== 'builder' && historyShortcut(event)) event.stopPropagation();
 			}}
 		>
 			{children}

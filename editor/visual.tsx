@@ -276,6 +276,7 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 		capture();
 		const modifier = event.ctrlKey || event.metaKey;
 		if (modifier && key === 'z') history(!event.shiftKey);
+		else if (modifier && key === 'y' && !event.shiftKey) history(false);
 		else if (modifier && key === 'b') toggle('strong');
 		else if (modifier && key === 'i') toggle('em');
 		else if (modifier && key === 'k') showLink();

@@ -289,6 +289,68 @@ test(
 );
 
 test(
+	'Gutenberg keeps Undo and Redo inside widget title, visual text and markup fields',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const raw = '<!-- wp:latest-posts {"postsToShow":3} /-->';
+		const data = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Autumn',
+					text: 'Cove',
+					panels_info: { grid: 0, cell: 0, id: 0, class: 'WP_Widget_Text' },
+				},
+				{
+					content: raw,
+					panels_info: { grid: 0, cell: 0, id: 1, class: 'WP_Widget_Block' },
+				},
+			],
+		};
+		await insert(page, { panelsData: data });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const cards = board.locator('.sop-card-main');
+		const modal = dialog(page);
+		async function check(label, initial, visual = false) {
+			const field = textbox(page, label);
+			const value = () => (visual ? field.textContent() : field.inputValue());
+			await field.click();
+			await page.keyboard.press('End');
+			await page.keyboard.type('!');
+			assert.equal(await value(), initial + '!');
+			for (const [key, expected] of [
+				['ControlOrMeta+z', initial],
+				['ControlOrMeta+Shift+z', initial + '!'],
+			]) {
+				await page.keyboard.press(key);
+				const blocks = await getBlocks(page);
+				assert.equal(blocks.length, 1, key + ' must stay in ' + label);
+				assert.deepEqual(blocks[0].attributes.panelsData, data);
+				assert.equal(await value(), expected);
+			}
+		}
+		async function discard() {
+			await control(modal, 'Cancel').click();
+			await control(modal, 'Discard changes').click();
+			await modal.waitFor({ state: 'hidden' });
+		}
+		await cards.first().click();
+		await check('Title', 'Autumn');
+		await check('Text', 'Cove', true);
+		await discard();
+		await cards.last().click();
+		await check('Block markup', raw);
+		await discard();
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, data);
+	},
+);
+
+test(
 	'The nested WordPress block editor isolates edits until Apply and preserves dynamic markup',
 	{ skip, timeout: 80000 },
 	async (t) => {

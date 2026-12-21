@@ -16,18 +16,38 @@ const shortcutScope = [
 	'[popover]',
 ].join(',');
 
-export function ownsShortcut(event: React.KeyboardEvent, live = false) {
-	if (
-		event.defaultPrevented ||
-		event.nativeEvent.defaultPrevented ||
-		!(event.metaKey || event.ctrlKey) ||
-		event.altKey ||
-		composing(event.nativeEvent)
-	)
+function shortcutTarget(event: React.KeyboardEvent, live = false) {
+	if (!(event.metaKey || event.ctrlKey) || event.altKey || composing(event.nativeEvent))
 		return false;
 	const owner = (event.target as Element).closest?.(shortcutScope);
 	// The full-screen workspace is the builder's own WordPress modal.
 	return owner === event.currentTarget || (live && owner?.matches('[data-so-dialog="builder"]'));
+}
+
+export function ownsShortcut(event: React.KeyboardEvent, live = false) {
+	return (
+		!event.defaultPrevented &&
+		!event.nativeEvent.defaultPrevented &&
+		shortcutTarget(event, live)
+	);
+}
+
+export function historyShortcut(event: React.KeyboardEvent) {
+	if (!(event.metaKey || event.ctrlKey) || event.altKey) return false;
+	const key = event.key.toLowerCase();
+	return key === 'z' || (key === 'y' && !event.shiftKey);
+}
+
+export function ownsBlockHistory(event: React.KeyboardEvent) {
+	if (!historyShortcut(event) || !shortcutTarget(event)) return false;
+	const target = event.target as Element;
+	if (target.closest('input,textarea,select')) return false;
+	// Core RichText suppresses browser Undo at document capture, before
+	// React receives it. The nested writing area still owns that command.
+	return (
+		!(event.defaultPrevented || event.nativeEvent.defaultPrevented) ||
+		!!target.closest('.sop-native .block-editor-writing-flow')
+	);
 }
 
 const field = [
