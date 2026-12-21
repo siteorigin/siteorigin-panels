@@ -469,7 +469,12 @@ function Editor({
 				label,
 			});
 	}
-	function apply(next: Page, label: string, group?: string, fromDialog = false) {
+	function apply(
+		next: Page,
+		label: string,
+		group?: string,
+		origin: 'board' | 'dialog' | 'navigate' = 'board',
+	) {
 		if (!history || hostState.current !== history) {
 			invalid(
 				wp.i18n.__(
@@ -492,9 +497,11 @@ function Editor({
 		}
 		// Reviewing an existing item leaves the saved metadata, history and
 		// autosave untouched. An explicit host save can still proceed.
-		if (fromDialog && next === current(history)) close();
+		if (origin !== 'board' && next === current(history)) close();
 		else publish(commit(history, next, label, group), label);
-		if (fromDialog && save && saveNow) void saveHost();
+		// Previous and Next commit to this layout. Only the explicit Apply
+		// and save action should save the entire WordPress document.
+		if (origin === 'dialog' && save && saveNow) void saveHost();
 		return true;
 	}
 	function step(delta: number) {
@@ -616,7 +623,15 @@ function Editor({
 	}, [live, toggleSelection]);
 	if (!history) return <InvalidLayout value={value} kind={kind} />;
 	const page = current(history);
-	const count = targets(page).length;
+	const positions = targets(page);
+	const count = positions.length;
+	function adjacent(widget: Widget) {
+		// Storage order may differ from the order of cards on the board.
+		const available = positions.filter((to) => editable(widgetAt(page, to), supports));
+		const index = available.findIndex((to) => widgetAt(page, to).key === widget.key);
+		if (index < 0 || available.length < 2) return;
+		return { previous: available[index - 1], next: available[index + 1] };
+	}
 	function insertWidget(to: Target, widget: Widget, fromDialog = false, pasted = false) {
 		if (!supports.addWidget) return;
 		if (!pasted) {
@@ -632,7 +647,7 @@ function Editor({
 				? wp.i18n.__('Widget pasted', 'siteorigin-panels')
 				: wp.i18n.__('Add widget', 'siteorigin-panels'),
 			undefined,
-			fromDialog,
+			fromDialog ? 'dialog' : 'board',
 		);
 	}
 	async function copyItem(item: Widget | Row | Column | Page) {
@@ -666,7 +681,7 @@ function Editor({
 
 	function saveRow(index: number, row: Row, label: string) {
 		const next = row === page.rows[index] ? page : rowEdit(page, index, row);
-		apply(next, label, undefined, true);
+		apply(next, label, undefined, 'dialog');
 	}
 	function renderModal(state: Modal, timeline: History) {
 		switch (state.kind) {
@@ -685,7 +700,7 @@ function Editor({
 									rowInsert(page, page.rows.length, row),
 									wp.i18n.__('Add row', 'siteorigin-panels'),
 									undefined,
-									true,
+									'dialog',
 								);
 							} else
 								saveRow(
@@ -724,10 +739,12 @@ function Editor({
 						contentOnly={!supports.addWidget}
 						widget={state.widget}
 						create={state.create}
+						adjacent={state.create ? undefined : adjacent(state.widget)}
 						close={close}
 						initialStyles={state.styles}
 						back={state.create ? () => begin(state.to) : undefined}
-						apply={(widget, requested) => {
+						apply={(widget, requested, destination) => {
+							const navigate = !requested && destination;
 							const accepted = state.create
 								? insertWidget(state.to, widget, true)
 								: apply(
@@ -736,8 +753,9 @@ function Editor({
 											: widgetEdit(page, state.to, widget),
 										wp.i18n.__('Edit widget', 'siteorigin-panels'),
 										undefined,
-										true,
+										navigate ? 'navigate' : 'dialog',
 									);
+							if (accepted && navigate) editWidget(navigate);
 							if (requested && accepted && !(save && saveNow)) {
 								if (validationHost?.save) void saveHost(validationHost.save);
 								else

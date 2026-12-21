@@ -710,3 +710,110 @@ for (const mode of ['Classic', 'Gutenberg'])
 			assert.equal(updates, 1);
 		},
 	);
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode +
+			' widget navigation follows the board, skips read-only entries and waits for validation',
+		{ skip, timeout: 85000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			const board = block ? await gutenberg(page) : await draft(page);
+			const example = (title, grid, cell, options = {}) => ({
+				title,
+				text: 'Visit ' + title,
+				panels_info: { class: 'WP_Widget_Text', grid, cell, ...options },
+			});
+			// The saved widget list is deliberately out of board order.
+			const document = {
+				grids: [{ cells: 2 }, { cells: 1 }],
+				grid_cells: [
+					{ grid: 0, weight: 0.5 },
+					{ grid: 0, weight: 0.5 },
+					{ grid: 1, weight: 1 },
+				],
+				widgets: [
+					example('Pier', 1, 0),
+					example('Bay', 0, 0),
+					example('Template', 0, 0, { read_only: true }),
+					{
+						title: 'Places',
+						panels_info: { class: 'WP_Widget_Categories', grid: 0, cell: 1 },
+					},
+				],
+			};
+			if (block) await insert(page, { panelsData: document });
+			else
+				await page.evaluate(
+					(record) => window.soPanelsBuilderView.setData(record),
+					document,
+				);
+			await board.waitFor();
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+			const read = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page);
+			const modal = dialog(page);
+			const previous = control(modal, 'Previous widget');
+			const next = control(modal, 'Next widget');
+			const title = textbox(page, 'Title');
+			const category = textbox(page, 'Title:');
+			await board.locator('.sop-card-main').first().click();
+			await title.waitFor();
+			const before = await read();
+			assert.equal(await title.inputValue(), 'Bay');
+			assert.ok(await previous.isDisabled());
+			const save = modal.getByRole('checkbox', { name: 'Save all changes now' });
+			await save.check();
+			const initial = page.url();
+			await next.press('Enter');
+			await category.waitFor();
+			assert.equal(await category.inputValue(), 'Places');
+			assert.ok(await save.isChecked());
+			assert.deepEqual(await read(), before, 'Reviewing a widget should leave it untouched');
+			await category.fill('Dunes');
+			await page.evaluate(() => {
+				jQuery(document).one(
+					'close_dialog_validation.navigate',
+					() => new Promise((resolve) => (window.finishNavigation = resolve)),
+				);
+			});
+			await next.click();
+			await control(modal, 'Stop waiting').waitFor();
+			assert.ok(await previous.isDisabled());
+			assert.ok(await next.isDisabled());
+			await page.evaluate(() => window.finishNavigation(false));
+			await modal.getByText(/widget could not be saved/).waitFor();
+			assert.deepEqual(await read(), before);
+			assert.equal(await category.inputValue(), 'Dunes');
+			assert.ok(await category.evaluate((node) => node === node.ownerDocument.activeElement));
+			await next.click();
+			await title.waitFor();
+			assert.equal(await title.inputValue(), 'Pier');
+			assert.ok(await next.isDisabled());
+			assert.ok(await save.isChecked());
+			await title.fill('Lighthouse');
+			await previous.press('Space');
+			await category.waitFor();
+			assert.equal(await category.inputValue(), 'Dunes');
+			await previous.click();
+			await title.waitFor();
+			assert.equal(await title.inputValue(), 'Bay');
+			assert.ok(await previous.isDisabled());
+			assert.equal(page.url(), initial);
+			await save.uncheck();
+			await control(modal, 'Cancel').click();
+			await modal.waitFor({ state: 'hidden' });
+			const edited = await read();
+			assert.deepEqual(
+				edited.widgets.map((entry) => entry.title),
+				['Lighthouse', 'Bay', 'Template', 'Dunes'],
+			);
+			assert.deepEqual(edited.widgets[2], before.widgets[2]);
+			await control(board, 'Undo').click();
+			assert.equal((await read()).widgets[0].title, 'Pier');
+			await control(board, 'Undo').click();
+			assert.deepEqual(await read(), before);
+		},
+	);

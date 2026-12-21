@@ -37,6 +37,7 @@ import {
 	widgetInsert,
 	write,
 	type Data,
+	type Target,
 	type Widget,
 } from './layout.ts';
 import { Preview } from './preview.tsx';
@@ -276,7 +277,8 @@ declare global {
 type WidgetInput = {
 	widget: Widget;
 	create: boolean;
-	apply: (item: Widget, saveRequested: boolean) => void;
+	apply: (item: Widget, saveRequested: boolean, destination?: Target) => void;
+	adjacent?: { previous?: Target; next?: Target };
 	validationHost?: ValidationHost;
 	close: () => void;
 	Nested: React.ComponentType<LayoutInput>;
@@ -289,6 +291,7 @@ export function WidgetDialog({
 	widget,
 	create,
 	apply,
+	adjacent,
 	validationHost,
 	close,
 	Nested,
@@ -373,7 +376,7 @@ export function WidgetDialog({
 		request.current?.abort();
 		busy(false);
 	}
-	async function submit() {
+	async function submit(destination?: Target) {
 		if (waiting || !ready || readOnly || savePreference?.busy) return;
 		request.current?.abort();
 		busy(true);
@@ -481,6 +484,7 @@ export function WidgetDialog({
 						}
 					: accepted,
 				release?.() ?? false,
+				destination,
 			);
 		} catch (reason) {
 			if (!controller.signal.aborted) failed({ message: failure(reason) });
@@ -562,7 +566,7 @@ export function WidgetDialog({
 								icon={create ? 'add' : 'check'}
 								tone="primary"
 								disabled={!ready || waiting || savePreference?.busy}
-								onClick={submit}
+								onClick={() => submit()}
 							>
 								{waiting
 									? wp.i18n.__('Applying…', 'siteorigin-panels')
@@ -581,6 +585,31 @@ export function WidgetDialog({
 					<Button icon="left" tone="plain" onClick={back}>
 						{wp.i18n.__('Choose another widget', 'siteorigin-panels')}
 					</Button>
+				) : adjacent && !readOnly ? (
+					<>
+						<Tool
+							icon={document.documentElement.dir === 'rtl' ? 'right' : 'left'}
+							label={wp.i18n.__('Previous widget', 'siteorigin-panels')}
+							title={wp.i18n.__(
+								'Apply changes and edit the previous widget',
+								'siteorigin-panels',
+							)}
+							disabled={
+								!adjacent.previous || !ready || waiting || savePreference?.busy
+							}
+							onClick={() => submit(adjacent.previous)}
+						/>
+						<Tool
+							icon={document.documentElement.dir === 'rtl' ? 'left' : 'right'}
+							label={wp.i18n.__('Next widget', 'siteorigin-panels')}
+							title={wp.i18n.__(
+								'Apply changes and edit the next widget',
+								'siteorigin-panels',
+							)}
+							disabled={!adjacent.next || !ready || waiting || savePreference?.busy}
+							onClick={() => submit(adjacent.next)}
+						/>
+					</>
 				) : null
 			}
 			close={softClose}

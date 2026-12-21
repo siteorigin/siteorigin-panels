@@ -71,6 +71,8 @@ The [editor controls tests](../tests/browser/editor-controls.mjs) use Turkish na
 
 ### Dialog focus
 
+The previous and next actions from `e50e5e65` follow visible board order across columns and rows and skip read-only entries. Navigation applies the current widget to the layout, waits for validation and leaves the WordPress document save for an explicit request. [Widget checks](../tests/browser/editor-widgets.mjs) cover keyboard navigation, an asynchronous veto, unchanged reviews and Undo in both Classic and Gutenberg.
+
 Changes `5b2f33c7`, `af98c64e` and `fe50c55d` covered unwanted refreshes when inspecting settings, reopening a canceled dialog and keyboard dismissal. The [dialog checks](../tests/browser/editor-controls.mjs) now exercise a row, column, Text widget and empty nested layout in both editors. Applying untouched values keeps their precise representation and emits no layout changes. Escape protects pending column edits and restores focus on return. A provider edit at Apply time and an explicit page save both still run.
 
 Commits `195bc24d`, `dd6e8b22` and `16585b37` cover column field focus and avoiding unintended resizes on blur. The [divider checks](../tests/browser/editor-controls.mjs) exercise both post editors. Re-entering the displayed 33.33% retains the original one-third weight and ratio. Escape cancels the current drag or pending number without leaving the row editor. A saved 1% width remains inside the accessible divider range, and an arrow key cannot move the divider in the opposite direction.
