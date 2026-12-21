@@ -82,6 +82,7 @@ test(
 		const downloaded = page.waitForEvent('download');
 		await menu(board, 'More layout actions', 'Export layout');
 		const download = await downloaded;
+		assert.equal(download.suggestedFilename(), 'builder-browser-test.json');
 		const contents = await readFile(await download.path());
 		assert.deepEqual(JSON.parse(contents.toString('utf8')), before);
 		await menu(board, 'More layout actions', 'Layouts and import');
@@ -697,6 +698,69 @@ test(
 		assert.equal(
 			(await blocks())[1].attributes.panelsData.widgets[0].panels_info.widget_id,
 			'route-Hill',
+		);
+	},
+);
+
+test(
+	'Export uses the latest edited title and separates Layout blocks inside Groups',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const first = await gutenberg(page);
+		const sample = (title) => ({
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title,
+					text: 'Map',
+					panels_info: { class: 'WP_Widget_Text', id: 0, grid: 0, cell: 0 },
+				},
+			],
+		});
+		const start = sample('First'),
+			nested = sample('Inside');
+		await page.evaluate(
+			({ name, start, nested }) => {
+				window.SiteOriginPanelsConfig.settings['layout-block-default-mode'] = 'edit';
+				wp.data.dispatch('core/editor').editPost({ title: 'The coastal path' });
+				const create = wp.blocks.createBlock;
+				wp.data
+					.dispatch('core/block-editor')
+					.insertBlocks([
+						create(name, { panelsData: start }),
+						create('core/group', {}, [
+							create('core/paragraph', { content: 'Map' }),
+							create(name, { panelsData: nested }),
+						]),
+					]);
+			},
+			{ name: blockName, start, nested },
+		);
+		await first.waitFor();
+		const canvas = (await page.locator('iframe[name="editor-canvas"]').count())
+			? page.frameLocator('iframe[name="editor-canvas"]')
+			: page;
+		const second = canvas.locator('[data-so-editor="block"]').nth(1);
+		async function check(run, filename, data) {
+			const [file] = await Promise.all([page.waitForEvent('download'), run()]);
+			assert.equal(file.suggestedFilename(), filename);
+			assert.deepEqual(JSON.parse(await readFile(await file.path(), 'utf8')), data);
+		}
+		await check(
+			() => menu(first, 'More layout actions', 'Export layout'),
+			'the-coastal-path-0.json',
+			start,
+		);
+		await page.evaluate(() =>
+			wp.data.dispatch('core/editor').editPost({ title: 'Café & 海岸' }),
+		);
+		await menu(second, 'More layout actions', 'Layouts and import');
+		await check(
+			() => control(dialog(page), 'Export layout').click(),
+			'café-海岸-1-1.json',
+			nested,
 		);
 	},
 );

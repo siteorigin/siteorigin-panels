@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classicPage, encode, unpack } from '../editor/transfer.ts';
+import { classicPage, encode, unpack, exportStem } from '../editor/transfer.ts';
 import {
 	write,
 	read,
@@ -14,6 +14,16 @@ import {
 } from '../editor/layout.ts';
 
 const first = { row: 0, column: 0, position: 0 };
+test('Layout filenames retain readable titles and zero-based block positions', () => {
+	assert.equal(exportStem('The coastal path', 7), 'the-coastal-path');
+	assert.equal(exportStem('Cafe\u0301 & Path / 海岸', 7, [0, 3]), 'café-path-海岸-0-3');
+	assert.equal(exportStem('...\\ / \u202e', 7, [0]), '7-0');
+	assert.equal(exportStem('', 0, [2]), 'siteorigin-layout-2');
+	assert.equal(exportStem('NUL', 7), 'layout-nul');
+	assert.equal(exportStem('', 0), undefined);
+	const long = exportStem('𠮷'.repeat(200), 1, new Array(60).fill(158));
+	assert.ok(Buffer.byteLength(long + '.json') < 255);
+});
 test('Classic source is passed unchanged to the configured text, editor or HTML widget', () => {
 	const content = ' \n<p>Île et côte</p>\n[old_gallery] ';
 	for (const name of [

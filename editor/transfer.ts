@@ -110,14 +110,37 @@ export function decodeTransfer(value: unknown) {
 	return { siteorigin: kind, version: 1, content: write(page) };
 }
 
-export function download(page: Page) {
-	downloadSource(JSON.stringify(write(page), null, 2), 'siteorigin-layout');
+/** Use the current editor title, with an entity ID for unnamed pages.
+ * Gutenberg can have more than one layout, including inside a Group.
+ * Limit by code point so a multibyte name still fits a desktop filename. */
+export function exportStem(title: string, postId: number, path: number[] = []) {
+	const slug = title
+		.normalize('NFC')
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}\p{M}]+/gu, '-');
+	const short = Array.from(slug).slice(0, 48).join('').replace(/^-|-$/g, '');
+	const name = /[\p{L}\p{N}]/u.test(short) ? short : postId > 0 ? String(postId) : '';
+	const indices = path
+		.filter((i) => Number.isSafeInteger(i) && i >= 0)
+		.join('-')
+		.slice(0, 40);
+	if (!name && !indices) return;
+	const base = /^(con|prn|aux|nul|com\d|lpt\d)$/.test(name) ? 'layout-' + name : name;
+	return [base || 'siteorigin-layout', indices].filter(Boolean).join('-');
+}
+export function download(page: Page, stem?: string) {
+	const text = JSON.stringify(write(page), null, 2);
+	if (stem) downloadFile(text, stem);
+	else downloadSource(text, 'siteorigin-layout');
 }
 export function downloadSource(text: string, filename: string) {
+	downloadFile(text, filename + '-' + new Date().toISOString().slice(0, 10));
+}
+function downloadFile(text: string, filename: string) {
 	const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
 	const link = document.createElement('a');
 	link.href = url;
-	link.download = filename + '-' + new Date().toISOString().slice(0, 10) + '.json';
+	link.download = filename + '.json';
 	document.body.append(link);
 	link.click();
 	link.remove();

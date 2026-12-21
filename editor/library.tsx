@@ -5,7 +5,7 @@ import { detached, targets, widgetAt, write, type Page, type Side, type Target }
 import { Placement } from './placement.tsx';
 import { Preview } from './preview.tsx';
 import { copied, discardCopied, previousCopy } from './clipboard.ts';
-import { download, MAX_BYTES, unpack, type Transfer } from './transfer.ts';
+import { MAX_BYTES, unpack, type Transfer } from './transfer.ts';
 import { Busy, Button, Dialog, Icon, Message, Switch } from './ui.tsx';
 
 const { sprintf } = wp.i18n;
@@ -23,6 +23,7 @@ function summary(page: Page) {
 
 type LibraryInput = {
 	page: Page;
+	exportLayout: () => void;
 	close: () => void;
 	receive: (item: Transfer, side: Side, to: Target) => void;
 	defaultTarget: Target;
@@ -33,6 +34,7 @@ type LibraryInput = {
 type Section = 'layouts' | 'file' | 'clipboard';
 export function LayoutLibrary({
 	page,
+	exportLayout,
 	close,
 	receive,
 	paste,
@@ -147,7 +149,7 @@ export function LayoutLibrary({
 						icon="download"
 						tone="plain"
 						disabled={!page.rows.length}
-						onClick={() => download(page)}
+						onClick={exportLayout}
 					>
 						{wp.i18n.__('Export layout', 'siteorigin-panels')}
 					</Button>

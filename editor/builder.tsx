@@ -101,6 +101,7 @@ type Host = {
 	edit?: () => void;
 	convert?: (intent: 'block' | 'classic' | 'cancel', layout: Layout) => void;
 	source?: () => string;
+	exportName?: () => string | undefined;
 	toBlocks?: (layout: Page) => void;
 	otherLayouts?: OtherLayouts;
 	save?: () => void | Promise<void>;
@@ -255,6 +256,7 @@ function Editor({
 	edit,
 	convert,
 	source,
+	exportName,
 	toBlocks,
 	otherLayouts,
 	save,
@@ -684,6 +686,7 @@ function Editor({
 				return (
 					<LayoutLibrary
 						page={page}
+						exportLayout={() => download(page, exportName?.())}
 						paste={state.kind === 'paste'}
 						close={close}
 						defaultTarget={destination(page)}
@@ -817,7 +820,7 @@ function Editor({
 			label: wp.i18n.__('Export layout', 'siteorigin-panels'),
 			hidden: !layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels')),
 			icon: 'download',
-			run: () => download(page),
+			run: () => download(page, exportName?.()),
 			disabled: !page.rows.length,
 		},
 		{

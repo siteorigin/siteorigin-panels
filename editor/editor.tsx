@@ -18,7 +18,7 @@ import { retainPane } from './controls.ts';
 import { fieldPortal } from './field-portals.tsx';
 import { bool, detached, emptyPane, read, write, type Layout, type Page } from './layout.ts';
 import { ExistingContent, mayContainLayout } from './reconstruct.tsx';
-import { classicPage, decodeTransfer } from './transfer.ts';
+import { classicPage, decodeTransfer, exportStem } from './transfer.ts';
 import { Button, Message } from './ui.tsx';
 
 const { useState, useLayoutEffect } = wp.element;
@@ -321,6 +321,16 @@ function initialize(container: HTMLElement, options: Options) {
 					update(layout);
 				}}
 				source={isPost ? sourceContent : undefined}
+				exportName={
+					isPost
+						? () =>
+								exportStem(
+									parentForm?.querySelector<HTMLInputElement>('#title')?.value ??
+										'',
+									config.postId,
+								)
+						: undefined
+				}
 				convert={
 					isPost
 						? (next, layout) => {

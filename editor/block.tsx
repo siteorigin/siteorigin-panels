@@ -4,7 +4,8 @@ import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
 import { asGroup, transforms } from './blocks.ts';
 import { Builder, type Commands } from './builder.tsx';
-import { blockName, config, libraryLabel } from './config.ts';
+import { blockName, config, display, libraryLabel } from './config.ts';
+import { exportStem } from './transfer.ts';
 import { layoutPostId, PostContext, postNumber } from './context.ts';
 import { bool, read, targets, type Data, type Layout } from './layout.ts';
 import { Icon } from './ui.tsx';
@@ -76,6 +77,21 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	);
 	const actions = registry.dispatch('core/editor');
 	const canSave = !!editorId && editorId === postId && !!actions?.savePost;
+	function exportName() {
+		// Read at export time. Editing a page title or moving a whole group
+		// does not necessarily re-render the Layout block inside it.
+		const activeEditor = registry.select('core/editor');
+		const active = postNumber(activeEditor?.getCurrentPostId?.());
+		const title =
+			active && active === postId ? activeEditor.getEditedPostAttribute?.('title') : '';
+		const blocks = registry.select('core/block-editor');
+		const parents: string[] = blocks.getBlockParents?.(clientId) ?? [];
+		const path = [...parents, clientId].map(
+			(id, index) =>
+				blocks.getBlockOrder?.(index ? parents[index - 1] : '')?.indexOf(id) ?? -1,
+		);
+		return exportStem(typeof title === 'string' ? display(title) : '', postId, path);
+	}
 	const widgets =
 		(window as Window & { pagenow?: string }).pagenow === 'widgets'
 			? registry.dispatch('core/edit-widgets')
@@ -258,6 +274,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					commands={api}
 					owner={owner}
 					kind="block"
+					exportName={exportName}
 					otherLayouts={shared ? otherLayouts(registry, clientId, supports) : undefined}
 					toggleSelection={toggleSelection}
 					preview={!editingNow}
