@@ -192,3 +192,170 @@ test(
 		);
 	},
 );
+
+test(
+	'Gutenberg keeps audience rules on dynamic layouts and excludes hidden blocks from SEO requests',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		await page.route(
+			'https://cdn.jsdelivr.net/npm/@emoji-mart/data@latest/sets/15/native.json',
+			(route) =>
+				route.fulfill({
+					json: { categories: [], emojis: {}, aliases: {}, sheet: { cols: 0, rows: 0 } },
+				}),
+		);
+		const board = await gutenberg(page);
+		const batches = [];
+		page.on('request', (request) => {
+			if (
+				/siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)analysis\b/i.test(request.url()) &&
+				request.method() === 'POST'
+			)
+				batches.push(request.postDataJSON().layouts.map((item) => item.widgets[0].text));
+		});
+		const direct = 'Members-only news';
+		const child = 'Members-only notices';
+		const ordinary = 'Unrestricted stories';
+		const records = await page.evaluate(
+			({ name, direct, child, ordinary }) => {
+				const { createBlock: c, getBlockType } = wp.blocks;
+				const conditional = { disable_logged_out: true };
+				const active = Object.values(window.SiteOriginPanelsConfig.seo || {}).some(Boolean);
+				function data(text) {
+					return {
+						grids: [{ cells: 1 }],
+						grid_cells: [{ grid: 0, weight: 1 }],
+						widgets: [
+							{ text, panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 } },
+						],
+					};
+				}
+				const item = (text, settings) =>
+					c(name, {
+						panelsData: data(text),
+						siteoriginPremium: settings,
+						soFallback: active ? undefined : '<p>' + text + '</p>',
+					});
+				const first = item(direct, conditional);
+				const second = item(child);
+				const hasGroup = !!getBlockType('core/group')?.attributes?.siteoriginPremium;
+				const parent = hasGroup
+					? c('core/group', { siteoriginPremium: conditional }, [second])
+					: item(child, conditional);
+				const third = item(ordinary, { animation_type: 'pulse', disable_mobile: true });
+				const api = window.SiteOriginPanels;
+				const transform = getBlockType(name).transforms.to.find((t) =>
+					t.blocks.includes('core/group'),
+				);
+				function check(panelsData, siteoriginPremium) {
+					const attrs = { panelsData, siteoriginPremium };
+					const created = api.asGroup(api.read(panelsData), attrs);
+					return [transform.isMatch(attrs), created.name];
+				}
+				const row = data('Row');
+				row.grids[0].style = conditional;
+				const column = data('Column');
+				column.grid_cells[0].style = {
+					toggle_scheduling: { toggle_date_from: '2027-01-02' },
+				};
+				const widget = data('Event');
+				widget.widgets[0].panels_info.style = { toggle_user_role: { roles: ['editor'] } };
+				const pane = data('Nested');
+				pane.widgets[0].panels_data = JSON.stringify(widget);
+				const checks = [
+					check(data('Text'), conditional),
+					check(row),
+					check(column),
+					check(widget),
+					check(pane),
+					check(data('[toggle_visibility]Members[/toggle_visibility]')),
+				];
+				const ordinaryResult = check(data('Plain'), third.attributes.siteoriginPremium);
+				wp.data.dispatch('core/block-editor').resetBlocks([first, parent, third]);
+				// Core can still offer its generic Wrap in Group action. It
+				// must leave each restricted child as a dynamic Layout block.
+				const childType = (block) => {
+					const group = wp.blocks.switchToBlockType([block], 'core/group')?.[0];
+					return group?.innerBlocks[0]?.name ?? block.name;
+				};
+				return {
+					checks,
+					ordinaryResult,
+					converted: [
+						childType(first),
+						childType(hasGroup ? second : parent),
+						childType(third),
+					],
+					first: first.clientId,
+					parent: parent.clientId,
+					active,
+				};
+			},
+			{ name: blockName, direct, child, ordinary },
+		);
+		assert.deepEqual(records.checks, Array(6).fill([false, blockName]));
+		assert.deepEqual(records.ordinaryResult, [true, 'core/group']);
+		assert.deepEqual(records.converted, [blockName, blockName, 'core/columns']);
+		const projected = () =>
+			page.evaluate(() =>
+				SiteOriginPanels.analysis(wp.data.select('core/editor').getEditedPostContent()),
+			);
+		const checkText = async (expected, forbidden) => {
+			await page.waitForFunction(
+				({ expected, forbidden }) => {
+					const html = SiteOriginPanels.analysis(
+						wp.data.select('core/editor').getEditedPostContent(),
+					);
+					return (
+						expected.every((text) => html.includes(text)) &&
+						forbidden.every((text) => !html.includes(text))
+					);
+				},
+				{ expected, forbidden },
+			);
+			assert.doesNotMatch(await projected(), /panelsData|siteorigin-panels\/layout-block/);
+			const views = await page.evaluate(() =>
+				window.soPanelsBuilderView?.map?.((view) => view.layoutPreview),
+			);
+			assert.equal(views.length, 3);
+			for (const text of forbidden) assert.ok(!views.join('').includes(text));
+		};
+		await checkText([ordinary], [direct, child]);
+		if (records.active) assert.deepEqual(batches.flat(), [ordinary]);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		async function canConvert(expected) {
+			await control(board, 'More layout actions').click();
+			await page.locator('.sop-menu-host [role=menu]').waitFor();
+			assert.equal(
+				await page
+					.getByRole('menuitem', { name: 'Convert to WordPress blocks', exact: true })
+					.count(),
+				Number(expected),
+			);
+			await page.keyboard.press('Escape');
+		}
+		await canConvert(false);
+		async function hide(ids, hidden) {
+			await page.evaluate(
+				({ ids, hidden }) => {
+					const editor = wp.data.dispatch('core/block-editor');
+					for (const id of ids)
+						editor.updateBlockAttributes(id, {
+							siteoriginPremium: hidden ? { disable_logged_in: true } : {},
+						});
+				},
+				{ ids, hidden },
+			);
+		}
+		await hide([records.first, records.parent], false);
+		await checkText([ordinary, direct, child], []);
+		await canConvert(true);
+		await hide([records.first, records.parent], true);
+		await checkText([ordinary], [direct, child]);
+		await canConvert(false);
+		if (records.active) assert.deepEqual(batches.flat(), [ordinary, direct, child]);
+	},
+);

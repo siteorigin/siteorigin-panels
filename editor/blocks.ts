@@ -1,4 +1,5 @@
 import { make, only, type Block } from './block-data.ts';
+import { inheritedAudience, restrictedLayout } from './audience.ts';
 import { standalone, convertWidget } from './block-widgets.ts';
 import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './block-styles.ts';
 import { permissions } from './supports.ts';
@@ -75,8 +76,8 @@ function convertRows(page: Page, depth: number): Block[] {
 	});
 }
 
-// A Premium visibility rule belongs to the whole layout, including when
-// its content becomes core columns. Keep it on the new outer block.
+// Presentation settings belong to the whole layout, including when its
+// content becomes core columns. Keep them on the new outer block.
 const wrapperFields = ['anchor', 'className', 'align', 'metadata', 'lock', 'siteoriginPremium'];
 function sharedAttributes(source: Data) {
 	const attrs: Data = {};
@@ -84,7 +85,24 @@ function sharedAttributes(source: Data) {
 		if (source[key] !== undefined) attrs[key] = detached(source[key]);
 	return attrs;
 }
+// WordPress 5.9 calls transform() directly even when isMatch() rejected
+// the current block. Its second argument is the inner-block list. Match
+// the exact attributes object to find this block without confusing copies.
+function inheritedByAttributes(attributes: Data) {
+	const blocks = wp.data?.select?.('core/block-editor');
+	if (!blocks?.getBlockParents || !attributes.panelsData) return false;
+	const ids = blocks.getBlocksByName?.(blockName) ?? blocks.getClientIdsWithDescendants?.() ?? [];
+	return ids.some(
+		(id: string) =>
+			blocks.getBlockAttributes?.(id) === attributes && inheritedAudience(blocks, id),
+	);
+}
 export function asGroup(page: Page, attributes: Data = {}): Block {
+	// Public callers can bypass the transform picker. A restricted layout
+	// must remain a dynamic block even when the rule provider is disabled.
+	const data = write(page);
+	if (restrictedLayout(data, attributes.siteoriginPremium) || inheritedByAttributes(attributes))
+		return make(blockName, detached({ ...attributes, panelsData: data }));
 	// An older Group schema may have nowhere to store these settings.
 	// Keep the original block until that schema is registered again.
 	if (
@@ -92,7 +110,7 @@ export function asGroup(page: Page, attributes: Data = {}): Block {
 		!wp.blocks.getBlockType('core/group')?.attributes?.siteoriginPremium
 	)
 		return make('core/group', {}, [
-			make(blockName, detached({ ...attributes, panelsData: write(page) })),
+			make(blockName, detached({ ...attributes, panelsData: data })),
 		]);
 	return make('core/group', sharedAttributes(attributes), convertRows(page, 0));
 }
@@ -256,10 +274,16 @@ export const transforms = {
 		{
 			type: 'block',
 			blocks: ['core/group'],
-			isMatch: (attributes: Data) => {
+			isMatch: (attributes: Data, block?: { clientId?: string }) => {
 				try {
 					return (
 						permissions(config.builderSupports).revertToEditor &&
+						(!block?.clientId ||
+							!inheritedAudience(
+								wp.data.select('core/block-editor'),
+								block.clientId,
+							)) &&
+						!restrictedLayout(attributes.panelsData, attributes.siteoriginPremium) &&
 						!!read(attributes.panelsData).rows.length
 					);
 				} catch {

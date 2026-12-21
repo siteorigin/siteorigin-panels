@@ -39,7 +39,11 @@ Use **Copy** on a widget, column or row and **Paste** in the destination editor.
 
 If current WordPress blocks coexist with an older classic layout, use **View recovery options** to recover the older layout in a separate draft. Opening that link leaves the current document alone.
 
-Core blocks can preserve a simple button’s link settings and an image’s alternative text and tooltip. A linked headline, a button with an icon, responsive styles and custom widget fields may need a Widgets Bundle or Layout block. When a Premium condition on a Group or Layout limits the audience, the generated public HTML omits that layout. Its settings and editable content remain in the block data. Use WordPress access controls for confidential content.
+Core blocks can preserve a simple button’s link settings and an image’s alternative text and tooltip. A linked headline, a button with an icon, responsive styles and custom widget fields may need a Widgets Bundle or Layout block.
+
+If a Premium rule limits readers by account, role or date, Page Builder keeps the layout dynamic. The conversion command is unavailable for a restricted Layout, a child of a restricted Group or a layout containing restricted widgets. WordPress may still let you wrap the existing Layout in a Group. Device visibility and animation settings alone allow conversion.
+
+The generated public HTML and SEO analysis omit a Layout when the Layout or one of its parent Groups restricts the audience. Its settings and editable content remain in the block data. When a rule applies to an individual row, column or widget, the server projects the public portions for analysis. Use WordPress access controls for confidential content.
 
 The classic post editor saves a private recovery copy after applied changes. It waits for five quiet seconds and schedules a save at least every 30 seconds during continuous editing. A copy can expire after 24 hours or earlier if the host clears temporary data. The editor offers restore, download and discard controls, and warns about a newer saved page. It never silently restores or publishes a copy. Gutenberg, the Customizer, sidebars and nested fields use their host’s save mechanisms. If the layout cannot be read safely, download the original data before trying to repair it.
 
@@ -72,7 +76,7 @@ Set a field’s optional `supports` prop or put an escaped JSON object in `data-
 
 Use `SiteOriginPanels.get(element)` for an existing host or `SiteOriginPanels.mount(element, { value, onChange })` to mount explicitly. The returned controller exposes `getData()`, `setData(layout)`, `undo()`, `redo()`, `displayAddRowDialog()`, `displayAddWidgetDialog()`, `displayAddPrebuiltDialog()`, `displayHistoryDialog()`, `displayLiveEditor()` and `remove()`. Getters return snapshots. Use `setData` to make a change. Older consumers can read `window.soPanelsBuilderView` on a classic post page or retrieve `builderView` from the host’s jQuery data. The adapter implements the data and event methods used by these integrations. It does not expose the old Backbone view tree.
 
-`read(layout)` validates and creates an editor model. `write(model)` reconstructs the saved structure. `asGroup(model, blockAttributes)` creates a Gutenberg Group. `fromBlocks(blocks)` returns a SiteOrigin Layout block. These conversions require WordPress’s registered block types. `analysis(markup)` replaces known Layout blocks with the latest analysis content while keeping surrounding markup.
+`read(layout)` validates and creates an editor model. `write(model)` reconstructs the saved structure. `asGroup(model, blockAttributes)` creates a Gutenberg Group for an eligible layout. Pass the original block attributes to retain its settings and check the returned block name. When reader conditions must be preserved the result is a SiteOrigin Layout block. `fromBlocks(blocks)` also returns a SiteOrigin Layout block. These conversions require WordPress’s registered block types. `analysis(markup)` replaces known Layout blocks with public analysis content and omits restricted groups containing those blocks.
 
 ## Extend the editor
 

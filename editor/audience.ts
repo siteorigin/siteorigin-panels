@@ -1,0 +1,112 @@
+import { fields } from './layout.ts';
+
+function present(value: unknown) {
+	if (!value || value === '0') return false;
+	return typeof value !== 'object' || !!Object.keys(value).length;
+}
+
+function enabled(value: unknown) {
+	return present(value) && value !== 'false' && value !== 'off' && value !== 'no';
+}
+
+function active(group: unknown) {
+	const settings = fields(group);
+	return enabled(settings.enabled ?? settings.state ?? group);
+}
+
+/** Keep in sync with Audience::conditional. Screen sizes and animations
+ * apply to the presentation. Account, role and date rules affect readers. */
+export function conditional(options: unknown) {
+	if (!options || typeof options !== 'object') return false;
+	const settings = fields(options);
+	if (
+		enabled(settings.disable_logged_in) ||
+		enabled(settings.disable_logged_out) ||
+		enabled(settings.disable_row) ||
+		enabled(settings.disable_widget)
+	)
+		return true;
+	const roles = fields(settings.toggle_user_role);
+	if (
+		present(roles.roles ?? settings.toggle_user_role_roles) &&
+		active(settings.toggle_user_role)
+	)
+		return true;
+	if (settings.toggle_scheduling != null && !active(settings.toggle_scheduling)) return false;
+	const dates = fields(settings.toggle_scheduling);
+	return ['toggle_date_from', 'toggle_date_to'].some((key) =>
+		present(settings['toggle_scheduling_' + key] ?? dates[key] ?? settings[key]),
+	);
+}
+
+/** Scan the exact serialized comments, without invoking block registrations or
+ * reserializing a neighbour that belongs to another plugin. */
+export function* markers(markup: string) {
+	let position = 0;
+	while (position < markup.length) {
+		const start = markup.indexOf('<!--', position);
+		if (start === -1) break;
+		const close = markup.indexOf('-->', start + 4);
+		if (close === -1) break;
+		position = close + 3;
+		const text = markup.slice(start + 4, close).trim();
+		const match = /^(\/?)wp:([\w-]+(?:\/[\w-]+)?)(?=\s|\/|$)/.exec(text);
+		if (!match) continue;
+		const single = text.endsWith('/');
+		yield {
+			start,
+			end: position,
+			name: match[2],
+			closing: !!match[1],
+			single,
+			header: text.slice(match[0].length, single ? -1 : undefined).trim(),
+		};
+	}
+}
+
+export function restrictedHeader(header: string) {
+	if (!header.includes('siteoriginPremium')) return false;
+	try {
+		return conditional(JSON.parse(header)?.siteoriginPremium);
+	} catch {
+		return false;
+	}
+}
+
+/** Layout widgets, repeaters and WordPress blocks may store a second document
+ * as a JSON string. Inspect each without modifying it or evaluating markup. */
+export function containsAudience(value: unknown, depth = 0): boolean {
+	if (depth > 96) return true;
+	if (typeof value === 'string') {
+		if (/(?:^|[^\[])\[\/?toggle_visibility(?=[\s/\]])[^\]]*\]/i.test(value)) return true;
+		if (!value.includes('toggle_') && !value.includes('disable_')) return false;
+		if (/^\s*[\[{"]/.test(value)) {
+			try {
+				return containsAudience(JSON.parse(value), depth + 1);
+			} catch {
+				// A widget can contain literal text followed by valid blocks.
+			}
+		}
+		if (value.includes('wp:') && value.includes('siteoriginPremium'))
+			for (const entry of markers(value)) if (restrictedHeader(entry.header)) return true;
+		return false;
+	}
+	if (!value || typeof value !== 'object') return false;
+	const data = fields(value);
+	if (conditional(data.style) || conditional(data.siteoriginPremium)) return true;
+	return Object.values(value).some((item) => containsAudience(item, depth + 1));
+}
+
+export function restrictedLayout(value: unknown, settings: unknown) {
+	return conditional(settings) || containsAudience(value);
+}
+
+type Blocks = {
+	getBlockParents?: (id: string) => string[];
+	getBlockAttributes?: (id: string) => { siteoriginPremium?: unknown } | undefined;
+};
+export function inheritedAudience(blocks: Blocks | undefined, clientId: string) {
+	return !!blocks
+		?.getBlockParents?.(clientId)
+		?.some((id) => conditional(blocks.getBlockAttributes?.(id)?.siteoriginPremium));
+}

@@ -3,6 +3,7 @@ import { permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
 import { asGroup, transforms } from './blocks.ts';
+import { inheritedAudience, restrictedLayout } from './audience.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, display, libraryLabel } from './config.ts';
 import { exportStem } from './transfer.ts';
@@ -51,6 +52,10 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 	wp.element.useEffect(() => blockView(clientId, owner), [clientId, owner]);
 	const data = attributes.panelsData ?? false;
 	const stats = wp.element.useMemo(() => describe(data), [data]);
+	const protectedContent = wp.element.useMemo(
+		() => restrictedLayout(data, attributes.siteoriginPremium),
+		[data, attributes.siteoriginPremium],
+	);
 	const filled = !!stats?.rows;
 	const [editing, switchEditor] = useState(
 		!filled || config.settings['layout-block-default-mode'] === 'edit',
@@ -160,11 +165,13 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 			const root = blocks.getBlockRootClientId?.(clientId);
 			return (
 				supports.revertToEditor &&
+				!protectedContent &&
+				!inheritedAudience(blocks, clientId) &&
 				blocks.canRemoveBlock?.(clientId) !== false &&
 				blocks.canInsertBlockType?.('core/group', root) !== false
 			);
 		},
-		[clientId, supports.revertToEditor],
+		[clientId, supports.revertToEditor, protectedContent],
 	);
 	return (
 		<div {...props}>

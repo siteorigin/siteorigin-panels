@@ -1,9 +1,13 @@
 import { read, write, type Layout } from './layout.ts';
+import { containsAudience, markers, restrictedHeader } from './audience.ts';
 
 export type Fragment = { key: string; layout?: Layout; fallback: string };
 export type Document = (string | Fragment)[];
 
 export function fragment(data: unknown, fallback = ''): Fragment {
+	// A saved preview can predate a new visibility rule. Let the server
+	// project just the public rows, columns and widgets in that case.
+	if (fallback && (containsAudience(data) || containsAudience(fallback))) fallback = '';
 	try {
 		const layout = write(read(data, false));
 		return { key: JSON.stringify(layout), layout, fallback };
@@ -13,7 +17,7 @@ export function fragment(data: unknown, fallback = ''): Fragment {
 	}
 }
 
-const prefix = /^\/?wp:siteorigin-panels\/layout-block(?=\s|$)/;
+const layoutName = 'siteorigin-panels/layout-block';
 function decode(text: string, fallback: string) {
 	try {
 		const fields = JSON.parse(text || '{}');
@@ -39,34 +43,52 @@ export function parts(source: string): Document {
 	if (!source.includes('wp:siteorigin-panels/layout-block')) return [source];
 	const result: Document = [];
 	let start = 0;
-	let cursor = 0;
 	let depth = 0;
 	let opening = 0;
 	let body = 0;
 	let header = '';
-	while (cursor < source.length) {
-		const left = source.indexOf('<!--', cursor);
-		if (left === -1) break;
-		const end = source.indexOf('-->', left + 4);
-		if (end === -1) break;
-		cursor = end + 3;
-		const text = source.slice(left + 4, end).trim();
-		const tag = text.match(prefix)?.[0];
-		if (!tag) continue;
-		if (tag.startsWith('/')) {
+	let hidden: { start: number; depth: number; layouts: number } | undefined;
+	function endHidden(end: number) {
+		if (hidden?.layouts) {
+			result.push(source.slice(start, hidden.start));
+			// AIOSEO indexes builder views by their original positions. Keep
+			// a slot per hidden layout, without its data or a cached fallback.
+			for (let i = 0; i < hidden.layouts; i++) result.push({ key: '', fallback: '' });
+			start = end;
+		}
+		hidden = undefined;
+		depth = 0;
+	}
+	for (const entry of markers(source)) {
+		const { start: left, end: cursor, closing, single } = entry;
+		const layout = entry.name === layoutName;
+		if (!hidden && !depth && !closing && (layout || !single) && restrictedHeader(entry.header))
+			hidden = { start: left, depth: 0, layouts: 0 };
+		if (hidden) {
+			if (layout) {
+				if (!closing && !depth) hidden.layouts++;
+				if (!single) depth = Math.max(0, depth + (closing ? -1 : 1));
+			}
+			if (!single) hidden.depth += closing ? -1 : 1;
+			if (!hidden.depth) endHidden(cursor);
+			continue;
+		}
+		if (!layout) continue;
+		if (closing) {
 			if (!depth || --depth) continue;
 			result.push(source.slice(start, opening), decode(header, source.slice(body, left)));
 			start = cursor;
-		} else if (text.endsWith('/')) {
+		} else if (single) {
 			if (depth) continue;
-			result.push(source.slice(start, left), decode(text.slice(tag.length, -1).trim(), ''));
+			result.push(source.slice(start, left), decode(entry.header, ''));
 			start = cursor;
 		} else if (!depth++) {
 			opening = left;
 			body = cursor;
-			header = text.slice(tag.length).trim();
+			header = entry.header;
 		}
 	}
+	if (hidden) endHidden(source.length);
 	result.push(source.slice(start));
 	return result;
 }

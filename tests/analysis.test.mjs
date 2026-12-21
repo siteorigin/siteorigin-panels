@@ -62,3 +62,74 @@ test('SEO rendering batches unique layouts and caches even an intentionally empt
 	);
 	assert.equal(groups[0][0], items[1]);
 });
+
+test('A hidden group and a hidden Layout keep their positions without exposing the original fallback', () => {
+	const rule = { disable_logged_out: true };
+	const open = '<!-- wp:group {"siteoriginPremium":{"disable_logged_out":true}} -->';
+	const wrapped =
+		'<!-- wp:group --><div>' +
+		block({ panelsData: page('Inside') }) +
+		'</div><!-- /wp:group -->';
+	const end = '<!-- /wp:group -->';
+	const one =
+		start({ panelsData: page('Direct'), siteoriginPremium: rule }) + '<p>Direct.</p>' + close;
+	const outside = '<!-- wp:paragraph --><p>Outside.</p><!-- /wp:paragraph -->';
+	const unrelated = open + '<!-- wp:sowb/button {"widgetData":{"text":"Separate"}} /-->' + end;
+	const source =
+		outside +
+		open +
+		'<p>Members.</p>' +
+		wrapped +
+		one +
+		end +
+		one +
+		block({ panelsData: page('Public') }) +
+		unrelated;
+	const doc = parts(source);
+	assert.deepEqual(
+		layouts(doc).map((item) => item.layout?.grids[0].label),
+		[undefined, undefined, undefined, 'Public'],
+	);
+	assert.deepEqual(
+		missing(doc, new Map()).map((batch) => batch.map((item) => item.layout.grids[0].label)),
+		[['Public']],
+	);
+	const html = replaceLayouts(doc, (item) => item.layout?.grids[0].label ?? item.fallback);
+	assert.equal(html, outside + 'Public' + unrelated);
+	assert.equal(
+		sections(doc, (item) => item.layout?.grids[0].label ?? item.fallback).join(''),
+		html,
+	);
+	assert.equal(
+		replaceLayouts(parts(open + wrapped), (item) => item.fallback),
+		'',
+	);
+});
+
+test('Identical data in different audiences cannot reuse a hidden preview, even with a warm cache', () => {
+	const data = page('Shared');
+	const allowed = block({ panelsData: data });
+	const hidden = block({ panelsData: data, siteoriginPremium: { disable_logged_in: 1 } });
+	const doc = parts(hidden + allowed + hidden);
+	const cache = new Map([[fragment(data).key, 'Public']]);
+	assert.deepEqual(missing(doc, cache), []);
+	assert.deepEqual(
+		sections(doc, (item) => cache.get(item.key) ?? item.fallback),
+		['', 'Public', ''],
+	);
+});
+
+test('A conditional widget keeps its server-side public siblings without trusting an old fallback', () => {
+	const data = page('Parent');
+	data.widgets.push({
+		text: 'Private',
+		panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text', style: { disable_widget: '1' } },
+	});
+	const doc = parts(start({ panelsData: data }) + 'Old preview' + close);
+	assert.equal(layouts(doc)[0].fallback, '');
+	assert.equal(missing(doc, new Map())[0][0].layout.widgets[0].text, 'Private');
+	assert.equal(
+		fragment(page('Clean'), '[toggle_visibility]Members only[/toggle_visibility]').fallback,
+		'',
+	);
+});
