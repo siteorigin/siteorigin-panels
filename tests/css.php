@@ -5,6 +5,7 @@ use SiteOrigin\Panels\Styles;
 
 require_once __DIR__ . '/../src/Layout.php';
 require_once __DIR__ . '/../src/Css.php';
+require_once __DIR__ . '/../src/Spacing.php';
 require_once __DIR__ . '/../src/Styles.php';
 require_once __DIR__ . '/../src/Grid.php';
 
@@ -42,4 +43,9 @@ $bounds = new Css( true );
 $bounds->add_css( '.min', array( 'display' => 'block' ), ':900' );
 $bounds->add_css( '.both', array( 'display' => 'flex' ), '800:600' );
 cssCheck( $bounds->get_css(), '@media(min-width:900px){.min{display:block}}@media(max-width:800px) and (min-width:600px){.both{display:flex}}' );
+$wide = new Css( true );
+$wide->add_css( '.item', array( 'color' => 'blue' ), Css::maximum( 1920 ) );
+$wide->add_css( '.item', array( 'color' => 'green' ), 2160 );
+$wide->add_css( '.item', array( 'color' => 'red' ) );
+cssCheck( $wide->get_css(), '.item{color:red}@media(max-width:2160px){.item{color:green}}@media(max-width:1920px){.item{color:blue}}' );
 echo "CSS tests passed\n";

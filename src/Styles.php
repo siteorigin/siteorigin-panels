@@ -6,7 +6,15 @@ namespace SiteOrigin\Panels;
  * a short track list. Existing theme and add-on selectors continue to work.
  */
 final class Styles {
+	use Spacing;
+
 	public function __construct() {
+		$this->registerSpacing();
+		foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
+			$hook = "siteorigin_panels_inside_{$scope}_before";
+			add_filter( $hook, array( $this, 'add_overlay' ), 10, 2 );
+			add_filter( $hook, array( $this, 'maybe_add_background_alt' ), 10, 2 );
+		}
 		foreach ( array( 'cell', 'widget' ) as $scope ) {
 			add_filter( 'siteorigin_panels_' . $scope . '_style_css', array( $this, 'heading_color_css' ), 10, 2 );
 		}
@@ -89,10 +97,45 @@ final class Styles {
 	}
 
 	public static function has_overlay( $context ) {
-		$style = $context['style'] ?? array();
+		return self::imageOverlay( $context['style'] ?? array() ) || apply_filters( 'siteorigin_panels_overlay', false, $context );
+	}
+
+	private static function imageOverlay( $style ): bool {
 		return isset( $style['background_image_opacity'] ) && is_numeric( $style['background_image_opacity'] ) &&
 			(float) $style['background_image_opacity'] < 100 &&
 			( ! empty( $style['background_image_attachment'] ) || ! empty( $style['background_image_attachment_fallback'] ) );
+	}
+
+	public function add_overlay( $html, $context ) {
+		$custom = (bool) apply_filters( 'siteorigin_panels_overlay', false, $context );
+		if ( ! $custom && ! self::imageOverlay( $context['style'] ?? array() ) ) {
+			return $html;
+		}
+		// The original Premium video module prints its media directly in the callback.
+		$content = Html::capture(
+			static function () use ( $context, $custom ) {
+				$extra = apply_filters( 'siteorigin_panels_overlay_content', '', $context, $custom );
+				if ( is_string( $extra ) ) {
+					echo $extra;
+				}
+			}
+		);
+		// The image layer uses the wrapper pseudo-element. Only extensions need real markup.
+		if ( $custom || $content !== '' ) {
+			$html .= '<div class="panel-background-overlay" aria-hidden="true">' . $content . '</div>';
+		}
+		return $html;
+	}
+
+	public function maybe_add_background_alt( $before, $context ) {
+		$style = $context['style'] ?? array();
+		$text  = $style['background_image_alt'] ?? '';
+		if ( is_string( $text ) && trim( $text ) !== '' && ( ! empty( $style['background_image_attachment'] ) || ! empty( $style['background_image_attachment_fallback'] ) ) ) {
+			$hook    = current_filter();
+			$kind    = strpos( $hook, 'inside_row' ) !== false ? 'row' : ( strpos( $hook, 'inside_cell' ) !== false ? 'cell' : 'widget' );
+			$before .= '<span class="so-panels-background-alt so-sr-only ' . $kind . '">' . esc_html( $text ) . '</span>';
+		}
+		return $before;
 	}
 
 	public static function backgroundUrl( $source ): string {
@@ -114,7 +157,7 @@ final class Styles {
 			}
 			$mode  = $style['background_display'] ?? 'tile';
 			$image = 'url("' . $url . '")';
-			if ( self::has_overlay( array( 'style' => $style ) ) ) {
+			if ( self::imageOverlay( $style ) ) {
 				$css['--so-image']   = $image;
 				$css['--so-opacity'] = max( 0, (float) $style['background_image_opacity'] ) / 100;
 			} else {
@@ -170,9 +213,6 @@ final class Styles {
 		}
 		if ( self::is_background_parallax( $style['background_display'] ?? '' ) ) {
 			$classes[] = 'so-parallax';
-		}
-		if ( ! empty( $style['background_image_alt'] ) && is_string( $style['background_image_alt'] ) ) {
-			$attrs['aria-label'] = $style['background_image_alt'];
 		}
 		$attrs['class'] = $classes;
 		return $attrs;
@@ -230,11 +270,11 @@ final class Styles {
 			return '';
 		}
 		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
-			$inline = self::general_style_css( array(), $style );
-			if ( ! empty( $attrs['data-bg'] ) ) {
-				$inline = Backgrounds::defer( $inline, $style );
+			self::full_width_stretched_legacy_padding( $style, 'padding' );
+			$padding = self::length( $style['padding'] ?? null );
+			if ( $padding !== '' ) {
+				$attrs['style'] = 'padding:' . $padding . ';' . ( $attrs['style'] ?? '' );
 			}
-			$attrs['style'] = Css::declarations( $inline ) . ';' . ( $attrs['style'] ?? '' );
 		}
 		$classes        = array_merge( (array) ( $attrs['class'] ?? array() ), array( "panel-$section-style", "panel-$section-style-for-$key" ) );
 		$attrs['class'] = apply_filters( "siteorigin_panels_{$section}_style_classes", $classes, $attrs, $style );
@@ -259,7 +299,14 @@ final class Styles {
 		if ( isset( $style['border_radius'] ) ) {
 			$css['border-radius'] = self::length( $style['border_radius'] );
 		}
-		return self::spacing( $css, $style, '' );
+		if ( ! empty( $style['full_height'] ) && has_filter( 'siteorigin_panels_row_style_full_height' ) ) {
+			$css['min-height'] = apply_filters( 'siteorigin_panels_row_style_full_height', '100vh' );
+		}
+		if ( ! siteorigin_panels_setting( 'inline-styles' ) && isset( $style['padding'] ) ) {
+			self::full_width_stretched_legacy_padding( $style, 'padding' );
+			$css['padding'] = self::length( $style['padding'] );
+		}
+		return $css;
 	}
 
 	public static function heading_color_css( $css, $style ) {
@@ -271,11 +318,14 @@ final class Styles {
 	}
 
 	private static function spacing( array $css, array $style, string $prefix ): array {
-		foreach ( array( 'padding', 'margin' ) as $key ) {
-			$value = self::length( $style[ $prefix . $key ] ?? '' );
-			if ( $value !== '' ) {
-				$css[ $key ] = $value;
-			}
+		$key = $prefix . 'padding';
+		if ( isset( $style[ $key ] ) ) {
+			self::full_width_stretched_legacy_padding( $style, $key );
+			$css['padding'] = self::responsiveLength( $style[ $key ] );
+		}
+		if ( ( $style['background_display'] ?? '' ) === 'fixed' &&
+			( ! empty( $style['background_image_attachment'] ) || ! empty( $style['background_image_attachment_fallback'] ) ) ) {
+			$css['background-attachment'] = 'scroll';
 		}
 		return $css;
 	}
@@ -289,19 +339,14 @@ final class Styles {
 	}
 
 	public static function add( Css $sheet, string $selector, string $scope, array $style ) {
-		if ( $scope === 'row' && ( $style['row_stretch'] ?? '' ) === 'full-stretched' ) {
-			foreach ( array( 'padding', 'tablet_padding', 'mobile_padding' ) as $field ) {
-				self::full_width_stretched_legacy_padding( $style, $field );
-			}
-		}
 		$target  = $selector . ( $sheet->compact() ? '>' : '> ' ) . '.panel-' . $scope . '-style';
 		$heading = false;
 		$devices = array( '' => 1920 );
-		if ( siteorigin_panels_setting( 'tablet-layout' ) ) {
-			$devices['tablet_'] = Settings::width( 'tablet' );
+		if ( siteorigin_panels_setting( 'responsive' ) && siteorigin_panels_setting( 'tablet-layout' ) && Settings::width( 'tablet' ) > Settings::width( 'mobile' ) ) {
+			$devices['tablet_'] = Settings::width( 'tablet' ) . ':' . ( Settings::width( 'mobile' ) + 1 );
 		}
 		if ( siteorigin_panels_setting( 'responsive' ) ) {
-			$devices['mobile_'] = Settings::width( 'mobile' );
+			$devices['mobile_'] = Css::maximum( Settings::width( 'mobile' ) );
 		}
 		foreach ( $devices as $prefix => $width ) {
 			$method = 'general_style_' . $prefix . 'css';

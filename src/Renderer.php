@@ -98,9 +98,11 @@ class Renderer {
 				function () use ( $attrs, $layout_data, $id, $data, $theme ) {
 					echo Html::div( $attrs );
 					echo apply_filters( 'siteorigin_panels_before_content', '', $data, $id );
+					$remaining = count( $layout_data );
 					foreach ( $layout_data as $index => $row ) {
+						--$remaining;
 						if ( is_array( $row ) && apply_filters( 'siteorigin_panels_output_row', true, $row, $index, $data, $id ) ) {
-							$this->row( $row, $index, $id, $data, $theme );
+							$this->row( $row, $index, $id, $data, $theme, $remaining === 0 );
 						}
 					}
 					echo apply_filters( 'siteorigin_panels_after_content', '', $data, $id );
@@ -124,7 +126,7 @@ class Renderer {
 		}
 	}
 
-	private function row( array $row, $index, $id, array $data, $theme ) {
+	private function row( array $row, $index, $id, array $data, $theme, $last ) {
 		$key      = $id . '-' . Layout::identifier( $index );
 		$style    = (array) ( $row['style'] ?? array() );
 		$wrapper  = Styles::wrapper( 'row', $style, $key );
@@ -142,6 +144,12 @@ class Renderer {
 			'data-so-row' => $index,
 			'class'       => Html::tokens( apply_filters( 'siteorigin_panels_row_classes', $classes, $row ) ),
 		);
+		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
+			$margin = Styles::rowMargin( $row, $index, $data, $id, $last );
+			if ( $margin !== '' ) {
+				$attrs['style'] = 'margin-bottom:' . $margin;
+			}
+		}
 		$attrs = apply_filters( 'siteorigin_panels_row_attributes', $attrs, $row );
 		echo apply_filters( 'siteorigin_panels_before_row', '', $row, $attrs );
 		echo Html::div( $attrs ), $wrapper;
@@ -232,16 +240,25 @@ class Renderer {
 		if ( Styles::has_overlay( $widget_info ) ) {
 			$classes[] = 'panel-has-overlay';
 		}
-		$classes                = apply_filters( 'siteorigin_panels_widget_classes', $classes, $class, $instance, $widget_info );
-		$attributes             = apply_filters(
-			'siteorigin_panels_widget_attributes',
-			array(
-				'id'         => $key,
-				'class'      => Html::tokens( $classes ),
-				'data-index' => $widget_info['widget_index'] ?? $widget_info['id'] ?? $widget_index,
-			),
-			$widget_info
+		$classes    = apply_filters( 'siteorigin_panels_widget_classes', $classes, $class, $instance, $widget_info );
+		$attributes = array(
+			'id'         => $key,
+			'class'      => Html::tokens( $classes ),
+			'data-index' => $widget_info['widget_index'] ?? $widget_info['id'] ?? $widget_index,
 		);
+		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
+			$margin = Styles::length( $widget_info['style']['margin'] ?? null );
+			if ( $margin !== '' ) {
+				$attributes['style'] = 'margin:' . $margin;
+			} elseif ( ! $is_last ) {
+				$gap   = Styles::length( siteorigin_panels_setting( 'margin-bottom' ), '30px' );
+				$space = Styles::length( apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $gap, false, false, array(), $post_id ) );
+				if ( $space !== '' ) {
+					$attributes['style'] = 'margin-bottom:var(--so-widget-gap,' . $space . ')';
+				}
+			}
+		}
+		$attributes             = apply_filters( 'siteorigin_panels_widget_attributes', $attributes, $widget_info );
 		$parts                  = explode( '{{title}}', wp_kses_post( (string) siteorigin_panels_setting( 'title-html' ) ), 2 );
 		$args                   = apply_filters(
 			'siteorigin_panels_widget_args',

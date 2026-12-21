@@ -1,0 +1,128 @@
+<?php
+/** Test the public extension callbacks against real WordPress markup and CSS. */
+use SiteOrigin\Panels\Html;
+use SiteOrigin\Panels\Plugin;
+use SiteOrigin\Panels\Settings;
+use SiteOrigin\Panels\Styles;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
+	throw new RuntimeException( 'Use a local administrator test account.' );
+}
+$checks   = 0;
+$expect   = static function ( $ok, $note ) use ( &$checks ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $note );
+	}
+	++$checks;
+};
+$config   = array(
+	'legacy-layout' => 'never',
+	'responsive'    => true,
+	'tablet-layout' => true,
+	'mobile-width'  => 740,
+	'tablet-width'  => 980,
+	'inline-styles' => false,
+);
+$options  = static function ( $current ) use ( &$config ) {
+	return $config + $current;
+};
+$settings = Settings::single();
+add_filter( 'siteorigin_panels_settings', $options, 100 );
+$settings->clear_cache();
+$style = array(
+	'background_image_alt'                 => 'Green & gold hillside',
+	'background_image_attachment_fallback' => home_url( '/test.jpg' ),
+	'background_display'                   => 'fixed',
+	'background_image_opacity'             => 5,
+);
+$data  = array(
+	'grids'      => array(
+		array(
+			'cells' => 2,
+			'style' => array(
+				'gutter'             => '0',
+				'mobile_cell_margin' => '0',
+			) + $style,
+		),
+	),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 1,
+			'style'  => $style,
+		),
+		array(
+			'grid'   => 0,
+			'weight' => 3,
+		),
+	),
+	'widgets'    => array(),
+);
+foreach ( array( 0, 1 ) as $ci ) {
+	$data['widgets'][] = array(
+		'text'        => 'Trail ' . $ci,
+		'panels_info' => array(
+			'grid'  => 0,
+			'cell'  => $ci,
+			'class' => 'WP_Widget_Text',
+			'style' => $ci ? array() : $style + array(
+				'tablet_margin' => '0',
+				'mobile_margin' => '4px',
+				'margin'        => '8px',
+			),
+		),
+	);
+}
+$filter    = static function ( $content, $node, $custom ) {
+	echo '<i class="extra-layer"></i>';
+	return $content . '<span class="after-layer"></span>';
+};
+$indexes   = array();
+$arguments = static function ( $css, $decor, $row, $ri, $cell, $ci, $widget, $wi, $layout, $id ) use ( &$indexes ) {
+	$indexes[] = array( $ri, $ci, $wi, $id, $widget['text'], count( $row['cells'] ), $cell['weight'], count( $layout['widgets'] ) );
+	return $css;
+};
+try {
+	$renderer = Plugin::renderer();
+	$body     = $renderer->render( 'coast', false, $data );
+	$expect( substr_count( $body, 'Green &amp; gold hillside' ) === 3, 'Announce each background once.' );
+	$expect( strpos( $body, 'panel-background-overlay' ) === false, 'The image alone needs no additional overlay element.' );
+	add_filter( 'siteorigin_panels_overlay_content', $filter, 10, 3 );
+	$withLayers = $renderer->render( 'coast', false, $data );
+	$expect( substr_count( $withLayers, 'class="panel-background-overlay" aria-hidden="true"><i class="extra-layer"></i><span class="after-layer"></span></div>' ) === 3, 'Printed and returned overlay content stays inside the layer.' );
+	remove_filter( 'siteorigin_panels_overlay_content', $filter );
+	$expect( Styles::single()->maybe_add_background_alt( 'same', array( 'style' => array( 'background_image_alt' => 'No image' ) ) ) === 'same', 'Ignore descriptions for missing images.' );
+	add_filter( 'siteorigin_panels_css_widget_css', $arguments, 19, 10 );
+	$css = $renderer->generate_css( 'coast', $data );
+	remove_filter( 'siteorigin_panels_css_widget_css', $arguments, 19 );
+	$expect( $indexes === array( array( 0, -1, 0, 'coast', 'Trail 0', 2, 1.0, 2 ), array( 0, 0, 0, 'coast', 'Trail 1', 2, 3.0, 2 ) ), 'Keep historical widget callback argument order and offsets.' );
+	foreach ( array( '--so-opacity:0.05', '--so-row-gap:0', '25% - 0px', 'background-attachment:fixed', 'background-attachment:scroll', '(max-width:980px) and (min-width:741px)', '#panel-coast-0-0-0{margin:0}', '#panel-coast-0-0-0{margin:4px}', '#panel-coast-0-0-0{margin:8px}' ) as $item ) {
+		$expect( strpos( $css, $item ) !== false, 'Missing rule ' . $item );
+	}
+	$config['responsive'] = false;
+	$settings->clear_cache();
+	$expect( strpos( $renderer->generate_css( 'coast', $data ), '@media' ) === false, 'Responsive layout disabled.' );
+	if ( defined( 'SITEORIGIN_PREMIUM_VERSION' ) ) {
+		$context = array(
+			'style' => array(
+				'video_background_fallback'  => home_url( '/demo.mp4' ),
+				'video_background_opacity'   => 76,
+				'video_background_play_once' => 1,
+			),
+		);
+		if ( apply_filters( 'siteorigin_panels_overlay', false, $context ) ) {
+			$video = Html::capture(
+				static function () use ( $context ) {
+					echo apply_filters( 'siteorigin_panels_inside_row_before', '', $context );
+				}
+			);
+			$expect( preg_match( '/^<div class="panel-background-overlay"[^>]*><div class="so-premium-video-background".*?<video\b.*?demo\.mp4.*?<\/video><\/div><\/div>$/s', trim( $video ) ), 'Original Premium video must stay inside the overlay.' );
+		}
+	}
+} finally {
+	remove_filter( 'siteorigin_panels_overlay_content', $filter );
+	remove_filter( 'siteorigin_panels_css_widget_css', $arguments, 19 );
+	remove_filter( 'siteorigin_panels_settings', $options, 100 );
+	$settings->clear_cache();
+}
+WP_CLI::success( "$checks layout styling checks passed." );

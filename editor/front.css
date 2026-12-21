@@ -14,6 +14,7 @@
 
 :where(.panel-layout) {
 	--so-widget-gap: 30px;
+	--so-last-gap: 0px;
 	/* Preserve word-sized intrinsic widths in third-party flex layouts. */
 	overflow-wrap: break-word;
 }
@@ -62,7 +63,7 @@
 	margin-block-end: var(--so-widget-gap);
 }
 .panel-layout .so-panel.panel-last-child {
-	margin-block-end: 0;
+	margin-block-end: var(--so-last-gap);
 }
 :where(.panel-layout) :is(img, video, iframe) {
 	max-inline-size: 100%;
@@ -142,9 +143,30 @@
 	min-block-size: 100vh;
 	min-block-size: 100svh;
 }
-:where(.panel-layout) .so-layered {
+:where(.panel-layout) :is(.so-layered, .panel-has-overlay) {
 	position: relative;
 	isolation: isolate;
+}
+:where(.panel-layout) .so-layered {
+	--so-image: none;
+	--so-opacity: 1;
+}
+:where(.panel-layout) .panel-background-overlay {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	z-index: -1;
+	pointer-events: none;
+	border-radius: inherit;
+}
+:where(.panel-layout) .so-panels-background-alt {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	clip-path: inset(50%);
 }
 :where(.panel-layout) .so-layered::before {
 	position: absolute;

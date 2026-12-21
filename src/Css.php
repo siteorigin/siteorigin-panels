@@ -91,13 +91,18 @@ class Css {
 		}
 	}
 
+	/** The PHP API reserves plain 1920 for unconditional declarations. A configured breakpoint can be the same width. */
+	public static function maximum( int $width ) {
+		return $width === 1920 ? '1920:0' : $width;
+	}
+
 	/** Media keys may name a maximum, a maximum and minimum, or only a minimum. */
 	private function media( $width, string $body ): string {
 		$bounds = explode( ':', (string) $width, 2 );
 		$max    = (int) $bounds[0];
 		$min    = (int) ( $bounds[1] ?? 0 );
 		$query  = array();
-		if ( $max && $max < 1920 ) {
+		if ( $max && (string) $width !== '1920' ) {
 			$query[] = '(max-width:' . $max . 'px)';
 		}
 		if ( $min ) {
@@ -114,7 +119,9 @@ class Css {
 		usort(
 			$screens,
 			static function ( $a, $b ) {
-				return ( (int) $b ?: 1919 ) <=> ( (int) $a ?: 1919 );
+				$a = (string) $a === '1920' ? PHP_INT_MAX : ( (int) $a ?: PHP_INT_MAX - 1 );
+				$b = (string) $b === '1920' ? PHP_INT_MAX : ( (int) $b ?: PHP_INT_MAX - 1 );
+				return $b <=> $a;
 			}
 		);
 		$output = '';
