@@ -286,6 +286,9 @@ for (const block of [false, true]) {
 				);
 				const presets = () =>
 					page.evaluate(() => ({
+						active: (window.wpActiveEditor || '').startsWith(
+							'widget-black-studio-tinymce-',
+						),
 						selector:
 							window.tinyMCEPreInit.mceInit['black-studio-tinymce-widget'].selector,
 						quicktags: window.tinyMCEPreInit.qtInit['black-studio-tinymce-widget'].id,
@@ -299,6 +302,7 @@ for (const block of [false, true]) {
 							.filter((key) => key.startsWith('widget-black-studio-tinymce-')),
 					}));
 				const before = await presets();
+				assert.equal(before.active, false);
 				assert.deepEqual(before.ids, []);
 				assert.deepEqual(before.editors, []);
 				await add('WP_Widget_Categories');
@@ -309,6 +313,30 @@ for (const block of [false, true]) {
 				await add('WP_Widget_Black_Studio_TinyMCE');
 				const visual = modal.frameLocator('iframe[id$="-text_ifr"]').locator('body');
 				const code = modal.locator('textarea[id$="-text"]');
+				await code.evaluate((field) => {
+					const { jQuery, QTags } = field.ownerDocument.defaultView;
+					jQuery(field.ownerDocument).one('widget-updated.quicktags', () => {
+						// Core initializes the replacement toolbar on ready, after
+						// the provider's update event. The instance must still exist.
+						const toolbar = QTags.instances[field.id];
+						jQuery(() => {
+							window.toolbarAvailable =
+								!!toolbar && QTags.instances[field.id] === toolbar;
+						});
+					});
+				});
+				// Apply without blurring TinyMCE. A paste or keyboard command
+				// can precede both the provider's keyup handler and isDirty().
+				await visual.fill('Incoming tide');
+				await modal
+					.locator('.sop-main-actions .sop-primary')
+					.evaluate((button) => button.click());
+				await modal.waitFor({ state: 'hidden' });
+				assert.deepEqual(await presets(), before);
+				assert.equal(await page.evaluate(() => window.toolbarAvailable), true);
+				assert.equal((await read()).text, 'Incoming tide');
+				await reopen();
+				await visual.getByText('Incoming tide', { exact: true }).waitFor();
 				await visual.fill('Rock pools');
 				await visual.press('End');
 				await visual.press('ControlOrMeta+b');
@@ -328,6 +356,12 @@ for (const block of [false, true]) {
 				await reopen();
 				await visual.locator('strong').waitFor();
 				assert.equal(await visual.innerText(), 'Rock pools today');
+				await modal.locator('.sop-legacy-form input[name$="[title]"]').fill('Tides');
+				await submit();
+				assert.equal((await read()).title, 'Tides');
+				assert.equal((await read()).text, 'Rock pools<strong> today</strong>');
+				await reopen();
+				await visual.locator('strong').waitFor();
 				await visual.fill('Discard this');
 				await control(modal, 'Cancel').click();
 				await control(modal, 'Discard changes').click();

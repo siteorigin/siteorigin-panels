@@ -1,6 +1,6 @@
 import { reportExtensionError } from './hooks.ts';
 import { socialKeys } from './social-keys.ts';
-import { bundleEditors } from './bundle-form.ts';
+import { formEditors } from './form-editors.ts';
 
 type EditorPresets = Record<string, Record<string, unknown>>;
 declare global {
@@ -74,12 +74,9 @@ export function widgetEvents(
 	notify: () => void,
 ) {
 	const widget = extensionsOnly ? undefined : widgetIdentity(element, prefix);
-	const rich = widget && bundleEditors(element, notify);
+	const rich = widget && formEditors(element, notify);
 	const jquery = window.jQuery;
 	const root = jquery?.(element);
-	const editor = element.querySelector<HTMLTextAreaElement>(
-		'textarea[id^="widget-black-studio-tinymce-"][id$="-text"]',
-	);
 	let disconnect: (() => void) | undefined;
 	function dispatch(
 		event: 'widget-added' | 'widget-updated' | 'panelsopen' | 'panelsdone' | 'panelsclose',
@@ -98,10 +95,6 @@ export function widgetEvents(
 			reportExtensionError(error, event);
 		}
 	}
-	function dirtyEditor() {
-		const visual = editor && window.tinymce?.get(editor.id);
-		return visual?.initialized && !visual.isHidden() && visual.isDirty();
-	}
 	return {
 		mount() {
 			dispatch('widget-added');
@@ -117,13 +110,19 @@ export function widgetEvents(
 				},
 			);
 		},
-		changed: () => dirtyEditor() || rich?.dirty(),
+		changed: () => rich?.dirty(),
 		flush() {
-			if (editor && dirtyEditor()) window.bstw?.(editor.id).update_content();
 			rich?.flush();
 		},
 		updated() {
+			const before = rich?.quicktags();
 			dispatch('widget-updated');
+			// Black Studio recreates Quicktags when notified. Core queues its
+			// toolbar callback with jQuery ready. Unmounting in the meantime
+			// would remove the instance while that callback still needs it.
+			const after = rich?.quicktags();
+			if (jquery && after && before !== after)
+				return new Promise<void>((done) => jquery(() => done()));
 		},
 		unmount() {
 			disconnect?.();

@@ -19,7 +19,7 @@ export type FormBridge = {
 	readonly id?: string;
 	snapshot: (base: Data) => Data;
 	readonly touched: boolean;
-	updated: () => void;
+	updated: () => void | Promise<void>;
 };
 type LegacyProps = {
 	extensionsOnly?: boolean;

@@ -474,7 +474,14 @@ export function WidgetDialog({
 					),
 				);
 			if (create) rememberWidget(name);
-			if (create || bridge.current?.touched) bridge.current?.updated();
+			if (create || bridge.current?.touched) {
+				const refresh = bridge.current?.updated();
+				if (refresh) {
+					release ??= holdSave(controller.signal, validationHost);
+					await refresh;
+					if (controller.signal.aborted) return;
+				}
+			}
 			apply(
 				contentOnly
 					? {
