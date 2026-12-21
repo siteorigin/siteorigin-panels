@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T19:04:34+00:00\n"
+"POT-Creation-Date: 2026-12-21T19:16:14+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1498,11 +1498,11 @@ msgstr ""
 msgid "Some widgets only retain rendered HTML. Check those items before publishing."
 msgstr ""
 
-#: src/NestedPlacement.php:64
+#: src/NestedPlacement.php:77
 msgid "This nested layout is incomplete. Check the source before restoring its widgets."
 msgstr ""
 
-#: src/NestedPlacement.php:74
+#: src/NestedPlacement.php:87
 msgid "This nested layout is unreadable. No recovery draft was created."
 msgstr ""
 
@@ -2209,13 +2209,13 @@ msgid "Choose a row, column or widget."
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:526
+#: src/Styles.php:553
 #, php-format
 msgid "%s ID"
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:532
+#: src/Styles.php:559
 #, php-format
 msgid "%s Class"
 msgstr ""
