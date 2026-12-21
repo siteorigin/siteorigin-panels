@@ -8,6 +8,8 @@ If the HTML contains a saved Page Builder layout, **Use existing content** check
 
 Select a widget to edit its content and styles. **Apply changes** updates the layout. A surrounding dialog can still be canceled, including a parent widget that contains a nested layout. Save the page, template, template part or widget area through its WordPress controls. The optional **Save all changes now** control uses the active editor's save path. Use WordPress’s Publish control when the page is ready for publication.
 
+An eye with a slash marks a saved visibility rule on a row, column or widget. Hover over its name or column width to see the kinds of rules in use. Screen readers announce the same details when the control receives focus. The marker stays visible even if the add-on that enforces the rule is inactive. Check the public page after changing add-ons.
+
 Opening and applying a row, column or widget without changes leaves the layout history alone. If you press Escape while editing column settings, choose **Keep editing** to return to the field or **Discard changes** to close the dialog. **Apply and save** still saves earlier edits to the page.
 
 Some older Layout Builder widgets contain entries that never appeared on the page. A notice identifies these layouts. You can edit the visible widgets, but the nested row and column structure stays locked so each hidden entry keeps its position. Copies and conversions keep the entries hidden. Where the notice links to **Tools → Page Builder**, open it to recover the hidden widgets on a separate draft. Review that draft before publishing it. The recovery action leaves the source page unchanged.
@@ -193,4 +195,3 @@ If the provider registers its form only in wp-admin, add the registered widget c
 Run `npm run check`, `npm test` and `npm run build`. The browser suite requires a disposable English WordPress installation with an administrator and Playwright Chromium. Supply `WP_BASE_URL`, `WP_USER` and `WP_PASSWORD` through the local environment. Set `WP_ALLOW_WRITES=1` only for a test site. Run `npm run test:editor` for page workflows and `npm run test:browser` for the complete browser suite. Tests create drafts and may change the test account’s editor preferences.
 
 [Compatibility checks](editor-history.md) cover dedicated integrations, required fixtures and the earlier changes behind these behaviors. The [workflow comparison](editor-parity.md) links each area to its regression tests and describes the differences in previews, state and extension support.
-

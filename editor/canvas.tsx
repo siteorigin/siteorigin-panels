@@ -1,4 +1,5 @@
 import { editable, type Supports } from './supports.ts';
+import { visibility } from './audience.ts';
 import { columnCounts, initialRow } from './presets.ts';
 import {
 	className,
@@ -44,6 +45,40 @@ import { Actions, type MenuAction } from './menu.tsx';
 import { WidgetIcon } from './widget.tsx';
 const { useState, useLayoutEffect } = wp.element;
 const { sprintf } = wp.i18n;
+
+let boardSequence = 0;
+function indicator(id: string, ...sources: unknown[]) {
+	const rules = visibility(...sources);
+	if (!rules.size) return null;
+	const labels = {
+		all: wp.i18n.__('Hide on all devices', 'siteorigin-panels'),
+		desktop: wp.i18n.__('Hide on desktop', 'siteorigin-panels'),
+		tablet: wp.i18n.__('Hide on tablets', 'siteorigin-panels'),
+		mobile: wp.i18n.__('Hide on phones', 'siteorigin-panels'),
+		in: wp.i18n.__('Hide for signed-in visitors', 'siteorigin-panels'),
+		out: wp.i18n.__('Hide for signed-out visitors', 'siteorigin-panels'),
+		roles: wp.i18n.__('User role rules', 'siteorigin-panels'),
+		schedule: wp.i18n.__('Schedule', 'siteorigin-panels'),
+	};
+	const text = [
+		wp.i18n.__('Visibility settings', 'siteorigin-panels'),
+		...Array.from(rules, (key) => labels[key]),
+	].join(' · ');
+	return {
+		id,
+		title: (action: string) => [action, text].join(' · '),
+		description: (
+			<span id={id} hidden>
+				{text}
+			</span>
+		),
+		icon: (
+			<span className="sop-visibility">
+				<Icon name="hidden" size={15} />
+			</span>
+		),
+	};
+}
 
 type Props = {
 	container: React.MutableRefObject<HTMLDivElement | null>;
@@ -92,6 +127,7 @@ export function Canvas({
 }: Props) {
 	const reorder = useReorder(page, apply, moveWidget, toggleSelection, siblings);
 	const [draft, setDraft] = useState<Row | null>(null);
+	const [description] = useState(() => 'sop-rules-' + ++boardSequence + '-');
 	const [width, updateWidth] = useState(0);
 	const [resizing, keepDivider] = useState('');
 	const populated = page.rows.length > 0;
@@ -270,6 +306,14 @@ export function Canvas({
 		const missing = !widgetDefinition(name) && !window.SiteOriginWidgets?.hasWidget(name);
 		const detail = missing ? wp.i18n.__('Widget unavailable', 'siteorigin-panels') : subtitle;
 		const locked = !editable(widget, supports);
+		const notice = indicator(
+			description + widget.key,
+			widget.info.style,
+			widget.instance.siteoriginPremium,
+		);
+		const action = locked
+			? wp.i18n.__('This widget is read-only.', 'siteorigin-panels')
+			: sprintf(wp.i18n.__('Edit %s', 'siteorigin-panels'), title);
 		const movable = supports.moveWidget && !bool(widget.info.read_only);
 		const move = (step: number) => {
 			const position = target.position + step;
@@ -286,7 +330,11 @@ export function Canvas({
 		return (
 			<div
 				key={widget.key}
-				className={'sop-card so-widget' + (missing ? ' sop-card--unavailable' : '')}
+				className={
+					'sop-card so-widget' +
+					(missing ? ' sop-card--unavailable' : '') +
+					(notice ? ' so-hidden-widget' : '')
+				}
 				data-so-widget-index={target.position}
 				data-so-menu="widget"
 			>
@@ -307,15 +355,13 @@ export function Canvas({
 						onClick={(event) => reorder.activate(event, () => moveWidget(target))}
 					/>
 				)}
+				{notice?.description}
 				<button
 					type="button"
 					className="sop-card-main"
 					disabled={locked}
-					title={
-						locked
-							? wp.i18n.__('This widget is read-only.', 'siteorigin-panels')
-							: sprintf(wp.i18n.__('Edit %s', 'siteorigin-panels'), title)
-					}
+					aria-describedby={notice?.id}
+					title={notice?.title(action) ?? action}
 					onClick={() => editWidget(target)}
 				>
 					<span className="sop-sr-only">
@@ -323,7 +369,7 @@ export function Canvas({
 							? wp.i18n.__('Read-only widget', 'siteorigin-panels')
 							: wp.i18n.__('Edit widget', 'siteorigin-panels')}
 					</span>
-					<WidgetIcon name={name} />
+					{notice?.icon ?? <WidgetIcon name={name} />}
 					<span className="sop-card-text">
 						<strong>{title}</strong>
 						{detail && <small>{detail}</small>}
@@ -446,10 +492,15 @@ export function Canvas({
 				};
 				const first = { row: ri, column: 0 };
 				const rowStyle = rowColor(row.fields.color_label);
+				const notice = indicator(description + row.key, row.fields.style);
 				return (
 					<div
 						key={row.key}
-						className={'sop-row so-row' + (rowStyle ? ' sop-row--colored' : '')}
+						className={
+							'sop-row so-row' +
+							(rowStyle ? ' sop-row--colored' : '') +
+							(notice ? ' so-hidden-row' : '')
+						}
 						data-so-row-index={ri}
 						data-so-menu="row"
 						role="group"
@@ -489,12 +540,16 @@ export function Canvas({
 										}}
 									/>
 								)}
+								{notice?.description}
 								<Button
 									disabled={!supports.editRow}
 									tone="plain"
 									className="sop-row-label"
+									aria-describedby={notice?.id}
+									title={notice?.title(name)}
 									onClick={menu}
 								>
+									{notice?.icon}
 									{name}
 								</Button>
 							</div>
@@ -637,6 +692,14 @@ export function Canvas({
 								{row.columns.map((column, ci) => {
 									const addr = { row: ri, column: ci };
 									const current = active && sameColumn(addr, active);
+									const cellNotice = indicator(
+										description + column.key,
+										column.fields.style,
+									);
+									const action = sprintf(
+										wp.i18n.__('Edit %s styles', 'siteorigin-panels'),
+										columnName(ci),
+									);
 									return (
 										<wp.element.Fragment key={column.key}>
 											<div
@@ -646,32 +709,23 @@ export function Canvas({
 												data-so-menu="cell"
 												className={
 													'sop-column cell' +
+													(cellNotice ? ' so-hidden-cell' : '') +
 													(current ? ' is-current' : '')
 												}
 												onFocus={() => choose(addr)}
 												onPointerDown={() => choose(addr)}
 											>
 												<div className="sop-column-head">
+													{cellNotice?.description}
 													<Button
 														tone="plain"
 														disabled={!supports.editRow}
 														onClick={() => editColumn(addr)}
-														title={sprintf(
-															wp.i18n.__(
-																'Edit %s styles',
-																'siteorigin-panels',
-															),
-															columnName(ci),
-														)}
+														aria-describedby={cellNotice?.id}
+														title={cellNotice?.title(action) ?? action}
 													>
 														<span className="sop-sr-only">
-															{sprintf(
-																wp.i18n.__(
-																	'Edit %s styles',
-																	'siteorigin-panels',
-																),
-																columnName(ci),
-															)}
+															{action}
 														</span>
 														{crowded && (
 															<span
@@ -682,9 +736,10 @@ export function Canvas({
 															</span>
 														)}
 														<span>{percentage(widths[ci])}%</span>
-														{supports.editRow && (
-															<Icon name="style" size={14} />
-														)}
+														{cellNotice?.icon ??
+															(supports.editRow && (
+																<Icon name="style" size={14} />
+															))}
 													</Button>
 													{(supports.addWidget || supports.editRow) && (
 														<Actions

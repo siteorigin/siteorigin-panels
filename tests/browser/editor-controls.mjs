@@ -1682,3 +1682,147 @@ for (const mode of ['Classic', 'Gutenberg'])
 			assert.match(persisted.content.raw, /Recorded at review/);
 		},
 	);
+
+for (const isBlock of [false, true]) {
+	test(
+		(isBlock ? 'Gutenberg' : 'Classic') +
+			' explains visibility settings without changing button names and follows edits and undo',
+		{ skip, timeout: 60000 },
+		async (t) => {
+			const page = await session(t, { viewport: { width: 1360, height: 930 } });
+			const board = isBlock ? await gutenberg(page) : await draft(page);
+			await page.evaluate(() => {
+				wp.hooks.addFilter(
+					'siteorigin.panels.styleFields',
+					'test/notice',
+					(fields, context) =>
+						context.type === 'widget'
+							? {
+									...fields,
+									disable_mobile: { type: 'checkbox', label: 'Hide on phones' },
+								}
+							: fields,
+				);
+			});
+			const source = {
+				grids: [
+					{
+						cells: 2,
+						style: {
+							disable_logged_out: true,
+							disable_desktop: '0',
+							toggle_scheduling: false,
+							toggle_scheduling_toggle_date_from: '2026-12-21',
+						},
+					},
+					{ cells: 1, style: { disable_row: false, disable_desktop: 'off' } },
+				],
+				grid_cells: [
+					{ grid: 0, weight: 0.5, style: { disable_tablet: true } },
+					{ grid: 0, weight: 0.5 },
+					{ grid: 1, weight: 1 },
+				],
+				widgets: [
+					{
+						text: 'Summit',
+						panels_info: {
+							class: 'WP_Widget_Text',
+							label: 'Mountain',
+							grid: 0,
+							cell: 0,
+							style: { disable_mobile: true },
+						},
+					},
+					{
+						text: 'Ponies',
+						siteoriginPremium: {
+							toggle_user_role: { enabled: true, roles: { subscriber: true } },
+							toggle_scheduling: true,
+							toggle_scheduling_toggle_date_to: '2030-05-02',
+						},
+						panels_info: { class: 'WP_Widget_Text', label: 'Field', grid: 0, cell: 1 },
+					},
+					{
+						text: 'Beach',
+						panels_info: {
+							class: 'WP_Widget_Text',
+							label: 'Coast',
+							grid: 1,
+							cell: 0,
+							style: {
+								toggle_user_role: false,
+								toggle_user_role_roles: { editor: true },
+							},
+						},
+					},
+				],
+			};
+			if (isBlock) {
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			await board.locator('.sop-row').first().waitFor();
+			const first = board.locator('.sop-card').first();
+			const button = first.locator('.sop-card-main');
+			const inspect = (locator) =>
+				locator.evaluate(
+					(node) =>
+						node.ownerDocument.getElementById(node.getAttribute('aria-describedby'))
+							?.textContent,
+				);
+			const check = async () => {
+				assert.equal(await board.locator('.so-hidden-row').count(), 1);
+				assert.equal(await board.locator('.so-hidden-cell').count(), 1);
+				assert.equal(await board.locator('.so-hidden-widget').count(), 2);
+				assert.equal(
+					await inspect(board.locator('.so-hidden-row .sop-row-label')),
+					'Visibility settings · Hide for signed-out visitors',
+				);
+				assert.equal(
+					await inspect(
+						board.locator('.so-hidden-cell .sop-column-head .sop-btn').first(),
+					),
+					'Visibility settings · Hide on tablets',
+				);
+				assert.equal(await inspect(button), 'Visibility settings · Hide on phones');
+				assert.equal(
+					await inspect(board.locator('.so-hidden-widget .sop-card-main').nth(1)),
+					'Visibility settings · User role rules · Schedule',
+				);
+				assert.equal(await control(board, 'Row 1').count(), 1);
+				assert.equal(await control(board, 'Mountain actions').count(), 1);
+				assert.equal(await control(board, 'Edit widget Mountain Summit').count(), 1);
+				assert.equal(
+					await button.getAttribute('title'),
+					'Edit Mountain · Visibility settings · Hide on phones',
+				);
+			};
+			await check();
+			const modal = dialog(page);
+			await menu(first, 'Mountain actions', 'Widget styles');
+			await modal.getByRole('searchbox').first().fill('Hide on phones');
+			await modal.getByRole('checkbox', { name: 'Hide on phones', exact: true }).uncheck();
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal(await first.locator('.sop-visibility').count(), 0);
+			assert.equal(await button.getAttribute('aria-describedby'), null);
+			assert.equal(await button.getAttribute('title'), 'Edit Mountain');
+			await control(board, 'Undo').click();
+			await first.locator('.sop-visibility').waitFor();
+			await check();
+			await page.setViewportSize({ width: 390, height: 844 });
+			await board.evaluate((node) => node.setAttribute('dir', 'rtl'));
+			await button.scrollIntoViewIfNeeded();
+			await first.locator('.sop-visibility').waitFor();
+			assert.ok(await board.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+			await button.focus();
+			await button.press('Enter');
+			await modal.waitFor();
+			await control(modal, 'Cancel').click();
+			await modal.waitFor({ state: 'hidden' });
+			await check();
+		},
+	);
+}

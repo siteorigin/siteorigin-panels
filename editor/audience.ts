@@ -1,4 +1,4 @@
-import { fields } from './layout.ts';
+import { fields, type Data } from './layout.ts';
 
 function present(value: unknown) {
 	if (!value || value === '0') return false;
@@ -14,29 +14,54 @@ function active(group: unknown) {
 	return enabled(settings.enabled ?? settings.state ?? group);
 }
 
-/** Keep in sync with Audience::conditional. Screen sizes and animations
- * apply to the presentation. Account, role and date rules affect readers. */
-export function conditional(options: unknown) {
-	if (!options || typeof options !== 'object') return false;
-	const settings = fields(options);
-	if (
-		enabled(settings.disable_logged_in) ||
-		enabled(settings.disable_logged_out) ||
-		enabled(settings.disable_row) ||
-		enabled(settings.disable_widget)
-	)
-		return true;
+function roleRule(settings: Data) {
 	const roles = fields(settings.toggle_user_role);
-	if (
-		present(roles.roles ?? settings.toggle_user_role_roles) &&
-		active(settings.toggle_user_role)
-	)
-		return true;
+	return (
+		present(roles.roles ?? settings.toggle_user_role_roles) && active(settings.toggle_user_role)
+	);
+}
+
+function dateRule(settings: Data) {
 	if (settings.toggle_scheduling != null && !active(settings.toggle_scheduling)) return false;
 	const dates = fields(settings.toggle_scheduling);
 	return ['toggle_date_from', 'toggle_date_to'].some((key) =>
 		present(settings['toggle_scheduling_' + key] ?? dates[key] ?? settings[key]),
 	);
+}
+
+/** Keep in sync with Audience::conditional. Screen sizes and animations
+ * apply to the presentation. Account, role and date rules affect readers. */
+export function conditional(options: unknown) {
+	if (!options || typeof options !== 'object') return false;
+	const settings = fields(options);
+	return (
+		enabled(settings.disable_logged_in) ||
+		enabled(settings.disable_logged_out) ||
+		enabled(settings.disable_row) ||
+		enabled(settings.disable_widget) ||
+		roleRule(settings) ||
+		dateRule(settings)
+	);
+}
+
+/** The editor identifies saved display rules even when the add-on is
+ * inactive. Do not include role names, dates or rules from nested content. */
+export function visibility(...sources: unknown[]) {
+	const flags = new Set<
+		'all' | 'desktop' | 'tablet' | 'mobile' | 'in' | 'out' | 'roles' | 'schedule'
+	>();
+	for (const source of sources) {
+		if (!source || typeof source !== 'object') continue;
+		const style = fields(source);
+		if (enabled(style.disable_row) || enabled(style.disable_widget)) flags.add('all');
+		for (const screen of ['desktop', 'tablet', 'mobile'] as const)
+			if (enabled(style['disable_' + screen])) flags.add(screen);
+		if (enabled(style.disable_logged_in)) flags.add('in');
+		if (enabled(style.disable_logged_out)) flags.add('out');
+		if (roleRule(style)) flags.add('roles');
+		if (dateRule(style)) flags.add('schedule');
+	}
+	return flags;
 }
 
 /** Scan the exact serialized comments, without invoking block registrations or

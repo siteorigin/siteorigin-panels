@@ -51,6 +51,12 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ## Interaction and styles
 
+### Visibility settings
+
+Changes `0cf61411`, `52c01cf7` and `7bdc49da` let authors identify hidden rows and widgets and refreshed that feedback after a style change. The editor keeps the `so-hidden-row` and `so-hidden-widget` classes. The visibility icon, tooltip and screen reader description identify device, account, role and schedule rules. Row labels and widget content retain their usual contrast. These markers describe saved settings even if the add-on is inactive.
+
+The [editor controls tests](../tests/browser/editor-controls.mjs) cover Classic and Gutenberg, disabled settings that still contain earlier values, widget edits, undo, narrow screens, right-to-left layout and keyboard access. The indicator leaves existing accessible names unchanged and does not contain role names or dates.
+
 ### Extension controls
 
 The field renderer introduced in `ec9588ff` can update more than one value. Commit `8d06075e` added a filter for companion settings. Commit `73154cf4` gave add-ons a setup event after the controls mount. The column index in `0ee69066` matters when a theme supplies different controls for each column.

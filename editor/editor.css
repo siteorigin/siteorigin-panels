@@ -1213,6 +1213,14 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	cursor: text;
 	padding-inline: 4px;
 }
+.sop .sop-visibility {
+	display: inline-flex;
+	flex: none;
+	vertical-align: middle;
+}
+.sop .sop-row-label .sop-visibility {
+	margin-inline-end: 5px;
+}
 .sop .sop-handle {
 	cursor: grab;
 	touch-action: none;
@@ -1270,7 +1278,8 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	padding: 2px 3px;
 	font-variant-numeric: tabular-nums;
 }
-.sop .sop-column-head .sop-btn.sop-plain > .sop-icon {
+.sop .sop-column-head .sop-btn.sop-plain > .sop-icon,
+.sop .sop-column-head .sop-visibility {
 	margin-inline-start: auto;
 }
 .sop .sop-column-head .sop-btn.sop-icon {
