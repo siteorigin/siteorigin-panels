@@ -2,6 +2,39 @@ import { widgetOptionsName } from './controls.ts';
 
 const { __ } = wp.i18n;
 
+// Some versions use adjacent captions or table cells instead of labels.
+// Use the provider's localized text and leave explicitly labelled fields alone.
+function captions(form: HTMLElement) {
+	for (const field of form.querySelectorAll<
+		HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+	>('input,select,textarea')) {
+		if (
+			['hidden', 'button', 'submit', 'reset', 'image'].includes(field.type) ||
+			field.labels?.length ||
+			field.title ||
+			field.hasAttribute('aria-label') ||
+			field.hasAttribute('aria-labelledby')
+		)
+			continue;
+		const row = field.closest('tr')?.querySelector('td,th');
+		const caption = field.closest('p')?.querySelector('label,strong');
+		const sibling = field.previousElementSibling;
+		const heading = field.parentElement?.previousElementSibling;
+		for (const source of [row, caption, sibling, heading]) {
+			if (!source || source.contains(field) || source.matches('input,textarea,select'))
+				continue;
+			const copy = source.cloneNode(true) as Element;
+			copy.querySelectorAll('input,textarea,select,button,script,style').forEach((node) =>
+				node.remove(),
+			);
+			const text = copy.textContent?.replace(/\s+/g, ' ').trim();
+			if (!text || text.length > 96) continue;
+			field.setAttribute('aria-label', text);
+			break;
+		}
+	}
+}
+
 // The add-on normally starts jQuery tabs from an inline form script.
 // Keep all incoming controls intact and connect only local panel IDs.
 function connect(nav: HTMLUListElement, labelId: string) {
@@ -98,4 +131,5 @@ export function widgetOptions(root: HTMLElement, prefix: string, idBase: string)
 	form.querySelectorAll<HTMLUListElement>('ul[class*="-tabnav-ul"]').forEach((nav) =>
 		connect(nav, title.id),
 	);
+	captions(form);
 }

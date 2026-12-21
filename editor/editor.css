@@ -880,6 +880,12 @@
 	padding: 0 14px 14px;
 	max-width: 100%;
 }
+.sop .sop-widget-options .select2-selection .select2-selection__placeholder {
+	color: var(--sop-muted);
+}
+.sop .sop-widget-options .form-table td > :is(input[type='checkbox'], input[type='radio']) {
+	margin-block: 5px;
+}
 .sop .sop-widget-options [role='tabpanel']:not([hidden]) {
 	display: block;
 	max-width: 100%;
