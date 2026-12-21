@@ -1,5 +1,6 @@
 <?php
 /** Provider scripts belong only to editors which have the matching widget. */
+use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\WidgetControls;
 
@@ -47,6 +48,36 @@ $expect( wp_script_is( 'jetpack-widget-social-icons-script', 'enqueued' ) === (b
 $expect( wp_style_is( 'jetpack-widget-social-icons-admin', 'enqueued' ) === (bool) $social, 'Load the provider style with its widget' );
 if ( $social ) {
 	$expect( false !== has_action( 'admin_print_footer_scripts', array( $social, 'render_admin_js' ) ), 'Register the provider template' );
+}
+
+// Activate the real 1.x bundle to exercise a staged upgrade without Premium.
+$bundle    = Widgets::registered( 'SiteOrigin_Widget_Editor_Widget' );
+$older     = $bundle && defined( 'SOW_BUNDLE_VERSION' ) && version_compare( SOW_BUNDLE_VERSION, '2.0.0', '<' );
+$event     = 'siteorigin_widgets_enqueue_admin_scripts_sow-editor';
+$calls     = 0;
+$secondary = static function () use ( &$calls ) {
+	++$calls;
+	echo 'Secondary widget output';
+};
+add_action( $event, $secondary );
+try {
+	$expect( ! wp_script_is( Editor::SCRIPT, 'enqueued' ), 'Run before opening the Page Builder editor' );
+	WidgetControls::legacyBundle();
+	$expect( ! $calls && ! wp_script_is( 'siteorigin-widget-admin', 'enqueued' ), 'Leave unrelated screens untouched' );
+	wp_enqueue_script( Editor::SCRIPT );
+	$level = ob_get_level();
+	ob_start();
+	WidgetControls::legacyBundle();
+	$output = ob_get_clean();
+	$expect( ob_get_level() === $level && $output === '', 'Field registration restores the output buffer and discards provider markup' );
+	$expect( $calls === ( $older ? 1 : 0 ), 'Only the earlier bundle needs its widget scripts requested' );
+	if ( $older ) {
+		$expect( wp_script_is( 'siteorigin-widget-admin', 'enqueued' ) && wp_style_is( 'siteorigin-widget-admin', 'enqueued' ), 'The form can be opened without saving and reloading' );
+		$expect( wp_script_is( 'so-tinymce-field', 'enqueued' ), 'Request scripts for the fields inside each registered widget' );
+	}
+} finally {
+	wp_dequeue_script( Editor::SCRIPT );
+	remove_action( $event, $secondary );
 }
 
 $key    = 'black_studio_tinymce_widget_additional_fields';

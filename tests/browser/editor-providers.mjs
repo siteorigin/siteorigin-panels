@@ -100,7 +100,13 @@ for (const block of [false, true]) {
 				mode + ' with legacy Widgets Bundle ' + description,
 				{ skip, timeout: 150000 },
 				async (t) => {
-					await exercise(await formWorkspace(t, block));
+					const workspace = await formWorkspace(t, block);
+					assert.equal(
+						await workspace.page.evaluate(() => typeof window.jQuery?.fn?.sowSetupForm),
+						'function',
+						'The first widget should have working controls before a draft is saved',
+					);
+					await exercise(workspace);
 				},
 			);
 	}

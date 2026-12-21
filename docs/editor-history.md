@@ -134,6 +134,8 @@ Run `node --test tests/editor-integrations.browser.mjs` and `wp eval-file tests/
 
 ### Updating Page Builder first
 
+Run these checks with Premium disabled as well as enabled. On a site with only the free plugins, the Classic editor needs to load the earlier bundle’s form assets itself. Page Builder commit `ae83ef1c` printed every registered form to collect scripts. Widgets Bundle commits `ee7b70eb` and `0d7dfbde` describe how to request just the fields and protect the current post from secondary queries. The editor now requests the controls for active 1.x widgets after their dependencies are registered. The block editor already loads them. [Widget control checks](../tests/widget-controls.php) cover the form and rich editor scripts, discarded output and unrelated screens.
+
 The [earlier Widgets Bundle checks](../tests/browser/editor-bundle.mjs) exercise the published 1.77.1 form scripts in Classic and Gutenberg. The layout field from `06d66b55`, `caed1b43` and `34951519` has its own Open Builder button. A repeated field mounts exactly once in each real row. The hidden template remains empty. The checks add two slider frames, save a draft, reopen the second layout, remove the first frame and reload the remaining content.
 
 In a native Layout Slider block, Widgets Bundle 1.77.1 copies the Page Builder script into Gutenberg’s canvas but omits its inline post settings. On the same origin the script can read them from its host editor. The document registers blocks, recovery notices and content analysis only once. The native block check inserts a Text widget inside the canvas, saves, checks the preview and reopens the block.

@@ -6,6 +6,7 @@ final class WidgetControls {
 	public static function register() {
 		add_filter( 'siteorigin_panels_editor_config', array( self::class, 'adminForms' ) );
 		add_action( 'siteorigin_panel_enqueue_admin_scripts', array( self::class, 'enqueue' ) );
+		add_action( 'siteorigin_panel_enqueue_admin_scripts', array( self::class, 'legacyBundle' ) );
 	}
 
 	/** Recover the same inputs a provider would get from its form. This
@@ -96,6 +97,33 @@ final class WidgetControls {
 			);
 		}
 		return $config;
+	}
+
+	/** Widgets Bundle 1.x normally enqueues its fields when a form is printed.
+	 * Classic loads forms on demand, after WordPress has printed the scripts.
+	 * Ask the registered widgets for just their controls. The block editor
+	 * already does this, and Bundle 2.x has its own editor asset.
+	 */
+	public static function legacyBundle() {
+		global $wp_filter, $wp_widget_factory;
+		if ( ! defined( 'SOW_BUNDLE_VERSION' ) || version_compare( SOW_BUNDLE_VERSION, '2.0.0', '>=' )
+			|| ! wp_script_is( Editor::SCRIPT, 'enqueued' ) || wp_script_is( 'sowb-editor', 'registered' ) || Editor::isBlock() ) {
+			return;
+		}
+		// The bundle registers the date and select controls at priority 20.
+		if ( doing_action( 'admin_enqueue_scripts' ) && $wp_filter['admin_enqueue_scripts']->current_priority() < 21 ) {
+			add_action( 'admin_enqueue_scripts', array( self::class, 'legacyBundle' ), 21 );
+			return;
+		}
+		foreach ( $wp_widget_factory->widgets ?? array() as $widget ) {
+			if ( $widget instanceof \SiteOrigin_Widget && is_callable( array( $widget, 'enqueue_scripts' ) ) ) {
+				Html::capture(
+					static function () use ( $widget ) {
+						$widget->enqueue_scripts( 'widget' );
+					}
+				);
+			}
+		}
 	}
 
 	/** Jetpack adds its Social Icons controls only to the Widgets screen
