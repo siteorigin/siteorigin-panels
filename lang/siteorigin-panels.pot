@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T16:54:20+00:00\n"
+"POT-Creation-Date: 2026-12-21T17:06:43+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -98,33 +98,33 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:317
-#: src/Admin.php:331
+#: src/Admin.php:318
+#: src/Admin.php:332
 msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
-#: src/Admin.php:326
+#: src/Admin.php:327
 msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
 msgstr ""
 
-#: src/Admin.php:377
+#: src/Admin.php:378
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:404
+#: src/Admin.php:405
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:408
+#: src/Admin.php:409
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:411
+#: src/Admin.php:412
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:435
+#: src/Admin.php:436
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
