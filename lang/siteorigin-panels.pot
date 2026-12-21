@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T13:57:19+00:00\n"
+"POT-Creation-Date: 2026-12-21T14:06:30+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -94,24 +94,33 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:349
-msgid "This layout changed in another editor. The newer layout was kept."
+#: src/Admin.php:316
+#: src/Admin.php:330
+msgid "WordPress could not restore the Page Builder layout."
+msgstr ""
+
+#: src/Admin.php:325
+msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
 msgstr ""
 
 #: src/Admin.php:376
+msgid "This layout changed in another editor. The newer layout was kept."
+msgstr ""
+
+#: src/Admin.php:403
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:380
+#: src/Admin.php:407
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:383
+#: src/Admin.php:410
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:407
+#: src/Admin.php:434
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
@@ -411,7 +420,7 @@ msgid "%s (conversion draft)"
 msgstr ""
 
 #: src/Conversion.php:245
-#: src/Conversion.php:282
+#: src/Conversion.php:286
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
@@ -611,11 +620,11 @@ msgstr ""
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:127
+#: src/Documents.php:128
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:131
+#: src/Documents.php:137
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
@@ -1667,7 +1676,7 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: src/Revisions.php:68
+#: src/Revisions.php:82
 msgid "Page Builder layout"
 msgstr ""
 
