@@ -61,6 +61,56 @@
 :where(.panel-layout) .so-rounded {
 	overflow: clip;
 }
+.origin-widget :where(img, video) {
+	max-width: 100%;
+	height: auto;
+}
+.origin-widget .origin-widget-button-link {
+	display: inline-block;
+	border-radius: 0.3em;
+	padding: 0.65em 1.25em;
+	background-color: var(--so-historic-color, #196292);
+	color: var(--so-historic-text, #fff);
+	text-decoration: none;
+	font-weight: 600;
+}
+.origin-widget :is(.origin-widget-button-link:hover, .origin-widget-button-link:focus-visible) {
+	text-decoration: underline;
+}
+.origin-widget .price,
+.origin-widget li::marker {
+	color: var(--so-historic-color, currentColor);
+}
+.origin-widget :is(.price, blockquote) {
+	font-size: 1.25em;
+}
+@keyframes so-enter {
+	from {
+		opacity: 0;
+		transform: translate(var(--so-enter-x, 0), var(--so-enter-y, 0));
+	}
+}
+@supports (animation-timeline: view()) {
+	@media (prefers-reduced-motion: no-preference) {
+		.origin-widget-animated-image[class*='so-enter-'] {
+			animation: so-enter linear both;
+			animation-timeline: view();
+			animation-range: entry 0% entry 55%;
+		}
+		.so-enter-slide-left {
+			--so-enter-x: 2rem;
+		}
+		.so-enter-slide-right {
+			--so-enter-x: -2rem;
+		}
+		.so-enter-slide-down {
+			--so-enter-y: -2rem;
+		}
+		.so-enter-slide-up {
+			--so-enter-y: 2rem;
+		}
+	}
+}
 :where(.panel-layout) .so-full-height {
 	min-block-size: 100vh;
 	min-block-size: 100svh;

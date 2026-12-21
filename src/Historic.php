@@ -1,0 +1,270 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/** Original, pre-bundle widget identifiers stored in themes, sidebars and widgets. */
+final class Historic {
+	const WIDGETS = array(
+		'SiteOrigin_Panels_Widget_Animated_Image' => 'animated-image',
+		'SiteOrigin_Panels_Widget_Button'         => 'button',
+		'SiteOrigin_Panels_Widget_Call_To_Action' => 'call-to-action',
+		'SiteOrigin_Panels_Widget_List'           => 'list',
+		'SiteOrigin_Panels_Widget_Price_Box'      => 'price-box',
+		'SiteOrigin_Panels_Widget_Testimonial'    => 'testimonial',
+		'SiteOrigin_Panels_Widgets_Gallery'       => 'gallery',
+		'SiteOrigin_Panels_Widgets_Image'         => 'image',
+		'SiteOrigin_Panels_Widgets_EmbeddedVideo' => 'embedded-video',
+		'SiteOrigin_Panels_Widgets_Video'         => 'video',
+	);
+	const COLORS  = array(
+		'white'     => '#fff',
+		'charcoal'  => '#393d44',
+		'pink'      => '#b33073',
+		'orange'    => '#b54113',
+		'green'     => '#297944',
+		'blue'      => '#176da7',
+		'purple'    => '#693da4',
+		'turquoise' => '#067772',
+		'slate'     => '#50647d',
+		'black'     => '#17191e',
+	);
+
+	public static function instance( $key ) {
+		static $available = array();
+		if ( ! isset( self::WIDGETS[ $key ] ) || ! class_exists( 'SiteOrigin_Panels_Widget', false ) ) {
+			return null;
+		}
+		if ( ! isset( $available[ $key ] ) ) {
+			$available[ $key ] = new $key();
+		}
+		return $available[ $key ];
+	}
+
+	public static function names(): array {
+		return array(
+			'animated-image' => __( 'Animated Image (PB)', 'siteorigin-panels' ),
+			'button'         => __( 'Button (PB)', 'siteorigin-panels' ),
+			'call-to-action' => __( 'Call to Action (PB)', 'siteorigin-panels' ),
+			'list'           => __( 'List (PB)', 'siteorigin-panels' ),
+			'price-box'      => __( 'Price Box (PB)', 'siteorigin-panels' ),
+			'testimonial'    => __( 'Testimonial (PB)', 'siteorigin-panels' ),
+			'gallery'        => __( 'Gallery (PB)', 'siteorigin-panels' ),
+			'image'          => __( 'Image (PB)', 'siteorigin-panels' ),
+			'embedded-video' => __( 'Embedded Video (PB)', 'siteorigin-panels' ),
+			'video'          => __( 'Video (PB)', 'siteorigin-panels' ),
+		);
+	}
+
+	public static function fields( string $slug ): array {
+		$target = array(
+			'url'        => array( __( 'Link', 'siteorigin-panels' ), 'url' ),
+			'new_window' => array( __( 'Open in a new window', 'siteorigin-panels' ), 'checkbox' ),
+		);
+		$button = array(
+			'button_text'       => array( __( 'Button text', 'siteorigin-panels' ) ),
+			'button_url'        => array( __( 'Button URL', 'siteorigin-panels' ), 'url' ),
+			'button_new_window' => array( __( 'Open in a new window', 'siteorigin-panels' ), 'checkbox' ),
+		);
+		$title  = array( 'title' => array( __( 'Title', 'siteorigin-panels' ) ) );
+		$image  = array( 'image' => array( __( 'Image URL', 'siteorigin-panels' ), 'url' ) );
+		$styles = array( 'simple:clean' => __( 'Default', 'siteorigin-panels' ) );
+		foreach ( self::COLORS as $color => $code ) {
+			$styles[ 'simple:' . $color ] = ucfirst( $color );
+		}
+		$all    = array(
+			'animated-image' => $image + array( 'animation' => array( __( 'Entrance', 'siteorigin-panels' ), array( 'fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right' ) ) ),
+			'button'         => array( 'text' => array( __( 'Button text', 'siteorigin-panels' ) ) ) + $target +
+				array( 'align' => array( __( 'Alignment', 'siteorigin-panels' ), array( 'left', 'center', 'right', 'justify' ) ) ),
+			'call-to-action' => $title + array( 'subtitle' => array( __( 'Subtitle', 'siteorigin-panels' ) ) ) + $button,
+			'list'           => $title + array( 'text' => array( __( 'List items, one per line', 'siteorigin-panels' ), 'textarea' ) ),
+			'price-box'      => $title + array(
+				'price'       => array( __( 'Price', 'siteorigin-panels' ) ),
+				'per'         => array( __( 'Per', 'siteorigin-panels' ) ),
+				'information' => array( __( 'Information', 'siteorigin-panels' ), 'textarea' ),
+				'features'    => array( __( 'Features, one per line', 'siteorigin-panels' ), 'textarea' ),
+			) + $button,
+			'testimonial'    => array(
+				'name'     => array( __( 'Name', 'siteorigin-panels' ) ),
+				'location' => array( __( 'Location', 'siteorigin-panels' ) ),
+				'text'     => array( __( 'Quote', 'siteorigin-panels' ), 'textarea' ),
+			) + $image + $target,
+			'gallery'        => array(
+				'ids'     => array( __( 'Media IDs', 'siteorigin-panels' ) ),
+				'type'    => array( __( 'Gallery type', 'siteorigin-panels' ) ),
+				'columns' => array( __( 'Columns', 'siteorigin-panels' ), 'number' ),
+				'size'    => array( __( 'Size', 'siteorigin-panels' ), array_merge( array( 'full' ), get_intermediate_image_sizes() ) ),
+				'link'    => array( __( 'Link to', 'siteorigin-panels' ), array( '', 'file', 'none', 'attachment' ) ),
+			),
+			'image'          => array(
+				'src'  => array( __( 'Image URL', 'siteorigin-panels' ), 'url' ),
+				'href' => array( __( 'Link', 'siteorigin-panels' ), 'url' ),
+			),
+			'embedded-video' => array( 'video' => array( __( 'Video URL', 'siteorigin-panels' ), 'url' ) ),
+			'video'          => array(
+				'url'      => array( __( 'Video URL', 'siteorigin-panels' ), 'url' ),
+				'poster'   => array( __( 'Poster', 'siteorigin-panels' ), 'url' ),
+				'autoplay' => array( __( 'Autoplay', 'siteorigin-panels' ), 'checkbox' ),
+			),
+		);
+		$schema = array();
+		foreach ( $all[ $slug ] ?? array() as $key => $row ) {
+			$type           = $row[1] ?? 'text';
+			$schema[ $key ] = array(
+				'label' => $row[0],
+				'type'  => is_array( $type ) ? 'select' : $type,
+			);
+			if ( is_array( $type ) ) {
+				$schema[ $key ]['options'] = array_combine( $type, array_map( 'ucfirst', $type ) );
+			}
+		}
+		if ( in_array( $slug, array( 'button', 'list', 'price-box', 'call-to-action', 'testimonial' ), true ) ) {
+			$schema['origin_style'] = array(
+				'type'    => 'select',
+				'label'   => __( 'Style', 'siteorigin-panels' ),
+				'options' => $styles,
+			);
+		}
+		if ( isset( $schema['button_text'] ) ) {
+			$schema['origin_style_button'] = array(
+				'type'    => 'select',
+				'label'   => __( 'Button style', 'siteorigin-panels' ),
+				'options' => $styles,
+			);
+		}
+		return $schema;
+	}
+
+	public static function clean( array $schema, array $input ): array {
+		$result = array();
+		foreach ( $schema as $key => $definition ) {
+			if ( ! is_scalar( $input[ $key ] ?? null ) ) {
+				continue;
+			}
+			$raw = $input[ $key ];
+			switch ( $definition['type'] ?? 'text' ) {
+				case 'checkbox':
+					$value = rest_sanitize_boolean( $raw );
+					break;
+				case 'url':
+					$value = esc_url_raw( $raw );
+					break;
+				case 'textarea':
+					$value = wp_kses_post( $raw );
+					break;
+				case 'select':
+					$value = isset( $definition['options'][ $raw ] ) || strpos( $key, 'origin_style' ) === 0 ? sanitize_text_field( $raw ) : '';
+					break;
+				case 'number':
+					$value = absint( $raw );
+					break;
+				default:
+					$value = sanitize_text_field( $raw );
+			}
+			$result[ $key ] = $value;
+		}
+		if ( isset( $result['ids'] ) ) {
+			$result['ids'] = implode( ',', wp_parse_id_list( $result['ids'] ) );
+		}
+		return $result;
+	}
+
+	public static function items( $text ): string {
+		$items = '';
+		foreach ( preg_split( '/\R/u', trim( (string) $text ) ) ?: array() as $line ) {
+			$label = trim( $line );
+			if ( $label !== '' ) {
+				$items .= '<li>' . wp_kses_post( $label ) . '</li>';
+			}
+		}
+		return $items === '' ? '' : '<ul class="origin-widget-list">' . $items . '</ul>';
+	}
+
+	private static function anchor( string $label, $url, $new, bool $button = false ): string {
+		if ( ! $label || ! $url ) {
+			return $label;
+		}
+		return '<a href="' . esc_url( $url ) . '"' . ( $new ? ' rel="noopener" target="_blank"' : '' ) .
+			( $button ? ' class="origin-widget-button-link"' : '' ) . '>' . $label . '</a>';
+	}
+
+	public static function render( string $key, array $values, bool $portable = false ): string {
+		$data    = self::clean( self::fields( $key ), $values );
+		$title   = ! empty( $data['title'] ) ? '<h3 class="widget-title">' . esc_html( $data['title'] ) . '</h3>' : '';
+		$image   = $data['image'] ?? $data['src'] ?? '';
+		$picture = $image ? '<img loading="lazy" src="' . esc_url( $image ) . '" alt="">' : '';
+		$button  = self::anchor( esc_html( $data['button_text'] ?? '' ), $data['button_url'] ?? '', ! empty( $data['button_new_window'] ), true );
+		$heading = esc_html( $data['name'] ?? '' );
+		$url     = $data['url'] ?? '';
+		$body    = '';
+		switch ( $key ) {
+			case 'image':
+			case 'animated-image':
+				$body = self::anchor( $picture, $data['href'] ?? '', false );
+				break;
+			case 'button':
+				$body = self::anchor( esc_html( $data['text'] ?? '' ), $url, ! empty( $data['new_window'] ), true );
+				break;
+			case 'call-to-action':
+				$body = $title . '<p class="subtitle">' . esc_html( $data['subtitle'] ?? '' ) . '</p>' . $button;
+				break;
+			case 'price-box':
+				$body = $title . '<p class="price">' . esc_html( trim( ( $data['price'] ?? '' ) . ' ' . ( $data['per'] ?? '' ) ) ) .
+					'</p>' . wpautop( $data['information'] ?? '' ) . self::items( $data['features'] ?? '' ) . $button;
+				break;
+			case 'list':
+				$body = $title . self::items( $data['text'] ?? '' );
+				break;
+			case 'testimonial':
+				$body = $picture . '<blockquote>' . wpautop( $data['text'] ?? '' ) . '<cite>' .
+					self::anchor( $heading, $url, ! empty( $data['new_window'] ) ) . '</cite></blockquote><small>' .
+					esc_html( $data['location'] ?? '' ) . '</small>';
+				break;
+			case 'gallery':
+				if ( $portable ) {
+					foreach ( wp_parse_id_list( $data['ids'] ?? '' ) as $id ) {
+						$body .= wp_get_attachment_image( $id, $data['size'] ?? 'medium' );
+					}
+				} else {
+					$body = gallery_shortcode( array_filter( $data ) );
+				}
+				break;
+			case 'video':
+				if ( ! $portable && $url ) {
+					$body = wp_video_shortcode(
+						array(
+							'src'      => $url,
+							'poster'   => $data['poster'] ?? '',
+							'autoplay' => ! empty( $data['autoplay'] ),
+						)
+					);
+				} else {
+					$body = self::anchor( esc_html__( 'Watch video', 'siteorigin-panels' ), $url, false );
+				}
+				break;
+			case 'embedded-video':
+				$link = $data['video'] ?? '';
+				$body = $link && ! $portable ? wp_oembed_get( $link, array( 'discover' => false ) ) : '';
+				$body = $body ?: self::anchor( esc_html( $link ), $link, false );
+				break;
+		}
+		if ( $portable || ! $body ) {
+			return (string) $body;
+		}
+		$style   = explode( ':', $data['origin_style_button'] ?? $data['origin_style'] ?? 'simple:clean', 2 );
+		$preset  = sanitize_html_class( $style[1] ?? 'clean' );
+		$classes = array( 'origin-widget', 'origin-widget-' . $key, 'origin-widget-' . $key . '-simple-' . $preset );
+		if ( isset( $data['animation'] ) ) {
+			$classes[] = 'so-enter-' . $data['animation'];
+		}
+		$color = self::COLORS[ $preset ] ?? '#196292';
+		$css   = '--so-historic-color:' . $color . ';--so-historic-text:' . ( $preset === 'white' ? '#16191d' : '#fff' );
+		if ( ! empty( $data['align'] ) ) {
+			$css .= ';text-align:' . $data['align'];
+		}
+		return Html::div(
+			array(
+				'class' => $classes,
+				'style' => $css,
+			)
+		) . $body . '</div>';
+	}
+}

@@ -31,7 +31,9 @@ final class Widgets {
 				return $instance;
 			}
 		}
-		return null;
+		// A dormant historic widget can still render stored instances without
+		// making it a choice in the picker on a new site.
+		return Historic::instance( $key );
 	}
 
 	public static function resolve( $name, array $input = array() ) {

@@ -71,6 +71,9 @@ final class Portable {
 	}
 
 	public static function widget( string $class, array $data, int $depth = 0 ): string {
+		if ( isset( Historic::WIDGETS[ $class ] ) ) {
+			return self::safe( Historic::render( Historic::WIDGETS[ $class ], $data, true ) );
+		}
 		if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
 			$inner = Layout::decode( $data['panels_data'] ?? null );
 			return $inner ? self::layout( $inner, $depth + 1 ) : '';

@@ -146,6 +146,10 @@ final class Plugin {
 
 	public function widgets_init() {
 		require_once __DIR__ . '/builtins.php';
+		require_once __DIR__ . '/legacy-widgets.php';
+		if ( siteorigin_panels_setting( 'bundled-widgets' ) ) {
+			origin_widgets_init();
+		}
 		foreach ( array( 'Layout', 'PostContent', 'PostLoop' ) as $widget ) {
 			register_widget( 'SiteOrigin_Panels_Widgets_' . $widget );
 		}
