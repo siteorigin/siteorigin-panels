@@ -25,14 +25,27 @@ export async function session(t, options = {}) {
 			: route.abort();
 	});
 	page.on('pageerror', (error) => failures.push(error.message));
-	// Wait for WordPress to finish arranging the password and submit controls.
-	// A late layout change in WebKit can move the button during a pointer click.
+	// WordPress schedules login autofocus 200ms after rendering the form.
+	// Let that settle before filling the fields on slower browser engines.
+	// Custom login screens can opt out of autofocus.
 	await page.goto(url('wp-login.php'), { waitUntil: 'load' });
+	await page.locator('#user_login').evaluate((field) => {
+		if (document.activeElement === field || !window.wp_attempt_focus) return;
+		return new Promise((resolve) => {
+			const timeout = setTimeout(done, 500);
+			function done() {
+				clearTimeout(timeout);
+				field.removeEventListener('focus', done);
+				resolve();
+			}
+			field.addEventListener('focus', done);
+		});
+	});
 	await page.locator('#user_login').fill(WP_USER);
 	await page.locator('#user_pass').fill(WP_PASSWORD);
 	await Promise.all([
 		page.waitForURL(/\/wp-admin\//, { waitUntil: 'domcontentloaded' }),
-		page.locator('#user_pass').press('Enter'),
+		page.locator('#wp-submit').evaluate((button) => button.form.requestSubmit(button)),
 	]);
 	t.after(() => assert.deepEqual(failures, [], 'Uncaught browser errors'));
 	return page;

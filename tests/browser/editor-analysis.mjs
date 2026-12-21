@@ -307,9 +307,14 @@ test(
 					const html = SiteOriginPanels.analysis(
 						wp.data.select('core/editor').getEditedPostContent(),
 					);
+					// Serialized content is available before React has mounted
+					// the three views and published their independent previews.
+					const views = window.soPanelsBuilderView?.map?.((view) => view.layoutPreview);
+					if (views?.length !== 3) return false;
+					const combined = views.join('');
 					return (
-						expected.every((text) => html.includes(text)) &&
-						forbidden.every((text) => !html.includes(text))
+						expected.every((text) => html.includes(text) && combined.includes(text)) &&
+						forbidden.every((text) => !html.includes(text) && !combined.includes(text))
 					);
 				},
 				{ expected, forbidden },
