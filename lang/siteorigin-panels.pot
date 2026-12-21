@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T13:47:49+00:00\n"
+"POT-Creation-Date: 2026-12-21T13:51:53+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -298,7 +298,7 @@ msgstr ""
 
 #: src/Conversion.php:49
 #: src/CopyTable.php:49
-#: src/Tools.php:216
+#: src/Tools.php:220
 msgid "SiteOrigin Layout block"
 msgstr ""
 
@@ -352,61 +352,70 @@ msgstr ""
 msgid "The static copy omits conditional content. Keep the layout to preserve all visibility settings."
 msgstr ""
 
-#: src/Conversion.php:151
+#: src/Conversion.php:117
+msgid "This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy."
+msgstr ""
+
+#: src/Conversion.php:162
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:155
+#: src/Conversion.php:166
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:158
+#: src/Conversion.php:169
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:169
+#: src/Conversion.php:180
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:172
+#: src/Conversion.php:183
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:175
+#: src/Conversion.php:186
 msgid "You can recover an older layout only as a separate draft."
 msgstr ""
 
-#: src/Conversion.php:178
+#: src/Conversion.php:189
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:181
+#: src/Conversion.php:192
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:184
+#: src/Conversion.php:195
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:189
+#: src/Conversion.php:200
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:210
+#: src/Conversion.php:221
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:219
+#: src/Conversion.php:230
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:246
+#: src/Conversion.php:245
+#: src/Conversion.php:282
+msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
+msgstr ""
+
+#: src/Conversion.php:262
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
@@ -455,17 +464,17 @@ msgid "End of the post list."
 msgstr ""
 
 #: src/CopyTable.php:48
-#: src/Tools.php:215
+#: src/Tools.php:219
 msgid "Classic Page Builder"
 msgstr ""
 
 #: src/CopyTable.php:50
-#: src/Tools.php:217
+#: src/Tools.php:221
 msgid "Mixed block page"
 msgstr ""
 
 #: src/CopyTable.php:51
-#: src/Tools.php:218
+#: src/Tools.php:222
 msgid "Older Page Builder layout"
 msgstr ""
 
@@ -515,12 +524,12 @@ msgid "Actions"
 msgstr ""
 
 #: src/CopyTable.php:78
-#: src/Tools.php:188
+#: src/Tools.php:192
 msgid "Review page"
 msgstr ""
 
 #: src/CopyTable.php:81
-#: src/Tools.php:226
+#: src/Tools.php:230
 msgid "Open editor"
 msgstr ""
 
@@ -2011,7 +2020,7 @@ msgid "%s Class"
 msgstr ""
 
 #: src/Tools.php:22
-#: src/Tools.php:185
+#: src/Tools.php:189
 msgid "Page Builder conversions"
 msgstr ""
 
@@ -2039,72 +2048,76 @@ msgstr ""
 msgid "Conversion tools"
 msgstr ""
 
-#: src/Tools.php:120
+#: src/Tools.php:113
+msgid "The original is private. Choose Private in WordPress if you publish this draft."
+msgstr ""
+
+#: src/Tools.php:124
 msgid "Select a page you can edit."
 msgstr ""
 
-#: src/Tools.php:136
+#: src/Tools.php:140
 msgid "Choose a page or widget areas as a site administrator."
 msgstr ""
 
-#: src/Tools.php:166
+#: src/Tools.php:170
 msgid "Page Builder 2 compatibility for this post"
 msgstr ""
 
-#: src/Tools.php:166
+#: src/Tools.php:170
 msgid "Page Builder 2 compatibility for widget areas"
 msgstr ""
 
 #. translators: %d is the number of affected Layout blocks.
-#: src/Tools.php:169
+#: src/Tools.php:173
 #, php-format
 msgid "%d Layout block will change."
 msgid_plural "%d Layout blocks will change."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Tools.php:171
+#: src/Tools.php:175
 msgid "Restore the exact HTML saved during preparation. If you also prepared Widgets Bundle blocks, reverse the changes in the opposite order."
 msgstr ""
 
-#: src/Tools.php:172
+#: src/Tools.php:176
 msgid "Use only before reinstalling Page Builder 2. The older editor requires a dynamic block. This removes the readable copy shown when Page Builder is disabled and saves a separate backup. Close other editors first."
 msgstr ""
 
-#: src/Tools.php:178
+#: src/Tools.php:182
 msgid "Restore readable copies"
 msgstr ""
 
-#: src/Tools.php:178
+#: src/Tools.php:182
 msgid "Prepare for Page Builder 2"
 msgstr ""
 
-#: src/Tools.php:187
+#: src/Tools.php:191
 msgid "Page or post ID"
 msgstr ""
 
 #. translators: %d is the number of Layout blocks changed.
-#: src/Tools.php:191
+#: src/Tools.php:195
 #, php-format
 msgid "%d Layout block updated."
 msgid_plural "%d Layout blocks updated."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Tools.php:201
+#: src/Tools.php:205
 msgid "Choose Convert layout from any page or post in the WordPress list, or enter its ID here."
 msgstr ""
 
-#: src/Tools.php:203
+#: src/Tools.php:207
 msgid "Check saved copies"
 msgstr ""
 
-#: src/Tools.php:219
+#: src/Tools.php:223
 msgid "WordPress content"
 msgstr ""
 
 #. translators: %d is the number of layout rows.
-#: src/Tools.php:223
+#: src/Tools.php:227
 #: assets/editor.js:5
 #, js-format,php-format
 msgid "%d row"
@@ -2113,7 +2126,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d is the number of widgets.
-#: src/Tools.php:225
+#: src/Tools.php:229
 #: assets/editor.js:5
 #, js-format,php-format
 msgid "%d widget"
@@ -2121,27 +2134,27 @@ msgid_plural "%d widgets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Tools.php:235
+#: src/Tools.php:239
 msgid "Conversion"
 msgstr ""
 
-#: src/Tools.php:242
+#: src/Tools.php:246
 msgid "Create recovery draft"
 msgstr ""
 
-#: src/Tools.php:245
+#: src/Tools.php:249
 msgid "Update the original page"
 msgstr ""
 
-#: src/Tools.php:246
+#: src/Tools.php:250
 msgid "By default this creates a new draft. Updating the original replaces its previous conversion backup. Restoring requires updating the original."
 msgstr ""
 
-#: src/Tools.php:247
+#: src/Tools.php:251
 msgid "Static HTML loses interactive behavior. For native WordPress blocks, convert to a Layout block first, then transform it to a Group in the block editor."
 msgstr ""
 
-#: src/Tools.php:248
+#: src/Tools.php:252
 msgid "Apply conversion"
 msgstr ""
 
