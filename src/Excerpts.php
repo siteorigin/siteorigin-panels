@@ -14,6 +14,9 @@ final class Excerpts {
 				continue;
 			}
 			$name = $item['blockName'] ?? null;
+			if ( ! $name && ! empty( $item['innerBlocks'] ) ) {
+				return self::leading( $item['innerBlocks'], $depth + 1 );
+			}
 			if ( ! $name && trim( $item['innerHTML'] ?? '' ) === '' ) {
 				continue;
 			}
@@ -37,8 +40,8 @@ final class Excerpts {
 		self::$reading[ $post->ID ] = true;
 		try {
 			$doc = Layout::decode( PostPreview::layout( $post->ID ) );
-			if ( ! $doc && has_block( Editor::BLOCK, $post->post_content ) ) {
-				$doc = self::leading( parse_blocks( $post->post_content ) );
+			if ( ! $doc ) {
+				$doc = self::leading( IndexPatterns::layouts( $post->post_content ) ?? array() );
 			}
 			$doc = Layout::validate( $doc, true );
 			if ( ! $doc || empty( $doc['widgets'] ) ) {

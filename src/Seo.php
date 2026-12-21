@@ -46,22 +46,20 @@ final class Seo {
 	}
 
 	/** Preserve non-layout siblings without firing unrelated dynamic block callbacks. */
-	private static function blocks( array $blocks, bool $static, int $level = 0, bool $conditional = false ): array {
-		if ( $level >= Layout::MAX_DEPTH ) {
-			return $blocks;
-		}
+	private static function blocks( array $blocks, bool $static, array $overrides = array() ): array {
 		foreach ( $blocks as $index => $block ) {
-			$hidden = $conditional || Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null );
 			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
 				if ( ! empty( $block['innerBlocks'] ) ) {
-					$blocks[ $index ]['innerBlocks'] = self::blocks( $block['innerBlocks'], $static, $level + 1, $hidden );
+					$blocks[ $index ]['innerBlocks'] = self::blocks( $block['innerBlocks'], $static, $block['soOverrides'] ?? $overrides );
+				} elseif ( $overrides ) {
+					$blocks[ $index ] = IndexPatterns::bind( $block, $overrides );
 				}
 				continue;
 			}
 			$data = Layout::validate( Layout::decode( $block['attrs']['panelsData'] ?? null ), true );
-			if ( $data || $hidden ) {
+			if ( $data ) {
 				$key              = $block['attrs']['builder_id'] ?? wp_unique_id( 'seo-' );
-				$value            = $hidden ? '' : self::layout( $data, $key, $static );
+				$value            = self::layout( $data, $key, $static );
 				$blocks[ $index ] = array(
 					'blockName'    => null,
 					'attrs'        => array(),
@@ -89,7 +87,8 @@ final class Seo {
 			return null;
 		}
 		$classic = Layout::validate( Layout::decode( Sources::classic( $post->ID ) ), true );
-		if ( ! $classic && ! has_block( Editor::BLOCK, $post->post_content ) ) {
+		$blocks  = $classic ? null : IndexPatterns::layouts( $post->post_content );
+		if ( ! $classic && $blocks === null ) {
 			return null;
 		}
 		if ( Audience::document( $post->ID ) ) {
@@ -107,7 +106,7 @@ final class Seo {
 			if ( $classic ) {
 				return self::layout( $classic, $post->ID, $static );
 			}
-			return serialize_blocks( self::blocks( parse_blocks( $post->post_content ), $static ) );
+			return serialize_blocks( self::blocks( $blocks, $static ) );
 		} finally {
 			unset( self::$reading[ $post->ID ] );
 			foreach ( $bindings as $name ) {
