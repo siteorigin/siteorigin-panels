@@ -220,15 +220,19 @@ try {
 		);
 	}
 	$prior = $GLOBALS['post'] ?? null;
-	$embed = static function ( $html ) use ( $first, $second, $visit, $id ) {
+	$modes = array();
+	$embed = static function ( $html ) use ( $first, $second, $visit, $id, &$modes ) {
+		$modes[] = siteorigin_panels_css_mode();
 		if ( get_current_blog_id() === $first ) {
-			$html .= $visit(
+			$html   .= $visit(
 				$second,
-				static function () use ( $id ) {
+				static function () use ( $id, &$modes ) {
+					$modes[]         = siteorigin_panels_css_mode();
 					$GLOBALS['post'] = get_post( $id );
 					return Plugin::single()->generate_post_content( 'Static text' );
 				}
 			);
+			$modes[] = siteorigin_panels_css_mode();
 		}
 		return $html;
 	};
@@ -236,6 +240,7 @@ try {
 	try {
 		$GLOBALS['post'] = get_post( $id );
 		$combined        = Plugin::single()->generate_post_content( 'Static text' );
+		$expect( $modes === array( 'legacy', 'modern', 'modern', 'legacy' ), 'Style resolution must follow the active site even before its own renderer runs.' );
 		foreach ( $sites as $blog ) {
 			$expect( substr_count( $combined, 'Network story ' . $blog ) === 1, 'A network loop may embed the same post ID from a different site.' );
 		}

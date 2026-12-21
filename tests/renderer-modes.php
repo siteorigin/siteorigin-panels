@@ -102,6 +102,58 @@ try {
 	$expect( Plugin::renderer() === $floats && strpos( $old, 'float:right' ) !== false && strpos( $old, 'width:60%' ) !== false && strpos( $old, 'padding-left:0.75em' ) !== false, 'Both preferences retain explicit floats and the saved proportions.' );
 	$expect( strpos( $old, '--so-tracks' ) === false && strpos( $old, 'column-reverse' ) === false && strpos( $old, '#pl-historic .so-panel:last-child' ) !== false, 'Classic float layouts retain their own widget spacing.' );
 
+	// Reading a site preference for every row, column and breakpoint grows
+	// with the page. Each independently rendered layout needs one choice.
+	$reads   = 0;
+	$observe = static function ( $current ) use ( &$reads ) {
+		++$reads;
+		return $current;
+	};
+	add_filter( 'siteorigin_css_mode', $observe, 99 );
+	try {
+		$render->render( 'coastline', true, $doc );
+		$expect( $reads === 1, 'HTML and its queued CSS should share a single style decision.' );
+		$reads = 0;
+		$render->generate_css( 'coastline', $doc );
+		$expect( $reads === 1, 'Generating a separate stylesheet should resolve its own style once.' );
+		$states  = array();
+		$reenter = static function ( $html, $layout, $id ) use ( &$states, &$appearance, $render ) {
+			if ( $id === 'outer-view' ) {
+				$states[]   = siteorigin_panels_css_mode();
+				$appearance = 'modern';
+				$html      .= $render->render( 'inner-view', true, $layout );
+				$states[]   = siteorigin_panels_css_mode();
+			} elseif ( $id === 'inner-view' ) {
+				$states[] = siteorigin_panels_css_mode();
+			}
+			return $html;
+		};
+		add_filter( 'siteorigin_panels_before_content', $reenter, 10, 3 );
+		try {
+			$reads = 0;
+			$body  = $render->render( 'outer-view', true, $doc );
+			$expect( $states === array( 'legacy', 'modern', 'legacy' ) && $reads === 2, 'Nested layouts must restore the parent preference.' );
+			$expect( substr_count( $body, 'data-so-layout="classic"' ) === 1 && siteorigin_panels_css_mode() === 'modern', 'A finished render cannot override the next call.' );
+		} finally {
+			remove_filter( 'siteorigin_panels_before_content', $reenter );
+		}
+		$interrupt = static function () {
+			throw new RuntimeException( 'Filter stopped.' );
+		};
+		add_filter( 'siteorigin_panels_css_object', $interrupt, 99 );
+		try {
+			$render->generate_css( 'stopped', $doc );
+			throw new RuntimeException( 'A stylesheet filter failed to run.' );
+		} catch ( RuntimeException $exception ) {
+			$appearance = 'legacy';
+			$expect( $exception->getMessage() === 'Filter stopped.' && siteorigin_panels_css_mode() === 'legacy', 'A failed stylesheet cannot keep a preference active.' );
+		} finally {
+			remove_filter( 'siteorigin_panels_css_object', $interrupt, 99 );
+		}
+	} finally {
+		remove_filter( 'siteorigin_css_mode', $observe, 99 );
+	}
+
 	// A theme may supply its own rows after running the layout filters.
 	$doc['widgets'][] = array(
 		'text'        => 'Original text',

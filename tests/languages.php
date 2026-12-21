@@ -3,6 +3,7 @@
 use SiteOrigin\Panels\Sidebars;
 use SiteOrigin\Panels\Translations;
 use SiteOrigin\Panels\PreviewLanguage;
+use SiteOrigin\Panels\CssMode;
 use SiteOrigin\Panels\Routes;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
@@ -103,6 +104,31 @@ try {
 					$expect( (bool) preg_match( $reverse, $response['css'] ) === ( $expected === 'rtl' ), 'The CSS used the editor direction instead of the post.' );
 				}
 				$expect( get_locale() === $siteLocale && is_rtl() === $siteDirection && $GLOBALS['wp_locale'] === $localeObject, 'A translated preview changed the editor locale.' );
+			}
+			$postLocale  = $siteDirection ? 'en_US' : 'ar';
+			$byDirection = static function () {
+				return is_rtl() ? 'modern' : 'legacy';
+			};
+			add_filter( 'siteorigin_css_mode', $byDirection, 200 );
+			try {
+				$states   = CssMode::forLayout(
+					'translated-parent',
+					static function () use ( $id ) {
+						$outer  = siteorigin_panels_css_mode();
+						$nested = PreviewLanguage::render(
+							$id,
+							null,
+							static function () {
+								return array( 'cssMode' => siteorigin_panels_css_mode() );
+							}
+						);
+						return array( $outer, $nested['cssMode'], siteorigin_panels_css_mode() );
+					}
+				);
+				$expected = $siteDirection ? array( 'modern', 'legacy', 'modern' ) : array( 'legacy', 'modern', 'legacy' );
+				$expect( $states === $expected, 'A translated preview reused the parent style preference or leaked its own.' );
+			} finally {
+				remove_filter( 'siteorigin_css_mode', $byDirection, 200 );
 			}
 			$postLocale = 'he_IL';
 			try {

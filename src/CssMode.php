@@ -6,6 +6,8 @@ final class CssMode {
 	const OPTION = 'siteorigin_css_mode';
 	const MARKER = 'siteorigin_css_legacy';
 
+	private static $layout;
+
 	/** Inspect the version before the upgrade callback records the new one. */
 	public static function discover() {
 		if ( get_option( self::MARKER ) ) {
@@ -39,6 +41,38 @@ final class CssMode {
 	}
 
 	public static function current(): string {
+		return self::active() ? self::$layout['mode'] : self::resolve();
+	}
+
+	/** A switched site, translated preview or nested layout can make a different choice. */
+	private static function active(): bool {
+		return self::$layout !== null &&
+			self::$layout['blog'] === get_current_blog_id() &&
+			self::$layout['locale'] === ( $GLOBALS['wp_locale'] ?? null ) &&
+			self::$layout['language'] === did_action( 'wpml_switch_language' );
+	}
+
+	/** Reuse the decision only while emitting one layout and its own stylesheet. */
+	public static function forLayout( $id, callable $output ) {
+		if ( self::active() && self::$layout['id'] === $id ) {
+			return $output();
+		}
+		$parent       = self::$layout;
+		self::$layout = array(
+			'id'       => $id,
+			'blog'     => get_current_blog_id(),
+			'locale'   => $GLOBALS['wp_locale'] ?? null,
+			'language' => did_action( 'wpml_switch_language' ),
+			'mode'     => self::resolve(),
+		);
+		try {
+			return $output();
+		} finally {
+			self::$layout = $parent;
+		}
+	}
+
+	private static function resolve(): string {
 		$option   = self::setting();
 		$mode     = $option === 'auto' ? self::automatic() : $option;
 		$filtered = apply_filters( 'siteorigin_css_mode', $mode );

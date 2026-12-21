@@ -71,7 +71,12 @@ class Renderer {
 		}
 		$id    = $this->canonicalize_layout_id( $post_id );
 		$theme = ThemeContainer::fromRows( $rows, $this->container, $id, $this->area > 0 );
-		return Grid::compile( $id, $data, $rows, $theme, $this instanceof LegacyRenderer );
+		return CssMode::forLayout(
+			$id,
+			function () use ( $id, $data, $rows, $theme ) {
+				return Grid::compile( $id, $data, $rows, $theme, $this instanceof LegacyRenderer );
+			}
+		);
 	}
 
 	protected function modify_row_cells( $cells, $row ) {
@@ -118,54 +123,12 @@ class Renderer {
 			if ( ! is_array( $layout_data ) || ! $layout_data ) {
 				return '';
 			}
-			$theme   = ThemeContainer::fromRows( $layout_data, $this->container, $id, $this->area > 0 );
-			$classes = $theme ? array( 'panel-layout', 'so-panels-css-width' ) : array( 'panel-layout' );
-			$classes = apply_filters( 'siteorigin_panels_layout_classes', $classes, $post_id, $data );
-			if ( is_rtl() ) {
-				$classes   = (array) $classes;
-				$classes[] = 'panel-is-rtl';
-			}
-			$attrs = array(
-				'id'    => 'pl-' . $id,
-				'class' => Html::tokens( $classes ),
-			);
-			if ( CssMode::current() === 'legacy' ) {
-				// Float rows keep Classic media sizing without opting into flex rows.
-				$attrs['data-so-layout'] = $this instanceof LegacyRenderer ? 'classic-float' : 'classic';
-			}
-			if ( $this->area > 0 ) {
-				$attrs['data-so-widget-area'] = '1';
-			}
-			$attrs = apply_filters( 'siteorigin_panels_layout_attributes', $attrs, $post_id, $data );
-
-			$html = Html::capture(
-				function () use ( $attrs, $layout_data, $id, $data, $theme ) {
-					echo Html::div( $attrs );
-					echo apply_filters( 'siteorigin_panels_before_content', '', $data, $id );
-					$remaining = count( $layout_data );
-					foreach ( $layout_data as $index => $row ) {
-						--$remaining;
-						if ( ! is_array( $row ) || ( Audience::conditional( $row['style'] ?? null ) && $this->publicOnly() ) ) {
-							continue;
-						}
-						if ( apply_filters( 'siteorigin_panels_output_row', true, $row, $index, $data, $id ) ) {
-							$this->row( $row, $index, $id, $data, $theme, $remaining === 0 );
-						}
-					}
-					echo apply_filters( 'siteorigin_panels_after_content', '', $data, $id );
-					echo '</div>';
-					do_action( 'siteorigin_panels_after_render', $data, $id );
+			return CssMode::forLayout(
+				$id,
+				function () use ( $id, $post_id, $data, $layout_data, $enqueue_css ) {
+					return $this->outputLayout( $id, $post_id, $data, $layout_data, $enqueue_css );
 				}
 			);
-
-			if ( $enqueue_css ) {
-				$this->enqueueAssets();
-				$css = $this->generate_css( $id, $data, $layout_data );
-				if ( $this->add_inline_css( $id, $css ) ) {
-					$html = $this->takeStyles( 'footer', true, $id ) . $html;
-				}
-			}
-			return apply_filters( 'siteorigin_panels_render', $html, $post_id, $GLOBALS['post'] ?? null );
 		} finally {
 			if ( $ownIds ) {
 				BlockStyles::close( null );
@@ -175,6 +138,57 @@ class Renderer {
 			$this->preview                             = $oldPreview;
 			$GLOBALS['siteorigin_panels_current_post'] = $previous;
 		}
+	}
+
+	private function outputLayout( $id, $post_id, array $data, array $layout_data, $enqueue_css ) {
+		$theme   = ThemeContainer::fromRows( $layout_data, $this->container, $id, $this->area > 0 );
+		$classes = $theme ? array( 'panel-layout', 'so-panels-css-width' ) : array( 'panel-layout' );
+		$classes = apply_filters( 'siteorigin_panels_layout_classes', $classes, $post_id, $data );
+		if ( is_rtl() ) {
+			$classes   = (array) $classes;
+			$classes[] = 'panel-is-rtl';
+		}
+		$attrs = array(
+			'id'    => 'pl-' . $id,
+			'class' => Html::tokens( $classes ),
+		);
+		if ( CssMode::current() === 'legacy' ) {
+			// Float rows keep Classic media sizing without opting into flex rows.
+			$attrs['data-so-layout'] = $this instanceof LegacyRenderer ? 'classic-float' : 'classic';
+		}
+		if ( $this->area > 0 ) {
+			$attrs['data-so-widget-area'] = '1';
+		}
+		$attrs = apply_filters( 'siteorigin_panels_layout_attributes', $attrs, $post_id, $data );
+
+		$html = Html::capture(
+			function () use ( $attrs, $layout_data, $id, $data, $theme ) {
+				echo Html::div( $attrs );
+				echo apply_filters( 'siteorigin_panels_before_content', '', $data, $id );
+				$remaining = count( $layout_data );
+				foreach ( $layout_data as $index => $row ) {
+					--$remaining;
+					if ( ! is_array( $row ) || ( Audience::conditional( $row['style'] ?? null ) && $this->publicOnly() ) ) {
+						continue;
+					}
+					if ( apply_filters( 'siteorigin_panels_output_row', true, $row, $index, $data, $id ) ) {
+						$this->row( $row, $index, $id, $data, $theme, $remaining === 0 );
+					}
+				}
+				echo apply_filters( 'siteorigin_panels_after_content', '', $data, $id );
+				echo '</div>';
+				do_action( 'siteorigin_panels_after_render', $data, $id );
+			}
+		);
+
+		if ( $enqueue_css ) {
+			$this->enqueueAssets();
+			$css = $this->generate_css( $id, $data, $layout_data );
+			if ( $this->add_inline_css( $id, $css ) ) {
+				$html = $this->takeStyles( 'footer', true, $id ) . $html;
+			}
+		}
+		return apply_filters( 'siteorigin_panels_render', $html, $post_id, $GLOBALS['post'] ?? null );
 	}
 
 	private function publicOnly(): bool {
