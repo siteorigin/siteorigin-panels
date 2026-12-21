@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T13:39:22+00:00\n"
+"POT-Creation-Date: 2026-12-21T13:47:49+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -133,6 +133,35 @@ msgstr ""
 msgid "The layout update was stopped before it was saved."
 msgstr ""
 
+#: src/BlockCopies.php:17
+msgid "No complete SiteOrigin Layout block was found."
+msgstr ""
+
+#: src/BlockCopies.php:36
+#: src/Rollback.php:11
+msgid "This document has too many nested groups to verify."
+msgstr ""
+
+#: src/BlockCopies.php:49
+msgid "Check incomplete or nested Layout blocks in the editor before refreshing."
+msgstr ""
+
+#: src/BlockCopies.php:54
+msgid "A Layout block has other HTML. Review it in the editor before replacing the saved copy."
+msgstr ""
+
+#: src/BlockCopies.php:57
+msgid "A user who can save the original widget markup must refresh this layout."
+msgstr ""
+
+#: src/BlockCopies.php:67
+msgid "A widget no longer has a readable copy. Check its plugin before removing the existing HTML."
+msgstr ""
+
+#: src/BlockCopies.php:108
+msgid "A save filter would have changed the page content. Check the blocks in the editor before refreshing."
+msgstr ""
+
 #: src/BlockInputs.php:12
 msgid "A widget has too many nested fields."
 msgstr ""
@@ -145,15 +174,15 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:199
+#: src/BlockSpans.php:194
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:213
+#: src/BlockSpans.php:208
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:224
+#: src/BlockSpans.php:219
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
@@ -285,95 +314,99 @@ msgstr ""
 msgid "Static HTML only"
 msgstr ""
 
-#: src/Conversion.php:61
+#: src/Conversion.php:68
+msgid "Refresh the portable copies"
+msgstr ""
+
+#: src/Conversion.php:82
 msgid "Restore the previous conversion"
 msgstr ""
 
-#: src/Conversion.php:70
+#: src/Conversion.php:90
 msgid "Rebuild rows and widgets in a separate draft"
 msgstr ""
 
 #. translators: 1: rows detected, 2: widgets detected.
-#: src/Conversion.php:72
+#: src/Conversion.php:92
 #, php-format
 msgid "The HTML copy contains %1$d rows and %2$d widgets. Choose Rebuild to review them in a new draft. Other conversions keep the HTML together."
 msgstr ""
 
-#: src/Conversion.php:77
+#: src/Conversion.php:97
 msgid "WordPress content is displayed on this page. Recovering its older Page Builder layout creates a separate draft and leaves the original untouched."
 msgstr ""
 
-#: src/Conversion.php:80
-msgid "This page mixes a layout with other blocks. Open it in the block editor to convert individual layouts."
+#: src/Conversion.php:100
+msgid "A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts."
 msgstr ""
 
-#: src/Conversion.php:82
+#: src/Conversion.php:102
 msgid "This layout is incomplete. Recover a previous version before converting."
 msgstr ""
 
-#: src/Conversion.php:91
+#: src/Conversion.php:110
 msgid "Keep this Layout block to preserve its block visibility rules."
 msgstr ""
 
-#: src/Conversion.php:94
+#: src/Conversion.php:113
 msgid "The static copy omits conditional content. Keep the layout to preserve all visibility settings."
 msgstr ""
 
-#: src/Conversion.php:132
+#: src/Conversion.php:151
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:136
+#: src/Conversion.php:155
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:139
+#: src/Conversion.php:158
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:150
+#: src/Conversion.php:169
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:153
+#: src/Conversion.php:172
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:156
+#: src/Conversion.php:175
 msgid "You can recover an older layout only as a separate draft."
 msgstr ""
 
-#: src/Conversion.php:159
+#: src/Conversion.php:178
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:162
+#: src/Conversion.php:181
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:165
+#: src/Conversion.php:184
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:170
+#: src/Conversion.php:189
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:190
+#: src/Conversion.php:210
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:199
+#: src/Conversion.php:219
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:226
+#: src/Conversion.php:246
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
@@ -398,7 +431,7 @@ msgid "When Page Builder is off, visitors may see only the HTML saved in each pa
 msgstr ""
 
 #: src/CopyTable.php:25
-msgid "For a single layout, use Review page and choose Refresh the portable copy to try a draft first. Check mixed pages in the block editor. Forms, live queries and visibility rules need special attention."
+msgid "Use Review page to try a refresh on a draft first. On a mixed page this refreshes copies inside Layout blocks together. Check forms, live queries and visibility rules separately."
 msgstr ""
 
 #: src/CopyTable.php:27
@@ -549,31 +582,31 @@ msgstr ""
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:52
+#: src/Documents.php:57
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:61
+#: src/Documents.php:66
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:85
+#: src/Documents.php:93
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:111
+#: src/Documents.php:119
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:115
+#: src/Documents.php:123
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:119
+#: src/Documents.php:127
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:123
+#: src/Documents.php:131
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
@@ -1627,10 +1660,6 @@ msgstr ""
 
 #: src/Revisions.php:68
 msgid "Page Builder layout"
-msgstr ""
-
-#: src/Rollback.php:11
-msgid "This document has too many nested groups to verify."
 msgstr ""
 
 #: src/Rollback.php:29
@@ -3671,18 +3700,6 @@ msgid "Download a backup"
 msgstr ""
 
 #: assets/editor.js:5
-msgid "Convert to WordPress blocks?"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Convert to blocks"
-msgstr ""
-
-#: assets/editor.js:5
-msgid "Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return."
-msgstr ""
-
-#: assets/editor.js:5
 msgid "Copy layout"
 msgstr ""
 
@@ -3744,6 +3761,26 @@ msgstr ""
 
 #: assets/editor.js:5
 msgid "Saving…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert to WordPress blocks?"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert to blocks"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return."
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Checking image sizes in the Media Library…"
+msgstr ""
+
+#: assets/editor.js:5
+msgid "Some images could not be found in the Media Library. Their widgets will stay in SiteOrigin blocks."
 msgstr ""
 
 #: assets/editor.js:5
