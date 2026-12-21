@@ -24,21 +24,9 @@ foreach ( array( 'SITEORIGIN_PANELS_JS_SUFFIX', 'SITEORIGIN_PANELS_CSS_SUFFIX' )
 	}
 }
 
-spl_autoload_register(
-	static function ( $symbol ) {
-		$prefix = 'SiteOrigin\\Panels\\';
-		if ( strpos( $symbol, $prefix ) !== 0 ) {
-			return;
-		}
-		$name = substr( $symbol, strlen( $prefix ) );
-		if ( preg_match( '/^[a-zA-Z][a-zA-Z0-9]*\z/', $name ) ) {
-			$file = __DIR__ . '/src/' . $name . '.php';
-			if ( is_file( $file ) ) {
-				require_once $file;
-			}
-		}
-	}
-);
+require_once __DIR__ . '/src/Lifecycle.php';
+require_once __DIR__ . '/src/Plugin.php';
+spl_autoload_register( array( SiteOrigin\Panels\Plugin::class, 'autoloader' ) );
 require_once __DIR__ . '/src/api.php';
 // Themes can extend the historical widget base before widgets_init.
 require_once __DIR__ . '/src/legacy-widgets.php';

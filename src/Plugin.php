@@ -7,6 +7,23 @@ final class Plugin {
 	public $container  = array();
 	private $inContent = array();
 
+	/** Support themes that instantiate built-in widgets before widgets_init. */
+	public static function autoloader( $symbol ) {
+		if ( ! is_string( $symbol ) ) {
+			return;
+		}
+		if ( strpos( $symbol, 'SiteOrigin\\Panels\\' ) === 0 ) {
+			$name = substr( $symbol, strlen( 'SiteOrigin\\Panels\\' ) );
+			if ( preg_match( '/^[a-zA-Z][a-zA-Z0-9]*\z/', $name ) && is_file( __DIR__ . '/' . $name . '.php' ) ) {
+				require_once __DIR__ . '/' . $name . '.php';
+			}
+		} elseif ( in_array( $symbol, array( 'SiteOrigin_Panels_Widgets_PostContent', 'SiteOrigin_Panels_Widgets_PostLoop', 'SiteOrigin_Panels_Widgets_Layout' ), true ) && class_exists( 'WP_Widget' ) ) {
+			require_once __DIR__ . '/builtins.php';
+		} elseif ( $symbol === 'SiteOrigin_Panels_Widgets_PostLoop_Helper' && class_exists( 'SiteOrigin_Widget' ) ) {
+			require_once __DIR__ . '/loop-helper.php';
+		}
+	}
+
 	public static function single(): self {
 		static $plugin;
 		if ( ! isset( $plugin ) ) {
@@ -22,6 +39,7 @@ final class Plugin {
 		Library::single();
 		Shop::single();
 		Compatibility::single();
+		add_action( 'init', array( $this, 'init_compat' ), 100 );
 		Editor::register();
 		Home::single();
 		Tools::register();
@@ -38,6 +56,8 @@ final class Plugin {
 		add_action( 'after_setup_theme', array( Settings::single(), 'clear_cache' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'generate_post_css' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_general_scripts' ) );
+		add_action( 'admin_bar_menu', array( $this, 'admin_bar_menu' ), 100 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'live_edit_link_style' ), 30 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'register_general_scripts' ) );
 		// Bind once, before theme support or multisite settings choose the rendering mode.
 		$output = Renderer::single();
@@ -50,7 +70,33 @@ final class Plugin {
 		add_filter( 'get_the_excerpt', array( $this, 'generate_post_excerpt' ), 9, 2 );
 		add_filter( 'body_class', array( $this, 'body_class' ) );
 		add_filter( 'siteorigin_panels_data', array( $this, 'process_panels_data' ), 5 );
-		add_filter( 'siteorigin_panels_widget_class', array( Layout::class, 'widgetClass' ), 5 );
+		add_filter( 'siteorigin_panels_widget_class', array( $this, 'fix_namespace_escaping' ), 5 );
+		add_filter( 'map_meta_cap', array( $this, 'restrict_panels_data_meta_caps' ), 10, 4 );
+	}
+
+	public function init_compat() {
+		if ( defined( 'PAGELAYER_VERSION' ) ) {
+			PageLayer::single();
+		}
+	}
+
+	public function fix_namespace_escaping( $class ) {
+		return Layout::widgetClass( $class );
+	}
+
+	public function restrict_panels_data_meta_caps( $caps, $cap, $user_id, $args ) {
+		return Admin::protect( $caps, $cap, $user_id, $args );
+	}
+
+	public function admin_bar_menu( $bar ) {
+		Tools::toolbar( $bar );
+		return $bar;
+	}
+
+	public function live_edit_link_style() {
+		if ( is_admin_bar_showing() && Tools::livePost() ) {
+			wp_add_inline_style( 'admin-bar', '#wpadminbar .live-edit-page>.ab-item:before{content:"\f177";top:2px}' );
+		}
 	}
 
 	public static function renderer() {
@@ -204,11 +250,26 @@ final class Plugin {
 		if ( self::is_panel() ) {
 			$classes[] = 'siteorigin-panels';
 			$classes[] = 'siteorigin-panels-before-js';
+			add_action( 'wp_footer', array( $this, 'strip_before_js_without_front_styles' ), 99 );
 		}
 		if ( self::is_home() ) {
 			$classes[] = 'siteorigin-panels-home';
 		}
 		return $classes;
+	}
+
+	/** Let WordPress attach inline script attributes supplied by the host. */
+	public function strip_before_js() {
+		wp_print_inline_script_tag( 'document.body.classList.remove("siteorigin-panels-before-js");' );
+	}
+
+	public function strip_before_js_without_front_styles() {
+		foreach ( array( 'siteorigin-panels-front', 'siteorigin-panels-front-styles' ) as $handle ) {
+			if ( wp_script_is( $handle, 'enqueued' ) || wp_script_is( $handle, 'done' ) ) {
+				return;
+			}
+		}
+		$this->strip_before_js();
 	}
 
 	public function widgets_init() {

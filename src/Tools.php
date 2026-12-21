@@ -7,7 +7,6 @@ final class Tools {
 
 	public static function register() {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
-		add_action( 'admin_bar_menu', array( self::class, 'toolbar' ), 95 );
 		foreach ( array( 'post_row_actions', 'page_row_actions' ) as $filter ) {
 			add_filter( $filter, array( self::class, 'links' ), 15, 2 );
 		}
@@ -56,18 +55,25 @@ final class Tools {
 		return $actions;
 	}
 
+	/** Only the active, editable classic document supports opening the Live Editor. */
+	public static function livePost(): int {
+		if ( is_admin() || ! is_singular() || ! siteorigin_panels_setting( 'live-editor-quick-link' ) ) {
+			return 0;
+		}
+		$id = (int) get_queried_object_id();
+		return $id && current_user_can( 'edit_post', $id ) && Sources::classic( $id ) ? $id : 0;
+	}
+
 	public static function toolbar( $bar ) {
-		if ( is_admin() || ! is_singular() ) {
+		if ( is_admin() ) {
 			return;
 		}
-		$id = get_queried_object_id();
-		if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
-			return;
-		}
-		if ( Sources::classic( $id ) && siteorigin_panels_setting( 'live-editor-quick-link' ) ) {
+		$id = self::livePost();
+		if ( $id ) {
 			$bar->add_node(
 				array(
-					'id'    => 'siteorigin-panels-live-editor',
+					'id'    => 'so_live_editor',
+					'meta'  => array( 'class' => 'live-edit-page' ),
 					'title' => __( 'Live Editor', 'siteorigin-panels' ),
 					'href'  => add_query_arg(
 						array(
@@ -79,14 +85,18 @@ final class Tools {
 				)
 			);
 		}
-		if ( is_front_page() && siteorigin_panels_setting( 'home-page' ) && current_user_can( 'edit_theme_options' ) ) {
+		if ( ( is_front_page() || is_home() ) && siteorigin_panels_setting( 'home-page' ) && current_user_can( 'edit_theme_options' ) &&
+			( ! is_page() || Sources::classic( get_queried_object_id() ) ) ) {
 			$bar->add_node(
 				array(
-					'id'    => 'siteorigin-panels-home',
-					'title' => __( 'Edit home page', 'siteorigin-panels' ),
+					'id'    => 'edit-home-page',
+					'title' => __( 'Edit Home Page', 'siteorigin-panels' ),
 					'href'  => admin_url( 'themes.php?page=so_panels_home_page' ),
 				)
 			);
+			if ( is_page() ) {
+				$bar->remove_node( 'edit' );
+			}
 		}
 	}
 

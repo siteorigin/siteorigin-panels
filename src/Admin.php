@@ -35,7 +35,6 @@ final class Admin {
 		add_filter( 'wp_insert_post_data', array( $this, 'preserveSource' ), 96, 2 );
 		add_filter( 'preview_post_link', array( PostPreview::class, 'link' ), 10, 2 );
 		add_action( 'admin_notices', array( self::class, 'notices' ) );
-		add_filter( 'map_meta_cap', array( self::class, 'protect' ), 15, 4 );
 		add_filter( 'is_protected_meta', array( self::class, 'protectedMeta' ), 10, 3 );
 	}
 

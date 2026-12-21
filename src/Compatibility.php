@@ -27,9 +27,6 @@ final class Compatibility {
 		if ( defined( 'DITTY_VERSION' ) ) {
 			new Ditty();
 		}
-		if ( defined( 'PAGELAYER_VERSION' ) ) {
-			PageLayer::single();
-		}
 		if ( class_exists( 'PUM_Site' ) ) {
 			add_filter( 'pum_popup_content', 'siteorigin_popup_maker', 12, 2 );
 		}
