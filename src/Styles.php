@@ -59,8 +59,15 @@ class Styles {
 		if ( is_int( $value ) ) {
 			return $value === 0 ? '0' : $value . 'px';
 		}
+		// Rows and widgets often repeat the same spacing at each breakpoint.
+		// Remember only validated lengths, never a caller's fallback or filtered CSS.
+		static $lengths = array();
+		$input          = trim( (string) $value );
+		if ( isset( $lengths[ $input ] ) ) {
+			return $lengths[ $input ];
+		}
 		$unit  = '[-+]?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|%|v[wh]|vmin|vmax|[sld]v[wh]|cqw|ch|lh|ex|pt|cm|in|mm|pc)?';
-		$parts = preg_split( '/\s+/', trim( (string) $value ) );
+		$parts = preg_split( '/\s+/', $input );
 		if ( count( $parts ) > 4 ) {
 			return $fallback;
 		}
@@ -75,7 +82,11 @@ class Styles {
 				$part .= 'px';
 			}
 		}
-		return implode( ' ', $parts );
+		$result = implode( ' ', $parts );
+		if ( count( $lengths ) < 128 && strlen( $input ) <= 128 ) {
+			$lengths[ $input ] = $result;
+		}
+		return $result;
 	}
 
 	public static function color( $value ): string {

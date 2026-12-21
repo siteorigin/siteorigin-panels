@@ -29,7 +29,19 @@ foreach ( array( PHP_INT_MIN, -13, 0, 27, PHP_INT_MAX ) as $number ) {
 }
 foreach ( array( null, false, true, '', '  ', array(), '1 2 3 4 5' ) as $missing ) {
 	cssCheck( Styles::length( $missing, '2em' ), '2em' );
+	cssCheck( Styles::length( $missing, '1px' ), '1px' );
 }
+foreach ( array( 'auto', '0', '1.0rem', '-20px', 'var(--space)', '.25ch', '008px' ) as $value ) {
+	cssCheck( Styles::length( ' ' . $value ), $value );
+	cssCheck( Styles::length( $value, '1px' ), $value );
+}
+cssCheck( Styles::length( '008' ), '008px' );
+cssCheck( Styles::length( '8' ), '8px' );
+cssCheck( Styles::length( '0.0' ), '0.0' );
+for ( $i = 1; $i <= 160; $i++ ) {
+	cssCheck( Styles::length( "$i  0\t-1px auto" ), $i . 'px 0 -1px auto' );
+}
+cssCheck( Styles::length( '5% 1rem 0 20' ), '5% 1rem 0 20px' );
 cssCheck( Css::id( '008' ), '008' );
 cssCheck( Layout::identifier( '008' ), '008' );
 cssCheck(
