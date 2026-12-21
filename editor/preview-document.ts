@@ -1,0 +1,94 @@
+import { type Page, string } from './layout.ts';
+
+/**
+ * Reuse the isolated document only for plain text or static HTML. Any
+ * shortcode, nested builder, embed or scripted widget needs a fresh document
+ * so controls and resources cannot carry state into a different preview.
+ */
+export function plainLayout(page: Page, markup: string): boolean {
+	if (
+		/<(?:script|noscript|form|object|embed|iframe|link|audio|video|canvas|style|template)\b|\bdata-wp-interactive\b/i.test(
+			markup,
+		)
+	)
+		return false;
+	return page.rows.every((row) =>
+		row.columns.every((column) =>
+			column.widgets.every((widget) => {
+				if (!['WP_Widget_Text', 'WP_Widget_Custom_HTML'].includes(widget.info.class))
+					return false;
+				const body = string(widget.instance.text) + string(widget.instance.content);
+				return !/\[\/?[\w-]+(?:\s|\/?\])/.test(body);
+			}),
+		),
+	);
+}
+
+// This shell contains only policy, registered stylesheet links and managed
+// elements. No post content or generated CSS goes through the HTML parser here.
+export function shell(styles: string[], interactive: boolean, direction: string): string {
+	const policy =
+		"default-src 'none'; script-src 'none'; style-src 'unsafe-inline' https: http:; img-src data: https: http:; font-src data: https: http:; form-action 'none'; base-uri 'none';";
+	const links = styles
+		.map((href) => {
+			const link = document.createElement('link');
+			link.rel = 'stylesheet';
+			link.href = href;
+			link.referrerPolicy = 'no-referrer';
+			return /^https?:/.test(link.href) ? link.outerHTML : '';
+		})
+		.join('');
+	return (
+		'<!doctype html><html dir="' +
+		(direction === 'rtl' ? 'rtl' : 'ltr') +
+		'"><head><meta charset="utf-8">' +
+		'<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' +
+		policy +
+		'">' +
+		links +
+		'<style>html,body{margin:0;padding:0}body{font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%}img{max-width:100%;height:auto}</style>' +
+		'<style data-so-managed></style>' +
+		(interactive
+			? '<style>[data-so-edit]{cursor:pointer}[data-so-edit]:is(:hover,:focus-visible){outline:2px solid #1574b9!important;outline-offset:-2px;box-shadow:0 0 0 3px #fff8}[data-so-edit] :is(a,button,input,textarea,select){pointer-events:none!important}</style>'
+			: '') +
+		'</head><body><main data-so-preview></main></body></html>'
+	);
+}
+
+export function replaceContents(doc: Document, html: string, css: string) {
+	const root = doc.querySelector<HTMLElement>('main[data-so-preview]');
+	const managed = doc.head?.querySelector<HTMLStyleElement>('style[data-so-managed]');
+	if (!root || !managed) return;
+	const inert = doc.createElement('template');
+	inert.innerHTML = html;
+	inert.content
+		.querySelectorAll('script,noscript,link,base,meta,object,embed,iframe,template')
+		.forEach((node) => node.remove());
+	for (const node of inert.content.querySelectorAll<HTMLElement>('*')) {
+		for (const name of node.getAttributeNames()) {
+			if (
+				/^on/i.test(name) ||
+				[
+					'autofocus',
+					'contenteditable',
+					'data-so-edit',
+					'data-so-managed',
+					'data-so-preview',
+					'formaction',
+					'ping',
+					'target',
+					'download',
+				].includes(name)
+			)
+				node.removeAttribute(name);
+		}
+		if (node.matches('a,area,button,input,select,textarea,[tabindex],summary'))
+			node.tabIndex = -1;
+		if (node.matches('audio,video')) node.removeAttribute('autoplay');
+	}
+	// The full response includes row wrappers, column styles and widget CSS.
+	// Replace them together, including removal of rules no longer returned.
+	managed.textContent = css;
+	root.replaceChildren(inert.content);
+	return root;
+}

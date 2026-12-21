@@ -1,13 +1,22 @@
 import { config, failure, post } from './config.ts';
 import { usePostId } from './context.ts';
-import { targetForIndex, write, type Page, type Target } from './layout.ts';
+import { indexTargets, widgetAt, write, type Page, type Target } from './layout.ts';
+import { plainLayout, shell, replaceContents } from './preview-document.ts';
+import { editable, permissions, type Supports } from './supports.ts';
 import { Busy, Button, Message, Switch } from './ui.tsx';
-const { useEffect, useRef, useState, useMemo } = wp.element;
+const { useEffect, useRef, useState, useLayoutEffect } = wp.element;
 const { __, sprintf } = wp.i18n;
 
 export type Device = 'desktop' | 'tablet' | 'mobile';
 type Response = { html: string; css: string; contentPreview?: string };
+type Snapshot = {
+	page: Page;
+	response: Response;
+	frameKey: string;
+	source: string;
+};
 type Props = {
+	supports?: Supports;
 	page: Page;
 	edit?: (target: Target) => void;
 	device?: Device;
@@ -31,39 +40,7 @@ export function Devices({ device, set }: { device: Device; set: (device: Device)
 	);
 }
 
-function srcdoc(response: Response, interactive: boolean) {
-	const documentStyles = (config.previewStyles || [])
-		.map((href) => {
-			const link = document.createElement('link');
-			link.rel = 'stylesheet';
-			link.href = href;
-			return /^https?:/.test(link.href) ? link.outerHTML : '';
-		})
-		.join('');
-	const html = document.createElement('template');
-	html.innerHTML = response.html;
-	html.content
-		.querySelectorAll('script,noscript,form script,link,base,meta,object,embed,iframe')
-		.forEach((node) => node.remove());
-	const policy =
-		"default-src 'none'; script-src 'none'; style-src 'unsafe-inline' https: http:; img-src data: https: http:; font-src data: https: http:; form-action 'none'; base-uri 'none';";
-	return (
-		'<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' +
-		policy +
-		'">' +
-		documentStyles +
-		'<style>html,body {margin:0;padding:0} body {font:16px/1.6 -apple-system,system-ui,sans-serif;color:#172837;background:white}main[data-so-preview]{display:flow-root;margin:0 auto;padding:1px 0;max-width:100%;}img{max-width:100%;height:auto}' +
-		(response.css || '').replace(/<\/style/gi, '\\3c /style') +
-		(interactive
-			? '[data-so-edit]{cursor:pointer} [data-so-edit]:is(:hover,:focus-visible){outline:2px solid #1574b9!important;outline-offset:-2px;box-shadow:0 0 0 3px #fff8} [data-so-edit] :is(a,button,input,textarea,select){pointer-events:none!important}'
-			: '') +
-		'</style></head><body><main data-so-preview>' +
-		html.innerHTML +
-		'</main></body></html>'
-	);
-}
-
-export function Preview({ page, edit, device = 'desktop', live = false, title }: Props) {
+export function Preview({ page, edit, device = 'desktop', live = false, title, supports }: Props) {
 	const postId = usePostId();
 	const frame = useRef<HTMLIFrameElement>(null);
 	const cleanup = useRef<(() => void) | null>(null);
@@ -73,15 +50,11 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 	const [session, refresh] = useState(0);
 	const [pending, set] = useState(true);
 	const [message, problem] = useState('');
-	const [result, display] = useState<{ response: Response; page: Page } | null>(null);
+	const [result, display] = useState<Snapshot | null>(null);
+	const generation = useRef(0);
 	const [height, size] = useState(145);
 	const [error, failed] = useState('');
 	const interactive = !!edit;
-	const source = useMemo(
-		() => (result ? srcdoc(result.response, interactive) : ''),
-		[result, interactive],
-	);
-
 	useEffect(() => {
 		const controller = new AbortController();
 		const { signal } = controller;
@@ -101,13 +74,22 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 			post<Response>('preview', { postId, panelsData: write(page) }, signal)
 				.then((reply) => {
 					if (signal.aborted) return;
-					if (!reply || typeof reply.html !== 'string')
+					if (!reply || typeof reply.html !== 'string' || typeof reply.css !== 'string')
 						throw new Error(
 							__('The preview returned an unexpected response.', 'siteorigin-panels'),
 						);
 					if (frame.current?.contentWindow)
 						scroll.current = frame.current.contentWindow.scrollY;
-					display({ response: reply, page });
+					const source = shell(
+						config.previewStyles || [],
+						interactive,
+						document.documentElement.dir,
+					);
+					const reuse = plainLayout(page, reply.html);
+					const frameKey = [postId, source, reuse ? 'static' : ++generation.current].join(
+						'|',
+					);
+					display({ response: reply, page, frameKey, source });
 				})
 				.catch((reason) => {
 					if (!signal.aborted) failed(failure(reason));
@@ -125,23 +107,32 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 			window.clearTimeout(request);
 			window.clearTimeout(timeout);
 		};
-	}, [page, session, postId]);
-	useEffect(() => () => cleanup.current?.(), []);
+	}, [page, session, postId, interactive]);
+	// A static update reuses the document and swaps its managed content.
+	// A new shell is populated only once the fresh frame has finished loading.
+	useLayoutEffect(() => {
+		ready();
+		return () => {
+			cleanup.current?.();
+			cleanup.current = null;
+		};
+	}, [result]);
 
 	function ready() {
 		cleanup.current?.();
 		const doc = frame.current?.contentDocument;
-		const root = doc?.querySelector<HTMLElement>('main[data-so-preview]');
-		if (!doc || !root || !result) return;
+		if (!doc || !result) return;
+		const root = replaceContents(doc, result.response.html, result.response.css);
+		if (!root) return;
+		const addresses = indexTargets(result.page);
 		const layout = root.querySelector('.panel-layout');
+		const allowed = supports ?? permissions();
 		if (interactive) {
-			root.querySelectorAll<HTMLElement>('a,button,input,select,textarea').forEach(
-				(item) => (item.tabIndex = -1),
-			);
 			root.querySelectorAll<HTMLElement>('.so-panel[data-index]').forEach((item) => {
 				if (item.closest('.panel-layout') !== layout) return;
 				const index = Number(item.dataset.index);
-				if (!targetForIndex(result.page, index)) return;
+				const target = addresses[index];
+				if (!target || !editable(widgetAt(result.page, target), allowed)) return;
 				item.tabIndex = 0;
 				item.setAttribute('data-so-edit', String(index));
 				item.setAttribute('role', 'button');
@@ -157,9 +148,14 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 			event.preventDefault();
 			event.stopPropagation();
 			const target = (event.target as Element)?.closest?.('[data-so-edit]');
-			if (!target || !result || frame.current?.getAttribute('aria-busy') === 'true') return;
+			if (
+				!target ||
+				frame.current?.contentDocument !== doc ||
+				frame.current?.getAttribute('aria-busy') === 'true'
+			)
+				return;
 			const index = Number(target.getAttribute('data-so-edit'));
-			const point = targetForIndex(result.page, index);
+			const point = addresses[index];
 			if (point) callback.current?.(point);
 		}
 		doc.addEventListener('click', activate, true);
@@ -184,7 +180,7 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 			doc.removeEventListener('auxclick', activate, true);
 		};
 	}
-	const stale = pending || result?.page !== page;
+	const stale = pending || !!error || result?.page !== page;
 	return (
 		<div className={'sop-preview sop-preview--' + device + (live ? ' sop-preview--live' : '')}>
 			{(message || error) && (
@@ -210,7 +206,8 @@ export function Preview({ page, edit, device = 'desktop', live = false, title }:
 					ref={frame}
 					referrerPolicy="no-referrer"
 					sandbox="allow-same-origin"
-					srcDoc={source}
+					key={result.frameKey}
+					srcDoc={result.source}
 					aria-busy={stale}
 					onLoad={ready}
 					style={{

@@ -877,7 +877,13 @@
 	height: 100%;
 	width: 100%;
 	min-height: 0;
-	overflow: hidden;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.sop .sop-preview--live .sop-message {
+	flex: none;
+	overflow-wrap: anywhere;
+	text-align: start;
 }
 .sop .sop-preview--live .sop-frame {
 	min-height: 0;

@@ -948,3 +948,132 @@ test(
 		assert.equal(result.corner, 'square');
 	},
 );
+
+const previewRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i;
+
+test(
+	'Live previews reuse only plain documents, preserve scroll and replace every CSS rule',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'First chapter', '<p>A long story.</p>'.repeat(85));
+		let revision = 0;
+		await page.route(previewRequest, async (route) => {
+			const response = await route.fetch();
+			const original = await response.json();
+			revision++;
+			await route.fulfill({
+				response,
+				json: {
+					...original,
+					css: original.css + 'body{--preview-revision-' + revision + ':1}',
+				},
+			});
+		});
+		await control(board, 'Live editor').click();
+		const element = page.locator('iframe.sop-frame');
+		const frame = page.frameLocator('iframe.sop-frame');
+		await frame.getByText('First chapter', { exact: true }).waitFor();
+		assert.equal(await element.getAttribute('sandbox'), 'allow-same-origin');
+		const initial = await element.evaluate((el) => {
+			window.previousPreview = el.contentDocument;
+			el.contentWindow.scrollTo(0, 440);
+			return el.contentWindow.scrollY;
+		});
+		assert.equal(initial, 440);
+		const card = dialog(page).locator('.sop-card-main').first();
+		await card.click();
+		await textbox(page, 'Title').fill('Second chapter');
+		await apply(page);
+		await frame.getByText('Second chapter', { exact: true }).waitFor();
+		assert.equal(await frame.getByText('First chapter', { exact: true }).count(), 0);
+		assert.equal(
+			await element.evaluate((el) => el.contentDocument === window.previousPreview),
+			true,
+		);
+		assert.ok(
+			Math.abs((await element.evaluate((el) => el.contentWindow.scrollY)) - initial) < 5,
+		);
+		const css = await frame.locator('style[data-so-managed]').textContent();
+		assert.match(css, /--preview-revision-2/);
+		assert.doesNotMatch(css, /--preview-revision-1/);
+		await card.click();
+		await textbox(page, 'Title').fill('Final chapter');
+		await textbox(page, 'Text').fill('[siteorigin_demo]');
+		await apply(page);
+		await frame.getByText('Final chapter', { exact: true }).waitFor();
+		assert.equal(
+			await element.evaluate((el) => el.contentDocument === window.previousPreview),
+			false,
+		);
+		await frame.getByRole('button', { name: 'Edit widget 1' }).press('Enter');
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Final chapter');
+	},
+);
+
+test(
+	'Preview errors, slow requests and out-of-order replies leave the latest layout editable',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Summer', 'Blue skies.');
+		await page.clock.install();
+		let sequence = 0;
+		let release, started;
+		const pending = new Promise((resolve) => {
+			release = resolve;
+		});
+		const sent = new Promise((resolve) => {
+			started = resolve;
+		});
+		await page.route(previewRequest, async (route) => {
+			switch (++sequence) {
+				case 1:
+					return route.fulfill({
+						status: 403,
+						json: { message: 'Preview permission expired.', data: { status: 403 } },
+					});
+				case 2:
+					return route.fulfill({ json: { html: false } });
+				case 3:
+					started();
+					await pending;
+					await route
+						.fulfill({ json: { html: '<p>Old result</p>', css: '' } })
+						.catch(() => {});
+					return;
+				default:
+					return route.fallback();
+			}
+		});
+		await control(board, 'Live editor').click();
+		await page.setViewportSize({ width: 390, height: 480 });
+		const modal = dialog(page);
+		await modal.getByText(/Preview permission expired/).waitFor();
+		const retry = control(modal, 'Retry');
+		assert.equal(await retry.isVisible(), true);
+		await retry.click();
+		await modal.getByText(/unexpected response/).waitFor();
+		await retry.click();
+		await sent;
+		await page.clock.fastForward(21000);
+		await modal.getByText(/taking longer/).waitFor();
+		await retry.click();
+		const frame = page.frameLocator('iframe.sop-frame');
+		await frame.getByText('Summer', { exact: true }).waitFor();
+		release();
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await frame.getByRole('button', { name: 'Edit widget 1' }).click();
+		await textbox(page, 'Title').fill('Autumn');
+		await apply(page);
+		await frame.getByText('Autumn', { exact: true }).waitFor();
+		assert.equal(await frame.getByText('Old result').count(), 0);
+		assert.equal((await layout(page)).widgets[0].title, 'Autumn');
+		await control(modal, 'Close').last().click();
+		await board.waitFor();
+	},
+);

@@ -771,7 +771,12 @@ function Editor({
 			{!live &&
 				(preview && page.rows.length ? (
 					<div className="sop-block-preview">
-						<Preview page={page} edit={editWidget} device={device} />
+						<Preview
+							supports={supports}
+							page={page}
+							edit={editWidget}
+							device={device}
+						/>
 						<Button icon="edit" className="sop-preview-edit" onClick={edit}>
 							{__('Edit layout', 'siteorigin-panels')}
 						</Button>
@@ -826,7 +831,13 @@ function Editor({
 							</aside>
 						)}
 						<div className="sop-live-preview">
-							<Preview page={page} device={device} live edit={editWidget} />
+							<Preview
+								supports={supports}
+								page={page}
+								device={device}
+								live
+								edit={editWidget}
+							/>
 						</div>
 					</div>
 					{/* WordPress opens nested dialogs inside the parent modal context.
