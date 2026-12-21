@@ -197,9 +197,12 @@ final class Plugin {
 		if ( class_exists( 'SiteOrigin_Widget' ) && ! class_exists( 'SiteOrigin_Panels_Widgets_PostLoop_Helper', false ) ) {
 			require_once __DIR__ . '/loop-helper.php';
 		}
-		require_once __DIR__ . '/legacy-widgets.php';
+		if ( ! shortcode_exists( 'self_video' ) ) {
+			add_shortcode( 'self_video', 'siteorigin_panels_video_shortcode' );
+		}
 		if ( siteorigin_panels_setting( 'bundled-widgets' ) ) {
 			origin_widgets_init();
+			siteorigin_panels_widgets_init();
 		}
 		foreach ( array( 'Layout', 'PostContent', 'PostLoop' ) as $widget ) {
 			register_widget( 'SiteOrigin_Panels_Widgets_' . $widget );

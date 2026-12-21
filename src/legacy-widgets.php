@@ -20,7 +20,7 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 
 	public function __construct( $name = '', $widget_options = array(), $control_options = array(), $form = array(), $demo = array() ) {
 		$key               = get_class( $this );
-		$slug              = Historic::WIDGETS[ $key ] ?? sanitize_title( $key );
+		$slug              = Historic::WIDGETS[ $key ] ?? sanitize_key( str_replace( '_', '-', preg_replace( '/^SiteOrigin_Panels_Widget_/', '', $key ) ) );
 		$this->origin_id   = $slug;
 		$this->origin_form = $form ?: Historic::fields( $slug );
 		$this->demo        = $demo;
@@ -29,7 +29,17 @@ abstract class SiteOrigin_Panels_Widget extends WP_Widget {
 	}
 
 	public function form( $instance ) {
-		foreach ( $this->origin_form as $field => $item ) {
+		$fields = $this->origin_form;
+		if ( $this->origin_id === 'gallery' ) {
+			$types                     = apply_filters( 'siteorigin_panels_gallery_types', array() );
+			$fields['size']['default'] = apply_filters( 'siteorigin_panels_gallery_default_size', '' );
+			$fields['type']['default'] = apply_filters( 'siteorigin_panels_gallery_default_type', '' );
+			if ( is_array( $types ) && $types ) {
+				$fields['type']['type']    = 'select';
+				$fields['type']['options'] = array( '' => __( 'Default', 'siteorigin-panels' ) ) + array_filter( $types, 'is_string' );
+			}
+		}
+		foreach ( $fields as $field => $item ) {
 			$id         = $this->get_field_id( $field );
 			$name       = $this->get_field_name( $field );
 			$value      = $instance[ $field ] ?? $item['default'] ?? '';
@@ -138,8 +148,64 @@ class SiteOrigin_Panels_Widgets_EmbeddedVideo extends SiteOrigin_Panels_Widget {
 
 function origin_widgets_init() {
 	foreach ( Historic::WIDGETS as $class => $slug ) {
-		register_widget( $class );
+		if ( strpos( $class, 'SiteOrigin_Panels_Widget_' ) === 0 ) {
+			register_widget( $class );
+		}
 	}
+}
+
+function siteorigin_panels_widgets_init() {
+	foreach ( Historic::WIDGETS as $class => $slug ) {
+		if ( strpos( $class, 'SiteOrigin_Panels_Widgets_' ) === 0 ) {
+			register_widget( $class );
+		}
+	}
+}
+
+function siteorigin_panels_video_shortcode( $atts ) {
+	$values = (array) $atts;
+	if ( ! empty( $values['src'] ) ) {
+		$values['url'] = $values['src'];
+	}
+	if ( ! is_string( $values['url'] ?? null ) || ! $values['url'] ) {
+		return '';
+	}
+	return Historic::render( 'video', $values );
+}
+
+/** Explicit conversion for clients of the early migration tool. Reading a page never migrates it. */
+function siteorigin_panels_legacy_widget_migration( $panels_data ) {
+	if ( ! is_array( $panels_data['widgets'] ?? null ) ) {
+		return $panels_data;
+	}
+	foreach ( $panels_data['widgets'] as $number => $widget ) {
+		$class = $widget['panels_info']['class'] ?? '';
+		if ( $class === 'SiteOrigin_Panels_Widgets_Gallery' ) {
+			$gallery    = Historic::clean( Historic::fields( 'gallery' ), $widget );
+			$attributes = '';
+			foreach ( $gallery as $name => $value ) {
+				if ( $value !== '' && preg_match( '/^[a-z0-9_,.-]+\z/i', (string) $value ) ) {
+					$attributes .= ' ' . $name . '="' . $value . '"';
+				}
+			}
+			$content = '[gallery' . $attributes . ']';
+		} elseif ( $class === 'SiteOrigin_Panels_Widgets_Image' ) {
+			$content = Historic::render( 'image', $widget, true );
+			if ( $content === '' ) {
+				continue;
+			}
+		} else {
+			continue;
+		}
+		$widget['panels_info']['class']    = 'SiteOrigin_Widget_Editor_Widget';
+		$panels_data['widgets'][ $number ] = array(
+			'title'  => '',
+			'type'   => 'visual',
+			'filter' => '1',
+			'text'   => $content,
+		) + $widget;
+	}
+	return $panels_data;
 }
 
 function origin_widgets_generate_css( $class, $style, $preset, $version = null ) {

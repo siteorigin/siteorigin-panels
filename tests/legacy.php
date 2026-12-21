@@ -83,6 +83,72 @@ $expected = array(
 );
 
 $expect( shortcode_exists( 'siteorigin_widget' ), 'Shortcode registration' );
+$expect( shortcode_exists( 'self_video' ) && siteorigin_panels_video_shortcode( array() ) === '', 'Legacy video shortcode handler.' );
+$movie = do_shortcode( '[self_video src="https://media.example.test/footage.mp4" url="https://media.example.test/other.mp4" poster="https://media.example.test/still.jpg" autoplay="false"]' );
+$expect( strpos( $movie, 'footage.mp4' ) !== false && strpos( $movie, 'still.jpg' ) !== false && strpos( $movie, 'other.mp4' ) === false, 'Shortcode src takes precedence and its poster is preserved.' );
+$expect( ! preg_match( '/\bautoplay(?:[ =]|>)/', $movie ), 'String false does not enable playback.' );
+$gallery = Widgets::form( 'SiteOrigin_Panels_Widgets_Gallery', array() )['html'];
+$expect( preg_match( '/name="[^"]+\[columns\]"[^>]*value="3"/', $gallery ) && preg_match( '/\[size\]"[^>]*>\s*<option value="" selected/', $gallery ), 'Gallery defaults are three columns and the WordPress default image size.' );
+$types = static function () {
+	return array( 'masonry' => 'Photo wall' );
+};
+$kind  = static function () {
+	return 'masonry';
+};
+$size  = static function () {
+	return 'large';
+};
+add_filter( 'siteorigin_panels_gallery_types', $types );
+add_filter( 'siteorigin_panels_gallery_default_type', $kind );
+add_filter( 'siteorigin_panels_gallery_default_size', $size );
+try {
+	$new = Widgets::form( 'SiteOrigin_Panels_Widgets_Gallery', array() )['html'];
+	$expect( strpos( $new, 'value="masonry" selected' ) !== false && strpos( $new, 'Photo wall' ) !== false && strpos( $new, 'value="large" selected' ) !== false, 'Gallery extensions can set the initial type and size.' );
+	$existing = Widgets::form(
+		'SiteOrigin_Panels_Widgets_Gallery',
+		array(
+			'size' => 'medium',
+			'type' => 'custom-wall',
+		)
+	)['html'];
+	$expect( strpos( $existing, 'value="custom-wall" selected' ) !== false && strpos( $existing, 'value="medium" selected' ) !== false, 'Existing choices take priority over defaults.' );
+} finally {
+	remove_filter( 'siteorigin_panels_gallery_types', $types );
+	remove_filter( 'siteorigin_panels_gallery_default_type', $kind );
+	remove_filter( 'siteorigin_panels_gallery_default_size', $size );
+}
+$historic  = array(
+	'widgets' => array(
+		array(
+			'panels_info' => array(
+				'class' => 'SiteOrigin_Panels_Widgets_Gallery',
+				'grid'  => 3,
+				'cell'  => 0,
+			),
+			'ids'         => '18,7,13',
+			'columns'     => 2,
+			'vendor'      => 'saved',
+		),
+		array(
+			'panels_info' => array(
+				'class' => 'SiteOrigin_Panels_Widgets_Image',
+				'grid'  => 3,
+				'cell'  => 1,
+			),
+			'src'         => '/reef.jpg',
+			'href'        => '/photo/',
+		),
+		array(
+			'panels_info' => array( 'class' => 'WP_Widget_Text' ),
+			'text'        => 'Leave me alone',
+		),
+	),
+);
+$converted = siteorigin_panels_legacy_widget_migration( $historic );
+$first     = $converted['widgets'][0];
+$expect( $first['panels_info']['class'] === 'SiteOrigin_Widget_Editor_Widget' && $first['panels_info']['grid'] === 3 && $first['vendor'] === 'saved' && $first['text'] === '[gallery ids="18,7,13" columns="2"]', 'Explicit gallery conversion preserves placement, options and extension values.' );
+$expect( strpos( $converted['widgets'][1]['text'], 'href="/photo/"' ) !== false && strpos( $converted['widgets'][1]['text'], '/reef.jpg' ) !== false, 'Explicit image conversion keeps source and destination.' );
+$expect( $converted['widgets'][2] === $historic['widgets'][2] && siteorigin_panels_legacy_widget_migration( $converted ) === $converted && ! has_filter( 'siteorigin_panels_data', 'siteorigin_panels_legacy_widget_migration' ), 'Migration is explicit and repeatable.' );
 foreach ( Historic::WIDGETS as $class => $slug ) {
 	$widget = Widgets::registered( $class );
 	$expect( $widget instanceof WP_Widget, "Resolve $slug for old content" );

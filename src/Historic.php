@@ -50,7 +50,7 @@ final class Historic {
 			'gallery'        => __( 'Gallery (PB)', 'siteorigin-panels' ),
 			'image'          => __( 'Image (PB)', 'siteorigin-panels' ),
 			'embedded-video' => __( 'Embedded Video (PB)', 'siteorigin-panels' ),
-			'video'          => __( 'Video (PB)', 'siteorigin-panels' ),
+			'video'          => __( 'Self Hosted Video (PB)', 'siteorigin-panels' ),
 		);
 	}
 
@@ -91,8 +91,8 @@ final class Historic {
 				'ids'     => array( __( 'Media IDs', 'siteorigin-panels' ) ),
 				'type'    => array( __( 'Gallery type', 'siteorigin-panels' ) ),
 				'columns' => array( __( 'Columns', 'siteorigin-panels' ), 'number' ),
-				'size'    => array( __( 'Size', 'siteorigin-panels' ), array_merge( array( 'full' ), get_intermediate_image_sizes() ) ),
-				'link'    => array( __( 'Link to', 'siteorigin-panels' ), array( '', 'file', 'none', 'attachment' ) ),
+				'size'    => array( __( 'Size', 'siteorigin-panels' ), array_unique( array_merge( array( '', 'large', 'medium', 'thumbnail', 'full' ), get_intermediate_image_sizes() ) ) ),
+				'link'    => array( __( 'Link to', 'siteorigin-panels' ), array( '', 'file', 'none' ) ),
 			),
 			'image'          => array(
 				'src'  => array( __( 'Image URL', 'siteorigin-panels' ), 'url' ),
@@ -130,6 +130,11 @@ final class Historic {
 				'options' => $styles,
 			);
 		}
+		if ( $slug === 'gallery' ) {
+			$schema['size']['options'][''] = __( 'Default', 'siteorigin-panels' );
+			$schema['link']['options'][''] = __( 'Attachment Page', 'siteorigin-panels' );
+			$schema['columns']['default']  = 3;
+		}
 		return $schema;
 	}
 
@@ -162,7 +167,7 @@ final class Historic {
 			$result[ $key ] = $value;
 		}
 		if ( isset( $result['ids'] ) ) {
-			$result['ids'] = implode( ',', wp_parse_id_list( $result['ids'] ) );
+			$result['ids'] = implode( ',', array_filter( wp_parse_id_list( $result['ids'] ) ) );
 		}
 		return $result;
 	}

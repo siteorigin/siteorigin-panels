@@ -40,5 +40,7 @@ spl_autoload_register(
 	}
 );
 require_once __DIR__ . '/src/api.php';
+// Themes can extend the historical widget base before widgets_init.
+require_once __DIR__ . '/src/legacy-widgets.php';
 SiteOrigin_Panels::single();
 register_activation_hook( __FILE__, array( 'SiteOrigin_Panels', 'activate' ) );
