@@ -34,7 +34,7 @@ trait LibraryRequests {
 				),
 			),
 			function ( $request ) {
-				return $this->query( $request['source'], sanitize_text_field( $request['search'] ), (int) $request['page'] );
+				return $this->query( $request['source'], sanitize_text_field( $request['search'] ), (int) $request['page'], (int) $request['postId'] );
 			}
 		);
 		$this->route(
@@ -46,7 +46,7 @@ trait LibraryRequests {
 				),
 			),
 			function ( $request ) {
-				$data = $this->item( $request['source'], (string) $request['id'] );
+				$data = $this->item( $request['source'], (string) $request['id'], (int) $request['postId'] );
 				return is_wp_error( $data ) ? $data : array( 'panelsData' => $data );
 			}
 		);
@@ -105,7 +105,7 @@ trait LibraryRequests {
 	public function action_get_prebuilt_layouts() {
 		self::authorize();
 		$source = sanitize_key( self::field( 'type', 'directory-siteorigin' ) );
-		$result = $this->query( $source, sanitize_text_field( self::field( 'search' ) ), max( 1, (int) self::field( 'page' ) ) );
+		$result = $this->query( $source, sanitize_text_field( self::field( 'search' ) ), max( 1, (int) self::field( 'page' ) ), absint( self::field( 'postId' ) ) );
 		self::respond( $result );
 		// Original clients interpolate strings into an HTML template.
 		wp_send_json(
@@ -121,7 +121,7 @@ trait LibraryRequests {
 	public function action_get_prebuilt_layout() {
 		self::authorize();
 		$source = sanitize_key( self::field( 'type' ) );
-		$layout = $this->item( $source, self::field( 'lid' ) );
+		$layout = $this->item( $source, self::field( 'lid' ), absint( self::field( 'postId' ) ) );
 		self::respond( $layout );
 		wp_send_json_success( $layout );
 	}

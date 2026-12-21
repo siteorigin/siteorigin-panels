@@ -165,8 +165,8 @@ final class Layout {
 			} elseif ( $id === 'home' ) {
 				$value = siteorigin_panels_get_home_page_data();
 			} elseif ( is_string( $id ) ) {
-				$catalog = apply_filters( 'siteorigin_panels_prebuilt_layouts', array() );
 				$key     = preg_replace( '/^prebuilt:/', '', $id );
+				$catalog = Library::catalog( $key );
 				$value   = $catalog[ $key ] ?? null;
 			}
 		}

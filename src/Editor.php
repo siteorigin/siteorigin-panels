@@ -183,7 +183,7 @@ final class Editor {
 			$styles[ $scope ] = StyleFields::fields( $scope, $id, $context );
 			$groups[ $scope ] = StyleFields::groups( $scope, $id, $context );
 		}
-		foreach ( (array) apply_filters( 'siteorigin_panels_prebuilt_layouts', array() ) as $key => $layout ) {
+		foreach ( Library::catalog( '', (int) $id ) as $key => $layout ) {
 			if ( is_array( $layout ) ) {
 				$layouts[ $key ] = array(
 					'name'        => $layout['name'] ?? $key,

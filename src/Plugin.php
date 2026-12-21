@@ -94,7 +94,7 @@ final class Plugin {
 		$id   = get_option( 'page_on_front' ) ?: get_option( 'siteorigin_panels_home_page_id' );
 		$data = $id ? Sources::classic( $id ) : false;
 		if ( ! $data && siteorigin_panels_setting( 'home-page-default' ) ) {
-			$available = apply_filters( 'siteorigin_panels_prebuilt_layouts', array() );
+			$available = Library::catalog( siteorigin_panels_setting( 'home-page-default' ), (int) $id );
 			$data      = $available[ siteorigin_panels_setting( 'home-page-default' ) ] ?? array();
 		}
 		return $data ?: array();

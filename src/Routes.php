@@ -40,7 +40,7 @@ final class Routes {
 	}
 
 	public static function layout( $request ) {
-		$data = Library::single()->item( 'prebuilt', $request['slug'] );
+		$data = Library::single()->item( 'prebuilt', $request['slug'], (int) $request['postId'] );
 		return is_wp_error( $data ) ? $data : array( 'panelsData' => $data );
 	}
 

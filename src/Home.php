@@ -70,7 +70,7 @@ final class Home {
 			return Layout::validate( get_post_meta( $id, 'panels_data', true ), true );
 		}
 		$key      = siteorigin_panels_setting( 'home-page-default' ) ?: 'default_home';
-		$patterns = (array) apply_filters( 'siteorigin_panels_prebuilt_layouts', array() );
+		$patterns = Library::catalog( $key );
 		return Layout::validate( $patterns[ $key ] ?? null, true ) ?: Layout::emptyLayout();
 	}
 

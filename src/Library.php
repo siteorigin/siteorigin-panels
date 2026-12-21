@@ -164,9 +164,14 @@ final class Library {
 		return new \WP_Error( 'so_layout_missing', __( 'This layout is unavailable or cannot be edited.', 'siteorigin-panels' ), array( 'status' => 404 ) );
 	}
 
-	private static function presets( string $search ): array {
+	/** A listing has no requested ID. A lookup may be scoped to one editing session. */
+	public static function catalog( string $id = '', int $postId = 0 ): array {
+		return (array) apply_filters( 'siteorigin_panels_prebuilt_layouts', array(), compact( 'id', 'postId' ) );
+	}
+
+	private static function presets( string $search, int $postId ): array {
 		$items = array();
-		foreach ( (array) apply_filters( 'siteorigin_panels_prebuilt_layouts', array() ) as $id => $layout ) {
+		foreach ( self::catalog( '', $postId ) as $id => $layout ) {
 			if ( ! is_array( $layout ) ) {
 				continue;
 			}
@@ -264,9 +269,9 @@ final class Library {
 		);
 	}
 
-	public function query( string $type, string $search, int $page ) {
+	public function query( string $type, string $search, int $page, int $postId = 0 ) {
 		if ( $type === 'prebuilt' ) {
-			$result = self::presets( $search );
+			$result = self::presets( $search, $postId );
 		} elseif ( strpos( $type, 'clone_' ) === 0 ) {
 			$result = $this->posts( substr( $type, 6 ), $search, $page );
 		} elseif ( strpos( $type, 'directory-' ) === 0 ) {
@@ -278,8 +283,8 @@ final class Library {
 		return is_wp_error( $result ) ? $result : apply_filters( 'siteorigin_panels_layouts_result', $result, $type );
 	}
 
-	private static function preset( $id ) {
-		$presets = apply_filters( 'siteorigin_panels_prebuilt_layouts', array() );
+	private static function preset( $id, int $postId ) {
+		$presets = self::catalog( $id, $postId );
 		$layout  = $presets[ $id ] ?? null;
 		if ( ! is_array( $layout ) ) {
 			return null;
@@ -338,9 +343,9 @@ final class Library {
 		}
 	}
 
-	public function item( string $source, string $id ) {
+	public function item( string $source, string $id, int $postId = 0 ) {
 		if ( $source === 'prebuilt' ) {
-			return self::normalize( self::preset( $id ), true, false );
+			return self::normalize( self::preset( $id, $postId ), true, false );
 		}
 		if ( strpos( $source, 'directory-' ) === 0 ) {
 			$directory = $this->get_directories()[ substr( $source, 10 ) ] ?? null;

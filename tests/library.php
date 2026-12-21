@@ -162,6 +162,32 @@ try {
 	);
 	$ids[] = wp_insert_post( $draft );
 	update_post_meta( $ids[0], 'panels_data', wp_slash( $doc ) );
+	$target = $ids[0];
+	$scoped = static function ( $presets, $context ) use ( $target, $doc ) {
+		if ( $context === array(
+			'id'     => 'wc-product-example',
+			'postId' => $target,
+		) ) {
+			$presets['wc-product-example'] = array( 'name' => 'Store product' ) + $doc;
+		}
+		return $presets;
+	};
+	add_filter( 'siteorigin_panels_prebuilt_layouts', $scoped, 10, 2 );
+	try {
+		$paths = array(
+			'source' => 'prebuilt',
+			'id'     => 'wc-product-example',
+		);
+		$expect( $api( '/item', $paths )->get_status() === 404, 'An unrelated editing session cannot list this preset.' );
+		$paths['postId'] = $target;
+		$expect( $api( '/item', $paths )->get_status() === 200, 'The library passes both the item slug and post ID.' );
+		$expect( ! in_array( 'wc-product-example', array_column( $api( '', $paths )->get_data()['items'], 'id' ), true ), 'A specific import does not add the preset to every catalog.' );
+		$direct           = new WP_REST_Request( 'GET', '/' . Routes::API . '/layouts/wc-product-example' );
+		$direct['postId'] = $target;
+		$expect( rest_do_request( $direct )->get_status() === 200, 'The pattern picker passes the same context.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_prebuilt_layouts', $scoped );
+	}
 	$block    = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $doc ), '' );
 	$ids[]    = wp_insert_post( wp_slash( $draft + array( 'post_content' => $block . $block ) ) );
 	$ids[]    = wp_insert_post( $draft + array( 'post_content' => 'Just an ordinary page.' ) );
