@@ -1,21 +1,5 @@
-# [Page Builder by SiteOrigin](https://siteorigin.com/page-builder/)
+# Page Builder by SiteOrigin 3
 
-Development repository for Page Builder by SiteOrigin, a drag and drop page builder for creating responsive, column-based content using widgets.
+Development branch. Validate on a staging copy with backups before testing on a site that matters. Do not publish development builds.
 
-* **Stable Releases:** Download from the [WordPress.org plugin page](https://wordpress.org/plugins/siteorigin-panels/).
-
-## Contributing
-
-You can contribute via issue reports and pull requests.
-
-## Support
-
-We offer two support tiers:
-
-1.  **Free Tier (Forum):** Please post questions and support requests on the [SiteOrigin Support Forum](https://siteorigin.com/thread/). All threads receive a reply from our team.
-2.  **Premium Tier (Email):** If you have an active **SiteOrigin Premium** license, please email [support@siteorigin.com](mailto:support@siteorigin.com) for priority assistance.
-
-## Documentation
-
-* [User Documentation](https://siteorigin.com/page-builder/documentation/)
-* [Developer Documentation](https://siteorigin.com/docs/page-builder/)
+Use Node 22.14 or later to run `npm ci`, `npm test` and `npm run package`. The archive in `dist/` contains the PHP runtime and compiled assets. The editor uses the React implementation bundled with WordPress. `npm run dev` rebuilds files during development.

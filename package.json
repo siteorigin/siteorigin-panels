@@ -1,28 +1,24 @@
 {
-	"name": "siteorigin-panels-tests",
-	"private": true,
-	"description": "Unit tests for the builder's Backbone models, plus Playwright end-to-end tests that run against WordPress Playground (npm run e2e). These run on a current Node (see engines); the release build under build/ is a separate gulp 3 toolchain that runs on Node 10 through nvm, and the two never share a runtime.",
-	"engines": {
-		"node": ">=20"
-	},
-	"scripts": {
-		"test": "node --test tests/js/*.test.js",
-		"test:e2e": "playwright test",
-		"e2e": "node tests/scripts/run-e2e.js",
-		"parity": "node tests/parity/parity.mjs",
-		"parity:generate": "node tests/parity/generate.mjs",
-		"parity:corpus": "node tests/parity/generate.mjs --corpus",
-		"parity:matrix": "node tests/parity/matrix.mjs"
-	},
-	"devDependencies": {
-		"@playwright/test": "^1.55.0",
-		"@wp-playground/cli": "^2.0.22",
-		"backbone": "^1.6.0",
-		"siteorigin-tests-common": "github:siteorigin/siteorigin-tests-common",
-		"underscore": "^1.13.7"
-	},
-	"overrides": {
-		"sha.js@2.4.11": "2.4.12",
-		"ws@8.18.1": "8.21.0"
-	}
+  "name": "siteorigin-panels",
+  "version": "3.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "dev": "node build.mjs --watch",
+    "check": "tsc --noEmit",
+    "build": "npm run check && node build.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "format": "prettier --write 'editor/**/*.{ts,tsx,css}' 'tests/*.mjs' build.mjs",
+    "package": "npm run build && node package.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
 }
