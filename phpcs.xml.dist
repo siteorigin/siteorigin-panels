@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<ruleset name="SiteOrigin">
+	<description>WordPress core formatting for the plugin, tooling and PHP tests.</description>
+	<file>siteorigin-panels.php</file>
+	<file>src</file>
+	<file>tests</file>
+	<file>tools</file>
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+	<rule ref="WordPress-Core">
+		<!-- Preserve WordPress extension APIs and case-sensitive class autoloading. -->
+		<exclude name="WordPress.Files.FileName"/>
+		<exclude name="WordPress.NamingConventions.ValidFunctionName"/>
+		<exclude name="WordPress.NamingConventions.ValidVariableName"/>
+		<exclude name="Universal.NamingConventions.NoReservedKeywordParameterNames"/>
+		<!-- Compatibility widgets and related value objects share a module. -->
+		<exclude name="Generic.Files.OneObjectStructurePerFile"/>
+		<!-- Formatting leaves expression order and shorthand defaults intact. -->
+		<exclude name="WordPress.PHP.YodaConditions"/>
+		<exclude name="Universal.Operators.DisallowShortTernary"/>
+	</rule>
+</ruleset>

@@ -1,0 +1,25 @@
+{
+  "name": "siteorigin/siteorigin-panels",
+  "description": "Page Builder by SiteOrigin",
+  "type": "wordpress-plugin",
+  "license": "GPL-3.0-or-later",
+  "require-dev": {
+    "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
+    "phpcompatibility/phpcompatibility-wp": "^2.1",
+    "wp-coding-standards/wpcs": "^3.4"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    },
+    "sort-packages": true
+  },
+  "scripts": {
+    "format": [
+      "@php tools/format.php",
+      "@check"
+    ],
+    "check": "phpcs -s",
+    "check:php": "phpcs --standard=PHPCompatibilityWP --runtime-set testVersion 7.0- --extensions=php src siteorigin-panels.php"
+  }
+}
