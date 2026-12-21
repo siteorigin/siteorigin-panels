@@ -6,6 +6,7 @@ use SiteOrigin\Panels\Sidebars;
 use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Library;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local WordPress site and an administrator.' );
@@ -153,6 +154,12 @@ $page    = wp_insert_post(
 );
 try {
 	update_post_meta( $classic, 'panels_data', wp_slash( $old ) );
+	$cloned = Library::single()->item( 'clone_page', (string) $classic );
+	$expect( is_array( $cloned ) && Layout::validate( $cloned ) === $cloned, 'Could not create a dense library copy.' );
+	$child = $cloned['widgets'][0]['panels_data'];
+	$expect( Layout::validate( $child ) === $child && $child['vendor'] === $inner['vendor'], 'Library copy lost nested grid or extension data.' );
+	$expect( array_column( $child['widgets'], 'text' ) === array_column( $inner['widgets'], 'text' ), 'Library copy lost PHP widget order.' );
+	$expect( get_post_meta( $classic, 'panels_data', true ) === $old, 'Cloning rewrote the original document.' );
 	Admin::single()->save( $classic, $changed );
 	$current = get_post_meta( $classic, 'panels_data', true );
 	$check( $current );
@@ -212,7 +219,55 @@ try {
 	$expect( $swapped[2]['attrs']['builder_id'] === 'first' && $swapped[2]['attrs']['panelsData'] === $old, 'Unedited sibling settings changed during a swap.' );
 	$store( $body( $old, 'first' ) );
 	$expect( $write( $body( $changed, 'different' ) ) === 400, 'An unrelated block borrowed a historical map from the same slot.' );
-	$expect( $write( $body( $changed, 'first' ) . $body( $changed, 'first' ) ) === 400, 'Two changed blocks reused the same saved keys.' );
+	foreach ( array( 'ridge', '' ) as $following ) {
+		$store( $body( $old, '' ) . $body( $inner, $following ) );
+		$pair = $body( $shuffled, '' ) . $body( $changed, '' ) . $body( $inner, $following ) . $body( $inner, $following );
+		$expect( $write( $pair ) === 200, 'A duplicate took the place of another original layout.' );
+		$all = parse_blocks( $read() );
+		$check( $all[0]['attrs']['panelsData'] );
+		$check( $all[1]['attrs']['panelsData'] );
+		$expect( array_keys( $all[3]['attrs']['panelsData']['widgets'] ) === array_keys( $inner['widgets'] ), 'A duplicate inherited keys from its neighbor.' );
+		$revised                            = $inner;
+		$revised['widgets']['tide']['text'] = 'Later tide';
+		$after                              = $paragraph . $body( $shuffled, '' ) . $body( $old, '' ) . $body( $inner, $following ) . $body( $revised, $following );
+		$expect( $write( $after ) === 200, 'A new paragraph ahead of two pairs caused a repeated document to be lost.' );
+		$all = parse_blocks( $read() );
+		$check( $all[1]['attrs']['panelsData'] );
+		$expect( $all[3]['attrs']['panelsData']['widgets']['tide']['text'] === 'High tide' && $all[4]['attrs']['panelsData']['widgets']['tide']['text'] === 'Later tide', 'A moved copy replaced its neighbor.' );
+	}
+	foreach ( array( 'first', '' ) as $key ) {
+		$store( $body( $old, $key ) );
+		$copy = $shuffled;
+		$copy['widgets']['details']['panels_data']['widgets']['flora']['text'] = 'A separate copy';
+		$observed = array();
+		$watch    = static function ( $result, $values, $prior ) use ( &$observed ) {
+			if ( isset( $values['text'] ) && $values['text'] === 'A separate copy' ) {
+				$observed[] = $prior;
+			}
+			return $result;
+		};
+		add_filter( 'widget_update_callback', $watch, 999, 3 );
+		try {
+			$expect( $write( $paragraph . $body( $changed, $key ) . $group( $body( $copy, $key ), true ) ) === 200, 'Moved and duplicated blocks could not save two edits.' );
+		} finally {
+			remove_filter( 'widget_update_callback', $watch, 999 );
+		}
+		$expect( $observed && array_filter( $observed ) === array(), 'A duplicate inherited the saved widget instance.' );
+		$duplicates = parse_blocks( $read() );
+		$check( $duplicates[1]['attrs']['panelsData'] );
+		$second = $duplicates[2]['innerBlocks'][0];
+		$expect( $second['innerHTML'] === '' && empty( $second['attrs']['contentPreview'] ), 'A private duplicate inherited its original public fallback.' );
+		$copied = $second['attrs']['panelsData']['widgets']['details']['panels_data'];
+		$expect( $copied['widgets']['flora']['text'] === 'A separate copy' && array_keys( $copied['widgets'] ) === array_keys( $inner['widgets'] ), 'The duplicate was not saved independently in source order.' );
+		$copy['widgets']['details']['panels_data']['widgets']['flora']['text'] = 'Revised again';
+		$expect( $write( $paragraph . $body( $changed, $key ) . $body( $copy, $key ) ) === 200, 'A subsequent save of the duplicate failed.' );
+		$duplicates = parse_blocks( $read() );
+		$check( $duplicates[1]['attrs']['panelsData'] );
+		$expect( strpos( $duplicates[2]['innerHTML'], 'Revised again' ) !== false, 'A duplicate changed the wrong sibling.' );
+		$store( $body( $old, $key ) );
+		$initial = $read();
+		$expect( $write( $body( $changed, $key ) . $body( $short, $key ) ) === 400 && $read() === $initial, 'An incomplete duplicate overwrote the original.' );
+	}
 	$prior = $GLOBALS['post'] ?? null;
 	$store( $body( Layout::emptyLayout(), 'empty' ) . $group( $body( $old ) ) );
 	$GLOBALS['post'] = get_post( $page );

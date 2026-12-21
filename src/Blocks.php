@@ -285,7 +285,7 @@ class Blocks {
 	private static function map( array $blocks, $history = null, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false, bool $hidden = false ): array {
 		foreach ( $blocks as $index => $node ) {
 			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
-				list( $old, $priorHidden ) = $history ? $history->next() : array( array(), false );
+				list( $old, $priorHidden, $orderSource ) = $history ? $history->next() : array( array(), false, null );
 				if ( $report ) {
 					$report->next();
 				}
@@ -306,7 +306,7 @@ class Blocks {
 					}
 					continue;
 				}
-				$input = Layout::forWrite( Layout::decode( $attrs['panelsData'] ), $prior );
+				$input = Layout::forWrite( Layout::decode( $attrs['panelsData'] ), $prior ?? $orderSource );
 				if ( ! $input ) {
 					throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
 				}
@@ -323,7 +323,7 @@ class Blocks {
 				if ( $report ) {
 					$report->start( $filtered );
 				}
-				$next             = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $report );
+				$next             = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $report, $orderSource );
 				$blocks[ $index ] = self::block( StyleFields::forSave( $next, $limit, $report ), $attrs, $hidden );
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
 				$nextHidden                      = $hidden || Audience::conditional( $node['attrs']['siteoriginPremium'] ?? null );

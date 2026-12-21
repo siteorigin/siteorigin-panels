@@ -86,6 +86,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 2b529756 | A theme loop template and its pagination controls can read the current loop through either the public fields or their getters. Those values must be cleared even after an early exit or a thrown exception. | tests/post-loop.php on Vantage, Twenty Twenty-Two and the current default theme. |
 | 7871706c, ae83ef1c, ea3e057e | Extension methods can be overridden with the 2.39 signature and called by name. A malformed replacement from the layout API must leave saved widgets intact. | tests/public-contract.php reflects the 2.39 names and signatures. tests/extension-api.php checks the original hook objects. tests/abilities.php exercises incomplete replacements. |
 | 9cebffb0, d28cf75b | Duplicating a block also duplicates nested Layout Builder IDs. Keep the original identifiers in storage and give every occurrence its own selectors in HTML and CSS. | tests/block-styles.php renders a direct layout and two copies of a block twice and checks nested selectors. |
+| 09782d70, ea3e057e | A clone from the layout library needs numeric indexes before JSON parsing can change order. Duplicating Gutenberg blocks must keep the key order for each copy while submitting its fields as a new instance. | tests/keyed-layouts.php exercises mixed keyed clones, two moved duplicate pairs, independently edited nested widgets, incomplete copies and restricted parents. |
 
 ## Reviewing changes
 

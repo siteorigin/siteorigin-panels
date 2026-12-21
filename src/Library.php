@@ -389,7 +389,7 @@ class Library {
 			unset( $data['name'], $data['screenshot'], $data['filename'] );
 			$data = apply_filters( 'siteorigin_panels_data', $data, false );
 		}
-		$data = Layout::validate( $data, true );
+		$data = EditorCopy::layout( $data );
 		if ( ! $data ) {
 			return self::unavailable();
 		}

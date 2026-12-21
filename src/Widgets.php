@@ -318,14 +318,15 @@ final class Widgets {
 		return self::clean( self::prepare( self::clean( $data ), $prior ) );
 	}
 
-	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array(), $report = null ): array {
-		$doc = Layout::forWrite( $data, $old );
+	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array(), $report = null, $orderSource = null ): array {
+		$doc = Layout::forWrite( $data, $old ?? $orderSource );
 		if ( $doc === null || $depth > Layout::MAX_DEPTH ) {
 			throw new \InvalidArgumentException( __( 'This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels' ) );
 		}
 		$limit   = $restrict || ! current_user_can( 'unfiltered_html' );
 		$before  = is_array( $old ) ? ( $old['widgets'] ?? array() ) : array();
 		$history = new WidgetHistory( (array) $before );
+		$copies  = $orderSource ? new WidgetHistory( (array) ( $orderSource['widgets'] ?? array() ) ) : null;
 		if ( $limit ) {
 			// Layout and style fields also belong to extensions.
 			$structure = $doc;
@@ -347,11 +348,12 @@ final class Widgets {
 			$state = self::templateState( $values );
 			unset( $values['cpt_widget_edited'], $saved['cpt_widget_edited'] );
 			if ( $class === 'SiteOrigin_Panels_Widgets_Layout' ) {
-				$state   += AdvancedFields::take( self::registered( $class ), $values, $saved );
-				$state   += self::widgetOptions( $values, $saved );
-				$state   += self::language( $values, $saved );
-				$original = $saved['panels_data'] ?? null;
-				$nested   = Layout::nested( $values['panels_data'] ?? null, $original );
+				$state     += AdvancedFields::take( self::registered( $class ), $values, $saved );
+				$state     += self::widgetOptions( $values, $saved );
+				$state     += self::language( $values, $saved );
+				$original   = $saved['panels_data'] ?? null;
+				$childOrder = $copies ? Layout::decode( $copies->previous( $i, $widget )['panels_data'] ?? null ) : null;
+				$nested     = Layout::nested( $values['panels_data'] ?? null, $original );
 				// Moving a widget or renaming it must not repair or erase a historical
 				// payload that the nested editor cannot read. Never accept altered bytes.
 				$opaque = array_key_exists( 'panels_data', $values ) && array_key_exists( 'panels_data', $saved )
@@ -364,7 +366,7 @@ final class Widgets {
 					$values = self::clean( $values );
 				}
 				$values['panels_data'] = $opaque ? $original :
-					StyleFields::forSave( self::prepare( $nested, Layout::decode( $original ), $limit, 1 + $depth ), $limit );
+					StyleFields::forSave( self::prepare( $nested, Layout::decode( $original ), $limit, 1 + $depth, array(), null, $childOrder ), $limit );
 			} elseif ( ! $prior || $values !== $saved || $restrict ) {
 				$values = self::update( $class, $values, $saved, $limit );
 			}
