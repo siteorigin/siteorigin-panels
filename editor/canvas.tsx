@@ -7,6 +7,7 @@ import {
 	legacy,
 	label,
 	rowColor,
+	providerRevision,
 	widgetUnavailable,
 	widgetSubtitle,
 	widgetTitle,
@@ -17,7 +18,6 @@ import {
 	cloneColumn,
 	cloneRow,
 	cloneWidget,
-	columnAt,
 	columnDelete,
 	columnInsert,
 	newRow,
@@ -25,9 +25,7 @@ import {
 	rowEdit,
 	rowInsert,
 	rowMove,
-	sameColumn,
 	weights,
-	widgetAt,
 	widgetDelete,
 	widgetInsert,
 	widgetMove,
@@ -102,33 +100,94 @@ type Props = {
 	fromContent?: () => void;
 };
 
-export function Canvas({
-	container,
-	supports,
-	hasOtherLayouts,
-	siblings,
-	page,
-	apply,
-	editRow,
-	editColumn,
-	addWidget,
-	editWidget,
-	moveWidget,
-	moveColumn,
-	moveRow,
-	copy,
-	paste,
-	remove,
-	active,
-	choose,
-	toggleSelection,
-	fromContent,
-}: Props) {
+type BoardCommands = React.RefObject<Props & { reorder: ReturnType<typeof useReorder> }>;
+type MenuOwner = Pick<Props, 'page' | 'apply'> & { isCurrent: () => boolean };
+const CurrentPage = wp.element.createContext<MenuOwner | null>(null);
+
+// Context menu hooks need the latest full document, even when the row
+// containing a menu did not change. An open menu also closes on a new page.
+function RowActions(props: Omit<React.ComponentProps<typeof Actions>, keyof MenuOwner>) {
+	const owner = wp.element.useContext(CurrentPage)!;
+	return <Actions {...props} {...owner} />;
+}
+
+// Gutenberg's writing flow listens for native bubbling arrow keys. Capture
+// them on our handles so the next arrow moves the same item again.
+function moveKey(event: React.KeyboardEvent, move: (direction: number) => void) {
+	if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+	event.preventDefault();
+	event.stopPropagation();
+	move(event.key === 'ArrowUp' ? -1 : 1);
+}
+
+/** An estimated height changes the scroll position when a distant row is
+ * revealed. Observe the first natural layout before deferring offscreen work.
+ * A changed row or board width gets a fresh measurement. */
+function useRowSizes(enabled: boolean) {
+	const observer = wp.element.useMemo(() => {
+		if (
+			!enabled ||
+			!window.CSS?.supports('content-visibility', 'auto') ||
+			!window.CSS.supports('contain-intrinsic-block-size', 'auto 1px')
+		)
+			return;
+		return new ResizeObserver((entries, watcher) => {
+			for (const { target, contentRect } of entries) {
+				if (contentRect.height <= 0 || contentRect.width <= 0) continue;
+				watcher.unobserve(target);
+				const row = target as HTMLElement;
+				row.style.setProperty('--sop-row-height', contentRect.height + 'px');
+				row.setAttribute('data-so-sized', '');
+			}
+		});
+	}, [enabled]);
+	useLayoutEffect(() => () => observer?.disconnect(), [observer]);
+	return observer;
+}
+
+export function Canvas(props: Props) {
+	const {
+		container,
+		supports,
+		hasOtherLayouts,
+		page,
+		apply,
+		editRow,
+		moveWidget,
+		active,
+		toggleSelection,
+		siblings,
+		fromContent,
+	} = props;
 	const reorder = useReorder(page, apply, moveWidget, toggleSelection, siblings);
+	const commands = wp.element.useRef({ ...props, reorder });
+	// Event handlers on an unchanged row must still edit the latest document.
+	// Update the command target only once React commits the new page.
+	useLayoutEffect(() => {
+		commands.current = { ...props, reorder };
+	});
+	const activeMenu = wp.element.useRef<MenuOwner | null>(null);
+	const owner: MenuOwner = wp.element.useMemo<MenuOwner>(
+		() => ({
+			page,
+			isCurrent: () => activeMenu.current === owner,
+			apply: (...args) => {
+				if (activeMenu.current === owner) commands.current.apply(...args);
+			},
+		}),
+		[page, supports],
+	);
+	useLayoutEffect(() => {
+		activeMenu.current = owner;
+		return () => {
+			activeMenu.current = null;
+		};
+	}, [owner]);
 	const [draft, setDraft] = useState<Row | null>(null);
 	const [description] = useState(() => 'sop-rules-' + ++boardSequence + '-');
 	const [width, updateWidth] = useState(0);
 	const [resizing, keepDivider] = useState('');
+	const sizes = useRowSizes(page.rows.length >= 12);
 	const populated = page.rows.length > 0;
 	useLayoutEffect(() => {
 		const grid = container.current;
@@ -219,8 +278,88 @@ export function Canvas({
 		);
 	}
 
+	return (
+		<CurrentPage.Provider value={owner}>
+			<div data-so-grid="" ref={container} className="sop-grid">
+				{page.rows.map((source, ri) => (
+					<CanvasRow
+						key={source.key}
+						source={source}
+						row={draft?.key === source.key ? draft : source}
+						ri={ri}
+						rowCount={page.rows.length}
+						activeColumn={active?.row === ri ? active.column : undefined}
+						resizing={resizing === source.key}
+						host={commands}
+						hasOtherLayouts={hasOtherLayouts}
+						supports={supports}
+						width={width}
+						description={description}
+						keepDivider={keepDivider}
+						setDraft={setDraft}
+						providers={providerRevision}
+						sizes={sizes}
+					/>
+				))}
+				{supports.addRow && (
+					<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
+						{wp.i18n.__('Add row', 'siteorigin-panels')}
+					</Button>
+				)}
+			</div>
+		</CurrentPage.Provider>
+	);
+}
+
+type RowProps = {
+	source: Row;
+	row: Row;
+	ri: number;
+	rowCount: number;
+	activeColumn?: number;
+	resizing: boolean;
+	host: BoardCommands;
+	hasOtherLayouts: boolean;
+	supports: Supports;
+	width: number;
+	description: string;
+	keepDivider: (key: string) => void;
+	setDraft: (row: Row | null) => void;
+	providers: number;
+	sizes?: ResizeObserver;
+};
+
+const CanvasRow = wp.element.memo(function CanvasRow({
+	source,
+	row,
+	ri,
+	rowCount,
+	activeColumn,
+	resizing,
+	host,
+	hasOtherLayouts,
+	supports,
+	width,
+	description,
+	keepDivider,
+	setDraft,
+	providers,
+	sizes,
+}: RowProps) {
+	const element = wp.element.useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const node = element.current;
+		if (!node || !sizes || resizing || row !== source) return;
+		sizes.observe(node);
+		return () => {
+			sizes.unobserve(node);
+			node.removeAttribute('data-so-sized');
+			node.style.removeProperty('--sop-row-height');
+		};
+	}, [sizes, row, source, width, resizing, supports, providers]);
+
 	function columnActions(addr: Address): MenuAction[] {
-		const column = columnAt(page, addr);
+		const column = row.columns[addr.column];
 		const end = { ...addr, position: column.widgets.length };
 		const protectedItem = column.widgets.some((widget) => bool(widget.info.read_only));
 		const canChange = supports.editRow && !protectedItem;
@@ -231,28 +370,28 @@ export function Canvas({
 				label: wp.i18n.__('Add widget', 'siteorigin-panels'),
 				hidden: !supports.addWidget,
 				icon: 'add',
-				run: () => addWidget(end),
+				run: () => host.current.addWidget(end),
 			},
 			{
 				label: wp.i18n.__('Column styles', 'siteorigin-panels'),
 				hidden: !supports.editRow,
 				icon: 'style',
-				run: () => editColumn(addr),
+				run: () => host.current.editColumn(addr),
 			},
 			{
 				label: wp.i18n.__('Move column…', 'siteorigin-panels'),
 				hidden: !canChange || (populated && !supports.moveWidget),
 				icon: 'row',
-				run: () => moveColumn(addr),
+				run: () => host.current.moveColumn(addr),
 			},
 			{
 				label: wp.i18n.__('Duplicate column', 'siteorigin-panels'),
 				hidden: !canChange || (populated && !supports.addWidget),
 				icon: 'copy',
 				run: () =>
-					apply(
+					host.current.apply(
 						columnInsert(
-							page,
+							host.current.page,
 							{ ...addr, column: addr.column + 1 },
 							cloneColumn(column),
 						),
@@ -262,24 +401,22 @@ export function Canvas({
 			{
 				label: wp.i18n.__('Copy column', 'siteorigin-panels'),
 				icon: 'copy',
-				run: () => copy(column),
+				run: () => host.current.copy(column),
 			},
 			{
 				label: wp.i18n.__('Paste', 'siteorigin-panels'),
 				hidden: !supports.addWidget,
 				icon: 'paste',
-				run: () => paste(end),
+				run: () => host.current.paste(end),
 			},
 			{
 				label: wp.i18n.__('Delete column', 'siteorigin-panels'),
 				hidden:
-					!canChange ||
-					(populated && !supports.deleteWidget) ||
-					page.rows[addr.row].columns.length === 1,
+					!canChange || (populated && !supports.deleteWidget) || row.columns.length === 1,
 				icon: 'remove',
 				destructive: true,
 				run: () =>
-					remove(
+					host.current.remove(
 						populated
 							? sprintf(
 									wp.i18n.__('%s and all its widgets', 'siteorigin-panels'),
@@ -287,8 +424,8 @@ export function Canvas({
 								)
 							: name,
 						() =>
-							apply(
-								columnDelete(page, addr),
+							host.current.apply(
+								columnDelete(host.current.page, addr),
 								wp.i18n.__('Delete column', 'siteorigin-panels'),
 							),
 					),
@@ -297,8 +434,8 @@ export function Canvas({
 	}
 
 	function widgetCard(target: Target) {
-		const widget = widgetAt(page, target);
-		const col = columnAt(page, target);
+		const col = row.columns[target.column];
+		const widget = col.widgets[target.position];
 		const title = widgetTitle(widget);
 		const subtitle = widgetSubtitle(widget);
 		const name = className(widget.info.class);
@@ -317,15 +454,18 @@ export function Canvas({
 		const move = (step: number) => {
 			const position = target.position + step;
 			if (position >= 0 && position < col.widgets.length)
-				apply(
-					widgetMove(page, target, { ...target, position }),
+				host.current.apply(
+					widgetMove(host.current.page, target, { ...target, position }),
 					wp.i18n.__('Move widget', 'siteorigin-panels'),
 				);
 		};
 		const after = { ...target, position: target.position + 1 };
 		const duplicateLabel = wp.i18n.__('Duplicate widget', 'siteorigin-panels');
 		const duplicate = () =>
-			apply(widgetInsert(page, after, cloneWidget(widget)), duplicateLabel);
+			host.current.apply(
+				widgetInsert(host.current.page, after, cloneWidget(widget)),
+				duplicateLabel,
+			);
 		return (
 			<div
 				key={widget.key}
@@ -343,15 +483,14 @@ export function Canvas({
 						className="sop-handle"
 						label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), title)}
 						onPointerDown={(event) =>
-							reorder.start(event, { kind: 'widget', from: target })
+							host.current.reorder.start(event, { kind: 'widget', from: target })
 						}
-						onKeyDown={(event) => {
-							if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-							event.preventDefault();
-							event.stopPropagation();
-							move(event.key === 'ArrowUp' ? -1 : 1);
-						}}
-						onClick={(event) => reorder.activate(event, () => moveWidget(target))}
+						onKeyDownCapture={(event) => moveKey(event, move)}
+						onClick={(event) =>
+							host.current.reorder.activate(event, () =>
+								host.current.moveWidget(target),
+							)
+						}
 					/>
 				)}
 				{notice?.description}
@@ -361,7 +500,7 @@ export function Canvas({
 					disabled={locked}
 					aria-describedby={notice?.id}
 					title={notice?.title(action) ?? action}
-					onClick={() => editWidget(target)}
+					onClick={() => host.current.editWidget(target)}
 				>
 					<span className="sop-sr-only">
 						{locked
@@ -383,31 +522,29 @@ export function Canvas({
 						onClick={duplicate}
 					/>
 				)}
-				<Actions
-					page={page}
-					apply={apply}
+				<RowActions
 					subject={target}
-					add={supports.addWidget ? (id) => addWidget(after, id) : undefined}
+					add={supports.addWidget ? (id) => host.current.addWidget(after, id) : undefined}
 					label={sprintf(wp.i18n.__('%s actions', 'siteorigin-panels'), title)}
 					actions={[
 						{
 							label: wp.i18n.__('Edit widget', 'siteorigin-panels'),
 							hidden: locked,
 							icon: 'edit',
-							run: () => editWidget(target),
+							run: () => host.current.editWidget(target),
 						},
 						{
 							label: wp.i18n.__('Widget styles', 'siteorigin-panels'),
 							hidden: locked || !supports.addWidget,
 							icon: 'style',
 							disabled: locked,
-							run: () => editWidget(target, true),
+							run: () => host.current.editWidget(target, true),
 						},
 						{
 							label: wp.i18n.__('Move to…', 'siteorigin-panels'),
 							hidden: !movable,
 							icon: 'row',
-							run: () => moveWidget(target),
+							run: () => host.current.moveWidget(target),
 						},
 						{
 							label: wp.i18n.__('Move up', 'siteorigin-panels'),
@@ -432,13 +569,13 @@ export function Canvas({
 						{
 							label: wp.i18n.__('Copy', 'siteorigin-panels'),
 							icon: 'copy',
-							run: () => copy(widget),
+							run: () => host.current.copy(widget),
 						},
 						{
 							label: wp.i18n.__('Paste below', 'siteorigin-panels'),
 							hidden: !supports.addWidget,
 							icon: 'paste',
-							run: () => paste(after),
+							run: () => host.current.paste(after),
 						},
 						{
 							label: wp.i18n.__('Delete widget', 'siteorigin-panels'),
@@ -447,9 +584,9 @@ export function Canvas({
 							destructive: true,
 							disabled: locked,
 							run: () =>
-								remove(title, () =>
-									apply(
-										widgetDelete(page, target),
+								host.current.remove(title, () =>
+									host.current.apply(
+										widgetDelete(host.current.page, target),
 										wp.i18n.__('Delete widget', 'siteorigin-panels'),
 									),
 								),
@@ -459,391 +596,324 @@ export function Canvas({
 			</div>
 		);
 	}
-
+	const name = rowName(ri, row.fields.label);
+	const widths = weights(row);
+	const count = row.columns.length;
+	// A card and its actions need a usable minimum width. Keep all
+	// columns, but wrap the editor when the saved proportions would
+	// push controls outside the board. Use the settled weights while
+	// dragging so a divider cannot disappear mid-gesture.
+	const available = width - 26 - 12 * (count - 1);
+	const crowded =
+		count > 1 &&
+		(width < 430 ||
+			available < 122 * count ||
+			(!resizing && weights(source).some((value) => value * available < 122)));
+	const menu = () => host.current.editRow(ri);
+	const commands = rowCommands(row, supports);
+	const duplicateLabel = wp.i18n.__('Duplicate row', 'siteorigin-panels');
+	const duplicate = () =>
+		host.current.apply(rowInsert(host.current.page, ri + 1, cloneRow(row)), duplicateLabel);
+	const move = (step: number) => {
+		if (ri + step >= 0 && ri + step < rowCount)
+			host.current.apply(
+				rowMove(host.current.page, ri, ri + step),
+				wp.i18n.__('Move row', 'siteorigin-panels'),
+			);
+	};
+	const first = { row: ri, column: 0 };
+	const rowStyle = rowColor(row.fields.color_label);
+	const notice = indicator(description + row.key, row.fields.style);
 	return (
-		<div data-so-grid="" ref={container} className="sop-grid">
-			{page.rows.map((source, ri) => {
-				const row = draft?.key === source.key ? draft : source;
-				const name = rowName(ri, row.fields.label);
-				const widths = weights(row);
-				const count = row.columns.length;
-				// A card and its actions need a usable minimum width. Keep all
-				// columns, but wrap the editor when the saved proportions would
-				// push controls outside the board. Use the settled weights while
-				// dragging so a divider cannot disappear mid-gesture.
-				const available = width - 26 - 12 * (count - 1);
-				const crowded =
-					count > 1 &&
-					(width < 430 ||
-						available < 122 * count ||
-						(resizing !== source.key &&
-							weights(source).some((value) => value * available < 122)));
-				const menu = () => editRow(ri);
-				const commands = rowCommands(row, supports);
-				const duplicateLabel = wp.i18n.__('Duplicate row', 'siteorigin-panels');
-				const duplicate = () =>
-					apply(rowInsert(page, ri + 1, cloneRow(row)), duplicateLabel);
-				const move = (step: number) => {
-					if (ri + step >= 0 && ri + step < page.rows.length)
-						apply(
-							rowMove(page, ri, ri + step),
-							wp.i18n.__('Move row', 'siteorigin-panels'),
-						);
-				};
-				const first = { row: ri, column: 0 };
-				const rowStyle = rowColor(row.fields.color_label);
-				const notice = indicator(description + row.key, row.fields.style);
-				return (
-					<div
-						key={row.key}
-						className={
-							'sop-row so-row' +
-							(rowStyle ? ' sop-row--colored' : '') +
-							(notice ? ' so-hidden-row' : '')
-						}
-						data-so-row-index={ri}
-						data-so-menu="row"
-						role="group"
-						aria-label={name}
-						style={rowStyle as React.CSSProperties}
+		<div
+			className={
+				'sop-row so-row' +
+				(rowStyle ? ' sop-row--colored' : '') +
+				(notice ? ' so-hidden-row' : '')
+			}
+			data-so-row-index={ri}
+			ref={element}
+			data-so-menu="row"
+			role="group"
+			aria-label={name}
+			style={rowStyle as React.CSSProperties}
+		>
+			<div className="sop-row-heading">
+				<div className="sop-row-name">
+					{supports.moveRow && (
+						<Tool
+							icon="drag"
+							className="sop-handle so-row-move"
+							label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), name)}
+							title={wp.i18n.__(
+								'Drag or use the up and down arrow keys',
+								'siteorigin-panels',
+							)}
+							disabled={rowCount === 1 && !hasOtherLayouts}
+							onClick={(event) =>
+								host.current.reorder.activate(event, () => host.current.moveRow(ri))
+							}
+							onPointerDown={(event) =>
+								host.current.reorder.start(event, { kind: 'row', index: ri })
+							}
+							onKeyDownCapture={(event) => moveKey(event, move)}
+						/>
+					)}
+					{notice?.description}
+					<Button
+						disabled={!supports.editRow}
+						tone="plain"
+						className="sop-row-label"
+						aria-describedby={notice?.id}
+						title={notice?.title(name)}
+						onClick={menu}
 					>
-						<div className="sop-row-heading">
-							<div className="sop-row-name">
-								{supports.moveRow && (
-									<Tool
-										icon="drag"
-										className="sop-handle so-row-move"
-										label={sprintf(
-											wp.i18n.__('Move %s', 'siteorigin-panels'),
-											name,
-										)}
-										title={wp.i18n.__(
-											'Drag or use the up and down arrow keys',
-											'siteorigin-panels',
-										)}
-										disabled={page.rows.length === 1 && !hasOtherLayouts}
-										onClick={(event) =>
-											reorder.activate(event, () => moveRow(ri))
-										}
-										onPointerDown={(event) =>
-											reorder.start(event, { kind: 'row', index: ri })
-										}
-										onKeyDown={(event) => {
-											if (
-												event.key !== 'ArrowUp' &&
-												event.key !== 'ArrowDown'
-											)
-												return;
-											event.preventDefault();
-											event.stopPropagation();
-											move(event.key === 'ArrowUp' ? -1 : 1);
-										}}
-									/>
+						{notice?.icon}
+						{name}
+					</Button>
+				</div>
+				<div className="sop-actions">
+					{supports.editRow && (
+						<>
+							<Tool
+								icon="edit"
+								label={sprintf(wp.i18n.__('Edit %s', 'siteorigin-panels'), name)}
+								onClick={menu}
+							/>
+							<Tool
+								icon="style"
+								label={sprintf(
+									wp.i18n.__('Styles for %s', 'siteorigin-panels'),
+									name,
 								)}
-								{notice?.description}
-								<Button
-									disabled={!supports.editRow}
-									tone="plain"
-									className="sop-row-label"
-									aria-describedby={notice?.id}
-									title={notice?.title(name)}
-									onClick={menu}
+								onClick={() => host.current.editRow(ri, true)}
+							/>
+						</>
+					)}
+					{commands.duplicate && (
+						<Tool
+							className="sop-duplicate"
+							icon="copy"
+							label={[duplicateLabel, name].join(' · ')}
+							onClick={duplicate}
+						/>
+					)}
+					<RowActions
+						subject={ri}
+						label={sprintf(wp.i18n.__('%s actions', 'siteorigin-panels'), name)}
+						actions={[
+							{
+								label: wp.i18n.__('Move up', 'siteorigin-panels'),
+								hidden: !supports.moveRow,
+								icon: 'up',
+								disabled: ri === 0,
+								run: () => move(-1),
+							},
+							{
+								label: wp.i18n.__('Move down', 'siteorigin-panels'),
+								hidden: !supports.moveRow,
+								icon: 'down',
+								disabled: ri === rowCount - 1,
+								run: () => move(1),
+							},
+							{
+								label: wp.i18n.__('Move row to…', 'siteorigin-panels'),
+								hidden: !supports.moveRow,
+								icon: 'row',
+								disabled: rowCount < 2 && !hasOtherLayouts,
+								run: () => host.current.moveRow(ri),
+							},
+							{
+								label: duplicateLabel,
+								hidden: !commands.duplicate,
+								icon: 'copy',
+								run: duplicate,
+							},
+							{
+								label: wp.i18n.__('Copy row', 'siteorigin-panels'),
+								icon: 'copy',
+								run: () => host.current.copy(row),
+							},
+							{
+								label: wp.i18n.__('Paste below', 'siteorigin-panels'),
+								hidden: !supports.addRow,
+								icon: 'paste',
+								run: () =>
+									host.current.paste({
+										...first,
+										position: row.columns[0]?.widgets.length || 0,
+									}),
+							},
+							{
+								label: wp.i18n.__('Delete row', 'siteorigin-panels'),
+								hidden: !commands.remove,
+								icon: 'remove',
+								destructive: true,
+								run: () =>
+									host.current.remove(name, () =>
+										host.current.apply(
+											rowDelete(host.current.page, ri),
+											wp.i18n.__('Delete row', 'siteorigin-panels'),
+										),
+									),
+							},
+						]}
+					/>
+				</div>
+			</div>
+			{!count ? (
+				supports.editRow && (
+					<Button onClick={menu}>{wp.i18n.__('Add columns', 'siteorigin-panels')}</Button>
+				)
+			) : (
+				<div
+					onFocusCapture={(event) => {
+						if ((event.target as HTMLElement).classList.contains('sop-divider'))
+							keepDivider(source.key);
+					}}
+					onBlurCapture={(event) => {
+						if ((event.target as HTMLElement).classList.contains('sop-divider'))
+							keepDivider('');
+					}}
+					className={'sop-columns so-cells' + (crowded ? ' sop-columns--wrapped' : '')}
+					style={{
+						gridTemplateColumns: crowded
+							? undefined
+							: widths.map((value) => 'minmax(122px,' + value + 'fr)').join(' 12px '),
+					}}
+				>
+					{row.columns.map((column, ci) => {
+						const addr = { row: ri, column: ci };
+						const current = activeColumn === ci;
+						const cellNotice = indicator(description + column.key, column.fields.style);
+						const action = sprintf(
+							wp.i18n.__('Edit %s styles', 'siteorigin-panels'),
+							columnName(ci),
+						);
+						return (
+							<wp.element.Fragment key={column.key}>
+								<div
+									role="group"
+									aria-label={columnName(ci)}
+									data-so-column-index={ci}
+									data-so-menu="cell"
+									className={
+										'sop-column cell' +
+										(cellNotice ? ' so-hidden-cell' : '') +
+										(current ? ' is-current' : '')
+									}
+									onFocus={() => !current && host.current.choose(addr)}
+									onPointerDown={() => !current && host.current.choose(addr)}
 								>
-									{notice?.icon}
-									{name}
-								</Button>
-							</div>
-							<div className="sop-actions">
-								{supports.editRow && (
-									<>
-										<Tool
-											icon="edit"
-											label={sprintf(
-												wp.i18n.__('Edit %s', 'siteorigin-panels'),
-												name,
+									<div className="sop-column-head">
+										{cellNotice?.description}
+										<Button
+											tone="plain"
+											disabled={!supports.editRow}
+											onClick={() => host.current.editColumn(addr)}
+											aria-describedby={cellNotice?.id}
+											title={cellNotice?.title(action) ?? action}
+										>
+											<span className="sop-sr-only">{action}</span>
+											{crowded && (
+												<span
+													className="sop-column-number"
+													aria-hidden="true"
+												>
+													{columnName(ci)} ·{' '}
+												</span>
 											)}
-											onClick={menu}
-										/>
-										<Tool
-											icon="style"
-											label={sprintf(
-												wp.i18n.__('Styles for %s', 'siteorigin-panels'),
-												name,
-											)}
-											onClick={() => editRow(ri, true)}
-										/>
-									</>
-								)}
-								{commands.duplicate && (
-									<Tool
-										className="sop-duplicate"
-										icon="copy"
-										label={[duplicateLabel, name].join(' · ')}
-										onClick={duplicate}
-									/>
-								)}
-								<Actions
-									page={page}
-									apply={apply}
-									subject={ri}
-									label={sprintf(
-										wp.i18n.__('%s actions', 'siteorigin-panels'),
-										name,
-									)}
-									actions={[
-										{
-											label: wp.i18n.__('Move up', 'siteorigin-panels'),
-											hidden: !supports.moveRow,
-											icon: 'up',
-											disabled: ri === 0,
-											run: () => move(-1),
-										},
-										{
-											label: wp.i18n.__('Move down', 'siteorigin-panels'),
-											hidden: !supports.moveRow,
-											icon: 'down',
-											disabled: ri === page.rows.length - 1,
-											run: () => move(1),
-										},
-										{
-											label: wp.i18n.__('Move row to…', 'siteorigin-panels'),
-											hidden: !supports.moveRow,
-											icon: 'row',
-											disabled: page.rows.length < 2 && !hasOtherLayouts,
-											run: () => moveRow(ri),
-										},
-										{
-											label: duplicateLabel,
-											hidden: !commands.duplicate,
-											icon: 'copy',
-											run: duplicate,
-										},
-										{
-											label: wp.i18n.__('Copy row', 'siteorigin-panels'),
-											icon: 'copy',
-											run: () => copy(row),
-										},
-										{
-											label: wp.i18n.__('Paste below', 'siteorigin-panels'),
-											hidden: !supports.addRow,
-											icon: 'paste',
-											run: () =>
-												paste({
-													...first,
-													position: row.columns[0]?.widgets.length || 0,
-												}),
-										},
-										{
-											label: wp.i18n.__('Delete row', 'siteorigin-panels'),
-											hidden: !commands.remove,
-											icon: 'remove',
-											destructive: true,
-											run: () =>
-												remove(name, () =>
-													apply(
-														rowDelete(page, ri),
-														wp.i18n.__(
-															'Delete row',
-															'siteorigin-panels',
-														),
-													),
-												),
-										},
-									]}
-								/>
-							</div>
-						</div>
-						{!count ? (
-							supports.editRow && (
-								<Button onClick={menu}>
-									{wp.i18n.__('Add columns', 'siteorigin-panels')}
-								</Button>
-							)
-						) : (
-							<div
-								onFocusCapture={(event) => {
-									if (
-										(event.target as HTMLElement).classList.contains(
-											'sop-divider',
-										)
-									)
-										keepDivider(source.key);
-								}}
-								onBlurCapture={(event) => {
-									if (
-										(event.target as HTMLElement).classList.contains(
-											'sop-divider',
-										)
-									)
-										keepDivider('');
-								}}
-								className={
-									'sop-columns so-cells' +
-									(crowded ? ' sop-columns--wrapped' : '')
-								}
-								style={{
-									gridTemplateColumns: crowded
-										? undefined
-										: widths
-												.map((value) => 'minmax(122px,' + value + 'fr)')
-												.join(' 12px '),
-								}}
-							>
-								{row.columns.map((column, ci) => {
-									const addr = { row: ri, column: ci };
-									const current = active && sameColumn(addr, active);
-									const cellNotice = indicator(
-										description + column.key,
-										column.fields.style,
-									);
-									const action = sprintf(
-										wp.i18n.__('Edit %s styles', 'siteorigin-panels'),
-										columnName(ci),
-									);
-									return (
-										<wp.element.Fragment key={column.key}>
-											<div
-												role="group"
-												aria-label={columnName(ci)}
-												data-so-column-index={ci}
-												data-so-menu="cell"
-												className={
-													'sop-column cell' +
-													(cellNotice ? ' so-hidden-cell' : '') +
-													(current ? ' is-current' : '')
-												}
-												onFocus={() => choose(addr)}
-												onPointerDown={() => choose(addr)}
-											>
-												<div className="sop-column-head">
-													{cellNotice?.description}
-													<Button
-														tone="plain"
-														disabled={!supports.editRow}
-														onClick={() => editColumn(addr)}
-														aria-describedby={cellNotice?.id}
-														title={cellNotice?.title(action) ?? action}
-													>
-														<span className="sop-sr-only">
-															{action}
-														</span>
-														{crowded && (
-															<span
-																className="sop-column-number"
-																aria-hidden="true"
-															>
-																{columnName(ci)} ·{' '}
-															</span>
-														)}
-														<span>{percentage(widths[ci])}%</span>
-														{cellNotice?.icon ??
-															(supports.editRow && (
-																<Icon name="style" size={14} />
-															))}
-													</Button>
-													{(supports.addWidget || supports.editRow) && (
-														<Actions
-															page={page}
-															apply={apply}
-															subject={addr}
-															add={
-																supports.addWidget
-																	? (id) =>
-																			addWidget(
-																				{
-																					...addr,
-																					position:
-																						column
-																							.widgets
-																							.length,
-																				},
-																				id,
-																			)
-																	: undefined
-															}
-															label={sprintf(
-																wp.i18n.__(
-																	'%1$s, %2$s actions',
-																	'siteorigin-panels',
-																),
-																name,
-																columnName(ci),
-															)}
-															actions={columnActions(addr)}
-														/>
-													)}
-												</div>
-												<div className="sop-widget-list">
-													{column.widgets.map((_, position) =>
-														widgetCard({ ...addr, position }),
-													)}
-												</div>
-												{supports.addWidget && (
-													<Button
-														tone="subtle"
-														className="sop-add-widget"
-														icon="add"
-														onClick={() =>
-															addWidget({
-																...addr,
-																position: column.widgets.length,
-															})
-														}
-														label={sprintf(
-															wp.i18n.__(
-																'Add widget to %1$s, %2$s',
-																'siteorigin-panels',
-															),
-															name,
-															columnName(ci),
-														)}
-													>
-														<span>
-															{wp.i18n.__(
-																'Add widget',
-																'siteorigin-panels',
-															)}
-														</span>
-													</Button>
-												)}
-											</div>
-											{!crowded &&
-												ci < count - 1 &&
-												(!supports.editRow ? (
-													<span
-														aria-hidden="true"
-														className="sop-divider"
-													/>
-												) : (
-													<Divider
-														row={row}
-														index={ci}
-														onDraft={setDraft}
-														onChange={(updated) =>
-															apply(
-																rowEdit(page, ri, updated),
-																wp.i18n.__(
-																	'Resize columns',
-																	'siteorigin-panels',
-																),
-																'resize-' + row.key + '-' + ci,
-															)
-														}
-													/>
+											<span>{percentage(widths[ci])}%</span>
+											{cellNotice?.icon ??
+												(supports.editRow && (
+													<Icon name="style" size={14} />
 												))}
-										</wp.element.Fragment>
-									);
-								})}
-							</div>
-						)}
-					</div>
-				);
-			})}
-			{supports.addRow && (
-				<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
-					{wp.i18n.__('Add row', 'siteorigin-panels')}
-				</Button>
+										</Button>
+										{(supports.addWidget || supports.editRow) && (
+											<RowActions
+												subject={addr}
+												add={
+													supports.addWidget
+														? (id) =>
+																host.current.addWidget(
+																	{
+																		...addr,
+																		position:
+																			column.widgets.length,
+																	},
+																	id,
+																)
+														: undefined
+												}
+												label={sprintf(
+													wp.i18n.__(
+														'%1$s, %2$s actions',
+														'siteorigin-panels',
+													),
+													name,
+													columnName(ci),
+												)}
+												actions={columnActions(addr)}
+											/>
+										)}
+									</div>
+									<div className="sop-widget-list">
+										{column.widgets.map((_, position) =>
+											widgetCard({ ...addr, position }),
+										)}
+									</div>
+									{supports.addWidget && (
+										<Button
+											tone="subtle"
+											className="sop-add-widget"
+											icon="add"
+											onClick={() =>
+												host.current.addWidget({
+													...addr,
+													position: column.widgets.length,
+												})
+											}
+											label={sprintf(
+												wp.i18n.__(
+													'Add widget to %1$s, %2$s',
+													'siteorigin-panels',
+												),
+												name,
+												columnName(ci),
+											)}
+										>
+											<span>
+												{wp.i18n.__('Add widget', 'siteorigin-panels')}
+											</span>
+										</Button>
+									)}
+								</div>
+								{!crowded &&
+									ci < count - 1 &&
+									(!supports.editRow ? (
+										<span aria-hidden="true" className="sop-divider" />
+									) : (
+										<Divider
+											row={row}
+											index={ci}
+											onDraft={setDraft}
+											onChange={(updated) =>
+												host.current.apply(
+													rowEdit(host.current.page, ri, updated),
+													wp.i18n.__(
+														'Resize columns',
+														'siteorigin-panels',
+													),
+													'resize-' + row.key + '-' + ci,
+												)
+											}
+										/>
+									))}
+							</wp.element.Fragment>
+						);
+					})}
+				</div>
 			)}
 		</div>
 	);
-}
+});

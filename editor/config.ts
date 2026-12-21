@@ -268,10 +268,13 @@ function historicLabel(id: string) {
 // Provider changes in another tab do not reload this editor. A filter may
 // resolve only some instances, so update the card that requested the form.
 const liveProviders = new Map<string, string | null>();
+export let providerRevision = 0;
 export function providerStatus(widget: Widget, name: string | null) {
+	const previous = liveProviders.get(widget.key);
 	if (name !== null && available(widgetDefinition(widget.info.class)))
 		liveProviders.delete(widget.key);
 	else liveProviders.set(widget.key, name);
+	if (previous !== liveProviders.get(widget.key)) providerRevision++;
 }
 export function widgetUnavailable(widget: Widget) {
 	if (liveProviders.has(widget.key)) return liveProviders.get(widget.key) === null;

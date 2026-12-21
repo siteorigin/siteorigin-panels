@@ -1202,6 +1202,14 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	background: #fff;
 	box-shadow: 0 1px 3px #21354c05;
 }
+@media screen {
+	.sop
+		.sop-grid:not([data-dragging])
+		> .sop-row[data-so-sized]:not(:focus-within, [data-so-insert]) {
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto var(--sop-row-height);
+	}
+}
 .sop .sop-row--colored {
 	border-inline-start: 3px solid var(--sop-row-rest);
 }

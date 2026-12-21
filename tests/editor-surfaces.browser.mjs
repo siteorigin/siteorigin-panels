@@ -3,7 +3,8 @@
  * classic theme. Template fixtures require the Site Editor and a block theme.
  */
 import { test } from 'node:test';
-import { skip } from './browser/session.mjs';
+import { session, skip } from './browser/session.mjs';
+import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkSiteEditor, checkSiteOrder } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
@@ -28,6 +29,21 @@ import {
 	checkPendingOrder,
 	checkStoredOrder,
 } from './browser/editor-order.mjs';
+
+if (process.env.WP_TEST_EDITOR_SCALE === '1')
+	for (const block of [false, true])
+		test(
+			(block ? 'Gutenberg' : 'Classic') +
+				' keeps long layouts stable while editing, moving and undoing',
+			{ skip, timeout: 150000 },
+			async (t) => {
+				const page = await session(t, {
+					viewport: { width: 1440, height: 960 },
+					reducedMotion: 'reduce',
+				});
+				await checkScale(t, page, block);
+			},
+		);
 
 if (process.env.WP_TEST_LEGACY_PREMIUM_STYLES === '1')
 	test(

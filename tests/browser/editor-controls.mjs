@@ -1826,3 +1826,116 @@ for (const isBlock of [false, true]) {
 		},
 	);
 }
+
+test(
+	'Repeated Gutenberg keyboard moves retain the handle and commands on other rows use current data',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 1640, height: 960 } });
+		const board = await gutenberg(page);
+		const rows = ['North', 'East', 'South', 'West'];
+		const widgets = [];
+		for (const [index, label] of rows.entries()) {
+			for (const point of ['A', 'B', 'C']) {
+				const title = label + ' ' + point;
+				widgets.push({
+					title,
+					text: 'Walk ' + title,
+					panels_info: {
+						class: 'WP_Widget_Text',
+						widget_id: 'guide-' + widgets.length,
+						id: widgets.length,
+						grid: index,
+						cell: 0,
+						label: title,
+					},
+				});
+			}
+		}
+		await insert(page, {
+			panelsData: {
+				grids: rows.map((label) => ({ label, cells: 2 })),
+				grid_cells: rows.flatMap((_, grid) =>
+					[0, 1].map((index) => ({ grid, index, weight: 0.5 })),
+				),
+				widgets,
+			},
+		});
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
+		const focused = async (target) => {
+			const current = await target.evaluate(
+				(node) => node === node.ownerDocument.activeElement,
+			);
+			assert.equal(current, true);
+		};
+		const handles = board.locator('.so-row-move');
+		await page.evaluate(() => {
+			wp.hooks.addFilter(
+				'siteorigin.panels.menuActions',
+				'test/later',
+				(items, { context }) => {
+					if (context === 'widget')
+						window.deferredAction = items.find(
+							(item) => item.label === 'Duplicate',
+						)?.run;
+					return items;
+				},
+			);
+		});
+		await control(board, 'North A actions').click();
+		const actions = page.getByRole('menu', { name: 'North A actions' });
+		await actions.waitFor();
+		await page.keyboard.press('Escape');
+		await actions.waitFor({ state: 'hidden' });
+		await handles.first().focus();
+		for (const index of [1, 2]) {
+			await page.keyboard.press('ArrowDown');
+			await board.locator('.sop-row').nth(index).filter({ hasText: 'North' }).waitFor();
+			await focused(handles.nth(index));
+		}
+		assert.deepEqual(
+			(await data()).grids.map((row) => row.label),
+			['East', 'South', 'North', 'West'],
+		);
+		const moved = board.locator('.sop-row').nth(2);
+		const cards = moved.locator('.sop-card .sop-handle');
+		await cards.first().focus();
+		for (const index of [1, 2]) {
+			await page.keyboard.press('ArrowDown');
+			await moved
+				.locator('.sop-card-main')
+				.nth(index)
+				.getByText('North A', { exact: true })
+				.first()
+				.waitFor();
+			await focused(cards.nth(index));
+		}
+		assert.deepEqual(
+			(await data()).widgets.slice(6, 9).map((item) => item.title),
+			['North B', 'North C', 'North A'],
+		);
+		const divider = moved.getByRole('separator');
+		await divider.focus();
+		await page.keyboard.press('ArrowRight');
+		assert.equal(await divider.getAttribute('aria-valuenow'), '51');
+		await focused(divider);
+		const preceding = await data();
+		await page.evaluate(() => window.deferredAction());
+		assert.deepEqual(
+			await data(),
+			preceding,
+			'An old extension command must not act at a reused address',
+		);
+		await menu(board, 'West B actions', 'Duplicate');
+		const after = await data();
+		assert.equal(after.widgets.length, widgets.length + 1);
+		assert.equal(after.widgets.at(-2).title, 'West B');
+		assert.deepEqual(after.widgets.slice(0, 11), preceding.widgets.slice(0, 11));
+		assert.deepEqual(after.grid_cells, preceding.grid_cells);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await data(), preceding);
+	},
+);

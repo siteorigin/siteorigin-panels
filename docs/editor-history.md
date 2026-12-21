@@ -63,6 +63,16 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ## Interaction and styles
 
+### Long layouts
+
+Commits `4098e4eb`, `9750e0c4` and `16585b37` established keyboard access to column controls and the importance of keeping focus during a resize. In Gutenberg, the writing flow can move the caret to the next control during an arrow key event. The [keyboard checks](../tests/browser/editor-controls.mjs) move a row and a widget twice, check the active handle after each move, then resize a column and duplicate a widget in another row. Commands on that untouched row must use the latest version of the page.
+
+Commit `a2f34f43` made contextual actions participate in layout history. An extension can retain a built-in command while its own dialog is open. If a move or another edit changes the page in the meantime, the retained command must leave the new page alone. The keyboard check tries that delayed command after the moves.
+
+The editor reuses unchanged rows and measures natural heights before asking the browser to defer offscreen work. Rows remain in the document for search and keyboard navigation. Focus, drag targets and width changes need real geometry. Browsers without the required CSS support render every row normally.
+
+The [large layout checks](../tests/browser/editor-pace.mjs) exercise 48 two-column rows and 192 Text widgets in both editors. They compare row heights with deferral enabled and disabled, scroll to the last row, open a widget by keyboard, drag a card, undo the drag and switch between desktop and phone widths. In Gutenberg the test also verifies that cancelling a draft edit leaves the post clean and that edits preserve the surrounding paragraph, heading and second Layout block. Timings start at the first pointer or key event and end one frame after the expected content appears. They exclude loading the page. Compare runs on the same host and browser.
+
 ### Gutenberg editing and selection
 
 In WordPress 5.9, WebKit sometimes puts the caret inside a noneditable placeholder after Enter. This also occurs in a plain WordPress Paragraph. The nested Block widget moves a collapsed caret from that placeholder back to the adjacent empty text node. The [keyboard check](../tests/browser/editor-widgets.mjs) types two paragraphs, undoes and redoes the second, then inspects the saved markup. The fix is scoped to the nested editor.
@@ -209,6 +219,7 @@ Use separate local English WordPress installs, one with a classic theme and one 
 
 | Install | Command | Effects |
 | --- | --- | --- |
+| Local WordPress with both post editors | `WP_TEST_EDITOR_SCALE=1 node --test tests/editor-surfaces.browser.mjs` | Saves a large draft in each editor and reports interaction timings. The subsequent edits stay in the browser. |
 | Local WordPress with both post editors | `WP_TEST_STYLE_FORMS=1 node --test tests/editor-surfaces.browser.mjs` | Requires `WP_ROOT` and `WP_CLI_PATH`. Temporarily links a test field provider in the must-use plugin directory. Saves drafts in both editors. |
 | Local WordPress with both post editors | `WP_TEST_EDITOR_CATALOG=1 node --test tests/editor-surfaces.browser.mjs` | Requires `WP_ROOT` and `WP_CLI_PATH`. Saves drafts, changes widget settings and temporarily recommends Archives through a theme hook. Activates and deactivates its own Ferry Guide plugin to exercise recovery. Restores the options and removes the fixtures. Run alone on the disposable site. |
 | Premium 1.x with Retina Background Images, Video Background and Toggle Visibility, plus one local video attachment | `WP_TEST_LEGACY_PREMIUM_STYLES=1 node --test tests/editor-surfaces.browser.mjs` | Selects existing media and saves a draft twice. Leaves the source media unchanged. |

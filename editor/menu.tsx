@@ -42,6 +42,7 @@ type Props = {
 	subject?: Subject;
 	actions: MenuAction[];
 	add?: (name?: string) => void;
+	isCurrent?: () => boolean;
 };
 
 function kind(subject: Subject) {
@@ -153,7 +154,7 @@ function details(
 	};
 }
 function choices(props: Props, scope: HTMLElement): MenuAction[] {
-	const { page, apply, subject, actions } = props;
+	const { page, apply, subject, actions, isCurrent } = props;
 	const context = kind(subject);
 	const options = legacy().contextual;
 	const registered = { ...config.contextualActions?.[context], ...options?.actions?.[context] };
@@ -209,7 +210,18 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 			},
 		});
 	}
-	const entries = [...standard, ...custom];
+	// An extension can hold a built-in command until its own async dialog
+	// finishes. Its captured coordinates belong to this version of the page.
+	const entries = [...standard, ...custom].map((item) =>
+		isCurrent
+			? {
+					...item,
+					run: () => {
+						if (isCurrent()) item.run();
+					},
+				}
+			: item,
+	);
 	const filtered = editorFilter(
 		'menuActions',
 		entries.map((item) => ({ ...item })),
@@ -220,8 +232,11 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 			getTransfer: transferFor(page, subject),
 		},
 	);
-	const list = filtered.ok ? filtered.value : standard;
-	return (Array.isArray(list) ? list : standard)
+	const list =
+		filtered.ok && Array.isArray(filtered.value)
+			? filtered.value
+			: entries.slice(0, standard.length);
+	return list
 		.filter((item) => typeof item?.run === 'function' && typeof item.label === 'string')
 		.map((item) => {
 			if (entries.some(({ run }) => run === item.run)) return item;

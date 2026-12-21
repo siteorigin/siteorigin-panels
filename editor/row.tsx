@@ -197,7 +197,7 @@ export function Divider({
 				if (next) onChange(next);
 			}}
 			onDoubleClick={() => move(total / 2)}
-			onKeyDown={(event) => {
+			onKeyDownCapture={(event) => {
 				if (event.key === 'Escape' && active.current) {
 					cancel();
 					event.stopPropagation();
