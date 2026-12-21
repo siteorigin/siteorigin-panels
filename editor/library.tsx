@@ -1,13 +1,18 @@
-import { failure, label, layoutTab } from './config.ts';
+import { failure, label, layoutTab, post } from './config.ts';
+import { usePostId } from './context.ts';
 import { editorLocale } from './locale.ts';
 import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
 import {
+	decode,
 	detached,
 	hasLayoutSettings,
 	portable,
+	record,
 	targets,
 	widgetAt,
+	write,
+	type Layout,
 	type Page,
 	type Side,
 	type Target,
@@ -30,6 +35,34 @@ import { editorFilter } from './hooks.ts';
 
 const { sprintf } = wp.i18n;
 const { useEffect, useLayoutEffect, useState, useRef } = wp.element;
+
+function incomplete() {
+	return wp.i18n.__(
+		'This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged.',
+		'siteorigin-panels',
+	);
+}
+
+/** Check the local file before sending anything to WordPress. Pass the
+ * original text so PHP can read the order of numbered cells and widgets
+ * before JavaScript sorts them. Clipboard fragments stay local. */
+async function reviewFile(file: File, postId: number, signal: AbortSignal) {
+	let source = await file.text();
+	if (signal.aborted) return;
+	try {
+		const data = decode(source);
+		if (!record(data)) throw Error();
+		const item = unpack(data);
+		if (item.kind !== 'layout') return data;
+		if (!item.page.rows.length) throw Error();
+		// A layout copied from the clipboard includes a versioned envelope.
+		if (!('grids' in data)) source = JSON.stringify(write(item.page));
+	} catch {
+		throw Error(incomplete());
+	}
+	const result = await post<{ panelsData: Layout }>('library/import', { postId, source }, signal);
+	return result.panelsData;
+}
 
 function LibraryActions({ page, pick }: { page: Page; pick: (value: unknown) => void }) {
 	// A provider can finish loading after the author switches tabs or
@@ -82,6 +115,7 @@ export function LayoutLibrary({
 	focused,
 	allowNewRow,
 }: LibraryInput) {
+	const postId = usePostId();
 	const [view, changeView] = useState(localView);
 	const fileLabel = layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels'));
 	const occupied = page.rows.length > 0 || hasLayoutSettings(page);
@@ -103,14 +137,9 @@ export function LayoutLibrary({
 	const [pending, busy] = useState(false);
 	const [highlight, light] = useState(false);
 	const [confirmed, confirm] = useState(false);
-	const serial = useRef(0);
+	const pendingLoad = useRef<AbortController | null>(null);
 	const file = useRef<HTMLInputElement>(null);
-	useEffect(
-		() => () => {
-			++serial.current;
-		},
-		[],
-	);
+	useEffect(() => () => pendingLoad.current?.abort(), []);
 	function pick(value: unknown) {
 		confirm(false);
 		try {
@@ -133,33 +162,34 @@ export function LayoutLibrary({
 			fail('');
 		} catch {
 			choose(null);
-			fail(
-				wp.i18n.__(
-					'This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged.',
-					'siteorigin-panels',
-				),
-			);
+			fail(incomplete());
 		}
 	}
 	function clear() {
-		++serial.current;
+		pendingLoad.current?.abort();
 		busy(false);
 		choose(null);
 		fail('');
 		confirm(false);
 		light(false);
 	}
-	async function load(task: () => Promise<unknown>) {
-		const token = ++serial.current;
+	async function load(task: (signal: AbortSignal) => Promise<unknown>) {
+		pendingLoad.current?.abort();
+		const controller = new AbortController();
+		pendingLoad.current = controller;
+		const { signal } = controller;
 		busy(true);
 		fail('');
 		try {
-			const value = await task();
-			if (serial.current === token) pick(value);
+			const value = await task(signal);
+			if (!signal.aborted) pick(value);
 		} catch (reason) {
-			if (serial.current === token) fail(failure(reason));
+			if (!signal.aborted) fail(failure(reason));
 		} finally {
-			if (serial.current === token) busy(false);
+			if (!signal.aborted) {
+				pendingLoad.current = null;
+				busy(false);
+			}
 		}
 	}
 	async function loadFile(value?: File) {
@@ -168,7 +198,7 @@ export function LayoutLibrary({
 			fail(wp.i18n.__('Choose a JSON file smaller than 16 MB.', 'siteorigin-panels'));
 			return;
 		}
-		await load(() => value.text());
+		await load((signal) => reviewFile(value, postId, signal));
 	}
 	const replace = side === 'replace' && occupied && selected?.kind === 'layout';
 	return (

@@ -48,7 +48,9 @@ Hover over a widget or focus it with the keyboard to find its counterpart in the
 
 In Live Editor, press Enter or Space on a widget in the preview to edit it. Applying a change or canceling returns keyboard focus to that widget. If you move to another widget or a toolbar button while the preview updates, the editor keeps your newer selection.
 
-**Export layout** saves the layout as JSON. The import dialog accepts local JSON files up to 16 MiB and has a clipboard field. Review the insertion position before applying. A copy can contain widget settings and private content. Treat it as site data. Browsing an online layout directory requires a separate choice by the current user.
+**Export layout** saves the layout as JSON. The import dialog accepts local JSON files up to 16 MiB and has a clipboard field. Choosing a layout file sends it to your WordPress site for validation by the installed widget providers. Check the preview and insertion position before applying. Cancelling the review leaves the page unchanged.
+
+A copy can contain widget settings and private content. Treat it as site data. Browsing an online layout directory requires a separate choice by the current user.
 
 Some online directories provide categories and niches. Choose a category and check any niches you need. The list shows layouts on the current page that match all your choices. These filters work locally. **Choose another** retains them while you review a layout. A new search or page starts with all its results visible.
 

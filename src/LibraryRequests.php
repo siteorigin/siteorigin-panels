@@ -49,6 +49,19 @@ trait LibraryRequests {
 			}
 		);
 		$this->route(
+			'/import',
+			$target + array(
+				'source' => array(
+					'type'     => 'string',
+					'required' => true,
+				),
+			),
+			static function ( $request ) {
+				return self::importFile( $request['source'] );
+			},
+			'POST'
+		);
+		$this->route(
 			'/directory',
 			$target + array(
 				'enabled' => array(
@@ -61,6 +74,107 @@ trait LibraryRequests {
 			},
 			'POST'
 		);
+	}
+
+	/**
+	 * A file is a new document. Accept complete numbered collections (even
+	 * if a JSON object listed the keys in a different order) and named rows.
+	 * Only a saved document has a baseline for verifying a sparse map.
+	 */
+	private static function fileLists( $layout, int $depth = 0 ): bool {
+		if ( $depth > Layout::MAX_DEPTH ) {
+			return false;
+		}
+		$layout = Layout::validate( $layout, true );
+		if ( ! $layout || ( ! $depth && ! $layout['grids'] ) ) {
+			return false;
+		}
+		foreach ( array( 'grids', 'grid_cells', 'widgets' ) as $name ) {
+			$size  = count( $layout[ $name ] );
+			$named = 0;
+			foreach ( $layout[ $name ] as $id => $_item ) {
+				if ( $name === 'grids' && is_string( $id ) && ! preg_match( '/^\d+\z/', $id ) ) {
+					++$named;
+				} elseif ( ! is_int( $id ) || $id < 0 || $id >= $size ) {
+					return false;
+				}
+			}
+			if ( $named && $named !== $size ) {
+				return false;
+			}
+		}
+		foreach ( $layout['widgets'] as $widget ) {
+			if ( Layout::widgetClass( Layout::info( $widget )['class'] ) === 'SiteOrigin_Panels_Widgets_Layout' &&
+				! self::fileLists( Layout::nested( $widget['panels_data'] ?? null ), $depth + 1 ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Match the display order and nested decoding in EditorCopy. This tree
+	 * supplies container types only. Values always come from validation. */
+	private static function fileShape( $source, int $depth = 0 ) {
+		if ( $depth > Layout::MAX_DEPTH ) {
+			return null;
+		}
+		$source = BlockSpans::layoutObject( $source );
+		if ( ! $source ) {
+			return null;
+		}
+		foreach ( array( 'grids', 'grid_cells', 'widgets' ) as $name ) {
+			$items = $source->$name ?? array();
+			if ( $items instanceof \stdClass ) {
+				$items = get_object_vars( $items );
+			}
+			if ( ! is_array( $items ) ) {
+				return null;
+			}
+			$source->$name = array_values( $name === 'grids' ? Layout::displayRows( $items ) : $items );
+		}
+		foreach ( $source->widgets as $widget ) {
+			$info = $widget->panels_info ?? $widget->info ?? null;
+			if ( Layout::widgetClass( $info->class ?? '' ) === 'SiteOrigin_Panels_Widgets_Layout' ) {
+				$widget->panels_data = self::fileShape( $widget->panels_data ?? null, $depth + 1 );
+			}
+		}
+		return $source;
+	}
+
+	/** Review the import through the same widget validation as a new write.
+	 * No post, preference or recovery record is written by this request. */
+	private static function importFile( string $source ) {
+		// Match the editor's 16 MiB local file limit. Remote downloads and
+		// multipart uploads retain their separate, lower size limit.
+		if ( strlen( $source ) > 16 * MB_IN_BYTES ) {
+			return new \WP_Error( 'so_file_size', __( 'The selected layout exceeds the size limit.', 'siteorigin-panels' ), array( 'status' => 413 ) );
+		}
+		if ( substr( $source, 0, 3 ) === "\xEF\xBB\xBF" ) {
+			$source = substr( $source, 3 );
+		}
+		$invalid = new \WP_Error( 'so_file_invalid', __( 'This file does not contain a layout.', 'siteorigin-panels' ), array( 'status' => 400 ) );
+		$input   = Layout::decode( $source );
+		if ( ! self::fileLists( $input ) ) {
+			return $invalid;
+		}
+		try {
+			$input = apply_filters( 'siteorigin_panels_data', $input, false );
+			if ( ! self::fileLists( $input ) ) {
+				return $invalid;
+			}
+			$data = EditorCopy::layout( $input );
+			unset( $input );
+			$data            = Widgets::prepare( $data, null, true );
+			$data            = StyleFields::single()->remove_invalid_styles( $data );
+			$data['widgets'] = self::reset( $data['widgets'] );
+			$response        = rest_ensure_response( array( 'panelsData' => BlockSpans::restoreContainers( $data, self::fileShape( $source ) ) ) );
+			$response->header( 'Cache-Control', 'private, no-store' );
+			return $response;
+		} catch ( \InvalidArgumentException $error ) {
+			return new \WP_Error( 'so_import_invalid', $error->getMessage(), array( 'status' => 400 ) );
+		} catch ( \Throwable $error ) {
+			return $invalid;
+		}
 	}
 
 	private function route( string $suffix, array $args, callable $handler, string $verb = 'GET' ) {

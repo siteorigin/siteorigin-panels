@@ -31,6 +31,14 @@ Some upgraded pages contain two separate documents. If WordPress blocks are curr
 | `597a6de2`, `9a05a8b4`, `e39c4117` | Widget areas and the Customizer need the new attributes before any preview request finishes. Templates and template parts use entity IDs such as `theme//slug`. A preview for them must not use the numeric ID of a different post. | [Post context](../editor/context.ts), [block integration](../editor/block.tsx), [server block writes](../tests/block-writes.php). The automated entity checks below exercise the actual WordPress hosts. |
 | `05fac116`, `a705bd3b`, `7063a88b`, `e4671f2f`, `f145b2bb`, `0ba555e9` | “Save all changes now” is a keyboard-operable checkbox shared by row, column and widget dialogs during one editor session. The host saves only after applying the current changes. A disabled draft control must never trigger Publish. The live block editor saves through its existing WordPress registry. | “Gutenberg inline save” and “Classic inline save” browser cases, including a second edit and a draft reload. |
 
+### File imports
+
+Commits `081470ca`, `2e1b8b17` and `c2df684c` cover layouts exported by versions 2.29.9 through 2.32.1 as an extra JSON string. Import accepts up to three encoding layers. The browser checks the document before sending its original JSON to the local WordPress site. A file can contain numbered objects in an order that JavaScript would otherwise change. PHP visits numbered rows by position and preserves the order of cells and widgets.
+
+The [file review checks](../tests/library-import.php) exercise `b9ed3d42`, `65509360`, `65cb31c4`, `35801d92` and `6692962d`. Review calls `siteorigin_panels_data` with the post argument set to `false`, fills in an omitted widget list, validates new instances, removes prior form IDs and closes saved field containers. Missing positions, declined updates, malformed extension responses and incomplete nested layouts stop the review. Type recovery can retain empty maps and numbered keys only for fields surviving validation.
+
+The [browser checks](../tests/browser/editor-files.mjs) use real Classic and Gutenberg drafts. Choosing a file leaves the current document untouched while the author reviews it. Changing tabs cancels a pending response. A confirmed import is one undoable operation.
+
 ## Content analysis
 
 | Earlier changes | Behavior retained | Checks |
