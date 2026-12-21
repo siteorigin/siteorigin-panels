@@ -3,7 +3,8 @@ namespace SiteOrigin\Panels;
 
 /** Core Block widgets can mix saved HTML with results that exist only at render time. */
 final class PortableBlocks {
-	const MIRROR = 'siteorigin-premium/mirror';
+	const MIRROR  = 'siteorigin-premium/mirror';
+	const PRODUCT = 'siteorigin-premium/product';
 
 	/** Core adds rendering callbacks to some ordinary saved blocks to refine
 	 * their markup. The text, links and media are still in the document. */
@@ -56,7 +57,7 @@ final class PortableBlocks {
 			if ( ! is_string( $name ) || ! is_array( $attrs ) || ! empty( $attrs['metadata']['bindings'] ) ) {
 				return true;
 			}
-			if ( in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part', self::MIRROR ), true ) ) {
+			if ( in_array( $name, array( 'core/shortcode', 'core/block', 'core/post-template', 'core/query', 'core/template-part', self::MIRROR, self::PRODUCT ), true ) ) {
 				return true;
 			}
 			if ( ! empty( $attrs['useFeaturedImage'] ) && in_array( $name, array( 'core/cover', 'core/media-text' ), true ) ) {
@@ -123,21 +124,35 @@ final class PortableBlocks {
 		return $class === '' ? '' : Portable::widget( $class, $attrs['widgetData'], $level + 1 );
 	}
 
+	/** The provider must resolve a current, public record. Stored previews can go stale. */
+	private static function premium( string $name, array $attrs, int $level ): string {
+		if ( $level >= Layout::MAX_DEPTH || ! empty( $attrs['metadata']['bindings'] ) || Audience::contains( $attrs ) ) {
+			return '';
+		}
+		unset( $attrs['fallback'] );
+		if ( $name === self::MIRROR ) {
+			if ( ! is_string( $attrs['mirror'] ?? null ) || trim( $attrs['mirror'] ) === '' ) {
+				return '';
+			}
+			$copy = apply_filters( 'siteorigin_panels_portable_mirror', '', $attrs, $level + 1 );
+		} else {
+			$id = $attrs['product'] ?? null;
+			if ( ( ! is_int( $id ) && ! is_string( $id ) ) || (int) $id <= 0 || (string) (int) $id !== (string) $id ) {
+				return '';
+			}
+			unset( $attrs['title'], $attrs['url'] );
+			$copy = apply_filters( 'siteorigin_panels_portable_product', '', $attrs, $level + 1 );
+		}
+		return is_string( $copy ) ? $copy : '';
+	}
+
 	private static function fragment( array $block, int $depth, int $level ): string {
 		$name = $block['blockName'] ?? '';
 		if ( $depth > 96 || ! is_string( $name ) || ( $name !== '' && ! is_array( $block['attrs'] ?? null ) ) ) {
 			return '';
 		}
-		if ( $name === self::MIRROR ) {
-			$attrs = $block['attrs'];
-			if ( $level >= Layout::MAX_DEPTH || ! is_string( $attrs['mirror'] ?? null ) || trim( $attrs['mirror'] ) === '' || ! empty( $attrs['metadata']['bindings'] ) || Audience::contains( $attrs ) ) {
-				return '';
-			}
-			// A Mirror can be unpublished after a preview was saved. Only its
-			// provider can resolve the current public source for this site.
-			unset( $attrs['fallback'] );
-			$copy = apply_filters( 'siteorigin_panels_portable_mirror', '', $attrs, $level + 1 );
-			return is_string( $copy ) ? $copy : '';
+		if ( $name === self::MIRROR || $name === self::PRODUCT ) {
+			return self::premium( $name, $block['attrs'], $level );
 		}
 		if ( strpos( $name, 'sowb/' ) === 0 && Audience::contains( $block['attrs'] ) ) {
 			return '';
@@ -167,7 +182,7 @@ final class PortableBlocks {
 
 	/** Called after visibility filtering and before the final static HTML cleanup. */
 	public static function content( string $content, int $level = 0 ): string {
-		if ( ( strpos( $content, 'latest-posts' ) === false && strpos( $content, 'wp:sowb/' ) === false && strpos( $content, self::MIRROR ) === false ) || ! Sources::hasBlocks( $content ) ) {
+		if ( ( strpos( $content, 'latest-posts' ) === false && strpos( $content, 'wp:sowb/' ) === false && strpos( $content, 'wp:siteorigin-premium/' ) === false ) || ! Sources::hasBlocks( $content ) ) {
 			return $content;
 		}
 		$html = '';

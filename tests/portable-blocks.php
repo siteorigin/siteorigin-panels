@@ -190,6 +190,47 @@ try {
 		remove_filter( 'siteorigin_panels_portable_mirror', $mirrorSource, 100 );
 	}
 
+	$product = get_comment_delimited_block_content(
+		'siteorigin-premium/product',
+		array(
+			'product'  => 987654321,
+			'template' => 9,
+			'title'    => 'Previous title',
+			'url'      => '/old-catalog/',
+		),
+		'<p>Previous price</p>'
+	);
+	$expect( PortableBlocks::live( $product ) && $html( $product ) === '', 'A missing product retained a saved offer.' );
+	$productCalls   = array();
+	$currentProduct = static function ( $result, $attrs, $level ) use ( &$productCalls ) {
+		$productCalls[] = array( $attrs, $level );
+		return '<p><a href="/current-catalog/">Beach guide</a></p>';
+	};
+	add_filter( 'siteorigin_panels_portable_product', $currentProduct, 100, 3 );
+	try {
+		$copy = $html( $paragraph . $product . $paragraph );
+		$expect(
+			$productCalls === array(
+				array(
+					array(
+						'product'  => 987654321,
+						'template' => 9,
+					),
+					1,
+				),
+			),
+			'The product provider received a stored title or URL.'
+		);
+		$expect( substr_count( $copy, 'Sea mist' ) === 2 && strpos( $copy, '/current-catalog/' ) !== false && strpos( $copy, 'Previous' ) === false, 'The copy needs its neighbors and a current product link.' );
+		foreach ( array( -2, 0, '3.14', true, false, array( 'id' => 2 ), '123456789123456789123456' ) as $id ) {
+			$invalidProduct = get_comment_delimited_block_content( 'siteorigin-premium/product', array( 'product' => $id ), '<p>Earlier offer</p>' );
+			$expect( ! $html( $invalidProduct ) && count( $productCalls ) === 1, 'An invalid product ID selected a different product.' );
+		}
+		$expect( PortableBlocks::content( $product, Layout::MAX_DEPTH ) === '' && count( $productCalls ) === 1, 'A nested product bypassed the shared limit.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_portable_product', $currentProduct, 100 );
+	}
+
 	// Old Widgets Bundle blocks can hold the public fields in the comment alone.
 	$button   = '{"widgetClass":"SiteOrigin_Widget_Button_Widget","widgetData":{"text":"Harbour trips","url":"https://example.org/ferry/"},"widgetMarkup":"Stale preview"}';
 	$generic  = '<!-- wp:sowb/widget-block ' . $button . ' /-->';
