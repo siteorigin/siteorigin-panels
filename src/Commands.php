@@ -4,6 +4,46 @@ namespace SiteOrigin\Panels;
 /** Dry runs by default. Work only on the current site and never publish a draft. */
 final class Commands {
 	/**
+	 * Check saved HTML on the current site. No page changes or widget rendering.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--after=<id>]
+	 * : Start after this post ID. Use the next_after cursor to continue.
+	 *
+	 * [--limit=<number>]
+	 * : Review 1 to 100 candidates. Defaults to 20.
+	 *
+	 * [--format=<format>]
+	 * : Show a table or a JSON object with items and next_after.
+	 * ---
+	 * options:
+	 *   - table
+	 *   - json
+	 * ---
+	 */
+	public function copies( $args, $flags ) {
+		$after  = (string) ( $flags['after'] ?? '0' );
+		$limit  = $flags['limit'] ?? CopyReview::BATCH;
+		$result = CopyReview::batch( $after === '0' ? 0 : self::id( $after ), self::id( $limit ) );
+		if ( is_wp_error( $result ) ) {
+			\WP_CLI::error( $result->get_error_message() );
+		}
+		if ( ( $flags['format'] ?? 'table' ) === 'json' ) {
+			\WP_CLI::line( wp_json_encode( $result ) );
+			return;
+		}
+		if ( $result['items'] ) {
+			\WP_CLI\Utils\format_items( 'table', $result['items'], array_keys( $result['items'][0] ) );
+		} else {
+			\WP_CLI::line( 'No editable Page Builder layouts in this batch.' );
+		}
+		if ( $result['next_after'] ) {
+			\WP_CLI::line( 'Continue with --after=' . $result['next_after'] );
+		}
+	}
+
+	/**
 	 * Report the source, available targets and fallback warnings for posts.
 	 *
 	 * ## OPTIONS

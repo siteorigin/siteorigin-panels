@@ -191,8 +191,18 @@ final class Tools {
 			echo '<p class="notice notice-success inline">', esc_html( sprintf( _n( '%d Layout block updated.', '%d Layout blocks updated.', absint( $_GET['so_rollback_count'] ), 'siteorigin-panels' ), absint( $_GET['so_rollback_count'] ) ) ), '</p>';
 		}
 		if ( ! $id ) {
+			if ( current_user_can( 'manage_options' ) && ( $_GET['so_copies'] ?? '' ) === '1' ) {
+				$after = is_scalar( $_GET['after'] ?? null ) ? absint( $_GET['after'] ) : 0;
+				CopyTable::show( $after );
+				echo '</div>';
+				return;
+			}
 			self::downgrade( 0 );
-			echo '<p>', esc_html__( 'Choose Convert layout from any page or post in the WordPress list, or enter its ID here.', 'siteorigin-panels' ), '</p></div>';
+			echo '<p>', esc_html__( 'Choose Convert layout from any page or post in the WordPress list, or enter its ID here.', 'siteorigin-panels' ), '</p>';
+			if ( current_user_can( 'manage_options' ) ) {
+				echo '<p><a class="button" href="', esc_url( CopyTable::link() ), '">', esc_html__( 'Check saved copies', 'siteorigin-panels' ), '</a></p>';
+			}
+			echo '</div>';
 			return;
 		}
 		$plan = Conversion::describe( $id );

@@ -94,6 +94,7 @@ This record links older commits on the develop branch to observable behavior in 
 | ec39cf26, 2d86b813, 1d2c2de8 | Preserve both tablet margin entry points, resolve the block canvas container on the current screen, and bind the public layout validator before late post type discovery. | tests/extension-screens.php checks hook names and contexts. tests/block-writes.php and tests/markup.php check single-pass saves. |
 | bd5b035d, 7e24a671 | A WordPress 6.6 Group without layout attributes can migrate through an older schema and lose parent visibility. Register the attribute before wp-blocks even with just Page Builder active. | tests/block-attributes.test.mjs, tests/extension-screens.php and the Gutenberg Group browser round trip |
 | a06034c4, 7e24a671, 6ec9c2ca | Without plugin stylesheets a 1024-pixel photo overflowed a 390-pixel screen. Scale media and fill wrapped columns, retaining the original weight for recovery. Keep direct video and audio sources when core removes the child elements. | tests/portable-media.php and tests/portability.browser.mjs |
+| 8dbbf5ba, faa07c35, a0477258 | Inspect the HTML already stored with a post without running widgets or shortcodes. A block attribute alone leaves no readable HTML, while archived classic metadata does not supersede active WordPress blocks. | tests/copy-review.php and tests/copy-review.browser.mjs |
 
 ## Reviewing changes
 

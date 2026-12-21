@@ -95,6 +95,7 @@ async function browserTests({ work, run, values, env }, { site, origin, cli, ext
 				'--test',
 				'--test-concurrency=1',
 				'tests/requests.browser.mjs',
+				'tests/copy-review.browser.mjs',
 				'tests/editor.browser.mjs',
 				'tests/post-list.browser.mjs',
 				'tests/preferences.browser.mjs',
