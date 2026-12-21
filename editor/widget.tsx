@@ -478,6 +478,7 @@ export function WidgetDialog({
 	return (
 		<Dialog
 			type="widget"
+			ready={ready}
 			savePreference={readOnly ? undefined : savePreference}
 			size={isLayout ? 'wide' : 'large'}
 			title={

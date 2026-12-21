@@ -1116,3 +1116,137 @@ test(
 		}
 	},
 );
+
+/** A focus inside the Gutenberg canvas is useful only while the canvas
+ * itself has focus. A retained activeElement in a background iframe
+ * would otherwise hide a failed return from a WordPress modal. */
+async function focused(locator) {
+	const target = await locator.elementHandle();
+	const frame = await target.ownerFrame();
+	try {
+		await frame.waitForFunction(
+			(node) => {
+				while (node) {
+					if (node.ownerDocument.activeElement !== node) return false;
+					node = node.ownerDocument.defaultView?.frameElement;
+				}
+				return true;
+			},
+			target,
+			{ timeout: 5500 },
+		);
+	} finally {
+		await target.dispose();
+	}
+}
+
+for (const mode of ['Classic', 'Gutenberg']) {
+	test(
+		mode + ' keeps keyboard focus through the picker, settings, live editor and history',
+		{ skip, timeout: 65000 },
+		async (t) => {
+			const page = await session(t, { reducedMotion: 'reduce' });
+			const board = mode === 'Classic' ? await draft(page) : await gutenberg(page);
+			if (mode === 'Gutenberg') {
+				await insert(page);
+				await board.waitFor();
+				// After a programmatic insertion Firefox can have a selection in
+				// WordPress 6.6's iframe while keyboard focus stays on the body.
+				// Enter the tab order before moving to the first builder command.
+				await page.keyboard.press('Tab');
+			}
+			const launch = (name) => control(board, name).first();
+			const popup = dialog(page);
+			const escape = async (target) => {
+				await page.keyboard.press('Escape');
+				await popup.waitFor({ state: 'hidden' });
+				await focused(target);
+			};
+
+			await launch('Add row').press('Enter');
+			await focused(popup.getByRole('combobox', { name: 'Number of columns' }));
+			await escape(launch('Add row'));
+			await launch('Add widget').press('Space');
+			await focused(popup.getByRole('searchbox', { name: 'Search widgets' }));
+			await page.keyboard.insertText('WP_Widget_Text');
+			await page.keyboard.press('ArrowDown');
+			await focused(popup.locator('[data-so-widget="WP_Widget_Text"]'));
+			await page.keyboard.press('Enter');
+			await focused(textbox(page, 'Title'));
+			await page.keyboard.insertText('Mountain route');
+			await page.keyboard.press('Control+Enter');
+			const card = board.locator('.sop-card-main').first();
+			await card.waitFor();
+			assert.ok((await card.textContent()).includes('Mountain route'));
+			await focused(launch('Add widget'));
+			await card.press('Enter');
+			await focused(textbox(page, 'Title'));
+			await escape(card);
+
+			await launch('History').press('Enter');
+			await focused(popup.locator('.sop-history__list [aria-pressed="true"]'));
+			await escape(launch('History'));
+			const compact = !(await launch('Layouts').isVisible());
+			const layouts = launch(compact ? 'More layout actions' : 'Layouts');
+			await layouts.press('Enter');
+			if (compact)
+				await page.getByRole('menuitem', { name: 'Layouts and import' }).press('Enter');
+			await focused(popup.getByRole('searchbox', { name: 'Search layouts' }));
+			await escape(layouts);
+			await launch('Live editor').press('Enter');
+			await focused(control(popup, 'Add widget').first());
+			await escape(launch('Live editor'));
+			await launch('Undo').press('Enter');
+			await focused(launch('Redo'));
+			assert.equal(await card.count(), 0);
+			await page.keyboard.press('Enter');
+			await focused(launch('Undo'));
+			assert.ok((await card.textContent()).includes('Mountain route'));
+		},
+	);
+}
+
+test(
+	'An asynchronous WordPress widget form respects intervening keyboard navigation',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t, { reducedMotion: 'reduce' });
+		const board = await draft(page);
+		const popup = dialog(page);
+		const launch = control(board, 'Add widget').first();
+		const calendar = popup.locator('[data-so-widget="WP_Widget_Calendar"]');
+		const title = popup.locator('.sop-legacy-form input[name$="[title]"]');
+		await launch.press('Enter');
+		await calendar.press('Enter');
+		await focused(title);
+		await page.keyboard.press('Escape');
+		await popup.waitFor({ state: 'hidden' });
+
+		const path = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)form\b/i;
+		let release;
+		const wait = new Promise((resolve) => (release = resolve));
+		await page.route(
+			path,
+			async (route) => {
+				await wait;
+				await route.continue();
+			},
+			{ times: 1 },
+		);
+		const styles = control(popup, 'Styles');
+		try {
+			await launch.press('Enter');
+			await Promise.all([page.waitForRequest(path), calendar.press('Enter')]);
+			await styles.focus();
+			await focused(styles);
+		} finally {
+			release();
+		}
+		await title.waitFor();
+		await popup.locator('.sop-main-actions .sop-primary:enabled').waitFor();
+		await focused(styles);
+		await page.keyboard.press('Escape');
+		await focused(launch);
+		assert.equal(await board.locator('.sop-card-main').count(), 0);
+	},
+);

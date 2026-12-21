@@ -1,0 +1,125 @@
+import type { FocusEvent, RefObject } from 'react';
+import type { DialogKind } from './extensions.ts';
+
+const field = [
+	'input:not([type="hidden"],[type="file"])',
+	'select',
+	'textarea',
+	'[contenteditable="true"]',
+].join(',');
+
+function available(node: HTMLElement) {
+	return (
+		!node.matches(':disabled,[aria-disabled="true"],[tabindex="-1"]') &&
+		!node.closest('[hidden],[inert],[aria-hidden="true"]') &&
+		node.getClientRects().length > 0
+	);
+}
+
+/** WordPress records the launcher when the modal mounts. Focus after that
+ * step so the search box itself does not become the focus return target.
+ * An asynchronous third-party form must not take focus away from a user
+ * who already started navigating the modal. */
+export function useDialogFocus(
+	type: DialogKind | undefined,
+	body: RefObject<HTMLElement | null>,
+	ready: boolean,
+) {
+	wp.element.useLayoutEffect(() => {
+		const node = body.current;
+		const frame = node?.closest('.sop-modal');
+		if (!type || !node || !frame || node.ownerDocument.activeElement !== frame) return;
+		let inside: HTMLElement = node;
+		let selector: string;
+		switch (type) {
+			case 'widgets':
+			case 'prebuilt':
+				selector = '.sop-search input';
+				break;
+			case 'history':
+				selector = '.sop-history__list [aria-pressed="true"]';
+				break;
+			case 'builder':
+				selector = '.sop-toolbar button';
+				break;
+			case 'widget':
+				inside = node.querySelector<HTMLElement>('.sop-widget-form:not([hidden])') || node;
+				selector = field;
+				break;
+			case 'row':
+			case 'cell':
+			case 'move':
+				selector = field;
+				break;
+			default:
+				return;
+		}
+		const first = Array.from(inside.querySelectorAll<HTMLElement>(selector)).find(available);
+		first?.focus({ preventScroll: true });
+	}, [type, body, ready]);
+}
+
+/** A top-level WordPress modal can obscure focus inside the Gutenberg iframe.
+ * Keep any valid intervening focus, including focus in a newer dialog. */
+function canReturn(node: HTMLElement, previous?: HTMLElement) {
+	if (!node.isConnected || !available(node)) return false;
+	let doc = node.ownerDocument;
+	let child: Element | null = previous ?? null;
+	while (true) {
+		const active = doc.activeElement;
+		if (active && active !== doc.body && active !== doc.documentElement && active !== child)
+			return false;
+		child = doc.defaultView?.frameElement ?? null;
+		if (!child) return true;
+		doc = child.ownerDocument;
+	}
+}
+
+export function historyFocus(trigger: HTMLButtonElement) {
+	if (trigger.ownerDocument.activeElement !== trigger) return;
+	requestAnimationFrame(() => {
+		if (!trigger.disabled) return;
+		const next = trigger.parentElement?.querySelector<HTMLElement>('[data-so-history]:enabled');
+		// Chromium blurs a disabled button after the first animation frame.
+		if (next && canReturn(next, trigger)) next.focus({ preventScroll: true });
+	});
+}
+
+/** Live Editor replaces the launcher. Gutenberg also replaces the preview
+ * when entering the board. Older WordPress versions return focus to the
+ * canvas iframe without restoring the control inside it. */
+export function useBoardFocus(
+	root: RefObject<HTMLElement | null>,
+	live: boolean,
+	preview: boolean,
+	dialog: boolean,
+) {
+	const before = wp.element.useRef({ live, preview, dialog });
+	const launcher = wp.element.useRef<HTMLElement | null>(null);
+	// WordPress 5.9 removes aria-hidden from the editor during the modal's
+	// passive cleanup. A layout effect can precede that cleanup in WebKit.
+	wp.element.useEffect(() => {
+		const previous = before.current;
+		before.current = { live, preview, dialog };
+		const closedLive = previous.live && !live;
+		const showBoard = previous.preview && !preview;
+		const origin = previous.dialog && !dialog ? launcher.current : null;
+		if (dialog || (!origin && !closedLive && !showBoard)) return;
+		const frame = requestAnimationFrame(() => {
+			const board = root.current;
+			if (!board) return;
+			const button =
+				(origin?.isConnected && available(origin) && origin) ||
+				(closedLive && board.querySelector<HTMLElement>('[data-so-live]:enabled')) ||
+				board.querySelector<HTMLElement>('.sop-preview-edit, .sop-toolbar button:enabled');
+			if (button && canReturn(button)) button.focus({ preventScroll: true });
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [root, live, preview, dialog]);
+	return (event: FocusEvent<HTMLElement>) => {
+		if (dialog) return;
+		const owner = event.target.closest('.sop-builder');
+		if (owner === root.current || (live && owner?.classList.contains('sop-live-editor')))
+			launcher.current = event.target;
+	};
+}

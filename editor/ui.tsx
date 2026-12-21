@@ -1,4 +1,5 @@
 import { useDialogEvents, type DialogKind } from './extensions.ts';
+import { useDialogFocus } from './focus.ts';
 import { reportExtensionError } from './hooks.ts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 const { sprintf } = wp.i18n;
@@ -98,6 +99,7 @@ export type SavePreference = {
 };
 type ModalProps = {
 	type?: DialogKind;
+	ready?: boolean;
 	savePreference?: SavePreference;
 	title: string;
 	close: () => void;
@@ -131,6 +133,7 @@ function DialogBody({
 
 export function Dialog({
 	type,
+	ready = true,
 	title,
 	close,
 	children,
@@ -144,6 +147,7 @@ export function Dialog({
 	const Modal = wp.components.Modal;
 	const pending = useRef(busy);
 	const body = useRef<HTMLDivElement>(null);
+	useDialogFocus(type, body, ready);
 	wp.element.useLayoutEffect(() => {
 		// Keep edits made after a validation request from being replaced by
 		// its earlier snapshot. The cancel action stays outside this region.
@@ -313,7 +317,6 @@ export function Search({
 				placeholder={placeholder}
 				value={value}
 				onChange={(e) => set(e.target.value)}
-				autoFocus
 			/>
 		</div>
 	);

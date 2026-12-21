@@ -1,6 +1,7 @@
 import { announce } from './hooks.ts';
 import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
 import { useViewEvents } from './view-events.ts';
+import { historyFocus, useBoardFocus } from './focus.ts';
 import type { LayoutOrder } from './collections.ts';
 import {
 	permissions,
@@ -346,6 +347,7 @@ function Editor({
 	const [modal, open] = useState<Modal | null>(null);
 	const [active, choose] = useState<Address | undefined>(undefined);
 	const [live, expand] = useState(initialLive && supports.liveEditor);
+	const rememberFocus = useBoardFocus(scope.root, live, !!preview, !!modal);
 	const [device, setDevice] = useState<Device>('desktop');
 	const [fit, fitFrame] = useState(true);
 	const [dimensions, measure] = useState('');
@@ -961,15 +963,23 @@ function Editor({
 						<>
 							<Tool
 								icon="undo"
+								data-so-history="undo"
 								label={wp.i18n.__('Undo', 'siteorigin-panels')}
 								disabled={timeline.cursor === 0}
-								onClick={() => step(-1)}
+								onClick={(event) => {
+									historyFocus(event.currentTarget);
+									step(-1);
+								}}
 							/>
 							<Tool
 								icon="redo"
+								data-so-history="redo"
 								label={wp.i18n.__('Redo', 'siteorigin-panels')}
 								disabled={timeline.cursor === timeline.entries.length - 1}
-								onClick={() => step(1)}
+								onClick={(event) => {
+									historyFocus(event.currentTarget);
+									step(1);
+								}}
 							/>
 							<Tool
 								icon="history"
@@ -981,6 +991,7 @@ function Editor({
 					{supports.liveEditor && !compact && (
 						<Tool
 							icon="preview"
+							data-so-live=""
 							label={wp.i18n.__('Live editor', 'siteorigin-panels')}
 							onClick={openLive}
 							disabled={!page.rows.length}
@@ -1135,6 +1146,7 @@ function Editor({
 				ref={scope.root}
 				className={'sop sop-builder sop-host--' + kind + (preview ? ' is-preview' : '')}
 				data-so-editor={kind}
+				onFocusCapture={rememberFocus}
 				onKeyDown={(event) => {
 					if (
 						modal ||

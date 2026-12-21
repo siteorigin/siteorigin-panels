@@ -51,6 +51,14 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ## Interaction and styles
 
+### Dialog focus
+
+The original editor work in `230e36ac`, `70a3aa18`, `07d58041`, `ac811cbc` and `701833b5` made the row and widget fields, history and live editor reachable from the keyboard. WordPress records the return target when a modal mounts. Focusing a search field too early can hide that target. Some older block editors also return focus only to the canvas iframe. Page Builder waits for WordPress to record the launcher and restores the control inside the iframe if focus would otherwise be lost.
+
+The [keyboard checks](../tests/browser/editor-controls.mjs) use the search box, results, title field, history and live editor in both post editors. A separate delayed WordPress form test confirms that a late response cannot take focus back after the author has moved to another control.
+
+### Widget providers
+
 To run the [ACF browser check](../tests/editor-integrations.browser.mjs), activate Advanced Custom Fields and the SiteOrigin Button widget on the disposable test site. Give one local ACF group alternative widget locations `text`, `custom_html`, `archives`, `sow-button` and `siteorigin-panels-builder`. Use these field definitions.
 
 | Key | Name | Label | Type and choices |

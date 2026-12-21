@@ -22,6 +22,9 @@ Choose **Move row to…**, **Move column…** or **Move to…** on a widget to s
 
 | Focus | Keyboard action |
 | --- | --- |
+| Add widget | Start typing to filter widgets. Down moves to the first result and Enter opens it. A single result also opens with Enter from the search box. |
+| Row and widget dialogs | A new row opens on the column count. Text opens on its title. Escape returns to the launcher unless there are edits to review. |
+| History | The current entry receives focus. Use Tab to explore other snapshots. At either end of the toolbar history, focus moves from the disabled command to its available counterpart. |
 | A widget or row move handle | Up and Down move the item. Open a widget’s move dialog to choose another row, column or position. |
 | A column divider | Left and Right move the divider by one percentage point. Hold Shift for five points. Home and End select the available limits. Direction follows the interface language. |
 | A text widget’s visual field | Ctrl or Command with B, I or K applies bold, italic or a link. Use HTML for complex source markup. |
