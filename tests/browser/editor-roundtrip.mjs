@@ -1154,3 +1154,110 @@ test(
 			assert.deepEqual(recovered.attributes.metadata.bindings.content, result.binding);
 	},
 );
+
+test(
+	'One Gutenberg Undo restores a nested Layout after converting Custom HTML and styled rows',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const markup = '<p>Bring a <a href="#chart">tide chart</a>.</p>';
+		const panelsData = {
+			grids: [{ cells: 2, style: { gutter: '16px', background: '#ddf5fc' } }, { cells: 1 }],
+			grid_cells: [
+				{ grid: 0, weight: 0.66 },
+				{ grid: 0, weight: 0.34 },
+				{ grid: 1, weight: 1 },
+			],
+			widgets: [
+				{
+					title: 'Before the tide',
+					text: 'Visit the pools.',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+				},
+				{
+					content: markup,
+					panels_info: { class: 'WP_Widget_Custom_HTML', grid: 0, cell: 1, id: 1 },
+				},
+				{
+					builder_id: 'small-chart',
+					panels_data: {
+						grids: [{ cells: 1, style: { mobile_padding: '8px' } }],
+						grid_cells: [{ grid: 0, weight: 1 }],
+						widgets: [
+							{
+								text: 'Read the chart.',
+								panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+							},
+						],
+					},
+					panels_info: {
+						class: 'SiteOrigin_Panels_Widgets_Layout',
+						grid: 1,
+						cell: 0,
+						id: 2,
+					},
+				},
+			],
+		};
+		await page.evaluate(
+			({ name, panelsData }) => {
+				const { createBlock } = wp.blocks;
+				const child = createBlock(name, { panelsData });
+				const actions = wp.data.dispatch('core/block-editor');
+				actions.insertBlocks(
+					createBlock('core/group', {}, [
+						createBlock('core/paragraph', { content: 'Coast' }),
+						child,
+					]),
+				);
+				actions.selectBlock(child.clientId);
+			},
+			{ name: blockName, panelsData },
+		);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('After the tide');
+		await apply(page);
+		const child = async () => (await getBlocks(page))[0].innerBlocks[1];
+		const original = await child();
+		assert.equal(original.attributes.panelsData.widgets[0].title, 'After the tide');
+		await menu(board, 'More layout actions', 'Convert to WordPress blocks');
+		await apply(page);
+		const group = await child();
+		assert.equal(group.name, 'core/group');
+		const html = group.innerBlocks[0].innerBlocks[1].innerBlocks[0];
+		assert.equal(html.name, 'core/html');
+		assert.equal(html.innerContent?.join('') || html.attributes.content, markup);
+		const retained = group.innerBlocks[1].innerBlocks[0].innerBlocks[0];
+		assert.equal(retained.name, blockName);
+		assert.equal(
+			retained.attributes.panelsData.widgets[0].panels_data.grids[0].style.mobile_padding,
+			'8px',
+		);
+
+		// The modern Custom HTML editor removes a legacy content attribute on
+		// mount. Sending both representations would trap Undo in a new edit.
+		const history = async (action) => {
+			await page.evaluate((action) => wp.data.dispatch('core/editor')[action](), action);
+			await page.evaluate(
+				() =>
+					new Promise((resolve) =>
+						requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+					),
+			);
+		};
+		await history('undo');
+		assert.deepEqual((await child()).attributes.panelsData, original.attributes.panelsData);
+		await history('redo');
+		assert.equal((await child()).name, 'core/group');
+		assert.match(
+			await page.evaluate(() => wp.data.select('core/editor').getEditedPostContent()),
+			/tide chart/,
+		);
+		await history('undo');
+		assert.deepEqual((await child()).attributes.panelsData, original.attributes.panelsData);
+	},
+);

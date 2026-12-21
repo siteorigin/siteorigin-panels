@@ -16,11 +16,14 @@ import {
 	type Widget,
 } from './layout.ts';
 
-// Newer WordPress versions hold Custom HTML in innerContent. Older ones use
-// attributes.content and ignore the fourth argument. Supply the same source
-// to both to avoid a valid but empty block after serialization.
+// Newer Custom HTML blocks migrate attributes.content on mount. Supplying
+// that attribute makes every Undo trigger another migration and new edit.
+// Older versions still read the markup from their HTML or raw source.
 function htmlBlock(content: string): Block {
-	return wp.blocks.createBlock('core/html', { content }, [], [content]);
+	const schema = wp.blocks.getBlockType('core/html')?.attributes?.content;
+	return schema?.source
+		? make('core/html', { content })
+		: wp.blocks.createBlock('core/html', {}, [], [content]);
 }
 
 function encoded(text: string) {
