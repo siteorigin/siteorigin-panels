@@ -1286,6 +1286,10 @@
 	border-color: #99b9d3;
 	box-shadow: 0 2px 4px #2038540d;
 }
+.sop .sop-live-editor .sop-card[data-so-highlight] {
+	outline: 2px solid var(--sop-accent);
+	outline-offset: 1px;
+}
 .sop .sop-card > .sop-handle {
 	min-width: 22px;
 	padding: 2px;

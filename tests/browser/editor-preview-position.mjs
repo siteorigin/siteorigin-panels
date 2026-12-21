@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
-import { control, draft, addText, dialog, textbox, apply } from './editor-page.mjs';
+import {
+	control,
+	draft,
+	addText,
+	dialog,
+	textbox,
+	apply,
+	gutenberg,
+	insert,
+	getBlocks,
+} from './editor-page.mjs';
 
 const previewRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i;
 
@@ -116,5 +126,86 @@ test(
 		await page.frameLocator('iframe.sop-frame').getByText('A long route').waitFor();
 		await control(modal, 'Close').last().click();
 		await board.waitFor();
+	},
+);
+
+test(
+	'Live widget links follow hover and keyboard focus across a reordered layout without changing content',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 1336, height: 680 } });
+		const board = await gutenberg(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.settings['layout-block-default-mode'] = 'edit';
+		});
+		const names = Array.from({ length: 12 }, (_, i) => 'Waystation ' + (i + 1) + '.');
+		const panelsData = {
+			grids: names.map(() => ({ cells: 1 })),
+			grid_cells: names.map((_, grid) => ({ grid, weight: 1 })),
+			// Imported instances are not required to follow row order.
+			widgets: names
+				.map((title, grid) => ({
+					title,
+					text: '<p>We followed the coastline.</p>'.repeat(5),
+					panels_info: { class: 'WP_Widget_Text', grid, cell: 0, id: grid },
+				}))
+				.reverse(),
+		};
+		await insert(page, { panelsData });
+		await control(board, 'Live editor').click();
+		const modal = dialog(page);
+		const pane = modal.locator('.sop-live-editor');
+		const cards = pane.locator('.sop-card');
+		const preview = modal.frameLocator('iframe.sop-frame');
+		const live = preview.locator('[data-so-edit]');
+		const marked = preview.locator('[data-so-highlight]');
+		const selected = pane.locator('[data-so-highlight]');
+		const visible = (locator) =>
+			locator.evaluate((el) => {
+				const bounds = el.getBoundingClientRect();
+				const panel = el.closest('.sop-live-editor')?.getBoundingClientRect();
+				return (
+					bounds.top >= (panel?.top || 0) - 1 &&
+					bounds.bottom <= (panel?.bottom || el.ownerDocument.defaultView.innerHeight) + 1
+				);
+			});
+		await live.last().getByText(names[11], { exact: true }).waitFor();
+		const initial = (await getBlocks(page))[0].attributes.panelsData;
+		assert.equal(await visible(live.last()), false);
+		await cards.last().locator('.sop-card-main').hover();
+		await marked.getByText(names[11], { exact: true }).waitFor();
+		assert.equal(await visible(live.last()), true);
+		assert.equal(await marked.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid');
+
+		await pane.evaluate((el) => (el.scrollTop = 0));
+		assert.equal(await visible(cards.last()), false);
+		await live.last().hover();
+		await selected.getByText(names[11], { exact: true }).waitFor();
+		assert.equal(await visible(cards.last()), true);
+		assert.equal(await marked.count(), 0);
+
+		await cards.first().locator('.sop-handle').focus();
+		await page.keyboard.press('Tab');
+		// WebKit follows the system setting for tabbing to buttons.
+		// Select the same keyboard target on every platform.
+		await cards.first().locator('.sop-card-main').focus();
+		await marked.getByText(names[0], { exact: true }).waitFor();
+		assert.equal(await visible(live.first()), true);
+		assert.ok(
+			await cards.first().evaluate((el) => el.contains(el.ownerDocument.activeElement)),
+		);
+		assert.deepEqual((await getBlocks(page))[0].attributes.panelsData, initial);
+
+		await pane.locator('.so-row-move').last().press('ArrowUp');
+		await live.last().getByText(names[10], { exact: true }).waitFor();
+		await control(modal, 'Toggle editing panel').click();
+		await pane.waitFor({ state: 'detached' });
+		await live.first().hover();
+		await control(modal, 'Toggle editing panel').click();
+		await page.setViewportSize({ width: 390, height: 680 });
+		await cards.last().locator('.sop-card-main').hover();
+		await marked.getByText(names[10], { exact: true }).waitFor();
+		await marked.click();
+		assert.equal(await textbox(page, 'Title').inputValue(), names[10]);
 	},
 );

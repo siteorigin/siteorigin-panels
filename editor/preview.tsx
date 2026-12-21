@@ -11,6 +11,7 @@ import {
 } from './preview-document.ts';
 import { editable, permissions, type Supports } from './supports.ts';
 import { restorePosition } from './preview-position.ts';
+import { linkWidgets } from './preview-links.ts';
 import { Busy, Button, Message, Switch } from './ui.tsx';
 const { useEffect, useRef, useState, useLayoutEffect } = wp.element;
 const { sprintf } = wp.i18n;
@@ -319,8 +320,13 @@ export function Preview({
 		if (!live) host?.addEventListener('resize', measure);
 		measure();
 		const cancelScroll = restorePosition(root, scroll.current);
+		const unlink =
+			live && frame.current
+				? linkWidgets(frame.current, root, addresses, cancelScroll)
+				: undefined;
 		scroll.current = 0;
 		cleanup.current = () => {
+			unlink?.();
 			cancelScroll?.();
 			resize?.disconnect();
 			host?.removeEventListener('resize', measure);
