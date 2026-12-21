@@ -1,0 +1,93 @@
+<?php
+/** Real Polylang term groups, the plugin's metadata copier and independent translated layouts. */
+use SiteOrigin\Panels\Documents;
+use SiteOrigin\Panels\Translations;
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! function_exists( 'PLL' ) ) {
+	throw new RuntimeException( 'Run on an isolated local Polylang site as administrator.' );
+}
+$languages = pll_languages_list();
+if ( count( $languages ) < 3 || ! isset( PLL()->sync->post_metas ) ) {
+	throw new RuntimeException( 'Configure at least three languages first.' );
+}
+$checks = 0;
+$expect = static function ( $condition, $details ) use ( &$checks ) {
+	if ( ! $condition ) {
+		throw new RuntimeException( $details );
+	}
+	++$checks;
+};
+$pages  = array();
+$docs   = array();
+try {
+	foreach ( $languages as $lang ) {
+		$id = wp_insert_post(
+			array(
+				'post_type'   => 'page',
+				'post_title'  => 'Language test ' . $lang,
+				'post_status' => 'draft',
+			),
+			true
+		);
+		$expect( ! is_wp_error( $id ), 'Could not create a temporary page.' );
+		$pages[ $lang ] = $id;
+		pll_set_post_language( $id, $lang );
+		$docs[ $lang ] = array(
+			'grids'      => array( array( 'cells' => 1 ) ),
+			'grid_cells' => array(
+				array(
+					'grid'   => 0,
+					'weight' => 1,
+				),
+			),
+			'widgets'    => array(
+				array(
+					'panels_info' => array(
+						'class' => 'WP_Widget_Text',
+						'cell'  => 0,
+						'grid'  => 0,
+					),
+					'text'        => "$lang • Été \\ الصّيف",
+				),
+			),
+		);
+		update_post_meta( $id, 'panels_data', wp_slash( $docs[ $lang ] ) );
+	}
+	pll_save_post_translations( $pages );
+	list( $one, $two, $three ) = $languages;
+	$source                    = $pages[ $one ];
+	$target                    = $pages[ $two ];
+	$independent               = $pages[ $three ];
+	$expect( count( pll_get_post_translations( $source ) ) === count( $pages ), 'Polylang did not join all translations.' );
+	$expect( has_filter( 'pll_copy_post_metas', array( Translations::single(), 'copy_panels_data' ) ) === 22, 'WPML ownership must be resolved before applying an explicit sync decision.' );
+	$engine = PLL()->sync->post_metas;
+	$engine->copy( $source, $target, $two );
+	$expect( get_post_meta( $target, 'panels_data', true ) === $docs[ $two ], 'An independent translation was overwritten during an ordinary copy.' );
+	$term   = wp_get_object_terms( $source, 'post_translations' )[0];
+	$sync   = array(
+		$one   => 'pair',
+		$two   => 'pair',
+		$three => 'separate',
+	);
+	$result = wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $pages + array( 'sync' => $sync ) ) ) );
+	$expect( ! is_wp_error( $result ), 'Could not set the group metadata.' );
+	clean_object_term_cache( $source, 'page' );
+	$input = array( '_thumbnail_id', 'panels_data', 'panels_data', Documents::BACKUP, '_so_layout_revision' );
+	$keys  = apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two );
+	$expect( count( array_keys( $keys, 'panels_data', true ) ) === 1 && in_array( '_thumbnail_id', $keys, true ), 'Linked translation missing its layout or duplicated keys.' );
+	$expect( ! in_array( Documents::BACKUP, $keys, true ) && ! in_array( '_so_layout_revision', $keys, true ), 'A translation received private restore metadata.' );
+	$engine->copy( $source, $target, $two, true );
+	$expect( get_post_meta( $target, 'panels_data', true ) === $docs[ $one ], 'Polylang did not carry the grouped layout through its actual metadata API.' );
+	$engine->copy( $source, $independent, $three, true );
+	$expect( get_post_meta( $independent, 'panels_data', true ) === $docs[ $three ], 'A separate sync group inherited another language’s content.' );
+	$expect( ! in_array( 'panels_data', apply_filters( 'pll_copy_post_metas', $input, false ), true ), 'Legacy two-argument lookup included private layout fields.' );
+	$sync[ $two ] = 'separate';
+	wp_update_term( $term->term_id, 'post_translations', array( 'description' => maybe_serialize( $pages + array( 'sync' => $sync ) ) ) );
+	update_object_term_cache( $source, 'page' );
+	$expect( ! in_array( 'panels_data', apply_filters( 'pll_copy_post_metas', $input, true, $source, $target, $two ), true ), 'A changed language grouping was cached for too long.' );
+	WP_CLI::success( "$checks Polylang checks passed with " . count( $languages ) . ' languages.' );
+} finally {
+	foreach ( $pages as $id ) {
+		wp_delete_post( $id, true );
+	}
+}

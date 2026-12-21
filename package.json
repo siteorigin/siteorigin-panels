@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "node build.mjs --watch",
-    "check": "tsc --noEmit",
+    "translations": "node tools/translations.mjs",
+    "check": "tsc --noEmit && node tools/translations.mjs --check",
     "build": "npm run check && node build.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "format": "prettier --write 'editor/**/*.{ts,tsx,css}' 'tests/*.mjs' build.mjs",

@@ -1,0 +1,47 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/** Load optional integrations after their providers have published their APIs. */
+final class Compatibility {
+	public static function single(): self {
+		static $instance;
+		if ( ! $instance ) {
+			$instance = new self();
+		}
+		return $instance;
+	}
+
+	public function __construct() {
+		add_action( 'init', array( $this, 'init' ), 100 );
+		add_action( 'admin_init', array( $this, 'admin_init' ) );
+		add_action( 'widgets_init', array( $this, 'widgets_init' ), 1 );
+	}
+
+	public function init() {
+		if ( class_exists( 'Polylang' ) ) {
+			Translations::single();
+		}
+	}
+
+	public function admin_init() {
+		if ( in_array( true, self::seo(), true ) ) {
+			add_action( 'siteorigin_panel_enqueue_admin_styles', array( self::class, 'analysis' ), 100 );
+		}
+	}
+
+	public static function seo(): array {
+		return array(
+			'yoast'    => defined( 'WPSEO_FILE' ),
+			'rankMath' => defined( 'RANK_MATH_VERSION' ),
+			'aioseo'   => function_exists( 'aioseo' ),
+			'seopress' => defined( 'SEOPRESS_VERSION' ),
+		);
+	}
+
+	public static function analysis() {
+		wp_enqueue_script( 'so-panels-seo-compat' );
+	}
+
+	public function widgets_init() {
+	}
+}

@@ -18,6 +18,7 @@ final class Plugin {
 		StyleFields::register();
 		Library::single();
 		Shop::single();
+		Compatibility::single();
 		Editor::register();
 		Home::single();
 		Tools::register();
