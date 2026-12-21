@@ -46,6 +46,7 @@ async function addText(page, board, heading, body, index = 0) {
 	await board.locator('.sop-add-widget').nth(index).click();
 	await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
 	await textbox(page, 'Title').fill(heading);
+	if (body.includes('<')) await control(dialog(page), 'HTML').click();
 	await textbox(page, 'Text').fill(body);
 	await apply(page);
 }
@@ -803,6 +804,7 @@ test(
 		if (await board.locator('.sop-preview-edit').count())
 			await board.locator('.sop-preview-edit').click();
 		await board.locator('.sop-card-main').first().click();
+		await control(dialog(page), 'HTML').click();
 		assert.equal(await textbox(page, 'Text').inputValue(), source.widgets[0].text);
 		await textbox(page, 'Title').fill('Water and sky');
 		await apply(page);
@@ -1375,5 +1377,84 @@ test(
 		assert.notEqual(destination, source);
 		assert.match((await post(page, destination)).content.raw, /Edited copy/);
 		assert.equal((await post(page, source)).content.raw, original);
+	},
+);
+
+test(
+	'Visual formatting, keyboard commands and links round-trip in a draft without normalizing complex HTML',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		const modal = dialog(page);
+		await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+		const text = textbox(page, 'Text');
+		await text.fill('Around the world');
+		for (let i = 0; i < 5; i++) await text.press('Shift+ArrowLeft');
+		assert.equal(await page.evaluate(() => getSelection().toString()), 'world');
+		await control(modal, 'Bold').click();
+		await text.press('ControlOrMeta+i');
+		await control(modal, 'Link').click();
+		await textbox(page, 'Link URL').fill('https://example.test/stories');
+		await control(modal, 'Apply link').click();
+		await control(modal, 'HTML').click();
+		const source = await text.inputValue();
+		assert.match(source, /<strong>/);
+		assert.match(source, /<em>/);
+		assert.match(source, /<a href="https:\/\/example\.test\/stories">/);
+		assert.match(source, /^Around the /);
+		await control(modal, 'Visual').click();
+		await text.press('End');
+		await text.press('Enter');
+		await page.keyboard.type('One more line');
+		await control(modal, 'HTML').click();
+		assert.match(await text.inputValue(), /One more line/);
+		const complex = '<div class="chapter"><p><span>Keep the original</span></p></div>';
+		await text.fill(complex);
+		assert.equal(await control(modal, 'Visual').isDisabled(), true);
+		await apply(page);
+		assert.equal((await getBlocks(page))[0].attributes.panelsData.widgets[0].text, complex);
+		await board.locator('.sop-card-main').click();
+		assert.equal(await text.inputValue(), complex);
+		await apply(page);
+		assert.equal((await getBlocks(page))[0].attributes.panelsData.widgets[0].text, complex);
+	},
+);
+
+test(
+	'The visual editor preserves fast typing, selected text and its own undo stack in classic mode',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await board.locator('.sop-add-widget').click();
+		const modal = dialog(page);
+		await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+		const text = textbox(page, 'Text');
+		await text.focus();
+		await control(modal, 'Bold').click();
+		await page.keyboard.type('New words');
+		await text.press('ControlOrMeta+z');
+		await text.press('ControlOrMeta+Shift+z');
+		await control(modal, 'HTML').click();
+		// Older WordPress serializers move the separating space outside the strong element.
+		assert.match(
+			await text.inputValue(),
+			/^<strong>New(?: |<\/strong> <strong>)words<\/strong>$/,
+		);
+		await control(modal, 'Visual').click();
+		await text.press('ControlOrMeta+a');
+		await control(modal, 'Bold').click();
+		await text.press('ArrowRight');
+		await text.press('Enter');
+		await page.keyboard.type('Plain text');
+		await apply(page);
+		assert.equal((await layout(page)).widgets[0].text, 'New words\nPlain text');
+		await control(board, 'Undo').click();
+		assert.equal((await layout(page)).widgets.length, 0);
 	},
 );

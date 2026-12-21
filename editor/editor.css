@@ -1673,3 +1673,48 @@
 	flex: 1 1 245px;
 	margin: 0;
 }
+
+.sop .sop-text-editor,
+.sop .sop-visual {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+.sop .sop-text-editor > .sop-switch {
+	justify-self: start;
+}
+.sop .sop-visual .sop-visual-input {
+	display: block;
+	margin: 0;
+	min-height: 180px;
+	max-height: 40vh;
+	overflow: auto;
+	border: 1px solid #acbac8;
+	background: #fff;
+	border-radius: 5px;
+	padding: 14px;
+	font:
+		400 15px/1.65 -apple-system,
+		system-ui,
+		sans-serif;
+	color: var(--sop-ink);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.sop .sop-visual .sop-visual-input:focus {
+	outline: 2px solid var(--sop-accent);
+	outline-offset: 1px;
+}
+.sop .sop-visual .sop-visual-input a {
+	cursor: text;
+}
+.sop .sop-visual-link input {
+	min-height: 36px;
+	min-width: 0;
+	flex: 1 1 140px;
+}
+.sop .sop-format button[aria-pressed='true'] {
+	color: var(--sop-accent-strong);
+	background: var(--sop-tint);
+	border-color: #8ab7dc;
+}

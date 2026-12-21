@@ -1,3 +1,4 @@
+import { TextEditor } from './visual.tsx';
 import type { ReactNode } from 'react';
 import { bool, string, type Data } from './layout.ts';
 import { Picker, type Kind } from './media.tsx';
@@ -176,11 +177,17 @@ export function CoreFields({ widgetClass, value, onChange }: Props) {
 		if (widgetClass === 'WP_Widget_Text')
 			return (
 				<>
-					<Markup
+					<TextEditor
 						label={__('Text', 'siteorigin-panels')}
 						value={string(value.text)}
 						change={(text) => patch({ text, filter: value.filter ?? true })}
-					/>
+					>
+						<Markup
+							label={__('Text', 'siteorigin-panels')}
+							value={string(value.text)}
+							change={(text) => patch({ text, filter: value.filter ?? true })}
+						/>
+					</TextEditor>
 					<Check value={value.filter ?? true} set={set('filter')}>
 						{__('Automatically add paragraphs', 'siteorigin-panels')}
 					</Check>

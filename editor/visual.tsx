@@ -1,0 +1,414 @@
+import { Button, Message, Switch } from './ui.tsx';
+
+const { __ } = wp.i18n;
+const { useEffect, useLayoutEffect, useMemo, useRef, useState } = wp.element;
+
+type Props = { value: string; change: (next: string) => void; label: string };
+type Selection = { start: number; end: number };
+type Mark = 'strong' | 'em' | 'code' | 's' | 'a';
+type Snapshot = Selection & { source: string };
+const commands = [
+	{ tag: 'strong', label: __('Bold', 'siteorigin-panels'), caption: 'B' },
+	{ tag: 'em', label: __('Italic', 'siteorigin-panels'), caption: 'I' },
+	{ tag: 's', label: __('Strikethrough', 'siteorigin-panels'), caption: 'S' },
+	{ tag: 'code', label: __('Inline code', 'siteorigin-panels'), caption: '<>' },
+] as const;
+
+function urlAllowed(value: string) {
+	try {
+		return (
+			!!value.trim() &&
+			['http:', 'https:', 'mailto:', 'tel:'].includes(new URL(value, location.href).protocol)
+		);
+	} catch {
+		return false;
+	}
+}
+
+// The visual control only accepts the inline elements it can represent.
+// Richer content remains available in the HTML editor without normalization.
+function supported(html: string) {
+	if (!wp.blockEditor?.RichText || !wp.richText?.toggleFormat || /<!|<\?/.test(html))
+		return false;
+	const template = document.createElement('template');
+	template.innerHTML = html;
+	for (const element of template.content.querySelectorAll('*')) {
+		if (!['b', 'strong', 'i', 'em', 's', 'code', 'br', 'a'].includes(element.localName))
+			return false;
+		if (element.localName === 'a') {
+			if (!urlAllowed(element.getAttribute('href') || '')) return false;
+			if (
+				element
+					.getAttributeNames()
+					.some((key) => !['href', 'title', 'target', 'rel'].includes(key))
+			)
+				return false;
+		} else if (element.attributes.length) return false;
+	}
+	return true;
+}
+
+function format(tag: Mark, href?: string) {
+	// Core format names differ between a classic admin page and Gutenberg.
+	const record = wp.richText.create({
+		html: '<' + tag + (tag === 'a' ? ' href="#"' : '') + '>x</' + tag + '>',
+	});
+	const type = record.formats[0]?.[0]?.type || tag;
+	return {
+		type,
+		tagName: tag,
+		...(href ? { attributes: type === 'core/link' ? { url: href } : { href } } : {}),
+	};
+}
+
+function selected(element: HTMLElement): Selection | undefined {
+	const selection = element.ownerDocument.getSelection();
+	if (!selection?.rangeCount) return;
+	const range = selection.getRangeAt(0);
+	if (!element.contains(range.commonAncestorContainer)) return;
+	const record = wp.richText.create({ element, range });
+	return { start: record.start || 0, end: record.end || 0 };
+}
+
+// WordPress indexes breaks as a character. Count text nodes and line breaks
+// when returning keyboard focus to a range after a toolbar action.
+function focus(element: HTMLElement, { start, end }: Selection) {
+	const doc = element.ownerDocument;
+	const selection = doc.getSelection();
+	function point(position: number): [Node, number] {
+		const walker = doc.createTreeWalker(
+			element,
+			NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+		);
+		while (walker.nextNode()) {
+			const node = walker.currentNode;
+			if (node.nodeType === Node.TEXT_NODE) {
+				const length = node.textContent?.length || 0;
+				if (position <= length) return [node, position];
+				position -= length;
+			} else if (node.nodeName === 'BR') {
+				if (position <= 0 && node.parentNode)
+					return [
+						node.parentNode,
+						Array.from<Node>(node.parentNode.childNodes).indexOf(node),
+					];
+				position--;
+			}
+		}
+		return [element, element.childNodes.length];
+	}
+	const range = doc.createRange();
+	range.setStart(...point(start));
+	range.setEnd(...point(end));
+	element.focus({ preventScroll: true });
+	selection?.removeAllRanges();
+	selection?.addRange(range);
+}
+
+function Visual({ value, change, label }: Props) {
+	const root = useRef<HTMLDivElement>(null);
+	const editor = () => root.current?.querySelector<HTMLElement>('.sop-visual-input');
+	const last = useRef<Selection>({ start: 0, end: 0 });
+	const pending = useRef<Selection | null>(null);
+	const typing = useRef<Mark[] | null>(null);
+	const [marks, mark] = useState<Mark[]>([]);
+	const [link, editLink] = useState<string | null>(null);
+	const undo = useRef<Snapshot[]>([]);
+	const redo = useRef<Snapshot[]>([]);
+	const rich = wp.richText;
+	const Input = wp.blockEditor.RichText;
+	const breaks = useRef(/<br\b/i.test(value));
+	const formatted = value.replace(/\r?\n/g, '<br>');
+	const record = () => ({ ...rich.create({ html: formatted }), ...last.current });
+	const types = useMemo(
+		() => ({
+			strong: format('strong'),
+			em: format('em'),
+			s: format('s'),
+			code: format('code'),
+			a: format('a'),
+		}),
+		[],
+	);
+	function active(data = record()): Mark[] {
+		return (Object.keys(types) as Mark[]).filter((tag) =>
+			rich.getActiveFormat(data, types[tag].type),
+		);
+	}
+	function restore(where: Selection) {
+		const element = editor();
+		if (!element) return;
+		last.current = where;
+		focus(element, where);
+	}
+	useLayoutEffect(() => {
+		if (!pending.current) return;
+		restore(pending.current);
+		pending.current = null;
+	}, [value]);
+	function capture() {
+		const element = editor();
+		if (!element) return;
+		const span = selected(element);
+		if (!span) return;
+		const limit = rich.create({ html: formatted }).text.length;
+		last.current = { start: Math.min(span.start, limit), end: Math.min(span.end, limit) };
+	}
+	useEffect(() => {
+		function select() {
+			const element = editor();
+			if (!element?.contains(document.getSelection()?.anchorNode || null)) return;
+			capture();
+			mark(typing.current || active());
+		}
+		document.addEventListener('selectionchange', select);
+		return () => document.removeEventListener('selectionchange', select);
+	}, [formatted]);
+	useLayoutEffect(() => {
+		const surface = root.current;
+		if (!surface) return;
+		function before(event: InputEvent) {
+			if (
+				!typing.current ||
+				!event.data ||
+				event.isComposing ||
+				event.inputType !== 'insertText' ||
+				event.target !== editor()
+			)
+				return;
+			event.preventDefault();
+			event.stopPropagation();
+			capture();
+			insert(event.data);
+		}
+		surface.addEventListener('beforeinput', before, true);
+		return () => surface.removeEventListener('beforeinput', before, true);
+	}, [formatted]);
+
+	function save(html: string, where?: Selection) {
+		const source = breaks.current ? html : html.replace(/<br\s*\/?>/gi, '\n');
+		if (source === value) {
+			if (where) restore(where);
+			return;
+		}
+		undo.current = [...undo.current.slice(-49), { source: value, ...last.current }];
+		redo.current = [];
+		if (where) pending.current = where;
+		change(source);
+	}
+	function history(back: boolean) {
+		const from = back ? undo : redo;
+		const next = from.current.pop();
+		if (!next) return;
+		(back ? redo : undo).current.push({ source: value, ...last.current });
+		typing.current = null;
+		pending.current = next;
+		change(next.source);
+	}
+	function set(data: any, where: Selection) {
+		const html = rich.toHTMLString({ value: data });
+		save(html, where);
+	}
+	function toggle(tag: Mark) {
+		capture();
+		const base = record();
+		const span = last.current;
+		if (span.start === span.end) {
+			const current = typing.current || active(base);
+			typing.current = current.includes(tag)
+				? current.filter((item) => item !== tag)
+				: [...current, tag];
+			mark(typing.current);
+			restore(span);
+			return;
+		}
+		typing.current = null;
+		set(rich.toggleFormat(base, types[tag]), span);
+	}
+	function insert(text: string) {
+		const span = last.current;
+		const base = record();
+		let addition = rich.create({ text });
+		for (const tag of typing.current || active(base)) {
+			const style = rich.getActiveFormat(base, types[tag].type) || types[tag];
+			addition = rich.applyFormat(addition, style, 0, text.length);
+		}
+		const point = span.start + text.length;
+		set(rich.insert(base, addition), { start: point, end: point });
+	}
+	function showLink() {
+		capture();
+		const style = rich.getActiveFormat(record(), types.a.type);
+		editLink(style?.attributes?.url || style?.attributes?.href || '');
+	}
+	function commitLink(href: string) {
+		let data = record();
+		let { start, end } = last.current;
+		if (start === end) {
+			const match = (index: number) =>
+				data.formats[index]?.some((item: { type: string }) => item.type === types.a.type);
+			while (start > 0 && match(start - 1)) start--;
+			while (end < data.text.length && match(end)) end++;
+			if (start === end && href) {
+				data = rich.insert(data, href);
+				end = start + href.length;
+			}
+		}
+		data = rich.removeFormat(data, types.a.type, start, end);
+		if (href) data = rich.applyFormat(data, format('a', href), start, end);
+		editLink(null);
+		set(data, { start, end });
+	}
+	function keys(event: React.KeyboardEvent) {
+		if (event.nativeEvent.isComposing || event.altKey) return;
+		const key = event.key.toLowerCase();
+		if (key.startsWith('arrow') || ['home', 'end', 'delete', 'backspace'].includes(key))
+			typing.current = null;
+		capture();
+		const modifier = event.ctrlKey || event.metaKey;
+		if (modifier && key === 'z') history(!event.shiftKey);
+		else if (modifier && key === 'b') toggle('strong');
+		else if (modifier && key === 'i') toggle('em');
+		else if (modifier && key === 'k') showLink();
+		else if (!modifier && key === 'enter') insert('\n');
+		else return;
+		event.preventDefault();
+		event.stopPropagation();
+	}
+	return (
+		<div className="sop-visual" ref={root}>
+			<div
+				className="sop-actions sop-format"
+				role="group"
+				aria-label={__('Text formatting', 'siteorigin-panels')}
+			>
+				{commands.map(({ tag: Tag, label, caption }) => (
+					<Button
+						key={Tag}
+						label={label}
+						aria-pressed={marks.includes(Tag)}
+						onMouseDown={(e) => e.preventDefault()}
+						onClick={() => toggle(Tag)}
+					>
+						<Tag>{caption}</Tag>
+					</Button>
+				))}
+				<Button
+					aria-pressed={marks.includes('a')}
+					onMouseDown={(e) => e.preventDefault()}
+					onClick={showLink}
+				>
+					{__('Link', 'siteorigin-panels')}
+				</Button>
+				{marks.includes('a') && (
+					<Button onMouseDown={(e) => e.preventDefault()} onClick={() => commitLink('')}>
+						{__('Unlink', 'siteorigin-panels')}
+					</Button>
+				)}
+			</div>
+			{link !== null && (
+				<div className="sop-actions sop-visual-link">
+					<input
+						aria-label={__('Link URL', 'siteorigin-panels')}
+						type="text"
+						value={link}
+						autoFocus
+						placeholder="https://"
+						onChange={(event) => editLink(event.target.value)}
+						onKeyDown={(event) => {
+							if (event.key !== 'Enter' && event.key !== 'Escape') return;
+							event.preventDefault();
+							event.stopPropagation();
+							if (event.key === 'Escape') {
+								editLink(null);
+								restore(last.current);
+							} else if (urlAllowed(link)) commitLink(link.trim());
+						}}
+					/>
+					<Button disabled={!urlAllowed(link)} onClick={() => commitLink(link.trim())}>
+						{__('Apply link', 'siteorigin-panels')}
+					</Button>
+					<Button
+						onClick={() => {
+							editLink(null);
+							restore(last.current);
+						}}
+					>
+						{__('Cancel', 'siteorigin-panels')}
+					</Button>
+				</div>
+			)}
+			<div
+				onKeyDownCapture={keys}
+				onPointerDownCapture={() => {
+					typing.current = null;
+				}}
+				onClickCapture={(event) => {
+					if ((event.target as Element).closest('a')) event.preventDefault();
+				}}
+				onPasteCapture={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					capture();
+					insert(event.clipboardData.getData('text/plain'));
+				}}
+				onDropCapture={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+				}}
+			>
+				<Input
+					className="sop-visual-input"
+					tagName="div"
+					value={formatted}
+					aria-label={label}
+					aria-multiline="true"
+					// The visible toolbar owns shortcuts. Registering those same
+					// commands in Gutenberg would toggle each format twice.
+					allowedFormats={[]}
+					withoutInteractiveFormatting
+					onChange={(next: unknown) => {
+						const output = String(next ?? '');
+						if (supported(output)) save(output);
+					}}
+				/>
+			</div>
+		</div>
+	);
+}
+
+export function TextEditor({
+	value,
+	change,
+	label,
+	children,
+}: Props & { children: React.ReactNode }) {
+	const allowed = useMemo(() => supported(value), [value]);
+	const [mode, select] = useState<'visual' | 'html'>(() => (allowed ? 'visual' : 'html'));
+	return (
+		<div className="sop-text-editor">
+			<Switch
+				label={__('Text editor', 'siteorigin-panels')}
+				value={mode}
+				onChange={select}
+				choices={[
+					{ id: 'visual', label: __('Visual', 'siteorigin-panels'), disabled: !allowed },
+					{ id: 'html', label: __('HTML', 'siteorigin-panels') },
+				]}
+			/>
+			{!allowed && (
+				<Message>
+					{__(
+						'This text includes markup best edited in HTML. Your original formatting is preserved.',
+						'siteorigin-panels',
+					)}
+				</Message>
+			)}
+			{mode === 'visual' && allowed ? (
+				<Visual value={value} change={change} label={label} />
+			) : (
+				children
+			)}
+		</div>
+	);
+}
