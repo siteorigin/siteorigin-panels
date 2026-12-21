@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T21:23:44+00:00\n"
+"POT-Creation-Date: 2026-12-21T21:26:49+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -774,7 +774,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:106
-#: src/Editor.php:486
+#: src/Editor.php:497
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -795,27 +795,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:411
+#: src/Editor.php:422
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:453
+#: src/Editor.php:464
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:457
+#: src/Editor.php:468
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:461
+#: src/Editor.php:472
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:465
+#: src/Editor.php:476
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:469
+#: src/Editor.php:480
 msgid "Gold"
 msgstr ""
 
