@@ -3,6 +3,7 @@ import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
 import {
 	detached,
+	hasLayoutSettings,
 	portable,
 	targets,
 	widgetAt,
@@ -17,7 +18,25 @@ import { MAX_BYTES, unpack, type Transfer } from './transfer.ts';
 import { Busy, Button, Dialog, Icon, Message, Switch } from './ui.tsx';
 
 const { sprintf } = wp.i18n;
-const { useEffect, useState, useRef } = wp.element;
+const { useEffect, useLayoutEffect, useState, useRef } = wp.element;
+
+function LibraryActions({ page, pick }: { page: Page; pick: (value: unknown) => void }) {
+	// A provider can finish loading after the author switches tabs or
+	// starts reviewing a different import. Only the visible picker owns it.
+	const active = useRef(false);
+	useLayoutEffect(() => {
+		active.current = true;
+		return () => {
+			active.current = false;
+		};
+	}, []);
+	return wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
+		layout: detached(portable(page)),
+		onImport: (value: unknown) => {
+			if (active.current) pick(value);
+		},
+	}) as React.ReactNode;
+}
 
 function summary(page: Page) {
 	const rows = page.rows.length;
@@ -52,14 +71,11 @@ export function LayoutLibrary({
 }: LibraryInput) {
 	const [view, changeView] = useState(localView);
 	const fileLabel = layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels'));
-	const libraryActions = wp.hooks?.applyFilters('siteorigin.panels.libraryActions', null, {
-		layout: detached(portable(page)),
-		onImport: pick,
-	}) as React.ReactNode;
+	const occupied = page.rows.length > 0 || hasLayoutSettings(page);
 	const [section, setSection] = useState<Section>(paste ? 'clipboard' : 'layouts');
 	const [selected, choose] = useState<Transfer | null>(null);
 	const [target, destination] = useState(defaultTarget);
-	const [side, position] = useState<Side>(page.rows.length ? 'after' : 'replace');
+	const [side, position] = useState<Side>(occupied ? 'after' : 'replace');
 	const [text, change] = useState('');
 	const [saved, savedCopy] = useState('');
 	const [old, oldCopy] = useState('');
@@ -83,8 +99,9 @@ export function LayoutLibrary({
 		[],
 	);
 	function pick(value: unknown) {
+		confirm(false);
 		try {
-			const item = unpack(value);
+			const item = unpack(detached(value));
 			if (!item.page.rows.length) throw Error();
 			const point = focused || defaultTarget;
 			const last = page.rows.length;
@@ -140,7 +157,7 @@ export function LayoutLibrary({
 		}
 		await load(() => value.text());
 	}
-	const replace = side === 'replace' && !!page.rows.length && selected?.kind === 'layout';
+	const replace = side === 'replace' && occupied && selected?.kind === 'layout';
 	return (
 		<Dialog
 			type="prebuilt"
@@ -255,7 +272,7 @@ export function LayoutLibrary({
 								/>
 							</div>
 						)}
-						{selected.kind === 'layout' && !!page.rows.length && (
+						{selected.kind === 'layout' && occupied && (
 							<Switch
 								label={wp.i18n.__('Insertion position', 'siteorigin-panels')}
 								value={side}
@@ -279,6 +296,16 @@ export function LayoutLibrary({
 								]}
 							/>
 						)}
+						{selected.kind === 'layout' &&
+							side !== 'replace' &&
+							hasLayoutSettings(selected.page) && (
+								<Message>
+									{wp.i18n.__(
+										'Inserting rows keeps the current layout settings. Choose Replace to use the imported layout settings.',
+										'siteorigin-panels',
+									)}
+								</Message>
+							)}
 						{replace && (
 							<label className="sop-check">
 								<input
@@ -296,7 +323,7 @@ export function LayoutLibrary({
 					</>
 				) : section === 'layouts' ? (
 					<>
-						{libraryActions}
+						<LibraryActions page={page} pick={pick} />
 						<Catalog view={view} change={changeView} load={load} pick={pick} />
 					</>
 				) : section === 'file' ? (

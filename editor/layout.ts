@@ -112,6 +112,14 @@ export function emptyPage(): Page {
 	return { rows: [], extra: {} };
 }
 
+/** Save signatures expire on edits. Other document-level fields can
+ * carry extension settings even when their value is empty or false. */
+export function hasLayoutSettings(page: Page) {
+	return Object.keys(page.extra).some(
+		(key) => key !== 'sanitize_signature' && page.extra[key] !== undefined,
+	);
+}
+
 function widgetFrom(item: Data): Widget {
 	const placement = record(item.panels_info) ? 'panels_info' : 'info';
 	const { [placement]: raw, ...instance } = item;

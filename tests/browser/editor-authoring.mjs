@@ -910,3 +910,83 @@ test(
 		assert.deepEqual(await count(), [1, 1]);
 	},
 );
+
+test(
+	'Import reviews bind a copy of the chosen document and keep the current settings until a confirmed replacement',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const original = { grids: [], grid_cells: [], widgets: [], extension: { hero: false } };
+		const source = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'New route',
+					text: 'Follow the ridge',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+			],
+			extension: { hero: true, code: '007' },
+		};
+		await page.evaluate(
+			({ original, source }) => {
+				window.soPanelsBuilderView.setData(original);
+				wp.hooks.addFilter(
+					'siteorigin.panels.libraryActions',
+					'test/portal',
+					(_, { onImport }) => {
+						window.previousOffer = onImport;
+						return wp.element.createElement(
+							'button',
+							{
+								type: 'button',
+								onClick: () => {
+									const result = structuredClone(source);
+									onImport(result);
+									result.extension.code = 'modified';
+									result.widgets[0].title = 'Changed after review';
+								},
+							},
+							'Review route',
+						);
+					},
+				);
+			},
+			{ original, source },
+		);
+		const modal = dialog(page);
+		await control(board, 'Layouts').click();
+		await control(modal, 'Review route').waitFor();
+		await control(modal, 'Import file').click();
+		await page.evaluate((other) => window.previousOffer(other), source);
+		await control(modal, 'Choose file').waitFor();
+		await control(modal, 'Library').click();
+		await control(modal, 'Review route').click();
+		await modal.getByText(/Inserting rows keeps/).waitFor();
+		await apply(page);
+		const inserted = await layout(page);
+		assert.deepEqual(inserted.extension, original.extension);
+		assert.equal(inserted.widgets[0].title, 'New route');
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), original);
+		await control(board, 'Layouts').click();
+		await control(modal, 'Review route').click();
+		await control(modal, 'Replace').click();
+		const replace = control(modal, 'Replace layout');
+		assert.ok(await replace.isDisabled());
+		await modal.getByRole('checkbox', { name: /Replace the current layout/ }).check();
+		assert.ok(await replace.isEnabled());
+		await page.evaluate((other) => {
+			other.extension.code = 'Late answer';
+			window.previousOffer(other);
+		}, source);
+		await replace.click();
+		assert.deepEqual(await layout(page), source);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), original);
+		await control(board, 'Redo').click();
+		assert.deepEqual(await layout(page), source);
+	},
+);

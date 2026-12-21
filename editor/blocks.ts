@@ -10,6 +10,7 @@ import {
 	detached,
 	emptyPage,
 	fields,
+	hasLayoutSettings,
 	newRow,
 	readStored,
 	portable,
@@ -26,7 +27,7 @@ import {
  * The old save signature cannot describe a newly converted layout. */
 export function canMakeGroup(page: Page, attributes: Data) {
 	return (
-		only(page.extra, 'sanitize_signature') &&
+		!hasLayoutSettings(page) &&
 		only(
 			attributes,
 			'panelsData',
@@ -42,7 +43,7 @@ export function canMakeGroup(page: Page, attributes: Data) {
 function convertRows(page: Page, depth: number): Block[] {
 	// A nested Layout Builder with additional settings must remain a
 	// complete widget, including its builder ID and the original instance.
-	if (depth && !only(page.extra, 'sanitize_signature')) return [];
+	if (depth && hasLayoutSettings(page)) return [];
 	return page.rows.map((row) => {
 		if (
 			!row.columns.length ||
@@ -179,7 +180,7 @@ function fromBlock(block: Block): Widget {
 				only(fields(row.fields.style)) &&
 				only(column.fields, 'weight', 'grid', 'index', 'style') &&
 				only(fields(column.fields.style)) &&
-				only(page.extra)
+				!hasLayoutSettings(page)
 			)
 				return column.widgets[0];
 			return createWidget(layoutClass, { panels_data: attrs.panelsData });
