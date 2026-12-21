@@ -33,6 +33,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 771b6a37, 66b7e41a, d17e7976 | AIOSEO registers its original WordPress widgets only if it sees an active instance. Gutenberg already analyzes the document and does not need a second classic integration. | tests/seo.php checks both AIOSEO widget registrations. Editor::enqueue scopes the native editor choice. |
 | 022b27b4, ce3d8dcf, d050abdf | A second post update can change a translated URL or move a published event to draft. Keep the slug stable and let Events Manager skip its second publishing pass. Its bulk copier cannot preserve structured widget settings. | tests/mirrors.php exercises the WordPress slug filter, real event creation and duplication with punctuation, and the older and current WP Event Manager description hooks. |
 | 46e60a71, dc2c00c3, d8abf973 | Checkbox and repeater values can include numeric index zero. Keep custom field data with the layout and avoid saving a sidebar widget from a form preview. | tests/custom-fields.php runs with and without ACF. The editor tests also exercise actual ACF controls in classic pages and Gutenberg. |
+| 69220d29, 975bfa9a | Widget validation should never cause a WP Rocket site purge. Lazy background loaders must leave overlay opacity and parallax intact. | tests/cache.php uses a local purge callback. tests/backgrounds.browser.mjs checks the installed Lazy Load plugin, both with and without scripting. |
 
 ## Reviewing changes
 

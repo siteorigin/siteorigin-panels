@@ -95,6 +95,11 @@ final class Styles {
 			( ! empty( $style['background_image_attachment'] ) || ! empty( $style['background_image_attachment_fallback'] ) );
 	}
 
+	public static function backgroundUrl( $source ): string {
+		$url = is_string( $source ) ? esc_url_raw( $source, array( 'http', 'https' ) ) : '';
+		return $url && ! preg_match( '/[(){}<>"\'\\\\;]/', $url ) ? $url : '';
+	}
+
 	public static function generate_background_style( $style, &$css = array(), $general_css = false ) {
 		$color = self::color( $style['background'] ?? '' );
 		if ( $color !== '' ) {
@@ -103,8 +108,8 @@ final class Styles {
 		$asset  = self::get_attachment_image_src( $style['background_image_attachment'] ?? 0, $style['background_image_size'] ?? 'full' );
 		$source = $asset[0] ?? ( $style['background_image_attachment_fallback'] ?? '' );
 		if ( is_string( $source ) && $source !== '' ) {
-			$url = esc_url_raw( $source, array( 'http', 'https' ) );
-			if ( ! $url || preg_match( '/[(){}<>"\'\\\\;]/', $url ) ) {
+			$url = self::backgroundUrl( $source );
+			if ( ! $url ) {
 				return $css;
 			}
 			$mode  = $style['background_display'] ?? 'tile';
@@ -225,7 +230,10 @@ final class Styles {
 			return '';
 		}
 		if ( siteorigin_panels_setting( 'inline-styles' ) ) {
-			$inline         = self::general_style_css( array(), $style );
+			$inline = self::general_style_css( array(), $style );
+			if ( ! empty( $attrs['data-bg'] ) ) {
+				$inline = Backgrounds::defer( $inline, $style );
+			}
 			$attrs['style'] = Css::declarations( $inline ) . ';' . ( $attrs['style'] ?? '' );
 		}
 		$classes        = array_merge( (array) ( $attrs['class'] ?? array() ), array( "panel-$section-style", "panel-$section-style-for-$key" ) );

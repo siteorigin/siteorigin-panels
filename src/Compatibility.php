@@ -19,6 +19,11 @@ final class Compatibility {
 
 	public function init() {
 		Seo::register();
+		Backgrounds::register();
+		if ( function_exists( 'rocket_widget_update_callback' ) ) {
+			require_once __DIR__ . '/rocket.php';
+			siteorigin_panels_wp_rocket_skip_preview_purge();
+		}
 		if ( AdvancedFields::available() ) {
 			AdvancedFields::single();
 		}
@@ -51,6 +56,25 @@ final class Compatibility {
 
 	public static function analysis() {
 		wp_enqueue_script( 'so-panels-seo-compat' );
+	}
+
+	/** REST validation runs the widget update filters but never commits a page. */
+	public static function validation( callable $work ) {
+		$tag      = 'widget_update_callback';
+		$purge    = 'rocket_widget_update_callback';
+		$priority = has_filter( $tag, $purge );
+		if ( $priority === false ) {
+			return $work();
+		}
+		// Keep the original callback order and accepted argument counts intact.
+		$original                     = $GLOBALS['wp_filter'][ $tag ];
+		$GLOBALS['wp_filter'][ $tag ] = clone $original;
+		remove_filter( $tag, $purge, $priority );
+		try {
+			return $work();
+		} finally {
+			$GLOBALS['wp_filter'][ $tag ] = $original;
+		}
 	}
 
 	public function widgets_init() {

@@ -168,6 +168,11 @@
 		transition: box-shadow 0.2s ease;
 	}
 }
+@media print, (scripting: none) {
+	:where(.panel-layout) .lazy[data-bg] {
+		background-image: var(--so-lazy-image);
+	}
+}
 @media print {
 	:where(.panel-layout) .panel-grid {
 		--so-tracks: minmax(0, 1fr) !important;

@@ -111,7 +111,11 @@ final class Routes {
 			return self::error( __( 'Choose a registered widget.', 'siteorigin-panels' ) );
 		}
 		try {
-			return array( 'instance' => Widgets::update( $class, $request['instance'], array(), ! current_user_can( 'unfiltered_html' ) ) );
+			return Compatibility::validation(
+				static function () use ( $class, $request ) {
+					return array( 'instance' => Widgets::update( $class, $request['instance'], array(), ! current_user_can( 'unfiltered_html' ) ) );
+				}
+			);
 		} catch ( \InvalidArgumentException $error ) {
 			return self::error( $error->getMessage() );
 		}
