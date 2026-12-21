@@ -562,6 +562,9 @@ test(
 		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
 		assert.equal((await data()).widgets.length, 0);
 		await apply(page);
+		// Wait for Gutenberg to paint the two cards in its canvas before
+		// inspecting the editor store from the parent document.
+		await destination.locator('.sop-card').nth(1).waitFor();
 		const pasted = await data();
 		assert.deepEqual(titles(pasted), ['Creek', 'Hill']);
 		assert.equal(pasted.grids[0].cells, 3);
@@ -575,6 +578,7 @@ test(
 		await control(modal, 'Use the last item copied in this editor').click();
 		await select('Destination', 1);
 		await apply(page);
+		await destination.locator('.sop-card').nth(3).waitFor();
 		const saved = await saveBlock(page);
 		await gutenberg(page, saved);
 		const restored = await data();

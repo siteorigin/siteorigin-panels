@@ -8,6 +8,7 @@ import {
 	apply,
 	layout,
 	draft,
+	classicSaveReady,
 	saveClassic,
 	addText,
 	menu,
@@ -287,6 +288,7 @@ test(
 		assert.ok(await divider.evaluate((el) => el === el.ownerDocument.activeElement));
 		await divider.press('Shift+ArrowLeft');
 		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.1) < 1e-7);
+		await classicSaveReady(page);
 		await board.evaluate((element) => element.removeAttribute('dir'));
 		await page.setViewportSize({ width: 320, height: 760 });
 		await control(board, 'Edit Row 1').click();
@@ -298,6 +300,10 @@ test(
 		const column = dialog(page).getByRole('combobox', { name: 'Choose column' });
 		assert.equal(await column.inputValue(), '31');
 		await apply(page);
+		// The target is several screens below the closing dialog on phones.
+		// Let WordPress return focus before scrolling to the last cell.
+		await dialog(page).waitFor({ state: 'hidden' });
+		await board.locator('.sop-add-widget').nth(31).scrollIntoViewIfNeeded();
 		await addText(
 			page,
 			board,
