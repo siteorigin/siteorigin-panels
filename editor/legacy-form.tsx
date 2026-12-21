@@ -267,7 +267,9 @@ export function LegacyForm({
 				<div className="sop-legacy-widget widget open">
 					<div className="widget-inside">
 						{form}
-						<div data-so-identity hidden />
+						{/* Core's Customizer listener reads .form > .widget-id before
+						    the provider can run its own widget-added handler. */}
+						<div className="form" data-so-identity hidden />
 					</div>
 				</div>
 			)}

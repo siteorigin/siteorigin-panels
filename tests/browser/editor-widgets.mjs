@@ -28,7 +28,8 @@ test(
 			window.widgetEvents = [];
 			jQuery(document).on('widget-added widget-updated', (event, widget) => {
 				if (!widget.is('.sop-legacy-widget')) return;
-				const id = widget.find('.widget-id').val();
+				// The core Customizer handler uses this exact hierarchy.
+				const id = widget.find('> .widget-inside > .form > .widget-id').val();
 				const base = widget.find('.id_base').val();
 				const number = widget.find('.widget_number').val();
 				const title = widget.find('.widget-inside .widget-content input[name$="[title]"]');

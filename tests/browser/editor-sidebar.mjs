@@ -217,7 +217,7 @@ async function blocks(page, marker) {
 	await publicMarker(page, marker);
 }
 
-async function customize(page, mode, marker, edited) {
+async function openCustomizer(page, mode) {
 	await open(page, 'customize.php');
 	await page.waitForFunction((id) => wp.customize?.section?.(id)?.active.get(), section);
 	await page.evaluate((id) => wp.customize.section(id).expand(), section);
@@ -228,6 +228,11 @@ async function customize(page, mode, marker, edited) {
 	if (await control(page, 'Got it').isVisible()) await control(page, 'Got it').click();
 	if (await board.locator('.sop-preview-edit').count())
 		await board.locator('.sop-preview-edit').click();
+	return { target, board };
+}
+
+async function customize(page, mode, marker, edited) {
+	const { target, board } = await openCustomizer(page, mode);
 	await board.locator('.sop-card-main').click();
 	assert.equal(await textbox(page, 'Route marker').inputValue(), marker);
 	await textbox(page, 'Route marker').fill(edited);
@@ -279,6 +284,76 @@ async function customize(page, mode, marker, edited) {
 	await reloaded.locator('.sop-card-main').click();
 	assert.equal(await textbox(page, 'Route marker').inputValue(), edited);
 	await control(dialog(page), 'Cancel').click();
+}
+
+export async function checkLegacySidebar(t) {
+	installFixture(t);
+	const page = await session(t);
+	await classic(page, 'Coastline');
+	const { target, board } = await openCustomizer(page, 'classic');
+	assert.equal(await page.locator('#so-widgets-bundle-tpl-preview-dialog').count(), 1);
+	await page.evaluate(() => {
+		window.providerErrors = [];
+		wp.hooks.addAction('siteorigin.panels.extensionError', 'test/sidebar', (error, event) => {
+			window.providerErrors.push([event, error.message]);
+		});
+	});
+	await board.locator('.sop-add-widget').first().click();
+	const modal = dialog(page);
+	await modal.locator('[data-so-widget="SiteOrigin_Widget_Accordion_Widget"]').click();
+	const panels = modal
+		.locator('.siteorigin-widget-field-repeater[data-repeater-name="panels"]')
+		.first();
+	await panels
+		.locator(':scope > .siteorigin-widget-field-repeater-items.ui-sortable')
+		.waitFor({ state: 'attached' });
+	await panels.locator(':scope > .siteorigin-widget-field-repeater-add').click();
+	const item = panels
+		.locator(
+			':scope > .siteorigin-widget-field-repeater-items > .siteorigin-widget-field-repeater-item',
+		)
+		.first();
+	const title = item.locator('input[name$="[title]"]').first();
+	await title.waitFor({ state: 'attached' });
+	if (!(await title.isVisible()))
+		await item.locator('.siteorigin-widget-field-repeater-item-top').first().click();
+	await title.fill('Mountain trails');
+	await item
+		.frameLocator('iframe[id$="_ifr"]')
+		.first()
+		.locator('body')
+		.fill('Climb with a guide');
+	await modal.locator('.siteorigin-widget-preview-button').first().click();
+	const preview = page.locator('body > .so-widgets-dialog');
+	await preview
+		.frameLocator('iframe')
+		.getByText('Mountain trails', { exact: true })
+		.first()
+		.waitFor();
+	// A template behind the Customizer or the Page Builder modal cannot
+	// receive this click even when the preview content has rendered.
+	await preview.locator('.close').click();
+	await preview.waitFor({ state: 'hidden' });
+	await apply(page);
+	await modal.waitFor({ state: 'hidden' });
+	const stored = await target.locator('[data-so-nested] > textarea').inputValue();
+	assert.match(stored, /Mountain trails/);
+	assert.match(stored, /Climb with a guide/);
+	await page.waitForFunction(() =>
+		[...document.querySelectorAll('#customize-preview iframe')].some((frame) =>
+			frame.contentDocument
+				?.querySelector('[data-test-sidebar]')
+				?.textContent.includes('Mountain trails'),
+		),
+	);
+	assert.deepEqual(await page.evaluate(() => window.providerErrors), []);
+	await leave(page, true);
+	const published = await page.context().newPage();
+	await publicMarker(published, 'Coastline');
+	assert.doesNotMatch(
+		await published.locator('[data-test-sidebar]').innerText(),
+		/Mountain trails/,
+	);
 }
 
 export async function checkSidebars(t) {

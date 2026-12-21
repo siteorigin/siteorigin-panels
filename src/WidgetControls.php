@@ -110,6 +110,12 @@ final class WidgetControls {
 			|| ! wp_script_is( Editor::SCRIPT, 'enqueued' ) || wp_script_is( 'sowb-editor', 'registered' ) || Editor::isBlock() ) {
 			return;
 		}
+		// WordPress itself collects widget controls on these screens. Let the
+		// Customizer keep the templates printed with the first registered form.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && in_array( $screen->base, array( 'widgets', 'customize' ), true ) ) {
+			return;
+		}
 		// The bundle registers the date and select controls at priority 20.
 		if ( doing_action( 'admin_enqueue_scripts' ) && $wp_filter['admin_enqueue_scripts']->current_priority() < 21 ) {
 			add_action( 'admin_enqueue_scripts', array( self::class, 'legacyBundle' ), 21 );

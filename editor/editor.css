@@ -327,6 +327,12 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 .wp-customizer .components-modal__screen-overlay.sop-screen-overlay {
 	z-index: 520000;
 }
+/* Bundle 1.x opens its widget and media previews as siblings of the
+ * layout dialog. Keep both the preview and its Close button reachable. */
+.wp-customizer:has(.sop-screen-overlay) > .so-widgets-dialog {
+	position: relative;
+	z-index: 525000;
+}
 .components-modal__frame.sop-modal {
 	/* Keep the overlay fade. Controls should stay under the pointer as soon as they appear. */
 	animation-duration: 0s;

@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import { skip } from './browser/session.mjs';
-import { checkSidebars } from './browser/editor-sidebar.mjs';
+import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkSiteEditor, checkSiteOrder } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
@@ -113,6 +113,12 @@ if (process.env.WP_TEST_EDITOR_SIDEBARS === '1')
 		'Classic and block widgets, the Customizer and the frontend agree on a registered widget instance',
 		{ skip, timeout: 180000 },
 		checkSidebars,
+	);
+if (process.env.WP_TEST_EDITOR_SIDEBARS === '1' && process.env.WP_TEST_LEGACY_BUNDLE === '1')
+	test(
+		'The Customizer opens a legacy Accordion, its own Preview and the live sidebar without saving',
+		{ skip, timeout: 120000 },
+		checkLegacySidebar,
 	);
 
 if (process.env.WP_TEST_EDITOR_RTL === '1')
