@@ -39,6 +39,7 @@ final class Blocks {
 	}
 
 	public static function register() {
+		BlockStyles::register();
 		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'post' ), 97, 3 );
 		add_filter( 'widget_customizer_setting_args', array( self::single(), 'customizer_widget_block_setting_args' ), 10, 2 );
@@ -96,9 +97,8 @@ final class Blocks {
 		}
 		++self::$depth;
 		try {
-			$key  = $attributes['builder_id'] ?? wp_unique_id( 'gb' . get_the_ID() . '-' );
-			$id   = Renderer::single()->canonicalize_layout_id( $key );
-			$html = Renderer::single()->render( $id, true, $data );
+			$id   = BlockStyles::forRender( $attributes, $data, $block );
+			$html = Plugin::renderer()->render( $id, true, $data );
 			if ( ! $html ) {
 				return Portable::safe( (string) $content );
 			}
@@ -121,6 +121,17 @@ final class Blocks {
 
 	public function render_layout_block( $attributes, $content = '', $block = null ) {
 		return self::render( $attributes, $content, $block );
+	}
+
+	public function maybe_generate_layout_block_css() {
+		$post = get_post();
+		if ( $post && siteorigin_panels_setting( 'output-css-header' ) === 'header' ) {
+			BlockStyles::preload( $post );
+		}
+	}
+
+	public function override_container( $container ) {
+		return Admin::is_block_editor() ? '.editor-styles-wrapper' : $container;
 	}
 
 	public static function block( array $doc, array $attrs = array() ): array {

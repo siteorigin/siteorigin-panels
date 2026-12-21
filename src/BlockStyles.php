@@ -1,0 +1,88 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/**
+ * Match header selectors to the later HTML without rendering a widget in the
+ * header. Each application of the_content gets a fresh set of identifiers.
+ * A plugin can inspect content before the theme prints that same document.
+ */
+final class BlockStyles {
+	private static $context;
+	private static $stack = array();
+	private $used         = array();
+
+	public static function register() {
+		add_filter( 'the_content', array( self::class, 'open' ), 8 );
+		add_filter( 'the_content', array( self::class, 'close' ), 10 );
+	}
+
+	public static function open( $content ) {
+		self::$stack[] = self::$context;
+		self::$context = new self();
+		return $content;
+	}
+
+	public static function close( $content ) {
+		self::$context = array_pop( self::$stack );
+		return $content;
+	}
+
+	public static function forRender( array $attributes, array $data, $block ) {
+		if ( ! self::$context ) {
+			self::$context = new self();
+		}
+		$post = $block->context['postId'] ?? get_the_ID();
+		return self::$context->nextId( $attributes, $data, (int) $post );
+	}
+
+	private function nextId( array $attributes, array $data, int $post ) {
+		$key = $attributes['builder_id'] ?? null;
+		if ( $key === null || $key === '' ) {
+			$key = 'gb' . $post . '-' . substr( hash( 'sha256', (string) wp_json_encode( $data, 0, 256 ) ), 0, 20 );
+		}
+		$id = Renderer::single()->canonicalize_layout_id( $key );
+		if ( ! isset( $this->used[ $id ] ) ) {
+			$this->used[ $id ] = 1;
+			return $id;
+		}
+		// A Gutenberg duplicate keeps its original attributes. Change only the
+		// render ID so the second block's CSS cannot overwrite the first.
+		do {
+			$suffix = '-so-' . ++$this->used[ $id ];
+			$copy   = substr( (string) $id, 0, 200 - strlen( $suffix ) ) . $suffix;
+		} while ( isset( $this->used[ $copy ] ) );
+		$this->used[ $copy ] = 1;
+		return $copy;
+	}
+
+	public static function preload( \WP_Post $post ) {
+		if ( is_admin() || post_password_required( $post ) || ! has_block( Editor::BLOCK, $post->post_content ) ) {
+			return;
+		}
+		$renderer = Plugin::renderer();
+		$renderer->enqueue_styles();
+		if ( in_array( siteorigin_panels_setting( 'output-css-header' ), array( 'never', 'footer' ), true ) ) {
+			return;
+		}
+		$document = new self();
+		$document->collect( parse_blocks( $post->post_content ), (int) $post->ID, $renderer );
+	}
+
+	private function collect( array $blocks, int $post, Renderer $renderer ) {
+		foreach ( $blocks as $block ) {
+			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
+				if ( ! empty( $block['innerBlocks'] ) ) {
+					$this->collect( $block['innerBlocks'], $post, $renderer );
+				}
+				continue;
+			}
+			$attributes = $block['attrs'] ?? array();
+			$doc        = Layout::validate( Layout::decode( $attributes['panelsData'] ?? null ), true );
+			if ( ! $doc || ! $doc['grids'] ) {
+				continue;
+			}
+			$id = $this->nextId( $attributes, $doc, $post );
+			$renderer->add_inline_css( $id, $renderer->generate_css( $id, $doc ) );
+		}
+	}
+}

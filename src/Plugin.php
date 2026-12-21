@@ -122,7 +122,8 @@ final class Plugin {
 			return;
 		}
 		$layout = get_post_meta( $post->ID, 'panels_data', true );
-		if ( ! $layout && ! has_block( Editor::BLOCK, $post->post_content ) ) {
+		if ( ! $layout ) {
+			BlockStyles::preload( $post );
 			return;
 		}
 		$renderer = self::renderer();
