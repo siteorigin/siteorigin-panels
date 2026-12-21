@@ -6,7 +6,7 @@ final class Routes {
 
 	public static function register() {
 		Drafts::register();
-		foreach ( array( 'preview', 'form', 'widget', 'analysis', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
+		foreach ( array( 'preview', 'form', 'widget', 'analysis', 'reconstruct', 'layouts/(?P<slug>[a-zA-Z0-9_-]+)' ) as $endpoint ) {
 			$layout = strpos( $endpoint, 'layouts/' ) === 0;
 			register_rest_route(
 				self::API,
@@ -42,6 +42,17 @@ final class Routes {
 	public static function layout( $request ) {
 		$data = Library::single()->item( 'prebuilt', $request['slug'] );
 		return is_wp_error( $data ) ? $data : array( 'panelsData' => $data );
+	}
+
+	/** Read the HTML supplied by the editor without touching the saved document. */
+	public static function reconstruct( $request ) {
+		$html = $request['html'];
+		if ( ! is_string( $html ) ) {
+			return self::error( __( 'Provide the original HTML to check for a layout.', 'siteorigin-panels' ) );
+		}
+		$result = rest_ensure_response( MirrorImport::read( $html ) );
+		$result->header( 'Cache-Control', 'private, no-store' );
+		return $result;
 	}
 
 	/** Generate a static representation for content analysis without executing a widget. */

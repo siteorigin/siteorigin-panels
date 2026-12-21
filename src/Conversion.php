@@ -60,7 +60,19 @@ final class Conversion {
 		if ( $source !== 'secondary' && is_array( $backup ) && isset( $backup['content'] ) ) {
 			$choices['restore'] = __( 'Restore the previous conversion', 'siteorigin-panels' );
 		}
-		$warnings = array();
+		$warnings       = array();
+		$reconstruction = null;
+		if ( $source === 'content' && $state['content'] !== '' ) {
+			$found          = MirrorImport::read( $state['content'] );
+			$warnings       = $found['warnings'];
+			$reconstruction = $found['panelsData'];
+			if ( $reconstruction ) {
+				$choices['reconstruct'] = __( 'Rebuild rows and widgets in a separate draft', 'siteorigin-panels' );
+				/* translators: 1: rows detected, 2: widgets detected. */
+				$warnings[] = sprintf( __( 'The HTML copy contains %1$d rows and %2$d widgets. Choose Rebuild to review them in a new draft. Other conversions keep the HTML together.', 'siteorigin-panels' ), count( $reconstruction['grids'] ), count( $reconstruction['widgets'] ) );
+				self::inspect( $reconstruction, $warnings );
+			}
+		}
 		if ( $source === 'secondary' ) {
 			$warnings[] = __( 'WordPress content is displayed on this page. Recovering its older Page Builder layout creates a separate draft and leaves the original untouched.', 'siteorigin-panels' );
 		}
@@ -72,7 +84,7 @@ final class Conversion {
 			self::inspect( $layout, $warnings );
 		}
 		$token = hash( 'sha256', serialize( array( $state, $backup, $post->post_modified_gmt ) ) );
-		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token' );
+		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction' );
 	}
 
 	private static function wrap( string $body ): array {
@@ -130,7 +142,7 @@ final class Conversion {
 		if ( ! isset( $plan['choices'][ $to ] ) ) {
 			return new \WP_Error( 'so_conversion_unsupported', __( 'This conversion is unavailable for the selected page.', 'siteorigin-panels' ) );
 		}
-		if ( $to === 'recover' && $inPlace ) {
+		if ( in_array( $to, array( 'recover', 'reconstruct' ), true ) && $inPlace ) {
 			return new \WP_Error( 'so_recover_draft', __( 'You can recover an older layout only as a separate draft.', 'siteorigin-panels' ) );
 		}
 		if ( $inPlace && function_exists( 'wp_check_post_lock' ) && wp_check_post_lock( $id ) ) {
@@ -147,16 +159,19 @@ final class Conversion {
 		if ( ! $inPlace && ( ! $type || ! current_user_can( $type->cap->create_posts ) ) ) {
 			return new \WP_Error( 'so_copy_forbidden', __( 'You cannot create a draft of this post type.', 'siteorigin-panels' ) );
 		}
-		$data = $plan['layout'];
+		$data = $to === 'reconstruct' ? $plan['reconstruction'] : $plan['layout'];
 		try {
 			$original = $plan['source'] === 'content' ? null : $data;
 			// Clones and A-to-B conversions must not grant new markup privileges.
-			$prepared = Widgets::prepare( $data, $original, ! current_user_can( 'unfiltered_html' ) );
+			$prepared = Widgets::prepare( $data, $original, $to === 'reconstruct' || ! current_user_can( 'unfiltered_html' ) );
+			if ( $to === 'reconstruct' ) {
+				$prepared = StyleFields::forSave( $prepared, true );
+			}
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
 		}
 		$format = $to === 'refresh' ? $plan['source'] : $to;
-		if ( $to === 'recover' ) {
+		if ( in_array( $to, array( 'recover', 'reconstruct' ), true ) ) {
 			$format = 'builder';
 		}
 		$portable = Portable::layout( $prepared );

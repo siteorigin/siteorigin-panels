@@ -50,7 +50,7 @@ final class Commands {
 	 * : Page or post IDs.
 	 *
 	 * --to=<target>
-	 * : Choose block, builder, refresh, portable, restore or recover.
+	 * : Choose block, builder, refresh, portable, restore, recover or reconstruct.
 	 *
 	 * [--write]
 	 * : Save the result as a new draft unless --in-place is present.
@@ -64,7 +64,7 @@ final class Commands {
 		if ( $to === 'restore' && ! $overwrite ) {
 			\WP_CLI::error( 'Use --in-place to restore a saved conversion.' );
 		}
-		if ( $to === 'recover' && $overwrite ) {
+		if ( in_array( $to, array( 'recover', 'reconstruct' ), true ) && $overwrite ) {
 			\WP_CLI::error( 'Recovery always creates a new draft. Omit --in-place.' );
 		}
 		$tokens = array();

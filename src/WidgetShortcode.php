@@ -28,7 +28,7 @@ final class WidgetShortcode {
 		return $json === false ? '' : '<input type="hidden" value="' . esc_textarea( $json ) . '" />';
 	}
 
-	public static function decode_data( $string ) {
+	public static function decode_data( $string, $class = '' ) {
 		if ( ! is_string( $string ) ) {
 			return array();
 		}
@@ -41,7 +41,39 @@ final class WidgetShortcode {
 		} elseif ( preg_match( '/<input\b[^>]*\bvalue\s*=\s*(["\'])(.*?)\1/is', $string, $match ) ) {
 			$value = html_entity_decode( $match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		}
-		return is_string( $value ) ? ( Layout::decode( $value ) ?: array() ) : array();
+		return is_string( $value ) ? self::payload( $value, $class ) : array();
+	}
+
+	/**
+	 * WordPress once unslashed a second time when updating post_content.
+	 * The wrapper arguments then contain unescaped HTML quotes. Only the
+	 * widget instance is needed. Never interpret the old wrapper markup.
+	 */
+	public static function payload( string $raw, string $class = '' ): array {
+		$decoded = Layout::decode( $raw );
+		if ( $decoded ) {
+			return $decoded;
+		}
+		$boundary = strrpos( $raw, ',"args":{"before_widget":' );
+		if ( ! $boundary ) {
+			return array();
+		}
+		$fragment = substr( $raw, 0, $boundary ) . '}';
+		$decoded  = Layout::decode( $fragment );
+		if ( $decoded ) {
+			return $decoded;
+		}
+		// Custom HTML has a known two-field shape. A quoted link inside
+		// the last string can be recovered without guessing JSON boundaries.
+		if ( $class === 'WP_Widget_Custom_HTML' && preg_match( '/^\{"instance":\{"title":"([^"]*)","content":"(.*)"\}\}\z/s', $fragment, $parts ) ) {
+			return array(
+				'instance' => array(
+					'title'   => $parts[1],
+					'content' => $parts[2],
+				),
+			);
+		}
+		return array();
 	}
 
 	public static function escape_widget_data( $data ) {
@@ -72,7 +104,7 @@ final class WidgetShortcode {
 			return '';
 		}
 		$name   = Layout::widgetClass( html_entity_decode( $props['class'], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-		$spec   = self::decode_data( $content );
+		$spec   = self::decode_data( $content, $name );
 		$values = $spec['instance'] ?? null;
 		if ( ! $name || ! is_array( $values ) ) {
 			return '';

@@ -18,6 +18,7 @@ foreach ( array(
 	'SiteOrigin_Panels_Settings'                     => 'Settings',
 	'SiteOrigin_Panels_Home'                         => 'Home',
 	'SiteOrigin_Panels_Widget_Shortcode'             => 'WidgetShortcode',
+	'SiteOrigin_Panels_Post_Content_Filters'         => 'PostContentFilters',
 	'SiteOrigin_Panels_Revisions'                    => 'Revisions',
 	'SiteOrigin_Panels_Renderer'                     => 'Renderer',
 	'SiteOrigin_Panels_Css_Builder'                  => 'Css',
