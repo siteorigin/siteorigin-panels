@@ -13,7 +13,7 @@ import {
 	type Supports,
 } from './supports.ts';
 import { asChild, hiddenInRow, nestedView } from './nested.ts';
-import { EditingContext, usePostId } from './context.ts';
+import { EditingContext, usePostId, useReviewUrl } from './context.ts';
 import { fieldControls } from './legacy-form.tsx';
 import { Canvas } from './canvas.tsx';
 import {
@@ -144,25 +144,6 @@ function downloadable(value: unknown): string {
 		return typeof value === 'string' ? value : JSON.stringify(value);
 	} catch {
 		return '';
-	}
-}
-
-/** A template, a synced pattern and its host post can share one editor.
- * Only refer to the recovery screen that belongs to this document. */
-function useReviewUrl() {
-	const postId = usePostId();
-	if (!postId || postId !== config.postId || !config.toolsUrl) return;
-	try {
-		const target = new URL(config.toolsUrl, location.href);
-		if (
-			target.origin === location.origin &&
-			!target.username &&
-			!target.password &&
-			target.searchParams.get('post') === String(postId)
-		)
-			return target.href;
-	} catch {
-		// The original download must still be available.
 	}
 }
 

@@ -10,6 +10,26 @@ export const PostContext = wp.element.createContext(config.postId);
 export function usePostId() {
 	return wp.element.useContext(PostContext);
 }
+
+/** A template, a synced pattern and its host post can share one editor.
+ * Only refer to the tools screen that belongs to this document. */
+export function useReviewUrl() {
+	const postId = usePostId();
+	if (!postId || postId !== config.postId || !config.toolsUrl) return;
+	try {
+		const target = new URL(config.toolsUrl, location.href);
+		if (
+			target.origin === location.origin &&
+			!target.username &&
+			!target.password &&
+			target.searchParams.get('post') === String(postId)
+		)
+			return target.href;
+	} catch {
+		// A malformed URL must not prevent a download or block the editor.
+	}
+}
+
 export function postNumber(id: unknown) {
 	if (typeof id !== 'number' && typeof id !== 'string') return 0;
 	const value = Number(id);

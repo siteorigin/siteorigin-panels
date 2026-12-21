@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { session, skip } from './session.mjs';
+import { session, skip, url } from './session.mjs';
 import {
 	blockName,
 	title,
@@ -432,6 +432,154 @@ test(
 	},
 );
 
+async function openClassicBlocks(page, content) {
+	const id = await page.evaluate(
+		async (content) =>
+			(
+				await wp.apiFetch({
+					path: '/wp/v2/pages',
+					method: 'POST',
+					data: { title: 'Classic block import', content, status: 'draft' },
+				})
+			).id,
+		content,
+	);
+	await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+	await control(page, 'Use existing content').waitFor();
+	await classicEditorReady(page);
+	return id;
+}
+
+test(
+	'Classic import preserves dynamic Gutenberg blocks and their original markup',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		await draft(page);
+		const content =
+			'<!-- wp:paragraph {"align":"center"} -->\n<p class="has-text-align-center">The island path</p>\n<!-- /wp:paragraph -->\n\n' +
+			'<!-- wp:site-title {"level":3,"className":"so-island-title"} /-->\n\n' +
+			'<!-- wp:latest-posts {"postsToShow":2,"className":"so-island-posts"} /-->';
+		const id = await openClassicBlocks(page, content);
+		const board = classic(page);
+		await page.getByText(/Keep the Block widget/).waitFor();
+		const before = await post(page, id);
+		assert.match(before.content.rendered, /so-island-title/);
+		await page.evaluate(() => {
+			wp.hooks.addFilter(
+				'siteorigin.panels.widgetVisible',
+				'test/without-block',
+				(show, id) => show && id !== 'WP_Widget_Block',
+			);
+		});
+		await control(page, 'Use existing content').click();
+		await dialog(page)
+			.getByText(/WordPress Block widget is unavailable/)
+			.waitFor();
+		assert.ok(await form(page).isDisabled());
+		await page.keyboard.press('Escape');
+		await dialog(page).waitFor({ state: 'hidden' });
+		await page.evaluate(() =>
+			wp.hooks.removeFilter('siteorigin.panels.widgetVisible', 'test/without-block'),
+		);
+		await control(page, 'Use existing content').click();
+		const card = board.locator('.sop-card-main');
+		await card.waitFor();
+		const widget = (await layout(page)).widgets[0];
+		assert.equal(widget.panels_info.class, 'WP_Widget_Block');
+		assert.equal(widget.content, content);
+		await control(board, 'Undo').click();
+		await control(board, 'Use existing content').click();
+		await dialog(page)
+			.getByText(/Keep the Block widget/)
+			.waitFor();
+		await control(dialog(page), 'Import content').click();
+		await card.waitFor();
+		assert.equal((await layout(page)).widgets[0].content, content);
+		await card.click();
+		assert.equal(await textbox(page, 'Block markup').inputValue(), content);
+		await apply(page);
+		await dialog(page).waitFor({ state: 'hidden' });
+		assert.equal((await post(page, id)).content.raw, before.content.raw);
+		assert.equal(await saveClassic(page), id);
+		await card.waitFor();
+		assert.equal((await layout(page)).widgets[0].content, content);
+		const preview = await page.context().newPage();
+		try {
+			await preview.goto(url('?page_id=' + id + '&preview=true'), {
+				waitUntil: 'domcontentloaded',
+			});
+			await preview
+				.getByText('The island path', { exact: true })
+				.first()
+				.waitFor({ state: 'attached' });
+			assert.equal(await preview.locator('.so-island-title').count(), 1);
+			if (before.content.rendered.includes('so-island-posts'))
+				assert.equal(await preview.locator('.so-island-posts').count(), 1);
+		} finally {
+			await preview.close();
+		}
+	},
+);
+
+test(
+	'Classic import directs existing Layout blocks and mixed pages to their conversion options',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		await draft(page);
+		const panelsData = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'The Lighthouse',
+					text: 'Map',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+			],
+		};
+		const original =
+			'<!-- wp:' +
+			blockName +
+			' ' +
+			JSON.stringify({ panelsData, anchor: 'old-path' }) +
+			' /-->';
+		const intro = '<!-- wp:paragraph --><p>Before the layout</p><!-- /wp:paragraph -->';
+		for (const body of [
+			original,
+			intro +
+				'\n\n<!-- wp:group --><div class="wp-block-group">' +
+				original +
+				'</div><!-- /wp:group -->',
+		]) {
+			const id = await openClassicBlocks(page, body);
+			assert.equal(await page.getByText(/Keep the Block widget/).count(), 0);
+			const before = (await post(page, id)).content.raw;
+			const untouched = await form(page).inputValue();
+			for (const second of [false, true]) {
+				if (second) await control(page, 'Start with an empty layout').click();
+				await control(page, 'Use existing content').click();
+				const modal = dialog(page);
+				await modal.getByText(/already includes a SiteOrigin Layout block/).waitFor();
+				const target = new URL(
+					await modal
+						.getByRole('link', { name: 'Review conversion options' })
+						.getAttribute('href'),
+				);
+				assert.equal(target.origin, new URL(page.url()).origin);
+				assert.equal(target.searchParams.get('post'), String(id));
+				assert.equal(await control(modal, 'Import content').count(), 0);
+				await page.keyboard.press('Escape');
+				await modal.waitFor({ state: 'hidden' });
+				assert.equal(await form(page).inputValue(), untouched);
+				assert.ok(await form(page).isDisabled());
+			}
+			assert.equal((await post(page, id)).content.raw, before);
+		}
+	},
+);
+
 test(
 	'Classic import keeps untouched source markup and respects edits made in TinyMCE',
 	{ skip, timeout: 90000 },
@@ -494,6 +642,11 @@ test(
 		await menu(board, 'More layout actions', 'Return to classic editor');
 		await control(dialog(page), 'Prepare conversion').click();
 		await saveClassic(page);
+		// On a block-first site, WordPress can now load the block editor.
+		// Let its theme data resolve before opening a different post. In
+		// WordPress 5.9 Firefox otherwise tears down the store mid-request.
+		if (await page.locator('body.block-editor-page').count())
+			await page.evaluate(() => wp.data.resolveSelect?.('core')?.getThemeSupports?.());
 		const after = await post(page, id);
 		assert.equal(after.status, 'draft');
 		assert.equal(after.content.raw, saved);

@@ -12,7 +12,7 @@ import {
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
-import { config, inEditorCanvas, textWidget } from './config.ts';
+import { config, inEditorCanvas } from './config.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { guardChanges } from './unsaved.ts';
 import { retainPane } from './controls.ts';
@@ -27,7 +27,7 @@ import {
 	type Layout,
 	type Page,
 } from './layout.ts';
-import { ExistingContent, mayContainLayout } from './reconstruct.tsx';
+import { BlockAdvice, ExistingContent, existingTarget } from './reconstruct.tsx';
 import { classicPage, decodeTransfer, exportStem } from './transfer.ts';
 import { stageTransfer } from './clipboard.ts';
 import { Button, Message } from './ui.tsx';
@@ -355,6 +355,7 @@ function initialize(container: HTMLElement, options: Options) {
 							'This page has WordPress content. Choose how to start before editing it with Page Builder. The original content will be backed up on save.',
 							'siteorigin-panels',
 						)}
+						<BlockAdvice content={content?.read() ?? ''} />
 					</Message>
 					<div className="sop-actions">
 						<Button
@@ -362,8 +363,9 @@ function initialize(container: HTMLElement, options: Options) {
 							icon="convert"
 							onClick={() => {
 								const html = content?.read() ?? '';
-								if (mayContainLayout(html)) original(html);
-								else importPage(classicPage(html, textWidget()));
+								const target = existingTarget(html);
+								if ('blocked' in target || target.check) original(html);
+								else importPage(classicPage(html, target.widget));
 							}}
 						>
 							{wp.i18n.__('Use existing content', 'siteorigin-panels')}

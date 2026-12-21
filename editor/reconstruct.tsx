@@ -1,7 +1,9 @@
-import { failure, post, textWidget, widgetTitle } from './config.ts';
+import { failure, post, textWidget, widgetDefinition, widgetTitle } from './config.ts';
+import { useReviewUrl } from './context.ts';
+import { widgetVisible } from './widget-catalog.ts';
 import { read, type Page } from './layout.ts';
 import { classicPage } from './transfer.ts';
-import { Busy, Button, Confirm, Icon, Message, rowName } from './ui.tsx';
+import { Busy, Button, Confirm, Dialog, Icon, Message, rowName } from './ui.tsx';
 
 const { sprintf } = wp.i18n;
 const { useEffect, useState } = wp.element;
@@ -14,11 +16,43 @@ type Props = {
 type Result = { panelsData: unknown; warnings?: unknown };
 type Review = { page: Page | null; warnings: string[]; error?: string };
 
-// This is only a hint to offer a check. The server validates the full
-// fragment. In particular, a valid layout inside other content is unsafe
-// to extract because doing so would discard that surrounding content.
-export function mayContainLayout(content: string) {
-	return content.includes('panel-layout') || content.includes('so-content');
+type Target = { widget: string; check: boolean } | { blocked: 'layout' | 'widget' };
+
+function sourceKind(content: string) {
+	if (/<!--\s+wp:siteorigin-panels\/layout-block(?=\s|\/|-->|$)/.test(content)) return 'layout';
+	return /<!--\s+wp:[a-z]/.test(content) ? 'blocks' : 'html';
+}
+
+export function BlockAdvice({ content }: { content: string }) {
+	if (sourceKind(content) !== 'blocks') return null;
+	return (
+		<p>
+			{wp.i18n.__(
+				'Keep the Block widget for live content such as the latest posts. A static HTML copy cannot update automatically.',
+				'siteorigin-panels',
+			)}
+		</p>
+	);
+}
+
+/** Keep Gutenberg's serialized source intact. A Text widget cannot render
+ * dynamic blocks, and extracting an existing Layout would discard its
+ * wrapper attributes or surrounding content. */
+export function existingTarget(content: string): Target {
+	const kind = sourceKind(content);
+	if (kind === 'layout') return { blocked: 'layout' };
+	if (kind === 'blocks') {
+		const name = 'WP_Widget_Block';
+		const widget = widgetDefinition(name);
+		return widget && widgetVisible(name, widget)
+			? { widget: name, check: false }
+			: { blocked: 'widget' };
+	}
+	// The server validates whether a complete HTML layout can be recovered.
+	return {
+		widget: textWidget(),
+		check: content.includes('panel-layout') || content.includes('so-content'),
+	};
 }
 
 function Outline({ page }: { page: Page }) {
@@ -70,8 +104,48 @@ function Outline({ page }: { page: Page }) {
 	);
 }
 
-export function ExistingContent({ content, accept, cancel }: Props) {
-	const check = mayContainLayout(content);
+export function ExistingContent(props: Props) {
+	const target = existingTarget(props.content);
+	const review = useReviewUrl();
+	if ('widget' in target) return <ImportContent {...props} {...target} />;
+	return (
+		<Dialog
+			title={wp.i18n.__('Use existing content', 'siteorigin-panels')}
+			close={props.cancel}
+			size="small"
+			actions={
+				<Button onClick={props.cancel}>{wp.i18n.__('Close', 'siteorigin-panels')}</Button>
+			}
+		>
+			<div className="sop-inset sop-stack">
+				<p>
+					{target.blocked === 'layout'
+						? wp.i18n.__(
+								'This page already includes a SiteOrigin Layout block. Edit it in the block editor to keep its settings and surrounding content.',
+								'siteorigin-panels',
+							)
+						: wp.i18n.__(
+								'The WordPress Block widget is unavailable here. Use the block editor to keep all the blocks on this page.',
+								'siteorigin-panels',
+							)}
+				</p>
+				{review && (
+					<a href={review} target="_blank" rel="noopener noreferrer">
+						{wp.i18n.__('Review conversion options', 'siteorigin-panels')}
+					</a>
+				)}
+			</div>
+		</Dialog>
+	);
+}
+
+function ImportContent({
+	content,
+	accept,
+	cancel,
+	widget,
+	check,
+}: Props & { widget: string; check: boolean }) {
 	const [result, review] = useState<Review | null>(null);
 	const [rebuild, choose] = useState(false);
 	const [attempt, retry] = useState(0);
@@ -103,7 +177,7 @@ export function ExistingContent({ content, accept, cancel }: Props) {
 	return (
 		<Confirm
 			title={wp.i18n.__('Use the existing content?', 'siteorigin-panels')}
-			ok={() => accept(page || classicPage(content, textWidget()))}
+			ok={() => accept(page || classicPage(content, widget))}
 			cancel={cancel}
 			accept={
 				page
@@ -167,6 +241,7 @@ export function ExistingContent({ content, accept, cancel }: Props) {
 						)}
 					</p>
 				)}
+				<BlockAdvice content={content} />
 				{check && !result && (
 					<Busy>
 						{wp.i18n.__('Checking the HTML for a layout…', 'siteorigin-panels')}
