@@ -1,4 +1,5 @@
 import { fields, string, type Data, type Layout, type Widget } from './layout.ts';
+import { caption } from './widget-catalog.ts';
 import { colorKey } from './presets.ts';
 
 export const layoutClass = 'SiteOrigin_Panels_Widgets_Layout';
@@ -8,13 +9,17 @@ export const endpoint = '/siteorigin-panels/v3/';
 
 export type WidgetDefinition = {
 	name: string;
+	title?: string;
+	installed?: boolean;
+	panels_title?: unknown;
+	panels_title_check_sub_fields?: unknown;
 	description?: string;
 	icon?: string;
 	id_base: string;
 	isBundle?: boolean;
 	acf?: boolean;
 	formExtensions?: boolean;
-	groups?: string[];
+	groups?: string[] | string;
 };
 export type Scope = 'row' | 'cell' | 'widget';
 export type StyleField = {
@@ -40,7 +45,8 @@ export type LayoutInput = { value: unknown; onChange: (layout: Layout | string) 
 export type LegacyOptions = {
 	default_columns?: unknown;
 	column_sizes?: Record<string, unknown>;
-	contextual?: { default_widgets?: unknown };
+	instant_open?: unknown;
+	contextual?: { default_widgets?: unknown; actions?: Config['contextualActions'] };
 	wpColorPickerOptions?: { palettes?: unknown };
 	row_color?: { default?: string; migrations?: Record<string, string> };
 	live_editor_swap_widgets?: unknown;
@@ -169,7 +175,8 @@ export function display(value: string): string {
 }
 export function label(id: string) {
 	return display(
-		widgetDefinition(id)?.name ||
+		string(widgetDefinition(id)?.name) ||
+			string(widgetDefinition(id)?.title) ||
 			window.SiteOriginWidgets?.widgets[className(id)]?.name ||
 			className(id),
 	);
@@ -178,20 +185,7 @@ export function widgetTitle(widget: Widget) {
 	return string(widget.info.label).trim() || label(widget.info.class);
 }
 export function widgetSubtitle(widget: Widget) {
-	const data = widget.instance;
-	const value =
-		string(data.title) ||
-		string(data.text) ||
-		string(data.content) ||
-		string(fields(data.headline).text) ||
-		string(data.alt);
-	return display(
-		value
-			.replace(/<!--[\s\S]*?-->|<[^>]*>/g, ' ')
-			.replace(/\s+/g, ' ')
-			.trim()
-			.slice(0, 160),
-	);
+	return display(caption(widget.instance, widgetDefinition(widget.info.class)));
 }
 export function rowColorKey(id: unknown) {
 	return colorKey(id, config.rowColors, legacy().row_color);

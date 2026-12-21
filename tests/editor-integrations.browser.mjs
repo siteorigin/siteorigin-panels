@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { session, skip } from './browser/session.mjs';
+import { session, skip, url } from './browser/session.mjs';
 import {
 	addText,
 	apply,
@@ -413,6 +413,63 @@ if (process.env.WP_TEST_WIDGET_OPTIONS === '1')
 						} else await control(dialog(page), 'Cancel').click();
 					}
 				}
+			}
+		},
+	);
+
+if (process.env.WP_TEST_LIVEMESH === '1')
+	test(
+		'The Livemesh widget tab filters registered widgets and preserves an edited Button',
+		{ skip, timeout: 85000 },
+		async (t) => {
+			const page = await session(t);
+			for (const block of [false, true]) {
+				let board = block ? await gutenberg(page) : await draft(page);
+				if (block) await insert(page);
+				await control(board, 'One column').click();
+				await board.locator('.sop-add-widget').click();
+				const modal = dialog(page);
+				const title = 'Livemesh SiteOrigin Widgets';
+				const tab = control(modal, title);
+				if (await tab.isVisible()) await tab.click();
+				else
+					await modal
+						.getByRole('combobox', { name: 'Widget group' })
+						.selectOption({ label: title });
+				assert.equal(await modal.locator('[data-so-widget="WP_Widget_Text"]').count(), 0);
+				const names = await modal
+					.locator('[data-so-widget]')
+					.evaluateAll((buttons) => buttons.map((button) => button.dataset.soWidget));
+				assert.ok(names.length > 0 && names.every((name) => name.startsWith('LSOW_')));
+				await modal.locator('[data-so-widget="LSOW_Button_Widget"]').click();
+				await textbox(page, 'Button Text').fill('Route to the harbour');
+				await textbox(page, 'Title').fill('Admission and directions');
+				await textbox(page, 'Target URL').fill('/visit/');
+				await apply(page);
+				await modal.waitFor({ state: 'hidden' });
+				const id = block ? await saveBlock(page) : await saveClassic(page);
+				const saved = await post(page, id);
+				assert.equal(saved.status, 'draft');
+				await page.goto(url('?page_id=' + id + '&preview=true'), { waitUntil: 'load' });
+				const link = page
+					.locator('.lsow-button')
+					.filter({ hasText: 'Route to the harbour' })
+					.first();
+				await link.waitFor();
+				assert.equal(await link.evaluate((node) => new URL(node.href).pathname), '/visit/');
+				if (block) board = await gutenberg(page, id);
+				else await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+				await board.waitFor();
+				if (await board.locator('.sop-preview-edit').count())
+					await board.locator('.sop-preview-edit').click();
+				await board.locator('.sop-card-main').first().click();
+				assert.equal(
+					await textbox(page, 'Button Text').inputValue(),
+					'Route to the harbour',
+				);
+				assert.equal(await textbox(page, 'Title').inputValue(), 'Admission and directions');
+				assert.match(await textbox(page, 'Target URL').inputValue(), /\/visit\/$/);
+				await control(modal, 'Cancel').click();
 			}
 		},
 	);

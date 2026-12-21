@@ -2575,3 +2575,86 @@ test(
 		assert.equal(item.content, '<p>Archive view</p>');
 	},
 );
+
+test(
+	'Filtered widget groups, localized search and contextual shortcuts share the active column',
+	{ skip, timeout: 80000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await page.evaluate(() => {
+				const options = window.panelsOptions;
+				options.widget_dialog_tabs = {
+					guides: {
+						title: 'Guide &amp; notes',
+						message: '<strong>Local guides</strong> <img src="">',
+						filter: { groups: ['trails'] },
+					},
+				};
+				const widgets = window.SiteOriginPanelsConfig.widgets;
+				widgets.WP_Widget_Text.groups = 'trails';
+				widgets.WP_Widget_Text.description = 'Café trail';
+				widgets.WP_Widget_Custom_HTML.groups = ['trails'];
+				widgets.Removed = { name: 'Old listing', installed: false, groups: ['trails'] };
+				options.contextual.default_widgets = [
+					'WP_Widget_Text',
+					'Removed',
+					'WP_Widget_Text',
+					'Missing',
+				];
+				options.instant_open = true;
+			});
+			await control(board, 'Two columns').click();
+			await board.locator('.sop-add-widget').last().click();
+			const modal = dialog(page);
+			const tab = control(modal, 'Guide & notes');
+			if (await tab.isVisible()) await tab.click();
+			else
+				await modal
+					.getByRole('combobox', { name: 'Widget group' })
+					.selectOption({ label: 'Guide & notes' });
+			await modal.getByText('Local guides', { exact: true }).waitFor();
+			assert.equal(await modal.locator('.sop-message img,.sop-message strong').count(), 0);
+			assert.equal(await modal.locator('[data-so-widget]').count(), 2);
+			const search = modal.getByRole('searchbox', { name: 'Search widgets' });
+			await search.press('Enter');
+			assert.equal(await modal.locator('[data-so-widget]').count(), 2);
+			await search.fill('cafe trail');
+			assert.equal(await modal.locator('[data-so-widget]').count(), 1);
+			await search.press('Enter');
+			await textbox(page, 'Title').fill('First guide');
+			await apply(page);
+			await menu(board, 'Row 1, Column 2 actions', 'Add Text');
+			await textbox(page, 'Title').fill('Last guide');
+			await apply(page);
+			await page.evaluate(() => {
+				window.panelsOptions.instant_open = false;
+			});
+			await board.locator('.sop-card-main').first().click({ button: 'right' });
+			const popup = page.locator('.sop-menu-host [role="menu"]');
+			const add = popup.getByRole('menuitem', { name: 'Add Text below', exact: true });
+			assert.equal(await add.count(), 1);
+			assert.equal(await popup.getByText(/Old listing|Missing/).count(), 0);
+			await add.click();
+			assert.equal(await modal.count(), 0);
+			const data = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page);
+			const saved = await data();
+			assert.deepEqual(
+				saved.widgets.map((item) => item.title),
+				['First guide', undefined, 'Last guide'],
+			);
+			assert.deepEqual(
+				saved.widgets.map((item) => item.panels_info.cell),
+				[1, 1, 1],
+			);
+			await control(board, 'Undo').click();
+			assert.deepEqual(
+				(await data()).widgets.map((item) => item.title),
+				['First guide', 'Last guide'],
+			);
+		}
+	},
+);

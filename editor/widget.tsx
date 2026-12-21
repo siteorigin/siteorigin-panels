@@ -5,12 +5,13 @@ import {
 	failure,
 	label,
 	layoutClass,
+	legacy,
 	loopClass,
 	post,
 	widgetDefinition,
-	type WidgetDefinition,
 	type LayoutInput,
 } from './config.ts';
+import { available, groupWidgets, plainLabel, searchWords } from './widget-catalog.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { usePostId } from './context.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
@@ -92,7 +93,7 @@ function recentWidgets(): string[] {
 		return [];
 	}
 }
-function remember(name: string) {
+export function rememberWidget(name: string) {
 	try {
 		localStorage.setItem(
 			'siteorigin_recent_widget_types',
@@ -108,54 +109,60 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 	const [query, set] = useState('');
 	const [group, select] = useState('all');
 	const [recent] = useState(recentWidgets);
-	const needle = query.toLocaleLowerCase().trim().split(/\s+/);
-	const categories = new Map<string, string>([['all', __('All widgets', 'siteorigin-panels')]]);
-	if (recent.length) categories.set('recent', __('Recent', 'siteorigin-panels'));
-	const widgets = useMemo(
-		() =>
-			Object.entries(config.widgets)
-				.filter(([, item]) => item?.name)
-				.sort(([, a], [, b]) => a.name.localeCompare(b.name)),
-		[],
-	);
-	function groups(spec: WidgetDefinition) {
-		return Array.isArray(spec.groups) && spec.groups.length
-			? spec.groups
-			: [spec.isBundle ? 'siteorigin' : 'wordpress'];
-	}
-	for (const [, spec] of widgets)
-		for (const id of groups(spec))
-			categories.set(
+	const needle = searchWords(query);
+	const { entries, categories } = useMemo(() => {
+		const entries = Object.entries(config.widgets)
+			.filter(([, item]) => available(item))
+			.sort(([a], [b]) => label(a).localeCompare(label(b)));
+		const categories = groupWidgets(entries, legacy().widget_dialog_tabs, recent, {
+			all: __('All widgets', 'siteorigin-panels'),
+			recent: __('Recent', 'siteorigin-panels'),
+			wordpress: 'WordPress',
+			siteorigin: 'SiteOrigin',
+			'so-widgets-bundle': __('Widgets Bundle', 'siteorigin-panels'),
+			panels: __('Page Builder', 'siteorigin-panels'),
+			recommended: __('Recommended', 'siteorigin-panels'),
+		});
+		return {
+			categories: categories.map((item) => ({
+				...item,
+				label: display(plainLabel(item.label)),
+				message: display(plainLabel(item.message || '')),
+			})),
+			entries: entries.map(([id, entry]) => ({
 				id,
-				id === 'siteorigin'
-					? 'SiteOrigin'
-					: id === 'wordpress'
-						? 'WordPress'
-						: id.replace(/[-_]/g, ' '),
-			);
-	const list = widgets.filter(([id, entry]) => {
-		const match =
-			group === 'all' ||
-			(group === 'recent' ? recent.includes(id) : groups(entry).includes(group));
-		const haystack = [entry.name, entry.description, id, entry.id_base]
-			.join(' ')
-			.replace(/[_-]/g, ' ')
-			.toLocaleLowerCase();
-		return match && needle.every((token) => haystack.includes(token));
-	});
-	if (group === 'recent') list.sort(([a], [b]) => recent.indexOf(a) - recent.indexOf(b));
+				entry,
+				text: searchWords(
+					display([label(id), entry.description, id, entry.id_base].join(' ')),
+				).join(' '),
+			})),
+		};
+	}, [recent]);
+	const current = categories.find((item) => item.id === group) || categories[0];
+	const list = entries.filter(
+		({ id, text }) => current.members.has(id) && needle.every((token) => text.includes(token)),
+	);
+	if (group === 'recent') list.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));
+	const compact =
+		categories.length > 6 || categories.reduce((sum, item) => sum + item.label.length, 0) > 88;
 	return (
 		<Dialog title={__('Add widget', 'siteorigin-panels')} size="wide" close={close}>
 			<div
 				className="sop-library"
 				onKeyDown={(event) => {
 					if (
-						event.key === 'Enter' &&
-						(event.target as HTMLElement).tagName === 'INPUT' &&
-						list.length
-					) {
+						(event.target as HTMLElement).tagName !== 'INPUT' ||
+						event.nativeEvent.isComposing
+					)
+						return;
+					if (event.key === 'Enter') {
 						event.preventDefault();
-						pick(list[0][0]);
+						if (list.length === 1) pick(list[0].id);
+					} else if (event.key === 'ArrowDown' && list.length) {
+						event.preventDefault();
+						event.currentTarget
+							.querySelector<HTMLButtonElement>('[data-so-widget]')
+							?.focus();
 					}
 				}}
 			>
@@ -166,17 +173,40 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 						set={set}
 					/>
 					<div className="sop-actions">
-						<Switch
-							label={__('Widget group', 'siteorigin-panels')}
-							value={group}
-							onChange={select}
-							choices={Array.from(categories, ([id, label]) => ({ id, label }))}
-						/>
+						{compact ? (
+							<label className="sop-field">
+								<span className="sop-sr-only">
+									{__('Widget group', 'siteorigin-panels')}
+								</span>
+								<select
+									value={group}
+									onChange={(event) => select(event.currentTarget.value)}
+								>
+									{categories.map((item) => (
+										<option key={item.id} value={item.id}>
+											{item.label}
+										</option>
+									))}
+								</select>
+							</label>
+						) : (
+							<Switch
+								label={__('Widget group', 'siteorigin-panels')}
+								value={group}
+								onChange={select}
+								choices={categories}
+							/>
+						)}
 						<span className="sop-counter" aria-live="polite">
 							{list.length}
 						</span>
 					</div>
 				</div>
+				{current.message && (
+					<div className="sop-inset">
+						<Message>{current.message}</Message>
+					</div>
+				)}
 				{!list.length ? (
 					<div className="sop-inset">
 						<Message>
@@ -188,7 +218,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 					</div>
 				) : (
 					<div className="sop-library__grid">
-						{list.map(([id, spec]) => (
+						{list.map(({ id, entry: spec }) => (
 							<button
 								type="button"
 								className="sop-choice"
@@ -199,7 +229,9 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 								<WidgetIcon name={id} />
 								<span>
 									<strong>{label(id)}</strong>
-									{spec.description && <small>{display(spec.description)}</small>}
+									{spec.description && (
+										<small>{display(plainLabel(spec.description))}</small>
+									)}
 								</span>
 							</button>
 						))}
@@ -237,12 +269,7 @@ export function WidgetDialog({
 		initialStyles ? 'styles' : 'content',
 	);
 	const isLoop = name === loopClass && !!config.postLoop;
-	const [draft, setDraft] = useState(() => {
-		const copy = detached(widget);
-		if (create && isLoop && copy.instance.template === undefined)
-			copy.instance.template = config.postLoop?.defaultTemplate || '';
-		return copy;
-	});
+	const [draft, setDraft] = useState(() => detached(widget));
 	const [error, failed] = useState('');
 	const [waiting, busy] = useState(false);
 	const [dirty, touched] = useState(false);
@@ -347,7 +374,7 @@ export function WidgetDialog({
 				throw Error(
 					__('The widget could not be saved. Check its settings.', 'siteorigin-panels'),
 				);
-			if (create) remember(name);
+			if (create) rememberWidget(name);
 			apply(
 				contentOnly
 					? {

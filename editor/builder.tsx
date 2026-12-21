@@ -1,9 +1,18 @@
 import { permissions, allowedChange, editable, recoveryPage } from './supports.ts';
 import { Canvas } from './canvas.tsx';
-import { config, failure, type BuilderInput, type LayoutInput } from './config.ts';
+import {
+	config,
+	failure,
+	layoutClass,
+	legacy,
+	loopClass,
+	type BuilderInput,
+	type LayoutInput,
+} from './config.ts';
 import { commit, current, jump, restore, start, type History } from './history.ts';
 import {
 	addresses,
+	bool,
 	cloneRow,
 	cloneWidget,
 	columnAt,
@@ -35,7 +44,7 @@ import { ExistingContent } from './reconstruct.tsx';
 import { copy, download, downloadSource } from './transfer.ts';
 import { Button, Confirm, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
-import { WidgetDialog, WidgetLibrary } from './widget.tsx';
+import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
 
 const { __, sprintf } = wp.i18n;
 const { useEffect, useState, useMemo, useRef, useLayoutEffect } = wp.element;
@@ -289,10 +298,25 @@ function Editor({
 		edit?.();
 		open({ kind: 'row', index, styles });
 	}
-	function begin(target?: Target) {
-		if (!supports.addWidget) return;
+	function begin(target?: Target, name?: string) {
+		if (!supports.addWidget || !history) return;
 		edit?.();
-		if (history) open({ kind: 'pick', to: target || destination(current(history)) });
+		const to = target || destination(current(history));
+		if (!name) {
+			open({ kind: 'pick', to });
+			return;
+		}
+		const widget = createWidget(
+			name,
+			name === loopClass && config.postLoop
+				? { template: config.postLoop.defaultTemplate || '' }
+				: {},
+		);
+		const instant = legacy().instant_open ?? config.settings['instant-open-widgets'] ?? true;
+		if (!bool(instant) && name !== layoutClass) {
+			insertWidget(to, widget);
+			rememberWidget(name);
+		} else open({ kind: 'widget', to, widget, create: true });
 	}
 	function editWidget(to: Target, styles = false) {
 		if (!history) return;
@@ -428,20 +452,7 @@ function Editor({
 					/>
 				);
 			case 'pick':
-				return (
-					<WidgetLibrary
-						close={close}
-						pick={(name) => {
-							const widget = createWidget(name);
-							if (
-								config.settings['instant-open-widgets'] === false &&
-								name !== 'SiteOrigin_Panels_Widgets_Layout'
-							)
-								insertWidget(state.to, widget);
-							else open({ kind: 'widget', to: state.to, widget, create: true });
-						}}
-					/>
-				);
+				return <WidgetLibrary close={close} pick={(name) => begin(state.to, name)} />;
 			case 'widget':
 				return (
 					<WidgetDialog

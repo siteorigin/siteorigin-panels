@@ -1,0 +1,159 @@
+import type { WidgetDefinition } from './config.ts';
+import { bool, fields, record, string } from './layout.ts';
+
+type Entry = [string, WidgetDefinition];
+type Group = { id: string; label: string; message?: string; members: Set<string> };
+
+export function available(widget?: WidgetDefinition) {
+	return (
+		record(widget) &&
+		!!(string(widget.name) || string(widget.title)) &&
+		(widget.installed === undefined || bool(widget.installed))
+	);
+}
+
+export function names(value: unknown): string[] {
+	const raw = Array.isArray(value) ? value : record(value) ? Object.values(value) : [value];
+	return Array.from(
+		new Set(
+			raw
+				.filter((item): item is string => typeof item === 'string')
+				.map((item) => item.trim())
+				.filter(Boolean),
+		),
+	);
+}
+
+export function groupWidgets(
+	entries: Entry[],
+	registered: unknown,
+	recent: string[],
+	labels: Record<string, string>,
+): Group[] {
+	const groups = new Map<string, Set<string>>();
+	const all = new Set<string>();
+	for (const [id, entry] of entries) {
+		if (!available(entry)) continue;
+		all.add(id);
+		const categories = names(entry.groups);
+		if (!categories.length) categories.push(entry.isBundle ? 'siteorigin' : 'wordpress');
+		for (const key of categories) {
+			if (!groups.has(key)) groups.set(key, new Set());
+			groups.get(key)?.add(id);
+		}
+	}
+	const initial: Group = { id: 'all', label: labels.all, members: all };
+	const result = [initial];
+	const ordered = recent.filter((id) => all.has(id));
+	if (ordered.length)
+		result.push({ id: 'recent', label: labels.recent, members: new Set(ordered) });
+	const taken = new Set<string>();
+	if (record(registered) || Array.isArray(registered)) {
+		for (const [id, tab] of Object.entries(registered)) {
+			if (!record(tab) || !string(tab.title).trim()) continue;
+			const filter = fields(tab.filter);
+			const requested = names(filter.groups);
+			const label = string(tab.title);
+			const message = string(tab.message);
+			if (
+				filter.installed !== false &&
+				!requested.length &&
+				(filter.groups === '' || id === 'all')
+			) {
+				initial.label = label;
+				initial.message = message;
+				continue;
+			}
+			const members = new Set<string>();
+			if (filter.installed !== false) {
+				if (!requested.length) all.forEach((item) => members.add(item));
+				for (const tag of requested) {
+					groups.get(tag)?.forEach((item) => members.add(item));
+					// Early Page Builder releases used a separate group for
+					// bundled Layout, Post Loop and Post Content widgets.
+					if (tag === 'panels')
+						all.forEach((item) => {
+							if (item.startsWith('SiteOrigin_Panels_')) members.add(item);
+						});
+				}
+			}
+			if (!members.size && !message) continue;
+			if (requested.length === 1 && members.size) taken.add(requested[0]);
+			result.push({ id: 'tab:' + id, label, message, members });
+		}
+	}
+	for (const [tag, members] of groups) {
+		if (taken.has(tag)) continue;
+		const label = Object.prototype.hasOwnProperty.call(labels, tag)
+			? labels[tag]
+			: tag.replace(/[-_]/g, ' ');
+		result.push({ id: 'group:' + tag, label, members });
+	}
+	return result;
+}
+
+export function searchWords(text: string) {
+	return text
+		.normalize('NFKD')
+		.replace(/\p{M}/gu, '')
+		.replace(/[-_/\\]/g, ' ')
+		.toLocaleLowerCase()
+		.trim()
+		.split(/\s+/);
+}
+
+export function plainLabel(input: unknown) {
+	return string(input)
+		.replace(/<[^>]*>/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** Card subtitles summarize explicitly chosen fields. Never search opaque
+ * settings or a nested layout for arbitrary strings. */
+export function caption(data: Record<string, unknown>, spec?: WidgetDefinition) {
+	if (spec?.panels_title === false) return '';
+	const requested = names(spec?.panels_title);
+	const candidates = requested.length
+		? requested
+		: ['title', 'text', 'content', 'headline.text', 'alt'];
+	function value(item: Record<string, unknown>) {
+		for (const field of candidates) {
+			let current: unknown = item;
+			const keys = Object.prototype.hasOwnProperty.call(item, field)
+				? [field]
+				: field.split('.');
+			for (const key of keys) {
+				current =
+					record(current) && Object.prototype.hasOwnProperty.call(current, key)
+						? current[key]
+						: undefined;
+			}
+			const text = plainLabel(string(current).replace(/<!--[\s\S]*?-->/g, ' '));
+			if (text) return text.slice(0, 160);
+		}
+		return '';
+	}
+	const top = value(data);
+	if (top || !bool(spec?.panels_title_check_sub_fields)) return top;
+	const queue: unknown[] = [data];
+	for (let i = 0; i < queue.length; i++) {
+		const current = queue[i];
+		if (record(current)) {
+			const text = value(current);
+			if (text) return text;
+		}
+		if (!Array.isArray(current) && !record(current)) continue;
+		for (const [key, child] of Object.entries(current)) {
+			if (queue.length >= 256) break;
+			if (
+				!/^(?:_|panels_(?:info|data)$|extended_widget_opts$|acf$|style$|so_sidebar)/.test(
+					key,
+				) &&
+				(record(child) || Array.isArray(child))
+			)
+				queue.push(child);
+		}
+	}
+	return '';
+}

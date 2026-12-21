@@ -1,4 +1,5 @@
-import { config, display } from './config.ts';
+import { available, names } from './widget-catalog.ts';
+import { className, config, display, label as widgetLabel, legacy } from './config.ts';
 import {
 	columnAt,
 	columnEdit,
@@ -17,7 +18,7 @@ import {
 import { Button, Confirm, Tool, type Mark } from './ui.tsx';
 
 const { useEffect, useLayoutEffect, useRef, useState } = wp.element;
-const { __ } = wp.i18n;
+const { __, sprintf } = wp.i18n;
 
 export type MenuAction = {
 	label: string;
@@ -32,7 +33,14 @@ export type MenuAction = {
 type Subject = number | Address | Target | undefined;
 type Apply = (page: Page, label: string) => void;
 type Point = { x: number; y: number; top?: number; align?: 'start' | 'end' };
-type Props = { label: string; page: Page; apply: Apply; subject?: Subject; actions: MenuAction[] };
+type Props = {
+	label: string;
+	page: Page;
+	apply: Apply;
+	subject?: Subject;
+	actions: MenuAction[];
+	add?: (name?: string) => void;
+};
 
 function kind(subject: Subject) {
 	return subject === undefined
@@ -110,7 +118,8 @@ function details(
 function choices(props: Props, scope: HTMLElement): MenuAction[] {
 	const { page, apply, subject, actions } = props;
 	const context = kind(subject);
-	const registered = config.contextualActions?.[context] || {};
+	const options = legacy().contextual;
+	const registered = { ...config.contextualActions?.[context], ...options?.actions?.[context] };
 	const standard = actions
 		.filter((item) => !item.hidden)
 		.map((item, i) => ({
@@ -118,6 +127,36 @@ function choices(props: Props, scope: HTMLElement): MenuAction[] {
 			priority: item.priority ?? (item.destructive ? 100 : 10 + i * 10),
 		}));
 	const custom: MenuAction[] = [];
+	if (props.add) {
+		const below = context === 'widget';
+		if (below)
+			custom.push({
+				label: __('Add widget below…', 'siteorigin-panels'),
+				icon: 'add',
+				priority: 81,
+				run: () => props.add?.(),
+			});
+		const shortcuts = new Set(names(options?.default_widgets).map(className));
+		for (const id of shortcuts) {
+			if (
+				!Object.prototype.hasOwnProperty.call(config.widgets, id) ||
+				!available(config.widgets[id])
+			)
+				continue;
+			custom.push({
+				label: sprintf(
+					below
+						? __('Add %s below', 'siteorigin-panels')
+						: __('Add %s', 'siteorigin-panels'),
+					widgetLabel(id),
+				),
+				icon: 'widget',
+				priority: 82,
+				run: () => props.add?.(id),
+			});
+		}
+	}
+
 	for (const [action, spec] of Object.entries(registered)) {
 		if (!spec || typeof spec.title !== 'string' || !spec.title.trim()) continue;
 		const label = display(spec.title);

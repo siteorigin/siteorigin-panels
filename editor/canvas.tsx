@@ -45,7 +45,7 @@ type Props = {
 	editRow: (index?: number, styles?: boolean) => void;
 	editColumn: (target: Address) => void;
 	editWidget: (target: Target, styles?: boolean) => void;
-	addWidget: (target?: Target) => void;
+	addWidget: (target?: Target, name?: string) => void;
 	moveWidget: (target: Target) => void;
 	copy: (item: Widget | Row) => void;
 	paste: (destination: Target) => void;
@@ -206,6 +206,7 @@ export function Canvas({
 					page={page}
 					apply={apply}
 					subject={target}
+					add={supports.addWidget ? (id) => addWidget(after, id) : undefined}
 					label={sprintf(__('%s actions', 'siteorigin-panels'), title)}
 					actions={[
 						{
@@ -529,6 +530,21 @@ export function Canvas({
 															page={page}
 															apply={apply}
 															subject={addr}
+															add={
+																supports.addWidget
+																	? (id) =>
+																			addWidget(
+																				{
+																					...addr,
+																					position:
+																						column
+																							.widgets
+																							.length,
+																				},
+																				id,
+																			)
+																	: undefined
+															}
 															label={sprintf(
 																__(
 																	'%1$s, %2$s actions',
