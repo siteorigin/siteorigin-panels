@@ -2658,3 +2658,141 @@ test(
 		}
 	},
 );
+
+test(
+	'Builder and dialog events notify the correct host, expose the live card and isolate old handles',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await page.evaluate(() => {
+				const api = window.SiteOriginPanels;
+				const log = (window.builderLog = {
+					notices: [],
+					opened: [],
+					closed: [],
+					direct: [],
+					errors: [],
+				});
+				const events = api.events;
+				const record = (...values) => log.notices.push(values);
+				events.on('row_added', (view, owner) => {
+					window.activeBoard = owner;
+					record('row', !!view.el?.isConnected, owner === view.builder);
+					owner.once('before_user_adds_widget', function () {
+						log.direct.push(this === owner);
+					});
+					owner.model.once('refresh_panels_data', (data) =>
+						log.direct.push(data.widgets.length),
+					);
+				});
+				events.on('before_user_adds_widget', () => record('before'));
+				events.on('widget_added', (view, owner) => {
+					if (!window.firstCard) window.firstCard = view;
+					record(
+						'added',
+						view.model.get('class'),
+						!!view.el?.isConnected,
+						owner === view.builder,
+						view.cell.row.builder === owner,
+					);
+				});
+				events.on('after_user_adds_widget', (model) =>
+					record('after', model.get('values').title),
+				);
+				events.on('widget_sortable_move', () => record('move'));
+				events.on('load_panels_data_failed', () => record('invalid'));
+				window.jQuery(document).on('open_dialog.siteoriginTest', (event, view) => {
+					const kind =
+						view instanceof api.dialog.widgets
+							? 'pick'
+							: view instanceof api.dialog.widget
+								? 'edit'
+								: 'other';
+					log.opened.push([
+						kind,
+						view.builder === window.activeBoard,
+						view.$el.find('.so-panels-dialog').length,
+					]);
+					view.once('close_dialog', () => log.closed.push(kind));
+				});
+				wp.hooks.addAction(
+					'siteorigin.panels.extensionError',
+					'siteorigin-tests/extensions',
+					(_error, name) => log.errors.push(name),
+				);
+				events.once('after_user_adds_widget', () => {
+					throw Error('Test extension');
+				});
+				wp.hooks.addAction(
+					'siteorigin.panels.widgetAdded',
+					'siteorigin-tests/extensions',
+					(view) => {
+						const copy = view.model.toJSON();
+						copy.values.title = 'Extension scratch value';
+					},
+				);
+			});
+			await control(board, 'Two columns').click();
+			const state = () => page.evaluate(() => window.builderLog);
+			await board.locator('.sop-add-widget').first().click();
+			await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+			await control(dialog(page), 'Cancel').click();
+			assert.deepEqual((await state()).notices, [['row', true, true]]);
+			await addText(page, board, 'Harbour', 'Near the bridge');
+			const info = await state();
+			assert.deepEqual(info.notices, [
+				['row', true, true],
+				['before'],
+				['added', 'WP_Widget_Text', true, true, true],
+				['after', 'Harbour'],
+			]);
+			assert.deepEqual(info.direct, [true, 1]);
+			assert.deepEqual(info.opened, [
+				['pick', true, 1],
+				['edit', true, 1],
+				['pick', true, 1],
+				['edit', true, 1],
+			]);
+			assert.deepEqual(info.closed, ['pick', 'edit', 'pick', 'edit']);
+			assert.deepEqual(info.errors, ['after_user_adds_widget']);
+			const data = () => page.evaluate(() => window.activeBoard.getData());
+			assert.equal((await data()).widgets[0].title, 'Harbour');
+			await page.evaluate(() => {
+				window.firstCard.model.set('label', 'Original caption');
+			});
+			await board.getByText('Original caption', { exact: true }).waitFor();
+			await board.locator('.sop-card .sop-handle').first().press('Enter');
+			await dialog(page).getByRole('combobox', { name: 'Destination' }).selectOption('1');
+			await apply(page);
+			assert.deepEqual((await state()).notices.at(-1), ['move']);
+			assert.equal((await data()).widgets[0].panels_info.cell, 1);
+			assert.deepEqual(
+				await page.evaluate(() => [
+					window.firstCard.model.get('cell'),
+					window.firstCard.cell.el.dataset.soColumnIndex,
+					window.firstCard.el.isConnected,
+					window.activeBoard.model.get('data').widgets[0].panels_info.cell,
+				]),
+				[1, '1', true, 1],
+			);
+			await page.evaluate(() => {
+				window.firstCard.model.set('label', 'Moved caption');
+			});
+			await board.getByText('Moved caption', { exact: true }).waitFor();
+			await menu(board, 'Moved caption actions', 'Delete widget');
+			await control(dialog(page), 'Delete').click();
+			await addText(page, board, 'Replacement', 'Still near the bridge.', 1);
+			await page.evaluate(() => {
+				window.firstCard.model.set('label', 'Stale label');
+				window.activeBoard.setData({ grids: 42 });
+			});
+			assert.deepEqual((await state()).notices.at(-1), ['invalid']);
+			const replacement = (await data()).widgets[0];
+			assert.equal(replacement.title, 'Replacement');
+			assert.notEqual(replacement.panels_info.label, 'Stale label');
+		}
+	},
+);

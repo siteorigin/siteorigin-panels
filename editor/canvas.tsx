@@ -35,10 +35,11 @@ import { Divider, percentage, RatioPicture } from './row.tsx';
 import { Button, Icon, Tool, columnName, rowName } from './ui.tsx';
 import { Actions } from './menu.tsx';
 import { WidgetIcon } from './widget.tsx';
-const { useState, useLayoutEffect, useRef } = wp.element;
+const { useState, useLayoutEffect } = wp.element;
 const { __, sprintf } = wp.i18n;
 
 type Props = {
+	container: React.MutableRefObject<HTMLDivElement | null>;
 	supports: Supports;
 	page: Page;
 	apply: (page: Page, label: string, group?: string) => void;
@@ -57,6 +58,7 @@ type Props = {
 };
 
 export function Canvas({
+	container,
 	supports,
 	page,
 	apply,
@@ -75,7 +77,6 @@ export function Canvas({
 }: Props) {
 	const reorder = useReorder(page, apply, toggleSelection);
 	const [draft, setDraft] = useState<Row | null>(null);
-	const container = useRef<HTMLDivElement>(null);
 	const [width, updateWidth] = useState(0);
 	const [resizing, keepDivider] = useState('');
 	const populated = page.rows.length > 0;

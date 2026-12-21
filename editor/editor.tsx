@@ -1,4 +1,4 @@
-import { eventHub } from './events.ts';
+import { subscriptions, hub, dialog, builderModel } from './extensions.ts';
 import { analysis, installAnalysis } from './seo.ts';
 import { permissions, type Supports } from './supports.ts';
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
@@ -16,7 +16,6 @@ const { useState, useLayoutEffect } = wp.element;
 const { __ } = wp.i18n;
 
 type Options = { value?: unknown; onChange?: (next: Layout) => void; live?: boolean };
-const hub = eventHub();
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
 const selector = '[data-so-builder],.siteorigin-page-builder-widget';
 function sourceField(node: Element) {
@@ -109,7 +108,7 @@ function initialize(container: HTMLElement, options: Options) {
 	container.querySelectorAll(':scope > [data-so-root]').forEach((copy) => copy.remove());
 	container.append(element);
 	const parentForm = container.closest<HTMLFormElement>('form');
-	const events = eventHub();
+	const events = subscriptions();
 	const classic = isPost ? document.getElementById('postdivrich') : null;
 	const previousHidden = classic?.hidden;
 	const setOriginal = (hidden: boolean) => {
@@ -132,9 +131,6 @@ function initialize(container: HTMLElement, options: Options) {
 		}
 		const published = JSON.parse(serialized);
 		options.onChange?.(published);
-		events.trigger('content_change', published);
-		events.trigger('change:data', published);
-		hub.trigger('content_change', published);
 		wp.hooks?.doAction('siteorigin.panels.fieldChanged', container, published);
 	}
 	function run(fn: (api: Commands) => void) {
@@ -194,7 +190,7 @@ function initialize(container: HTMLElement, options: Options) {
 			wp.hooks?.doAction('siteorigin.panels.unmounted', container);
 		},
 	};
-	const model = { ...events, getPanelsData: bridge.getData, loadPanelsData: bridge.setData };
+	const model = builderModel(events, bridge.getData, bridge.setData);
 	const controller = { ...bridge, model };
 	function Host() {
 		const [value, update] = useState(blank ? false : initial);
@@ -281,6 +277,7 @@ function initialize(container: HTMLElement, options: Options) {
 			<Builder
 				kind={isPost ? 'classic' : home ? 'home' : 'field'}
 				commands={commands}
+				owner={controller}
 				value={value}
 				live={!!live}
 				recovery={notice}
@@ -339,6 +336,7 @@ export const api = {
 	LayoutField,
 	mount,
 	events: hub,
+	dialog,
 	get: (container: HTMLElement) => mounted.get(container),
 	read,
 	write,

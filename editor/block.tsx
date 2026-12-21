@@ -1,4 +1,5 @@
 import { permissions } from './supports.ts';
+import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
 import { asGroup, transforms } from './blocks.ts';
 import { Builder, type Commands } from './builder.tsx';
@@ -40,7 +41,8 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		contentEditable: false,
 	});
 	const api = useRef<Commands | null>(null);
-	wp.element.useEffect(() => blockView(clientId, api), [clientId]);
+	const owner = wp.element.useMemo(() => editorView(clientId, api), [clientId]);
+	wp.element.useEffect(() => blockView(clientId, owner), [clientId, owner]);
 	const data = attributes.panelsData ?? false;
 	const stats = wp.element.useMemo(() => describe(data), [data]);
 	const filled = !!stats?.rows;
@@ -199,6 +201,7 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 					value={data}
 					onChange={update}
 					commands={api}
+					owner={owner}
 					kind="block"
 					toggleSelection={toggleSelection}
 					preview={!editingNow}

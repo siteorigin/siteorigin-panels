@@ -296,6 +296,7 @@ export function RowDialog({
 	const validFactor = Number(customRatio) >= 1 && Number(customRatio) <= 5;
 	return (
 		<Dialog
+			type="row"
 			savePreference={savePreference}
 			title={row ? __('Edit row', 'siteorigin-panels') : __('Add row', 'siteorigin-panels')}
 			size="large"
@@ -597,6 +598,7 @@ export function RowDialog({
 			</div>
 			{confirmExit && (
 				<Dialog
+					type="confirm"
 					title={__('Discard changes to this row?', 'siteorigin-panels')}
 					close={() => setExit(false)}
 					size="small"
@@ -640,6 +642,7 @@ export function ColumnDialog({
 	const [style, set] = useState(fields(column.fields.style));
 	return (
 		<Dialog
+			type="cell"
 			savePreference={savePreference}
 			title={sprintf(__('Column %d styles', 'siteorigin-panels'), index + 1)}
 			close={close}

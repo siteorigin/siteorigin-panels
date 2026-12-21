@@ -9,8 +9,7 @@ import {
 	type Document as Content,
 } from './analysis.ts';
 import { blockName, config, post } from './config.ts';
-import { eventHub } from './events.ts';
-import type { Commands } from './builder.tsx';
+import type { editorView } from './extensions.ts';
 import { write, read } from './layout.ts';
 
 type Application = {
@@ -84,7 +83,7 @@ type View = {
 };
 const cache = new Map<string, string>();
 let classic: { view: View; preview: string } | undefined;
-const blockViews = new Map<string, ReturnType<typeof makeBlockView>>();
+const blockViews = new Map<string, ReturnType<typeof editorView>>();
 let blockOrder: string[] = [];
 let source: Content = [];
 let generation = 0;
@@ -131,28 +130,6 @@ function refresh() {
 		}
 	}
 	wp.hooks?.doAction('siteorigin.panels.analysisUpdated');
-}
-
-function makeBlockView(clientId: string, api: React.MutableRefObject<Commands | null>) {
-	const events = eventHub();
-	const getData = () => api.current?.getData();
-	const setData = (value: unknown) => api.current?.setData(value);
-	return {
-		...events,
-		clientId,
-		getData,
-		setData,
-		model: { ...events, getPanelsData: getData, loadPanelsData: setData },
-		$: (target: unknown) => window.jQuery?.(target),
-		displayAddRowDialog: () => api.current?.addRow(),
-		displayAddWidgetDialog: () => api.current?.addWidget(),
-		displayLiveEditor: () => api.current?.openLive(),
-		displayHistoryDialog: () => api.current?.showHistory(),
-		undo: () => api.current?.undo(),
-		redo: () => api.current?.redo(),
-		contentPreview: '',
-		layoutPreview: '',
-	};
 }
 
 function display(view: View, html: string) {
@@ -247,13 +224,12 @@ function update(next: Content, postId: number) {
 	}, 250);
 }
 
-export function blockView(clientId: string, api: React.MutableRefObject<Commands | null>) {
+export function blockView(clientId: string, view: ReturnType<typeof editorView>) {
 	if (
 		!document.body.classList.contains('block-editor-page') ||
 		!wp.data.select('core/block-editor')?.getBlock(clientId)
 	)
 		return;
-	const view = makeBlockView(clientId, api);
 	blockViews.set(clientId, view);
 	queueMicrotask(() => syncBlocks(true));
 	return () => {

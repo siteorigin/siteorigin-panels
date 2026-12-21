@@ -1,3 +1,5 @@
+import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
+import { useViewEvents } from './view-events.ts';
 import { permissions, allowedChange, editable, recoveryPage } from './supports.ts';
 import { Canvas } from './canvas.tsx';
 import {
@@ -77,6 +79,7 @@ export type Commands = {
 	redo: () => void;
 };
 type Host = {
+	owner?: Controller;
 	recovery?: React.ReactNode;
 	kind?: 'classic' | 'block' | 'field' | 'home';
 	commands?: React.MutableRefObject<Commands | null>;
@@ -173,7 +176,8 @@ function Editor({
 	value,
 	recovery,
 	onChange,
-	commands,
+	commands: suppliedCommands,
+	owner,
 	kind = 'field',
 	preview = false,
 	edit,
@@ -184,6 +188,12 @@ function Editor({
 	toggleSelection,
 	live: initialLive = false,
 }: BuilderProps) {
+	const localCommands = useRef<Commands | null>(null);
+	const commands = suppliedCommands ?? localCommands;
+	const scope = useMemo(
+		() => extensionScope(owner ?? editorView('', commands)),
+		[owner, commands],
+	);
 	const supports = permissions(kind === 'field' ? undefined : config.builderSupports);
 	const [history, render] = useState<History | null>(() => input(value));
 	const [modal, open] = useState<Modal | null>(null);
@@ -255,9 +265,17 @@ function Editor({
 		close();
 		// A widget or old event listener may edit the object it receives in
 		// place. Changes must only enter the timeline through a real command.
-		onChange(JSON.parse(changed.current));
+		const serialized = changed.current;
+		onChange(JSON.parse(serialized));
+		if (scope.interested('content_change'))
+			scope.emit('content_change', JSON.parse(serialized));
+		if (scope.owner.hasListeners('change:data'))
+			scope.owner.trigger('change:data', JSON.parse(serialized));
+		if (scope.owner.hasListeners('change')) scope.owner.trigger('change');
+		if (scope.interested('refresh_panels_data'))
+			scope.emit('refresh_panels_data', JSON.parse(serialized), { kind, label });
 		if (wp.hooks?.hasAction?.('siteorigin.panels.changed') !== false)
-			wp.hooks?.doAction('siteorigin.panels.changed', JSON.parse(changed.current), {
+			wp.hooks?.doAction('siteorigin.panels.changed', JSON.parse(serialized), {
 				kind,
 				label,
 			});
@@ -333,8 +351,19 @@ function Editor({
 		if (!commands || !history) return;
 		commands.current = {
 			getData: () => detached(write(current(hostState.current || history))),
-			setData: (data) =>
-				apply(read(detached(data)), __('Change layout', 'siteorigin-panels')),
+			setData: (data) => {
+				let next: Page;
+				try {
+					next = read(detached(data));
+				} catch (reason) {
+					scope.emit('load_panels_data_failed', reason);
+					invalid(__('This layout could not be read.', 'siteorigin-panels'));
+					return;
+				}
+				scope.loading = true;
+				apply(next, __('Change layout', 'siteorigin-panels'));
+				if (hostState.current === history) scope.loading = false;
+			},
 			restore: (data) => {
 				try {
 					const next = recoveryPage(current(history), read(data, false), supports);
@@ -367,6 +396,7 @@ function Editor({
 			commands.current = null;
 		};
 	});
+	useViewEvents(scope, history, supports, apply);
 	useEffect(() => {
 		if (!live || !toggleSelection) return;
 		toggleSelection(false);
@@ -376,6 +406,9 @@ function Editor({
 	const page = current(history);
 	const count = targets(page).length;
 	function insertWidget(to: Target, widget: Widget, fromDialog = false) {
+		if (!supports.addWidget) return;
+		scope.emit('before_user_adds_widget');
+		scope.inserted.add(widget.key);
 		let updated = page;
 		if (to.row === page.rows.length) updated = rowInsert(page, page.rows.length, newRow());
 		choose({ row: to.row, column: to.column });
@@ -740,6 +773,7 @@ function Editor({
 	}
 	const canvas = (
 		<Canvas
+			container={scope.grid}
 			supports={supports}
 			page={page}
 			apply={apply}
@@ -807,104 +841,111 @@ function Editor({
 		}
 	}
 	return (
-		<div
-			className={'sop sop-builder sop-host--' + kind + (preview ? ' is-preview' : '')}
-			data-so-editor={kind}
-			onKeyDown={(event) => {
-				if (
-					modal ||
-					!supports.history ||
-					kind === 'block' ||
-					!(event.metaKey || event.ctrlKey) ||
-					event.key.toLowerCase() !== 'z' ||
-					(event.target as Element).closest('input,textarea,[contenteditable="true"]')
-				)
-					return;
-				event.preventDefault();
-				event.stopPropagation();
-				step(event.shiftKey ? 1 : -1);
-			}}
-		>
-			{!live &&
-				(preview && page.rows.length ? (
-					<div className="sop-block-preview">
-						{notifications}
-						<Preview
-							supports={supports}
-							page={page}
-							edit={editWidget}
-							device={device}
-						/>
-						<Button icon="edit" className="sop-preview-edit" onClick={edit}>
-							{__('Edit layout', 'siteorigin-panels')}
-						</Button>
-					</div>
-				) : (
-					<div className="sop-board" data-so-menu="builder">
-						{tools(history)}
-						{notifications}
-						{canvas}
-					</div>
-				))}
-			{live && (
-				<Dialog
-					size="fullscreen"
-					title={__('Live editor', 'siteorigin-panels')}
-					close={() => expand(false)}
-					aside={
-						<>
-							<Tool
-								icon="columns"
-								label={__('Toggle editing panel', 'siteorigin-panels')}
-								aria-pressed={!collapsed}
-								onClick={() => collapse(!collapsed)}
-							/>
-							<Devices device={device} set={setDevice} />
-						</>
-					}
-					actions={
-						<>
-							<Button onClick={() => expand(false)}>
-								{__('Close', 'siteorigin-panels')}
-							</Button>
-							{save && (
-								<Button
-									icon="save"
-									tone="primary"
-									disabled={saving}
-									onClick={saveHost}
-								>
-									{__('Save changes', 'siteorigin-panels')}
-								</Button>
-							)}
-						</>
-					}
-				>
-					<div className={'sop-live' + (collapsed ? ' sop-live--full' : '')}>
-						{!collapsed && (
-							<aside className="sop-live-editor sop-builder" data-so-menu="builder">
-								{tools(history, true)}
-								{notifications}
-								{canvas}
-							</aside>
-						)}
-						<div className="sop-live-preview">
-							{collapsed && notifications}
+		<ExtensionContext.Provider value={scope}>
+			<div
+				ref={scope.root}
+				className={'sop sop-builder sop-host--' + kind + (preview ? ' is-preview' : '')}
+				data-so-editor={kind}
+				onKeyDown={(event) => {
+					if (
+						modal ||
+						!supports.history ||
+						kind === 'block' ||
+						!(event.metaKey || event.ctrlKey) ||
+						event.key.toLowerCase() !== 'z' ||
+						(event.target as Element).closest('input,textarea,[contenteditable="true"]')
+					)
+						return;
+					event.preventDefault();
+					event.stopPropagation();
+					step(event.shiftKey ? 1 : -1);
+				}}
+			>
+				{!live &&
+					(preview && page.rows.length ? (
+						<div className="sop-block-preview">
+							{notifications}
 							<Preview
 								supports={supports}
 								page={page}
-								device={device}
-								live
 								edit={editWidget}
+								device={device}
 							/>
+							<Button icon="edit" className="sop-preview-edit" onClick={edit}>
+								{__('Edit layout', 'siteorigin-panels')}
+							</Button>
 						</div>
-					</div>
-					{/* WordPress opens nested dialogs inside the parent modal context.
+					) : (
+						<div className="sop-board" data-so-menu="builder">
+							{tools(history)}
+							{notifications}
+							{canvas}
+						</div>
+					))}
+				{live && (
+					<Dialog
+						type="builder"
+						size="fullscreen"
+						title={__('Live editor', 'siteorigin-panels')}
+						close={() => expand(false)}
+						aside={
+							<>
+								<Tool
+									icon="columns"
+									label={__('Toggle editing panel', 'siteorigin-panels')}
+									aria-pressed={!collapsed}
+									onClick={() => collapse(!collapsed)}
+								/>
+								<Devices device={device} set={setDevice} />
+							</>
+						}
+						actions={
+							<>
+								<Button onClick={() => expand(false)}>
+									{__('Close', 'siteorigin-panels')}
+								</Button>
+								{save && (
+									<Button
+										icon="save"
+										tone="primary"
+										disabled={saving}
+										onClick={saveHost}
+									>
+										{__('Save changes', 'siteorigin-panels')}
+									</Button>
+								)}
+							</>
+						}
+					>
+						<div className={'sop-live' + (collapsed ? ' sop-live--full' : '')}>
+							{!collapsed && (
+								<aside
+									className="sop-live-editor sop-builder"
+									data-so-menu="builder"
+								>
+									{tools(history, true)}
+									{notifications}
+									{canvas}
+								</aside>
+							)}
+							<div className="sop-live-preview">
+								{collapsed && notifications}
+								<Preview
+									supports={supports}
+									page={page}
+									device={device}
+									live
+									edit={editWidget}
+								/>
+							</div>
+						</div>
+						{/* WordPress opens nested dialogs inside the parent modal context.
 					    Sibling modals dismiss each other. */}
-					{modal && renderModal(modal, history)}
-				</Dialog>
-			)}
-			{!live && modal && renderModal(modal, history)}
-		</div>
+						{modal && renderModal(modal, history)}
+					</Dialog>
+				)}
+				{!live && modal && renderModal(modal, history)}
+			</div>
+		</ExtensionContext.Provider>
 	);
 }

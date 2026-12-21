@@ -108,6 +108,7 @@ export function LayoutLibrary({ page, close, receive, paste }: LibraryInput) {
 	const replace = side === 'replace' && !!page.rows.length && selected?.kind === 'layout';
 	return (
 		<Dialog
+			type="prebuilt"
 			title={paste ? __('Paste', 'siteorigin-panels') : __('Layouts', 'siteorigin-panels')}
 			close={close}
 			size="large"
@@ -311,6 +312,7 @@ export function HistoryDialog({
 	const selected = history.entries[index];
 	return (
 		<Dialog
+			type="history"
 			title={__('History', 'siteorigin-panels')}
 			size="wide"
 			close={close}
@@ -389,6 +391,7 @@ export function MoveDialog({
 	const count = columnAt(page, target).widgets.length - (sameColumn(from, target) ? 1 : 0);
 	return (
 		<Dialog
+			type="move"
 			title={__('Move widget', 'siteorigin-panels')}
 			size="small"
 			close={close}

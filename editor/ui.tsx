@@ -1,3 +1,4 @@
+import { useDialogEvents, type DialogKind } from './extensions.ts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 const { __, sprintf } = wp.i18n;
 const { useRef } = wp.element;
@@ -94,6 +95,7 @@ export type SavePreference = {
 	busy: boolean;
 };
 type ModalProps = {
+	type?: DialogKind;
 	savePreference?: SavePreference;
 	title: string;
 	close: () => void;
@@ -104,7 +106,29 @@ type ModalProps = {
 	busy?: boolean;
 	classname?: string;
 };
+function DialogBody({
+	type = 'confirm',
+	title,
+	close,
+	children,
+}: Pick<ModalProps, 'type' | 'title' | 'close' | 'children'>) {
+	const ref = useDialogEvents(type, title, close);
+	return (
+		<div
+			className={
+				'sop sop-dialog wp-core-ui so-panels-dialog so-panels-dialog-' +
+				(type === 'widget' ? 'edit-widget' : type)
+			}
+			data-so-dialog={type}
+			ref={ref}
+		>
+			{children}
+		</div>
+	);
+}
+
 export function Dialog({
+	type,
 	title,
 	close,
 	children,
@@ -118,16 +142,17 @@ export function Dialog({
 	const Modal = wp.components.Modal;
 	const pending = useRef(busy);
 	pending.current = busy;
+	const dismiss = () => {
+		if (!pending.current) close();
+	};
 	return (
 		<Modal
 			className={'sop-modal sop-modal--' + size + ' ' + classname}
 			title={title}
 			shouldCloseOnClickOutside={false}
-			onRequestClose={() => {
-				if (!pending.current) close();
-			}}
+			onRequestClose={dismiss}
 		>
-			<div className="sop sop-dialog wp-core-ui" data-so-dialog="">
+			<DialogBody type={type} title={title} close={dismiss}>
 				<div className="sop-dialog__body" aria-busy={busy}>
 					{children}
 				</div>
@@ -158,7 +183,7 @@ export function Dialog({
 						<div className="sop-actions sop-main-actions">{actions}</div>
 					</div>
 				)}
-			</div>
+			</DialogBody>
 		</Modal>
 	);
 }

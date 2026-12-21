@@ -146,7 +146,12 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 	const compact =
 		categories.length > 6 || categories.reduce((sum, item) => sum + item.label.length, 0) > 88;
 	return (
-		<Dialog title={__('Add widget', 'siteorigin-panels')} size="wide" close={close}>
+		<Dialog
+			type="widgets"
+			title={__('Add widget', 'siteorigin-panels')}
+			size="wide"
+			close={close}
+		>
 			<div
 				className="sop-library"
 				onKeyDown={(event) => {
@@ -434,6 +439,7 @@ export function WidgetDialog({
 	}
 	return (
 		<Dialog
+			type="widget"
 			savePreference={readOnly ? undefined : savePreference}
 			size={isLayout ? 'wide' : 'large'}
 			title={

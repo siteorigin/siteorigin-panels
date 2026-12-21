@@ -1,0 +1,188 @@
+import type { Commands } from './builder.tsx';
+import { eventHub, type EventHub } from './events.ts';
+import { detached, record, type Data, type Page, type Target } from './layout.ts';
+
+function report(reason: unknown, event: string) {
+	// A third-party listener should not interrupt the surrounding editor
+	// transaction. Report it separately from content validation errors.
+	try {
+		wp.hooks?.doAction('siteorigin.panels.extensionError', reason, event);
+	} catch {
+		/* The error listener is itself an extension. */
+	}
+}
+export const subscriptions = () => eventHub(report);
+export const hub = subscriptions();
+
+export type Controller = EventHub & {
+	el?: HTMLElement;
+	$el?: unknown;
+	getData: () => unknown;
+	setData: (layout: unknown) => void;
+};
+
+export function builderModel(
+	events: EventHub,
+	getData: () => unknown,
+	setData: (value: unknown) => void,
+) {
+	return {
+		...events,
+		getPanelsData: getData,
+		loadPanelsData: setData,
+		get: (key: string) => (key === 'data' ? getData() : undefined),
+		set(key: string | Data, value?: unknown) {
+			if (key === 'data') setData(value);
+			else if (record(key) && Object.prototype.hasOwnProperty.call(key, 'data'))
+				setData(key.data);
+			return this;
+		},
+		toJSON: () => ({ data: getData() }),
+		refreshPanelsData: (args?: unknown) =>
+			events.trigger('refresh_panels_data', getData(), args),
+	};
+}
+
+export function editorView(clientId: string, api: React.MutableRefObject<Commands | null>) {
+	const events = subscriptions();
+	const getData = () => api.current?.getData();
+	const setData = (value: unknown) => api.current?.setData(value);
+	return {
+		...events,
+		clientId,
+		getData,
+		setData,
+		model: builderModel(events, getData, setData),
+		$: (target: unknown) => window.jQuery?.(target),
+		displayAddRowDialog: () => api.current?.addRow(),
+		displayAddWidgetDialog: () => api.current?.addWidget(),
+		displayAddPrebuiltDialog: () => api.current?.showLibrary(),
+		displayLiveEditor: () => api.current?.openLive(),
+		displayHistoryDialog: () => api.current?.showHistory(),
+		undo: () => api.current?.undo(),
+		redo: () => api.current?.redo(),
+		contentPreview: '',
+		layoutPreview: '',
+	};
+}
+
+const action = (name: string) =>
+	'siteorigin.panels.' + name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+export function extensionScope(owner: Controller) {
+	function emit(name: string, ...args: unknown[]) {
+		owner.trigger(name, ...args);
+		hub.trigger(name, ...args, owner);
+		try {
+			wp.hooks?.doAction(action(name), ...args, owner);
+		} catch (error) {
+			report(error, name);
+		}
+	}
+	function interested(name: string) {
+		return (
+			owner.hasListeners(name) ||
+			hub.hasListeners(name) ||
+			!!wp.hooks?.hasAction?.(action(name))
+		);
+	}
+	function documentEvent(name: string, ...args: unknown[]) {
+		try {
+			window.jQuery?.(document).trigger(name, args);
+		} catch (reason) {
+			report(reason, name);
+		}
+	}
+	return {
+		owner,
+		emit,
+		interested,
+		documentEvent,
+		loading: false,
+		grid: { current: null as HTMLDivElement | null },
+		root: { current: null as HTMLDivElement | null },
+		inserted: new Set<string>(),
+		resolve: null as ((key: string) => { page: Page; address: Target } | undefined) | null,
+		update: null as ((key: string, changes: Data) => void) | null,
+	};
+}
+export type Scope = ReturnType<typeof extensionScope>;
+export const ExtensionContext = wp.element.createContext<Scope | null>(null);
+
+export function extensionModel(data: Data | (() => Data), save?: (changes: Data) => void) {
+	const source = typeof data === 'function' ? data : () => data;
+	return {
+		get attributes() {
+			return detached(source());
+		},
+		get: (key: string) => detached(source()[key]),
+		has: (key: string) => Object.prototype.hasOwnProperty.call(source(), key),
+		toJSON: () => detached(source()),
+		set(key: string | Data, value?: unknown) {
+			const changes = typeof key === 'string' ? { [key]: value } : key;
+			if (record(changes) && save) save(detached(changes));
+			return this;
+		},
+	};
+}
+
+class DialogView {
+	readonly $el;
+	readonly events = subscriptions();
+	readonly on = this.events.on;
+	readonly once = this.events.once;
+	readonly off = this.events.off;
+	readonly trigger = this.events.trigger;
+	constructor(
+		readonly el: HTMLElement,
+		readonly builder: Controller,
+		readonly title: string,
+		readonly closeDialog: () => void,
+	) {
+		this.$el = window.jQuery?.(el);
+	}
+	$(selector: string) {
+		return window.jQuery?.(this.el)?.find(selector);
+	}
+}
+
+// Earlier integrations identify an open dialog with instanceof checks. The
+// adapter exposes the actual mounted element, never a second copy of a form.
+export const dialog = {
+	widgets: class extends DialogView {},
+	widget: class extends DialogView {},
+	row: class extends DialogView {},
+	cell: class extends DialogView {},
+	prebuilt: class extends DialogView {},
+	history: class extends DialogView {},
+	builder: class extends DialogView {},
+	confirm: class extends DialogView {},
+	move: class extends DialogView {},
+};
+export type DialogKind = keyof typeof dialog;
+
+export function useDialogEvents(type: DialogKind, title: string, close: () => void) {
+	const scope = wp.element.useContext(ExtensionContext);
+	const element = wp.element.useRef<HTMLDivElement>(null);
+	const latest = wp.element.useRef(close);
+	latest.current = close;
+	wp.element.useLayoutEffect(() => {
+		const body = element.current;
+		if (!body || !scope) return;
+		const frame = body.closest<HTMLElement>('.sop-modal') || body;
+		const view = new dialog[type](frame, scope.owner, title, () => latest.current());
+		scope.emit('add_dialog', view);
+		scope.documentEvent('add_dialog', view, scope.owner);
+		view.trigger('open_dialog');
+		view.trigger('open_dialog_complete');
+		scope.emit('open_dialog', view);
+		scope.documentEvent('open_dialog', view);
+		return () => {
+			view.trigger('close_dialog');
+			view.trigger('close_dialog_complete');
+			scope.emit('close_dialog', view);
+			view.off();
+		};
+	}, [scope, type]);
+	return element;
+}
