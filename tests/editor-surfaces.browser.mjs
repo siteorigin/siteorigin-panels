@@ -9,6 +9,7 @@ import { checkSiteEditor } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
+import { checkClassicFlex } from './browser/editor-flex.mjs';
 import {
 	checkClonedOrder,
 	checkDuplicateOrder,
@@ -16,6 +17,13 @@ import {
 	checkNumberedRows,
 	checkStoredOrder,
 } from './browser/editor-order.mjs';
+
+if (process.env.WP_TEST_CLASSIC_FLEX === '1')
+	test(
+		'Classic flex previews keep swapped columns and responsive order on English and Arabic sites',
+		{ skip, timeout: 160000 },
+		checkClassicFlex,
+	);
 
 if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 	for (const block of [false, true])
