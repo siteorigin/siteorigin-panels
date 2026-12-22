@@ -118,8 +118,10 @@ try {
 	$expect( strpos( $first, 'The coastal market' ) !== false && strpos( $first, 'Static store description' ) === false, 'WooCommerce did not render the shop layout.' );
 	$expect( $GLOBALS['post'] === $checkout, 'Store description changed the current post.' );
 	$card   = '';
-	$inside = static function () use ( &$card ) {
+	$inside = static function () use ( &$card, $expect ) {
 		$card = wc_format_content( 'A product card in the same archive section' );
+		$expect( strpos( Shop::single()->generate_shop_content( 'Old archive hook' ), 'The coastal market' ) !== false, 'Keep the original one-argument shop callback.' );
+		$expect( Shop::single()->generate_shop_content( '', '' ) === '', 'An explicit empty product field must stay empty.' );
 	};
 	add_action( 'woocommerce_archive_description', $inside, 12 );
 	try {

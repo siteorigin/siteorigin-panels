@@ -68,8 +68,10 @@ class Shop {
 		return $page && ! self::readablePage( $page->ID ) ? '' : $raw;
 	}
 
-	public function generate_shop_content( $content, $_raw_content = null ) {
-		$source = self::source( $_raw_content );
+	public function generate_shop_content( $content, $_raw_content = '' ) {
+		// A one-argument caller has no source to match. An explicit empty
+		// string from WooCommerce can belong to a different product.
+		$source = self::source( func_num_args() === 1 ? null : $_raw_content );
 		if ( ! $source ) {
 			return $content;
 		}
