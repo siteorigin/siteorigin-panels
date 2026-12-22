@@ -14,7 +14,7 @@ With WP-CLI on the path, or `WP_CLI_PHAR` set to an absolute PHAR path, the loca
 
 ## Testing a release ZIP in WordPress
 
-The runner checks the WordPress debug log after the PHP scripts and again after browser tests. A warning, notice or deprecation from Page Builder, Widgets Bundle or Premium fails the run even if the assertions passed. Fatal errors, parse errors, uncaught exceptions and database errors fail the run regardless of origin.
+The runner checks each script’s output as well as the WordPress debug log after PHP and browser tests. A warning, notice or deprecation from Page Builder, Widgets Bundle, Premium or a test run through WP-CLI’s `eval-file` command fails the run even when all assertions pass. Fatal errors, parse errors, uncaught exceptions and database errors fail the run regardless of origin.
 
 Use trusted, unconfigured WordPress archives and the SQLite Database Integration release from WordPress.org. Put these inputs in a separate directory. The runner does not download software or use an existing WordPress site.
 

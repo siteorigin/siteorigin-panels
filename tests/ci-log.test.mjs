@@ -19,6 +19,20 @@ test('WordPress package checks report diagnostics in all three SiteOrigin plugin
 	}
 });
 
+test('An eval-file test diagnostic fails even when PHP names WP-CLI and the script prints success', () => {
+	const path = "wp-cli/eval-command/src/EvalFile_Command.php(116) : eval()'d code on line 86";
+	const oldPHP =
+		'[21-Dec-2026 23:54:02 UTC] PHP Deprecated:  Function ReflectionType::__toString() is deprecated in phar:///tools/wp-cli.phar/vendor/' +
+		path;
+	const windows = 'Warning: unexpected field in C:\\cli\\' + path.replaceAll('/', '\\');
+	const cliNotice =
+		'PHP Notice: in /tools/wp-cli/eval-command/src/EvalFile_Command.php on line 42';
+	assert.deepEqual(
+		logProblems([cliNotice, oldPHP, windows, 'Success: 3 tests passed.'].join('\n')),
+		[oldPHP, windows],
+	);
+});
+
 test('Critical WordPress errors always fail while unrelated notices stay separate', () => {
 	const critical = [
 		'PHP Fatal error: missing callback',

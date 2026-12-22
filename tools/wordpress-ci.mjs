@@ -137,6 +137,10 @@ export function logProblems(contents) {
 			return true;
 		if (!/(?:Warning|Notice|Deprecated)/i.test(line)) return false;
 		const path = line.replaceAll('\\', '/');
+		// PHP reports eval-file warnings against the WP-CLI runner, outside
+		// the plugin directories, including for a successful assertion run.
+		if (/\/EvalFile_Command\.php\(\d+\)\s*:\s*eval\(\)'d code on line \d+/i.test(path))
+			return true;
 		return folders.some((folder) => path.includes(folder));
 	});
 }
@@ -246,6 +250,8 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser }) {
 				console.error('Failed ' + name);
 				throw err;
 			}
+			const problems = logProblems(output);
+			assert.equal(problems.length, 0, name + '\n' + problems.slice(0, 6).join('\n'));
 			if (name === 'abilities.php' && output.includes('does not include the Abilities API')) {
 				console.log(
 					'Skipped abilities.php because this WordPress release lacks the Abilities API.',
