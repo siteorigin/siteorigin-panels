@@ -1,6 +1,7 @@
 <?php
 /** Run with wp eval-file tests/block-writes.php --user=<administrator> on a disposable install. */
 
+use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\BlockInputs;
 use SiteOrigin\Panels\BlockSpans;
 use SiteOrigin\Panels\Blocks;
@@ -80,6 +81,47 @@ $doc     = array(
 );
 $expect( Widgets::clean( $fields ) === $fields, 'Bare ampersands, native types and rich text survive the write filter' );
 $expect( Widgets::clean( "Cape\0Town" ) === 'CapeTown', 'Nul characters are removed from plain strings' );
+$filteredFields = array();
+$observeFields  = static function ( $text ) use ( &$filteredFields ) {
+	$filteredFields[] = $text;
+	return $text;
+};
+add_filter( 'pre_kses', $observeFields );
+try {
+	$plainData = array(
+		'posts'  => $query,
+		'form'   => array( 'a=1&b=2', 'Bread & butter', null, 0, true, false, 1.25, '0', '海辺' ),
+		'object' => (object) array(
+			'search'  => 'morning&afternoon',
+			'choices' => array(),
+		),
+	);
+	$values    = Admin::kses_deep( $plainData );
+	$expect( $values['form'] === $plainData['form'] && $values['object'] instanceof stdClass && get_object_vars( $values['object'] ) === get_object_vars( $plainData['object'] ), 'Plain values must retain container and scalar types.' );
+	$expect( ! $filteredFields, 'Plain queries and typed data do not need HTML filtering.' );
+	wp_parse_str( $values['posts'], $parsedQuery );
+	$expect(
+		$parsedQuery === array(
+			'post_type' => 'post',
+			'tax_query' => 'category:forest',
+			'orderby'   => 'date',
+		),
+		'The second and third query keys lost their names.'
+	);
+	$richData = array(
+		'caption' => '<strong>Reading</strong>',
+		'other'   => array(
+			'source' => $escaped,
+			'text'   => 'Wind' . chr( 0 ) . 'ward',
+		),
+	);
+	$values   = Admin::kses_deep( $richData );
+	$expect( $values['caption'] === $richData['caption'] && $values['other']['text'] === 'Windward', 'Preserve permitted formatting and clean null bytes within a nested value.' );
+	$expect( $values['other']['source'] === $escaped, 'An entity already in the data must not be guessed back into a query separator.' );
+	$expect( in_array( $richData['caption'], $filteredFields, true ) && in_array( $escaped, $filteredFields, true ), 'Send markup and entities through the core content filter.' );
+} finally {
+	remove_filter( 'pre_kses', $observeFields );
+}
 $expect( BlockInputs::repair( $escaped ) === $query, 'Undo one core ampersand pass' );
 $expect( BlockInputs::repair( $escaped, $escaped ) === $escaped, 'Authored entities survive unchanged' );
 $expect( BlockInputs::repair( '<p>Salt &amp; pepper</p>' ) === '<p>Salt &amp; pepper</p>', 'Never decode HTML in a rich text field' );
