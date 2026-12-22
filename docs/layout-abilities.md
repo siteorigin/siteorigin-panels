@@ -15,6 +15,8 @@ Use these [WordPress abilities](https://developer.wordpress.org/apis/abilities-a
 | Only nested Layout blocks | Open their container in the editor. The ability cannot target a nested block. |
 | No Layout block or classic layout | An unindexed write creates a classic layout. |
 
+Use integers for post IDs and block indexes. Direct PHP integrations may also pass decimal form values such as `"042"` for post 42 and `"0"` for the first block. A missing or null index follows the table. An empty string, a fraction or a value with extra characters cannot select a block. Post IDs must be positive.
+
 ## Reviewing a proposed change
 
 An add-on can register a filter for `siteorigin_panels_layout_update_pre_write` with five arguments. The arguments are the current decision, a detached layout, the post ID, the storage type (`meta` or `block`) and the block index or null. Return the incoming decision to continue, false to stop or a `WP_Error` to explain a refusal. Edits to the detached layout are discarded. The filter also runs before an intentional classic layout deletion.

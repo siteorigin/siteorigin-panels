@@ -30,8 +30,16 @@ class Layouts {
 		);
 	}
 
-	public function get_layout_permissions_check( $request ) {
-		return current_user_can( 'edit_post', (int) $request['id'] ) ? true :
+	/** Direct PHP callers skip the REST and Abilities input schemas. */
+	public static function requested_post( $request, string $key ): int {
+		if ( ! is_array( $request ) && ! ( $request instanceof \ArrayAccess ) ) {
+			return 0;
+		}
+		return Layout::positiveInt( $request[ $key ] ?? null, true );
+	}
+
+	private function mayRead( int $id ) {
+		return $id && current_user_can( 'edit_post', $id ) ? true :
 			new \WP_Error(
 				'rest_cannot_read_layout',
 				__( 'You need editing access to view this layout.', 'siteorigin-panels' ),
@@ -39,13 +47,18 @@ class Layouts {
 			);
 	}
 
+	public function get_layout_permissions_check( $request ) {
+		return $this->mayRead( self::requested_post( $request, 'id' ) );
+	}
+
 	public function get_layout( $request ) {
-		$permission = $this->get_layout_permissions_check( $request );
+		$id         = self::requested_post( $request, 'id' );
+		$permission = $this->mayRead( $id );
 		if ( is_wp_error( $permission ) ) {
 			return $permission;
 		}
 		$sources = array();
-		$result  = $this->records( (int) $request['id'], $sources );
+		$result  = $this->records( $id, $sources );
 		if ( ! is_wp_error( $result ) ) {
 			foreach ( $sources as $key => $maps ) {
 				if ( $maps ) {
@@ -97,7 +110,7 @@ class Layouts {
 	}
 
 	public function read_layouts( $post_id ) {
-		return $this->records( (int) $post_id );
+		return $this->records( Layout::positiveInt( $post_id, true ) );
 	}
 
 	/** Keep the source container types separate from the PHP arrays consumed

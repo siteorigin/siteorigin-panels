@@ -130,23 +130,23 @@ class Abilities {
 		}
 	}
 
-	private function may( $input, string $verb ) {
-		$id = (int) ( $input['post_id'] ?? 0 );
+	private function may( int $id, string $verb ) {
 		return $id > 0 && current_user_can( 'edit_post', $id ) ? true :
 			new \WP_Error( "siteorigin_panels_cannot_{$verb}_layout", __( 'You need editing access to this post.', 'siteorigin-panels' ), array( 'status' => 403 ) );
 	}
 
 	public function layout_get_permission( $input ) {
-		return $this->may( $input, 'read' );
+		return $this->may( Layouts::requested_post( $input, 'post_id' ), 'read' );
 	}
 
 	public function layout_update_permission( $input ) {
-		return $this->may( $input, 'update' );
+		return $this->may( Layouts::requested_post( $input, 'post_id' ), 'update' );
 	}
 
 	public function layout_get( $input ) {
-		$allowed = $this->layout_get_permission( $input );
-		return is_wp_error( $allowed ) ? $allowed : Layouts::single()->read_layouts( $input['post_id'] );
+		$id      = Layouts::requested_post( $input, 'post_id' );
+		$allowed = $this->may( $id, 'read' );
+		return is_wp_error( $allowed ) ? $allowed : Layouts::single()->read_layouts( $id );
 	}
 
 	private function decline( int $id, string $reason, string $source = 'unsupported' ): array {
@@ -159,11 +159,11 @@ class Abilities {
 	}
 
 	public function layout_update( $input ) {
-		$allowed = $this->layout_update_permission( $input );
+		$id      = Layouts::requested_post( $input, 'post_id' );
+		$allowed = $this->may( $id, 'update' );
 		if ( is_wp_error( $allowed ) ) {
 			return $allowed;
 		}
-		$id   = (int) $input['post_id'];
 		$post = get_post( $id );
 		$doc  = $input['panels_data'] ?? null;
 		if ( ! $post || ! is_array( $doc ) ) {
@@ -321,6 +321,12 @@ class Abilities {
 		$id    = (int) $post->ID;
 		$one   = 1 === $block_count;
 		$index = $one && $block_index === null ? 0 : $block_index;
+		// Older PHP callers submit decimal form values, including zero.
+		// A failed conversion must never select the first block.
+		if ( is_string( $index ) && $index !== '' ) {
+			$digits = ltrim( $index, '0' );
+			$index  = $digits === '' ? 0 : Routes::readNumber( $digits, 1 );
+		}
 		if ( ! is_int( $index ) || $index < 0 || $index >= $block_count ) {
 			return $this->decline( $id, __( 'Choose a valid block_index from layout-get.', 'siteorigin-panels' ), $one ? 'block' : 'block-ambiguous' );
 		}
