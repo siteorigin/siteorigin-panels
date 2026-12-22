@@ -21,13 +21,13 @@ final class PortableBlocks {
 	);
 
 	public static function notice(): string {
-		return __( 'Some blocks load content when the page opens or need a plugin that is unavailable. Keep the layout or use the block editor to preserve these blocks.', 'siteorigin-panels' );
+		return __( 'Some blocks or widget shortcodes need a plugin to display their content. Keep the layout or use the block editor to preserve them.', 'siteorigin-panels' );
 	}
 
 	public static function contains( array $doc, int $depth = 0 ): bool {
 		foreach ( $doc['widgets'] ?? array() as $widget ) {
 			$class = Layout::widgetClass( Layout::info( $widget )['class'] ?? '' );
-			if ( Widgets::displayClass( $class ) === 'WP_Widget_Block' && self::live( $widget['content'] ?? null ) ) {
+			if ( WidgetShortcode::embedded( $widget ) || ( Widgets::displayClass( $class ) === 'WP_Widget_Block' && self::live( $widget['content'] ?? null ) ) ) {
 				return true;
 			}
 			if ( Layout::isBuilderWidget( $class ) && $depth < Layout::MAX_DEPTH ) {

@@ -214,7 +214,7 @@ class Renderer {
 				$html = $this->takeStyles( 'footer', true, $id ) . $html;
 			}
 		}
-		return apply_filters( 'siteorigin_panels_render', $html, $post_id, $GLOBALS['post'] ?? null );
+		return apply_filters( 'siteorigin_panels_render', WidgetShortcode::rendered( $html ), $post_id, $GLOBALS['post'] ?? null );
 	}
 
 	private function publicOnly(): bool {

@@ -96,6 +96,7 @@ final class Portable {
 	}
 
 	public static function safe( string $html ): string {
+		$html = WidgetShortcode::withoutSettings( $html );
 		$html = preg_replace( '/<!--.*?-->/s', '', Audience::text( Audience::markup( $html ) ) );
 		// Decimal entities can become WordPress shortcode placeholders when
 		// KSES runs again. Hex survives both the save and a second content pass.

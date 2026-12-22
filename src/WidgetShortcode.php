@@ -13,6 +13,55 @@ class WidgetShortcode {
 
 	public static function init() {
 		add_shortcode( 'siteorigin_widget', array( self::class, 'shortcode' ) );
+		// After blocks, before wptexturize can change the quotes on an
+		// unregistered shortcode. Leave registered tags for do_shortcode.
+		add_filter( 'the_content', array( self::class, 'pending' ), 9 );
+		// Let core run the active providers before checking for unhandled tags.
+		add_filter( 'the_content', array( self::class, 'readable' ), 12 );
+		add_filter( 'get_the_excerpt', array( self::class, 'readable' ), 12 );
+	}
+
+	/** Leave non-string filter values and editor source unchanged. */
+	public static function readable( $html ) {
+		return is_string( $html ) ? self::withoutSettings( $html ) : $html;
+	}
+
+	public static function withoutSettings( string $text ): string {
+		if ( stripos( $text, 'siteorigin_widget' ) === false ) {
+			return $text;
+		}
+		return ShortcodeCopies::withoutInputs( ShortcodeCopies::withoutBakery( $text ) );
+	}
+
+	/** Preserve active handlers for the outer content filter and original mirror APIs. */
+	public static function rendered( string $html ): string {
+		if ( stripos( $html, 'siteorigin_widget' ) === false || ! empty( $GLOBALS['SITEORIGIN_PANELS_POST_CONTENT_RENDER'] ) ) {
+			return $html;
+		}
+		if ( Seo::indexing() || ! doing_filter( 'the_content' ) ) {
+			return self::withoutSettings( $html );
+		}
+		return self::pending( $html );
+	}
+
+	public static function pending( $html ) {
+		if ( ! is_string( $html ) || stripos( $html, 'siteorigin_widget' ) === false ) {
+			return $html;
+		}
+		if ( ! shortcode_exists( 'siteorigin_widget_vc' ) ) {
+			$html = ShortcodeCopies::withoutBakery( $html );
+		}
+		return shortcode_exists( 'siteorigin_widget' ) ? $html : ShortcodeCopies::withoutInputs( $html );
+	}
+
+	public static function embedded( array $widget ): bool {
+		foreach ( array( 'title', 'text', 'content' ) as $key ) {
+			$value = $widget[ $key ] ?? null;
+			if ( is_string( $value ) && self::withoutSettings( $value ) !== $value ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static function add_filters() {

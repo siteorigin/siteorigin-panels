@@ -231,6 +231,8 @@ final class Conversion {
 			} elseif ( ! Widgets::resolve( $class, $widget ) ) {
 				/* translators: %s is a WordPress widget class name. */
 				$warnings[ $class ] = sprintf( __( 'The widget %s is unavailable. Its settings will be kept in layout formats.', 'siteorigin-panels' ), $class );
+			} elseif ( WidgetShortcode::embedded( $widget ) ) {
+				$warnings['legacy-shortcode'] = __( 'A SiteOrigin shortcode contains widget settings. The readable copy omits those settings. Keep the layout to preserve the live widget.', 'siteorigin-panels' );
 			} elseif ( Widgets::displayClass( $class ) === 'WP_Widget_Block' && PortableBlocks::live( $widget['content'] ?? null ) ) {
 				$warnings['live-block'] = PortableBlocks::notice();
 			} elseif ( Portable::widget( $class, Widgets::values( $widget ) ) === '' ) {

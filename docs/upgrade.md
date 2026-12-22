@@ -58,6 +58,14 @@ Older Widgets Bundle blocks inside a WordPress Block widget sometimes have only 
 
 If a Block widget contains an unreadable JSON comment, such as settings with a trailing comma, the original widget still holds the source. The preview and public page skip the affected block and continue rendering its siblings. Repair the settings in the widget to restore that block. WordPress 5.9 could otherwise fail while rendering the entire page.
 
+### Check older widget shortcodes before disabling plugins
+
+Some pages use `[siteorigin_widget_vc]` from WPBakery or `[siteorigin_widget]` from an early Page Builder copy. These shortcodes can contain the entire widget form, including old service settings. Page Builder omits those settings from new readable copies and automatic excerpts. It keeps the editable source. An HTML-only conversion cannot reproduce the live widget.
+
+Check the public page and a draft with the relevant plugins disabled on staging. A shortcode outside a refreshed copy can become ordinary text when every handler is off. Replace it with the intended public content before disabling the plugins on the live site. Treat layout exports, revisions and backups as private data.
+
+For an older Contact Form, check the reCAPTCHA and Turnstile settings before editing the form. Widgets Bundle 2 can use a server-managed reCAPTCHA key through `siteorigin_widgets_contact_recaptcha_secret`. Premium 2 accepts a matching key pair in the Cloudflare Turnstile add-on settings. Rotate any secret that was public and verify the form after the change. Refreshing a readable copy leaves the original keys and backups intact.
+
 ### Importing layouts with extension settings
 
 Classic keeps the same PHP arrays in `panels_data`. When an imported extension uses an empty object or a numbered object such as `{"0":"Coast"}`, the editor also records the positions of these objects in protected post meta `_so_panels_maps`. The record contains no widget values. WordPress revisions and the conversion backup keep it with the matching layout.

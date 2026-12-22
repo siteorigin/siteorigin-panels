@@ -65,7 +65,7 @@ final class Excerpts {
 					! is_string( $widget['text'] ?? null ) || $widget['text'] === '' ) {
 					continue;
 				}
-				$copy    = Audience::text( Audience::markup( $widget['text'] ) );
+				$copy    = Audience::text( Audience::markup( WidgetShortcode::withoutSettings( $widget['text'] ) ) );
 				$part    = get_extended( $copy );
 				$parts[] = $part['main'];
 				if ( $part['extended'] !== '' || $part['more_text'] !== '' || strpos( $copy, '<!--more-->' ) !== false ) {
