@@ -515,17 +515,38 @@ async function nestedControls(page) {
 	]);
 }
 
-async function addBundleFields(page, board) {
+// Small, distinct images let us tell a fallback thumbnail from a post's
+// featured image, and a slider background from its foreground on the front end.
+async function sidebarRecord(page, t, record) {
+	const stored = await page.evaluate(async ({ color, ...post }) => {
+		if (!color) return wp.apiFetch({ path: '/wp/v2/posts', method: 'POST', data: post });
+		const canvas = document.createElement('canvas');
+		canvas.width = 96;
+		canvas.height = 72;
+		const context = canvas.getContext('2d');
+		context.fillStyle = color;
+		context.fillRect(0, 0, canvas.width, canvas.height);
+		const body = new FormData();
+		body.append(
+			'file',
+			await new Promise((done) => canvas.toBlob(done)),
+			'sidebar-' + color + '.png',
+		);
+		return wp.apiFetch({ path: '/wp/v2/media', method: 'POST', body });
+	}, record);
+	assert.ok(Number.isInteger(stored.id) && stored.id > 0);
+	t.after(() => cli('post', 'delete', String(stored.id), '--force'));
+	return { id: stored.id, url: stored.source_url };
+}
+
+async function addBundleFields(page, board, t) {
 	const independent = ['SiteOrigin_Widget_Button_Widget', 'SiteOrigin_Widgets_ImageGrid_Widget'];
 	const active = await page.evaluate(
 		(names) => names.every((name) => window.SiteOriginWidgets?.hasWidget?.(name)),
 		independent,
 	);
 	if (!active) return;
-	const [file] = await page.evaluate(() =>
-		wp.apiFetch({ path: '/wp/v2/media?media_type=image&per_page=1' }),
-	);
-	if (!file) return;
+	const file = await sidebarRecord(page, t, { color: 'teal' });
 	const box = dialog(page);
 	const field = (name) => box.locator('[data-field="' + name + '"]');
 	const choose = async (widget) => {
@@ -565,40 +586,160 @@ async function addBundleFields(page, board) {
 	await field('alt').locator('input').fill('The headland');
 	await field('title').locator('input').fill('Rock pool');
 	await apply(page);
-	return file.id;
+	return file;
+}
+
+async function addSidebarSlides(page, board, t, file) {
+	const names = ['SiteOrigin_Widget_PostCarousel_Widget', 'SiteOrigin_Widget_Slider_Widget'];
+	const active = await page.evaluate(
+		(names) => names.every((name) => window.SiteOriginWidgets.hasWidget(name)),
+		names,
+	);
+	if (!active) {
+		t.diagnostic(
+			'Enable Post Carousel and Slider to check queries and two distinct media layers.',
+		);
+		return;
+	}
+	const background = await sidebarRecord(page, t, { color: 'coral' });
+	const article = (title, featured_media) =>
+		sidebarRecord(page, t, { title, status: 'publish', featured_media });
+	const south = await article('Southern shore', 0);
+	const north = await article('Northern headland', background.id);
+	const query = {
+		post_type: 'post',
+		post__in: south.id + ',' + north.id,
+		orderby: 'title',
+		order: 'ASC',
+		posts_per_page: '3',
+	};
+	// Add saved-style widget data to the live Layout. Edit one query setting
+	// and open the repeater without changing it, as on an existing sidebar.
+	await page.evaluate(
+		({ id, names, posts, foreground, background }) => {
+			const store = wp.data.select('core/block-editor');
+			const area = store.getBlocks().find((b) => b.attributes.id === id);
+			const [layout] = store.getBlocks(area.clientId);
+			const data = layout.attributes.panelsData;
+			const controls = [
+				{ posts, default_thumbnail: foreground, title: 'Headland notes' },
+				{ frames: [{ foreground_image: foreground, background_image: background }] },
+			].map((widget, i) => ({
+				...widget,
+				panels_info: { class: names[i], id: data.widgets.length + i, grid: 0, cell: 0 },
+			}));
+			wp.data.dispatch('core/block-editor').updateBlockAttributes(layout.clientId, {
+				panelsData: { ...data, widgets: [...data.widgets, ...controls] },
+			});
+		},
+		{
+			id,
+			names,
+			posts: new URLSearchParams(query).toString(),
+			foreground: file.id,
+			background: background.id,
+		},
+	);
+	const cards = board.locator('.sop-card-main');
+	await cards.nth(2).click();
+	const box = dialog(page);
+	await box.locator('.sowb-query > summary').click();
+	const perPage = box.getByLabel('Posts Per Load');
+	assert.equal(await perPage.inputValue(), query.posts_per_page);
+	query.posts_per_page = '4';
+	await perPage.fill(query.posts_per_page);
+	await apply(page);
+	await box.waitFor({ state: 'hidden' });
+	await cards.nth(3).click();
+	await box.locator('.sowb-item-title').first().click();
+	for (const layer of ['background_image', 'foreground_image'])
+		await box.locator('[data-field="' + layer + '"]').waitFor();
+	await apply(page);
+	await box.waitFor({ state: 'hidden' });
+	return { query, background };
+}
+
+async function siblingParagraph(page, content) {
+	await page.evaluate(
+		({ id, content }) => {
+			const editor = wp.data.select('core/block-editor');
+			const area = editor.getBlocks().find((block) => block.attributes.id === id);
+			const next = wp.data.dispatch('core/block-editor');
+			const [, sibling] = editor.getBlocks(area.clientId);
+			if (sibling) next.updateBlockAttributes(sibling.clientId, { content });
+			else
+				next.insertBlocks(
+					wp.blocks.createBlock('core/paragraph', { content }),
+					undefined,
+					area.clientId,
+				);
+		},
+		{ id, content },
+	);
 }
 
 async function checkBundleFields(page, t) {
 	const board = await blockBoard(page, true);
 	await control(board, 'One column').click();
-	const file = await addBundleFields(page, board);
+	const file = await addBundleFields(page, board, t);
 	if (!file) {
 		t.diagnostic(
-			'Enable Widgets Bundle Button and Image Grid and add one local image to include repeated field saves.',
+			'Enable Widgets Bundle Button and Image Grid to include repeated field saves.',
 		);
 		return;
 	}
+	await dialog(page).waitFor({ state: 'hidden' });
+	const slides = await addSidebarSlides(page, board, t, file);
+	await siblingParagraph(page, 'Day trips');
 	const save = async () => {
+		await page.waitForFunction(
+			() => wp.data.select('core/edit-widgets').getEditedWidgetAreas().length > 0,
+		);
 		await control(page, 'Update').click();
 		await page.waitForFunction(() => {
 			const widgets = wp.data.select('core/edit-widgets');
 			return !widgets.isSavingWidgetAreas() && !widgets.getEditedWidgetAreas().length;
 		});
 	};
-	const stored = async (expected) => {
-		const [button, grid] = await page.evaluate((id) => {
-			const editor = wp.data.select('core/block-editor');
-			const area = editor.getBlocks().find((block) => block.attributes.id === id);
-			const [block] = editor.getBlocks(area.clientId);
-			return block.attributes.panelsData.widgets;
-		}, id);
+	const inspect = ({ widgets, paragraph }, expected, text) => {
+		const [button, grid, carousel, slider] = widgets;
+		assert.equal(paragraph, text);
 		assert.equal(button.text, expected);
 		assert.equal(button.design.align, 'right');
 		assert.equal(button.design.font, 'Georgia');
 		assert.match(button.button_icon.icon_selected, /anchor/);
-		assert.equal(Number(grid.images[0].image), file);
+		assert.equal(Number(grid.images[0].image), file.id);
 		assert.equal(grid.images[0].alt, 'The headland');
 		assert.equal(grid.images[0].title, 'Rock pool');
+		if (!slides) return;
+		assert.equal(typeof carousel.posts, 'string');
+		const params = new URLSearchParams(carousel.posts);
+		for (const [key, expected] of Object.entries(slides.query))
+			assert.equal(params.get(key), expected, key);
+		assert.equal(Number(carousel.default_thumbnail), file.id);
+		assert.equal(Number(slider.frames[0].foreground_image), file.id);
+		assert.equal(Number(slider.frames[0].background_image), slides.background.id);
+	};
+	const stored = async (expected, text = 'Day trips') => {
+		// Checking the editor store alone can miss data that was dropped on
+		// one write, then filled in from memory on an unrelated later change.
+		const records = await page.evaluate(async (id) => {
+			const editor = wp.data.select('core/block-editor');
+			const area = editor.getBlocks().find((block) => block.attributes.id === id);
+			const read = ([block, sibling]) => ({
+				widgets: block.attributes.panelsData.widgets,
+				paragraph: String(sibling.attributes.content),
+			});
+			const active = read(editor.getBlocks(area.clientId));
+			const saved = await wp.apiFetch({
+				path: '/wp/v2/widgets?context=edit&sidebar=' + id + '&_fields=instance',
+			});
+			return [
+				active,
+				read(saved.flatMap(({ instance }) => wp.blocks.parse(instance.raw.content))),
+			];
+		}, id);
+		for (const record of records) inspect(record, expected, text);
 	};
 	await save();
 	await stored('Coast guide');
@@ -609,8 +750,12 @@ async function checkBundleFields(page, t) {
 	await apply(page);
 	await save();
 	await stored('Map and guide');
+	await siblingParagraph(page, 'Weekend walks');
+	await save();
+	await stored('Map and guide', 'Weekend walks');
 	await page.goto(url(''), { waitUntil: 'domcontentloaded' });
 	const root = page.locator('[data-test-sidebar]');
+	await root.getByText('Weekend walks', { exact: true }).waitFor();
 	const button = root.locator('.ow-button-align-right a');
 	assert.equal((await button.innerText()).trim(), 'Map and guide');
 	assert.equal(await button.locator('[data-sow-icon]').count(), 1);
@@ -618,6 +763,26 @@ async function checkBundleFields(page, t) {
 	const image = root.locator('.sow-image-grid-wrapper img');
 	assert.equal(await image.getAttribute('alt'), 'The headland');
 	assert.equal(await image.getAttribute('title'), 'Rock pool');
+	if (slides) {
+		assert.deepEqual(await root.locator('.sow-carousel-item-title a').allTextContents(), [
+			'Northern headland',
+			'Southern shore',
+		]);
+		assert.deepEqual(
+			await root
+				.locator('.sow-carousel-thumbnail img')
+				.evaluateAll((images) => images.map((img) => img.src)),
+			[slides.background.url, file.url],
+		);
+		assert.equal(
+			await root.locator('.sow-slider-foreground-image').getAttribute('src'),
+			file.url,
+		);
+		assert.equal(
+			await root.locator('.sow-slider-background-image').getAttribute('src'),
+			slides.background.url,
+		);
+	}
 	await blockBoard(page, false);
-	await stored('Map and guide');
+	await stored('Map and guide', 'Weekend walks');
 }
