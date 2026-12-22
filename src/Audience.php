@@ -208,6 +208,31 @@ final class Audience {
 			self::conditional( $parent->parsed_block['attrs']['siteoriginPremium'] ?? null ) );
 	}
 
+	/**
+	 * A pattern renders inside its host's loop. Look up the actual reference
+	 * before its dynamic children run and on direct WP_Block renders.
+	 */
+	public static function preRenderPattern( $html, $block, $parent = null ) {
+		if ( $html === '' || ( $block['blockName'] ?? '' ) !== 'core/block' ) {
+			return $html;
+		}
+		$id      = Layout::positiveInt( $block['attrs']['ref'] ?? null, true );
+		$pattern = $id ? get_post( $id ) : null;
+		if ( ! $pattern || $pattern->post_type !== 'wp_block' || $pattern->post_status !== 'publish' || $pattern->post_password !== '' ) {
+			return '';
+		}
+		$shared = doing_action( 'wpseo_head' ) || Seo::indexing();
+		if ( ( $shared || ! has_filter( 'siteorigin_premium_block_visible' ) ) && ( self::inherited( $parent ) ||
+			! empty( $block['_so_panels_conditional'] ) || self::conditional( $block['attrs']['siteoriginPremium'] ?? null ) ) ) {
+			return '';
+		}
+		if ( self::document( $id ) && ( $shared || ! has_filter( 'siteorigin_premium_document_visible' ) ||
+			! apply_filters( 'siteorigin_premium_document_visible', true, $pattern ) ) ) {
+			return '';
+		}
+		return $html;
+	}
+
 	public static function provider(): bool {
 		return has_filter( 'siteorigin_premium_block_visible' ) ||
 			( class_exists( 'SiteOrigin_Premium_Plugin_Toggle_Visibility_Page_Builder', false ) && shortcode_exists( 'toggle_visibility' ) );

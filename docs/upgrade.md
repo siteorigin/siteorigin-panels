@@ -167,6 +167,8 @@ For translated pages the draft keeps the source language and starts separately f
 
 Page Builder omits reader-specific and scheduled sections from shared HTML copies, generated excerpts and its search indexing output. A conditional Group also suppresses the nested Layout copy. Device-specific styling leaves the text available. A conditional section still exists in the editable data. Use WordPress permissions and appropriate content protection for private material. Display settings alone cannot provide access control.
 
+Check the visibility of synced patterns on a public page, including a pattern that contains another pattern. The referenced pattern can have its own audience. With Page Builder active, a stored rule without an active visibility provider suppresses the reference. The enclosing page and its public siblings can still render. If every plugin enforcing the rule is deactivated, core cannot interpret the SiteOrigin settings. Remove the reference from public pages or restrict those pages first, then clear any shared page caches and verify the signed-out result.
+
 On staging, check a signed-out visit, an allowed reader and a reader outside the intended role or schedule. Check each language separately. Inspect pages that predate the upgrade, including any saved copies in external caches, and refresh their portable copies before deactivating plugins. Pages with block-level visibility settings must retain the Layout block. A converted draft inherits document-level visibility rules. Handwritten content outside the layout and copies managed by other plugins need their own checks.
 
 ## Reinstalling Page Builder 2

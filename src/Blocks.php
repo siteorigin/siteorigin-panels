@@ -41,6 +41,9 @@ class Blocks {
 		add_action( 'init', array( $this, 'registerWrites' ), 99 );
 		add_filter( 'register_block_type_args', array( Audience::class, 'schema' ), 5 );
 		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5, 3 );
+		// Core's block style callbacks can clear a previous short-circuit.
+		add_filter( 'pre_render_block', array( Audience::class, 'preRenderPattern' ), PHP_INT_MAX, 3 );
+		add_filter( 'render_block_core/block', array( Audience::class, 'preRenderPattern' ), PHP_INT_MAX, 2 );
 		add_filter( 'siteorigin_premium_document_visibility_content', array( self::class, 'visibility' ), 10, 3 );
 		add_action( 'wp_head', array( $this, 'maybe_generate_layout_block_css' ) );
 		add_filter( 'wp_insert_post_data', array( $this, 'validate_post_data' ), 97, 3 );
