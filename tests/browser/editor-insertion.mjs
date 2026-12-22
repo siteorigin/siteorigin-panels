@@ -412,11 +412,8 @@ test(
 		);
 		assert.match(await by('first').getAttribute('aria-label'), /Cliffs/);
 		assert.deepEqual(await getBlocks(page), before);
-		const metadata = await page.evaluate(
-			(name) => !!wp.blocks.getBlockType(name).attributes.metadata,
-			blockName,
-		);
-		if (!metadata) return;
+		// Older editors preserve imported metadata but have no Rename command.
+		if (!(await row(first).getByRole('link', { name: first }).count())) return;
 		await row(first).getByRole('button', { name: 'Options' }).first().click();
 		await page
 			.getByRole('menuitem', { name: /^Rename/ })
@@ -446,20 +443,27 @@ test(
 	{ skip, timeout: 76000 },
 	async (t) => {
 		const { page, board: draft } = await start(t);
+		const metadata = {
+			layout: { name: 'Ferries', route: { open: false, stops: ['Cliffs'] } },
+			group: { name: 'Timetable' },
+			paragraph: { route: { priority: 0 } },
+		};
 		await page.evaluate(
-			({ route, blockName, title }) => {
+			({ route, blockName, title, metadata }) => {
 				const make = wp.blocks.createBlock;
-				const item = make(blockName, { panelsData: route });
-				const group = make('core/group', {}, [
+				const item = make(blockName, { panelsData: route, metadata: metadata.layout });
+				const group = make('core/group', { metadata: metadata.group }, [
 					item,
-					make('core/paragraph', { content: 'Open water' }),
+					make('core/paragraph', { content: 'Open water', metadata: metadata.paragraph }),
 				]);
+				// Exercise the older Group schema as well as the current one.
+				delete group.attributes.layout;
 				wp.data.dispatch('core/editor').editPost({ title });
 				wp.data
 					.dispatch('core/block-editor')
 					.insertBlocks([make('core/paragraph', { content: 'Evening ferry' }), group]);
 			},
-			{ route, blockName, title },
+			{ route, blockName, title, metadata },
 		);
 		await draft.waitFor();
 		const id = await saveBlock(page);
@@ -480,12 +484,18 @@ test(
 					before: wp.blocks.serialize(before),
 					after: wp.blocks.serialize(after),
 					layout: wp.blocks.serialize(block),
+					metadata: {
+						layout: block.attributes.metadata,
+						group: group.attributes.metadata,
+						paragraph: after.attributes.metadata,
+					},
 					widgets: block.attributes.panelsData.widgets,
 					dirty: wp.data.select('core/editor').isEditedPostDirty(),
 				};
 			});
 		await show();
 		const saved = await snapshot();
+		assert.deepEqual(saved.metadata, metadata);
 		assert.equal(saved.dirty, false);
 		assert.equal(saved.widgets[1].panels_info.read_only, true);
 		assert.deepEqual(saved.widgets[2].region, route.widgets[2].region);
@@ -561,6 +571,7 @@ test(
 		await gutenberg(page, id);
 		await show();
 		const restored = await snapshot();
+		assert.deepEqual(restored.metadata, metadata);
 		assert.equal(restored.widgets[0].title, 'Last ferry');
 		assert.deepEqual(restored.widgets.slice(1), saved.widgets.slice(1));
 		assert.equal(restored.before, saved.before);
