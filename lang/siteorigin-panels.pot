@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T00:40:15+00:00\n"
+"POT-Creation-Date: 2026-12-22T01:02:15+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -46,56 +46,80 @@ msgstr ""
 msgid "Read and edit responsive page layouts."
 msgstr ""
 
-#: src/Abilities.php:90
+#: src/Abilities.php:40
+msgid "ID of the post or page containing the layout. You need permission to edit it."
+msgstr ""
+
+#. translators: 1: read ability, 2: row list, 3: cell list, 4: cell row index, 5: widget list, 6: widget row index, 7: widget cell index.
+#: src/Abilities.php:48
+#, php-format
+msgid "Use the complete layout from %1$s. Keep the %2$s, %3$s and %5$s lists. Each cell needs a numeric %4$s pointing to a row. Each widget needs numeric %6$s and %7$s values pointing to that row and a cell in it."
+msgstr ""
+
+#. translators: 1: read ability, 2: JSON null value.
+#: src/Abilities.php:63
+#, php-format
+msgid "Use the zero-based block index from %1$s to select a top-level Layout block. Use %2$s for a classic layout, including on a page with both kinds of layout. A single block without a classic layout needs no index."
+msgstr ""
+
+#: src/Abilities.php:110
 msgid "Get a layout"
 msgstr ""
 
-#: src/Abilities.php:90
+#: src/Abilities.php:110
 msgid "Update a layout"
 msgstr ""
 
-#: src/Abilities.php:92
+#: src/Abilities.php:112
 msgid "Read the post layout and each top-level SiteOrigin Layout Block in order."
 msgstr ""
 
-#: src/Abilities.php:93
-msgid "Replace one layout. Use the block index from layout-get when there is more than one layout."
+#: src/Abilities.php:113
+msgid "Replace one complete layout. Read it with layout-get first, keep each widget in a valid row and cell, and return the matching block index."
 msgstr ""
 
-#: src/Abilities.php:115
+#: src/Abilities.php:135
 msgid "You need editing access to this post."
 msgstr ""
 
-#: src/Abilities.php:149
+#: src/Abilities.php:169
 msgid "Provide a post and a layout object."
 msgstr ""
 
-#: src/Abilities.php:162
+#: src/Abilities.php:182
 msgid "Select an existing top-level layout."
 msgstr ""
 
-#: src/Abilities.php:217
+#: src/Abilities.php:237
 msgid "The submitted widgets could not be read. Your layout was kept."
 msgstr ""
 
-#: src/Abilities.php:230
+#: src/Abilities.php:250
 msgid "Choose an existing post."
 msgstr ""
 
-#: src/Abilities.php:234
+#: src/Abilities.php:254
 msgid "Recover the unreadable layout before updating it."
 msgstr ""
 
-#: src/Abilities.php:261
+#: src/Abilities.php:281
 msgid "Choose a valid block_index from layout-get."
 msgstr ""
 
-#: src/Abilities.php:292
+#: src/Abilities.php:312
 msgid "The selected layout is no longer present."
 msgstr ""
 
-#: src/Abilities.php:309
+#: src/Abilities.php:329
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
+msgstr ""
+
+#: src/Abilities.php:338
+msgid "WordPress could not save the Layout block."
+msgstr ""
+
+#: src/Abilities.php:342
+msgid "The saved Layout block differs from your update. Reload the page before editing it again."
 msgstr ""
 
 #: src/Admin.php:361
