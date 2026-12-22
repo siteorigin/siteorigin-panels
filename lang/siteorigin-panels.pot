@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T02:18:38+00:00\n"
+"POT-Creation-Date: 2026-12-22T02:37:52+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -249,7 +249,7 @@ msgid "None"
 msgstr ""
 
 #: src/builtins.php:99
-#: src/builtins.php:219
+#: src/builtins.php:225
 #: src/Historic.php:67
 #: src/legacy-widgets.php:282
 #: src/loop-helper.php:17
@@ -280,29 +280,29 @@ msgstr ""
 msgid "Show a list of posts using a template from this theme."
 msgstr ""
 
-#: src/builtins.php:212
+#: src/builtins.php:218
 #: src/loop-helper.php:21
 #: assets/editor.js:6
 msgid "Template"
 msgstr ""
 
-#: src/builtins.php:213
+#: src/builtins.php:219
 #: src/loop-helper.php:22
 #: assets/editor.js:6
 msgid "Title and excerpt"
 msgstr ""
 
-#: src/builtins.php:220
+#: src/builtins.php:226
 #: src/loop-helper.php:27
 msgid "Posts query"
 msgstr ""
 
-#: src/builtins.php:221
+#: src/builtins.php:227
 #: assets/editor.js:6
 msgid "Additional query arguments"
 msgstr ""
 
-#: src/builtins.php:235
+#: src/builtins.php:241
 #: src/loop-helper.php:31
 #: assets/editor.js:6
 msgid "Follow the more tag"
