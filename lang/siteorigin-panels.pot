@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T05:12:21+00:00\n"
+"POT-Creation-Date: 2026-12-22T05:34:24+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -134,24 +134,24 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:389
+#: src/Admin.php:411
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:416
+#: src/Admin.php:438
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:420
+#: src/Admin.php:442
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:423
+#: src/Admin.php:445
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:453
+#: src/Admin.php:475
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
@@ -432,80 +432,84 @@ msgstr ""
 msgid "This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy."
 msgstr ""
 
-#. translators: %s is the original post title.
-#: src/Conversion.php:219
-#, php-format
-msgid "%s (conversion draft)"
-msgstr ""
-
-#: src/Conversion.php:247
-#: src/Conversion.php:472
+#: src/Conversion.php:221
+#: src/Conversion.php:465
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:250
-#: src/Conversion.php:475
+#: src/Conversion.php:224
+#: src/Conversion.php:468
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:281
+#: src/Conversion.php:255
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
-#: src/Conversion.php:324
+#: src/Conversion.php:292
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:328
+#: src/Conversion.php:296
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
-#: src/Conversion.php:330
+#: src/Conversion.php:298
 msgid "A SiteOrigin shortcode contains widget settings. The readable copy omits those settings. Keep the layout to preserve the live widget."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:335
+#: src/Conversion.php:303
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:358
+#: src/Conversion.php:322
+msgid "WordPress kept the unfinished conversion draft. Review the draft list before trying again."
+msgstr ""
+
+#: src/Conversion.php:351
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:361
+#: src/Conversion.php:354
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:364
+#: src/Conversion.php:357
 msgid "This action requires a separate draft for review."
 msgstr ""
 
-#: src/Conversion.php:367
+#: src/Conversion.php:360
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:370
+#: src/Conversion.php:363
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:373
+#: src/Conversion.php:366
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:378
+#: src/Conversion.php:371
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:420
+#: src/Conversion.php:413
 msgid "There is no readable static content to save."
 msgstr ""
 
-#: src/Conversion.php:468
+#: src/Conversion.php:461
 msgid "Another save operation changed the conversion draft. The draft was discarded and the source page was kept."
+msgstr ""
+
+#. translators: %s is the original post title.
+#: src/ConversionDraft.php:44
+#, php-format
+msgid "%s (conversion draft)"
 msgstr ""
 
 #. translators: %d is the number of separate Widgets Bundle blocks in this document.
@@ -757,53 +761,53 @@ msgstr ""
 msgid "View the live page to see this Ditty ticker."
 msgstr ""
 
-#: src/Documents.php:96
-msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
-msgstr ""
-
-#: src/Documents.php:105
+#: src/Documents.php:94
 msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
-#: src/Documents.php:120
+#: src/Documents.php:110
+msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
+msgstr ""
+
+#: src/Documents.php:169
 #: src/ReviewedContent.php:61
 msgid "You cannot change this document."
 msgstr ""
 
-#: src/Documents.php:123
+#: src/Documents.php:172
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:202
+#: src/Documents.php:251
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:228
-#: src/Documents.php:235
+#: src/Documents.php:277
+#: src/Documents.php:284
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:262
+#: src/Documents.php:311
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:292
+#: src/Documents.php:341
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:299
+#: src/Documents.php:348
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:307
+#: src/Documents.php:356
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:316
+#: src/Documents.php:365
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:328
+#: src/Documents.php:377
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -1919,7 +1923,7 @@ msgstr ""
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
-#: src/Revisions.php:86
+#: src/Revisions.php:95
 msgid "Page Builder layout"
 msgstr ""
 
