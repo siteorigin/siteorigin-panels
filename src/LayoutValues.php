@@ -52,7 +52,7 @@ final class LayoutValues {
 				}
 				// Retain the object until its children have been visited.
 				$seen[ $identity ] = $item;
-				$item              = (array) $item;
+				$item              = get_object_vars( $item );
 				self::checkArrays( $item );
 			}
 			if ( ! is_array( $item ) ) {
@@ -101,19 +101,69 @@ final class LayoutValues {
 
 	/** Rebuild containers with fresh value slots, retaining stdClass semantics. */
 	public static function copy( $value, bool $filter ) {
-		return self::rebuild( $value, $filter, false );
+		return self::rebuild( $value, $filter ? 'clean' : 'copy' );
 	}
 
-	/** Project a plain JSON tree for display without asking objects to serialize themselves. */
-	public static function arrays( $value ) {
+	/**
+	 * A metadata read creates fresh objects. Compare their properties while
+	 * retaining strict scalar types, container types and storage order.
+	 */
+	public static function sameStored( $left, $right ): bool {
+		if ( $left === $right ) {
+			return true;
+		}
+		if ( ! is_array( $left ) || ! is_array( $right ) || count( $left ) !== count( $right ) ) {
+			return false;
+		}
 		try {
-			return self::rebuild( $value, false, true );
+			$items = self::visit( $left );
+			foreach ( self::visit( $right ) as $part ) {
+				if ( $part !== $items->current() || is_object( $part[2] ) || is_resource( $part[2] ) ) {
+					return false;
+				}
+				$items->next();
+			}
+			return ! $items->valid();
+		} catch ( \UnexpectedValueException $error ) {
+			return false;
+		}
+	}
+
+	/**
+	 * wp_slash() walks arrays, while metadata writes also unslash object
+	 * properties in place. Supply a detached tree with every string escaped.
+	 */
+	public static function forMetadata( $value, &$objects = null ) {
+		$objects = false;
+		try {
+			return self::rebuild( $value, 'metadata', $objects );
 		} catch ( WriteAborted $error ) {
 			return null;
 		}
 	}
 
-	private static function rebuild( $value, bool $filter, bool $arrays ) {
+	/** A cast on PHP 7.0 and 7.1 leaves numeric properties inaccessible. */
+	public static function objectFrom( array $properties ): \stdClass {
+		if ( PHP_VERSION_ID >= 70200 ) {
+			return (object) $properties;
+		}
+		$value = new \stdClass();
+		foreach ( $properties as $name => $item ) {
+			$value->{ (string) $name} = $item;
+		}
+		return $value;
+	}
+
+	/** Project a plain JSON tree for display without asking objects to serialize themselves. */
+	public static function arrays( $value ) {
+		try {
+			return self::rebuild( $value, 'arrays' );
+		} catch ( WriteAborted $error ) {
+			return null;
+		}
+	}
+
+	private static function rebuild( $value, string $mode, &$objects = null ) {
 		$parents = array();
 		$group   = array();
 		try {
@@ -125,11 +175,16 @@ final class LayoutValues {
 					continue;
 				}
 				if ( $type === self::END ) {
-					$item  = $item && ! $arrays ? (object) $group : $group;
+					if ( $item ) {
+						$objects = true;
+					}
+					$item  = $item && $mode !== 'arrays' ? self::objectFrom( $group ) : $group;
 					$group = array_pop( $parents );
-				} elseif ( ! $filter && ( is_object( $item ) || is_resource( $item ) ) ) {
+				} elseif ( $mode !== 'clean' && ( is_object( $item ) || is_resource( $item ) ) ) {
 					self::unsupported();
-				} elseif ( $filter && is_string( $item ) ) {
+				} elseif ( $mode === 'metadata' && is_string( $item ) ) {
+					$item = wp_slash( $item );
+				} elseif ( $mode === 'clean' && is_string( $item ) ) {
 					$item = Widgets::clean( $item );
 				}
 				$group[ $name ] = $item;

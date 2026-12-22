@@ -323,7 +323,9 @@ class Admin {
 			if ( ! is_array( $data ) && ! is_string( $data ) ) {
 				return;
 			}
-			update_metadata( 'post', $revision, 'panels_data', wp_slash( $data ) );
+			if ( ! Documents::snapshot( $revision, $data ) ) {
+				return;
+			}
 		}
 		if ( $hasLayout && ! metadata_exists( 'post', $revision, Sources::ARCHIVED ) && get_post_meta( $parent, Sources::ARCHIVED, true ) ) {
 			update_metadata( 'post', $revision, Sources::ARCHIVED, 1 );

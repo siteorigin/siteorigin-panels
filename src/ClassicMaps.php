@@ -28,7 +28,7 @@ final class ClassicMaps {
 			$next = self::walk( $child, $indexes, $position, $capture, $depth + 1 );
 			if ( ! $capture ) {
 				$map           = ! $list && isset( $indexes[ $index ] ) && $next === array_values( $next );
-				$items[ $key ] = $map ? (object) $next : $next;
+				$items[ $key ] = $map ? LayoutValues::objectFrom( $next ) : $next;
 			}
 		}
 		return $items;

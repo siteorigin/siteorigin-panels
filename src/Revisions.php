@@ -30,7 +30,7 @@ class Revisions {
 	}
 
 	public function changed( $changed, $last, $post ) {
-		return $changed || get_post_meta( $post->ID, 'panels_data', true ) !== get_post_meta( $last->ID, 'panels_data', true ) ||
+		return $changed || ! LayoutValues::sameStored( get_post_meta( $post->ID, 'panels_data', true ), get_post_meta( $last->ID, 'panels_data', true ) ) ||
 			get_post_meta( $post->ID, Sources::ARCHIVED, true ) !== get_post_meta( $last->ID, Sources::ARCHIVED, true ) ||
 			ClassicMaps::read( $post->ID, get_post_meta( $post->ID, 'panels_data', true ) ) !==
 			ClassicMaps::read( $last->ID, get_post_meta( $last->ID, 'panels_data', true ) );

@@ -85,12 +85,12 @@ final class BlockSpans {
 			}
 		}
 		if ( $object ) {
-			return (object) $clean;
+			return LayoutValues::objectFrom( $clean );
 		}
 		if ( $depth && $source instanceof \stdClass && ( ! $clean || array_key_exists( 0, $keys ) ) &&
 			array_keys( $clean ) === array_keys( $keys ) ) {
 			$changed = true;
-			return (object) $clean;
+			return LayoutValues::objectFrom( $clean );
 		}
 		return $clean;
 	}

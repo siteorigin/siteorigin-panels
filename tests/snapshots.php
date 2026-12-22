@@ -3,7 +3,9 @@
 use SiteOrigin\Panels\Abilities;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\BeforeWrite;
+use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\LayoutChanges;
+use SiteOrigin\Panels\LayoutValues;
 use SiteOrigin\Panels\WidgetSnapshots;
 use SiteOrigin\Panels\WriteAborted;
 
@@ -104,6 +106,47 @@ $extend = static function ( $data ) use ( $embed ) {
 	return $data;
 };
 try {
+	// A PHP add-on can attach plain objects to a classic layout. Each read
+	// creates new instances. Backslashes must survive that round trip too.
+	$plain                          = $doc;
+	$path                           = 'Buoy \\North\\B · O\'Brien \\ 風';
+	$plain['widgets'][0]['content'] = 'Lighthouse';
+	$plain['widgets'][0]['panels_info']['survey']                = (object) array(
+		'path'   => $path,
+		'branch' => (object) array( 'notes' => array( $path, 0, true, null ) ),
+		'series' => json_decode( '{"0":"Marker","01":"Station","2":{}}' ),
+	);
+	$plain['widgets'][0]['panels_info']['survey']->series->{'0'} = $path;
+	$reviewed = null;
+	$inspect  = static function ( $ok, $layout ) use ( &$reviewed ) {
+		$reviewed = serialize( $layout );
+		$layout['widgets'][0]['panels_info']['survey']->branch->notes[0] = 'Changed at review';
+		return $ok;
+	};
+	add_filter( 'siteorigin_panels_layout_update_pre_write', $inspect, 10, 2 );
+	try {
+		$edit( $plain );
+	} finally {
+		remove_filter( 'siteorigin_panels_layout_update_pre_write', $inspect );
+	}
+	$stored = get_post_meta( $id, 'panels_data', true );
+	$expect( $reviewed === serialize( $stored ) && $stored['widgets'][0]['panels_info']['survey']->path === $path, 'Persisted object settings must match the pre-write values.' );
+	$expect( $plain['widgets'][0]['panels_info']['survey']->branch->notes[0] === $path, 'The original PHP object was modified.' );
+	$series = $stored['widgets'][0]['panels_info']['survey']->series;
+	$expect( $series->{'0'} === $path && $series->{'01'} === 'Station' && $series->{'2'} instanceof stdClass, 'Numeric map properties must remain readable.' );
+	$expect( LayoutValues::sameStored( array( $series ), array( clone $series ) ), 'Object identity must not invalidate a revision.' );
+	$expect( ! LayoutValues::sameStored( array( $series ), array( get_object_vars( $series ) ) ), 'Do not conflate objects and arrays.' );
+	$expect( ! LayoutValues::sameStored( array( $series, 0 ), array( clone $series, false ) ), 'Do not conflate zero and false.' );
+	$expect( ! LayoutValues::sameStored( array( $series, 0 ), array_reverse( array( clone $series, 0 ), true ) ), 'Keep storage order significant.' );
+	$revisions = array_keys( wp_get_post_revisions( $id ) );
+	$edit( $stored );
+	$expect( array_keys( wp_get_post_revisions( $id ) ) === $revisions, 'A repeated read and write created a redundant revision.' );
+	$revision = _wp_put_post_revision( $id );
+	$expect( $revision && ! is_wp_error( $revision ) && serialize( get_post_meta( $revision, 'panels_data', true ) ) === $reviewed, 'The revision must retain slashes inside an object.' );
+	$expect( Documents::write( $id, null, 'Lighthouse copy', true ) === $id, 'Back up a classic document with plain objects.' );
+	$expect( Documents::restore( $id ) === $id && serialize( get_post_meta( $id, 'panels_data', true ) ) === $reviewed, 'Restore the original metadata from the conversion backup.' );
+	$expect( Documents::write( $id, $doc, '' ) === $id, 'Replace the original before restoring a revision.' );
+	$expect( ! is_wp_error( Documents::restoreRevision( $id, $revision ) ) && serialize( get_post_meta( $id, 'panels_data', true ) ) === $reviewed, 'Restore the original metadata from the WordPress revision.' );
 	foreach ( array( 'meta', 'block' ) as $storage ) {
 		if ( $storage === 'meta' ) {
 			update_post_meta( $id, 'panels_data', wp_slash( $doc ) );

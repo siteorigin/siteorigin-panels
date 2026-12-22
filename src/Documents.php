@@ -46,13 +46,28 @@ final class Documents {
 			delete_post_meta( $id, 'panels_data' );
 			return ! metadata_exists( 'post', $id, 'panels_data' );
 		}
-		update_post_meta( $id, 'panels_data', wp_slash( $value ) );
-		return get_post_meta( $id, 'panels_data', true ) === $value;
+		return self::store( $id, 'panels_data', $value );
 	}
 
-	private static function backup( int $id, $value ): bool {
-		update_post_meta( $id, self::BACKUP, wp_slash( $value ) );
-		return get_post_meta( $id, self::BACKUP, true ) === $value;
+	/** @internal A revision's metadata belongs to the revision itself. */
+	public static function snapshot( int $revision, $data ): bool {
+		return wp_is_post_revision( $revision ) && self::store( $revision, 'panels_data', $data );
+	}
+
+	private static function store( int $id, string $key, $value ): bool {
+		$prepared = LayoutValues::forMetadata( $value, $objects );
+		if ( $prepared === null ) {
+			return false;
+		}
+		if ( $objects && ! metadata_exists( 'post', $id, $key ) ) {
+			// update_metadata() delegates a missing key to add_metadata()
+			// after unslashing each shared object. Add once to avoid a
+			// second unslash on those properties.
+			add_metadata( 'post', $id, $key, $prepared, true );
+		} else {
+			update_metadata( 'post', $id, $key, $prepared );
+		}
+		return LayoutValues::sameStored( get_post_meta( $id, $key, true ), $value );
 	}
 
 	private static function archive( int $id, bool $archived ): bool {
@@ -113,15 +128,15 @@ final class Documents {
 		} elseif ( $copies ) {
 			$body = $copies->html();
 		}
-		$before = self::read( $id );
-		$prior  = $before['maps'] ?? array();
+		$before      = self::read( $id );
+		$prior       = $before['maps'] ?? array();
+		$metaChanged = ! LayoutValues::sameStored( $before['layout'], $layout ?? '' );
 		if ( $layout === null ) {
 			$maps = array();
 		} elseif ( $maps === null ) {
-			$maps = $before['layout'] === $layout ? $prior :
+			$maps = ! $metaChanged ? $prior :
 				ClassicMaps::capture( $layout, ClassicMaps::source( $before['layout'], $prior ) );
 		}
-		$metaChanged = $before['layout'] !== ( $layout ?? '' );
 		$bodyChanged = $body !== null && $body !== $before['content'];
 		if ( ! $metaChanged && ! $bodyChanged && $prior === $maps ) {
 			return $id;
@@ -140,7 +155,7 @@ final class Documents {
 				'time'  => time(),
 				'after' => self::fingerprint( $id, $target ),
 			);
-			if ( ! self::backup( $id, $backup ) ) {
+			if ( ! self::store( $id, self::BACKUP, $backup ) ) {
 				return new \WP_Error( 'so_backup_failed', __( 'Could not store the previous document. Conversion stopped.', 'siteorigin-panels' ) );
 			}
 		}
@@ -150,7 +165,7 @@ final class Documents {
 		$metaWritten = false;
 		try {
 			wp_save_post_revision( $id );
-			if ( $snapshot && ( self::read( $id ) !== $before || ! self::matches( $id, $backup, $target ) || get_post_meta( $id, self::BACKUP, true ) !== $backup ) ) {
+			if ( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) {
 				return new \WP_Error( 'so_conversion_stale', __( 'The page changed during conversion. Review the latest version first.', 'siteorigin-panels' ) );
 			}
 			$metaWritten = $metaChanged || $maps !== $prior;
@@ -201,11 +216,11 @@ final class Documents {
 					}
 					ClassicMaps::store( $id, $before['layout'], $prior );
 				}
-				if ( $snapshot && get_post_meta( $id, self::BACKUP, true ) === $backup ) {
+				if ( $snapshot && LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) {
 					if ( $oldBackup === '' ) {
 						delete_post_meta( $id, self::BACKUP );
 					} else {
-						self::backup( $id, $oldBackup );
+						self::store( $id, self::BACKUP, $oldBackup );
 					}
 				}
 			}
