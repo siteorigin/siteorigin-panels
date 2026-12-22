@@ -1,5 +1,7 @@
 # Checking a Page Builder release
 
+Use the [2.39 test index](prior-tests.md) to find the version 3 checks for a historical behavior and the [decision history](history.md) to see why that behavior matters.
+
 Install Node 22.14 or newer, npm, Composer and a current PHP CLI with DOM, JSON, mbstring, XML and SQLite support. On a developer machine, install the locked dependencies once. The build uses WordPress's own copy of React on the site.
 
 ```sh
