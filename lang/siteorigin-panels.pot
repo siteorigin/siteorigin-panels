@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T06:43:35+00:00\n"
+"POT-Creation-Date: 2026-12-22T08:07:17+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -202,7 +202,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:405
+#: src/Blocks.php:410
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -943,7 +943,7 @@ msgstr ""
 msgid "Dismiss this notice"
 msgstr ""
 
-#: src/Excerpts.php:110
+#: src/Excerpts.php:128
 msgid "Read More"
 msgstr ""
 
@@ -2626,6 +2626,10 @@ msgstr ""
 msgid "Add SiteOrigin Layout"
 msgstr ""
 
+#: assets/editor.js:1
+msgid "Page Builder accepts clipboard items up to 16 MiB."
+msgstr ""
+
 #: assets/editor.js:2
 #: assets/editor.js:7
 msgid "Edit widget"
@@ -3901,10 +3905,6 @@ msgid "Enable and browse"
 msgstr ""
 
 #: assets/editor.js:7
-msgid "Page Builder accepts clipboard items up to 16 MiB."
-msgstr ""
-
-#: assets/editor.js:7
 msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
 msgstr ""
 
@@ -4132,6 +4132,10 @@ msgstr ""
 
 #: assets/editor.js:7
 msgid "Recover hidden widgets in a separate draft under Tools → Page Builder."
+msgstr ""
+
+#: assets/editor.js:7
+msgid "Conversion stopped. Check the layout’s visibility and editing permissions."
 msgstr ""
 
 #: assets/editor.js:7
