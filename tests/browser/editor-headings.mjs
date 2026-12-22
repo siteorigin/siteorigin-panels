@@ -237,11 +237,11 @@ async function compare(root, probes, nearest, mode) {
 export async function checkHeadings(t) {
 	mountFixture(
 		t,
-		'so-panels-heading-modes.php',
-		new URL('./editor-heading-modes.php', import.meta.url),
+		'so-panels-render-modes.php',
+		new URL('./editor-render-modes.php', import.meta.url),
 	);
 	const page = await session(t);
-	const select = (page, mode) => page.setExtraHTTPHeaders({ 'X-SO-Heading-Test': mode });
+	const select = (page, mode) => page.setExtraHTTPHeaders({ 'X-SO-Render-Test': mode });
 	await select(page, modes[0]);
 	const board = await draft(page);
 	const created = Number(await page.locator('#post_ID').inputValue());

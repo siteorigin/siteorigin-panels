@@ -1,24 +1,40 @@
 import { backgrounds } from './front-motion';
 
+type Stretch = { row: HTMLElement; target: Element; slide: Element | null };
+const slideSelector = '.sow-slider-images > .sow-slider-image';
+
+// In a Layout Slider, offscreen slides can already have real dimensions.
+// Measure each as it will sit when selected, regardless of scroll direction.
+function slideOffset(slide: Element | null, target: Element) {
+	let shift = 0;
+	while (slide?.parentElement && !slide.contains(target)) {
+		const track = slide.parentElement;
+		shift += slide.getBoundingClientRect().left - track.getBoundingClientRect().left;
+		slide = track.closest(slideSelector);
+	}
+	return shift;
+}
+
 // A row inside a Layout Builder sees the width of its parent *after*
 // stretching. Batch siblings together and resolve one nesting level at a time.
 (() => {
-	const levels: { row: HTMLElement; target: Element }[][] = [];
+	const levels: Stretch[][] = [];
 	const moving = backgrounds(() => schedule(false));
 	let frame = 0;
 	let needsLayout = false;
 
-	function measure(level: (typeof levels)[number]) {
+	function measure(level: Stretch[]) {
 		const entries = level.filter(({ row }) => row.isConnected);
 		for (const { row } of entries) {
 			// Removing these properties would inherit the outer row's offsets.
 			row.style.setProperty('--so-offset-left', '0px');
 			row.style.setProperty('--so-offset-right', '0px');
 		}
-		const sizes = entries.map(({ row, target }) => {
+		const sizes = entries.map(({ row, target, slide }) => {
 			// A collapsed panel has no box yet. Its parent is observed below.
 			if (!row.getClientRects().length) return;
 			const bounds = row.getBoundingClientRect();
+			const shift = slideOffset(slide, target);
 			const parent = target.getBoundingClientRect();
 			const left = target === document.body ? 0 : parent.left;
 			const right =
@@ -26,8 +42,8 @@ import { backgrounds } from './front-motion';
 
 			return {
 				row,
-				a: Math.min(0, left - bounds.left),
-				b: Math.min(0, bounds.right - right),
+				a: Math.min(0, left - bounds.left + shift),
+				b: Math.min(0, bounds.right - right - shift),
 			};
 		});
 		for (const size of sizes) {
@@ -66,7 +82,11 @@ import { backgrounds } from './front-motion';
 				const container = target?.contains(el) && target !== el ? target : document.body;
 				// querySelectorAll visits ancestors before their descendants.
 				while (parents.length && !parents[parents.length - 1].contains(el)) parents.pop();
-				(levels[parents.length] ??= []).push({ row: el, target: container });
+				(levels[parents.length] ??= []).push({
+					row: el,
+					target: container,
+					slide: el.closest(slideSelector),
+				});
 				parents.push(el);
 				observer?.observe(container);
 				if (el.parentElement) observer?.observe(el.parentElement);
