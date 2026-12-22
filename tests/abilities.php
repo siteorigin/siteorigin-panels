@@ -180,6 +180,55 @@ try {
 	$expect( count( $both ) === 2 && $both[0] === $items[0], 'An update to the visible block changed the excluded layout.' );
 	$expect( $both[1]['panels_data']['widgets'][1]['text'] === wp_kses_post( $visible['panels_data']['widgets'][1]['text'] ), 'Preserve markup, slashes, and Unicode with WordPress entity normalization.' );
 	$expect( strpos( get_post_field( 'post_content', $id, 'raw' ), $between ) !== false, 'Filtering layouts must leave native paragraphs in place.' );
+	// Core can reject a write. A later plugin can also retain the existing
+	// post body while WordPress returns the post ID as if the save worked.
+	$baseline = get_post_field( 'post_content', $id, 'raw' );
+	$refuse   = static function ( $empty, $post ) use ( $id ) {
+		return (int) ( $post['ID'] ?? 0 ) === $id || $empty;
+	};
+	$retain   = static function ( $fields, $post ) use ( $id, $baseline ) {
+		if ( (int) ( $post['ID'] ?? 0 ) === $id ) {
+			$fields['post_content'] = wp_slash( $baseline );
+		}
+		return $fields;
+	};
+	$request  = $payload + array(
+		'block_index' => 1,
+		'panels_data' => $example,
+	);
+	foreach ( array(
+		'wp_insert_post_data'          => $retain,
+		'wp_insert_post_empty_content' => $refuse,
+	) as $hook => $callback ) {
+		add_filter( $hook, $callback, 500, 2 );
+		try {
+			$report = $write->execute( $request );
+		} finally {
+			remove_filter( $hook, $callback, 500 );
+		}
+		$expect( get_post_field( 'post_content', $id, 'raw' ) === $baseline, 'The declined write changed the page.' );
+		$expect( ! is_wp_error( $report ) && $report['source'] === 'block' && $report['updated'] === false && ! empty( $report['message'] ), 'The layout client needs a failed write result after ' . $hook );
+	}
+	$save = $write->execute( $request );
+	$expect( ! is_wp_error( $save ) && $save['updated'] && $save['block_index'] === 1, 'Retry after removing a declining save filter.' );
+	$again = $write->execute( $request );
+	$expect( ! is_wp_error( $again ) && $again['updated'], 'Saving an unchanged Layout block is still successful.' );
+	$prefix  = '<!-- wp:paragraph --><p>Added by the site</p><!-- /wp:paragraph -->';
+	$prepend = static function ( $fields, $post ) use ( $id, $prefix ) {
+		if ( (int) ( $post['ID'] ?? 0 ) === $id ) {
+			$fields['post_content'] = wp_slash( $prefix ) . $fields['post_content'];
+		}
+		return $fields;
+	};
+	add_filter( 'wp_insert_post_data', $prepend, 500, 2 );
+	try {
+		$request['panels_data']['widgets'][0]['text'] = 'Harbour after rain';
+		$written                                      = $write->execute( $request );
+	} finally {
+		remove_filter( 'wp_insert_post_data', $prepend, 500 );
+	}
+	$expect( ! is_wp_error( $written ) && $written['updated'] && $written['block_index'] === 1, 'Adding an unrelated block during save must leave the layout update valid.' );
+	$expect( strpos( get_post_field( 'post_content', $id, 'raw' ), $prefix ) === 0 && $read->execute( $payload )['layouts'][1]['panels_data']['widgets'][0]['text'] === 'Harbour after rain', 'The filter and the requested edit must both persist.' );
 	$nested = '<!-- wp:group --><div class="wp-block-group">' . str_replace( '<!-- wp:', "<!--\n\twp:", $block ) . '</div><!-- /wp:group -->';
 	$expect( Blocks::storePrepared( $id, $nested ) === $id, 'Load a historical nested document.' );
 	$declined = $write->execute( $payload + array( 'panels_data' => $data ) );

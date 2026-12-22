@@ -334,6 +334,44 @@ class Abilities {
 		}
 		BeforeWrite::run( $data, $id, 'block', $index );
 		$result = Blocks::storePrepared( $id, $serialized );
-		return is_wp_error( $result ) ? $result : $index;
+		if ( is_wp_error( $result ) || $result !== $id ) {
+			return new \WP_Error( 'block_write_failed', __( 'WordPress could not save the Layout block.', 'siteorigin-panels' ) );
+		}
+		$stored = get_post_field( 'post_content', $id, 'raw' );
+		if ( $stored !== $serialized && ! self::savedBlock( $blocks, $key, $serialized, $stored ) ) {
+			return new \WP_Error( 'block_write_failed', __( 'The saved Layout block differs from your update. Reload the page before editing it again.', 'siteorigin-panels' ) );
+		}
+		return $index;
+	}
+
+	/**
+	 * WordPress can return the post ID even when a filter kept the old body.
+	 * A theme may also add a paragraph or adjust the portable HTML. Compare
+	 * the selected layout at its structural position without rerunning filters.
+	 */
+	private static function savedBlock( array $blocks, int $key, string $expected, string $actual ): bool {
+		$ordinal = 0;
+		foreach ( $blocks as $offset => $block ) {
+			if ( $offset === $key ) {
+				break;
+			}
+			if ( ( $block['blockName'] ?? '' ) === Editor::BLOCK ) {
+				++$ordinal;
+			}
+		}
+		foreach ( parse_blocks( $actual ) as $block ) {
+			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
+				continue;
+			}
+			if ( $ordinal > 0 ) {
+				--$ordinal;
+				continue;
+			}
+			// Compare decoded attributes on both sides. JSON round trips can
+			// turn object values into arrays or whole-number floats into ints.
+			$value = parse_blocks( $expected )[ $key ]['attrs']['panelsData'] ?? null;
+			return is_array( $value ) && $value === ( $block['attrs']['panelsData'] ?? null );
+		}
+		return false;
 	}
 }
