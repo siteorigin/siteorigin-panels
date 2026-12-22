@@ -87,6 +87,8 @@ A SiteOrigin Image widget can store an attachment and a separate fallback URL. C
 
 Text widgets with automatic paragraphs keep their line breaks when converted, including lines with emphasis and links. Manually formatted text can use a Custom HTML block to keep literal newlines. If converting richer markup would lose automatic formatting, the original Text widget stays in a Layout.
 
+You can transform a WordPress Shortcode block into a SiteOrigin Layout and back. Some older pages stored widget settings in a hidden field inside a shortcode or in a Visual Composer shortcode attribute. Those widgets stay in editable Layout blocks so converting the page won’t publish their settings as text. Ordinary shortcodes return to native Shortcode blocks.
+
 Simple widget titles keep the heading level and CSS classes from Page Builder’s **Title markup** setting. Text widget titles also retain their heading color. A custom title with additional markup, such as a nested span, stays with the widget. Core blocks can also preserve a simple button’s link settings. Headings inside the body with their own styling, linked headlines, buttons with icons, responsive styles and custom widget fields may need a Widgets Bundle or Layout block.
 
 Conversion uses the block types available in the current editor. It needs Group, Columns and Column. If a widget would create a disabled block, the widget stays in a Layout. If the site also disallows the replacement Layout, the original block stays intact.

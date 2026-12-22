@@ -210,6 +210,22 @@ function extensionData(id: string, widget: Widget) {
 	);
 }
 
+// Native HTML, paragraph and shortcode blocks store their live text in the
+// public copy. Keep historical forms inside a Layout so its renderer can
+// run the provider or omit the settings if the provider is unavailable.
+function embeddedForm(value: unknown): boolean {
+	if (typeof value !== 'string')
+		return !!value && typeof value === 'object' && Object.values(value).some(embeddedForm);
+	if (!/siteorigin_widget/i.test(value)) return false;
+	const source = value.replace(/&(?:amp;){0,2}(?:#0*91|#x0*5b|lbrack|lsqb);|\\u005b/gi, '[');
+	return (
+		(/\[siteorigin_widget_vc\s/i.test(source) && /\sso_widget_data\s*=/i.test(source)) ||
+		(/\[siteorigin_widget(?=\s|\]|&|\\)/i.test(source) &&
+			/input\s+type\s*=/i.test(source) &&
+			/hidden/i.test(source))
+	);
+}
+
 /** An empty result keeps the original widget, including the wrapper. A
  * successful mapping can itself contain a single SiteOrigin Layout block. */
 export function convertWidget(
@@ -219,6 +235,8 @@ export function convertWidget(
 ): Block[] {
 	const id = className(widget.info.class);
 	const data = widget.instance;
+	// Nested builders are converted one child at a time.
+	if (id !== layoutClass && embeddedForm(data)) return [];
 	const style = fields(widget.info.style);
 	const color = style.heading_color;
 	if (color) {

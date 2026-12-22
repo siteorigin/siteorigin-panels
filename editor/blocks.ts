@@ -406,6 +406,7 @@ export const transforms = {
 		'core/heading',
 		'core/image',
 		'core/html',
+		'core/shortcode',
 		'core/buttons',
 		'core/list',
 		'core/quote',

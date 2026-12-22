@@ -412,6 +412,120 @@ test(
 );
 
 test(
+	'Native conversion keeps serialized widget forms private and ordinary shortcodes editable',
+	{ skip, timeout: 72000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const settings = '{&quot;spam&quot;:&quot;shore-form-sample&quot;}';
+		const bakery = '[siteorigin_widget_vc so_widget_data="' + settings + '" /]';
+		const mirror =
+			'[siteorigin_widget class="WP_Widget_Text"]<input type="hidden" value="' +
+			settings +
+			'" />[/siteorigin_widget]';
+		const ordinary = '[harbour_note place="dock"]';
+		const decimal = bakery
+			.replace('[', '&#91;')
+			.replace(']', '&#93;')
+			.replaceAll('"', '&quot;');
+		const hex = mirror
+			.replaceAll('[', '&#x5B;')
+			.replaceAll(']', '&#x5D;')
+			.replaceAll('<', '&lt;')
+			.replaceAll('>', '&gt;')
+			.replaceAll('"', '&quot;');
+		const native = await page.evaluate(
+			({ codes, blockName }) =>
+				codes.map((text) => {
+					const block = wp.blocks.createBlock('core/shortcode', { text });
+					const source = wp.blocks.serialize([block]);
+					const [layout] = wp.blocks.switchToBlockType([block], blockName);
+					const [widget] = layout.attributes.panelsData.widgets;
+					const [group] = wp.blocks.switchToBlockType([layout], 'core/group');
+					const returned = group.innerBlocks[0].innerBlocks[0].innerBlocks[0].name;
+					return { source, widget, returned };
+				}),
+			{
+				codes: [
+					bakery,
+					mirror,
+					decimal,
+					hex,
+					'[siteorigin_widget_vc title="Harbour" /]',
+					ordinary,
+				],
+				blockName,
+			},
+		);
+		for (const { source, widget } of native) {
+			assert.equal(widget.panels_info.class, 'WP_Widget_Block');
+			assert.equal(widget.content, source);
+		}
+		assert.deepEqual(
+			native.map((item) => item.returned),
+			[blockName, blockName, blockName, blockName, 'core/shortcode', 'core/shortcode'],
+		);
+		const protectedSources = [
+			{ content: native[0].source, panels_info: info('WP_Widget_Block', 0) },
+			{ content: native[1].source, panels_info: info('WP_Widget_Block', 1) },
+			{
+				text: 'Before ' + decimal + ' After',
+				panels_info: info(text, 2),
+			},
+			{
+				content: 'Before ' + hex + ' After',
+				panels_info: info('WP_Widget_Custom_HTML', 3),
+			},
+		];
+		const panelsData = layout([
+			...protectedSources,
+			{ content: native.at(-1).source, panels_info: info('WP_Widget_Block', 4) },
+			{ text: 'Ordinary tide table', filter: true, panels_info: info(text, 5) },
+		]);
+		await insert(page, { panelsData });
+		await review(board);
+		await apply(page);
+		const check = async () => {
+			const [outer] = await getBlocks(page);
+			assert.equal(outer.name, 'core/group');
+			assert.ok(flatten([outer]).every((item) => item.isValid !== false));
+			const items = outer.innerBlocks[0].innerBlocks[0].innerBlocks;
+			assert.deepEqual(
+				items.map((item) => item.name),
+				[...protectedSources.map(() => blockName), 'core/shortcode', 'core/paragraph'],
+			);
+			assert.equal(items.at(-2).attributes.text, ordinary);
+			const restored = await page.evaluate(
+				() =>
+					window.SiteOriginPanels.fromBlocks(
+						wp.data.select('core/block-editor').getBlocks(),
+					).attributes.panelsData.widgets,
+			);
+			for (const [i, source] of protectedSources.entries()) {
+				assert.equal(restored[i].panels_info.class, source.panels_info.class);
+				assert.equal(
+					restored[i].content ?? restored[i].text,
+					source.content ?? source.text,
+				);
+			}
+			assert.equal(restored.at(-2).content, native.at(-1).source);
+		};
+		await check();
+		const id = await saveBlock(page);
+		const { content } = await post(page, id);
+		for (const html of [content.raw.replace(/<!--[\s\S]*?-->/g, ''), content.rendered]) {
+			assert.doesNotMatch(html, /shore-form-sample|so_widget_data/i);
+			assert.match(html, /harbour_note/);
+			assert.match(html, /Before/);
+			assert.match(html, /After/);
+		}
+		await gutenberg(page, id);
+		await board.waitFor();
+		await check();
+	},
+);
+
+test(
 	'Native conversion preserves entire Block widgets when Gutenberg would discard settings',
 	{ skip, timeout: 72000 },
 	async (t) => {

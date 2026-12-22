@@ -149,6 +149,8 @@ The earlier save path in `eaab65c7` passed edited values through the widget’s 
 
 The [conversion checks](../tests/browser/editor-conversion.mjs) reopen Text widgets converted to native blocks with manual lines, automatic breaks, blank paragraphs and literal less-than signs. The HTML importer in WordPress 5.9 can omit a blank paragraph, and its Custom HTML parser can reject an unescaped comparison. The converter checks paragraph counts and escapes comparisons only in plain text.
 
+Page Builder `26105119` placed widget settings in a hidden HTML input and `979e5a0f` handled encoded shortcode content. Widgets Bundle `27bdb5cb` and `09b269f9` supported Visual Composer forms and escaping. Promoting those tags to native Shortcode, Paragraph or HTML blocks could expose form values in the public document. The conversion checks cover literal, decimal and hexadecimal brackets, compare the original sources after saving and reopening the layout, and return an ordinary Shortcode block to the native editor. The [server checks](../tests/widget-shortcodes.php) cover the public copies.
+
 ### Dialog focus
 
 Editing a widget on a saved page can leave WordPress reporting a clean post until Apply. The [saving tests](../tests/browser/editor-saving.mjs) reload with an unapplied title in Classic and Gutenberg, choose to stay and check that the title is still present. Row and column dialogs use the same navigation guard. Discarding or applying releases each dialog’s own guard without releasing a parent dialog’s pending edits.
