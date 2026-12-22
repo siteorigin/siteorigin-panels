@@ -43,16 +43,23 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 	}
 
 	public function update( $new, $old ) {
-		if ( ! is_array( $new ) || ! array_key_exists( 'panels_data', $new ) ) {
+		if ( ! is_array( $new ) ) {
 			return $old;
 		}
 		try {
-			$prior = $old['panels_data'] ?? null;
-			$data  = Widgets::prepare( Layout::nested( $new['panels_data'], $prior ), Layout::decode( $prior ), false, 1 );
-			return array(
-				'panels_data' => StyleFields::forSave( $data ),
-				'builder_id'  => $old['builder_id'] ?? wp_generate_uuid4(),
-			);
+			$saved = is_array( $old ) ? $old : array();
+			// A locked child field is absent. Preserve it exactly while
+			// accepting changes to the surrounding widget's settings.
+			if ( array_key_exists( 'panels_data', $new ) ) {
+				$prior                = $saved['panels_data'] ?? null;
+				$data                 = Widgets::prepare( Layout::nested( $new['panels_data'], $prior ), Layout::decode( $prior ), false, 1 );
+				$saved['panels_data'] = StyleFields::forSave( $data );
+			} elseif ( ! array_key_exists( 'panels_data', $saved ) ) {
+				$saved['panels_data'] = array();
+			}
+			unset( $new['panels_data'], $new['builder_id'], $new['sanitize_signature'] );
+			$saved['builder_id'] = wp_generate_uuid4();
+			return array_replace( $saved, Widgets::clean( $new ) );
 		} catch ( InvalidArgumentException $error ) {
 			return $old;
 		}

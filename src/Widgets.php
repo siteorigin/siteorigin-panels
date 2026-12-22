@@ -182,7 +182,7 @@ final class Widgets {
 			return $clean;
 		}
 		if ( is_object( $value ) && get_class( $value ) === 'stdClass' ) {
-			return (object) self::clean( (array) $value, $level + 1 );
+			return LayoutValues::objectFrom( self::clean( get_object_vars( $value ), $level + 1 ) );
 		}
 		return is_scalar( $value ) ? $value : null;
 	}

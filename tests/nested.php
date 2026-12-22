@@ -76,4 +76,67 @@ $instance = new SiteOrigin_Panels_Widgets_Layout();
 $test     = array( 'panels_data' => '""' );
 $expect( $instance->update( $test, array() )['panels_data'] === $empty, 'New WordPress widget cannot open an empty pane.' );
 $expect( $instance->update( $test, $loaded['widgets'][0] ) === $loaded['widgets'][0], 'An empty sentinel erased an existing WordPress widget.' );
+// A disabled child field is omitted by the browser. Outer extension
+// controls should still be editable, even if the child can only be read
+// by an older plugin on a different site.
+$settings = array(
+	'title'       => 'New survey',
+	'builder_id'  => 'client-supplied',
+	'panel_label' => 'Bay <iframe src="https://example.org/"></iframe>',
+	'notes'       => array( 'featured' => false ),
+);
+foreach ( array( $loaded, wp_json_encode( $loaded ), '{"grids":', '""', array() ) as $protected ) {
+	$existing = array(
+		'builder_id'  => 'earlier',
+		'panels_data' => $protected,
+		'archived'    => array( 'key' => 'Older add-on' ),
+	);
+	$result   = $instance->update( $settings, $existing );
+	$expect( $result['panels_data'] === $protected && $result['archived'] === $existing['archived'], 'The hidden child or an absent extension value changed.' );
+	$expect( ( $result['title'] ?? null ) === 'New survey' && $result['notes'] === $settings['notes'], 'A disabled inner builder discarded an unrelated setting.' );
+	$expect( $result['panel_label'] === 'Bay ', 'Sanitize new settings without running the hidden layout through widget updates.' );
+	$expect( ! empty( $result['builder_id'] ) && ! in_array( $result['builder_id'], array( 'earlier', 'client-supplied' ), true ), 'A Widgets screen update needs an independent builder ID.' );
+	foreach ( array( 'false', '{', false, null, '1234' ) as $invalid ) {
+		$expect( $instance->update( $settings + array( 'panels_data' => $invalid ), $existing ) === $existing, 'An explicitly broken submission changed a widget.' );
+	}
+}
+$created = $instance->update( $settings + array( 'panels_data' => $empty ), array() );
+$expect( $created['panels_data'] === $empty && $created['title'] === 'New survey' && $created['builder_id'] !== $settings['builder_id'], 'New widgets should retain validated outer fields.' );
+$expect( $instance->update( array( 'title' => 'No child' ), array() )['panels_data'] === array(), 'A new locked widget can be saved before it has a layout.' );
+// Exercise WordPress's real Widgets screen callback. Keep its option
+// in memory so the test cannot alter an installed sidebar.
+$priorPost = $_POST;
+$record    = array(
+	'builder_id'  => 'south',
+	'panels_data' => wp_json_encode( $loaded ),
+	'caption'     => 'Old notes',
+);
+$saved     = null;
+$read      = static function () use ( $record ) {
+	return array(
+		250            => $record,
+		251            => $record,
+		'_multiwidget' => 1,
+	);
+};
+$save      = static function ( $new, $old ) use ( &$saved ) {
+	$saved = $new;
+	return $old;
+};
+$input     = 'widget-' . $instance->id_base;
+$name      = $instance->option_name;
+add_filter( 'pre_option_' . $name, $read, 100 );
+add_filter( 'pre_update_option_' . $name, $save, 100, 2 );
+try {
+	$label = "Sea captain's log \\ 霧";
+	$_POST = array( $input => array( 250 => array( 'caption' => wp_slash( $label ) ) ) );
+	$instance->update_callback();
+	$expect( isset( $saved[250] ) && $saved[250]['caption'] === $label, 'WordPress must persist changes to the unlocked extension control.' );
+	$expect( $saved[250]['panels_data'] === $record['panels_data'] && $saved[251] === $record, 'Preserve the exact disabled field and leave adjacent instances alone.' );
+	$expect( $saved[250]['builder_id'] !== $saved[251]['builder_id'], 'Edited duplicates must render under separate IDs.' );
+} finally {
+	$_POST = $priorPost;
+	remove_filter( 'pre_option_' . $name, $read, 100 );
+	remove_filter( 'pre_update_option_' . $name, $save, 100 );
+}
 WP_CLI::success( "$checks nested layout checks passed." );
