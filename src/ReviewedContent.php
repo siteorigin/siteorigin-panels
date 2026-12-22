@@ -61,25 +61,80 @@ final class ReviewedContent {
 	}
 
 	/**
-	 * pre_post_update fires after core has finished filtering the fields.
-	 * Revert only our exact body before WordPress saves its revision. A
-	 * subsequent save with different content must always take precedence.
+	 * Core has no veto after wp_insert_post_data. If a pre_post_update
+	 * listener completed another edit, decline only the outer wpdb update.
+	 * wpdb returns false for a declined query. This lets core unwind normally
+	 * before transitions, term changes, revisions and save_post callbacks.
 	 */
-	private function revertBody( array $prior, \WP_Post $saved ) {
+	private function decline( int $depth ): callable {
+		global $wpdb;
+		$start = "UPDATE `{$wpdb->posts}` SET ";
+		$end   = " WHERE `ID` = {$this->id}";
+		return static function ( $query ) use ( $start, $end, $depth ) {
+			if ( count( $GLOBALS['wp_current_filter'] ) === $depth && is_string( $query ) &&
+				strpos( $query, $start ) === 0 && substr( $query, -strlen( $end ) ) === $end ) {
+				return '';
+			}
+			return $query;
+		};
+	}
+
+	/** A database drop-in may bypass the query filter. Guard its exact write. */
+	private function revertWrite( array $prior, array $columns, \WP_Post $saved ) {
 		if ( ! $this->context->onSite() || ! isset( $prior['post_content'] ) || $saved->post_content !== $this->body ) {
+			return;
+		}
+		// Restore only columns core actually overwrote. Extension fields and
+		// values changed again after the write belong to their own authors.
+		$set    = array();
+		$where  = array( 'ID = %d', 'HEX(post_content) = HEX(%s)', 'post_modified_gmt = %s' );
+		$values = array();
+		$match  = array( $this->id, $this->body, $saved->post_modified_gmt );
+		$fields = array(
+			'post_content',
+			'post_title',
+			'post_excerpt',
+			'post_name',
+			'post_password',
+			'post_author',
+			'post_date',
+			'post_date_gmt',
+			'post_content_filtered',
+			'post_status',
+			'post_type',
+			'comment_status',
+			'ping_status',
+			'to_ping',
+			'pinged',
+			'post_modified',
+			'post_modified_gmt',
+			'post_parent',
+			'menu_order',
+			'post_mime_type',
+			'guid',
+		);
+		foreach ( $fields as $field ) {
+			if ( ! isset( $prior[ $field ], $columns[ $field ], $saved->$field ) ||
+				(string) $columns[ $field ] !== (string) $saved->$field || (string) $saved->$field === (string) $prior[ $field ] ) {
+				continue;
+			}
+			$set[]    = "`$field` = %s";
+			$values[] = $prior[ $field ];
+			if ( $field !== 'post_content' && $field !== 'post_modified_gmt' ) {
+				$where[] = in_array( $field, array( 'post_author', 'post_parent', 'menu_order' ), true ) ?
+					"`$field` = %d" : "HEX(`$field`) = HEX(%s)";
+				$match[] = $saved->$field;
+			}
+		}
+		if ( ! $set ) {
 			return;
 		}
 		global $wpdb;
 		$restored = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$wpdb->posts} SET post_content = %s, post_modified = %s, post_modified_gmt = %s
-				WHERE ID = %d AND HEX(post_content) = HEX(%s) AND post_modified_gmt = %s",
-				$prior['post_content'],
-				$prior['post_modified'],
-				$prior['post_modified_gmt'],
-				$this->id,
-				$this->body,
-				$saved->post_modified_gmt
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only literal column names from the list above. Every value has a placeholder. WP 5.9 lacks identifier placeholders.
+				"UPDATE {$wpdb->posts} SET " . implode( ', ', $set ) . ' WHERE ' . implode( ' AND ', $where ),
+				array_merge( $values, $match )
 			)
 		);
 		if ( $restored === 1 ) {
@@ -95,6 +150,7 @@ final class ReviewedContent {
 		$conflict                    = false;
 		$pending                     = false;
 		$late                        = null;
+		$decline                     = null;
 		$depth                       = count( $GLOBALS['wp_current_filter'] ?? array() ) + 1;
 
 		// Core can still decline the update after content_save_pre, including KSES.
@@ -131,29 +187,40 @@ final class ReviewedContent {
 			$pending = ! $changed && ! $conflict;
 			return $data;
 		};
-		$before = function ( $id ) use ( $depth, &$pending, &$conflict, &$late ) {
+		$before = function ( $id, $columns ) use ( $depth, &$pending, &$conflict, &$late, &$decline ) {
 			if ( ! $pending || (int) $id !== $this->id || count( $GLOBALS['wp_current_filter'] ) !== $depth ) {
 				return;
 			}
 			$pending = false;
-			if ( ! $this->context->current() ) {
+			// Another request or an importer may have changed the row without
+			// invalidating the post cached earlier in this request. Core will
+			// invalidate it again as part of a successful update.
+			if ( $this->context->onSite() ) {
+				wp_cache_delete( $this->id, 'posts' );
+			}
+			if ( ! $this->current( $this->id, $this->body ) ) {
 				$conflict = true;
-				$late     = self::fields( $this->id );
+				$late     = array( self::fields( $this->id ), $columns );
+				$decline  = $this->decline( $depth );
+				add_filter( 'query', $decline, PHP_INT_MIN );
 			}
 		};
 		$after  = function ( $id, $post ) use ( $depth, &$late ) {
 			if ( $late && (int) $id === $this->id && count( $GLOBALS['wp_current_filter'] ) === $depth ) {
-				$this->revertBody( $late, $post );
+				$this->revertWrite( $late[0], $late[1], $post );
 				$late = null;
 			}
 		};
 		add_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX, 2 );
 		add_filter( 'wp_insert_post_data', $guard, PHP_INT_MAX, 2 );
-		add_action( 'pre_post_update', $before, PHP_INT_MAX );
+		add_action( 'pre_post_update', $before, PHP_INT_MAX, 2 );
 		add_action( 'post_updated', $after, PHP_INT_MIN, 2 );
 		try {
 			$result = wp_update_post( wp_slash( $fields ), true );
 		} finally {
+			if ( $decline ) {
+				remove_filter( 'query', $decline, PHP_INT_MIN );
+			}
 			remove_action( 'pre_post_update', $before, PHP_INT_MAX );
 			remove_action( 'post_updated', $after, PHP_INT_MIN );
 			remove_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX );

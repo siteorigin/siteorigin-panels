@@ -20,16 +20,21 @@ $expect  = static function ( $ok, $message ) use ( &$checks ) {
 $old     = '<!-- wp:paragraph --><p>Kayak times</p><!-- /wp:paragraph -->';
 $latest  = '<!-- wp:paragraph --><p>New ferry times</p><!-- /wp:paragraph -->';
 $cases   = array(
-	'early'    => 'content_save_pre',
-	'late'     => 'wp_insert_post_data',
-	'heading'  => 'wp_insert_post_data',
-	'provider' => 'siteorigin_panels_copy_content_update_method',
-	'direct'   => 'siteorigin_panels_copy_content_update_method',
-	'layout'   => 'siteorigin_panels_copy_content_update_method',
-	'metadata' => 'added_post_meta',
-	'replace'  => 'added_post_meta',
-	'after'    => 'save_post',
-	'sibling'  => 'wp_insert_post_data',
+	'early'          => 'content_save_pre',
+	'late'           => 'wp_insert_post_data',
+	'heading'        => 'wp_insert_post_data',
+	'before-sql'     => 'pre_post_update',
+	'heading-sql'    => 'pre_post_update',
+	'protection-sql' => 'pre_post_update',
+	'custom-sql'     => 'pre_post_update',
+	'uncached'       => 'pre_post_update',
+	'provider'       => 'siteorigin_panels_copy_content_update_method',
+	'direct'         => 'siteorigin_panels_copy_content_update_method',
+	'layout'         => 'siteorigin_panels_copy_content_update_method',
+	'metadata'       => 'added_post_meta',
+	'replace'        => 'added_post_meta',
+	'after'          => 'save_post',
+	'sibling'        => 'wp_insert_post_data',
 );
 $fixture = static function () use ( $old ) {
 	$page = wp_insert_post(
@@ -51,15 +56,28 @@ foreach ( $cases as $step => $hook ) {
 	$id    = $fixture();
 	$other = 0;
 	try {
-		$target   = in_array( $step, array( 'metadata', 'replace', 'direct', 'provider', 'layout' ), true ) ? 'builder' : 'block';
-		$other    = $step === 'sibling' ? $fixture() : $id;
-		$nested   = null;
-		$layout   = null;
-		$write    = static function () use ( $other, $latest, $step, &$layout, &$nested ) {
+		$target    = in_array( $step, array( 'metadata', 'replace', 'direct', 'provider', 'layout' ), true ) ? 'builder' : 'block';
+		$other     = $step === 'sibling' ? $fixture() : $id;
+		$nested    = null;
+		$layout    = null;
+		$write     = static function () use ( $other, $latest, $step, &$layout, &$nested ) {
 			if ( $nested !== null ) {
 				return;
 			}
 			$nested = false;
+			if ( $step === 'uncached' ) {
+				global $wpdb;
+				$written = $wpdb->update(
+					$wpdb->posts,
+					array(
+						'post_content' => $latest,
+						'post_title'   => 'Revised schedule',
+					),
+					array( 'ID' => $other )
+				);
+				$nested  = $written === 1 ? $other : false;
+				return;
+			}
 			if ( $step === 'layout' || $step === 'replace' ) {
 				$layout                          = get_post_meta( $other, 'panels_data', true );
 				$layout['widgets'][0]['content'] = $latest;
@@ -70,12 +88,20 @@ foreach ( $cases as $step => $hook ) {
 				'ID'         => $other,
 				'post_title' => 'Revised schedule',
 			);
-			if ( $step !== 'heading' ) {
+			if ( in_array( $step, array( 'protection-sql', 'custom-sql' ), true ) ) {
+				$change['post_password'] = 'FerryAlmanac';
+				$change['post_name']     = 'revised-ferry-almanac';
+				$change['post_excerpt']  = 'Storm warning';
+				$change['menu_order']    = 49;
+				if ( $step === 'custom-sql' ) {
+					$change['post_content'] = $latest;
+				}
+			} elseif ( strpos( $step, 'heading' ) !== 0 ) {
 				$change['post_content'] = $latest;
 			}
 			$nested = wp_update_post( wp_slash( $change ), true );
 		};
-		$listener = static function ( $value, $post = null, $field = null ) use ( $id, $hook, $step, $write ) {
+		$listener  = static function ( $value, $post = null, $field = null ) use ( $id, $hook, $step, $write ) {
 			switch ( $hook ) {
 				case 'content_save_pre':
 					if ( false !== strpos( $value, 'wp:' . Editor::BLOCK ) ) {
@@ -84,6 +110,11 @@ foreach ( $cases as $step => $hook ) {
 					break;
 				case 'wp_insert_post_data':
 					if ( (int) ( $post['ID'] ?? 0 ) === $id && false !== strpos( $value['post_content'], 'wp:' . Editor::BLOCK ) ) {
+						$write();
+					}
+					break;
+				case 'pre_post_update':
+					if ( (int) $value === $id && has_block( Editor::BLOCK, $post['post_content'] ?? '' ) ) {
 						$write();
 					}
 					break;
@@ -106,11 +137,35 @@ foreach ( $cases as $step => $hook ) {
 			}
 			return $value;
 		};
+		$custom    = static function ( $query ) {
+			// A reporting drop-in may annotate the SQL before other filters.
+			return is_string( $query ) && strpos( $query, 'UPDATE ' ) === 0 ? ' ' . $query : $query;
+		};
+		$earlier   = $GLOBALS['wp_filter']['query']->callbacks[ PHP_INT_MIN ] ?? array();
+		$published = false;
+		$watch     = static function ( $page, $value ) use ( $id, &$published ) {
+			if ( $id === $page && has_block( Editor::BLOCK, $value ) ) {
+				$published = true;
+			}
+		};
+		add_action( 'save_post', $watch, 1, 2 );
+		if ( $step === 'custom-sql' ) {
+			add_filter( 'query', $custom, PHP_INT_MIN );
+		}
 		add_filter( $hook, $listener, 350, 3 );
 		try {
 			$result = Conversion::run( $id, $target, true );
 		} finally {
 			remove_filter( $hook, $listener, 350 );
+			remove_filter( 'query', $custom, PHP_INT_MIN );
+			remove_action( 'save_post', $watch, 1 );
+		}
+		$expect( ( $GLOBALS['wp_filter']['query']->callbacks[ PHP_INT_MIN ] ?? array() ) === $earlier, 'Remove only the temporary write guard.' );
+		if ( $hook === 'pre_post_update' && $step !== 'custom-sql' ) {
+			$expect( ! $published, "A declined edit reached save_post during $step." );
+		}
+		if ( $step === 'uncached' ) {
+			clean_post_cache( $id );
 		}
 		$expect( ! Admin::writing(), "Save guard did not close at $step." );
 		$expect( ! metadata_exists( 'post', $id, '_so_panels_review' ), 'Temporary review information persisted.' );
@@ -120,8 +175,18 @@ foreach ( $cases as $step => $hook ) {
 			$expect( $nested && $layout && $state['layout'] === $layout && $state['content'] === $old, "Keep a newer classic edit without adding an unrelated mirror at $step." );
 		} else {
 			$expect( $nested === $other, "Blocked an independent save during $step." );
-			$expected = $step === 'heading' ? $old : $latest;
+			$expected = strpos( $step, 'heading' ) === 0 || $step === 'protection-sql' ? $old : $latest;
 			$expect( get_post_field( 'post_content', $other, 'raw' ) === $expected && get_post_field( 'post_title', $other, 'raw' ) === 'Revised schedule', "Lost a newer page edit during $step." );
+			if ( in_array( $step, array( 'protection-sql', 'custom-sql' ), true ) ) {
+				clean_post_cache( $id );
+				$live = get_post( $id );
+				$expect( $live->post_password === 'FerryAlmanac' && $live->post_name === 'revised-ferry-almanac' && $live->post_excerpt === 'Storm warning' && (int) $live->menu_order === 49, 'Retain the newer audience, address, menu order and summary.' );
+			}
+			if ( $hook === 'pre_post_update' ) {
+				foreach ( wp_get_post_revisions( $id ) as $revision ) {
+					$expect( ! has_block( Editor::BLOCK, $revision ), "An interrupted conversion left a revision during $step." );
+				}
+			}
 			$expect( $state['layout'] === '', "Partial layout left behind at $step." );
 		}
 		if ( $step === 'sibling' ) {
