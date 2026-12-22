@@ -60,7 +60,7 @@ final class ImageSitemaps {
 		return $list;
 	}
 
-	private static function sources( string $html ): \Generator {
+	public static function sources( string $html ): \Generator {
 		$hidden = '~(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b~i';
 		if ( class_exists( 'WP_HTML_Tag_Processor' ) ) {
 			$tags = new \WP_HTML_Tag_Processor( $html );
@@ -82,7 +82,7 @@ final class ImageSitemaps {
 		}
 	}
 
-	private static function url( $candidate ): string {
+	public static function url( $candidate ): string {
 		if ( ! is_string( $candidate ) || trim( $candidate ) === '' ) {
 			return '';
 		}

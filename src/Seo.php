@@ -36,6 +36,9 @@ final class Seo {
 		}
 		if ( $providers['aioseo'] ) {
 			add_filter( 'aioseo_sitemap_images', array( ImageSitemaps::class, 'classicImages' ), 10, 2 );
+			add_filter( 'aioseo_sitemap_post', array( AioseoImages::class, 'observe' ), 0, 4 );
+			add_filter( 'aioseo_sitemap_post', array( AioseoImages::class, 'confirm' ), PHP_INT_MAX, 4 );
+			add_filter( 'aioseo_sitemap_posts', array( AioseoImages::class, 'complete' ), 2, 2 );
 		}
 	}
 
@@ -87,9 +90,14 @@ final class Seo {
 		return MediaReview::indexImages( $data, $html !== '' ? $html : Portable::layout( $data ), $excluded );
 	}
 
-	/** Use live widget HTML only when requested for media discovery in a saved public layout. */
-	private static function document( $post, bool $static, array &$excluded = array() ) {
-		if ( ! self::readable( $post, $static ) ) {
+	/** Limit public feeds to published content, even when an editor is logged in. */
+	public static function published( \WP_Post $post, callable $reader ) {
+		return self::read( $post, false, $reader );
+	}
+
+	/** Prepare a view of the saved source and isolate the reader from the main loop. */
+	private static function read( $post, bool $editor, callable $reader ) {
+		if ( ! self::readable( $post, $editor ) ) {
 			return null;
 		}
 		$classic = Layout::validate( Layout::decode( Sources::classic( $post->ID ) ), true );
@@ -109,10 +117,7 @@ final class Seo {
 		try {
 			$GLOBALS['post']                             = $post;
 			$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = true;
-			if ( $classic ) {
-				return self::layout( $classic, $post->ID, $static, $excluded );
-			}
-			return serialize_blocks( self::blocks( $blocks, $static, $excluded ) );
+			return $reader( $classic, $blocks );
 		} finally {
 			unset( self::$reading[ $post->ID ] );
 			foreach ( $bindings as $name ) {
@@ -126,6 +131,20 @@ final class Seo {
 			wp_styles()->queue             = $styleQueue;
 			wp_scripts()->queue            = $scriptQueue;
 		}
+	}
+
+	/** Live widget HTML is only used for a provider's explicit scan of a public page. */
+	private static function document( $post, bool $static, array &$excluded = array() ) {
+		return self::read(
+			$post,
+			$static,
+			static function ( $classic, $blocks ) use ( $post, $static, &$excluded ) {
+				if ( $classic ) {
+					return self::layout( $classic, $post->ID, $static, $excluded );
+				}
+				return serialize_blocks( self::blocks( $blocks, $static, $excluded ) );
+			}
+		);
 	}
 
 	/** Providers send full posts, partial database rows and decimal IDs.

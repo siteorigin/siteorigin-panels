@@ -1,5 +1,6 @@
 <?php
 /** Exercise only isolated content created by this run. */
+use SiteOrigin\Panels\AioseoImages;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Compatibility;
 use SiteOrigin\Panels\Editor;
@@ -138,6 +139,108 @@ try {
 	$expect( Excerpts::forPost( '', get_post( $blocked ) ) === '', 'A hidden pattern became an excerpt.' );
 	$expect( Seo::images( array(), $blocked ) === array(), 'A hidden pattern contributed media.' );
 
+	// AIOSEO can return a perfectly valid page row with an empty image index.
+	// Only the per-post hook knows its ID. The list can then be reordered.
+	$mapEntry  = static function ( $id, $images = array() ) {
+		return array(
+			'loc'      => get_permalink( $id ),
+			'images'   => $images,
+			'priority' => 0.4,
+		);
+	};
+	$register  = static function ( $id, $entry ) {
+		return AioseoImages::confirm( AioseoImages::observe( $entry, $id, 'page' ), $id, 'page' );
+	};
+	$prepare   = static function ( $id, $images = array() ) use ( $mapEntry, $register ) {
+		return $register( $id, $mapEntry( $id, $images ) );
+	};
+	$locs      = static function ( $entry ) {
+		return array_map(
+			static function ( $item ) {
+				return wp_parse_url( ( (array) $item )['image:loc'], PHP_URL_PATH );
+			},
+			$entry['images']
+		);
+	};
+	$onHold    = $seed( $trail, 'page', array( 'post_status' => 'draft' ) );
+	$protected = $seed( $trail, 'page', array( 'post_password' => 'seaside' ) );
+	$untouched = array( $prepare( $blocked ), $prepare( $plain ), $prepare( $onHold ), $prepare( $protected ) );
+	$once      = $prepare( $single );
+	$repeat    = $prepare( $host );
+	$mapping   = array(
+		3 => $repeat,
+		9 => $once,
+	) + array_combine( array( 21, 22, 23, 24 ), $untouched );
+	$updated   = AioseoImages::complete( $mapping, 'page' );
+	$expect( $locs( $updated[3] ) === array( '/ridge.jpg' ) && $locs( $updated[9] ) === array( '/ridge.jpg' ), 'The AIOSEO response missed a Layout in a pattern or exposed a conditional child.' );
+	$expect( $updated[9]['priority'] === 0.4 && array_slice( $updated, 2 ) === $untouched, 'The image fallback took over a native or non-public page.' );
+	$expect( AioseoImages::complete( $mapping, 'page' ) === $mapping, 'Pagination reused an older set of page identities.' );
+	$disabled = array( 'loc' => $once['loc'] );
+	$register( $single, $disabled );
+	$expect( AioseoImages::complete( array( $disabled ), 'page' ) === array( $disabled ), 'Images were enabled for a sitemap that excluded them.' );
+	$alias = array(
+		(object) array(
+			'image:loc'     => '/ridge.jpg',
+			'image:caption' => 'A public route',
+		),
+	);
+	$seen  = $prepare( $single, $alias );
+	$expect( AioseoImages::complete( array( $seen ), 'page' ) === array( $seen ), 'A relative URL lost its original provider object or was duplicated.' );
+	AioseoImages::observe( $seen, $single, 'page' );
+	AioseoImages::confirm( $once, $single, 'page' );
+	$expect( AioseoImages::complete( array( $once ), 'page' ) === array( $once ), 'A later filter explicitly cleared the provider images.' );
+	$prepare( $single );
+	$redirect        = $once;
+	$redirect['loc'] = home_url( '/different/' );
+	$expect( AioseoImages::complete( array( $redirect ), 'page' ) === array( $redirect ), 'A different permalink was assigned an earlier image.' );
+	$register( $single, $once );
+	$register( $other, $once );
+	$expect( AioseoImages::complete( array( $once ), 'page' ) === array( $once ), 'Ambiguous permalinks must leave both posts alone.' );
+	$invalid = $register( -$single, $once );
+	$expect( AioseoImages::complete( array( $invalid, false, null ), 'page' ) === array( $invalid, false, null ), 'Invalid rows and negative IDs must be ignored.' );
+	$prepare( $single );
+	$expect( AioseoImages::complete( array( $once ), 'post' ) === array( $once ), 'A different post type consumed the image fallback.' );
+	$expect( $locs( AioseoImages::complete( array( $once ), 'page' )[0] ) === array( '/ridge.jpg' ), 'An unrelated batch took the pending page.' );
+	$prepare( $single );
+	$extra             = $once;
+	$extra['images'][] = array( 'image:loc' => '/neighbour.png' );
+	$expect( $locs( AioseoImages::complete( array( $extra ), 'page' )[0] ) === array( '/neighbour.png', '/ridge.jpg' ), 'An independently contributed image was removed or prevented recovery.' );
+	$prepare( $single );
+	$full           = $once;
+	$full['images'] = array_fill( 0, 1000, $alias[0] );
+	$expect( AioseoImages::complete( array( $full ), 'page' ) === array( $full ), 'The sitemap response exceeded the provider image limit.' );
+	// If many URLs point to records that no longer exist, group the check
+	// before attempting a post or postmeta lookup for each stale reference.
+	$stale = array();
+	for ( $index = 0; $index < 205; ++$index ) {
+		$stale[] = $register(
+			PHP_INT_MAX - 300 - $index,
+			array(
+				'loc'    => home_url( '/unavailable-' . $index . '/' ),
+				'images' => array(),
+			)
+		);
+	}
+	$beforeQueries = get_num_queries();
+	$response      = AioseoImages::complete( $stale, 'page' );
+	$expect( $response === $stale && get_num_queries() - $beforeQueries <= 3, 'The sitemap performed individual post lookups or changed an unavailable URL.' );
+	$nativePhoto = get_comment_delimited_block_content( 'core/image', array(), '<figure><img src="/independent.png" alt=""></figure>' );
+	$restricted  = $seed( $group( $nativePhoto, $hidden ) . $ref( $leaf ), 'page' );
+	$expect( $locs( AioseoImages::complete( array( $prepare( $restricted ) ), 'page' )[0] ) === array( '/ridge.jpg' ), 'An image inside a restricted group entered a public sitemap.' );
+	$oldUser = get_current_user_id();
+	wp_set_current_user( 0 );
+	try {
+		$listing = AioseoImages::complete( array( $prepare( $host ), $prepare( $onHold ) ), 'page' );
+		$expect( $locs( $listing[0] ) === array( '/ridge.jpg' ) && $listing[1]['images'] === array(), 'An anonymous sitemap request lost approved content or added a draft.' );
+	} finally {
+		wp_set_current_user( $oldUser );
+	}
+	if ( Compatibility::seo()['aioseo'] ) {
+		$observed = apply_filters( 'aioseo_sitemap_post', $once, $single, 'page', 'post' );
+		$listed   = apply_filters( 'aioseo_sitemap_posts', array( $observed ), 'page' );
+		$expect( $locs( $listed[0] ) === array( '/ridge.jpg' ), 'The active provider did not receive the published Layout image.' );
+	}
+
 	$cycle = $seed( $intro );
 	$loop  = $seed( $ref( $cycle ) . $trail );
 	$expect( Blocks::storePrepared( $cycle, $ref( $loop ) ) === $cycle, 'Could not set up circular references.' );
@@ -191,6 +294,8 @@ try {
 		);
 		$projected = $seed( $ref( $pictures, array( 'content' => array( 'Bay' => $view ) ) ), 'page' );
 		$expect( array_column( Seo::images( array(), $projected ), 'src' ) === array( home_url( '/harbour.jpg' ), home_url( '/ridge.jpg' ) ), 'Pattern image override disagreed with the visitor-facing image.' );
+		$bound = AioseoImages::complete( array( $prepare( $projected ) ), 'page' );
+		$expect( $locs( $bound[0] ) === array( '/harbour.jpg', '/ridge.jpg' ), 'The image fallback ignored the override or listed its placeholder.' );
 		$expect( strpos( Seo::analysis( '', $projected ), 'alt="Harbour lookout"' ) !== false, 'Image alt override missing from the reading view.' );
 		$expect( get_post_field( 'post_content', $pictures, 'raw' ) === $photo . $ref( $leaf ), 'Per-instance media changed the pattern.' );
 	}

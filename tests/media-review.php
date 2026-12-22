@@ -1,5 +1,6 @@
 <?php
 /** Previously public media can change status after the last layout save. */
+use SiteOrigin\Panels\AioseoImages;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\CopyReview;
@@ -251,6 +252,30 @@ try {
 	$expect( array_values( ImageSitemaps::rankImages( $sharedLinks, $shared ) ) === array( $publicUrl ), 'Rank Math dropped an image also visible outside Page Builder.' );
 	$expect( ImageSitemaps::xmlImages( $initial . $entry( $small ) . $entry( $file ), $shared ) === $initial . $entry( $small ), 'SEOPress lost the native image or its caption.' );
 	$expect( array_values( ImageSitemaps::classicImages( array( $small, $file ), get_post( $shared ) ) ) === array( $small ), 'AIOSEO kept a restricted full image or lost its native sibling.' );
+	$published   = static function ( $id, $rows ) {
+		$type  = get_post_type( $id );
+		$entry = array(
+			'loc'    => get_permalink( $id ),
+			'images' => $rows,
+		);
+		AioseoImages::observe( $entry, $id, $type );
+		AioseoImages::confirm( $entry, $id, $type );
+		return AioseoImages::complete( array( $entry ), $type )[0]['images'];
+	};
+	$smallRow    = (object) array(
+		'image:loc'     => wp_parse_url( $small, PHP_URL_PATH ),
+		'image:caption' => 'Native thumbnail',
+	);
+	$originalRow = (object) array( 'image:loc' => $file . '?cache=1' );
+	$independent = array(
+		'image:loc' => $other,
+		'credit'    => 'Local photographer',
+	);
+	$earlier     = array( $smallRow, $originalRow );
+	$expect( $published( $shared, $earlier ) === array( $smallRow ), 'The public image list changed independent metadata or retained the stale full-size file.' );
+	$expect( $published( $shared, array() ) === array( array( 'image:loc' => $small ) ), 'A missing photo index exposed a different file from the one explicitly used.' );
+	$publicList = array_values( $published( $indexPost, array_merge( $earlier, array( $independent ) ) ) );
+	$expect( count( $publicList ) === 2 && $publicList[0] === $independent && strpos( $publicList[1]['image:loc'], '/external.png' ) !== false, 'The final provider response lost a public image or kept a restricted one.' );
 	$port = wp_parse_url( $file, PHP_URL_PORT );
 	if ( $port ) {
 		$missingPort = str_replace( ':' . $port . '/', '/', $file );
@@ -355,6 +380,7 @@ try {
 	);
 	$again = $report();
 	$expect( strpos( Seo::media( '', $indexPost ), 'dunes' ) !== false && Documents::read( $indexPost ) === $indexBefore, 'A public photo did not return to the media index after the parent was unlocked.' );
+	$expect( strpos( wp_json_encode( $published( $indexPost, array() ) ), 'dunes' ) !== false && Documents::read( $indexPost ) === $indexBefore, 'An unlocked image required an unnecessary layout save before it could be listed.' );
 	$galleryHtml = $publicCopy( $nestedGallery );
 	$expect( substr_count( $galleryHtml, '<img' ) === 2 && strpos( $galleryHtml, 'Cliff edge' ) !== false, 'A public photo did not return with its custom description.' );
 	$expect( $publicCopy( $legacyGallery ) === Portable::safe( $legacyBody ), 'A restored old gallery changed its original image links or captions.' );
