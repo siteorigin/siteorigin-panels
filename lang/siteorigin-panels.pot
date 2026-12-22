@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T01:53:00+00:00\n"
+"POT-Creation-Date: 2026-12-22T02:09:39+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -78,7 +78,7 @@ msgstr ""
 msgid "Replace one complete layout. Read it with layout-get first, keep each widget in a valid row and cell, and return the matching block index."
 msgstr ""
 
-#: src/Abilities.php:136
+#: src/Abilities.php:135
 msgid "You need editing access to this post."
 msgstr ""
 
@@ -106,19 +106,19 @@ msgstr ""
 msgid "Recover the unreadable layout before updating it."
 msgstr ""
 
-#: src/Abilities.php:325
+#: src/Abilities.php:331
 msgid "Choose a valid block_index from layout-get."
 msgstr ""
 
-#: src/Abilities.php:356
+#: src/Abilities.php:362
 msgid "The selected layout is no longer present."
 msgstr ""
 
-#: src/Abilities.php:371
+#: src/Abilities.php:377
 msgid "WordPress could not save the Layout block."
 msgstr ""
 
-#: src/Abilities.php:375
+#: src/Abilities.php:381
 msgid "The saved Layout block differs from your update. Reload the page before editing it again."
 msgstr ""
 
@@ -1331,11 +1331,11 @@ msgstr ""
 msgid "The original document is unavailable."
 msgstr ""
 
-#: src/Layouts.php:37
+#: src/Layouts.php:45
 msgid "You need editing access to view this layout."
 msgstr ""
 
-#: src/Layouts.php:111
+#: src/Layouts.php:124
 msgid "The post could not be found."
 msgstr ""
 
