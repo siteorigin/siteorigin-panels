@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T03:52:09+00:00\n"
+"POT-Creation-Date: 2026-12-22T04:23:30+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -442,65 +442,69 @@ msgstr ""
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
+#: src/Conversion.php:235
+msgid "A SiteOrigin shortcode contains widget settings. The readable copy omits those settings. Keep the layout to preserve the live widget."
+msgstr ""
+
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:238
+#: src/Conversion.php:240
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:249
+#: src/Conversion.php:251
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:252
+#: src/Conversion.php:254
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:255
+#: src/Conversion.php:257
 msgid "This action requires a separate draft for review."
 msgstr ""
 
-#: src/Conversion.php:258
+#: src/Conversion.php:260
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:261
+#: src/Conversion.php:263
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:264
+#: src/Conversion.php:266
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:269
+#: src/Conversion.php:271
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:305
+#: src/Conversion.php:307
 msgid "There is no readable static content to save."
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:314
+#: src/Conversion.php:316
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:329
-#: src/Conversion.php:396
+#: src/Conversion.php:331
+#: src/Conversion.php:398
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:333
-#: src/Conversion.php:399
+#: src/Conversion.php:335
+#: src/Conversion.php:401
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:350
+#: src/Conversion.php:352
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
-#: src/Conversion.php:392
+#: src/Conversion.php:394
 msgid "Another save operation changed the conversion draft. The draft was discarded and the source page was kept."
 msgstr ""
 
@@ -824,8 +828,8 @@ msgstr ""
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
-#: src/Settings.php:219
-#: src/Settings.php:220
+#: src/Settings.php:225
+#: src/Settings.php:226
 #: src/Tools.php:25
 #: src/WidgetDialog.php:62
 #: assets/editor.js:6
@@ -1598,7 +1602,7 @@ msgid "A widget no longer has a readable copy. Check its plugin before removing 
 msgstr ""
 
 #: src/PortableBlocks.php:24
-msgid "Some blocks load content when the page opens or need a plugin that is unavailable. Keep the layout or use the block editor to preserve these blocks."
+msgid "Some blocks or widget shortcodes need a plugin to display their content. Keep the layout or use the block editor to preserve them."
 msgstr ""
 
 #: src/PortableBlocks.php:99
@@ -2011,15 +2015,15 @@ msgstr ""
 msgid "Choose a registered widget."
 msgstr ""
 
-#: src/Settings.php:243
+#: src/Settings.php:249
 msgid "Page Builder Settings"
 msgstr ""
 
-#: src/Settings.php:244
+#: src/Settings.php:250
 msgid "Choose the post types that offer Page Builder and the preferred editor for new pages. These settings leave saved layouts in their current format."
 msgstr ""
 
-#: src/Settings.php:245
+#: src/Settings.php:251
 msgid "To convert a specific page, open Tools → Page Builder. Preview the result in a draft before publishing it."
 msgstr ""
 
