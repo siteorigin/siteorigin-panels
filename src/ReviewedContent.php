@@ -6,8 +6,7 @@ namespace SiteOrigin\Panels;
  * A marker travels through core's input array and is never a post column.
  */
 final class ReviewedContent {
-	private $site;
-	private $user;
+	private $context;
 	private $id;
 	private $body;
 	private $original;
@@ -16,8 +15,7 @@ final class ReviewedContent {
 	private $undo;
 
 	public function __construct( int $id, string $original, string $body, callable $undo ) {
-		$this->site     = get_current_blog_id();
-		$this->user     = get_current_user_id();
+		$this->context  = new EditContext();
 		$this->id       = $id;
 		$this->original = $original;
 		$this->post     = self::fields( $id );
@@ -37,12 +35,11 @@ final class ReviewedContent {
 	}
 
 	public function current( int $id, string $body ): bool {
-		return $id === $this->id && $body === $this->body &&
-			get_current_blog_id() === $this->site && get_current_user_id() === $this->user &&
+		return $this->context->current() && $id === $this->id && $body === $this->body &&
 			current_user_can( 'edit_post', $id ) &&
 			( $this->post['post_content'] ?? null ) === $this->original &&
 			self::fields( $id ) === $this->post &&
-			Documents::reviewVersion( $id ) === $this->version;
+			Documents::reviewVersion( $id ) === $this->version && $this->context->current();
 	}
 
 	/** Normal editor saves still use the site's usual content filters. */
@@ -63,11 +60,42 @@ final class ReviewedContent {
 		return wp_update_post( wp_slash( $post ), true );
 	}
 
+	/**
+	 * pre_post_update fires after core has finished filtering the fields.
+	 * Revert only our exact body before WordPress saves its revision. A
+	 * subsequent save with different content must always take precedence.
+	 */
+	private function revertBody( array $prior, \WP_Post $saved ) {
+		if ( ! $this->context->onSite() || ! isset( $prior['post_content'] ) || $saved->post_content !== $this->body ) {
+			return;
+		}
+		global $wpdb;
+		$restored = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->posts} SET post_content = %s, post_modified = %s, post_modified_gmt = %s
+				WHERE ID = %d AND HEX(post_content) = HEX(%s) AND post_modified_gmt = %s",
+				$prior['post_content'],
+				$prior['post_modified'],
+				$prior['post_modified_gmt'],
+				$this->id,
+				$this->body,
+				$saved->post_modified_gmt
+			)
+		);
+		if ( $restored === 1 ) {
+			clean_post_cache( $this->id );
+			call_user_func( $this->undo );
+		}
+	}
+
 	private function commit( array $fields ) {
 		$marker                      = wp_unique_id( 'so-reviewed-' );
 		$fields['_so_panels_review'] = $marker;
 		$changed                     = false;
 		$conflict                    = false;
+		$pending                     = false;
+		$late                        = null;
+		$depth                       = count( $GLOBALS['wp_current_filter'] ?? array() ) + 1;
 
 		// Core can still decline the update after content_save_pre, including KSES.
 		$check = function ( $empty, $post ) use ( $marker, &$changed, &$conflict ) {
@@ -82,7 +110,7 @@ final class ReviewedContent {
 		// A later filter cannot cancel wp_update_post. Use current values if
 		// another save completed during the filter, and undo our staged metadata
 		// before core can create a revision that mixes the two documents.
-		$guard = function ( $data, $post ) use ( $marker, &$changed, &$conflict ) {
+		$guard  = function ( $data, $post ) use ( $marker, &$changed, &$conflict, &$pending ) {
 			if ( ( $post['_so_panels_review'] ?? null ) !== $marker ) {
 				return $data;
 			}
@@ -97,16 +125,37 @@ final class ReviewedContent {
 			} elseif ( $changed ) {
 				$data['post_content'] = wp_slash( $this->original );
 			}
-			if ( ( $changed || $conflict ) && $this->site === get_current_blog_id() ) {
+			if ( ( $changed || $conflict ) && $this->context->onSite() ) {
 				call_user_func( $this->undo );
 			}
+			$pending = ! $changed && ! $conflict;
 			return $data;
+		};
+		$before = function ( $id ) use ( $depth, &$pending, &$conflict, &$late ) {
+			if ( ! $pending || (int) $id !== $this->id || count( $GLOBALS['wp_current_filter'] ) !== $depth ) {
+				return;
+			}
+			$pending = false;
+			if ( ! $this->context->current() ) {
+				$conflict = true;
+				$late     = self::fields( $this->id );
+			}
+		};
+		$after  = function ( $id, $post ) use ( $depth, &$late ) {
+			if ( $late && (int) $id === $this->id && count( $GLOBALS['wp_current_filter'] ) === $depth ) {
+				$this->revertBody( $late, $post );
+				$late = null;
+			}
 		};
 		add_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX, 2 );
 		add_filter( 'wp_insert_post_data', $guard, PHP_INT_MAX, 2 );
+		add_action( 'pre_post_update', $before, PHP_INT_MAX );
+		add_action( 'post_updated', $after, PHP_INT_MIN, 2 );
 		try {
 			$result = wp_update_post( wp_slash( $fields ), true );
 		} finally {
+			remove_action( 'pre_post_update', $before, PHP_INT_MAX );
+			remove_action( 'post_updated', $after, PHP_INT_MIN );
 			remove_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX );
 			remove_filter( 'wp_insert_post_data', $guard, PHP_INT_MAX );
 		}

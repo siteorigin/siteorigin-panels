@@ -1,9 +1,11 @@
 <?php
 /** Local WordPress conversion checks with nested saves on the same page. */
 use SiteOrigin\Panels\Admin;
+use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Mirror;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Run on a disposable site as its administrator.' );
@@ -137,6 +139,68 @@ foreach ( $cases as $step => $hook ) {
 	} finally {
 		if ( $other && $other !== $id ) {
 			wp_delete_post( $other, true );
+		}
+		wp_delete_post( $id, true );
+	}
+}
+// Even an apparently read-only review may ask a widget provider for help.
+// An edit made there belongs to its author and cannot be silently superseded.
+$doc  = array(
+	'grids'      => array( array( 'cells' => 1 ) ),
+	'grid_cells' => array(
+		array(
+			'grid'   => 0,
+			'weight' => 1,
+		),
+	),
+	'widgets'    => array(
+		array(
+			'text'        => 'Harbor hours',
+			'panels_info' => array(
+				'grid'  => 0,
+				'cell'  => 0,
+				'class' => 'WP_Widget_Text',
+			),
+		),
+	),
+);
+$body = serialize_block( Blocks::block( $doc ) );
+foreach ( array( 'describe', 'portable', 'mirror', 'draft' ) as $step ) {
+	$id = $fixture();
+	$expect( Blocks::storePrepared( $id, $body ) === $id, "Unable to prepare a block for $step." );
+	$previous = array( 'older' => 'The earlier conversion' );
+	update_post_meta( $id, Documents::BACKUP, $previous );
+	$token = Conversion::describe( $id )['token'];
+	$ran   = false;
+	$hook  = $step === 'describe' ? 'siteorigin_panels_widget_object' : 'siteorigin_panels_portable_widget';
+	$edit  = static function ( $value ) use ( $latest, $id, &$ran, $expect ) {
+		if ( ! $ran ) {
+			$ran = true;
+			$expect(
+				wp_update_post(
+					array(
+						'ID'           => $id,
+						'post_content' => $latest,
+					),
+					true
+				) === $id,
+				'The newer edit should be accepted.'
+			);
+		}
+		return $value;
+	};
+	add_filter( $hook, $edit );
+	$result = null;
+	try {
+		$result = $step === 'mirror' ? Documents::write( $id, $doc, new Mirror( $doc ), true ) : Conversion::run( $id, 'builder', $step !== 'draft', $token );
+		$expect( $ran && is_wp_error( $result ) && $result->get_error_code() === 'so_conversion_stale', "Stop if an edit arrives at $step." );
+		$state = Documents::read( $id );
+		$expect( $state['content'] === $latest && $state['layout'] === '', "Preserve the new edit at $step." );
+		$expect( get_post_meta( $id, Documents::BACKUP, true ) === $previous, "Preserve the previous backup at $step." );
+	} finally {
+		remove_filter( $hook, $edit );
+		if ( is_int( $result ) && $result > 0 && $result !== $id ) {
+			wp_delete_post( $result, true );
 		}
 		wp_delete_post( $id, true );
 	}

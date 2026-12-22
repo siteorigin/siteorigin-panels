@@ -255,6 +255,8 @@ try {
 		}
 	);
 	$expect( Rollback::apply( $id, true, Rollback::inspect( $id, true )['token'] ) === 1 && get_post( $id )->post_content === $raw, 'The original can be restored independently.' );
+	$review = require __DIR__ . '/network/conversion.php';
+	$review( $id, $first, $second, $user, $visit, $expect );
 	foreach ( $sites as $blog ) {
 		$visit(
 			$blog,

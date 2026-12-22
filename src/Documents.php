@@ -115,25 +115,28 @@ final class Documents {
 
 	/** $body === null leaves post_content alone. $layout === null removes classic metadata. */
 	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false, bool $restoring = false, $maps = null ) {
+		$context = new EditContext();
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {
 			return new \WP_Error( 'so_write_denied', __( 'You cannot change this document.', 'siteorigin-panels' ) );
 		}
 		if ( $layout !== null && ! Layout::validate( Layout::decode( $layout ), true ) ) {
 			return new \WP_Error( 'so_write_invalid', __( 'Check the layout before saving.', 'siteorigin-panels' ) );
 		}
-		$site   = get_current_blog_id();
-		$user   = get_current_user_id();
-		$mirror = $body instanceof Mirror ? $body : null;
-		$copies = $body instanceof BlockCopies ? $body : null;
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
+		$before  = self::read( $id );
+		$mirror  = $body instanceof Mirror ? $body : null;
+		$copies  = $body instanceof BlockCopies ? $body : null;
+		$version = $mirror || $copies ? self::fingerprint( $id, $before ) : null;
 		if ( $mirror ) {
 			$body = $mirror->html( $id );
 		} elseif ( $copies ) {
 			$body = $copies->html();
 		}
-		if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ) {
+		if ( ! $context->current() || ( $version && $version !== self::reviewVersion( $id ) ) ) {
 			return ReviewedContent::conflict();
 		}
-		$before      = self::read( $id );
 		$prior       = $before['maps'] ?? array();
 		$metaChanged = ! LayoutValues::sameStored( $before['layout'], $layout ?? '' );
 		if ( $layout === null ) {
@@ -160,17 +163,14 @@ final class Documents {
 				'time'  => time(),
 				'after' => self::fingerprint( $id, $target ),
 			);
-			if ( ! self::store( $id, self::BACKUP, $backup ) ) {
-				return new \WP_Error( 'so_backup_failed', __( 'Could not store the previous document. Conversion stopped.', 'siteorigin-panels' ) );
-			}
 		}
 		// Direct updates, old installations and the classic editor do not always
 		// have a current revision. Preserve it before changing the metadata.
 		$ok          = false;
 		$metaWritten = false;
 		$staged      = false;
-		$undo        = static function () use ( $id, $site, $before, $prior, $layout, $maps, $metaChanged, &$staged, &$metaWritten ) {
-			if ( ! $metaWritten || $site !== get_current_blog_id() ) {
+		$undo        = static function () use ( $id, $context, $before, $prior, $layout, $maps, $metaChanged, &$staged, &$metaWritten ) {
+			if ( ! $metaWritten || ! $context->onSite() ) {
 				return;
 			}
 			if ( $staged && ( ! LayoutValues::sameStored( get_post_meta( $id, 'panels_data', true ), $layout ?? '' ) || ClassicMaps::read( $id, $layout ) !== $maps ) ) {
@@ -181,19 +181,44 @@ final class Documents {
 			if ( $metaChanged ) {
 				self::meta( $id, $before['layout'] );
 			}
-			ClassicMaps::store( $id, $before['layout'], $prior );
+			if ( $context->onSite() ) {
+				ClassicMaps::store( $id, $before['layout'], $prior );
+			}
 		};
 		try {
-			if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ) {
+			if ( ! $context->current() ) {
 				return ReviewedContent::conflict();
 			}
-			wp_save_post_revision( $id );
-			if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ||
+			if ( $snapshot ) {
+				$stored = $context->metadata(
+					static function () use ( $id, $backup ) {
+						return self::store( $id, self::BACKUP, $backup );
+					}
+				);
+				if ( ! $context->current() ) {
+					return ReviewedContent::conflict();
+				}
+				if ( ! $stored ) {
+					return new \WP_Error( 'so_backup_failed', __( 'Could not store the previous document. Conversion stopped.', 'siteorigin-panels' ) );
+				}
+			}
+			$context->revision( $id );
+			if ( ! $context->current() ||
 				( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) ) {
 				return ReviewedContent::conflict();
 			}
 			$metaWritten = $metaChanged || $maps !== $prior;
-			if ( $metaChanged && ! self::meta( $id, $layout ) ) {
+			$stored      = ! $metaChanged || $context->metadata(
+				static function () use ( $id, $layout ) {
+					return self::meta( $id, $layout );
+				}
+			);
+			if ( ! $context->current() ) {
+				// A metadata listener may have left a different site's cache active.
+				$metaWritten = $context->onSite() && LayoutValues::sameStored( get_post_meta( $id, 'panels_data', true ), $layout ?? '' );
+				return ReviewedContent::conflict();
+			}
+			if ( ! $stored ) {
 				// An add or update listener can already have completed a new save.
 				$current = get_post_meta( $id, 'panels_data', true );
 				if ( ! LayoutValues::sameStored( $current, $before['layout'] ) && ( $current === '' || Layout::validate( Layout::decode( $current ), true ) ) ) {
@@ -202,11 +227,15 @@ final class Documents {
 				}
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
-			if ( $metaWritten && ! ClassicMaps::store( $id, $layout, $maps ) ) {
+			if ( $metaWritten && ! $context->metadata(
+				static function () use ( $id, $layout, $maps ) {
+					return ClassicMaps::store( $id, $layout, $maps );
+				}
+			) ) {
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
 			$staged = true;
-			if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ||
+			if ( ! $context->current() ||
 				( $snapshot && ( ! self::matches( $id, $backup, $target ) || get_post_field( 'post_content', $id, 'raw' ) !== $before['content'] ) ) ) {
 				return ReviewedContent::conflict();
 			}
@@ -233,19 +262,19 @@ final class Documents {
 					return new \WP_Error( 'so_write_failed', __( 'WordPress could not update the post.', 'siteorigin-panels' ) );
 				}
 			} else {
-				wp_save_post_revision( $id );
+				$context->revision( $id );
 			}
 			$ok = true;
 			// A save_post listener may have completed an independent edit after
 			// the write. Do not report success or undo that newer document.
-			if ( $snapshot && ( $site !== get_current_blog_id() || ! self::matches( $id, $backup, self::read( $id ) ) ) ) {
+			if ( ! $context->current() || ( $snapshot && ! self::matches( $id, $backup, self::read( $id ) ) ) ) {
 				return ReviewedContent::conflict();
 			}
 			return $id;
 		} finally {
-			if ( ! $ok && $site === get_current_blog_id() ) {
+			if ( ! $ok && $context->onSite() ) {
 				$undo();
-				if ( $snapshot && LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) {
+				if ( $snapshot && $context->onSite() && LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) {
 					if ( $oldBackup === '' ) {
 						delete_post_meta( $id, self::BACKUP );
 					} else {
@@ -258,10 +287,14 @@ final class Documents {
 
 	/** A restore is itself reversible. Only the protected snapshot is accepted. */
 	public static function restore( int $id ) {
+		$context = new EditContext();
 		if ( ! current_user_can( 'edit_post', $id ) ) {
 			return new \WP_Error( 'so_restore_denied', __( 'You cannot restore this page.', 'siteorigin-panels' ) );
 		}
 		$before = get_post_meta( $id, self::BACKUP, true );
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
 		if ( ! is_array( $before ) || ! is_string( $before['content'] ?? null ) || ! array_key_exists( 'layout', $before ) ) {
 			return new \WP_Error( 'so_restore_missing', __( 'This page has no saved conversion to restore.', 'siteorigin-panels' ) );
 		}
@@ -283,7 +316,12 @@ final class Documents {
 				return new \WP_Error( 'so_restore_restricted', __( 'An administrator must restore this page to preserve its original markup.', 'siteorigin-panels' ) );
 			}
 		}
-		return self::write( $id, $layout === '' ? null : $layout, $before['content'], true, current_user_can( 'unfiltered_html' ), true, (array) ( $before['maps'] ?? array() ) );
+		$trusted = current_user_can( 'unfiltered_html' );
+		if ( ! $context->current() || ! self::matches( $id, $before, self::read( $id ) ) ||
+			! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $before ) || ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
+		return self::write( $id, $layout === '' ? null : $layout, $before['content'], true, $trusted, true, (array) ( $before['maps'] ?? array() ) );
 	}
 
 	public static function changedMessage(): string {

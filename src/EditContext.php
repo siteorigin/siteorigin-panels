@@ -1,0 +1,136 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/**
+ * WordPress routes post and metadata calls to the active site. A callback can
+ * legitimately visit other blogs, but it must return before a save continues.
+ */
+final class EditContext {
+	private $user;
+	private $path;
+	private $changed = false;
+
+	public function __construct() {
+		$this->user = get_current_user_id();
+		$this->path = self::path();
+	}
+
+	private static function path(): array {
+		$path   = $GLOBALS['_wp_switched_stack'] ?? array();
+		$path[] = get_current_blog_id();
+		return $path;
+	}
+
+	/** Restore the caller's site path without ever switching back to a more privileged account. */
+	public function onSite(): bool {
+		$path = self::path();
+		if ( $path === $this->path ) {
+			return true;
+		}
+		$this->changed = true;
+		$common        = 0;
+		while ( isset( $path[ $common ], $this->path[ $common ] ) && $path[ $common ] === $this->path[ $common ] ) {
+			++$common;
+		}
+		if ( ! $common || ! is_multisite() ) {
+			return false;
+		}
+		// Site switches themselves call extensions. Stop on any unexpected
+		// change and never manipulate WordPress's switch stack directly.
+		while ( count( $path ) > $common ) {
+			array_pop( $path );
+			if ( ! restore_current_blog() || self::path() !== $path ) {
+				return false;
+			}
+		}
+		foreach ( array_slice( $this->path, $common ) as $site ) {
+			$path[] = $site;
+			if ( ! switch_to_blog( $site ) || self::path() !== $path ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Once interrupted, the same write may clean up its own staged values only. */
+	public function current(): bool {
+		if ( $this->user !== get_current_user_id() ) {
+			$this->changed = true;
+		}
+		return $this->onSite() && ! $this->changed;
+	}
+
+	/**
+	 * A write hook can run between WordPress selecting a database table and
+	 * invalidating the object cache. Return to the correct site before core
+	 * continues. A nested operation has its own caller and its own scope.
+	 */
+	private function during( array $hooks, callable $save ) {
+		$depth  = count( $GLOBALS['wp_current_filter'] ?? array() ) + 1;
+		$finish = function ( $value = null ) use ( $depth ) {
+			if ( count( $GLOBALS['wp_current_filter'] ?? array() ) === $depth ) {
+				$this->current();
+			}
+			return $value;
+		};
+		foreach ( $hooks as $hook ) {
+			add_filter( $hook, $finish, PHP_INT_MAX );
+		}
+		try {
+			return $save();
+		} finally {
+			foreach ( $hooks as $hook ) {
+				remove_filter( $hook, $finish, PHP_INT_MAX );
+			}
+			$this->current();
+		}
+	}
+
+	public function metadata( callable $save ) {
+		if ( ! is_multisite() ) {
+			return $save();
+		}
+		return $this->during(
+			array(
+				'add_post_metadata',
+				'add_post_meta',
+				'added_post_meta',
+				'update_post_metadata',
+				'update_post_meta',
+				'update_postmeta',
+				'updated_post_meta',
+				'updated_postmeta',
+				'delete_post_metadata',
+				'delete_post_meta',
+				'delete_postmeta',
+				'deleted_post_meta',
+				'deleted_postmeta',
+			),
+			$save
+		);
+	}
+
+	public function insert( callable $save ) {
+		return $this->during(
+			array(
+				'wp_revisions_to_keep',
+				'wp_save_post_revision_post_has_changed',
+				'wp_insert_post_empty_content',
+				'wp_insert_post_data',
+				'save_post',
+				'wp_insert_post',
+				'wp_after_insert_post',
+				'_wp_put_post_revision',
+			),
+			$save
+		);
+	}
+
+	public function revision( int $id ) {
+		return $this->insert(
+			static function () use ( $id ) {
+				return wp_save_post_revision( $id );
+			}
+		);
+	}
+}

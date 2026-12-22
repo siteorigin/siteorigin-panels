@@ -11,6 +11,12 @@ final class Conversion {
 	}
 
 	public static function describe( int $id ) {
+		$context = new EditContext();
+		$plan    = self::plan( $id );
+		return $context->current() ? $plan : ReviewedContent::conflict();
+	}
+
+	private static function plan( int $id ) {
 		$post = $id > 0 ? get_post( $id ) : null;
 		if ( ! $post || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ||
 			in_array( $post->post_status, array( 'auto-draft', 'trash' ), true ) ||
@@ -185,13 +191,107 @@ final class Conversion {
 		// Language and visibility can change without updating the post timestamp.
 		$language   = DraftLanguage::read( $post );
 		$visibility = wp_hash( serialize( array( $post->post_status, $post->post_password ) ) );
-		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility, $language, $media ) ) );
+		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), get_current_user_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility, $language, $media ) ) );
 		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language', 'placement' );
 	}
 
 	private static function draftMatches( int $id, \WP_Post $source ): bool {
 		$copy = get_post( $id );
 		return $copy && $copy->post_status === 'draft' && $copy->post_password === $source->post_password;
+	}
+
+	/** A widget provider can save the page while preparing the conversion. */
+	private static function sourceVersion( int $id ): array {
+		$post = $id > 0 ? get_post( $id ) : null;
+		return $post ? array(
+			Documents::reviewVersion( $id ),
+			$post->post_title,
+			$post->post_name,
+			$post->post_status,
+			$post->post_author,
+			$post->post_parent,
+			$post->post_excerpt,
+			get_post_meta( $id, Sources::ARCHIVED, true ),
+		) : array();
+	}
+
+	/** Own the draft until its identity, language and visibility have all been checked. */
+	private static function createDraft( \WP_Post $post, array $language, bool $restricted, EditContext $context, callable $unchanged ) {
+		$fields = wp_slash(
+			array(
+				'post_type'     => $post->post_type,
+				/* translators: %s is the original post title. */
+				'post_title'    => sprintf( __( '%s (conversion draft)', 'siteorigin-panels' ), $post->post_title ),
+				'post_status'   => 'draft',
+				'post_password' => $post->post_password,
+				'post_author'   => get_current_user_id(),
+				'post_parent'   => $post->post_parent,
+				'post_excerpt'  => $post->post_excerpt,
+			)
+		);
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
+		$target = $context->insert(
+			static function () use ( $fields ) {
+				return wp_insert_post( $fields, true );
+			}
+		);
+		if ( is_wp_error( $target ) ) {
+			return $target;
+		}
+		if ( ! $target ) {
+			return ReviewedContent::conflict();
+		}
+		$ready = false;
+		try {
+			if ( ! $unchanged() ) {
+				return ReviewedContent::conflict();
+			}
+			if ( ! self::draftMatches( $target, $post ) ) {
+				return new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
+			}
+			if ( ! DraftLanguage::assign( $target, $language ) ) {
+				return new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
+			}
+			$id        = $post->ID;
+			$template  = get_page_template_slug( $id );
+			$thumbnail = has_post_thumbnail( $id ) ? get_post_thumbnail_id( $id ) : 0;
+			if ( ! $context->current() ) {
+				return ReviewedContent::conflict();
+			}
+			$context->metadata(
+				static function () use ( $context, $id, $target, $template, $thumbnail, $restricted ) {
+					if ( $template && ! validate_file( $template ) ) {
+						update_post_meta( $target, '_wp_page_template', $template );
+					}
+					if ( $thumbnail && $context->current() ) {
+						set_post_thumbnail( $target, $thumbnail );
+					}
+					if ( $context->current() ) {
+						update_post_meta( $target, '_so_converted_from', $id );
+					}
+					if ( $restricted && $context->current() ) {
+						$source                    = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+						$meta                      = (array) get_post_meta( $target, 'siteorigin_premium_meta', true );
+						$meta['toggle_visibility'] = Widgets::clean( $source['toggle_visibility'] ?? array() );
+						update_post_meta( $target, 'siteorigin_premium_meta', wp_slash( $meta ) );
+					}
+				}
+			);
+			if ( ! $context->current() ) {
+				return ReviewedContent::conflict();
+			}
+			if ( $restricted && ! Audience::document( $target ) ) {
+				return new \WP_Error( 'so_conversion_visibility', __( 'The draft could not retain the original page visibility rules.', 'siteorigin-panels' ) );
+			}
+			$ready = true;
+			return $target;
+		} finally {
+			if ( ! $ready && $context->onSite() ) {
+				wp_delete_post( $target, true );
+			}
+		}
 	}
 
 	private static function wrap( string $body ): array {
@@ -243,9 +343,21 @@ final class Conversion {
 	}
 
 	public static function run( int $id, string $to, bool $inPlace = false, string $expected = '' ) {
-		$plan = self::describe( $id );
+		$context = new EditContext();
+		$version = $id > 0 && current_user_can( 'edit_post', $id ) ? self::sourceVersion( $id ) : array();
+		$plan    = self::describe( $id );
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
+		}
+		$unchanged = static function () use ( $context, $version, $id ) {
+			return $context->current() && current_user_can( 'edit_post', $id ) &&
+				$version === self::sourceVersion( $id ) && $context->current();
+		};
+		if ( ! $unchanged() ) {
+			return ReviewedContent::conflict();
 		}
 		if ( $expected !== '' && ! hash_equals( $plan['token'], $expected ) ) {
 			return new \WP_Error( 'so_conversion_stale', __( 'The page has changed since you reviewed it. Review the latest version first.', 'siteorigin-panels' ) );
@@ -295,6 +407,9 @@ final class Conversion {
 				$prepared = StyleFields::forSave( $prepared, true );
 			}
 		} catch ( \InvalidArgumentException $error ) {
+			if ( ! $context->current() ) {
+				return ReviewedContent::conflict();
+			}
 			return new \WP_Error( 'so_conversion_invalid', $error->getMessage() );
 		}
 		$format = in_array( $to, array( 'refresh', 'nested', 'media' ), true ) ? $plan['source'] : $to;
@@ -303,55 +418,15 @@ final class Conversion {
 		}
 		$restricted = Audience::document( $id );
 		$portable   = $to === 'portable' && ! $restricted ? Portable::layout( $prepared ) : '';
+		if ( ! $unchanged() ) {
+			return ReviewedContent::conflict();
+		}
 		if ( $to === 'portable' && trim( $portable ) === '' ) {
 			return new \WP_Error( 'so_conversion_empty', __( 'There is no readable static content to save.', 'siteorigin-panels' ) );
 		}
-		$target = $id;
-		if ( ! $inPlace ) {
-			$target = wp_insert_post(
-				wp_slash(
-					array(
-						'post_type'     => $post->post_type,
-						/* translators: %s is the original post title. */
-						'post_title'    => sprintf( __( '%s (conversion draft)', 'siteorigin-panels' ), $post->post_title ),
-						'post_status'   => 'draft',
-						'post_password' => $post->post_password,
-						'post_author'   => get_current_user_id(),
-						'post_parent'   => $post->post_parent,
-						'post_excerpt'  => $post->post_excerpt,
-					)
-				),
-				true
-			);
-			if ( is_wp_error( $target ) ) {
-				return $target;
-			}
-			if ( ! self::draftMatches( $target, $post ) ) {
-				wp_delete_post( $target, true );
-				return new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
-			}
-			if ( ! DraftLanguage::assign( $target, $plan['language'] ) ) {
-				wp_delete_post( $target, true );
-				return new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
-			}
-			$template = get_page_template_slug( $id );
-			if ( $template && ! validate_file( $template ) ) {
-				update_post_meta( $target, '_wp_page_template', $template );
-			}
-			if ( has_post_thumbnail( $id ) ) {
-				set_post_thumbnail( $target, get_post_thumbnail_id( $id ) );
-			}
-			update_post_meta( $target, '_so_converted_from', $id );
-			if ( $restricted ) {
-				$source                    = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
-				$meta                      = (array) get_post_meta( $target, 'siteorigin_premium_meta', true );
-				$meta['toggle_visibility'] = Widgets::clean( $source['toggle_visibility'] ?? array() );
-				update_post_meta( $target, 'siteorigin_premium_meta', wp_slash( $meta ) );
-				if ( ! Audience::document( $target ) ) {
-					wp_delete_post( $target, true );
-					return new \WP_Error( 'so_conversion_visibility', __( 'The draft could not retain the original page visibility rules.', 'siteorigin-panels' ) );
-				}
-			}
+		$target = $inPlace ? $id : self::createDraft( $post, $plan['language'], $restricted, $context, $unchanged );
+		if ( is_wp_error( $target ) ) {
+			return $target;
 		}
 		$meta   = null;
 		$source = null;
@@ -387,7 +462,11 @@ final class Conversion {
 		if ( ! $inPlace ) {
 			$draftBody = $body instanceof Mirror ? $body->html( $target ) : ( $copies ? $copies->html() : $body );
 		}
-		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block', false, ClassicMaps::capture( $meta, $source ) );
+		$maps   = ClassicMaps::capture( $meta, $source );
+		$result = $unchanged() ? Documents::write( $target, $meta, $body, $inPlace, $format === 'block', false, $maps ) : ReviewedContent::conflict();
+		if ( ! $context->current() || ( ! $inPlace && ! $unchanged() ) ) {
+			$result = ReviewedContent::conflict();
+		}
 		if ( ! $inPlace && ! is_wp_error( $result ) ) {
 			$stored = Documents::read( $target );
 			if ( $stored['content'] !== $draftBody || ! LayoutValues::sameStored( $stored['layout'], $meta ?? '' ) ) {
@@ -400,7 +479,7 @@ final class Conversion {
 		if ( ! $inPlace && ! is_wp_error( $result ) && ! DraftLanguage::matches( $target, $plan['language'] ) ) {
 			$result = new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
 		}
-		if ( is_wp_error( $result ) && ! $inPlace ) {
+		if ( is_wp_error( $result ) && ! $inPlace && $context->onSite() ) {
 			wp_delete_post( $target, true );
 		} elseif ( ! is_wp_error( $result ) ) {
 			do_action( 'siteorigin_panels_converted', $target, $id, $to );

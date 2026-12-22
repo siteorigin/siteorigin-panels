@@ -24,13 +24,17 @@ final class Mirror {
 	}
 
 	public function store( int $id, $review = null ) {
-		$post = get_post( $id );
+		$context = new EditContext();
+		$post    = get_post( $id );
 		if ( ! $post || ! current_user_can( 'edit_post', $id ) || ! Layout::validate( $this->layout, true ) ) {
 			return new \WP_Error( 'so_mirror_denied', __( 'Could not update the readable copy of this layout.', 'siteorigin-panels' ) );
 		}
 		$html               = $this->html( $id );
 		$post->post_content = $html;
 		$method             = apply_filters( 'siteorigin_panels_copy_content_update_method', 'wp_update_post', $post, $id, $this->layout );
+		if ( ! $context->current() || ! current_user_can( 'edit_post', $id ) ) {
+			return ReviewedContent::conflict();
+		}
 		if ( $method === 'direct_db' ) {
 			if ( $review instanceof ReviewedContent && ! $review->current( $id, $html ) ) {
 				return ReviewedContent::conflict();
