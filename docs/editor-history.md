@@ -64,6 +64,12 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ## Interaction and styles
 
+### Nested full-width rows
+
+Commits `07927ccf`, `8eff7fa1` and `665b9d5e` cover initial row widths, nested layouts and pages without the old settings global. After the styles load, [the frontend script](../editor/front.ts) expands the outermost rows first. Each nested row then measures from its actual column. Measuring everything at once made a row inside an expanded parent extend beyond both sides of the screen. A hidden tab has no box until it opens.
+
+The [nested width check](../tests/editor-stretch.browser.mjs) uses [WordPress output](../tests/browser/editor-stretch.php) for classic layouts and Layout blocks. It checks for overflow before DOM ready, then compares both edges of the background and the content against the expected container. The same check runs after revealing a tab and resizing the viewport in both writing directions. It includes Classic flex, Modern grid and the float renderer under both settings. [Container checks](../tests/containers.browser.mjs) cover background color and image fill separately with scripts disabled.
+
 ### Long layouts
 
 Opening a Gutenberg preview uses the existing host width to decide whether all columns fit. On wide layouts, the first measurement can come from the resize observer. On narrow or uneven rows, the board measures immediately so the controls fit on the first paint. The [responsive checks](../tests/browser/editor-controls.mjs) open a 390-pixel board with equal and 2% / 98% rows and then widen the pane. Only the uneven row should still wrap. The [large layout checks](../tests/browser/editor-pace.mjs) use keyboard entry and count translated row and widget actions to detect a duplicate render or eager construction of hundreds of closed menus.
