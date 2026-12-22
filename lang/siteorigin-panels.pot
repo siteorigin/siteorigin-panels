@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T01:27:49+00:00\n"
+"POT-Creation-Date: 2026-12-22T01:32:18+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -86,35 +86,39 @@ msgstr ""
 msgid "Provide a post and a layout object."
 msgstr ""
 
-#: src/Abilities.php:190
+#: src/Abilities.php:193
 msgid "Select an existing top-level layout."
 msgstr ""
 
-#: src/Abilities.php:253
+#: src/Abilities.php:217
+msgid "The page or editing context changed during this update. Read the layout again before saving."
+msgstr ""
+
+#: src/Abilities.php:275
 msgid "The submitted widgets could not be read. Your layout was kept."
 msgstr ""
 
-#: src/Abilities.php:266
+#: src/Abilities.php:288
 msgid "Choose an existing post."
 msgstr ""
 
-#: src/Abilities.php:270
+#: src/Abilities.php:292
 msgid "Recover the unreadable layout before updating it."
 msgstr ""
 
-#: src/Abilities.php:297
+#: src/Abilities.php:325
 msgid "Choose a valid block_index from layout-get."
 msgstr ""
 
-#: src/Abilities.php:328
+#: src/Abilities.php:356
 msgid "The selected layout is no longer present."
 msgstr ""
 
-#: src/Abilities.php:342
+#: src/Abilities.php:371
 msgid "WordPress could not save the Layout block."
 msgstr ""
 
-#: src/Abilities.php:346
+#: src/Abilities.php:375
 msgid "The saved Layout block differs from your update. Reload the page before editing it again."
 msgstr ""
 
@@ -749,55 +753,55 @@ msgstr ""
 msgid "View the live page to see this Ditty ticker."
 msgstr ""
 
-#: src/Documents.php:76
+#: src/Documents.php:81
 msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
 msgstr ""
 
-#: src/Documents.php:85
+#: src/Documents.php:90
 msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
-#: src/Documents.php:99
+#: src/Documents.php:104
 msgid "You cannot change this document."
 msgstr ""
 
-#: src/Documents.php:102
+#: src/Documents.php:107
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:139
+#: src/Documents.php:144
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:149
+#: src/Documents.php:154
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/Documents.php:154
+#: src/Documents.php:159
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:184
+#: src/Documents.php:189
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:213
+#: src/Documents.php:218
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:217
+#: src/Documents.php:222
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:225
+#: src/Documents.php:230
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:234
+#: src/Documents.php:239
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:241
+#: src/Documents.php:246
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
