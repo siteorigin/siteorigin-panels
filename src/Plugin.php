@@ -238,7 +238,7 @@ class Plugin {
 		$renderer = self::renderer();
 		$renderer->enqueueAssets();
 		if ( $layout && ! in_array( siteorigin_panels_setting( 'output-css-header' ), array( 'never', 'footer' ), true ) ) {
-			$renderer->add_inline_css( $post->ID, $renderer->generate_css( $post->ID, $layout ) );
+			$renderer->queueStyles( $post->ID, $layout );
 		}
 	}
 

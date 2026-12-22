@@ -135,6 +135,149 @@ try {
 		$expect( strpos( $markup, 'id="panel-wcoast-so-2-0-0-0"' ) !== false, 'Nested widget ID did not match its layout.' );
 	}
 	$expect( strpos( $renderer->pending_css(), '#pl-wcoast-so-2' ) !== false, 'No styles were scoped to the duplicate.' );
+	// A classic theme can print the head first. A block theme can render
+	// content before wp_head. Both paths need to agree on the same CSS.
+	$renderer->print_inline_css( true );
+	$page  = clone $fake;
+	$setup = static function ( $key, $layout ) use ( $page ) {
+		$page->post_content = serialize_block( Blocks::block( $layout, array( 'builder_id' => $key ) ) );
+		return $page;
+	};
+	$plain = function_exists( 'did_filter' ) && ! array_diff(
+		get_option( 'active_plugins' ),
+		array( 'siteorigin-panels/siteorigin-panels.php', 'so-widgets-bundle/so-widgets-bundle.php', 'sqlite-database-integration/load.php' )
+	) && ( get_template() === 'ipsum' || strpos( get_template(), 'twenty' ) === 0 );
+	foreach ( array( 'head', 'body' ) as $earlier ) {
+		$key   = 'queue-' . $earlier;
+		$view  = $setup( $key, $doc );
+		$start = $plain ? did_filter( 'siteorigin_panels_generated_css' ) : 0;
+		if ( $earlier === 'head' ) {
+			BlockStyles::preload( $view );
+			$first    = $renderer->pending_css();
+			$rendered = apply_filters( 'the_content', $view->post_content );
+		} else {
+			$rendered = apply_filters( 'the_content', $view->post_content );
+			$first    = $renderer->pending_css();
+			BlockStyles::preload( $view );
+		}
+		$expect( strpos( $rendered, 'Cell contents' ) !== false && $first !== '' && $renderer->pending_css() === $first, 'The two passes disagreed on a simple Layout.' );
+		if ( $plain ) {
+			$expect( did_filter( 'siteorigin_panels_generated_css' ) === $start + 1, 'The same sheet was compiled twice with ' . $earlier . ' first.' );
+		}
+		$renderer->print_inline_css( true );
+	}
+	// A new rule can be registered by the theme or by a widget while
+	// rendering content. Removing that rule must affect the next render.
+	$view = $setup( 'late-rule', $doc );
+	BlockStyles::preload( $view );
+	$changed = static function ( $props ) {
+		$props['padding-right'] = '79px';
+		return $props;
+	};
+	add_filter( 'siteorigin_panels_general_style_css', $changed );
+	try {
+		apply_filters( 'the_content', $view->post_content );
+		$expect( strpos( $renderer->pending_css(), 'padding-right:79px' ) !== false, 'A new theme rule was ignored.' );
+		BlockStyles::preload( $view );
+	} finally {
+		remove_filter( 'siteorigin_panels_general_style_css', $changed );
+	}
+	apply_filters( 'the_content', $view->post_content );
+	$expect( strpos( $renderer->print_inline_css( true ), 'padding-right:79px' ) === false, 'A removed filter affected later CSS.' );
+	$n       = 0;
+	$dynamic = static function ( $css ) use ( &$n ) {
+		return $css . '.live{order:' . ++$n . '}';
+	};
+	add_filter( 'siteorigin_panels_generated_css', $dynamic );
+	try {
+		BlockStyles::preload( $view );
+		apply_filters( 'the_content', $view->post_content );
+		$expect( $n === 2 && strpos( $renderer->print_inline_css( true ), '.live{order:2}' ) !== false, 'Reused a theme callback that changes between passes.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_generated_css', $dynamic );
+	}
+	$key = 'different-row';
+	BlockStyles::preload( $setup( $key, $doc ) );
+	$change                                    = $doc;
+	$change['grids'][0]['style']['background'] = '#bb0911';
+	$renderer->render( $key, true, $change );
+	$latest = $renderer->print_inline_css( true );
+	$expect( strpos( $latest, '#bb0911' ) !== false && strpos( $latest, '#ddeeff' ) === false, 'A block edit retained the old background.' );
+	// In a classic layout the caller can hand render() a prepared tree.
+	// Changes there must override the raw data used to prepare the head.
+	$classicKey = 'classic-atlas';
+	$renderer->queueStyles( $classicKey, $doc );
+	$tree                                       = $renderer->get_panels_layout_data( $doc );
+	$tree[0]['cells'][0]['style']['background'] = '#b4ca09';
+	$tree[0]['cells'][0]['widgets'][0]['panels_info']['style'] = array( 'background' => '#49b8dc' );
+	$renderer->render( $classicKey, true, $doc, $tree );
+	$latest = $renderer->print_inline_css( true );
+	$expect( strpos( $latest, '#b4ca09' ) !== false && strpos( $latest, '#49b8dc' ) !== false, 'The prepared widget or cell inherited earlier styles.' );
+	$mobile     = static function ( $settings ) {
+		return array(
+			'mobile-width' => 567,
+			'responsive'   => true,
+		) + $settings;
+	};
+	$responsive = $doc;
+	$responsive['grids'][0]['style']['mobile_padding'] = '7px';
+	$renderer->queueStyles( 'mobile-move', $responsive );
+	add_filter( 'siteorigin_panels_settings', $mobile, 999 );
+	Settings::single()->clear_cache();
+	try {
+		$renderer->render( 'mobile-move', true, $responsive );
+		$latest = $renderer->print_inline_css( true );
+		$expect( strpos( $latest, '567px' ) !== false, 'An earlier breakpoint survived a settings change.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_settings', $mobile, 999 );
+		Settings::single()->clear_cache();
+	}
+	$generation = 'legacy';
+	$switch     = static function () use ( &$generation ) {
+		return $generation;
+	};
+	add_filter( 'siteorigin_css_mode', $switch, 999 );
+	try {
+		$renderer->queueStyles( 'different-mode', $doc );
+		$expect( strpos( $renderer->pending_css(), '--so-tracks' ) === false, 'Expected Classic layout styles first.' );
+		$generation = 'modern';
+		$renderer->render( 'different-mode', true, $doc );
+		$latest = $renderer->print_inline_css( true );
+		$expect( strpos( $latest, '--so-tracks' ) !== false, 'The Classic and Modern renderers shared a stylesheet.' );
+	} finally {
+		remove_filter( 'siteorigin_css_mode', $switch, 999 );
+	}
+	if ( $plain ) {
+		$native = array( SiteOrigin\Panels\Styles::single(), 'general_style_css' );
+		$renderer->queueStyles( 'removed-style', $doc );
+		$expect( remove_filter( 'siteorigin_panels_row_style_css', $native, 10 ), 'The default row filter must remain removable.' );
+		try {
+			$renderer->render( 'removed-style', true, $doc );
+			$expect( strpos( $renderer->print_inline_css( true ), '#ddeeff' ) === false, 'Removing a built-in rule did not invalidate the first pass.' );
+		} finally {
+			add_filter( 'siteorigin_panels_row_style_css', $native, 10, 2 );
+		}
+		$baseCalls = did_filter( 'siteorigin_panels_generated_css' );
+		$renderer->generate_css( 'one-off', $doc );
+		$renderer->generate_css( 'one-off', $doc );
+		$renderer->render( 'one-off', true, $doc );
+		$expect( did_filter( 'siteorigin_panels_generated_css' ) === $baseCalls + 3 && $renderer->print_inline_css( true ) !== '', 'A standalone API read stood in for a queued sheet.' );
+		foreach ( array(
+			'height' => array( 'full_height' => true ),
+			'css'    => array( 'row_css' => 'color: #006655;' ),
+			'url'    => array( 'background_image_attachment_fallback' => home_url( '/bog.jpg' ) ),
+			'large'  => array( 'theme_preset' => str_repeat( 'x', 4097 ) ),
+			'nested' => array( 'theme_setting' => array( 'variant' => 'alternate' ) ),
+		) as $key => $props ) {
+			$d                      = $doc;
+			$d['grids'][0]['style'] = $props;
+			$baseCalls              = did_filter( 'siteorigin_panels_generated_css' );
+			$renderer->queueStyles( 'variable-' . $key, $d );
+			$renderer->render( 'variable-' . $key, true, $d );
+			$expect( did_filter( 'siteorigin_panels_generated_css' ) === $baseCalls + 2, 'Skipped a dynamic style source for ' . $key );
+			$renderer->print_inline_css( true );
+		}
+	}
 	WP_CLI::success( "$checks block stylesheet checks passed." );
 } finally {
 	$GLOBALS['post'] = $previous;

@@ -113,7 +113,7 @@ final class BlockStyles {
 				continue;
 			}
 			$id = $this->nextId( $attributes, $doc, $post );
-			$renderer->add_inline_css( $id, $renderer->generate_css( $id, $doc ) );
+			$renderer->queueStyles( $id, $doc );
 		}
 	}
 }

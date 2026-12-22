@@ -8,6 +8,8 @@ namespace SiteOrigin\Panels;
 class Styles {
 	use Spacing;
 
+	private $rules = array();
+
 	public function __construct() {
 		$this->registerSpacing();
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_scripts' ), 5 );
@@ -16,7 +18,7 @@ class Styles {
 			add_filter( $base . 'fields', array( $this, $scope . '_style_fields' ) );
 			add_filter( $base . 'attributes', array( $this, 'general_style_attributes' ), 10, 2 );
 			foreach ( array( 'css', 'mobile_css', 'tablet_css' ) as $suffix ) {
-				add_filter( $base . $suffix, array( $this, 'general_style_' . $suffix ), 10, 2 );
+				$this->registerRule( $base . $suffix, 'general_style_' . $suffix, 2 );
 			}
 			$hook = "siteorigin_panels_inside_{$scope}_before";
 			add_filter( $hook, array( $this, 'add_parallax' ), 10, 2 );
@@ -24,10 +26,46 @@ class Styles {
 			add_filter( $hook, array( $this, 'maybe_add_background_alt' ), 10, 2 );
 		}
 		add_filter( 'siteorigin_panels_row_style_attributes', array( $this, 'row_style_attributes' ), 10, 2 );
-		add_filter( 'siteorigin_panels_css_object', array( $this, 'filter_css_object' ), 10, 4 );
+		$this->registerRule( 'siteorigin_panels_css_object', 'filter_css_object', 4 );
 		foreach ( array( 'cell', 'widget' ) as $scope ) {
-			add_filter( 'siteorigin_panels_' . $scope . '_style_css', array( $this, 'heading_color_css' ), 10, 2 );
+			$this->registerRule( 'siteorigin_panels_' . $scope . '_style_css', 'heading_color_css', 2 );
 		}
+	}
+
+	private function registerRule( string $name, string $method, int $arguments ) {
+		$callback = array( $this, $method );
+		add_filter( $name, $callback, 10, $arguments );
+		$this->rules[ $name ][] = array(
+			'function'      => $callback,
+			'accepted_args' => $arguments,
+		);
+	}
+
+	/** A theme can remove, reorder or add callbacks between the two passes. */
+	public function builtInRulesOnly(): bool {
+		global $wp_filter;
+		foreach ( array(
+			'all',
+			'siteorigin_panels_generated_css',
+			'siteorigin_panels_css_cell_weight',
+			'siteorigin_panels_css_cell_margin_bottom',
+			'siteorigin_panels_css_cell_last_margin_bottom',
+			'siteorigin_panels_css_row_collapse_point',
+			'siteorigin_panels_general_style_css',
+			'siteorigin_panels_general_style_mobile_css',
+			'siteorigin_panels_general_style_tablet_css',
+		) as $name ) {
+			if ( has_filter( $name ) ) {
+				return false;
+			}
+		}
+		foreach ( $this->rules as $name => $expected ) {
+			$priorities = $wp_filter[ $name ]->callbacks ?? array();
+			if ( count( $priorities ) !== 1 || array_values( $priorities[10] ?? array() ) !== $expected ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public static function single() {

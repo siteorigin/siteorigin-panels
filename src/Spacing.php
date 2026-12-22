@@ -4,15 +4,15 @@ namespace SiteOrigin\Panels;
 /** Spacing callbacks are public so themes can replace, remove or reorder them. */
 trait Spacing {
 	private function registerSpacing() {
-		add_filter( 'siteorigin_panels_css_row_gutter', array( $this, 'filter_row_gutter' ), 10, 2 );
-		add_filter( 'siteorigin_panels_css_row_margin_bottom', array( $this, 'filter_row_bottom_margin' ), 10, 2 );
-		add_filter( 'siteorigin_panels_css_row_mobile_margin_bottom', array( $this, 'filter_row_mobile_bottom_margin' ), 10, 2 );
-		add_filter( 'siteorigin_panels_css_cell_mobile_margin_bottom', array( $this, 'filter_row_cell_bottom_margin' ), 10, 5 );
-		add_filter( 'siteorigin_panels_css_widget_css', array( $this, 'filter_widget_style_css' ), 10, 2 );
-		add_filter( 'siteorigin_panels_css_tablet_mobile_margin', array( $this, 'filter_widget_tablet_margin' ), 10, 5 );
+		$this->registerRule( 'siteorigin_panels_css_row_gutter', 'filter_row_gutter', 2 );
+		$this->registerRule( 'siteorigin_panels_css_row_margin_bottom', 'filter_row_bottom_margin', 2 );
+		$this->registerRule( 'siteorigin_panels_css_row_mobile_margin_bottom', 'filter_row_mobile_bottom_margin', 2 );
+		$this->registerRule( 'siteorigin_panels_css_cell_mobile_margin_bottom', 'filter_row_cell_bottom_margin', 5 );
+		$this->registerRule( 'siteorigin_panels_css_widget_css', 'filter_widget_style_css', 2 );
+		$this->registerRule( 'siteorigin_panels_css_tablet_mobile_margin', 'filter_widget_tablet_margin', 5 );
 		// A separate unprefixed hook shipped with the first tablet margin control.
 		add_filter( 'filter_widget_tablet_margin', array( $this, 'filter_widget_tablet_margin' ), 10, 5 );
-		add_filter( 'siteorigin_panels_css_widget_mobile_margin', array( $this, 'filter_widget_mobile_margin' ), 10, 5 );
+		$this->registerRule( 'siteorigin_panels_css_widget_mobile_margin', 'filter_widget_mobile_margin', 5 );
 	}
 
 	/** Old controls used a bare zero for inheritance, but accepted a zero with a unit. */

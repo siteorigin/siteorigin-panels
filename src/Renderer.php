@@ -13,6 +13,7 @@ class Renderer {
 	private $area         = 0;
 	private $preview      = false;
 	private $defaultTitle;
+	private $stylePair;
 	public $container = array();
 
 	public function __construct() {
@@ -55,6 +56,21 @@ class Renderer {
 	}
 
 	public function generate_css( $post_id, $panels_data = false, $layout_data = false ) {
+		return $this->stylesheet( $post_id, $panels_data, $layout_data, null );
+	}
+
+	/**
+	 * Only two queued copies can share work. A standalone API call always compiles.
+	 *
+	 * @internal
+	 */
+	public function queueStyles( $id, $data, $layout = false ) {
+		$pair = get_class( $this ) === self::class && ! $this->preview && ! $this->area && ! is_admin() && ! Seo::indexing();
+		$css  = $pair ? $this->stylesheet( $id, $data, $layout, $layout === false ) : $this->generate_css( $id, $data, $layout );
+		return $this->add_inline_css( $id, $css );
+	}
+
+	private function stylesheet( $post_id, $panels_data, $layout_data, $header ) {
 		// A caller may already have applied siteorigin_panels_data. Only
 		// run that transform when fetching the source for this stylesheet.
 		$prepared = is_array( $layout_data ) && $layout_data;
@@ -74,7 +90,13 @@ class Renderer {
 		$theme = ThemeContainer::fromRows( $rows, $this->container, $id, $this->area > 0 );
 		return CssMode::forLayout(
 			$id,
-			function () use ( $id, $data, $rows, $theme ) {
+			function () use ( $id, $data, $rows, $theme, $header ) {
+				if ( $header !== null && ! $theme ) {
+					if ( ! $this->stylePair ) {
+						$this->stylePair = new StylePair();
+					}
+					return $this->stylePair->compile( $id, $data, $rows, $header );
+				}
 				return Grid::compile( $id, $data, $rows, $theme, $this instanceof LegacyRenderer );
 			}
 		);
@@ -188,8 +210,7 @@ class Renderer {
 
 		if ( $enqueue_css ) {
 			$this->enqueueAssets();
-			$css = $this->generate_css( $id, $data, $layout_data );
-			if ( $this->add_inline_css( $id, $css ) ) {
+			if ( $this->queueStyles( $id, $data, $layout_data ) ) {
 				$html = $this->takeStyles( 'footer', true, $id ) . $html;
 			}
 		}
