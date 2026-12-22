@@ -211,6 +211,49 @@ try {
 		remove_filter( 'map_meta_cap', $limited, 100 );
 		kses_init();
 	}
+	// An integration can finish a different save during review. The outer
+	// request must not silently replace that edit with a stale document.
+	$events                       = array();
+	$inner                        = $doc;
+	$inner['widgets'][0]['title'] = 'A newer observation';
+	$nested                       = null;
+	$listener                     = static function ( $allowed ) use ( &$listener, $update, $inner, &$nested ) {
+		remove_filter( 'siteorigin_panels_layout_update_pre_write', $listener, 20 );
+		$nested = $update( $inner );
+		return $allowed;
+	};
+	add_filter( 'siteorigin_panels_layout_update_pre_write', $listener, 20 );
+	try {
+		$answer = $update( $doc );
+	} finally {
+		remove_filter( 'siteorigin_panels_layout_update_pre_write', $listener, 20 );
+	}
+	$conflict = static function ( $answer ) {
+		return is_wp_error( $answer ) && $answer->get_error_code() === 'siteorigin_panels_layout_update_conflict' && $answer->get_error_data()['status'] === 409;
+	};
+	$expect( ! is_wp_error( $nested ) && $nested['updated'] && $conflict( $answer ), 'Protect a newer Layout block saved during review.' );
+	$expect( parse_blocks( $read() )[0]['attrs']['panelsData']['widgets'][0]['title'] === 'A newer observation', 'The newer block edit must survive.' );
+	$expect( ! is_wp_error( $update( $doc ) ), 'A later independent update should read the new baseline.' );
+	remove_filter( 'siteorigin_panels_layout_update_pre_write', $observer );
+	$body = $read();
+	update_post_meta( $id, 'panels_data', $doc );
+	$other = static function ( $allow ) use ( $id, $inner ) {
+		update_post_meta( $id, 'panels_data', $inner );
+		return $allow;
+	};
+	add_filter( 'siteorigin_panels_layout_update_pre_write', $other );
+	try {
+		$answer = Abilities::single()->layout_update(
+			array(
+				'post_id'     => $id,
+				'panels_data' => array(),
+			)
+		);
+	} finally {
+		remove_filter( 'siteorigin_panels_layout_update_pre_write', $other );
+	}
+	$expect( $conflict( $answer ) && get_post_meta( $id, 'panels_data', true ) === $inner, 'A pending clear must not delete a newer classic layout.' );
+	$expect( $read() === $body, 'Keep the live block document when a classic edit conflicts.' );
 } finally {
 	remove_filter( 'siteorigin_panels_ai_block_layout_pre_save', $provider );
 	remove_filter( 'siteorigin_panels_layout_update_pre_write', $observer );

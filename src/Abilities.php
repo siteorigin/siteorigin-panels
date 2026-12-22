@@ -3,7 +3,7 @@ namespace SiteOrigin\Panels;
 
 class Abilities {
 	const CATEGORY = 'siteorigin-panels';
-	private $targets;
+	private $review;
 
 	public static function single() {
 		static $api;
@@ -171,18 +171,21 @@ class Abilities {
 		}
 		$index    = $input['block_index'] ?? null;
 		$previous = get_post_meta( $id, 'panels_data', true );
-		$outer    = $this->targets;
+		$outer    = $this->review;
 		try {
+			$this->review = array(
+				'post'    => $post,
+				'site'    => get_current_blog_id(),
+				'user'    => get_current_user_id(),
+				'version' => Documents::reviewVersion( $id ),
+			);
 			if ( $index === null && $previous ) {
 				return $this->update_meta_layout( $id, $doc, $previous );
 			}
 			// layout-get indexes count only layouts visible to the filter. Use
 			// one view of the post for both the count and the selected offset.
-			$this->targets = array(
-				'post'    => $post,
-				'layouts' => $this->qualifying_block_layouts( $post ),
-			);
-			$count         = $this->count_layout_blocks( $post );
+			$this->review['layouts'] = $this->qualifying_block_layouts( $post );
+			$count                   = $this->count_layout_blocks( $post );
 			if ( $count ) {
 				return $this->update_block_layout( $post, $count, $index, $doc );
 			}
@@ -196,13 +199,32 @@ class Abilities {
 			return $this->decline( $id, $error->getMessage() );
 		} finally {
 			// A filter may itself call layout-update on another document.
-			$this->targets = $outer;
+			$this->review = $outer;
 		}
 	}
 
 	private function targets( $post ) {
-		return $this->targets && $this->targets['post'] === $post ?
-			$this->targets['layouts'] : $this->qualifying_block_layouts( $post );
+		return isset( $this->review['layouts'] ) && $this->review['post'] === $post ?
+			$this->review['layouts'] : $this->qualifying_block_layouts( $post );
+	}
+
+	private function checkReview( int $id ) {
+		if ( $this->review && ( $this->review['site'] !== get_current_blog_id() ||
+			$this->review['user'] !== get_current_user_id() || $this->review['version'] !== Documents::reviewVersion( $id ) ) ) {
+			throw new WriteAborted(
+				new \WP_Error(
+					'siteorigin_panels_layout_update_conflict',
+					__( 'The page or editing context changed during this update. Read the layout again before saving.', 'siteorigin-panels' ),
+					array( 'status' => 409 )
+				)
+			);
+		}
+	}
+
+	private function approve( array $data, int $id, string $storage, $index ) {
+		$this->checkReview( $id );
+		BeforeWrite::run( $data, $id, $storage, $index );
+		$this->checkReview( $id );
 	}
 
 	protected function qualifying_block_layouts( $post ) {
@@ -274,10 +296,16 @@ class Abilities {
 		$objects = array();
 		$next    = $this->input( $panels_data, $objects, $before );
 		$next    = LayoutChanges::prepare( $next, $before, $post, 'meta', $kept, null, $objects );
-		BeforeWrite::run( $next, $id, 'meta', null );
+		$this->approve( $next, $id, 'meta', null );
 		$empty = ! $next['widgets'] && ! $next['grids'];
 		// A targeted metadata edit on a mixed post must preserve the live block document.
-		$copy  = ! $empty && ! Sources::secondary( $post, $before ) && siteorigin_panels_setting( 'copy-content' ) ? new Mirror( $next ) : null;
+		$copy = ! $empty && ! Sources::secondary( $post, $before ) && siteorigin_panels_setting( 'copy-content' ) ? new Mirror( $next ) : null;
+		if ( $copy ) {
+			// Mirror caches the result. Check any portable-widget callbacks
+			// before Documents starts updating the metadata.
+			$copy->html( $id );
+			$this->checkReview( $id );
+		}
 		$saved = Documents::write( $id, $empty ? null : $next, $copy, ! $before && $post->post_content !== '' );
 		if ( is_wp_error( $saved ) ) {
 			return $this->decline( $id, $saved->get_error_message(), 'meta' );
@@ -334,10 +362,11 @@ class Abilities {
 		$stored  = Layout::decode( $attrs['panelsData'] ) ?: array();
 		$next    = $this->input( $panels_data, $objects, $stored );
 		$data    = Blocks::prepareAbility( $next, $stored, $post, $index, $kept, $objects );
-		BeforeWrite::run( $data, $id, 'block', $index );
+		$this->approve( $data, $id, 'block', $index );
 		$blocks[ $key ] = Blocks::block( $data, $attrs, Audience::document( $id ) );
 		$serialized     = BlockSpans::rewrite( $post->post_content, $before, $blocks );
-		$result         = Blocks::storePrepared( $id, $serialized );
+		$this->checkReview( $id );
+		$result = Blocks::storePrepared( $id, $serialized );
 		if ( is_wp_error( $result ) || $result !== $id ) {
 			return new \WP_Error( 'block_write_failed', __( 'WordPress could not save the Layout block.', 'siteorigin-panels' ) );
 		}

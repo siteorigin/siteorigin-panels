@@ -3,6 +3,7 @@
  * Run on an isolated network as super admin with WP_SECOND_SITE set to another blog ID.
  * Exercises the same numeric page ID on two sites, including nested switch_to_blog calls.
  */
+use SiteOrigin\Panels\Abilities;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\BlockStyles;
 use SiteOrigin\Panels\Conversion;
@@ -180,6 +181,35 @@ try {
 		)
 	);
 	$expect( is_int( $user ) && is_user_member_of_blog( $user, $first ) && ! is_user_member_of_blog( $user, $second ), 'Create an editor on just the first site.' );
+	$edit                       = $doc;
+	$edit['widgets'][0]['text'] = 'Keep the edit on its original site';
+	$arguments                  = array(
+		'post_id'     => $id,
+		'panels_data' => $edit,
+	);
+	foreach ( array( 'site', 'account' ) as $scope ) {
+		$change = static function ( $ok ) use ( $scope, $second, $user ) {
+			if ( $scope === 'site' ) {
+				switch_to_blog( $second );
+			} else {
+				wp_set_current_user( $user );
+			}
+			return $ok;
+		};
+		add_filter( 'siteorigin_panels_layout_update_pre_write', $change );
+		try {
+			$result = Abilities::single()->layout_update( $arguments );
+			$expect( is_wp_error( $result ) && $result->get_error_code() === 'siteorigin_panels_layout_update_conflict', 'The active ' . $scope . ' changed during review.' );
+			$expect( get_post( $id )->post_content === $raw, 'A reviewer cannot redirect an edit to an equivalent page.' );
+		} finally {
+			remove_filter( 'siteorigin_panels_layout_update_pre_write', $change );
+			if ( get_current_blog_id() !== $first ) {
+				restore_current_blog();
+			}
+			wp_set_current_user( $admin );
+		}
+		$expect( get_post( $id )->post_content === $raw && Drafts::version( $id ) === $version, 'The original page must also be unchanged.' );
+	}
 	wp_set_current_user( $user );
 	$expect( ! current_user_can( 'unfiltered_html' ), 'Ordinary network editors have filtered HTML.' );
 	$expect( current_user_can( 'edit_post', $id ), 'The local editor can edit this page.' );

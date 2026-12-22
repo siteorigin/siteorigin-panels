@@ -36,6 +36,11 @@ final class Documents {
 		return ( $backup['after'] ?? null ) === self::fingerprint( $id, $current );
 	}
 
+	/** Check both editors and the effective audience across external callbacks. */
+	public static function reviewVersion( int $id ): string {
+		return self::fingerprint( $id, self::read( $id ) );
+	}
+
 	private static function meta( int $id, $value ): bool {
 		if ( $value === '' || $value === null ) {
 			delete_post_meta( $id, 'panels_data' );
