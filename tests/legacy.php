@@ -248,6 +248,50 @@ try {
 	$expect( Widgets::catalogKey( 'spl_object_id:custom', $one ) === 'spl_object_id:custom', 'Unrelated factory alias retained' );
 	$short = str_repeat( 'a', 31 );
 	$expect( Widgets::catalogKey( $short, $one ) === $short, 'Short named aliases stay intact.' );
+	// Mix automatic keys and ordinary aliases for objects of the same class.
+	// Rotating the registration order also changes which duplicate survives.
+	$kinds = array( 'hash', 'prefixed', 'named', 'numeric', 'short', 'upper', 'similar', 'class' );
+	if ( function_exists( 'spl_object_id' ) ) {
+		$kinds = array_merge( $kinds, array( 'object', 'object-prefix', 'other-object', 'other-prefix' ) );
+	}
+	for ( $step = 0; $step < 24; ++$step ) {
+		$factory->widgets = array();
+		$expected         = array();
+		$first            = array_shift( $kinds );
+		$kinds[]          = $first;
+		foreach ( $kinds as $kind ) {
+			$item       = clone $one;
+			$item->name = 'Catalogue ' . $step . ' ' . $kind;
+			$token      = str_pad( dechex( $step + 1000 ), 32, 'd', STR_PAD_LEFT );
+			$aliases    = array(
+				'hash'     => $token,
+				'prefixed' => 'legacy/' . spl_object_hash( $item ),
+				'named'    => 'Seaside_' . $step,
+				'numeric'  => 900000 + $step,
+				'short'    => substr( $token, 1 ),
+				'upper'    => strtoupper( $token ),
+				'similar'  => 'spl_object_id:form_' . $step,
+				'class'    => get_class( $item ),
+			);
+			if ( function_exists( 'spl_object_id' ) ) {
+				$objectId                 = spl_object_id( $item ); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.spl_object_idFound -- Guarded for PHP 7.0 and 7.1.
+				$otherId                  = spl_object_id( $two ); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.spl_object_idFound -- Guarded for PHP 7.0 and 7.1.
+				$aliases['object']        = $objectId;
+				$aliases['object-prefix'] = 'spl_object_id:' . $objectId;
+				$aliases['other-object']  = $otherId;
+				$aliases['other-prefix']  = 'spl_object_id:' . $otherId;
+			}
+			$key                      = $aliases[ $kind ];
+			$automatic                = in_array( $kind, array( 'hash', 'prefixed', 'object', 'object-prefix' ), true );
+			$name                     = $automatic ? get_class( $item ) : $key;
+			$factory->widgets[ $key ] = $item;
+			$expected[ $name ]        = $item->name;
+		}
+		$entries = Admin::single()->get_widgets();
+		foreach ( $expected as $name => $caption ) {
+			$expect( isset( $entries[ $name ] ) && $entries[ $name ]['class'] === $name && $entries[ $name ]['title'] === $caption, "Generated factory $step changed the name or type of $name." );
+		}
+	}
 	$descriptor       = (object) array(
 		'name'           => 'A catalog entry',
 		'widget_options' => array( 'panels_title' => 'caption' ),
