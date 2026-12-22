@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exchange } from '../editor/exchange.ts';
+import { copySource, exchange } from '../editor/exchange.ts';
 import { read, write, emptyPage, widgetAt } from '../editor/layout.ts';
 
 const origin = { row: 0, column: 0, position: 0 };
@@ -110,6 +110,45 @@ test('A leading namespace escape cannot hide a nested builder ID collision', () 
 		assert.notEqual(moved.instance.builder_id, 'shared');
 		assert.equal(widget.instance.builder_id, 'shared');
 	}
+});
+
+test('Detached copies compare only the rules carried by the selected content', () => {
+	const page = sample();
+	const row = page.rows[0],
+		cell = row.columns[0],
+		widget = cell.widgets[1];
+	const role = { toggle_user_role: { enabled: true, roles: ['author', 'editor'] } };
+	const hidden = { disable_logged_out: true };
+	row.fields.style = role;
+	cell.fields.style = hidden;
+	let scope = [{ disable_mobile: true }];
+	const audience = () => scope;
+	const whole = copySource(page, undefined, audience);
+	const selected = copySource(page, 0, audience);
+	const column = copySource(page, { row: 0, column: 0 }, audience);
+	const single = copySource(page, { ...origin, position: 1 }, audience);
+	assert.equal(whole.item, page);
+	assert.equal(selected.item, row);
+	assert.equal(column.item, cell);
+	assert.equal(single.item, widget);
+	assert.equal(whole.losesInheritedVisibility(), false);
+	assert.equal(selected.losesInheritedVisibility(), false);
+	assert.equal(column.losesInheritedVisibility(), true);
+	assert.equal(single.losesInheritedVisibility(), true);
+	scope = [role];
+	assert.equal(whole.losesInheritedVisibility(), true);
+	assert.equal(selected.losesInheritedVisibility(), false);
+	widget.info.style = hidden;
+	assert.equal(single.losesInheritedVisibility(), true);
+	widget.instance.siteoriginPremium = {
+		toggle_user_role: true,
+		toggle_user_role_roles: { editor: 'editor', author: true },
+	};
+	assert.equal(single.losesInheritedVisibility(), false);
+	scope = [{ toggle_scheduling_toggle_date_from: '2027-04-01' }];
+	assert.equal(single.losesInheritedVisibility(), true);
+	widget.info.style = { disable_widget: true };
+	assert.equal(single.losesInheritedVisibility(), false);
 });
 
 test('A rejected destination or locked widget never removes its original group', () => {

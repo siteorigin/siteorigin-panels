@@ -21,7 +21,7 @@ import { advanceLabel, ownsShortcut, useValidationFocus } from './focus.ts';
 import { holdSave, validateDialog, type ValidationHost } from './validation.ts';
 import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
-import { usePostId } from './context.ts';
+import { AudienceContext, usePostId } from './context.ts';
 import { editorFilter } from './hooks.ts';
 import { composing, editorLocale } from './locale.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
@@ -303,6 +303,7 @@ declare global {
 
 type WidgetInput = {
 	widget: Widget;
+	parents: unknown[];
 	create: boolean;
 	apply: (item: Widget, saveRequested: boolean, destination?: Target | 'duplicate') => void;
 	remove?: () => void;
@@ -317,6 +318,7 @@ type WidgetInput = {
 };
 export function WidgetDialog({
 	widget,
+	parents,
 	create,
 	apply,
 	remove,
@@ -329,6 +331,7 @@ export function WidgetDialog({
 	savePreference,
 	back,
 }: WidgetInput) {
+	const outer = wp.element.useContext(AudienceContext);
 	const source = className(widget.info.class);
 	const name = widgetEditor(source);
 	const [tab, select] = useState<'content' | 'styles' | 'preview'>(
@@ -749,19 +752,28 @@ export function WidgetDialog({
 						}
 					}}
 				>
-					{form()}
-					{hasFields && !isCustom && (
-						<LegacyForm
-							extensionsOnly
-							probe={probe}
-							controls={filtered ? setControls : undefined}
-							widgetClass={source}
-							value={widget.instance}
-							bridge={bridge}
-							status={status}
-							dirty={() => touched(true)}
-						/>
-					)}
+					<AudienceContext.Provider
+						value={() => [
+							...outer(),
+							...parents,
+							draft.info.style,
+							draft.instance.siteoriginPremium,
+						]}
+					>
+						{form()}
+						{hasFields && !isCustom && (
+							<LegacyForm
+								extensionsOnly
+								probe={probe}
+								controls={filtered ? setControls : undefined}
+								widgetClass={source}
+								value={widget.instance}
+								bridge={bridge}
+								status={status}
+								dirty={() => touched(true)}
+							/>
+						)}
+					</AudienceContext.Provider>
 				</div>
 				{!contentOnly && tab === 'styles' && (
 					<Styles

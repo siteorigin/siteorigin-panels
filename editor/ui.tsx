@@ -451,7 +451,7 @@ export function ConfirmAudience({
 	ok,
 	cancel,
 }: {
-	copy?: boolean;
+	copy?: boolean | 'clipboard';
 	ok: () => void;
 	cancel: () => void;
 }) {
@@ -468,10 +468,15 @@ export function ConfirmAudience({
 			cancel={cancel}
 		>
 			<p>
-				{wp.i18n.__(
-					'The destination does not have the same visibility rules. More people may be able to see this content after you save.',
-					'siteorigin-panels',
-				)}
+				{copy === 'clipboard'
+					? wp.i18n.__(
+							'This copy leaves out visibility rules inherited from its parents. Pasting it elsewhere could make this content visible to more people.',
+							'siteorigin-panels',
+						)
+					: wp.i18n.__(
+							'The destination does not have the same visibility rules. More people may be able to see this content after you save.',
+							'siteorigin-panels',
+						)}
 			</p>
 		</Confirm>
 	);

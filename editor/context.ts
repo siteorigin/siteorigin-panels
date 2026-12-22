@@ -1,8 +1,31 @@
 import { config } from './config.ts';
+import { editorFilter } from './hooks.ts';
 import type { EditingMode } from './supports.ts';
 
 /** Nested Layout Builder fields share the Gutenberg host's editing rules. */
 export const EditingContext = wp.element.createContext<EditingMode>('default');
+
+/** Parent layout and widget rules stay outside a nested field's own data. */
+const noParent = (): unknown[] => [];
+export const AudienceContext = wp.element.createContext(noParent);
+
+/** Resolve the current rules at the time of the action. A change in a
+ * document sidebar need not cause the Layout or a nested pane to render. */
+export function useAudience(own?: () => unknown[]) {
+	const parent = wp.element.useContext(AudienceContext);
+	const postId = usePostId();
+	return wp.element.useMemo(
+		() => () => {
+			let rules = parent();
+			if (parent === noParent && postId > 0) {
+				const filtered = editorFilter('documentVisibilityRules', rules, { postId });
+				if (filtered.ok && Array.isArray(filtered.value)) rules = filtered.value;
+			}
+			return own ? [...rules, ...own()] : rules;
+		},
+		[parent, postId, own],
+	);
+}
 
 /** A page can be edited in the site editor long after PHP enqueued the
  * script. Keep its context local to the block and all nested dialogs. */

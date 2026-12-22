@@ -1,5 +1,6 @@
 import { editable, rowCommands, type Supports } from './supports.ts';
 import { visibility } from './audience.ts';
+import type { Subject } from './exchange.ts';
 import { columnCounts, initialRow } from './presets.ts';
 import {
 	className,
@@ -30,11 +31,9 @@ import {
 	widgetInsert,
 	widgetMove,
 	type Address,
-	type Column,
 	type Page,
 	type Row,
 	type Target,
-	type Widget,
 } from './layout.ts';
 import { Divider, percentage, RatioPicture } from './row.tsx';
 import { Button, Icon, Tool, columnName, rowName } from './ui.tsx';
@@ -92,7 +91,7 @@ type Props = {
 	moveWidget: (target: Target, to?: Target) => void;
 	moveColumn: (target: Address) => void;
 	moveRow: (index: number) => void;
-	copy: (item: Widget | Column | Row) => void;
+	copy: (subject: Subject) => void;
 	paste: (destination: Target) => void;
 	remove: (text: string, action: () => void) => void;
 	active?: Address;
@@ -411,7 +410,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 			{
 				label: wp.i18n.__('Copy column', 'siteorigin-panels'),
 				icon: 'copy',
-				run: () => host.current.copy(column),
+				run: () => host.current.copy(addr),
 			},
 			{
 				label: wp.i18n.__('Paste', 'siteorigin-panels'),
@@ -579,7 +578,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 						{
 							label: wp.i18n.__('Copy', 'siteorigin-panels'),
 							icon: 'copy',
-							run: () => host.current.copy(widget),
+							run: () => host.current.copy(target),
 						},
 						{
 							label: wp.i18n.__('Paste below', 'siteorigin-panels'),
@@ -732,7 +731,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 							{
 								label: wp.i18n.__('Copy row', 'siteorigin-panels'),
 								icon: 'copy',
-								run: () => host.current.copy(row),
+								run: () => host.current.copy(ri),
 							},
 							{
 								label: wp.i18n.__('Paste below', 'siteorigin-panels'),

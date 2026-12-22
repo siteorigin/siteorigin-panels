@@ -828,6 +828,219 @@ test(
 	},
 );
 
+async function isolatedClipboard(page) {
+	await page.evaluate(() => {
+		window.clipboardItems = ['Notes saved on the device'];
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: {
+				writeText: async (value) => {
+					window.clipboardItems.push(value);
+				},
+				readText: async () => window.clipboardItems.at(-1),
+			},
+		});
+		SiteOriginPanels.stageTransfer(
+			JSON.stringify({
+				grids: [{ cells: 1, label: 'Previous copy in this tab' }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [],
+			}),
+		);
+	});
+	return () =>
+		page.evaluate(() => ({
+			device: window.clipboardItems,
+			tab: Object.entries(sessionStorage).filter(([key]) =>
+				key.startsWith('siteorigin.panels.clipboard.'),
+			),
+		}));
+}
+
+test(
+	'Keyboard copy retains both clipboards until the author accepts losing a parent rule',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		const visibility = { disable_logged_out: true };
+		const data = {
+			grids: [{ cells: 2, style: visibility }],
+			grid_cells: [
+				{ grid: 0, weight: 0.5 },
+				{ grid: 0, weight: 0.5 },
+			],
+			widgets: [0, 1].map((cell) => ({
+				title: cell ? 'Carries its own rule' : 'Members only',
+				text: 'A route description',
+				panels_info: {
+					class: 'WP_Widget_Text',
+					grid: 0,
+					cell,
+					id: cell,
+					style: cell ? visibility : {},
+				},
+			})),
+		};
+		await page.evaluate((value) => window.soPanelsBuilderView.setData(value), data);
+		const state = await isolatedClipboard(page);
+		const before = await state();
+		assert.equal(before.tab.length, 1);
+		const stored = await layout(page);
+		const modal = dialog(page);
+		const trigger = control(board, 'Text actions').first();
+		const copy = async (opener, label) => {
+			await opener.press('Enter');
+			await page.getByRole('menuitem', { name: label, exact: true }).press('Enter');
+		};
+		const accept = control(modal, 'Copy anyway');
+		await copy(trigger, 'Copy');
+		await accept.waitFor();
+		await modal.getByText(/visibility rules inherited/).waitFor();
+		assert.deepEqual(await state(), before);
+		await page.keyboard.press('Escape');
+		await modal.waitFor({ state: 'hidden' });
+		assert.deepEqual(await state(), before);
+		assert.ok(await trigger.evaluate((item) => item.ownerDocument.activeElement === item));
+		await copy(control(board, 'Row 1, Column 1 actions'), 'Copy column');
+		await accept.waitFor();
+		await control(modal, 'Cancel').press('Enter');
+		await modal.waitFor({ state: 'hidden' });
+		assert.deepEqual(await state(), before);
+		await copy(trigger, 'Copy');
+		await accept.press('Enter');
+		await modal.waitFor({ state: 'hidden' });
+		const after = await state();
+		assert.equal(after.device.length, 2);
+		assert.equal(JSON.parse(after.tab[0][1]).value, after.device[1]);
+		const item = JSON.parse(after.device[1]);
+		assert.equal(item.siteorigin, 'widget');
+		assert.equal(item.content.widgets[0].title, 'Members only');
+		assert.equal(after.device[1].includes('disable_logged_out'), false);
+
+		// A row keeps its own visibility rules. So does the second widget.
+		await copy(control(board, 'Text actions').last(), 'Copy');
+		await copy(control(board, 'Row 1 actions'), 'Copy row');
+		const { device } = await state();
+		assert.equal(device.length, 4);
+		assert.deepEqual(JSON.parse(device[2]).content.widgets[0].panels_info.style, visibility);
+		assert.deepEqual(JSON.parse(device[3]).content.grids[0].style, visibility);
+		assert.deepEqual(await layout(page), stored);
+	},
+);
+
+test(
+	'Clipboard and custom layout actions see current Group, document and nested widget visibility',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const state = await isolatedClipboard(page);
+		const initial = await state();
+		const parent = await page.evaluate((name) => {
+			const row = (widget, klass, style = {}) => ({
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [{ ...widget, panels_info: { class: klass, grid: 0, cell: 0, style } }],
+			});
+			const inner = row({ title: 'Club walk', text: 'Along the coast' }, 'WP_Widget_Text');
+			const outer = row({ panels_data: inner }, 'SiteOrigin_Panels_Widgets_Layout', {
+				disable_logged_out: true,
+			});
+			const create = wp.blocks.createBlock;
+			const block = create(name, { panelsData: outer });
+			const group = create('core/group', { siteoriginPremium: { disable_logged_in: true } }, [
+				block,
+			]);
+			wp.data.dispatch('core/block-editor').resetBlocks([group]);
+			const config = window.SiteOriginPanelsConfig;
+			config.contextualActions = {
+				builder: { inspect: { title: 'Check inherited visibility', priority: 1 } },
+			};
+			window.scopeChecks = [];
+			window.postRules = [];
+			wp.hooks.addFilter(
+				'siteorigin.panels.documentVisibilityRules',
+				'test/post-audience',
+				(rules, { postId }) => {
+					if (postId !== wp.data.select('core/editor').getCurrentPostId()) return rules;
+					return [...rules, ...window.postRules];
+				},
+			);
+			wp.hooks.addFilter(
+				'siteorigin.panels.libraryActions',
+				'test/library-audience',
+				(content, details) => {
+					window.libraryCheck = details.losesInheritedVisibility;
+					return content;
+				},
+			);
+			window.SiteOriginPanels.events.on('contextual_menu_action', (details) => {
+				if (details.action === 'inspect')
+					window.scopeChecks.push([
+						details.getTransfer().siteorigin,
+						details.losesInheritedVisibility(),
+					]);
+			});
+			return group.clientId;
+		}, blockName);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		const more = (root, action) => menu(root, 'More layout actions', action);
+		const inspect = (root) => more(root, 'Check inherited visibility');
+		const modal = dialog(page);
+		const cancel = async () => {
+			await control(modal, 'Copy anyway').waitFor();
+			await control(modal, 'Cancel').click();
+		};
+		const content = async () => (await getBlocks(page))[0].innerBlocks;
+		const original = await content();
+		await inspect(board);
+		await menu(board, 'Row 1 actions', 'Copy row');
+		await cancel();
+		await more(board, 'Copy layout');
+		await cancel();
+		await more(board, 'Layouts and import');
+		await page.waitForFunction(() => typeof window.libraryCheck === 'function');
+		assert.equal(await page.evaluate(() => window.libraryCheck()), true);
+		await control(modal, 'Cancel').click();
+		await page.evaluate(
+			(id) =>
+				wp.data.dispatch('core/block-editor').updateBlockAttributes(id, {
+					siteoriginPremium: { disable_mobile: true },
+				}),
+			parent,
+		);
+		await inspect(board);
+		assert.equal(await page.evaluate(() => window.libraryCheck()), false);
+		await page.evaluate(() => {
+			window.postRules = [{ toggle_scheduling_toggle_date_to: '2030-01-01' }];
+		});
+		await inspect(board);
+		await more(board, 'Copy layout');
+		await cancel();
+		await page.evaluate(() => {
+			window.postRules = [];
+		});
+		await board.locator('.sop-card-main').click();
+		const field = page.locator('.sop-modal [data-so-editor="field"]').last();
+		await inspect(field);
+		await more(field, 'Copy layout');
+		await cancel();
+		await field.waitFor();
+		await control(modal, 'Cancel').click();
+		assert.deepEqual(await page.evaluate(() => window.scopeChecks), [
+			['layout', true],
+			['layout', false],
+			['layout', true],
+			['layout', true],
+		]);
+		assert.deepEqual(await state(), initial);
+		assert.deepEqual(await content(), original);
+	},
+);
+
 test(
 	'Moving widgets across row rules or merging restricted columns requires a targeted confirmation',
 	{ skip, timeout: 75000 },

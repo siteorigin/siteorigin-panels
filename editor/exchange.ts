@@ -10,6 +10,7 @@ import {
 	columnDelete,
 	columnInsert,
 	detached,
+	emptyPage,
 	newRow,
 	rowDelete,
 	rowEdit,
@@ -19,6 +20,7 @@ import {
 	widgetAt,
 	widgetDelete,
 	widgetInsert,
+	type Address,
 	type Column,
 	type Page,
 	type Row,
@@ -27,6 +29,7 @@ import {
 } from './layout.ts';
 
 export type Piece = 'widget' | 'row' | 'column';
+export type Subject = number | Address | Target | undefined;
 export type OtherLayout = {
 	id: string;
 	title: string;
@@ -64,6 +67,31 @@ export function changesAudience(
 			item.instance.siteoriginPremium,
 		],
 	);
+}
+
+/** Clipboard fragments carry their own fields only. Compare with an empty
+ * destination before publishing a fragment or offering it to a layout library.
+ * The source block's own audience is outside panelsData, even for a whole page.
+ */
+export function copySource(page: Page, subject: Subject, audience: () => unknown[] = () => []) {
+	if (subject === undefined)
+		return { item: page, losesInheritedVisibility: () => losesRule(audience(), []) };
+	const kind = typeof subject === 'number' ? 'row' : 'position' in subject ? 'widget' : 'column';
+	const from =
+		typeof subject === 'number'
+			? { row: subject, column: 0, position: 0 }
+			: { position: 0, ...subject };
+	const item =
+		kind === 'row'
+			? page.rows[from.row]
+			: kind === 'column'
+				? columnAt(page, from)
+				: widgetAt(page, from);
+	return {
+		item,
+		losesInheritedVisibility: () =>
+			changesAudience(page, kind, from, from, audience(), emptyPage(), []),
+	};
 }
 
 /** Reducing a row's column count also moves its overflow widgets. */

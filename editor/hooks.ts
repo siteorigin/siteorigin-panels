@@ -20,6 +20,7 @@ export function announce(name: string, ...args: unknown[]) {
 type Filter =
 	| 'beforeApplyWidget'
 	| 'convertWidget'
+	| 'documentVisibilityRules'
 	| 'libraryActions'
 	| 'menuActions'
 	| 'styleControl'

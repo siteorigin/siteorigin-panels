@@ -13,7 +13,13 @@ import {
 	type Supports,
 } from './supports.ts';
 import { asChild, hiddenInRow, nestedView } from './nested.ts';
-import { EditingContext, usePostId, useReviewUrl } from './context.ts';
+import {
+	AudienceContext,
+	EditingContext,
+	useAudience,
+	usePostId,
+	useReviewUrl,
+} from './context.ts';
 import { fieldControls } from './legacy-form.tsx';
 import { Canvas } from './canvas.tsx';
 import {
@@ -77,7 +83,13 @@ import {
 	type Widget,
 } from './layout.ts';
 import { MoveDialog } from './placement.tsx';
-import { changesAudience, type Piece, type OtherLayouts } from './exchange.ts';
+import {
+	changesAudience,
+	copySource,
+	type Piece,
+	type OtherLayouts,
+	type Subject,
+} from './exchange.ts';
 import { LayoutLibrary, HistoryDialog } from './library.tsx';
 import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
@@ -103,7 +115,7 @@ type Modal =
 	| { kind: 'history' }
 	| { kind: 'paste' | 'library'; to?: Target }
 	| { kind: 'delete'; label: string; action: () => void }
-	| { kind: 'audience'; action: () => void }
+	| { kind: 'audience'; action: () => void; clipboard?: boolean }
 	| { kind: 'convert'; intent: 'block' | 'classic' }
 	| { kind: 'existing'; content: string }
 	| { kind: 'core' };
@@ -214,9 +226,12 @@ class Guard extends wp.element.Component<
 	}
 }
 export function Builder(props: BuilderProps) {
+	const audience = useAudience(props.audience);
 	return (
 		<Guard value={props.value} kind={props.kind}>
-			<Editor {...props} />
+			<AudienceContext.Provider value={audience}>
+				<Editor {...props} audience={audience} />
+			</AudienceContext.Provider>
 		</Guard>
 	);
 }
@@ -726,6 +741,18 @@ function Editor({
 			fromDialog ? 'dialog' : 'board',
 		);
 	}
+	function requestCopy(subject?: Subject) {
+		const { item, losesInheritedVisibility } = copySource(page, subject, audience);
+		if (!losesInheritedVisibility()) return void copyItem(item);
+		open({
+			kind: 'audience',
+			clipboard: true,
+			action: () => {
+				close();
+				void copyItem(item);
+			},
+		});
+	}
 	async function copyItem(item: Widget | Row | Column | Page) {
 		try {
 			const where = await copy(item);
@@ -825,6 +852,10 @@ function Editor({
 			case 'widget':
 				return (
 					<WidgetDialog
+						parents={[
+							page.rows[state.to.row]?.fields.style,
+							page.rows[state.to.row]?.columns[state.to.column]?.fields.style,
+						]}
 						validationHost={validationHost}
 						savePreference={savePreference}
 						key={state.widget.key}
@@ -979,7 +1010,13 @@ function Editor({
 					/>
 				);
 			case 'audience':
-				return <ConfirmAudience cancel={close} ok={state.action} />;
+				return (
+					<ConfirmAudience
+						copy={state.clipboard && 'clipboard'}
+						cancel={close}
+						ok={state.action}
+					/>
+				);
 			case 'delete':
 				return (
 					<Confirm
@@ -1070,7 +1107,7 @@ function Editor({
 		{
 			label: wp.i18n.__('Copy layout', 'siteorigin-panels'),
 			icon: 'copy',
-			run: () => copyItem(page),
+			run: () => requestCopy(),
 			disabled: !page.rows.length,
 		},
 		{
@@ -1229,7 +1266,7 @@ function Editor({
 			moveRow={(row) =>
 				open({ kind: 'move', piece: 'row', from: { row, column: 0, position: 0 } })
 			}
-			copy={copyItem}
+			copy={requestCopy}
 			paste={(to) => open({ kind: 'paste', to })}
 			remove={(label, action) => open({ kind: 'delete', label, action })}
 			active={active}

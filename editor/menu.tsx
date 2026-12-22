@@ -1,4 +1,6 @@
 import type { Supports } from './supports.ts';
+import { AudienceContext } from './context.ts';
+import { copySource, type Subject } from './exchange.ts';
 import { names, widgetVisible } from './widget-catalog.ts';
 import { className, config, display, label as widgetLabel, legacy } from './config.ts';
 import {
@@ -10,11 +12,9 @@ import {
 	widgetAt,
 	widgetEdit,
 	write,
-	type Address,
 	type Data,
 	type Page,
 	type Side,
-	type Target,
 } from './layout.ts';
 import { Button, Confirm, Tool, type Mark } from './ui.tsx';
 import { encode } from './transfer.ts';
@@ -34,7 +34,6 @@ export type MenuAction = {
 	disabled?: boolean;
 	destructive?: boolean;
 };
-type Subject = number | Address | Target | undefined;
 type Apply = (page: Page, label: string) => void;
 type Point = { x: number; y: number; top?: number; align?: 'start' | 'end' };
 type Props = {
@@ -44,7 +43,7 @@ type Props = {
 	add?: (name?: string) => void;
 };
 
-type Owner = { page: Page; apply: Apply; signal: AbortSignal };
+type Owner = { page: Page; apply: Apply; signal: AbortSignal; audience: () => unknown[] };
 const MenuDocument = wp.element.createContext<React.RefObject<Owner | null> | null>(null);
 
 // Read the current document when a menu opens. Most of the menus on a large
@@ -61,9 +60,10 @@ export function MenuProvider({
 	children: React.ReactNode;
 }) {
 	const owner = useRef<Owner | null>(null);
-	const command = useRef(apply);
+	const audience = wp.element.useContext(AudienceContext);
+	const command = useRef({ apply, audience });
 	useLayoutEffect(() => {
-		command.current = apply;
+		command.current = { apply, audience };
 	});
 	useLayoutEffect(() => {
 		const controller = new AbortController();
@@ -71,8 +71,9 @@ export function MenuProvider({
 		owner.current = {
 			page,
 			signal,
+			audience: () => command.current.audience(),
 			apply: (next, label) => {
-				if (!signal.aborted) command.current(next, label);
+				if (!signal.aborted) command.current.apply(next, label);
 			},
 		};
 		return () => {
@@ -95,28 +96,21 @@ function kind(subject: Subject) {
 
 // Use the clipboard serializer for exact row keys and rebased positions. Each
 // extension gets an independent copy on demand, without accessing the clipboard.
-function transferFor(page: Page, subject: Subject) {
-	const item =
-		subject === undefined
-			? page
-			: typeof subject === 'number'
-				? page.rows[subject]
-				: 'position' in subject
-					? widgetAt(page, subject)
-					: columnAt(page, subject);
-	return () => JSON.parse(encode(item));
+function transferFor(owner: Owner, subject: Subject) {
+	const { item, losesInheritedVisibility } = copySource(owner.page, subject, owner.audience);
+	return { getTransfer: () => JSON.parse(encode(item)), losesInheritedVisibility };
 }
 
 // Delegate only the small public get/set contract used by contextual actions.
 // Changes reenter the same history and validation path as built-in controls.
 function details(
-	page: Page,
-	apply: Apply,
+	owner: Owner,
 	subject: Subject,
 	element: HTMLElement,
 	action: string,
 	label: string,
 ) {
+	const { page, apply } = owner;
 	const context = kind(subject);
 	const getData = () => detached(write(page));
 	const setData = (next: unknown, side?: Side) => apply(placeLayout(page, next, side), label);
@@ -180,8 +174,8 @@ function details(
 			? { ...subject, fields: detached(columnAt(page, subject).fields) }
 			: undefined;
 	const view = { el: element, $el: window.jQuery?.(element), model, cell, builder };
-	const getTransfer = transferFor(page, subject);
-	bindSelection(model, getTransfer);
+	const transfer = transferFor(owner, subject);
+	bindSelection(model, transfer.getTransfer);
 	return {
 		context,
 		action,
@@ -190,11 +184,11 @@ function details(
 		cell,
 		builder,
 		subject,
-		getTransfer,
+		...transfer,
 	};
 }
 function choices(props: Props, scope: HTMLElement, owner: Owner): MenuAction[] {
-	const { page, apply, signal } = owner;
+	const { signal } = owner;
 	const { subject, actions } = props;
 	const context = kind(subject);
 	const options = legacy().contextual;
@@ -247,7 +241,7 @@ function choices(props: Props, scope: HTMLElement, owner: Owner): MenuAction[] {
 			priority: Number.isFinite(spec.priority) ? spec.priority : 50,
 			confirm: !!spec.confirm,
 			run: () => {
-				const event = details(page, apply, subject, scope, action, label);
+				const event = details(owner, subject, scope, action, label);
 				window.SiteOriginPanels.events.trigger('contextual_menu_action', event);
 				announce('contextualMenuAction', event);
 			},
@@ -268,7 +262,7 @@ function choices(props: Props, scope: HTMLElement, owner: Owner): MenuAction[] {
 			context,
 			subject: detached(subject),
 			element: scope,
-			getTransfer: transferFor(page, subject),
+			...transferFor(owner, subject),
 		},
 	);
 	const list =

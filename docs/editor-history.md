@@ -99,6 +99,8 @@ Changes `0cf61411`, `52c01cf7` and `7bdc49da` let authors identify hidden rows a
 
 The [editor controls tests](../tests/browser/editor-controls.mjs) cover Classic and Gutenberg, disabled settings that still contain earlier values, widget edits, undo, narrow screens, right-to-left layout and keyboard access. The indicator leaves existing accessible names unchanged and does not contain role names or dates.
 
+The [clipboard checks](../tests/browser/editor-authoring.mjs) interrupt a copy with Escape and Cancel, then compare the original in-tab copy and a simulated device clipboard. They also change an outer Group and document rule while the Layout remains open. A nested Layout Builder inherits its containing widget’s audience. [Transfer tests](../tests/exchange.test.mjs) distinguish equivalent role selectors, dates and an item that carries its own account settings.
+
 ### Extension controls
 
 Page Builder `803b35f7` and Widgets Bundle `7e3fa021` let a field identify its own builder. The [nested form checks](../tests/browser/editor-panes.mjs) read the builder type from the field definitions, React control and setup event. The Layout Slider frame can expose its own settings without changing the controls on the parent page.

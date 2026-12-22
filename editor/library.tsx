@@ -1,5 +1,6 @@
 import { failure, label, layoutTab, post } from './config.ts';
-import { usePostId } from './context.ts';
+import { AudienceContext, usePostId } from './context.ts';
+import { copySource } from './exchange.ts';
 import { editorLocale } from './locale.ts';
 import { Catalog, localView } from './catalog.tsx';
 import { current, type History } from './history.ts';
@@ -74,8 +75,10 @@ function LibraryActions({ page, pick }: { page: Page; pick: (value: unknown) => 
 			active.current = false;
 		};
 	}, []);
+	const audience = wp.element.useContext(AudienceContext);
 	const custom = editorFilter<React.ReactNode>('libraryActions', null, {
 		layout: detached(portable(page)),
+		losesInheritedVisibility: copySource(page, undefined, audience).losesInheritedVisibility,
 		onImport: (value: unknown) => {
 			if (active.current) pick(value);
 		},
