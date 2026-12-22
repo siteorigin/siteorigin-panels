@@ -183,4 +183,6 @@ try {
 		wp_delete_post( $id, true );
 	}
 }
+$reading = require __DIR__ . '/access/reading.php';
+$reading( $layout, $expect );
 WP_CLI::success( "$checks document access checks passed." );
