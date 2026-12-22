@@ -212,6 +212,8 @@ In a native Layout Slider block, Widgets Bundle 1.77.1 copies the Page Builder s
 
 Commit `40d97c1e` established the widget textarea as the submitted value. If the author applies changes before TinyMCE reports a blur, the editor flushes pending visual input to the textarea. HTML mode uses the textarea directly. Removing a row or closing the dialog releases only that form's TinyMCE and Quicktags instances. Repeater tests also remove the final accordion panel and one answer in a nested contact form, then check that removal survives a draft save without changing the neighbouring field.
 
+In Classic, the delayed WordPress `wp-window-resized` event can focus the hidden post editor during a widget edit. Entering a visual editor blurs the parent window, so relying on the parent document’s `focusin` alone returned the user to the Visual button. The [typing check](../tests/browser/editor-widgets.mjs) triggers that real resize handler between two parts of a phrase, applies immediately and verifies that the entire phrase survived. The same workflow in Gutenberg exercises immediate Apply without a resize.
+
 ## Live preview lifecycle
 
 | Earlier changes | Failure avoided | New checks |

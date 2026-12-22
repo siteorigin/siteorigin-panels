@@ -146,17 +146,34 @@ export function useDialogFocus(
 			const next = event.target as HTMLElement | null;
 			if (next?.id !== 'content_ifr') last = frame?.contains(next) ? next : null;
 		}
+		// Entering a visual editor blurs the parent window without a
+		// focusin on its iframe. Keep the frame as the return target.
+		function rememberFrame() {
+			const next = doc?.activeElement;
+			if (next instanceof HTMLIFrameElement && next.id !== 'content_ifr')
+				last = frame?.contains(next) ? next : null;
+		}
 		function resized() {
 			queueMicrotask(() => {
-				if (doc?.activeElement?.id === 'content_ifr' && last && available(last))
-					last.focus({ preventScroll: true });
+				if (doc?.activeElement?.id !== 'content_ifr' || !last || !available(last)) return;
+				// Focusing only the iframe allows keydown but leaves the
+				// editable body inactive. Restore TinyMCE's caret and active
+				// editor together once the resize has finished.
+				if (last instanceof HTMLIFrameElement && last.id.endsWith('_ifr')) {
+					const editor = window.tinymce?.get(last.id.slice(0, -4));
+					if (editor?.initialized && editor.getWin?.() === last.contentWindow)
+						return editor.focus();
+				}
+				last.focus({ preventScroll: true });
 			});
 		}
 		doc.addEventListener('focusin', remember, true);
+		doc.defaultView?.addEventListener('blur', rememberFrame);
 		owner.on('wp-window-resized.soPanelsFocus', resized);
 		return () => {
 			last = null;
 			doc.removeEventListener('focusin', remember, true);
+			doc.defaultView?.removeEventListener('blur', rememberFrame);
 			owner.off('wp-window-resized.soPanelsFocus', resized);
 		};
 	}, [body]);

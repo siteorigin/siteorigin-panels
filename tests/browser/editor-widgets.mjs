@@ -728,7 +728,16 @@ test(
 			await body.getByText('oystercatcher').waitFor();
 			await body.click();
 			await page.keyboard.press('Control+End');
-			await page.keyboard.type(' off the rocks');
+			if (block) await page.keyboard.type(' off the rocks');
+			else {
+				await page.keyboard.type(' off');
+				// Core debounces this event. wpAutoResize can focus the hidden
+				// post editor while an author is typing in the widget's iframe.
+				await page.evaluate(() => {
+					jQuery(document).trigger('wp-window-resized');
+				});
+				await page.keyboard.type(' the rocks');
+			}
 			await apply(page);
 			const value = async () => {
 				const layoutData = block
