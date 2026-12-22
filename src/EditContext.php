@@ -153,6 +153,15 @@ final class EditContext {
 		);
 	}
 
+	public function clearPost( int $id ) {
+		$this->during(
+			array( 'clean_object_term_cache', 'clean_post_cache', 'clean_page_cache' ),
+			static function () use ( $id ) {
+				clean_post_cache( $id );
+			}
+		);
+	}
+
 	/** Remove a draft created by the current operation. Honor a core deletion veto. */
 	public function discard( int $id, string $type ): bool {
 		if ( ! $id || ! $this->onSite() ) {

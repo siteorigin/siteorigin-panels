@@ -143,6 +143,46 @@ return static function ( int $id, int $first, int $second, int $editor, callable
 		}
 	}
 
+	// Events Manager avoids a second publication. By the time a cache listener
+	// runs, the body has already been committed on the source blog.
+	foreach ( array( 'clean_object_term_cache', 'clean_post_cache', 'clean_page_cache' ) as $hook ) {
+		$original  = $read();
+		$neighbor  = $visit( $second, $read );
+		$requested = false;
+		$ran       = false;
+		$select    = static function ( $method, $post, $target ) use ( &$requested, $id ) {
+			if ( $target === $id ) {
+				$requested = true;
+				return 'direct_db';
+			}
+			return $method;
+		};
+		$listener  = static function ( $target ) use ( &$requested, &$ran, $id, $second ) {
+			if ( $requested && ! $ran && in_array( $id, (array) $target, true ) ) {
+				$ran = true;
+				switch_to_blog( $second );
+			}
+		};
+		add_filter( 'siteorigin_panels_copy_content_update_method', $select, 15, 3 );
+		add_action( $hook, $listener );
+		try {
+			$result = Conversion::run( $id, 'builder', true );
+			$expect( $requested && $ran, "Visit the neighboring site at $hook." );
+			$expect( $result === $id, "Keep the completed event change at $hook." );
+			$expect( get_current_blog_id() === $first && ! ms_is_switched(), "Restore the correct site at $hook." );
+		} finally {
+			remove_action( $hook, $listener );
+			remove_filter( 'siteorigin_panels_copy_content_update_method', $select, 15 );
+			while ( ms_is_switched() ) {
+				restore_current_blog();
+			}
+		}
+		$expect( $neighbor === $visit( $second, $read ), "Leave the neighbor and its revisions intact at $hook." );
+		$expect( ! empty( Documents::read( $id )['layout'] ), "Retain the layout on the correct site at $hook." );
+		$expect( Documents::restore( $id ) === $id, "Restore the original after $hook." );
+		$expect( Documents::read( $id ) === $original['document'], "Recover the original content after $hook." );
+	}
+
 	// An extension may legitimately save on a different site and return.
 	$nested   = static function ( $method ) use ( $visit, $second, $id ) {
 		$visit(

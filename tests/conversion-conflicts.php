@@ -270,4 +270,115 @@ foreach ( array( 'describe', 'portable', 'mirror', 'draft' ) as $step ) {
 		wp_delete_post( $id, true );
 	}
 }
+// Events Manager skips wp_update_post to avoid publishing an event twice.
+// A second request can commit between the last PHP check and the UPDATE.
+$columns = array(
+	'post_content'  => str_replace( 'Kayak', 'KAYAK', $old ),
+	'post_title'    => 'DAILY DEPARTURES',
+	'post_name'     => 'updated-route',
+	'post_excerpt'  => 'Current tide table',
+	'post_author'   => 0,
+	'post_status'   => 'pending',
+	'post_parent'   => 1,
+	'post_type'     => 'post',
+	'menu_order'    => 17,
+	'post_password' => '0',
+);
+foreach ( array( false, true ) as $snapshot ) {
+	// A valid write must still match literal percent sequences, slashes,
+	// apostrophes, trailing spaces and multibyte text in the original row.
+	$id    = $fixture();
+	$start = array(
+		'ID'            => $id,
+		'post_excerpt'  => "Prices up to 20% off \\ côtier's %d  ",
+		'post_content'  => "Current 100% \\ Ümlaut's map %s, %1\$s and %20 🚣  ",
+		'post_password' => 'guest-pass',
+		'post_status'   => 'publish',
+		'menu_order'    => -5,
+	);
+	$expect( wp_update_post( wp_slash( $start ), true ) === $id, 'Set up the published event copy.' );
+	$prior   = get_post( $id );
+	$select  = static function ( $method, $post, $target ) use ( $id ) {
+		if ( $id === $target ) {
+			$post->post_title   = 'A local change to the proposed object';
+			$post->post_content = 'A different proposal';
+			return 'direct_db';
+		}
+		return $method;
+	};
+	$called  = 0;
+	$publish = static function ( $target ) use ( $id, &$called ) {
+		if ( $target === $id ) {
+			++$called;
+		}
+	};
+	add_filter( 'siteorigin_panels_copy_content_update_method', $select, 999, 3 );
+	add_action( 'save_post', $publish );
+	try {
+		$mirror   = new Mirror( $doc );
+		$expected = $mirror->html( $id );
+		$expect( strpos( $expected, 'Harbor hours' ) !== false, 'The private readable copy has the proposed text.' );
+		$expect( Documents::write( $id, $doc, $mirror, $snapshot ) === $id, 'Complete a valid direct update.' );
+		$expect( ! $called, 'The valid update should not replay publication.' );
+		$expect( get_post( $id )->post_content === $expected, 'Refresh the readable copy in the post cache.' );
+		clean_post_cache( $id );
+		$current             = get_post( $id );
+		$prior->post_content = $expected;
+		$expect( get_object_vars( $current ) === get_object_vars( $prior ), 'The direct update may only change the readable copy.' );
+		$expect( get_post_meta( $id, 'panels_data', true ) === $doc, 'Keep the edited layout.' );
+		$expect( metadata_exists( 'post', $id, Documents::BACKUP ) === $snapshot, 'Honor the conversion backup setting.' );
+	} finally {
+		remove_action( 'save_post', $publish );
+		remove_filter( 'siteorigin_panels_copy_content_update_method', $select, 999 );
+		wp_delete_post( $id, true );
+	}
+	foreach ( $columns as $column => $change ) {
+		$id       = $fixture();
+		$label    = ( $snapshot ? 'conversion ' : 'editor ' ) . $column;
+		$previous = array( 'prior' => $column );
+		update_post_meta( $id, Documents::BACKUP, $previous );
+		$ready   = false;
+		$written = null;
+		$called  = 0;
+		$select  = static function ( $method, $post, $target ) use ( $id, &$ready ) {
+			if ( $target === $id ) {
+				$ready = true;
+				return 'direct_db';
+			}
+			return $method;
+		};
+		$edit    = static function ( $query ) use ( $id, $column, $change, &$ready, &$written ) {
+			global $wpdb;
+			if ( $ready && preg_match( '/^\s*UPDATE\s+`?' . preg_quote( $wpdb->posts, '/' ) . '`?\s+SET\s+`?post_content/i', $query ) ) {
+				$ready   = false;
+				$written = $wpdb->update( $wpdb->posts, array( $column => $change ), array( 'ID' => $id ) );
+			}
+			return $query;
+		};
+		$publish = static function ( $target ) use ( $id, &$called ) {
+			if ( $target === $id ) {
+				++$called;
+			}
+		};
+		add_filter( 'siteorigin_panels_copy_content_update_method', $select, 999, 3 );
+		add_filter( 'query', $edit, 20 );
+		add_action( 'save_post', $publish );
+		try {
+			$result = Documents::write( $id, $doc, new Mirror( $doc ), $snapshot );
+			$expect( $written === 1, "Complete a concurrent edit at $label." );
+			$expect( is_wp_error( $result ) && $result->get_error_code() === 'so_conversion_stale', "Decline the direct update at $label." );
+			$expect( ! $called, "Publishing logic ran a second time at $label." );
+			$expect( (string) get_post_field( $column, $id, 'raw' ) === (string) $change, "Refresh the cached $label." );
+			clean_post_cache( $id );
+			$expect( (string) get_post_field( $column, $id, 'raw' ) === (string) $change, "Preserve the newer $label." );
+			$expect( get_post_field( 'post_content', $id, 'raw' ) === ( $column === 'post_content' ? $change : $old ), "Do not save a stale copy at $label." );
+			$expect( ! metadata_exists( 'post', $id, 'panels_data' ) && get_post_meta( $id, Documents::BACKUP, true ) === $previous, "Discard only provisional metadata at $label." );
+		} finally {
+			remove_action( 'save_post', $publish );
+			remove_filter( 'query', $edit, 20 );
+			remove_filter( 'siteorigin_panels_copy_content_update_method', $select, 999 );
+			wp_delete_post( $id, true );
+		}
+	}
+}
 WP_CLI::success( "$checks conversion conflict checks passed." );
