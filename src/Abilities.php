@@ -3,6 +3,7 @@ namespace SiteOrigin\Panels;
 
 class Abilities {
 	const CATEGORY = 'siteorigin-panels';
+	private $targets;
 
 	public static function single() {
 		static $api;
@@ -170,11 +171,18 @@ class Abilities {
 		}
 		$index    = $input['block_index'] ?? null;
 		$previous = get_post_meta( $id, 'panels_data', true );
+		$outer    = $this->targets;
 		try {
 			if ( $index === null && $previous ) {
 				return $this->update_meta_layout( $id, $doc, $previous );
 			}
-			$count = $this->count_layout_blocks( $post );
+			// layout-get indexes count only layouts visible to the filter. Use
+			// one view of the post for both the count and the selected offset.
+			$this->targets = array(
+				'post'    => $post,
+				'layouts' => $this->qualifying_block_layouts( $post ),
+			);
+			$count         = $this->count_layout_blocks( $post );
 			if ( $count ) {
 				return $this->update_block_layout( $post, $count, $index, $doc );
 			}
@@ -186,7 +194,15 @@ class Abilities {
 			return $error->get_error();
 		} catch ( \InvalidArgumentException $error ) {
 			return $this->decline( $id, $error->getMessage() );
+		} finally {
+			// A filter may itself call layout-update on another document.
+			$this->targets = $outer;
 		}
+	}
+
+	private function targets( $post ) {
+		return $this->targets && $this->targets['post'] === $post ?
+			$this->targets['layouts'] : $this->qualifying_block_layouts( $post );
 	}
 
 	protected function qualifying_block_layouts( $post ) {
@@ -194,7 +210,7 @@ class Abilities {
 	}
 
 	protected function count_layout_blocks( $post ) {
-		return count( $this->qualifying_block_layouts( $post ) );
+		return count( $this->targets( $post ) );
 	}
 
 	protected function post_has_layout_block( $post ) {
@@ -305,7 +321,7 @@ class Abilities {
 			return $allowed;
 		}
 		$index   = $block_index;
-		$entries = $this->qualifying_block_layouts( $post );
+		$entries = $this->targets( $post );
 		$key     = is_int( $index ) ? ( $entries[ $index ]['block_key'] ?? null ) : null;
 		$blocks  = parse_blocks( $post->post_content );
 		if ( ! is_int( $key ) || ( $blocks[ $key ]['blockName'] ?? null ) !== Editor::BLOCK ) {

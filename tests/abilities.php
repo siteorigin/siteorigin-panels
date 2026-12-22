@@ -180,6 +180,25 @@ try {
 	$expect( count( $both ) === 2 && $both[0] === $items[0], 'An update to the visible block changed the excluded layout.' );
 	$expect( $both[1]['panels_data']['widgets'][1]['text'] === wp_kses_post( $visible['panels_data']['widgets'][1]['text'] ), 'Preserve markup, slashes, and Unicode with WordPress entity normalization.' );
 	$expect( strpos( get_post_field( 'post_content', $id, 'raw' ), $between ) !== false, 'Filtering layouts must leave native paragraphs in place.' );
+	// Some integrations suppress a single occurrence. Running the filter
+	// again during the same write would now expose the previously hidden one.
+	$matches = 0;
+	$once    = static function ( $layout, $target ) use ( $id, &$matches ) {
+		if ( (int) $target === $id && ( $layout['widgets'][1]['text'] ?? '' ) === 'Second' && ++$matches === 1 ) {
+			return array();
+		}
+		return $layout;
+	};
+	$visible['panels_data']['widgets'][1]['text'] = 'Stone and sand';
+	add_filter( 'siteorigin_panels_data', $once, 100, 2 );
+	try {
+		$update = $write->execute( $payload + $visible );
+	} finally {
+		remove_filter( 'siteorigin_panels_data', $once, 100 );
+	}
+	$current = $read->execute( $payload )['layouts'];
+	$expect( ! is_wp_error( $update ) && $update['updated'] && $current[0] === $both[0], 'Resolving the same index twice can overwrite a hidden layout.' );
+	$expect( $current[1]['panels_data']['widgets'][1]['text'] === 'Stone and sand', 'Write to the layout selected by the original pass.' );
 	// Core can reject a write. A later plugin can also retain the existing
 	// post body while WordPress returns the post ID as if the save worked.
 	$baseline = get_post_field( 'post_content', $id, 'raw' );
