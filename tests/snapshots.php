@@ -61,8 +61,15 @@ $expect( $copy === 'Finish ', 'Deep extension fields were lost or skipped.' );
 $loop         = array( 'name' => 'Repeated value' );
 $loop['next'] = &$loop;
 $expect( ! WidgetSnapshots::walkable( $loop ), 'A circular array was accepted.' );
+$expect( LayoutValues::forMetadata( $loop ) === null && ! LayoutValues::sameStored( $loop, $loop ), 'Never compare a circular document recursively or pass it to the metadata API.' );
 $graph        = new stdClass();
 $graph->items = array( $graph );
+$expect( LayoutValues::forMetadata( $graph ) === null && ! LayoutValues::sameStored( array( $graph ), array( $graph ) ), 'Objects cannot contain themselves in a metadata write.' );
+$deepTree = array( 'last' => 'Wind \\North' );
+for ( $i = 0; $i < 180; $i++ ) {
+	$deepTree = array( 'layer' => $deepTree );
+}
+$expect( LayoutValues::sameStored( $deepTree, wp_unslash( LayoutValues::forMetadata( $deepTree ) ) ), 'The deep metadata path lost a field or slash.' );
 try {
 	BeforeWrite::detach( $graph );
 	throw new RuntimeException( 'A circular object was accepted.' );

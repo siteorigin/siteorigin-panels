@@ -109,12 +109,32 @@ final class LayoutValues {
 	 * retaining strict scalar types, container types and storage order.
 	 */
 	public static function sameStored( $left, $right ): bool {
-		if ( $left === $right ) {
-			return true;
+		return self::compare( $left, $right, 0 );
+	}
+
+	private static function compare( $left, $right, int $depth ): bool {
+		if ( is_object( $right ) || is_resource( $right ) || $depth >= 64 ) {
+			return self::compareTree( $left, $right );
 		}
-		if ( ! is_array( $left ) || ! is_array( $right ) || count( $left ) !== count( $right ) ) {
+		if ( ! is_array( $left ) || ! is_array( $right ) ) {
+			return $left === $right;
+		}
+		if ( array_keys( $left ) !== array_keys( $right ) ) {
 			return false;
 		}
+		foreach ( $right as $key => $value ) {
+			if ( ( $value === null || is_scalar( $value ) ) && $left[ $key ] === $value ) {
+				continue;
+			}
+			if ( ! self::compare( $left[ $key ], $value, $depth + 1 ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Only objects and unusually deep branches need the full iterator. */
+	private static function compareTree( $left, $right ): bool {
 		try {
 			$items = self::visit( $left );
 			foreach ( self::visit( $right ) as $part ) {
@@ -136,10 +156,25 @@ final class LayoutValues {
 	public static function forMetadata( $value, &$objects = null ) {
 		$objects = false;
 		try {
-			return self::rebuild( $value, 'metadata', $objects );
+			return self::escape( $value, $objects, 0 );
 		} catch ( WriteAborted $error ) {
 			return null;
 		}
+	}
+
+	private static function escape( $value, &$objects, int $depth ) {
+		if ( is_object( $value ) || is_resource( $value ) || $depth >= 64 ) {
+			return self::rebuild( $value, 'metadata', $objects );
+		}
+		if ( ! is_array( $value ) ) {
+			return is_string( $value ) ? wp_slash( $value ) : $value;
+		}
+		$result = array();
+		foreach ( $value as $key => $field ) {
+			$result[ $key ] = $field === null || is_scalar( $field ) ? wp_slash( $field ) :
+				self::escape( $field, $objects, $depth + 1 );
+		}
+		return $result;
 	}
 
 	/** A cast on PHP 7.0 and 7.1 leaves numeric properties inaccessible. */
