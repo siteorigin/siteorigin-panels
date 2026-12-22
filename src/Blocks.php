@@ -43,6 +43,7 @@ class Blocks {
 		add_filter( 'render_block_data', array( self::class, 'normalize' ), 5, 3 );
 		// Core's block style callbacks can clear a previous short-circuit.
 		add_filter( 'pre_render_block', array( Audience::class, 'preRenderPattern' ), PHP_INT_MAX, 3 );
+		add_filter( 'render_block', array( Audience::class, 'beforeBlock' ), PHP_INT_MAX, 2 );
 		add_filter( 'render_block_core/block', array( Audience::class, 'preRenderPattern' ), PHP_INT_MAX, 2 );
 		add_filter( 'siteorigin_premium_document_visibility_content', array( self::class, 'visibility' ), 10, 3 );
 		add_action( 'wp_head', array( $this, 'maybe_generate_layout_block_css' ) );
@@ -168,6 +169,9 @@ class Blocks {
 	public static function normalize( $block, $source = null, $parent = null ) {
 		if ( Audience::inherited( $parent ) ) {
 			$block['_so_panels_conditional'] = true;
+			if ( '' === Audience::beforeBlock( null, $block, $parent ) ) {
+				$block['_so_panels_withheld'] = true;
+			}
 		}
 		if ( ( $block['blockName'] ?? null ) === self::BLOCK_NAME && is_string( $block['attrs']['panelsData'] ?? null ) ) {
 			$data = Layout::decode( $block['attrs']['panelsData'] );
@@ -181,8 +185,7 @@ class Blocks {
 	public static function render( $attributes, $content = '', $block = null ) {
 		$static = doing_action( 'wpseo_head' );
 		$source = (int) ( $block->context['postId'] ?? get_the_ID() );
-		if ( ! DocumentAccess::layout( $source, $static ) || ( ( $static || ! has_filter( 'siteorigin_premium_block_visible' ) ) &&
-			( ! empty( $block->parsed_block['_so_panels_conditional'] ) || Audience::conditional( $attributes['siteoriginPremium'] ?? null ) ) ) ) {
+		if ( ! DocumentAccess::layout( $source, $static ) || ! Audience::layoutAllowed( $attributes, $block ) ) {
 			return '';
 		}
 		$data = Layout::forDisplay( $attributes['panelsData'] ?? null );

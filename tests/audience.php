@@ -243,17 +243,18 @@ try {
 		remove_filter( 'widget_update_callback', $observe );
 	}
 	$expect( isset( WP_Block_Type_Registry::get_instance()->get_registered( 'core/group' )->attributes['siteoriginPremium'] ), 'Group schema does not retain visibility settings.' );
-	$page  = $create( $off );
+	$page  = $create( $off . '<!-- wp:paragraph --><p>Public sibling</p><!-- /wp:paragraph -->' );
 	$saved = get_post( $page );
 	$expect( $child( $saved->post_content )['innerHTML'] === '', 'A WordPress write restored conditional HTML.' );
-	$expect( strpos( Seo::analysis( '', $saved ), 'public footpath' ) === false && strpos( Seo::analysis( '', $saved ), 'core sibling' ) !== false, 'SEO lost an ordinary sibling or exposed hidden data.' );
+	$indexed = Seo::analysis( '', $saved );
+	$expect( strpos( $indexed, 'public footpath' ) === false && strpos( $indexed, 'core sibling' ) === false && strpos( $indexed, 'Public sibling' ) !== false, 'SEO must preserve a paragraph outside the Group and omit the one inside it.' );
 	$expect( Excerpts::forPost( '', $saved ) === '', 'Excerpt extracted conditional content from a Group.' );
 	wp_set_current_user( 0 );
 	$view = do_blocks( $saved->post_content . '<!-- wp:paragraph --><p>Outside the group</p><!-- /wp:paragraph -->' );
 	$expect( strpos( $view, 'public footpath' ) === false, 'A logged-out reader saw the conditional layout.' );
 	$expect( strpos( $view, 'Outside the group' ) !== false, 'The rule affected a sibling outside its Group.' );
 	if ( ! has_filter( 'siteorigin_premium_block_visible' ) ) {
-		$expect( strpos( $view, 'core sibling' ) !== false, 'A dormant provider hid unrelated core content.' );
+		$expect( strpos( $view, 'core sibling' ) === false && strpos( $view, 'Public sibling' ) !== false, 'A dormant provider must not separate the native paragraph from its enclosing rule.' );
 		$expect( strpos( do_blocks( $old ), 'public footpath' ) !== false, 'Ancestor state crossed renders.' );
 	}
 	if ( ! Audience::provider() ) {

@@ -58,22 +58,21 @@ final class IndexPatterns {
 		);
 	}
 
-	private function expand( array $blocks, array $path, int $depth, bool $conditional = false ): array {
+	private function expand( array $blocks, array $path, int $depth ): array {
 		foreach ( $blocks as $index => $block ) {
 			$name       = $block['blockName'] ?? null;
-			$restricted = $conditional || Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null );
+			$restricted = Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null );
 			if ( $this->inspect && ( $this->withheld || $depth >= Layout::MAX_DEPTH || $restricted || Audience::contains( $block['attrs'] ?? array() ) ) ) {
 				$this->withheld = true;
 				break;
 			}
-			// Never add hidden material from a reference. On the host document
-			// leave unrelated native blocks to their own provider.
-			if ( $depth >= Layout::MAX_DEPTH || ( $restricted && ( $path || $name === Editor::BLOCK || $name === 'core/block' ) ) ) {
+			// A group rule covers every descendant, including native text and media.
+			if ( $depth >= Layout::MAX_DEPTH || $restricted ) {
 				$blocks[ $index ] = self::slot();
 			} elseif ( $name === 'core/block' ) {
 				$blocks[ $index ] = $this->reference( (array) ( $block['attrs'] ?? array() ), $path, $depth );
 			} elseif ( $name !== Editor::BLOCK && ! empty( $block['innerBlocks'] ) ) {
-				$blocks[ $index ]['innerBlocks'] = $this->expand( $block['innerBlocks'], $path, $depth + 1, $restricted );
+				$blocks[ $index ]['innerBlocks'] = $this->expand( $block['innerBlocks'], $path, $depth + 1 );
 			}
 		}
 		return $blocks;

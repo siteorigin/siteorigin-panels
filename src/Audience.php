@@ -208,11 +208,50 @@ final class Audience {
 			self::conditional( $parent->parsed_block['attrs']['siteoriginPremium'] ?? null ) );
 	}
 
+	/** A registered provider can still deny access to this particular block. */
+	private static function permitted( $name, $settings ): bool {
+		if ( ! self::conditional( $settings ) ) {
+			return true;
+		}
+		if ( Seo::indexing() || doing_action( 'wpseo_head' ) || ! has_filter( 'siteorigin_premium_block_visible' ) ) {
+			return false;
+		}
+		$settings = (array) $settings;
+		$identity = array(
+			'blockName' => $name,
+			'attrs'     => array( 'siteoriginPremium' => $settings ),
+		);
+		return (bool) apply_filters( 'siteorigin_premium_block_visible', true, $settings, $identity );
+	}
+
+	private static function withheld( $block ): bool {
+		return ! empty( $block['_so_panels_withheld'] ) ||
+			( ! empty( $block['_so_panels_conditional'] ) && ( Seo::indexing() || doing_action( 'wpseo_head' ) || ! has_filter( 'siteorigin_premium_block_visible' ) ) ) ||
+			( ! empty( $block['attrs']['siteoriginPremium'] ) && ! self::permitted( $block['blockName'] ?? '', $block['attrs']['siteoriginPremium'] ) );
+	}
+
+	/** Raw attributes and callback attributes can differ after schema validation or bindings. */
+	public static function layoutAllowed( $attrs, $block ): bool {
+		$parsed = $block->parsed_block ?? array();
+		$live   = $attrs['siteoriginPremium'] ?? null;
+		return ! self::withheld( $parsed ) && ( $live === ( $parsed['attrs']['siteoriginPremium'] ?? null ) || self::permitted( Editor::BLOCK, $live ) );
+	}
+
+	/** A direct WP_Block render skips its own pre-render hook. Check its rule
+	 * before rendering each child, including cache hits and ordinary paragraphs. */
+	public static function beforeBlock( $html, $block, $parent = null ) {
+		if ( $html !== '' && ( self::withheld( $block ) || ( $parent instanceof \WP_Block && self::withheld( $parent->parsed_block ) ) ) ) {
+			return '';
+		}
+		return $html;
+	}
+
 	/**
 	 * A pattern renders inside its host's loop. Look up the actual reference
 	 * before its dynamic children run and on direct WP_Block renders.
 	 */
 	public static function preRenderPattern( $html, $block, $parent = null ) {
+		$html = self::beforeBlock( $html, $block, $parent );
 		if ( $html === '' || ( $block['blockName'] ?? '' ) !== 'core/block' ) {
 			return $html;
 		}
@@ -222,10 +261,6 @@ final class Audience {
 			return '';
 		}
 		$shared = doing_action( 'wpseo_head' ) || Seo::indexing();
-		if ( ( $shared || ! has_filter( 'siteorigin_premium_block_visible' ) ) && ( self::inherited( $parent ) ||
-			! empty( $block['_so_panels_conditional'] ) || self::conditional( $block['attrs']['siteoriginPremium'] ?? null ) ) ) {
-			return '';
-		}
 		if ( self::document( $id ) && ( $shared || ! has_filter( 'siteorigin_premium_document_visible' ) ||
 			! apply_filters( 'siteorigin_premium_document_visible', true, $pattern ) ) ) {
 			return '';
