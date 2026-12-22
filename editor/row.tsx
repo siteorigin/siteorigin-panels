@@ -1,6 +1,6 @@
 import { config, legacy, rowColor, rowColorKey } from './config.ts';
 import { composing } from './locale.ts';
-import { advanceLabel } from './focus.ts';
+import { advanceLabel, ownsMovementKey } from './focus.ts';
 import { useDialogChanges } from './unsaved.ts';
 import { columnCounts, configuredPresets, initialRow } from './presets.ts';
 import {
@@ -125,6 +125,7 @@ export function Divider({
 				index + 2,
 			)}
 			aria-orientation="vertical"
+			aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End"
 			aria-valuenow={percentage(styles[index])}
 			aria-valuemin={percentage(min)}
 			aria-valuemax={percentage(max)}
@@ -205,7 +206,11 @@ export function Divider({
 					event.preventDefault();
 					return;
 				}
-				if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+				if (
+					!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) ||
+					!ownsMovementKey(event, event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+				)
+					return;
 				event.preventDefault();
 				event.stopPropagation();
 				if (active.current) return;

@@ -1320,12 +1320,11 @@ function Editor({
 					</Button>
 				</Message>
 			)}
-			{info && (
-				<div className="sop-feedback" role="status">
-					<Icon name="check" size={14} />
-					{info}
-				</div>
-			)}
+			{/* The live region must exist before the first keyboard move. */}
+			<div role="status" aria-atomic="true" className={info ? 'sop-feedback' : 'sop-sr-only'}>
+				{info && <Icon name="check" size={14} />}
+				{info}
+			</div>
 		</>
 	);
 	async function saveHost(store = save) {

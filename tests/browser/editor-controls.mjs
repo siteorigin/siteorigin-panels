@@ -282,8 +282,17 @@ test(
 		await control(board, 'Two columns').click();
 		await board.evaluate((element) => element.setAttribute('dir', 'rtl'));
 		const divider = board.getByRole('separator');
+		await navigationShortcuts(divider, 'ArrowLeft', () => layout(page));
+		assert.equal(
+			await divider.getAttribute('aria-keyshortcuts'),
+			'ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End',
+		);
 		await divider.press('ArrowLeft');
 		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.51) < 1e-7);
+		await divider.press('End');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.95) < 1e-7);
+		await divider.press('Shift+ArrowRight');
+		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.9) < 1e-7);
 		await divider.press('Home');
 		assert.ok(Math.abs((await layout(page)).grid_cells[0].weight - 0.05) < 1e-7);
 		assert.ok(await divider.evaluate((el) => el === el.ownerDocument.activeElement));
@@ -2159,6 +2168,33 @@ for (const isBlock of [false, true]) {
 	);
 }
 
+async function navigationShortcuts(handle, key, read) {
+	const before = JSON.stringify(await read());
+	// Apple VoiceOver navigation uses Control+Option with the arrow keys.
+	await handle.press('Control+Alt+' + key);
+	assert.ok(JSON.stringify(await read()) === before, key + ' with Control+Option');
+	// Construct the remaining combinations in the owning editor so that
+	// browser navigation and desktop shortcuts stay outside this check.
+	await handle.evaluate((node, key) => {
+		const Keyboard = node.ownerDocument.defaultView.KeyboardEvent;
+		const handled = new Keyboard('keydown', { bubbles: true, cancelable: true, key });
+		handled.preventDefault();
+		node.dispatchEvent(handled);
+		const commands = [
+			{ altKey: true },
+			{ metaKey: true },
+			{ ctrlKey: true },
+			{ isComposing: true },
+			{ shiftKey: true, key: key === 'ArrowLeft' ? 'Home' : key },
+		];
+		for (const command of commands)
+			node.dispatchEvent(
+				new Keyboard('keydown', { bubbles: true, cancelable: true, key, ...command }),
+			);
+	}, key);
+	assert.ok(JSON.stringify(await read()) === before, key + ' modified or composing');
+}
+
 async function longBoard(page, block) {
 	const grids = Array.from({ length: 6 }, (_, i) => ({ cells: 1, label: 'Stop ' + i }));
 	const data = {
@@ -2192,12 +2228,16 @@ test(
 	{ skip, timeout: 85000 },
 	async (t) => {
 		const page = await session(t, { viewport: { width: 1370, height: 728 } });
-		async function move(handles, count) {
+		async function move(handles, count, item, total) {
 			await handles.first().evaluate((node) => {
 				node.scrollIntoView({ block: 'center' });
 				node.focus({ preventScroll: true });
 			});
 			const label = await handles.first().getAttribute('aria-label');
+			assert.equal(
+				await handles.first().getAttribute('aria-keyshortcuts'),
+				'ArrowUp ArrowDown',
+			);
 			for (let i = 1; i <= count * 2; i++) {
 				// A locator press can scroll a handle back into view by itself.
 				await page.keyboard.press(i <= count ? 'ArrowDown' : 'ArrowUp');
@@ -2219,6 +2259,9 @@ test(
 					return {
 						label: node.getAttribute('aria-label'),
 						focused: doc.activeElement === node,
+						announcement: node
+							.closest('.sop-board')
+							.querySelector('[role="status"][aria-atomic="true"]')?.textContent,
 						visible:
 							node.contains(hit) &&
 							item.top >= -1 &&
@@ -2227,15 +2270,37 @@ test(
 				});
 				assert.deepEqual(
 					observed,
-					{ label, focused: true, visible: true },
+					{
+						label,
+						focused: true,
+						announcement:
+							'Moved ' + item + ' to position ' + (index + 1) + ' of ' + total,
+						visible: true,
+					},
 					label + ' at ' + index,
 				);
 			}
 		}
 		for (const block of [false, true]) {
 			const board = await longBoard(page, block);
-			await move(board.locator('.so-row-move'), 4);
-			await move(board.locator('.sop-card .sop-handle'), 11);
+			if (block) await board.evaluate((node) => node.setAttribute('dir', 'rtl'));
+			const read = () => (block ? getBlocks(page) : layout(page));
+			const rows = board.locator('.so-row-move');
+			const cards = board.locator('.sop-card .sop-handle');
+			if (!block) {
+				// Let the new post title add its permalink before recording
+				// the exact scrolling of each move in the Classic editor.
+				await rows.first().focus();
+				await classicSaveReady(page);
+			}
+			await navigationShortcuts(rows.first(), 'ArrowDown', read);
+			await navigationShortcuts(cards.first(), 'ArrowDown', read);
+			const status = await board
+				.locator('.sop-board [role="status"][aria-atomic="true"]')
+				.elementHandle();
+			await move(rows, 4, 'row', 6);
+			await move(cards, 11, 'widget', 12);
+			assert.ok(await status.evaluate((node) => node.isConnected));
 		}
 	},
 );

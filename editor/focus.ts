@@ -32,6 +32,20 @@ export function ownsShortcut(event: React.KeyboardEvent, live = false) {
 	);
 }
 
+/** Only the documented keys move content. Leave modified arrows to
+ * selection, navigation and assistive software, including VoiceOver. */
+export function ownsMovementKey(event: React.KeyboardEvent, allowShift = false) {
+	return (
+		!event.defaultPrevented &&
+		!event.nativeEvent.defaultPrevented &&
+		!event.ctrlKey &&
+		!event.metaKey &&
+		!event.altKey &&
+		(allowShift || !event.shiftKey) &&
+		!composing(event.nativeEvent)
+	);
+}
+
 export function historyShortcut(event: React.KeyboardEvent) {
 	if (!(event.metaKey || event.ctrlKey) || event.altKey) return false;
 	const key = event.key.toLowerCase();

@@ -54,7 +54,7 @@ Choose **Move row to…**, **Move column…** or **Move to…** on a widget to s
 | Row and widget dialogs | A new row opens on the column count. Text opens on its title. Escape returns to the launcher unless there are edits to review. |
 | Command palette | Open it from the block editor. A Page Builder dialog keeps its own shortcuts until you finish or cancel. In visual text, Ctrl or Command with K edits a link. |
 | History | The current entry receives focus. Use Tab to explore other snapshots. At either end of the toolbar history, focus moves from the disabled command to its available counterpart. |
-| A widget or row move handle | Up and Down move the item. Focus follows the handle and keeps the item in view as you move along the page. Open a widget’s move dialog to choose another row, column or position. |
+| A widget or row move handle | Up and Down move the item and report its position. Focus follows the handle and keeps it in view. Use the arrows without modifier keys. Open a widget’s move dialog to choose another row, column or position. |
 | A column divider | Left and Right move the divider by one percentage point. Hold Shift for five points. Home and End select the available limits. Direction follows the interface language. |
 | A text widget’s visual field | Ctrl or Command with B, I or K applies bold, italic or a link. Use HTML for complex source markup. |
 | Row and widget labels | Enter moves to the next available control in the dialog. |

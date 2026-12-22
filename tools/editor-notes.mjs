@@ -28,6 +28,11 @@ const notes = new Map([
 	['Edit %s', '%s: Name of the row or widget to edit.'],
 	['%s and all its widgets', '%s: Row or column name in the delete dialog.'],
 	['Move %s', '%s: Name of the item to move.'],
+	['Moved row to position %1$d of %2$d', '1: New row position. 2: Total rows in the layout.'],
+	[
+		'Moved widget to position %1$d of %2$d',
+		'1: New widget position. 2: Total widgets in this column.',
+	],
 	['%s actions', '%s: Row or widget name.'],
 	['Styles for %s', '%s: Name of the item being styled.'],
 	['Edit %s styles', '%s: Name of the item being styled.'],
@@ -36,10 +41,7 @@ const notes = new Map([
 	['After %s', '%s: Item preceding the insertion point.'],
 	['%s will keep one empty column.', '%s: Name of the row losing its last column.'],
 	['Page %1$d of %2$d', '1: Current page number. 2: Total number of pages.'],
-	[
-		'%d layout on this page',
-		'%d is the number of layouts visible on the current results page.',
-	],
+	['%d layout on this page', '%d is the number of layouts visible on the current results page.'],
 	['Preview %s in a new tab', '%s: Layout name.'],
 	['Column with %d widget', '%d: Number of widgets in the column.'],
 	['%d row', '%d is the number of layout rows.'],

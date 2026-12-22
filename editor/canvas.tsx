@@ -14,7 +14,7 @@ import {
 	widgetTitle,
 } from './config.ts';
 import { useReorder, type SiblingDrag } from './drag.ts';
-import { revealFocus } from './focus.ts';
+import { ownsMovementKey, revealFocus } from './focus.ts';
 import {
 	bool,
 	cloneColumn,
@@ -105,7 +105,7 @@ type BoardCommands = React.RefObject<Props & { reorder: ReturnType<typeof useReo
 // Gutenberg's writing flow listens for native bubbling arrow keys. Capture
 // them on our handles so the next arrow moves the same item again.
 function moveKey(event: React.KeyboardEvent, move: (direction: number) => void) {
-	if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+	if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || !ownsMovementKey(event)) return;
 	event.preventDefault();
 	event.stopPropagation();
 	const handle = event.currentTarget;
@@ -472,7 +472,11 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 			if (position >= 0 && position < col.widgets.length)
 				host.current.apply(
 					widgetMove(host.current.page, target, { ...target, position }),
-					wp.i18n.__('Move widget', 'siteorigin-panels'),
+					sprintf(
+						wp.i18n.__('Moved widget to position %1$d of %2$d', 'siteorigin-panels'),
+						position + 1,
+						col.widgets.length,
+					),
 				);
 		};
 		const after = { ...target, position: target.position + 1 };
@@ -499,6 +503,11 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 						icon="drag"
 						className="sop-handle"
 						label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), title)}
+						title={wp.i18n.__(
+							'Drag or use the up and down arrow keys',
+							'siteorigin-panels',
+						)}
+						aria-keyshortcuts="ArrowUp ArrowDown"
 						onPointerDown={(event) =>
 							host.current.reorder.start(event, { kind: 'widget', from: target })
 						}
@@ -625,7 +634,11 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 		if (ri + step >= 0 && ri + step < rowCount)
 			host.current.apply(
 				rowMove(host.current.page, ri, ri + step),
-				wp.i18n.__('Move row', 'siteorigin-panels'),
+				sprintf(
+					wp.i18n.__('Moved row to position %1$d of %2$d', 'siteorigin-panels'),
+					ri + step + 1,
+					rowCount,
+				),
 			);
 	};
 	const first = { row: ri, column: 0 };
@@ -652,6 +665,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 							icon="drag"
 							className="sop-handle so-row-move"
 							label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), name)}
+							aria-keyshortcuts="ArrowUp ArrowDown"
 							title={wp.i18n.__(
 								'Drag or use the up and down arrow keys',
 								'siteorigin-panels',
