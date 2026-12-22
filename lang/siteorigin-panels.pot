@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T01:10:47+00:00\n"
+"POT-Creation-Date: 2026-12-22T01:15:42+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -122,24 +122,24 @@ msgstr ""
 msgid "The saved Layout block differs from your update. Reload the page before editing it again."
 msgstr ""
 
-#: src/Admin.php:361
+#: src/Admin.php:387
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:388
+#: src/Admin.php:414
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:392
+#: src/Admin.php:418
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:395
+#: src/Admin.php:421
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:425
+#: src/Admin.php:451
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
