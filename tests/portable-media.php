@@ -15,8 +15,50 @@ $expect = static function ( $pass, $description ) use ( &$checks ) {
 	}
 	++$checks;
 };
-$input  = '<figure><img width="1024" height="683" alt="Cape &amp; bay" src="/photo.jpg" /></figure>';
-$media  = Portable::safe( $input );
+// A theme may produce the fallback in a shortcode, then filter the full page.
+$calls = 0;
+$expect( ! shortcode_exists( 'sop_tide_note' ) && ! shortcode_exists( 'sop_tide_copy' ), 'The shortcode fixture names are already registered.' );
+add_shortcode(
+	'sop_tide_note',
+	static function () use ( &$calls ) {
+		++$calls;
+		return 'Live note';
+	}
+);
+$content = '';
+add_shortcode(
+	'sop_tide_copy',
+	static function () use ( &$content ) {
+		return $content;
+	}
+);
+try {
+	$literal = 'Write [sop_tide_note] in your example.';
+	$entity  = 'Write &#91;sop_tide_note&#93; in your example.';
+	foreach ( array(
+		Portable::safe( '<p>' . $literal . '</p>' ),
+		Portable::safe( '<p>' . $entity . '</p>' ),
+		Portable::safe( '<p>Write &#091;sop_tide_note&#093; in your example.</p>' ),
+		Portable::safe( '<p title="[sop_tide_note]">' . $literal . '</p>' ),
+		Portable::widget( 'WP_Widget_Text', array( 'text' => $literal ) ),
+		Portable::widget( 'SiteOrigin_Widget_Editor_Widget', array( 'text' => $literal ) ),
+	) as $content ) {
+		$expect( $content !== '' && $content === Portable::safe( $content ), 'Repeated cleaning changed shortcode examples.' );
+		$expect( $content === unescape_invalid_shortcodes( $content ), 'Fallback text used core’s temporary placeholder.' );
+		$filtered = wp_kses_post( $content );
+		$expect( $filtered === unescape_invalid_shortcodes( $filtered ), 'A later KSES pass turned the brackets back into placeholders.' );
+		$before = $calls;
+		$first  = do_shortcode( '[sop_tide_copy]' );
+		$twice  = do_shortcode( $first . ' [sop_tide_note]' );
+		$expect( $calls === $before + 1 && substr_count( $twice, 'Live note' ) === 1, 'The example was executed or its active neighbor was lost.' );
+		$expect( strpos( html_entity_decode( wp_strip_all_tags( $twice ), ENT_QUOTES, 'UTF-8' ), $literal ) !== false, 'The reader did not see the exact shortcode example.' );
+	}
+} finally {
+	remove_shortcode( 'sop_tide_copy' );
+	remove_shortcode( 'sop_tide_note' );
+}
+$input = '<figure><img width="1024" height="683" alt="Cape &amp; bay" src="/photo.jpg" /></figure>';
+$media = Portable::safe( $input );
 $expect( false !== strpos( $media, 'max-width:100%;height:auto' ), 'The attachment must fit a narrow column.' );
 $expect( false !== strpos( $media, 'alt="Cape &amp; bay"' ) && false !== strpos( $media, 'width="1024"' ) && false !== strpos( $media, 'height="683"' ), 'Retain intrinsic size and description.' );
 $expect( Portable::safe( $media ) === $media, 'A second pass changed the portable image.' );
@@ -171,7 +213,7 @@ try {
 		'link_type' => 'file',
 	);
 	$view    = Portable::widget( 'WP_Widget_Media_Gallery', $gallery );
-	$expect( substr_count( $view, '<img ' ) === 2 && false !== strpos( $view, 'Alt lagoon' ) && strpos( $view, 'Alt lagoon' ) < strpos( $view, 'Alt beach' ) && false !== strpos( $view, 'Caption lagoon &#91;coast&#93;' ), 'Retain the authored order and captions once per image.' );
+	$expect( substr_count( $view, '<img ' ) === 2 && false !== strpos( $view, 'Alt lagoon' ) && strpos( $view, 'Alt lagoon' ) < strpos( $view, 'Alt beach' ) && false !== strpos( $view, 'Caption lagoon &#x5B;coast&#x5D;' ), 'Retain the authored order and captions once per image.' );
 	$expect( false !== strpos( $view, 'href="' . esc_url( wp_get_attachment_url( $one ) ) . '"' ) && substr_count( $view, 'max-width:100%' ) === 2, 'Use linked, responsive gallery images.' );
 	$gallery['ids'] = "$two, $one";
 	$expect( false !== strpos( Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Alt lagoon' ), 'Read comma-separated gallery selections.' );

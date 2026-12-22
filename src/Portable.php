@@ -97,8 +97,19 @@ final class Portable {
 
 	public static function safe( string $html ): string {
 		$html = preg_replace( '/<!--.*?-->/s', '', Audience::text( Audience::markup( $html ) ) );
-		// WordPress still processes shortcodes after the block callback goes away.
-		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), wp_kses_post( self::fitMedia( $html ) ) );
+		// Decimal entities can become WordPress shortcode placeholders when
+		// KSES runs again. Hex survives both the save and a second content pass.
+		return strtr(
+			wp_kses_post( self::fitMedia( $html ) ),
+			array(
+				'['      => '&#x5B;',
+				']'      => '&#x5D;',
+				'&#91;'  => '&#x5B;',
+				'&#93;'  => '&#x5D;',
+				'&#091;' => '&#x5B;',
+				'&#093;' => '&#x5D;',
+			)
+		);
 	}
 
 	/** The active theme may have no responsive media rules once Page Builder is disabled. */
