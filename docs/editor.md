@@ -210,7 +210,9 @@ When the post editor and nested forms initialize together, the post receives the
 
 Page Builder recognizes a `form.siteorigin-panels-builder-form` with a `.siteorigin-panels-builder-container` and its own hidden `input[name="panels_data"]` directly inside the form. It reads the form’s `data-type`, `data-post-id` and `data-builder-supports`. The extension retains its save controls, permissions and nonce checks. An invalid layout stays available to download and its input is excluded from submission. Retain the stored value when the input is absent.
 
-For additional panes, call `jQuery(element).soPanelsSetupBuilderWidget({ builderType, builderSupports })` on each container with a direct `input.panels-data`. A second argument of `true` rebuilds that pane using its current input. To launch it in a dialog, set `data-mode="dialog"` and include a button with class `siteorigin-panels-display-builder`. Each pane has its own layout and history.
+For additional panes, call `jQuery(element).soPanelsSetupBuilderWidget({ builderType, builderSupports })` on each container with an `input.panels-data`. The field can sit inside a wrapper. The pane ignores fields owned by nested builders and hidden repeater templates. Initialize live widget instances after WordPress has replaced the `__i__` placeholder. A second argument of `true` rebuilds the pane from its current input. To open a dialog, set `data-mode="dialog"` and include a button with class `siteorigin-panels-display-builder`. Each pane has its own layout and history.
+
+Read `jQuery(input).data('builder')` immediately after setup to get the controller. Check `controller.model.loadFailed` before editing or submitting. On a failed initial load, `controller.getData()` returns `null` and the input stays disabled. For serializers, `controller.model.getPanelsData()` returns a fresh copy of the original object or array if it could be decoded, or `null` otherwise. The old `trustedData` flag only indicates that the input could be read. It does not establish that the layout is valid or safe to render. Keep the original stored value when a disabled field is absent from a submission.
 
 ### PHP widget forms
 

@@ -290,10 +290,26 @@ test(
 		assert.equal(await bad.isDisabled(), true);
 		assert.deepEqual(
 			await bad.evaluate((el) => {
-				const model = window.jQuery(el).data('builder').model;
-				return [model.loadFailed, model.getPanelsData()];
+				const view = window.jQuery(el).data('builder');
+				const model = view.model;
+				let refreshed = false;
+				model.on('refresh_panels_data', () => {
+					refreshed = true;
+				});
+				// A provider may serialize the model while saving an unrelated field.
+				// Mutating its copy must not affect the pane or the submitted value.
+				const copy = model.getPanelsData();
+				copy.widgets.length = 0;
+				model.refreshPanelsData();
+				return [
+					model.loadFailed,
+					model.trustedData,
+					refreshed,
+					view.getData(),
+					model.getPanelsData(),
+				];
 			}),
-			[true, null],
+			[true, true, false, null, invalid],
 		);
 		await page.evaluate(
 			() =>
@@ -342,6 +358,77 @@ test(
 		assert.deepEqual(saved[0].panels_data, original);
 		assert.equal(saved[1].panels_data.widgets[0].title, 'In the new pane');
 		assert.deepEqual(saved[2].panels_data, invalid);
+	},
+);
+
+test(
+	'Pane setup skips widget templates, finds a wrapped field and releases only its own controller',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		await draft(page);
+		const before = await form(page).inputValue();
+		await page.evaluate(() => {
+			const holder = document.createElement('form');
+			holder.id = 'test-pane-owner';
+			holder.innerHTML = `
+				<input type="hidden" class="widget-id" value="walk-__i__">
+				<div class="widget-content siteorigin-page-builder-widget">
+					<section id="walk-pane">
+						<div class="siteorigin-widget-field-repeater-item-html">
+							<input type="hidden" class="panels-data" name="template" value="false">
+						</div>
+						<div><input type="hidden" class="panels-data" name="route" value="false"></div>
+					</section>
+				</div>`;
+			document.body.prepend(holder);
+			window.jQuery('#walk-pane').soPanelsSetupBuilderWidget();
+		});
+		const owner = page.locator('#test-pane-owner');
+		const field = owner.locator('[name="route"]');
+		assert.equal(await owner.locator('[data-so-root]').count(), 0);
+		assert.deepEqual(
+			await field.evaluate((input) => {
+				const $ = window.jQuery;
+				input.form.querySelector('.widget-id').value = 'walk-17';
+				$('#walk-pane').soPanelsSetupBuilderWidget();
+				const view = $(input).data('builder');
+				return [view === $('#walk-pane').data('builderView'), view.model.getPanelsData()];
+			}),
+			[true, { grids: [], grid_cells: [], widgets: [] }],
+		);
+		await control(owner, 'One column').click();
+		assert.equal(JSON.parse(await field.inputValue()).grids.length, 1);
+		assert.deepEqual(
+			await field.evaluate((input) => {
+				const $ = window.jQuery;
+				const prior = $(input).data('builder');
+				input.value = '{"grids":';
+				$('#walk-pane').soPanelsSetupBuilderWidget({}, true);
+				prior.remove();
+				const view = $(input).data('builder');
+				return [
+					view !== prior,
+					view.model.loadFailed,
+					view.model.trustedData,
+					view.model.getPanelsData(),
+				];
+			}),
+			[true, true, false, null],
+		);
+		await owner.locator('.so-panels-load-failed-notice').waitFor();
+		assert.equal(await field.isDisabled(), true);
+		assert.equal(await field.inputValue(), '{"grids":');
+		await field.evaluate((input) => {
+			input.value = '{}';
+			window.jQuery('#walk-pane').soPanelsSetupBuilderWidget({}, true);
+		});
+		await control(owner, 'One column').waitFor();
+		assert.equal(await field.isDisabled(), false);
+		assert.equal(await owner.locator('[data-so-root]').count(), 1);
+		assert.equal(await owner.locator('[name="template"]').inputValue(), 'false');
+		assert.equal(await form(page).inputValue(), before);
+		assert.equal(await form(page).isDisabled(), true);
 	},
 );
 

@@ -91,9 +91,9 @@ function dictionary(value: unknown): Data {
 	return value;
 }
 
-export function decode(value: unknown): unknown {
+export function decode(value: unknown, layers: 1 | 3 = 3): unknown {
 	// Some older exports contain a JSON string around the actual document.
-	for (let pass = 0; pass < 3 && typeof value === 'string'; ++pass) {
+	for (let pass = 0; pass < layers && typeof value === 'string'; ++pass) {
 		if (value.length > 16 * 1024 * 1024) throw new LayoutError('size');
 		try {
 			value = JSON.parse(value.replace(/^\uFEFF/, ''));

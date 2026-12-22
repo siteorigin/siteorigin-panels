@@ -76,13 +76,24 @@ function notifySetup(controller: unknown) {
 
 const bundleField = '.siteorigin-page-builder-field';
 const customPane = '[data-so-widget-pane]';
-const selector = [
-	'[data-so-builder]',
-	'.siteorigin-page-builder-widget',
-	bundleField,
-	customPane,
-	standaloneHost,
-].join(',');
+const legacyPane = ['.siteorigin-page-builder-widget', bundleField, customPane].join(',');
+const selector = ['[data-so-builder]', legacyPane, standaloneHost].join(',');
+const templates =
+	'#widgets-left,#available-widgets,.widget-template,.siteorigin-widget-field-repeater-item-html';
+
+// An extension can wrap the field in a label or control container. Stop
+// at nested builders and hidden repeater templates, which own their inputs.
+function paneInput(node: Element) {
+	const direct = node.querySelector<HTMLInputElement>(':scope > input.panels-data');
+	if (direct) return direct;
+	for (const candidate of node.querySelectorAll<HTMLInputElement>('input.panels-data')) {
+		let parent = candidate.parentElement;
+		while (parent && parent !== node && !parent.matches(selector + ',' + templates))
+			parent = parent.parentElement;
+		if (parent === node) return candidate;
+	}
+}
+
 function sourceField(node: Element) {
 	if (node.matches(standaloneHost)) {
 		// A standalone builder's hidden input is a sibling of the canvas.
@@ -90,6 +101,10 @@ function sourceField(node: Element) {
 		return node
 			.closest(standaloneForm)
 			?.querySelector<HTMLInputElement>(':scope > input[type="hidden"][name="panels_data"]');
+	}
+	if (node.matches(legacyPane)) {
+		const input = paneInput(node);
+		if (input) return input;
 	}
 	return node.querySelector<HTMLTextAreaElement | HTMLInputElement>(
 		':scope > textarea,:scope > input.panels-data',
@@ -230,8 +245,7 @@ function initialize(container: HTMLElement, options: Options) {
 		options.value !== undefined ? detached(options.value) : source ? source.value : false;
 	const bundle = container.matches(bundleField);
 	const custom = container.matches(customPane);
-	const legacy =
-		bundle || custom || container.classList.contains('siteorigin-page-builder-widget');
+	const legacy = container.matches(legacyPane);
 	const pane = container.hasAttribute('data-so-nested') || legacy;
 	const blank = pane && emptyPane(initial);
 	const loaded = loadState(blank ? false : initial);
@@ -244,6 +258,7 @@ function initialize(container: HTMLElement, options: Options) {
 		: null;
 	const commands: { current: Commands | null } = { current: null };
 	const queue: ((api: Commands) => void)[] = [];
+	let removed = false;
 	const element = document.createElement('div');
 	element.dataset.soRoot = '';
 	if (
@@ -279,6 +294,7 @@ function initialize(container: HTMLElement, options: Options) {
 				query.get('siteorigin_panels_live_editor') === '1'));
 
 	function publish(layout: Layout) {
+		if (removed) return;
 		const serialized = JSON.stringify(layout);
 		unsaved?.changed(serialized);
 		if (source) {
@@ -292,6 +308,7 @@ function initialize(container: HTMLElement, options: Options) {
 		announce('fieldChanged', container, published);
 	}
 	function run(fn: (api: Commands) => void) {
+		if (removed || loaded === 'locked') return;
 		if (commands.current) fn(commands.current);
 		else queue.push(fn);
 	}
@@ -340,6 +357,8 @@ function initialize(container: HTMLElement, options: Options) {
 		undo: () => run((api) => api.undo()),
 		redo: () => run((api) => api.redo()),
 		remove: () => {
+			if (removed) return;
+			removed = true;
 			content?.remove();
 			unsaved?.remove();
 			standalone?.removeEventListener('submit', submit);
@@ -362,7 +381,13 @@ function initialize(container: HTMLElement, options: Options) {
 			announce('unmounted', container);
 		},
 	};
-	const model = builderModel(events, bridge.getData, bridge.setData, loaded === 'locked');
+	const model = builderModel(
+		events,
+		bridge.getData,
+		bridge.setData,
+		loaded === 'locked',
+		pane ? initial : undefined,
+	);
 	const controller = {
 		...bridge,
 		model,
@@ -372,6 +397,11 @@ function initialize(container: HTMLElement, options: Options) {
 			return layout && Object.keys(layout.grids).length ? layout : '';
 		},
 	};
+	function attachController() {
+		window.jQuery?.(container).data('builderView', controller);
+		if (source) window.jQuery?.(source).data('builder', controller);
+		if (legacy) window.jQuery?.(container).data('soPanelsBuilderWidgetInitialized', true);
+	}
 	function submit() {
 		// PHP can encode an empty standalone template as []. On a real form
 		// submission the receiving plugin expects all three collections.
@@ -419,9 +449,7 @@ function initialize(container: HTMLElement, options: Options) {
 			}
 		}, [active]);
 		useLayoutEffect(() => {
-			window.jQuery?.(container).data('builderView', controller);
-			if (source) window.jQuery?.(source).data('builder', controller);
-			if (legacy) window.jQuery?.(container).data('soPanelsBuilderWidgetInitialized', true);
+			if (!legacy) attachController();
 			if (standalone) container.classList.remove('so-panels-loading');
 			if (primary) window.soPanelsBuilderView = controller;
 			const cancel = notifySetup(controller);
@@ -510,6 +538,9 @@ function initialize(container: HTMLElement, options: Options) {
 			/>
 		);
 	}
+	// $.fn.soPanelsSetupBuilderWidget callers can read the model immediately,
+	// including on versions of WordPress that defer the React mount.
+	if (legacy) attachController();
 	if (!pane) setupEvent('before_panels_setup', controller);
 	if (root) root.render(<Host />);
 	else wp.element.render?.(<Host />, element);
@@ -535,11 +566,14 @@ function discover(node: Element, options?: Options) {
 		// Only live rows own a named input and a builder. Never clone a
 		// mounted editor into a new item.
 		(node.matches(bundleField) && !field.name) ||
-		node.closest(
-			'#widgets-left,#available-widgets,.widget-template,.siteorigin-widget-field-repeater-item-html',
-		)
+		node.closest(templates)
 	)
 		return;
+	if (node.matches(legacyPane) && node.closest('.widget-content')) {
+		const form = node.closest('.widget,form');
+		if (form?.querySelector<HTMLInputElement>('input.widget-id')?.value.includes('__i__'))
+			return;
+	}
 	mount(node as HTMLElement, options);
 }
 
@@ -580,8 +614,7 @@ if (extensions && !extensions.soPanelsSetupBuilderWidget) {
 		force?: boolean,
 	) {
 		return this.each(function () {
-			if (!this.matches(selector) && this.querySelector(':scope > input.panels-data'))
-				this.dataset.soWidgetPane = '';
+			if (!this.matches(selector) && paneInput(this)) this.dataset.soWidgetPane = '';
 			if (force === true || settings === true) mounted.get(this)?.remove();
 			const options = typeof settings === 'object' && settings ? settings : {};
 			discover(this, { builderType: options.builderType, supports: options.builderSupports });

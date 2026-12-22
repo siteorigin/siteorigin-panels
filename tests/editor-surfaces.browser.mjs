@@ -14,6 +14,7 @@ import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
 import { checkHeadings } from './browser/editor-headings.mjs';
 import { checkSliders } from './browser/editor-slider.mjs';
+import { checkPaneInputs } from './browser/editor-pane-inputs.mjs';
 import { checkIsolation } from './browser/editor-isolation.mjs';
 import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
@@ -75,6 +76,13 @@ if (process.env.WP_TEST_EDITOR_SLIDER_STRETCH === '1')
 		'Layout Slider keeps stretched rows and their links aligned across frame changes and resizes',
 		{ skip, timeout: 150000 },
 		checkSliders,
+	);
+
+if (process.env.WP_TEST_EDITOR_PANE_INPUTS === '1')
+	test(
+		'Generated pane fields keep their input, model and lock state in the widget dialog and sidebar',
+		{ skip, timeout: 180000 },
+		checkPaneInputs,
 	);
 
 if (process.env.WP_TEST_EDITOR_ISOLATION === '1')

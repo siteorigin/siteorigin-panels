@@ -1,7 +1,15 @@
 import type { Commands } from './builder.tsx';
 import { eventHub, type EventHub } from './events.ts';
 import { reportExtensionError as report } from './hooks.ts';
-import { detached, record, type Data, type Page, type Side, type Target } from './layout.ts';
+import {
+	decode,
+	detached,
+	record,
+	type Data,
+	type Page,
+	type Side,
+	type Target,
+} from './layout.ts';
 import { concatPanelsData, isValidLayoutPosition, layoutPosition } from './legacy-model.ts';
 import { permissions, supportsFeature, type Feature, type Supports } from './supports.ts';
 
@@ -21,7 +29,19 @@ export function builderModel(
 	getData: () => unknown,
 	setData: (value: unknown, position?: Side) => void,
 	locked = false,
+	paneValue?: unknown,
 ) {
+	// Earlier pane serializers read the model even when an unrelated control
+	// was edited. Return the original object on a failed initial load, never
+	// an empty replacement, partially mounted rows or a mutable reference.
+	let original: unknown;
+	if (locked && paneValue !== undefined) {
+		try {
+			original = decode(paneValue, 1);
+		} catch {
+			// There is no model value for an unreadable field. Keep its bytes.
+		}
+	}
 	let failed = locked;
 	const recover = () => {
 		failed = locked;
@@ -31,11 +51,17 @@ export function builderModel(
 		events.off('change:data load_panels_data_recovered', recover);
 		events.once('change:data load_panels_data_recovered', recover);
 	});
-	const snapshot = () => (failed ? null : getData());
+	const snapshot = () => {
+		if (!failed) return getData();
+		return original && typeof original === 'object' ? detached(original) : null;
+	};
 	return {
 		...events,
 		get loadFailed() {
 			return failed;
+		},
+		get trustedData() {
+			return !failed || original !== undefined;
 		},
 		getPanelsData: snapshot,
 		loadPanelsData: setData,
@@ -52,7 +78,7 @@ export function builderModel(
 		},
 		toJSON: () => ({ data: snapshot() }),
 		refreshPanelsData: (args?: unknown) =>
-			events.trigger('refresh_panels_data', snapshot(), args),
+			failed ? events : events.trigger('refresh_panels_data', snapshot(), args),
 	};
 }
 
