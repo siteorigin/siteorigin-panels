@@ -391,11 +391,47 @@ test(
 			await field.evaluate((input) => {
 				const $ = window.jQuery;
 				input.form.querySelector('.widget-id').value = 'walk-17';
-				$('#walk-pane').soPanelsSetupBuilderWidget();
+				$(document).trigger('widget-added', [$(input.form)]);
 				const view = $(input).data('builder');
-				return [view === $('#walk-pane').data('builderView'), view.model.getPanelsData()];
+				$(document).trigger('widget-added', [$(input.form)]);
+				return [
+					!!view && view === $('#walk-pane').data('builderView'),
+					view?.model.getPanelsData(),
+				];
 			}),
 			[true, { grids: [], grid_cells: [], widgets: [] }],
+		);
+		await control(owner, 'One column').click();
+		assert.equal(JSON.parse(await field.inputValue()).grids.length, 1);
+		await owner.evaluate(() => {
+			window
+				.jQuery('#walk-pane')
+				.soPanelsSetupBuilderWidget(
+					{ builderType: 'walk-route', builderSupports: { deleteRow: false } },
+					true,
+				);
+		});
+		assert.deepEqual(
+			await field.evaluate((input) => {
+				const $ = window.jQuery;
+				const prior = $(input).data('builder');
+				$(document).trigger('widget-updated', [$(input.form)]);
+				const same = prior === $(input).data('builder');
+				const replacement = input.cloneNode();
+				replacement.value = 'false';
+				input.replaceWith(replacement);
+				$(document).trigger('widget-updated', [$(replacement.form)]);
+				const next = $(replacement).data('builder');
+				return [
+					same,
+					!!$(input).data('builder'),
+					next !== prior,
+					next?.config.builderType,
+					next?.supports('deleteRow'),
+					next?.model.getPanelsData(),
+				];
+			}),
+			[true, false, true, 'walk-route', false, { grids: [], grid_cells: [], widgets: [] }],
 		);
 		await control(owner, 'One column').click();
 		assert.equal(JSON.parse(await field.inputValue()).grids.length, 1);

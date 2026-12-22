@@ -44,6 +44,7 @@ type Options = {
 	supports?: Partial<Supports>;
 };
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
+const paneFields = new WeakMap<HTMLElement, { field: Element; options: Options }>();
 const standaloneHost = standaloneForm + ' .siteorigin-panels-builder-container';
 const primaryHost =
 	'[data-so-builder][data-so-post], [data-so-builder][data-so-home],' + standaloneHost;
@@ -77,6 +78,7 @@ function notifySetup(controller: unknown) {
 const bundleField = '.siteorigin-page-builder-field';
 const customPane = '[data-so-widget-pane]';
 const legacyPane = ['.siteorigin-page-builder-widget', bundleField, customPane].join(',');
+const widgetPanes = legacyPane + ',[data-so-builder][data-so-nested]';
 const selector = ['[data-so-builder]', legacyPane, standaloneHost].join(',');
 const templates =
 	'#widgets-left,#available-widgets,.widget-template,.siteorigin-widget-field-repeater-item-html';
@@ -260,6 +262,7 @@ function initialize(container: HTMLElement, options: Options) {
 	const queue: ((api: Commands) => void)[] = [];
 	let removed = false;
 	const element = document.createElement('div');
+	if (pane && source) paneFields.set(element, { field: source, options });
 	element.dataset.soRoot = '';
 	if (
 		custom &&
@@ -548,7 +551,15 @@ function initialize(container: HTMLElement, options: Options) {
 }
 function mount(container: HTMLElement, options: Options = {}) {
 	const active = mounted.get(container);
-	if (active && container.contains(active.el)) return active;
+	if (active && container.contains(active.el)) {
+		// A provider can retain the widget wrapper and replace only the
+		// field. Never write the next edit to a detached input.
+		const pane = paneFields.get(active.el);
+		if (!pane || container.contains(pane.field)) return active;
+		// Keep explicit host permissions and callbacks, but read the
+		// replacement value from the new field.
+		options = { ...pane.options, value: undefined, ...options };
+	}
 	active?.remove();
 	const handle = initialize(container, options);
 	mounted.set(container, handle);
@@ -569,7 +580,7 @@ function discover(node: Element, options?: Options) {
 		node.closest(templates)
 	)
 		return;
-	if (node.matches(legacyPane) && node.closest('.widget-content')) {
+	if (node.matches(widgetPanes) && node.closest('.widget-content')) {
 		const form = node.closest('.widget,form');
 		if (form?.querySelector<HTMLInputElement>('input.widget-id')?.value.includes('__i__'))
 			return;
@@ -639,6 +650,24 @@ function watchFields(post: Element | null) {
 	document.querySelectorAll(selector).forEach((node) => {
 		if (node !== post) discover(node);
 	});
+	// A cloned WordPress widget can receive its final number after the
+	// wrapper is in the DOM. Updating an input value is not a DOM insertion.
+	window
+		.jQuery?.(document)
+		.on(
+			'widget-added.soPanelsFields widget-updated.soPanelsFields',
+			(_event: unknown, widget?: Element | { 0?: Element }) => {
+				const host = widget instanceof Element ? widget : widget?.[0];
+				if (
+					!(host instanceof Element) ||
+					!host.isConnected ||
+					host.closest('.sop-legacy-widget')
+				)
+					return;
+				if (host.matches(widgetPanes)) discover(host);
+				host.querySelectorAll(widgetPanes).forEach((node) => discover(node));
+			},
+		);
 	const observe = new MutationObserver((changes) => {
 		for (const mutation of changes) {
 			for (const item of mutation.addedNodes) {

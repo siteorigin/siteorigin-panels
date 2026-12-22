@@ -214,6 +214,8 @@ Page Builder recognizes a `form.siteorigin-panels-builder-form` with a `.siteori
 
 For additional panes, call `jQuery(element).soPanelsSetupBuilderWidget({ builderType, builderSupports })` on each container with an `input.panels-data`. The field can sit inside a wrapper. The pane ignores fields owned by nested builders and hidden repeater templates. Initialize live widget instances after WordPress has replaced the `__i__` placeholder. A second argument of `true` rebuilds the pane from its current input. To open a dialog, set `data-mode="dialog"` and include a button with class `siteorigin-panels-display-builder`. Each pane has its own layout and history.
 
+WordPress announces a numbered widget with `widget-added` and a refreshed form with `widget-updated`. Page Builder checks the panes in that widget. Repeating an event for the same input keeps the current editor and undo history. Replacing the input in an existing pane starts a new history with the replacement layout and keeps the pane’s explicit controls.
+
 Read `jQuery(input).data('builder')` immediately after setup to get the controller. Check `controller.model.loadFailed` before editing or submitting. On a failed initial load, `controller.getData()` returns `null` and the input stays disabled. For serializers, `controller.model.getPanelsData()` returns a fresh copy of the original object or array if it could be decoded, or `null` otherwise. The old `trustedData` flag only indicates that the input could be read. It does not establish that the layout is valid or safe to render. Keep the original stored value when a disabled field is absent from a submission.
 
 ### PHP widget forms
