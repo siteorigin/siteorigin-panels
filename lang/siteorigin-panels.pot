@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T06:04:50+00:00\n"
+"POT-Creation-Date: 2026-12-22T06:14:57+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1149,7 +1149,7 @@ msgid "Watch video"
 msgstr ""
 
 #: src/Home.php:27
-#: src/Home.php:199
+#: src/Home.php:200
 msgid "Home Page Builder"
 msgstr ""
 
@@ -1173,27 +1173,27 @@ msgstr ""
 msgid "Home"
 msgstr ""
 
-#: src/Home.php:201
+#: src/Home.php:202
 msgid "This layout needs to be recovered before it can be edited."
 msgstr ""
 
-#: src/Home.php:205
+#: src/Home.php:206
 msgid "Home page saved."
 msgstr ""
 
-#: src/Home.php:211
+#: src/Home.php:212
 msgid "Publish this page as the site home page"
 msgstr ""
 
-#: src/Home.php:213
+#: src/Home.php:214
 msgid "Edit page details"
 msgstr ""
 
-#: src/Home.php:215
+#: src/Home.php:216
 msgid "Disabling this home page saves it as a draft and restores the previous front page when available."
 msgstr ""
 
-#: src/Home.php:217
+#: src/Home.php:218
 msgid "Save home page"
 msgstr ""
 
@@ -1919,7 +1919,7 @@ msgstr ""
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/ReviewedContent.php:260
+#: src/ReviewedContent.php:264
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
