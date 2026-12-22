@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T04:23:30+00:00\n"
+"POT-Creation-Date: 2026-12-22T04:40:45+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -324,187 +324,187 @@ msgstr ""
 msgid "View installed plugins"
 msgstr ""
 
-#: src/Conversion.php:18
+#: src/Conversion.php:24
 msgid "Select an editable page or post."
 msgstr ""
 
-#: src/Conversion.php:50
+#: src/Conversion.php:56
 msgid "Recover the older layout as a new draft"
 msgstr ""
 
-#: src/Conversion.php:53
+#: src/Conversion.php:59
 #: src/CopyTable.php:56
 #: src/Tools.php:220
 msgid "SiteOrigin Layout block"
 msgstr ""
 
-#: src/Conversion.php:56
+#: src/Conversion.php:62
 msgid "Classic Page Builder layout"
 msgstr ""
 
-#: src/Conversion.php:59
+#: src/Conversion.php:65
 msgid "Refresh the portable copy"
 msgstr ""
 
-#: src/Conversion.php:60
+#: src/Conversion.php:66
 msgid "Static HTML only"
 msgstr ""
 
-#: src/Conversion.php:72
+#: src/Conversion.php:78
 msgid "Refresh the portable copies"
 msgstr ""
 
-#: src/Conversion.php:87
+#: src/Conversion.php:93
 msgid "Restore hidden widgets in a new draft"
 msgstr ""
 
-#: src/Conversion.php:88
+#: src/Conversion.php:94
 msgid "Older versions skipped some widgets inside Layout Builder. They stay hidden when you update or convert this page. You can restore them in a separate draft for review."
 msgstr ""
 
-#: src/Conversion.php:101
+#: src/Conversion.php:107
 msgid "Rebuild rows and widgets in a separate draft"
 msgstr ""
 
 #. translators: 1: rows detected, 2: widgets detected.
-#: src/Conversion.php:103
+#: src/Conversion.php:109
 #, php-format
 msgid "The HTML copy contains %1$d rows and %2$d widgets. Choose Rebuild to review them in a new draft. Other conversions keep the HTML together."
 msgstr ""
 
-#: src/Conversion.php:108
+#: src/Conversion.php:114
 msgid "WordPress content is displayed on this page. Recovering its older Page Builder layout creates a separate draft and leaves the original untouched."
 msgstr ""
 
-#: src/Conversion.php:111
+#: src/Conversion.php:117
 msgid "A refresh changes only the saved copies inside Layout blocks. Use the block editor to convert individual layouts."
 msgstr ""
 
-#: src/Conversion.php:130
+#: src/Conversion.php:136
 msgid "Review the updated media copy in a new draft"
 msgstr ""
 
-#: src/Conversion.php:133
+#: src/Conversion.php:139
 msgid "The saved HTML includes media that is now restricted. Check the copy before disabling plugins. The original page stays unchanged when you create a review draft."
 msgstr ""
 
-#: src/Conversion.php:148
+#: src/Conversion.php:154
 msgid "Review unplaced widgets in a new draft"
 msgstr ""
 
 #. translators: %d is the number of widgets with missing or invalid positions.
-#: src/Conversion.php:150
+#: src/Conversion.php:156
 #, php-format
 msgid "%d widget has lost its position. A recovery draft puts it in a row called “Review widget positions”. Check it before publishing."
 msgid_plural "%d widgets have lost their positions. A recovery draft puts them in a row called “Review widget positions” in each affected layout. Check these rows before publishing."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Conversion.php:152
+#: src/Conversion.php:158
 msgid "Reconnect columns in a new draft"
 msgstr ""
 
-#: src/Conversion.php:155
+#: src/Conversion.php:161
 msgid "Some columns have lost their row references. The row sizes and column numbers still agree. Check the reconnected columns in the draft before publishing."
 msgstr ""
 
-#: src/Conversion.php:158
+#: src/Conversion.php:164
 msgid "Some nested widgets will stay hidden. To review those too, open the recovery draft in Tools → Page Builder and choose Restore hidden widgets in a new draft."
 msgstr ""
 
-#: src/Conversion.php:163
+#: src/Conversion.php:169
 msgid "This layout is incomplete. Recover a previous version before converting."
 msgstr ""
 
-#: src/Conversion.php:169
+#: src/Conversion.php:175
 msgid "Keep this Layout block to preserve its block visibility rules."
 msgstr ""
 
-#: src/Conversion.php:172
+#: src/Conversion.php:178
 msgid "The static copy omits conditional content. Keep the layout to preserve all visibility settings."
 msgstr ""
 
-#: src/Conversion.php:177
+#: src/Conversion.php:183
 msgid "Restore the previous conversion"
 msgstr ""
 
-#: src/Conversion.php:183
+#: src/Conversion.php:189
 msgid "This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy."
 msgstr ""
 
-#: src/Conversion.php:229
-msgid "One of the nested layouts needs to be recovered."
-msgstr ""
-
-#. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:233
-#, php-format
-msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
-msgstr ""
-
-#: src/Conversion.php:235
-msgid "A SiteOrigin shortcode contains widget settings. The readable copy omits those settings. Keep the layout to preserve the live widget."
-msgstr ""
-
-#. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:240
-#, php-format
-msgid "The widget %s has no static content. Its live output requires the widget plugin."
-msgstr ""
-
-#: src/Conversion.php:251
-msgid "The page has changed since you reviewed it. Review the latest version first."
-msgstr ""
-
-#: src/Conversion.php:254
-msgid "This conversion is unavailable for the selected page."
-msgstr ""
-
-#: src/Conversion.php:257
-msgid "This action requires a separate draft for review."
-msgstr ""
-
-#: src/Conversion.php:260
-msgid "Another user is editing this page."
-msgstr ""
-
-#: src/Conversion.php:263
-msgid "Restore must be applied to the original page."
-msgstr ""
-
-#: src/Conversion.php:266
-msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
-msgstr ""
-
-#: src/Conversion.php:271
-msgid "You cannot create a draft of this post type."
-msgstr ""
-
-#: src/Conversion.php:307
-msgid "There is no readable static content to save."
-msgstr ""
-
 #. translators: %s is the original post title.
-#: src/Conversion.php:316
+#: src/Conversion.php:224
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:331
-#: src/Conversion.php:398
+#: src/Conversion.php:252
+#: src/Conversion.php:477
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:335
-#: src/Conversion.php:401
+#: src/Conversion.php:255
+#: src/Conversion.php:480
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:352
+#: src/Conversion.php:286
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
-#: src/Conversion.php:394
+#: src/Conversion.php:329
+msgid "One of the nested layouts needs to be recovered."
+msgstr ""
+
+#. translators: %s is a WordPress widget class name.
+#: src/Conversion.php:333
+#, php-format
+msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
+msgstr ""
+
+#: src/Conversion.php:335
+msgid "A SiteOrigin shortcode contains widget settings. The readable copy omits those settings. Keep the layout to preserve the live widget."
+msgstr ""
+
+#. translators: %s is a WordPress widget class name.
+#: src/Conversion.php:340
+#, php-format
+msgid "The widget %s has no static content. Its live output requires the widget plugin."
+msgstr ""
+
+#: src/Conversion.php:363
+msgid "The page has changed since you reviewed it. Review the latest version first."
+msgstr ""
+
+#: src/Conversion.php:366
+msgid "This conversion is unavailable for the selected page."
+msgstr ""
+
+#: src/Conversion.php:369
+msgid "This action requires a separate draft for review."
+msgstr ""
+
+#: src/Conversion.php:372
+msgid "Another user is editing this page."
+msgstr ""
+
+#: src/Conversion.php:375
+msgid "Restore must be applied to the original page."
+msgstr ""
+
+#: src/Conversion.php:378
+msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
+msgstr ""
+
+#: src/Conversion.php:383
+msgid "You cannot create a draft of this post type."
+msgstr ""
+
+#: src/Conversion.php:425
+msgid "There is no readable static content to save."
+msgstr ""
+
+#: src/Conversion.php:473
 msgid "Another save operation changed the conversion draft. The draft was discarded and the source page was kept."
 msgstr ""
 
@@ -765,45 +765,45 @@ msgstr ""
 msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
-#: src/Documents.php:119
-#: src/ReviewedContent.php:51
+#: src/Documents.php:120
+#: src/ReviewedContent.php:48
 msgid "You cannot change this document."
 msgstr ""
 
-#: src/Documents.php:122
+#: src/Documents.php:123
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:164
+#: src/Documents.php:202
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:203
-#: src/Documents.php:206
+#: src/Documents.php:228
+#: src/Documents.php:235
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:233
+#: src/Documents.php:262
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:262
+#: src/Documents.php:292
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:266
+#: src/Documents.php:299
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:274
+#: src/Documents.php:307
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:283
+#: src/Documents.php:316
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:290
+#: src/Documents.php:328
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -1529,11 +1529,11 @@ msgstr ""
 msgid "The new copy still includes restricted media. Check the affected widgets in the editor before replacing the saved HTML."
 msgstr ""
 
-#: src/Mirror.php:29
+#: src/Mirror.php:30
 msgid "Could not update the readable copy of this layout."
 msgstr ""
 
-#: src/Mirror.php:41
+#: src/Mirror.php:45
 msgid "WordPress could not update the readable copy."
 msgstr ""
 
@@ -1911,11 +1911,11 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: src/ReviewedContent.php:30
+#: src/ReviewedContent.php:28
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/ReviewedContent.php:117
+#: src/ReviewedContent.php:166
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
