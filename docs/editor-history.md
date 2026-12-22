@@ -71,6 +71,8 @@ Commits `4098e4eb`, `9750e0c4` and `16585b37` established keyboard access to col
 
 On a long page, the browser can retain keyboard focus while moving the control outside the viewport. After an arrow move, the editor scrolls the row heading or widget card to the nearest edge only if the handle still owns focus. The long-page check sends keys directly without locator scrolling and verifies visibility, hit testing and the focused item through both directions in Classic and Gutenberg.
 
+The same checks use the keyboard menu to move a widget or column between rows. Focus follows the item within its editor. Deleting an item selects a nearby editable sibling, the empty column’s Add widget button or, when no rows remain, the toolbar in the active editor. The check includes the Live Editor panel and verifies that the focused button is visible and reachable.
+
 Commit `a2f34f43` made contextual actions participate in layout history. An extension can retain a built-in command while its own dialog is open. If a move or another edit changes the page in the meantime, the retained command must leave the new page alone. The keyboard check tries that delayed command after the moves.
 
 The editor reuses unchanged rows and measures natural heights before asking the browser to defer offscreen work. Rows remain in the document for search and keyboard navigation. Focus, drag targets and width changes need real geometry. Browsers without the required CSS support render every row normally.

@@ -237,6 +237,51 @@ export function historyFocus(trigger: HTMLButtonElement) {
 	});
 }
 
+export function revealFocus(control: Element) {
+	if (!control.isConnected || control.ownerDocument.activeElement !== control) return;
+	const item = control.closest('.sop-card, .sop-row-heading, .sop-column-head') || control;
+	item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+}
+
+function index(item: HTMLElement) {
+	const { soWidgetIndex, soColumnIndex, soRowIndex } = item.dataset;
+	return Number(soWidgetIndex ?? soColumnIndex ?? soRowIndex);
+}
+
+// Capture the item and its list while the dialog launcher is still attached.
+// React keeps that item for a reorder, but remounts it in a different list.
+function locationOf(control: HTMLElement, board: Element) {
+	const item = control.closest<HTMLElement>(
+		'[data-so-widget-index], [data-so-column-index], [data-so-row-index]',
+	);
+	const list = item?.parentElement;
+	return { control, board, item, list, position: item && index(item) };
+}
+
+function afterRemoval({ board, item, list, position }: ReturnType<typeof locationOf>) {
+	if (!item || !list || position === null || !board.isConnected) return;
+	const key = item.dataset.soFocusKey;
+	const widget = item.matches('.sop-card');
+	const [container, selector] = widget
+		? ['.sop-card', '.sop-card-main:enabled']
+		: item.matches('.sop-column')
+			? ['.sop-column', '.sop-column-head button:enabled']
+			: ['.sop-row', '.sop-row-heading .sop-row-label:enabled'];
+	const moved = key && board.querySelector('[data-so-focus-key="' + CSS.escape(key) + '"]');
+	const button = moved && moved.querySelector<HTMLElement>(selector);
+	if (button && available(button)) return button;
+	if (!list.isConnected) return;
+	// Prefer the following item, then the preceding one, then the empty
+	// column's Add widget button. Stay inside this editor, including Live.
+	const items = Array.from(list.querySelectorAll<HTMLElement>(':scope > ' + container));
+	const nearby = [...items.slice(position), ...items.slice(0, position).reverse()];
+	for (const next of nearby) {
+		const button = next.querySelector<HTMLElement>(selector);
+		if (button && available(button)) return button;
+	}
+	if (widget) return list.parentElement?.querySelector<HTMLElement>('.sop-add-widget:enabled');
+}
+
 /** Live Editor replaces the launcher. Gutenberg also replaces the preview
  * when entering the board. Older WordPress versions return focus to the
  * canvas iframe without restoring the control inside it. */
@@ -247,7 +292,7 @@ export function useBoardFocus(
 	dialog: boolean,
 ) {
 	const before = wp.element.useRef({ live, preview, dialog });
-	const launcher = wp.element.useRef<HTMLElement | null>(null);
+	const launcher = wp.element.useRef<ReturnType<typeof locationOf> | null>(null);
 	// WordPress 5.9 removes aria-hidden from the editor during the modal's
 	// passive cleanup. A layout effect can precede that cleanup in WebKit.
 	wp.element.useEffect(() => {
@@ -260,18 +305,29 @@ export function useBoardFocus(
 		const frame = requestAnimationFrame(() => {
 			const board = root.current;
 			if (!board) return;
+			const owner = origin?.board.isConnected ? origin.board : board;
 			const button =
-				(origin?.isConnected && available(origin) && origin) ||
+				(origin?.control.isConnected && available(origin.control) && origin.control) ||
+				(origin && afterRemoval(origin)) ||
 				(closedLive && board.querySelector<HTMLElement>('[data-so-live]:enabled')) ||
-				board.querySelector<HTMLElement>('.sop-preview-edit, .sop-toolbar button:enabled');
+				owner.querySelector<HTMLElement>('.sop-preview-edit, .sop-toolbar button:enabled');
 			if (button && canReturn(button)) button.focus({ preventScroll: true });
+			if (
+				button &&
+				origin?.item &&
+				(button !== origin.control || index(origin.item) !== origin.position)
+			)
+				revealFocus(button);
 		});
 		return () => cancelAnimationFrame(frame);
 	}, [root, live, preview, dialog]);
 	return (event: ReactFocusEvent<HTMLElement>) => {
 		if (dialog) return;
 		const owner = event.target.closest('.sop-builder');
-		if (owner === root.current || (live && owner?.classList.contains('sop-live-editor')))
-			launcher.current = event.target;
+		if (
+			owner &&
+			(owner === root.current || (live && owner.classList.contains('sop-live-editor')))
+		)
+			launcher.current = locationOf(event.target, owner);
 	};
 }

@@ -14,6 +14,7 @@ import {
 	widgetTitle,
 } from './config.ts';
 import { useReorder, type SiblingDrag } from './drag.ts';
+import { revealFocus } from './focus.ts';
 import {
 	bool,
 	cloneColumn,
@@ -112,12 +113,7 @@ function moveKey(event: React.KeyboardEvent, move: (direction: number) => void) 
 	// The keyed control retains focus when React moves it, but browsers
 	// don't scroll for a control that was already focused. Follow it after
 	// layout in the owning canvas, only while it still has keyboard focus.
-	const doc = handle.ownerDocument;
-	doc.defaultView?.requestAnimationFrame(() => {
-		if (!handle.isConnected || doc.activeElement !== handle) return;
-		const item = handle.closest('.sop-card, .sop-row-heading') || handle;
-		item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-	});
+	handle.ownerDocument.defaultView?.requestAnimationFrame(() => revealFocus(handle));
 }
 
 /** An estimated height changes the scroll position when a distant row is
@@ -494,6 +490,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 					(notice ? ' so-hidden-widget' : '')
 				}
 				data-so-widget-index={target.position}
+				data-so-focus-key={widget.key}
 				data-so-menu="widget"
 			>
 				{movable && (
@@ -805,6 +802,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 									role="group"
 									aria-label={columnName(ci)}
 									data-so-column-index={ci}
+									data-so-focus-key={column.key}
 									data-so-menu="cell"
 									className={
 										'sop-column cell' +

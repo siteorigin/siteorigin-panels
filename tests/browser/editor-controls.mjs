@@ -2159,28 +2159,39 @@ for (const isBlock of [false, true]) {
 	);
 }
 
+async function longBoard(page, block) {
+	const grids = Array.from({ length: 6 }, (_, i) => ({ cells: 1, label: 'Stop ' + i }));
+	const data = {
+		grids,
+		grid_cells: grids.map((_, grid) => ({ grid, weight: 1 })),
+		widgets: grids.flatMap((_, grid) =>
+			Array.from({ length: grid ? 1 : 12 }, (_, i) => ({
+				title: 'Walk ' + grid + '-' + i,
+				text: 'On foot',
+				panels_info: {
+					class: 'WP_Widget_Text',
+					grid,
+					cell: 0,
+					widget_id: grid + '-' + i,
+				},
+			})),
+		),
+	};
+	const board = block ? await gutenberg(page) : await draft(page);
+	if (block) {
+		await insert(page, { panelsData: data });
+		await board.waitFor();
+		const edit = board.locator('.sop-preview-edit');
+		if (await edit.count()) await edit.click();
+	} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), data);
+	return board;
+}
+
 test(
 	'Repeated keyboard moves keep the row heading and widget card visible on a long page',
 	{ skip, timeout: 85000 },
 	async (t) => {
 		const page = await session(t, { viewport: { width: 1370, height: 728 } });
-		const grids = Array.from({ length: 6 }, (_, i) => ({ cells: 1, label: 'Stop ' + i }));
-		const data = {
-			grids,
-			grid_cells: grids.map((_, grid) => ({ grid, weight: 1 })),
-			widgets: grids.flatMap((_, grid) =>
-				Array.from({ length: grid ? 1 : 12 }, (_, i) => ({
-					title: 'Walk ' + grid + '-' + i,
-					text: 'On foot',
-					panels_info: {
-						class: 'WP_Widget_Text',
-						grid,
-						cell: 0,
-						widget_id: grid + '-' + i,
-					},
-				})),
-			),
-		};
 		async function move(handles, count) {
 			await handles.first().evaluate((node) => {
 				node.scrollIntoView({ block: 'center' });
@@ -2222,15 +2233,74 @@ test(
 			}
 		}
 		for (const block of [false, true]) {
-			const board = block ? await gutenberg(page) : await draft(page);
-			if (block) {
-				await insert(page, { panelsData: data });
-				await board.waitFor();
-				const edit = board.locator('.sop-preview-edit');
-				if (await edit.count()) await edit.click();
-			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), data);
+			const board = await longBoard(page, block);
 			await move(board.locator('.so-row-move'), 4);
 			await move(board.locator('.sop-card .sop-handle'), 11);
+		}
+	},
+);
+
+test(
+	'Keyboard focus follows a moved item and stays beside a deletion in each canvas',
+	{ skip, timeout: 100000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 1370, height: 728 } });
+		async function act(target, item, destination) {
+			await target.press('Shift+F10');
+			await page.getByRole('menuitem', { name: item, exact: true }).press('Enter');
+			if (destination !== undefined)
+				await dialog(page)
+					.getByRole('combobox', { name: 'Destination' })
+					.selectOption(String(destination));
+			const confirm = destination !== undefined ? 'Move' : 'Delete';
+			await control(dialog(page), confirm).press('Enter');
+			await control(page, confirm).waitFor({ state: 'hidden' });
+		}
+		async function focused(target) {
+			// Don't use focus(), a screenshot or a locator press here. Each can
+			// scroll an otherwise invisible target back into the viewport.
+			const state = await target.evaluate(async (node) => {
+				const doc = node.ownerDocument;
+				const view = doc.defaultView;
+				await new Promise((resolve) =>
+					view.requestAnimationFrame(() => view.requestAnimationFrame(resolve)),
+				);
+				const box = node.getBoundingClientRect();
+				return {
+					focused: node === doc.activeElement,
+					visible: node.contains(
+						doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+					),
+				};
+			});
+			assert.deepEqual(state, { focused: true, visible: true }, String(target));
+		}
+		for (const mode of ['classic', 'block', 'live']) {
+			let board = await longBoard(page, mode === 'block');
+			if (mode === 'live') {
+				await control(board, 'Live editor').press('Enter');
+				board = page.locator('.sop-live-editor');
+			}
+			const row = (n) => board.locator('[data-so-row-index="' + n + '"]');
+			const card = (title) => board.locator('.sop-card-main').filter({ hasText: title });
+			const column = (r, c) => row(r).locator('.sop-column-head > button').nth(c);
+			await act(card('Walk 0-8'), 'Move to…', 5);
+			await focused(row(5).locator('.sop-card-main').last());
+			await act(card('Walk 5-0'), 'Delete widget');
+			await focused(card('Walk 0-8'));
+			await act(card('Walk 0-8'), 'Delete widget');
+			await focused(row(5).locator('.sop-add-widget'));
+			await act(row(5).locator('.sop-row-label'), 'Delete row');
+			await focused(row(4).locator('.sop-row-label'));
+			await act(column(1, 0), 'Move column…', 4);
+			await focused(column(4, 1));
+			await act(column(4, 1), 'Delete column');
+			await focused(column(4, 0));
+			if (mode === 'live') {
+				for (let n = 4; n >= 0; n--)
+					await act(row(n).locator('.sop-row-label'), 'Delete row');
+				await focused(board.locator('.sop-toolbar button:enabled').first());
+			}
 		}
 	},
 );
