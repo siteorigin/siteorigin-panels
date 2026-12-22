@@ -35,18 +35,38 @@ class Abilities {
 		}
 		$id       = array(
 			'post_id' => array(
-				'type'    => 'integer',
-				'minimum' => 1,
+				'type'        => 'integer',
+				'minimum'     => 1,
+				'description' => __( 'ID of the post or page containing the layout. You need permission to edit it.', 'siteorigin-panels' ),
 			),
 		);
 		$selector = array(
-			'panels_data' => array( 'type' => 'object' ),
+			'panels_data' => array(
+				'type'        => 'object',
+				'description' => sprintf(
+					/* translators: 1: read ability, 2: row list, 3: cell list, 4: cell row index, 5: widget list, 6: widget row index, 7: widget cell index. */
+					__( 'Use the complete layout from %1$s. Keep the %2$s, %3$s and %5$s lists. Each cell needs a numeric %4$s pointing to a row. Each widget needs numeric %6$s and %7$s values pointing to that row and a cell in it.', 'siteorigin-panels' ),
+					'layout-get',
+					'grids',
+					'grid_cells',
+					'grid',
+					'widgets',
+					'panels_info.grid',
+					'panels_info.cell'
+				),
+			),
 			'block_index' => array(
-				'type'    => array( 'integer', 'null' ),
-				'minimum' => 0,
+				'type'        => array( 'integer', 'null' ),
+				'minimum'     => 0,
+				'description' => sprintf(
+					/* translators: 1: read ability, 2: JSON null value. */
+					__( 'Use the zero-based block index from %1$s to select a top-level Layout block. Use %2$s for a classic layout, including on a page with both kinds of layout. A single block without a classic layout needs no index.', 'siteorigin-panels' ),
+					'layout-get',
+					'null'
+				),
 			),
 		);
-		$read     = array(
+		$read  = array(
 			'source'  => array(
 				'type' => 'string',
 				'enum' => array( 'meta', 'block', 'mixed', 'none' ),
@@ -64,7 +84,7 @@ class Abilities {
 				),
 			),
 		);
-		$write    = array(
+		$write = array(
 			'updated'     => array( 'type' => 'boolean' ),
 			'source'      => array(
 				'type' => 'string',
@@ -90,7 +110,7 @@ class Abilities {
 					'label'               => $reading ? __( 'Get a layout', 'siteorigin-panels' ) : __( 'Update a layout', 'siteorigin-panels' ),
 					'description'         => $reading ?
 						__( 'Read the post layout and each top-level SiteOrigin Layout Block in order.', 'siteorigin-panels' ) :
-						__( 'Replace one layout. Use the block index from layout-get when there is more than one layout.', 'siteorigin-panels' ),
+						__( 'Replace one complete layout. Read it with layout-get first, keep each widget in a valid row and cell, and return the matching block index.', 'siteorigin-panels' ),
 					'input_schema'        => array(
 						'type'                 => 'object',
 						'properties'           => $reading ? $id : $id + $selector,

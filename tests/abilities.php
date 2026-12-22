@@ -1,5 +1,6 @@
 <?php
 /** End-to-end contract for the WordPress API, including refusal and rollback. */
+use SiteOrigin\Panels\Abilities;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Editor;
 
@@ -64,6 +65,23 @@ $before  = static function ( $ok, $value, $target, $storage, $index ) use ( &$lo
 };
 try {
 	$expect( $read && $write, 'Both layout abilities registered' );
+	foreach ( array( $read, $write ) as $ability ) {
+		$meta   = $ability->get_meta();
+		$schema = $ability->get_input_schema();
+		$expect( 'siteorigin-panels' === $ability->get_category(), 'The public ability category changed.' );
+		$expect( ! empty( $meta['show_in_rest'] ) && ! empty( $meta['mcp']['public'] ) && empty( $meta['public'] ), 'Integrations discover the ability without making the callback public.' );
+		$expect( ! empty( $meta['annotations']['readonly'] ) === ( $ability === $read ), 'Only reading a layout is a read-only operation.' );
+		$expect( $schema['additionalProperties'] === false && $schema['properties']['post_id']['minimum'] === 1, 'Both abilities need a positive post ID.' );
+		$expect( ! empty( $schema['properties']['post_id']['description'] ), 'The post ID needs an explanation for API clients.' );
+	}
+	$input    = $write->get_input_schema();
+	$selector = $input['properties']['block_index'];
+	$expect( in_array( 'integer', $selector['type'], true ) && in_array( 'null', $selector['type'], true ) && $selector['minimum'] === 0, 'The index returned for either storage type must be valid input.' );
+	$expect( ! empty( $selector['description'] ) && strpos( $selector['description'], 'layout-get' ) !== false, 'Writing a block needs selection instructions.' );
+	$description = $input['properties']['panels_data']['description'] ?? '';
+	foreach ( array( 'layout-get', 'widgets', 'panels_info.cell', 'grids', 'panels_info.grid', 'grid_cells' ) as $property ) {
+		$expect( strpos( $description, $property ) !== false, 'Missing layout field in the update schema. Check ' . $property );
+	}
 	$expect( $read->execute( $payload )['source'] === 'none', 'New post has no layout' );
 	$route = new WP_REST_Request( 'GET', '/siteorigin-panels/v1/layouts/' . $id );
 	$expect( rest_do_request( $route )->get_data()['source'] === 'none', 'Read-only REST route' );
@@ -132,6 +150,36 @@ try {
 	$expect( $items[1]['panels_data']['widgets'][1]['text'] === 'A changed second widget', 'Block changes persisted' );
 	$expect( strpos( get_post_field( 'post_content', $id, 'raw' ), $between ) !== false, 'Other content retained' );
 	$expect( array_slice( end( $log ), 1 ) === array( $id, 'block', 1 ), 'Block pre-write event' );
+	// One extension can hide a block while the post still stores both.
+	// Client indexes count the visible layouts, not parse_blocks() offsets.
+	$hide = static function ( $document, $target ) use ( $id ) {
+		return (int) $target === $id && ( $document['widgets'][1]['text'] ?? null ) === 'Second' ? array() : $document;
+	};
+	add_filter( 'siteorigin_panels_data', $hide, 100, 2 );
+	try {
+		$only = $read->execute( $payload );
+		$expect( count( $only['layouts'] ) === 1 && $only['layouts'][0]['block_index'] === 0, 'Filtering an earlier block must leave a continuous index.' );
+		$visible = $only['layouts'][0];
+		$expect( $visible['panels_data'] === $items[1]['panels_data'] && rest_do_request( $route )->get_data()['layouts'][0]['block_index'] === 0, 'REST and the read ability disagree about which block comes first.' );
+		$content                                      = get_post_field( 'post_content', $id, 'raw' );
+		$visible['panels_data']['widgets'][1]['text'] = '<strong>Sea birds</strong> & dunes \\ 霧';
+		$declined                                     = $write->execute(
+			$payload + array(
+				'block_index' => 1,
+				'panels_data' => $visible['panels_data'],
+			)
+		);
+		$expect( ! is_wp_error( $declined ) && ! $declined['updated'] && get_post_field( 'post_content', $id, 'raw' ) === $content, 'The old index can no longer target a visible block.' );
+		unset( $visible['storage'] );
+		$update = $write->execute( $payload + $visible );
+		$expect( ! is_wp_error( $update ) && $update['updated'] && $update['block_index'] === 0, 'The filtered block index must round-trip.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_data', $hide, 100 );
+	}
+	$both = $read->execute( $payload )['layouts'];
+	$expect( count( $both ) === 2 && $both[0] === $items[0], 'An update to the visible block changed the excluded layout.' );
+	$expect( $both[1]['panels_data']['widgets'][1]['text'] === wp_kses_post( $visible['panels_data']['widgets'][1]['text'] ), 'Preserve markup, slashes, and Unicode with WordPress entity normalization.' );
+	$expect( strpos( get_post_field( 'post_content', $id, 'raw' ), $between ) !== false, 'Filtering layouts must leave native paragraphs in place.' );
 	$nested = '<!-- wp:group --><div class="wp-block-group">' . str_replace( '<!-- wp:', "<!--\n\twp:", $block ) . '</div><!-- /wp:group -->';
 	$expect( Blocks::storePrepared( $id, $nested ) === $id, 'Load a historical nested document.' );
 	$declined = $write->execute( $payload + array( 'panels_data' => $data ) );
@@ -141,6 +189,10 @@ try {
 	$expect( rest_do_request( $route )->get_status() === 401, 'Private read restricted' );
 	$expect( is_wp_error( $read->check_permissions( $payload ) ), 'Read requires an editor' );
 	$expect( is_wp_error( $write->check_permissions( $payload + array( 'panels_data' => $data ) ) ), 'Write requires an editor' );
+	$direct = Abilities::single();
+	$expect( is_wp_error( $direct->layout_get( $payload ) ), 'A direct callback must also check who can read the post.' );
+	$expect( is_wp_error( $direct->layout_update( $payload + array( 'panels_data' => $example ) ) ), 'A direct callback must check who can edit the post.' );
+	$expect( get_post_field( 'post_content', $id, 'raw' ) === $nested && ! metadata_exists( 'post', $id, 'panels_data' ), 'Denied calls leave both sources intact.' );
 } finally {
 	wp_set_current_user( $owner );
 	remove_filter( 'siteorigin_panels_layout_update_pre_write', $before );
