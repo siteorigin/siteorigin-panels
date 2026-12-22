@@ -5,6 +5,7 @@
 defined( 'ABSPATH' ) || exit;
 
 use SiteOrigin\Panels\BlockStyles;
+use SiteOrigin\Panels\DocumentAccess;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Layout;
@@ -105,7 +106,7 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 
 	public function default_content( $type ) {
 		$post = get_post();
-		if ( ! $post || post_password_required( $post ) || ! SiteOrigin_Panels_Widgets_PostLoop::viewer_can_read( $post ) ) {
+		if ( ! $post || ! SiteOrigin_Panels_Widgets_PostLoop::viewer_can_read( $post ) ) {
 			return '';
 		}
 		switch ( $type ) {
@@ -170,16 +171,22 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 
 	/** Resolve one record for both the visibility decision and the loop. */
 	private static function readablePost( $post ) {
-		if ( ! $post instanceof WP_Post ) {
-			$id   = Layout::positiveInt( is_object( $post ) ? ( $post->ID ?? 0 ) : $post, true );
-			$post = $id ? get_post( $id ) : null;
-		}
-		if ( ! $post ) {
+		$id     = Layout::positiveInt( is_object( $post ) ? ( $post->ID ?? 0 ) : $post, true );
+		$stored = $id ? get_post( $id ) : null;
+		if ( ! $stored ) {
 			return null;
 		}
-		$status  = get_post_status_object( get_post_status( $post ) );
-		$allowed = ( $status && $status->public ) || current_user_can( 'read_post', $post->ID );
-		return $allowed ? $post : null;
+		if ( ! DocumentAccess::visible( $stored ) ) {
+			return null;
+		}
+		if ( 'attachment' === $stored->post_type && $stored->post_parent ) {
+			$parent = get_post( $stored->post_parent );
+			if ( $parent && ! DocumentAccess::visible( $parent ) ) {
+				return null;
+			}
+		}
+		// Translation plugins may have replaced the displayed title or body.
+		return $post instanceof WP_Post ? $post : $stored;
 	}
 
 	public static function is_rendering_loop() {

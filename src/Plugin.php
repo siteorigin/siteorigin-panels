@@ -208,7 +208,7 @@ class Plugin {
 			if ( ! $source ) {
 				return $content;
 			}
-			if ( ! Audience::provider() && Audience::document( (int) $post->ID ) ) {
+			if ( ! DocumentAccess::visible( $post ) ) {
 				return '';
 			}
 			$html = self::renderer()->render( $post->ID, true, $source );
@@ -224,7 +224,7 @@ class Plugin {
 
 	public function generate_post_css() {
 		$post = get_queried_object();
-		if ( ! $post instanceof \WP_Post || post_password_required( $post ) ) {
+		if ( ! $post instanceof \WP_Post || ! DocumentAccess::visible( $post ) ) {
 			return;
 		}
 		$layout = PostPreview::layout( $post->ID );

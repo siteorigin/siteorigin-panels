@@ -48,7 +48,7 @@ final class Seo {
 	}
 
 	private static function readable( $post, bool $editor ): bool {
-		if ( ! $post instanceof \WP_Post || ! empty( $post->post_password ) || isset( self::$reading[ $post->ID ] ) ) {
+		if ( ! $post instanceof \WP_Post || $post->post_password !== '' || isset( self::$reading[ $post->ID ] ) ) {
 			return false;
 		}
 		return is_post_publicly_viewable( $post ) || ( $editor && current_user_can( 'edit_post', $post->ID ) );

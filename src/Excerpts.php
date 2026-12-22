@@ -34,7 +34,7 @@ final class Excerpts {
 
 	public static function forPost( $text, $post ) {
 		if ( $text !== '' || ! $post instanceof \WP_Post || ! $post->ID || isset( self::$reading[ $post->ID ] ) ||
-			post_password_required( $post ) || $post->post_excerpt !== '' || Audience::document( $post->ID ) ) {
+			$post->post_password !== '' || post_password_required( $post ) || $post->post_excerpt !== '' || Audience::document( $post->ID ) ) {
 			return $text;
 		}
 		self::$reading[ $post->ID ] = true;

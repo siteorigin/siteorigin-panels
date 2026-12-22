@@ -132,11 +132,11 @@ class Renderer {
 		++self::$depth;
 		$ownIds = false;
 		try {
-			$data = Layout::get( $post_id, $panels_data );
-			if ( ! $data || ! $data['grids'] ) {
+			if ( is_numeric( $post_id ) && ( ! $this->preview || Seo::indexing() ) && ! DocumentAccess::layout( (int) $post_id ) ) {
 				return '';
 			}
-			if ( $this->publicOnly() && is_numeric( $post_id ) && Audience::document( (int) $post_id ) ) {
+			$data = Layout::get( $post_id, $panels_data );
+			if ( ! $data || ! $data['grids'] ) {
 				return '';
 			}
 			$id     = $this->canonicalize_layout_id( $post_id );

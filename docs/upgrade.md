@@ -167,7 +167,9 @@ Galleries keep available photos in order. For older WordPress galleries saved as
 
 ### Visibility and deactivation
 
-Conversion drafts retain the WordPress page password. If the site cannot retain that password or the unpublished draft status, Page Builder discards the new copy. For a private original, the copy starts as a draft. Choose **Private** in WordPress before publishing it to the same audience.
+Follow the [draft review steps](#check-a-conversion-draft) for private pages and password-protected copies. Replace any password consisting only of the digit `0` before upgrading. WordPress can treat that value as empty. Page Builder withholds its layout in this case, but other routes may expose the saved text.
+
+Check Post Loop templates, Post Content widgets, popup layouts and shop descriptions as a signed-out visitor. A Post Loop theme template receives whole post objects, so Page Builder omits an inaccessible entry before the theme runs. A block visibility rule cannot grant access to the document. Check the same page as a reader with permission and verify that it still appears.
 
 For translated pages the draft keeps the source language and starts separately from the original translations. Check the language and translation links before publishing. If the language changed after review, reopen the review. Converting in place keeps the original translation relationship. See [multilingual test coverage](translations.md#check-conversion-drafts).
 

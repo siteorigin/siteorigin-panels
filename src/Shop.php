@@ -37,7 +37,7 @@ class Shop {
 
 	public static function readablePage( int $id ) {
 		$page = $id > 0 ? get_post( $id ) : null;
-		if ( ! $page || post_password_required( $page ) ) {
+		if ( ! $page || ! DocumentAccess::visible( $page ) ) {
 			return null;
 		}
 		return is_post_publicly_viewable( $page ) || current_user_can( 'read_post', $id ) ? $page : null;

@@ -2,6 +2,7 @@
 /**
  * Retain named filter callbacks so themes can detach or reorder an integration.
  */
+use SiteOrigin\Panels\DocumentAccess;
 use SiteOrigin\Panels\Plugin;
 use SiteOrigin\Panels\Sources;
 
@@ -12,7 +13,7 @@ function siteorigin_popup_maker( $content, $popup_id ) {
 		return $content;
 	}
 	$post = get_post( (int) $popup_id );
-	if ( ! $post || post_password_required( $post ) || ( $post->post_status !== 'publish' && ! current_user_can( 'read_post', $post->ID ) ) ) {
+	if ( ! $post || ! DocumentAccess::visible( $post ) || ( $post->post_status !== 'publish' && ! current_user_can( 'read_post', $post->ID ) ) ) {
 		return $content;
 	}
 	$layout = Sources::classic( $post->ID );

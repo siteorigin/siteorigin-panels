@@ -180,8 +180,9 @@ class Blocks {
 
 	public static function render( $attributes, $content = '', $block = null ) {
 		$static = doing_action( 'wpseo_head' );
-		if ( ( $static || ! has_filter( 'siteorigin_premium_block_visible' ) ) && ( ! empty( $block->parsed_block['_so_panels_conditional'] ) ||
-			Audience::conditional( $attributes['siteoriginPremium'] ?? null ) || Audience::document( (int) ( $block->context['postId'] ?? get_the_ID() ) ) ) ) {
+		$source = (int) ( $block->context['postId'] ?? get_the_ID() );
+		if ( ! DocumentAccess::layout( $source, $static ) || ( ( $static || ! has_filter( 'siteorigin_premium_block_visible' ) ) &&
+			( ! empty( $block->parsed_block['_so_panels_conditional'] ) || Audience::conditional( $attributes['siteoriginPremium'] ?? null ) ) ) ) {
 			return '';
 		}
 		$data = Layout::forDisplay( $attributes['panelsData'] ?? null );

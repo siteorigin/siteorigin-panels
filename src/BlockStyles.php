@@ -87,7 +87,7 @@ final class BlockStyles {
 	}
 
 	public static function preload( \WP_Post $post, bool $assetsOnly = false ) {
-		if ( is_admin() || post_password_required( $post ) || ! Sources::hasLayout( $post->post_content ) ) {
+		if ( is_admin() || ! Sources::hasLayout( $post->post_content ) || ! DocumentAccess::visible( $post ) ) {
 			return;
 		}
 		$renderer = Plugin::renderer();
