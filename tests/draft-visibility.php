@@ -104,6 +104,42 @@ try {
 	}
 	$expect( is_wp_error( $blocked ) && count( $intercepted ) === 1 && ! get_post( $intercepted[0] ), 'Discard the new draft if a later filter removed its password while saving content.' );
 
+	// A retention policy can deliberately refuse to delete a failed draft.
+	// Returning the post from the filter resembles a successful deletion.
+	$veto    = static function ( $decision, $post ) use ( &$intercepted ) {
+		return in_array( $post->ID, $intercepted, true ) ? $post : $decision;
+	};
+	$events  = array();
+	$observe = static function ( $target, $from, $to ) use ( &$events ) {
+		$events[] = array( $target, $from, $to );
+	};
+	add_action( 'siteorigin_panels_converted', $observe, 10, 3 );
+	try {
+		add_filter( 'pre_delete_post', $veto, 10, 2 );
+		add_filter( 'wp_insert_post_data', $guard, 15, 2 );
+		try {
+			$blocked = Conversion::run( $id, 'block' );
+		} finally {
+			remove_filter( 'wp_insert_post_data', $guard, 15 );
+			remove_filter( 'pre_delete_post', $veto, 10 );
+		}
+		$retained = end( $intercepted );
+		if ( $retained && ! in_array( $retained, $created, true ) ) {
+			$created[] = $retained;
+		}
+		$expect( ! $events && is_wp_error( $blocked ) && $blocked->get_error_code() === 'so_conversion_cleanup', 'Report the retained draft without sending a completion event.' );
+		clean_post_cache( $retained );
+		$expect( get_post_status( $retained ) === 'draft' && get_post( $retained )->post_password === $replacement, 'Keep the unfinished draft protected when removal is vetoed.' );
+		$next = Conversion::run( $id, 'block' );
+		if ( is_int( $next ) ) {
+			$created[] = $next;
+		}
+		$expect( is_int( $next ) && $next !== $retained && $events === array( array( $next, $id, 'block' ) ), 'A retry creates its own draft and notifies listeners once.' );
+		$expect( get_post_status( $retained ) === 'draft' && Documents::read( $id ) === $source, 'Leave the retained draft and original alone on retry.' );
+	} finally {
+		remove_action( 'siteorigin_panels_converted', $observe, 10 );
+	}
+
 	// A conversion in place has no reason to change the rest of a page.
 	// Exercise a content filter after both the post and layout have been read.
 	foreach ( array( 'block', 'builder' ) as $format ) {

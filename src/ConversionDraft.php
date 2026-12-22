@@ -10,14 +10,8 @@ final class ConversionDraft {
 	private $rejected = false;
 	private $target   = 0;
 
-	public function __construct( \WP_Post $source ) {
-		$this->expected = array(
-			'post_type'     => $source->post_type,
-			'post_status'   => 'draft',
-			'post_password' => $source->post_password,
-			'post_author'   => get_current_user_id(),
-			'post_parent'   => $source->post_parent,
-		);
+	public function discard( EditContext $context ): bool {
+		return ! $this->target || $context->discard( $this->target, $this->expected['post_type'] );
 	}
 
 	private function accepts( array $values ): bool {
@@ -35,8 +29,15 @@ final class ConversionDraft {
 	}
 
 	public function insert( \WP_Post $source, EditContext $context ) {
-		$marker = wp_unique_id( 'so-draft-' );
-		$fields = wp_slash(
+		$this->expected = array(
+			'post_type'     => $source->post_type,
+			'post_status'   => 'draft',
+			'post_password' => $source->post_password,
+			'post_author'   => get_current_user_id(),
+			'post_parent'   => $source->post_parent,
+		);
+		$marker         = wp_unique_id( 'so-draft-' );
+		$fields         = wp_slash(
 			$this->expected + array(
 				'_so_conversion_draft' => $marker,
 				/* translators: %s is the original post title. */

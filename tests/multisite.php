@@ -274,6 +274,8 @@ try {
 	$expect( Rollback::apply( $id, true, Rollback::inspect( $id, true )['token'] ) === 1 && get_post( $id )->post_content === $raw, 'The original can be restored independently.' );
 	$review = require __DIR__ . '/network/conversion.php';
 	$review( $id, $first, $second, $user, $visit, $expect );
+	$cleanup = require __DIR__ . '/network/draft-cleanup.php';
+	$cleanup( $id, $first, $second, $visit, $expect );
 	$downgrade = require __DIR__ . '/network/downgrade.php';
 	$downgrade( $id, $first, $second, $user, $raw, $visit, $expect );
 	foreach ( $sites as $blog ) {

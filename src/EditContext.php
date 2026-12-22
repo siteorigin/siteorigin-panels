@@ -150,4 +150,44 @@ final class EditContext {
 			}
 		);
 	}
+
+	/** Remove a draft created by the current operation. Honor a core deletion veto. */
+	public function discard( int $id, string $type ): bool {
+		if ( ! $id || ! $this->onSite() ) {
+			return false;
+		}
+		$remove = static function () use ( $id ) {
+			wp_delete_post( $id, true );
+		};
+		if ( is_multisite() ) {
+			$hooks = array(
+				'pre_delete_post',
+				'before_delete_post',
+				'delete_term_relationships',
+				'deleted_term_relationships',
+				'clean_object_term_cache',
+				'delete_post_metadata_by_mid',
+				"delete_post_{$type}",
+				'delete_post',
+				"deleted_post_{$type}",
+				'deleted_post',
+				'clean_post_cache',
+				'clean_page_cache',
+				'after_delete_post',
+			);
+			$this->metadata(
+				function () use ( $hooks, $remove ) {
+					$this->during( $hooks, $remove );
+				}
+			);
+		} else {
+			$remove();
+		}
+		// A short-circuit filter may return the post without removing it.
+		if ( ! $this->onSite() ) {
+			return false;
+		}
+		wp_cache_delete( $id, 'posts' );
+		return ! get_post( $id );
+	}
 }

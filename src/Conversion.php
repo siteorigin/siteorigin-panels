@@ -214,55 +214,47 @@ final class Conversion {
 		if ( ! $target ) {
 			return ReviewedContent::conflict();
 		}
-		$ready = false;
-		try {
-			if ( ! $unchanged() ) {
-				return ReviewedContent::conflict();
-			}
-			if ( ! $draft->matches( $target ) ) {
-				return new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
-			}
-			if ( ! DraftLanguage::assign( $target, $language ) ) {
-				return new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
-			}
-			$id        = $post->ID;
-			$template  = get_page_template_slug( $id );
-			$thumbnail = has_post_thumbnail( $id ) ? get_post_thumbnail_id( $id ) : 0;
-			if ( ! $context->current() ) {
-				return ReviewedContent::conflict();
-			}
-			$context->metadata(
-				static function () use ( $context, $id, $target, $template, $thumbnail, $restricted ) {
-					if ( $template && ! validate_file( $template ) ) {
-						update_post_meta( $target, '_wp_page_template', $template );
-					}
-					if ( $thumbnail && $context->current() ) {
-						set_post_thumbnail( $target, $thumbnail );
-					}
-					if ( $context->current() ) {
-						update_post_meta( $target, '_so_converted_from', $id );
-					}
-					if ( $restricted && $context->current() ) {
-						$source                    = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
-						$meta                      = (array) get_post_meta( $target, 'siteorigin_premium_meta', true );
-						$meta['toggle_visibility'] = Widgets::clean( $source['toggle_visibility'] ?? array() );
-						update_post_meta( $target, 'siteorigin_premium_meta', wp_slash( $meta ) );
-					}
-				}
-			);
-			if ( ! $context->current() ) {
-				return ReviewedContent::conflict();
-			}
-			if ( $restricted && ! Audience::document( $target ) ) {
-				return new \WP_Error( 'so_conversion_visibility', __( 'The draft could not retain the original page visibility rules.', 'siteorigin-panels' ) );
-			}
-			$ready = true;
-			return $target;
-		} finally {
-			if ( ! $ready && $context->onSite() ) {
-				wp_delete_post( $target, true );
-			}
+		if ( ! $unchanged() ) {
+			return ReviewedContent::conflict();
 		}
+		if ( ! $draft->matches( $target ) ) {
+			return new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
+		}
+		if ( ! DraftLanguage::assign( $target, $language ) ) {
+			return new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
+		}
+		$id        = $post->ID;
+		$template  = get_page_template_slug( $id );
+		$thumbnail = has_post_thumbnail( $id ) ? get_post_thumbnail_id( $id ) : 0;
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
+		$context->metadata(
+			static function () use ( $context, $id, $target, $template, $thumbnail, $restricted ) {
+				if ( $template && ! validate_file( $template ) ) {
+					update_post_meta( $target, '_wp_page_template', $template );
+				}
+				if ( $thumbnail && $context->current() ) {
+					set_post_thumbnail( $target, $thumbnail );
+				}
+				if ( $context->current() ) {
+					update_post_meta( $target, '_so_converted_from', $id );
+				}
+				if ( $restricted && $context->current() ) {
+					$source                    = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+					$meta                      = (array) get_post_meta( $target, 'siteorigin_premium_meta', true );
+					$meta['toggle_visibility'] = Widgets::clean( $source['toggle_visibility'] ?? array() );
+					update_post_meta( $target, 'siteorigin_premium_meta', wp_slash( $meta ) );
+				}
+			}
+		);
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
+		if ( $restricted && ! Audience::document( $target ) ) {
+			return new \WP_Error( 'so_conversion_visibility', __( 'The draft could not retain the original page visibility rules.', 'siteorigin-panels' ) );
+		}
+		return $target;
 	}
 
 	private static function wrap( string $body ): array {
@@ -315,6 +307,31 @@ final class Conversion {
 
 	public static function run( int $id, string $to, bool $inPlace = false, string $expected = '' ) {
 		$context = new EditContext();
+		$draft   = $inPlace ? null : new ConversionDraft();
+		try {
+			$result = self::convert( $id, $to, $inPlace, $expected, $context, $draft );
+			if ( ! $context->current() ) {
+				$result = ReviewedContent::conflict();
+			}
+		} finally {
+			if ( $draft && ( ! isset( $result ) || is_wp_error( $result ) ) ) {
+				$removed = $draft->discard( $context );
+			}
+		}
+		if ( isset( $removed ) && ! $removed ) {
+			return new \WP_Error( 'so_conversion_cleanup', __( 'WordPress kept the unfinished conversion draft. Review the draft list before trying again.', 'siteorigin-panels' ) );
+		}
+		if ( ! is_wp_error( $result ) && $to !== 'restore' ) {
+			try {
+				do_action( 'siteorigin_panels_converted', $result, $id, $to );
+			} finally {
+				$context->onSite();
+			}
+		}
+		return $result;
+	}
+
+	private static function convert( int $id, string $to, bool $inPlace, string $expected, EditContext $context, $draft ) {
 		$version = $id > 0 && current_user_can( 'edit_post', $id ) ? self::sourceVersion( $id ) : array();
 		$plan    = self::describe( $id );
 		if ( ! $context->current() ) {
@@ -395,7 +412,6 @@ final class Conversion {
 		if ( $to === 'portable' && trim( $portable ) === '' ) {
 			return new \WP_Error( 'so_conversion_empty', __( 'There is no readable static content to save.', 'siteorigin-panels' ) );
 		}
-		$draft  = $inPlace ? null : new ConversionDraft( $post );
 		$target = $inPlace ? $id : self::createDraft( $draft, $post, $plan['language'], $restricted, $context, $unchanged );
 		if ( is_wp_error( $target ) ) {
 			return $target;
@@ -450,19 +466,6 @@ final class Conversion {
 		}
 		if ( ! $inPlace && ! is_wp_error( $result ) && ! DraftLanguage::matches( $target, $plan['language'] ) ) {
 			$result = new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
-		}
-		if ( is_wp_error( $result ) && ! $inPlace && $context->onSite() ) {
-			try {
-				wp_delete_post( $target, true );
-			} finally {
-				$context->onSite();
-			}
-		} elseif ( ! is_wp_error( $result ) && $context->current() ) {
-			try {
-				do_action( 'siteorigin_panels_converted', $target, $id, $to );
-			} finally {
-				$context->onSite();
-			}
 		}
 		return $result;
 	}
