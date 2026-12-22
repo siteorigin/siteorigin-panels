@@ -105,6 +105,7 @@ async function httpTests(
 					'tests/preferences.browser.mjs',
 					'tests/css-preview.browser.mjs',
 					'tests/containers.browser.mjs',
+					'tests/editor-area.browser.mjs',
 					'tests/editor-stretch.browser.mjs',
 					'tests/embeds.browser.mjs',
 					'tests/grid.browser.mjs',

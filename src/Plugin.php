@@ -251,15 +251,83 @@ class Plugin {
 		if ( ! empty( $this->container['css_override'] ) ) {
 			$classes[] = 'siteorigin-panels-css-container';
 		}
-		if ( self::is_panel() ) {
+		$layout = self::is_panel();
+		if ( $layout ) {
 			$classes[] = 'siteorigin-panels';
-			$classes[] = 'siteorigin-panels-before-js';
+		}
+		if ( $layout || self::hasSidebarLayout() ) {
+			if ( ! in_array( 'siteorigin-panels-before-js', $classes, true ) ) {
+				$classes[] = 'siteorigin-panels-before-js';
+			}
 			add_action( 'wp_footer', array( $this, 'strip_before_js_without_front_styles' ), 99 );
 		}
 		if ( self::is_home() ) {
 			$classes[] = 'siteorigin-panels-home';
 		}
 		return $classes;
+	}
+
+	/**
+	 * The body opens before widget rendering. Inspect only active positions
+	 * and defer reading block contents until one of those positions needs it.
+	 */
+	private static function hasSidebarLayout(): bool {
+		$blocks = null;
+		foreach ( (array) wp_get_sidebars_widgets() as $area => $slots ) {
+			if ( ! is_array( $slots ) || 'wp_inactive_widgets' === $area || 0 === strpos( (string) $area, 'orphaned_widgets' ) ) {
+				continue;
+			}
+			foreach ( $slots as $slot ) {
+				if ( ! is_string( $slot ) ) {
+					continue;
+				}
+				$widget = wp_parse_widget_id( $slot );
+				if ( 'siteorigin-panels-builder' === $widget['id_base'] ) {
+					return true;
+				}
+				if ( 'block' !== $widget['id_base'] || ! isset( $widget['number'] ) ) {
+					continue;
+				}
+				if ( null === $blocks ) {
+					$blocks = (array) get_option( 'widget_block', array() );
+				}
+				$value = $blocks[ $widget['number'] ]['content'] ?? null;
+				if ( is_string( $value ) && self::hasLayoutControl( $value ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** A Group can hold a Layout or WordPress's Legacy Widget wrapper. */
+	private static function hasLayoutControl( string $value ): bool {
+		if ( ! Sources::hasLayout( $value ) && false === strpos( $value, 'legacy-widget' ) ) {
+			return false;
+		}
+		$pending = parse_blocks( $value );
+		while ( $pending ) {
+			$item = array_pop( $pending );
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$type = $item['blockName'] ?? '';
+			if ( Editor::BLOCK === $type ) {
+				return true;
+			}
+			if ( 'core/legacy-widget' === $type ) {
+				$props = $item['attrs'] ?? array();
+				$id    = $props['id'] ?? '';
+				if ( 'siteorigin-panels-builder' === ( $props['idBase'] ?? '' ) ||
+					( is_string( $id ) && 'siteorigin-panels-builder' === wp_parse_widget_id( $id )['id_base'] ) ) {
+					return true;
+				}
+			}
+			foreach ( (array) ( $item['innerBlocks'] ?? array() ) as $nested ) {
+				$pending[] = $nested;
+			}
+		}
+		return false;
 	}
 
 	/** Let WordPress attach inline script attributes supplied by the host. */
