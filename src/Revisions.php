@@ -56,25 +56,34 @@ class Revisions {
 	}
 
 	public function revisions_restore( $post_id, $revision_id ) {
-		if ( ! current_user_can( 'edit_post', $post_id ) || (int) wp_is_post_revision( $revision_id ) !== (int) $post_id ) {
+		$context = new EditContext();
+		$blog    = get_current_blog_id();
+		if ( ! current_user_can( 'edit_post', $post_id ) || (int) wp_is_post_revision( $revision_id ) !== (int) $post_id || ! $context->current() ) {
 			return;
 		}
-		Admin::restore( $post_id, $revision_id );
-		$blog = get_current_blog_id();
-		if ( isset( self::$transformed[ $blog ][ $post_id ] ) && current_user_can( 'unfiltered_html' ) ) {
-			$pair = self::$transformed[ $blog ][ $post_id ];
-			unset( self::$transformed[ $blog ][ $post_id ] );
+		$pair = self::$transformed[ $blog ][ $post_id ] ?? null;
+		unset( self::$transformed[ $blog ][ $post_id ] );
+		if ( is_wp_error( Admin::restore( $post_id, $revision_id ) ) || ! $context->current() ) {
+			return;
+		}
+		if ( $pair && current_user_can( 'unfiltered_html' ) ) {
 			$original = (string) get_post_field( 'post_content', $revision_id, 'raw' );
 			$stored   = (string) get_post_field( 'post_content', $post_id, 'raw' );
-			if ( $pair === array( hash( 'sha256', $original ), hash( 'sha256', $stored ) ) ) {
-				Admin::single()->with_save_guard(
-					static function () use ( $post_id, $original ) {
-						return Blocks::storePrepared( $post_id, $original );
+			if ( $pair === array( hash( 'sha256', $original ), hash( 'sha256', $stored ) ) && $context->current() ) {
+				$review  = new ReviewedContent( $post_id, $stored, $original, '__return_null' );
+				$updated = Admin::single()->with_save_guard(
+					static function () use ( $post_id, $original, $review ) {
+						return Blocks::storePrepared( $post_id, $original, $review );
 					}
 				);
+				if ( is_wp_error( $updated ) ) {
+					return;
+				}
 			}
 		}
-		wp_save_post_revision( $post_id );
+		if ( $context->current() ) {
+			$context->revision( $post_id );
+		}
 	}
 
 	public function revisions_fields( $fields ) {

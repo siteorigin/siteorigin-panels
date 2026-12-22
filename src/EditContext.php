@@ -92,6 +92,8 @@ final class EditContext {
 		}
 		return $this->during(
 			array(
+				'get_post_metadata',
+				'default_post_metadata',
 				'add_post_metadata',
 				'add_post_meta',
 				'added_post_meta',

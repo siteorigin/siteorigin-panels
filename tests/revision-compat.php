@@ -130,6 +130,29 @@ try {
 	$expect( ! metadata_exists( 'post', $blocked, 'panels_data' ), 'The simulated write failure did not run.' );
 	wp_restore_post_revision( $blocked );
 	$expect( $read( $id ) === $encoded, 'A failed snapshot removed a valid layout.' );
+
+	// An importer can commit an independent layout in the middle of a restore.
+	$newer                       = $doc;
+	$newer['widgets'][0]['text'] = 'A later independent change';
+	$ran                         = false;
+	$save                        = static function ( $mid, $target, $key ) use ( $id, $newer, &$ran ) {
+		if ( ! $ran && $key === 'panels_data' && (int) $target === $id ) {
+			$ran = true;
+			update_post_meta( $id, 'panels_data', wp_slash( $newer ) );
+			update_post_meta( $id, Sources::ARCHIVED, 1 );
+		}
+	};
+	add_action( 'updated_post_meta', $save, 10, 3 );
+	try {
+		$failed = Documents::restoreRevision( $id, $one );
+	} finally {
+		remove_action( 'updated_post_meta', $save, 10 );
+	}
+	wp_cache_delete( $id, 'post_meta' );
+	$expect( $ran && is_wp_error( $failed ), 'Report a competing revision write.' );
+	$expect( $read( $id ) === $newer && get_post_meta( $id, Sources::ARCHIVED, true ), 'Keep a newer layout and its archive status after an interrupted restore.' );
+	update_post_meta( $id, 'panels_data', wp_slash( $encoded ) );
+	delete_post_meta( $id, Sources::ARCHIVED );
 	if ( function_exists( 'wp_post_revision_meta_keys' ) ) {
 		add_filter( 'wp_post_revision_meta_keys', $native, 10, 2 );
 		$registered = _wp_put_post_revision( $id );

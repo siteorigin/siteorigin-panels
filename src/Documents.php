@@ -81,6 +81,20 @@ final class Documents {
 
 	/** Core already restored the post fields. Never create another revision in this hook. */
 	public static function restoreRevision( int $id, int $revision ) {
+		$context = new EditContext();
+		$result  = $context->metadata(
+			static function () use ( $context, $id, $revision ) {
+				return self::applyRevision( $context, $id, $revision );
+			}
+		);
+		return $context->current() ? $result : self::revisionError();
+	}
+
+	private static function revisionError() {
+		return new \WP_Error( 'so_restore_failed', __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
+	}
+
+	private static function applyRevision( EditContext $context, int $id, int $revision ) {
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) || (int) wp_is_post_revision( $revision ) !== $id ) {
 			return;
 		}
@@ -95,21 +109,56 @@ final class Documents {
 			( $present && ! Layout::validate( Layout::decode( $value ), true ) ) ) {
 			return new \WP_Error( 'so_incomplete_revision', __( 'The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout.', 'siteorigin-panels' ) );
 		}
-		$before   = self::read( $id );
-		$archived = (bool) get_post_meta( $id, Sources::ARCHIVED, true );
-		$ok       = false;
+		$before             = self::read( $id );
+		$before['archived'] = (bool) get_post_meta( $id, Sources::ARCHIVED, true );
+		$target             = array(
+			'layout'   => $value ?? '',
+			'maps'     => $maps,
+			'archived' => $present && get_post_meta( $revision, Sources::ARCHIVED, true ),
+		);
+		if ( ! $context->current() ) {
+			return self::revisionError();
+		}
+		$ok        = false;
+		$attempted = array();
 		try {
-			$ok = self::meta( $id, $value ) && ClassicMaps::store( $id, $value, $maps ) &&
-				self::archive( $id, $present && get_post_meta( $revision, Sources::ARCHIVED, true ) );
+			if ( ! self::meta( $id, $value ) || ! $context->current() ) {
+				return self::revisionError();
+			}
+			$attempted['maps'] = true;
+			if ( ! ClassicMaps::store( $id, $value, $maps ) || ! $context->current() ) {
+				return self::revisionError();
+			}
+			$attempted['archived'] = true;
+			$ok                    = self::archive( $id, $target['archived'] ) && $context->current() &&
+				LayoutValues::sameStored( get_post_meta( $id, 'panels_data', true ), $target['layout'] ) &&
+				ClassicMaps::read( $id, $value ) === $maps && $context->current();
 			if ( ! $ok ) {
-				return new \WP_Error( 'so_restore_failed', __( 'WordPress could not restore the Page Builder layout.', 'siteorigin-panels' ) );
+				return self::revisionError();
 			}
 		} finally {
-			if ( ! $ok ) {
-				self::meta( $id, $before['layout'] );
-				ClassicMaps::store( $id, $before['layout'], $before['maps'] ?? array() );
-				self::archive( $id, $archived );
+			if ( ! $ok && $context->onSite() ) {
+				self::undoRevision( $context, $id, $before, $target, $attempted );
 			}
+		}
+	}
+
+	/** Each field may have been replaced by another edit in a save listener. */
+	private static function undoRevision( EditContext $context, int $id, array $before, array $target, array $attempted ) {
+		wp_cache_delete( $id, 'post_meta' );
+		$layout = get_post_meta( $id, 'panels_data', true );
+		if ( ! LayoutValues::sameStored( $layout, $target['layout'] ) || ! $context->onSite() ||
+			! self::meta( $id, $before['layout'] ) || ! $context->onSite() ) {
+			return;
+		}
+		if ( isset( $attempted['maps'] ) && get_post_meta( $id, ClassicMaps::KEY, true ) === ( $target['maps'] ?: '' ) &&
+			$context->onSite() ) {
+			ClassicMaps::store( $id, $before['layout'], $before['maps'] ?? array() );
+		}
+		if ( isset( $attempted['archived'] ) && $target['archived'] !== $before['archived'] && $context->onSite() &&
+			LayoutValues::sameStored( get_post_meta( $id, 'panels_data', true ), $before['layout'] ) &&
+			(bool) get_post_meta( $id, Sources::ARCHIVED, true ) === $target['archived'] && $context->onSite() ) {
+			self::archive( $id, $before['archived'] );
 		}
 	}
 

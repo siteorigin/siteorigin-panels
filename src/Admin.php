@@ -307,6 +307,15 @@ class Admin {
 	}
 
 	public static function snapshot( $revision, $post = null ) {
+		$context = new EditContext();
+		$context->metadata(
+			static function () use ( $context, $revision ) {
+				self::recordRevision( $context, $revision );
+			}
+		);
+	}
+
+	private static function recordRevision( EditContext $context, int $revision ) {
 		$parent = wp_is_post_revision( $revision );
 		if ( ! $parent || wp_is_post_autosave( $revision ) || ! empty( $GLOBALS['wp_query']->is_preview ) ||
 			metadata_exists( 'post', $revision, '_so_layout_revision' ) ) {
@@ -317,37 +326,50 @@ class Admin {
 		// revision data takes precedence over today's parent layout.
 		$present   = metadata_exists( 'post', $revision, 'panels_data' );
 		$hasLayout = $present || metadata_exists( 'post', $parent, 'panels_data' );
+		if ( ! $context->current() ) {
+			return;
+		}
 		update_metadata( 'post', $revision, '_so_layout_revision', $hasLayout ? 2 : 1 );
-		if ( $hasLayout && ! $present ) {
+		if ( ! $hasLayout || ! $context->current() ) {
+			return;
+		}
+		if ( ! $present ) {
 			$data = get_post_meta( $parent, 'panels_data', true );
 			if ( ! is_array( $data ) && ! is_string( $data ) ) {
 				return;
 			}
-			if ( ! Documents::snapshot( $revision, $data ) ) {
+			if ( ! $context->current() || ! Documents::snapshot( $revision, $data ) || ! $context->current() ) {
 				return;
 			}
 		}
-		if ( $hasLayout && ! metadata_exists( 'post', $revision, Sources::ARCHIVED ) && get_post_meta( $parent, Sources::ARCHIVED, true ) ) {
+		if ( ! metadata_exists( 'post', $revision, Sources::ARCHIVED ) && get_post_meta( $parent, Sources::ARCHIVED, true ) && $context->current() ) {
 			update_metadata( 'post', $revision, Sources::ARCHIVED, 1 );
 		}
-		if ( $hasLayout && metadata_exists( 'post', $revision, ClassicMaps::KEY ) ) {
+		if ( ! $context->current() ) {
+			return;
+		}
+		if ( metadata_exists( 'post', $revision, ClassicMaps::KEY ) && $context->current() ) {
 			update_metadata( 'post', $revision, '_so_layout_revision', 3 );
-		} elseif ( $hasLayout ) {
+		} else {
 			$layout = get_post_meta( $revision, 'panels_data', true );
 			$maps   = ClassicMaps::read( $parent, $layout );
-			if ( $maps ) {
+			if ( $maps && $context->current() ) {
 				// A layout with ambiguous JSON containers requires both fields.
 				update_metadata( 'post', $revision, '_so_layout_revision', 3 );
-				ClassicMaps::store( $revision, $layout, $maps );
+				if ( $context->current() ) {
+					ClassicMaps::store( $revision, $layout, $maps );
+				}
 			}
 		}
 	}
 
 	public static function restore( $id, $revision ) {
-		$result = Documents::restoreRevision( (int) $id, (int) $revision );
-		if ( is_wp_error( $result ) ) {
+		$context = new EditContext();
+		$result  = Documents::restoreRevision( (int) $id, (int) $revision );
+		if ( is_wp_error( $result ) && $context->current() ) {
 			self::notice( $result->get_error_message() );
 		}
+		return $result;
 	}
 
 	public static function submitted( int $id ): bool {

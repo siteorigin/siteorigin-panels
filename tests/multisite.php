@@ -278,6 +278,8 @@ try {
 	$cleanup( $id, $first, $second, $visit, $expect );
 	$downgrade = require __DIR__ . '/network/downgrade.php';
 	$downgrade( $id, $first, $second, $user, $raw, $visit, $expect );
+	$revisions = require __DIR__ . '/network/revisions.php';
+	$revisions( $id, $first, $second, $user, $doc, $visit, $expect );
 	foreach ( $sites as $blog ) {
 		$visit(
 			$blog,
