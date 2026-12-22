@@ -7,7 +7,7 @@ import { session, skip } from './browser/session.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
-import { checkSiteEditor, checkSiteOrder } from './browser/editor-site.mjs';
+import { checkSiteEditor, checkSiteOrder, checkThemeFiles } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
@@ -213,6 +213,13 @@ if (process.env.WP_TEST_SITE_EDITOR === '1')
 		'Site Editor templates, parts, synced patterns and post mode save to their own records',
 		{ skip, timeout: 180000 },
 		checkSiteEditor,
+	);
+
+if (process.env.WP_TEST_SITE_FILES === '1')
+	test(
+		'Site Editor keeps Layout object fields on the first save of a theme template or part',
+		{ skip, timeout: 120000 },
+		checkThemeFiles,
 	);
 
 if (process.env.WP_TEST_SITE_ORDER === '1')

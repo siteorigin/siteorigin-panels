@@ -4,6 +4,8 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { cli, localSite } from './editor-cli.mjs';
 import { session } from './session.mjs';
 import { apply, blockName, control, dialog, gutenberg, open, textbox } from './editor-page.mjs';
@@ -203,6 +205,167 @@ async function editOriginal(page, template, record, wrapper) {
 		.click();
 	await control(page, 'Edit original').first().click();
 	await entityReady(page, record);
+}
+
+/** This fixture switches only an explicitly selected, disposable local
+ * install. Cleanup is restricted to the UUID theme created here. */
+function installFileTheme(t, site, direct, shared) {
+	const theme = 'so-files-' + randomUUID();
+	const root = join(site.root, theme);
+	function fileLayout(title, id, extension) {
+		const [name, attributes] = layout(title);
+		attributes.builder_id = id;
+		attributes.panelsData.extension = extension;
+		return '<!-- wp:' + name + ' ' + JSON.stringify(attributes) + ' /-->';
+	}
+	const note = (text) => '<!-- wp:paragraph --><p>' + text + '</p><!-- /wp:paragraph -->';
+	const pattern = theme + '/harbour';
+	const body = [
+		note('Harbour report'),
+		fileLayout('Tide charts', 'direct', direct),
+		note('Read the chart'),
+	];
+	mkdirSync(root);
+	t.after(() => {
+		const active = cli('option', 'get', 'stylesheet');
+		if (active === theme) cli('theme', 'activate', site.previous);
+		assert.equal(cli('option', 'get', 'stylesheet'), site.previous);
+		cli(
+			'eval',
+			`
+			$theme = '${theme}';
+			$term = get_term_by( 'name', $theme, 'wp_theme' );
+			if ( $term ) {
+				$ids = get_posts( [
+					'post_type'   => [ 'wp_template', 'wp_template_part', 'wp_global_styles' ],
+					'post_status' => 'any',
+					'numberposts' => -1,
+					'fields'      => 'ids',
+					'tax_query'   => [ [ 'taxonomy' => 'wp_theme', 'terms' => [ $term->term_id ] ] ],
+				] );
+				foreach ( $ids as $id ) {
+					if ( ! wp_delete_post( $id, true ) ) WP_CLI::error( 'Could not remove a test template.' );
+				}
+				wp_delete_term( $term->term_id, 'wp_theme' );
+			}
+			delete_option( 'theme_mods_' . $theme );
+		`,
+		);
+		rmSync(root, { recursive: true });
+	});
+	mkdirSync(join(root, 'templates'));
+	mkdirSync(join(root, 'parts'));
+	mkdirSync(join(root, 'patterns'));
+	writeFileSync(join(root, 'style.css'), '/*\nTheme Name: SiteOrigin template test\n*/\n');
+	writeFileSync(
+		join(root, 'theme.json'),
+		JSON.stringify({
+			version: 3,
+			templateParts: [{ name: 'header', title: 'Report header', area: 'header' }],
+		}),
+	);
+	writeFileSync(join(root, 'templates/index.html'), '<!-- wp:post-content /-->');
+	writeFileSync(
+		join(root, 'patterns/harbour.php'),
+		'<?php\n/**\n * Title: Harbour\n * Slug: ' +
+			pattern +
+			'\n */\n?>\n' +
+			fileLayout('Pattern tide', 'shared', shared),
+	);
+	const template = [
+		body[0],
+		'<!-- wp:pattern ' + JSON.stringify({ slug: pattern }) + ' /-->',
+		note('Morning tides'),
+		...body.slice(1),
+	];
+	writeFileSync(join(root, 'templates/page.html'), template.join('\n\n'));
+	writeFileSync(join(root, 'parts/header.html'), body.join('\n\n'));
+	cli('theme', 'activate', theme);
+	return theme;
+}
+
+/** Before the first save there is no corresponding wp_posts record.
+ * A paragraph edit still writes the complete Layout through the REST API. */
+export async function checkThemeFiles(t) {
+	const site = localSite("'root' => get_theme_root(), 'previous' => get_stylesheet(),");
+	assert.ok(site.theme, 'Use a local block theme');
+	const direct = { all: { 0: 'Coast', 1: {} }, empty: {}, list: [], steps: [{}, { 0: [] }] };
+	const shared = { tides: { 0: 'Harbour' }, note: {}, times: [] };
+	const page = await session(t, { reducedMotion: 'reduce' });
+	const theme = installFileTheme(t, site, direct, shared);
+	await page.addLocatorHandler(
+		page.locator('.components-modal__screen-overlay .components-guide:visible').first(),
+		() => page.keyboard.press('Escape'),
+	);
+	for (const [type, slug] of [
+		['wp_template', 'page'],
+		['wp_template_part', 'header'],
+	]) {
+		const id = theme + '//' + slug;
+		const record = { type, id };
+		const hasPattern = type === 'wp_template';
+		const read = (body) =>
+			page.evaluate(
+				async ({ path, name, body }) => {
+					const saved = body === undefined ? await wp.apiFetch({ path }) : null;
+					const blocks = wp.blocks.parse(saved?.content.raw ?? body);
+					const current = wp.data.select('core/block-editor').getBlocks();
+					const shape = (items) =>
+						items.map((block) => {
+							const attrs = block.attributes;
+							if (block.name === name)
+								return [attrs.builder_id, attrs.panelsData.extension];
+							if (block.name === 'core/paragraph') return String(attrs.content);
+							return block.name;
+						});
+					return {
+						owner: saved?.source,
+						id: saved?.wp_id,
+						raw: shape(blocks),
+						editor: shape(current),
+					};
+				},
+				{ path: collection[type] + '/' + id + '?context=edit', name: blockName, body },
+			);
+		await editSite(page, record);
+		await preview(page, 0, hasPattern ? 'Pattern tide' : 'Tide charts');
+		if (hasPattern) await preview(page, 1, 'Tide charts');
+		const before = await read();
+		assert.equal(before.owner, 'theme');
+		assert.ok(!before.id);
+		const paragraph = canvas(page).locator('[data-type="core/paragraph"]').first();
+		await paragraph.fill('Revised report');
+		await page.waitForFunction(
+			({ type, id }) => wp.data.select('core').hasEditsForEntityRecord('postType', type, id),
+			record,
+		);
+		await page.keyboard.press(command);
+		await page.waitForFunction(
+			({ type, id }) => !wp.data.select('core').hasEditsForEntityRecord('postType', type, id),
+			record,
+		);
+		const after = await read();
+		assert.equal(after.owner, 'custom');
+		assert.ok(Number.isSafeInteger(after.id) && after.id > 0);
+		assert.equal(after.raw[0], 'Revised report');
+		const stored = (await read(cli('post', 'get', String(after.id), '--field=post_content')))
+			.raw;
+		await editSite(page, record);
+		await preview(page, hasPattern ? 1 : 0, 'Tide charts');
+		const reopened = await read();
+		assert.equal(reopened.id, after.id);
+		const neighbours = [
+			...(hasPattern ? [['shared', shared], 'Morning tides'] : []),
+			['direct', direct],
+			'Read the chart',
+		];
+		for (const [stage, step] of Object.entries({ before, after, reopened })) {
+			const expected = [step === before ? 'Harbour report' : 'Revised report', ...neighbours];
+			assert.deepEqual(step.raw, expected, type + ' REST content ' + stage);
+			assert.deepEqual(step.editor, expected, type + ' editor content ' + stage);
+		}
+		assert.deepEqual(stored, ['Revised report', ...neighbours], type + ' database content');
+	}
 }
 
 export async function checkSiteEditor(t) {
