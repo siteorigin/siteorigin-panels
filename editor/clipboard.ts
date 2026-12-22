@@ -1,4 +1,5 @@
 import { accountId as user, storageKey } from './config.ts';
+import { matchesShortcut } from './focus.ts';
 import { LayoutError } from './layout.ts';
 import { encode, MAX_BYTES, unpack } from './transfer.ts';
 
@@ -98,11 +99,23 @@ export function discardCopied() {
 	}
 }
 
-/** Core's document clipboard handler treats an unselected button like a
- * selection of the entire block. In WordPress 5.9 even a cancelled Cut
- * removes it. Intercept bubbling only while a Layout control owns focus.
- * Leave native text selections, the block wrapper and List View alone. */
-export function useBlockClipboard() {
+const changeBlocks = [
+	'remove',
+	'duplicate',
+	'move-up',
+	'move-down',
+	'insert-before',
+	'insert-after',
+	'group',
+	'paste-styles',
+];
+
+/** WordPress treats a focused button as a selection of the entire block.
+ * In WordPress 5.9 even a cancelled Cut removes it. Intercept bubbling
+ * only while a Layout control owns focus. Leave native text selections,
+ * the block wrapper and List View alone. */
+export function useBlockControls() {
+	const registry = wp.data.useRegistry();
 	const ref = wp.element.useRef<HTMLDivElement>(null);
 	wp.element.useLayoutEffect(() => {
 		const root = ref.current;
@@ -129,6 +142,20 @@ export function useBlockClipboard() {
 			const target = event.target as Node | null;
 			if (active.contains(target) || target?.contains(active)) event.stopPropagation();
 		}
+		// The writing canvas handles native keydown before React sees it.
+		// With a multi-selection even Enter can replace several blocks.
+		// Keep the browser's default action so Enter still clicks a button.
+		function keys(event: KeyboardEvent) {
+			const active = control();
+			if (!active?.contains(event.target as Node) || event.defaultPrevented) return;
+			if (
+				((['Enter', 'Delete', 'Backspace'].includes(event.key) ||
+					(event.key.length === 1 && !event.metaKey && !event.ctrlKey)) &&
+					registry.select('core/block-editor').hasMultiSelection?.()) ||
+				changeBlocks.some((name) => matchesShortcut(event, 'core/block-editor/' + name))
+			)
+				event.stopPropagation();
+		}
 		function watch() {
 			if (control()) for (const name of events) body.addEventListener(name, isolate);
 		}
@@ -137,12 +164,14 @@ export function useBlockClipboard() {
 		}
 		root.addEventListener('focusin', watch);
 		root.addEventListener('focusout', release);
+		root.addEventListener('keydown', keys);
 		watch();
 		return () => {
 			release();
 			root.removeEventListener('focusin', watch);
 			root.removeEventListener('focusout', release);
+			root.removeEventListener('keydown', keys);
 		};
-	}, []);
+	}, [registry]);
 	return ref;
 }

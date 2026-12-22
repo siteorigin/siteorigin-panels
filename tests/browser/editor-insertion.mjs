@@ -721,6 +721,90 @@ test(
 );
 
 test(
+	'Block editing shortcuts leave a focused widget or toolbar and its neighbours intact',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const { page, canvas, prompt, action } = await start(t);
+		await prompt.waitFor();
+		const { by, ids, select } = await collection(page, canvas);
+		const original = await getBlocks(page);
+		const root = by('first');
+		await select('first');
+		const preview = root.locator('.sop-preview-edit');
+		if (await preview.count()) await preview.click();
+		const remove = await page.evaluate(() =>
+			wp.keycodes.rawShortcut.access('z').startsWith('ctrl')
+				? 'Control+Alt+z'
+				: 'Shift+Alt+z',
+		);
+		const card = root.locator('.sop-card-main').first();
+		for (const button of [card, root.locator('.sop-toolbar button').first()]) {
+			await button.focus();
+			for (const key of [remove, 'ControlOrMeta+Shift+d', 'Backspace', 'Delete']) {
+				await page.keyboard.press(key);
+				assert.deepEqual(await getBlocks(page), original, key);
+				assert.ok(
+					await button.evaluate((node) => node.ownerDocument.activeElement === node),
+				);
+			}
+			// A multi-selection can briefly retain focus on the original
+			// control before the editor moves it to the writing canvas.
+			for (const [key, code] of [
+				['Enter', 13],
+				['Backspace', 8],
+				['Delete', 46],
+			]) {
+				await select('first');
+				await button.focus();
+				const result = await button.evaluate(
+					(node, { id, key, code }) => {
+						const { ownerDocument: doc } = node;
+						const view = doc.defaultView;
+						const data = view.parent.wp.data;
+						const store = data.select('core/block-editor');
+						const second = store.getBlockOrder()[1];
+						data.dispatch('core/block-editor').multiSelect(id, second);
+						const active = doc.activeElement === node;
+						const several = store.hasMultiSelection();
+						if (active && several) {
+							const event = new view.KeyboardEvent('keydown', {
+								bubbles: true,
+								cancelable: true,
+								key,
+								keyCode: code,
+							});
+							node.dispatchEvent(event);
+							return { active, several, handled: event.defaultPrevented };
+						}
+						return { active, several };
+					},
+					{ id: ids.first, key, code },
+				);
+				assert.equal(result.several, true);
+				if (result.active) assert.equal(result.handled, false, key);
+				assert.deepEqual(await getBlocks(page), original, key);
+			}
+		}
+		await select('first');
+		await card.press('Enter');
+		await dialog(page).waitFor();
+		await page.keyboard.press('Escape');
+		await dialog(page).waitFor({ state: 'hidden' });
+		assert.deepEqual(await getBlocks(page), original);
+		// Focus on the outer block deliberately restores native commands.
+		await select('first');
+		await page.keyboard.press(remove);
+		await page.waitForFunction(
+			(id) => !wp.data.select('core/block-editor').getBlock(id),
+			ids.first,
+		);
+		assert.deepEqual(await getBlocks(page), original.slice(1));
+		await action('Undo');
+		assert.deepEqual(await getBlocks(page), original);
+	},
+);
+
+test(
 	'Adding a Layout follows both ends of a multi-selection without replacing the selected blocks',
 	{ skip, timeout: 61000 },
 	async (t) => {

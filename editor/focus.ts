@@ -52,21 +52,23 @@ export function historyShortcut(event: React.KeyboardEvent) {
 	return key === 'z' || (key === 'y' && !event.shiftKey);
 }
 
-/** A second, unrelated WordPress modal dismisses the first. Let nested link
- * editors handle their shortcuts, then keep the command palette from
- * opening underneath an unfinished form. Follow the host's key mapping. */
-export function keepDialog(event: React.KeyboardEvent) {
-	if (!wp.commands?.useCommand || event.defaultPrevented || composing(event.nativeEvent)) return;
+/** Follow the user's WordPress shortcut map, including platform modifiers. */
+export function matchesShortcut(event: KeyboardEvent, command: string) {
 	const keys = wp.data
 		.select('core/keyboard-shortcuts')
-		?.getAllShortcutKeyCombinations?.('core/commands');
+		?.getAllShortcutKeyCombinations?.(command);
 	type Combination = { modifier?: string; character: string };
-	if (
-		!keys?.some(({ modifier, character }: Combination) =>
-			wp.keycodes?.isKeyboardEvent[modifier ?? 'undefined']?.(event.nativeEvent, character),
-		)
-	)
-		return;
+	return keys?.some(({ modifier, character }: Combination) =>
+		wp.keycodes?.isKeyboardEvent[modifier ?? 'undefined']?.(event, character),
+	);
+}
+
+/** A second, unrelated WordPress modal dismisses the first. Let nested link
+ * editors handle their shortcuts, then keep the command palette from
+ * opening underneath an unfinished form. */
+export function keepDialog(event: React.KeyboardEvent) {
+	if (!wp.commands?.useCommand || event.defaultPrevented || composing(event.nativeEvent)) return;
+	if (!matchesShortcut(event.nativeEvent, 'core/commands')) return;
 	event.preventDefault();
 	event.stopPropagation();
 }
