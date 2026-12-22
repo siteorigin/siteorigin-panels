@@ -23,7 +23,7 @@ Use trusted, unconfigured WordPress archives and the SQLite Database Integration
 | `wp-cli.phar` | WP-CLI with its i18n commands |
 | `wordpress.zip` | Current WordPress with bundled default themes |
 | `sqlite.zip` | Current SQLite Database Integration with its db.copy drop-in |
-| `wp71.zip`, `wp66.zip` | Optional WordPress 7.1 and 6.6 installations |
+| `wp66.zip`, `wp69.zip`, `wp70.zip`, `wp71.zip` | Optional WordPress 6.6, 6.9, 7.0 and 7.1 installations |
 | `wp59.zip`, `sqlite2.zip` | Optional WordPress 5.9 and the 2.1.16 test drop-in for the older Page Builder profile |
 | `wp-cli-legacy.phar` | Compatible WP-CLI for PHP below 7.2.24. An absolute path in `WP_CLI_LEGACY_PHAR` also works. |
 
@@ -39,7 +39,9 @@ The optional `--panels` argument requires a byte-for-byte match with the fresh b
 
 Each installation gets a private folder, its own SQLite database and local administrator, random authentication material, blocked outgoing WordPress HTTP requests, suppressed mail and disabled scheduled jobs. The older profiles disallow file modifications. Tests load the packaged plugin, with a separate sample extension for template and preset overrides. The temporary tree is removed on normal completion and on failed checks.
 
-The runner reports when an older WordPress version lacks the Abilities API. Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
+The runner records each release from its own `wp-includes/version.php` and rejects a mislabeled archive. A maintenance release can occupy the matching series slot. For example, `wp69.zip` accepts WordPress 6.9.x. Include this fixture to test the first core version of the [Abilities API](https://developer.wordpress.org/apis/abilities-api/). Earlier core versions report a skip if the API is absent.
+
+Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
 
 ## Browser checks
 

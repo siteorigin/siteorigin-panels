@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { logProblems } from '../tools/wordpress-ci.mjs';
+import { coreVersion, logProblems } from '../tools/wordpress-ci.mjs';
+
+test('Report the WordPress release inside each fixture and reject misplaced archives', () => {
+	for (const version of ['5.9', '6.6.2', '6.9', '7.0.1', '7.1']) {
+		const name = 'wp' + version.split('.').slice(0, 2).join('');
+		const source = "<?php\n$wp_version = '" + version + "';\n";
+		assert.equal(coreVersion(source, name), version);
+		assert.equal(coreVersion(source, 'wordpress'), version);
+	}
+	assert.equal(coreVersion('$wp_version="7.2-RC1";', 'wordpress'), '7.2-RC1');
+	assert.throws(
+		() => coreVersion("$wp_version = '6.9.2';", 'wp70'),
+		/contains WordPress 6\.9\.2/,
+	);
+	assert.throws(() => coreVersion("$required_php_version = '7.4';", 'wp71'), /Missing WordPress/);
+});
 
 test('WordPress package checks report diagnostics in all three SiteOrigin plugins', () => {
 	const paths = [

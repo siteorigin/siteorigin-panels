@@ -152,12 +152,28 @@ function checkDebugLog(root) {
 	assert.equal(problems.length, 0, problems.slice(0, 6).join('\n'));
 }
 
-async function exercise(ctx, { binary, cli, core, driver, profile, browser }) {
+/** Catch a renamed or stale release archive before counting it toward coverage. */
+export function coreVersion(source, name) {
+	const match = /^\s*\$wp_version\s*=\s*['"](\d+)\.(\d+)([^'"]*)['"]\s*;/m.exec(source);
+	assert.ok(match, 'Missing WordPress version in ' + name + '.zip');
+	const [, major, minor, patch] = match;
+	const version = major + '.' + minor + patch;
+	if (name !== 'wordpress')
+		assert.equal('wp' + major + minor, name, name + '.zip contains WordPress ' + version);
+	return version;
+}
+
+async function exercise(ctx, { binary, cli, core, driver, profile, browser, name }) {
 	const { work, values, temporary, zip, run } = ctx;
 	const folder = mkdtempSync(join(temporary, 'install-'));
 	try {
 		expand(core, folder, 'wordpress');
 		const site = join(folder, 'wordpress');
+		const release = coreVersion(
+			readFileSync(join(site, 'wp-includes/version.php'), 'utf8'),
+			name,
+		);
+		console.log('Installed WordPress source ' + release + ' for ' + profile + '.');
 		const content = join(site, 'wp-content');
 		const extensions = join(content, 'plugins');
 		assert.ok(
@@ -314,6 +330,8 @@ export async function verifyWordPress(ctx) {
 		for (const [name, driver, minimum] of [
 			['wp59', 'sqlite2', 70000],
 			['wp66', 'sqlite', 70224],
+			['wp69', 'sqlite', 70224],
+			['wp70', 'sqlite', 70400],
 			['wp71', 'sqlite', 70400],
 			['wordpress', 'sqlite', 70400],
 		]) {
