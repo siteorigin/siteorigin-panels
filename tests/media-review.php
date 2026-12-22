@@ -4,8 +4,10 @@ use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\CopyReview;
 use SiteOrigin\Panels\Documents;
+use SiteOrigin\Panels\ImageSitemaps;
 use SiteOrigin\Panels\Portable;
 use SiteOrigin\Panels\MediaReview;
+use SiteOrigin\Panels\Seo;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Local administrator required.' );
@@ -185,10 +187,103 @@ try {
 	$galleryHtml   = $publicCopy( $nestedGallery );
 	$expect( strpos( $galleryHtml, 'dunes-small.png' ) === false && strpos( $galleryHtml, '/external.png' ) !== false, 'A restricted gallery image remained, or its public neighbor was lost.' );
 	$embedded['widgets'][0]['content'] = $nestedGallery;
-	$oldHtml                           = '<div class="so-content"><section>' . $picture . '<img src="/external.png"></section><section>A sheltered path.</section></div>';
-	$oldGallery                        = $create( $oldHtml, $embedded );
-	$original                          = Documents::read( $oldGallery );
-	$plan                              = Conversion::describe( $oldGallery );
+	// A provider may already have found the old file in post_content by the
+	// time it asks Page Builder to supplement or reconcile the image list.
+	$indexDoc              = $layout;
+	$indexDoc['widgets'][] = $embedded['widgets'][0];
+	$indexDoc['widgets'][] = array(
+		'panels_info' => array(
+			'class' => 'SiteOrigin_Widget_Image_Widget',
+			'grid'  => 0,
+			'cell'  => 0,
+		),
+		'image'       => $image,
+		'size'        => 'full',
+		'alt'         => 'Summit',
+	);
+	$other                 = home_url( '/independent.jpg' );
+	$stale                 = '<div class="so-content">' . $picture . '<img src="' . esc_url( $file ) . '"></div>';
+	$indexPost             = $create( $stale, $indexDoc );
+	wp_update_post(
+		array(
+			'ID'          => $indexPost,
+			'post_status' => 'publish',
+		)
+	);
+	$indexBefore = Documents::read( $indexPost );
+	$expect( strpos( $indexBefore['content'], 'dunes' ) !== false, 'The test must start with an earlier image in saved HTML.' );
+	$indexView = Seo::media( '', $indexPost );
+	$expect( strpos( $indexView, 'dunes' ) === false && strpos( $indexView, 'A sheltered path.' ) !== false && strpos( $indexView, '/external.png' ) !== false, 'The media index kept a restricted photo or lost neighboring content.' );
+	$kept  = array(
+		'src'   => $other,
+		'title' => 'Independently supplied',
+	);
+	$prior = array( array( 'src' => $small ), $kept, array( 'src' => $file . '?v=2' ) );
+	$links = Seo::images( $prior, $indexPost );
+	$expect( in_array( $kept, $links, true ) && count( $links ) === 2 && strpos( wp_json_encode( $links ), 'dunes' ) === false, 'A Yoast image list retained an old restricted file.' );
+	$listed = ImageSitemaps::classicImages( array( $other, $small, $file ), (object) array( 'ID' => $indexPost ) );
+	$expect( count( $listed ) === 2 && in_array( $other, $listed, true ) && strpos( wp_json_encode( $listed ), 'dunes' ) === false, 'An AIOSEO scan retained an earlier restricted image.' );
+	$rank = ImageSitemaps::rankContent( $stale, $indexPost );
+	$expect( strpos( $rank, 'dunes' ) === false && array_values( ImageSitemaps::rankImages( $prior, $indexPost ) ) === array( $kept ), 'Rank Math kept the old image or lost its own entry.' );
+	$expect( ImageSitemaps::rankImages( $prior, $indexPost ) === $prior, 'The next Rank Math pass inherited a previous decision.' );
+	$entry   = static function ( string $src ) {
+		return '<image:image><image:loc><![CDATA[' . $src . ']]></image:loc><image:caption>View</image:caption></image:image>';
+	};
+	$initial = '<url>' . $entry( $file ) . '</url><url>' . $entry( $other );
+	$xml     = ImageSitemaps::xmlImages( $initial . $entry( $small ) . $entry( $file ), $indexPost );
+	$expect( strpos( $xml, $initial ) === 0 && substr_count( $xml, 'dunes' ) === 1 && strpos( $xml, 'external.png' ) !== false, 'SEOPress changed a previous page or included old image metadata.' );
+	$publicUrl = array(
+		'src'   => $small,
+		'title' => 'Referenced elsewhere',
+	);
+	$separate  = get_comment_delimited_block_content( 'core/image', array(), '<figure><img src="' . esc_url( $small ) . '"></figure>' );
+	$shared    = $create( '' );
+	wp_update_post(
+		array(
+			'ID'          => $shared,
+			'post_status' => 'publish',
+		)
+	);
+	$expect( Blocks::storePrepared( $shared, $body . $separate ) === $shared, 'A mixed post is needed to check image ownership.' );
+	$sharedLinks = array( $publicUrl, array( 'src' => $file ) );
+	$expect( array_values( Seo::images( $sharedLinks, $shared ) ) === array( $publicUrl ), 'A legitimate independent image with the same URL lost its metadata.' );
+	ImageSitemaps::rankContent( '', $shared );
+	$expect( array_values( ImageSitemaps::rankImages( $sharedLinks, $shared ) ) === array( $publicUrl ), 'Rank Math dropped an image also visible outside Page Builder.' );
+	$expect( ImageSitemaps::xmlImages( $initial . $entry( $small ) . $entry( $file ), $shared ) === $initial . $entry( $small ), 'SEOPress lost the native image or its caption.' );
+	$expect( array_values( ImageSitemaps::classicImages( array( $small, $file ), get_post( $shared ) ) ) === array( $small ), 'AIOSEO kept a restricted full image or lost its native sibling.' );
+	$port = wp_parse_url( $file, PHP_URL_PORT );
+	if ( $port ) {
+		$missingPort = str_replace( ':' . $port . '/', '/', $file );
+		$expect( ImageSitemaps::xmlImages( $initial . $entry( $missingPort ), $indexPost ) === $xml, 'SEOPress kept a restricted local file after dropping the site port.' );
+	}
+	if ( class_exists( 'WPSEO_Sitemap_Image_Parser' ) ) {
+		$urls = ( new WPSEO_Sitemap_Image_Parser() )->get_images( get_post( $indexPost ) );
+		$expect( strpos( wp_json_encode( $urls ), 'dunes' ) === false && strpos( wp_json_encode( $urls ), 'external.png' ) !== false, 'Yoast parsed a restricted image from an old classic mirror.' );
+	}
+	if ( class_exists( 'RankMath\Sitemap\Image_Parser' ) ) {
+		$urls = ( new RankMath\Sitemap\Image_Parser() )->get_images( get_post( $indexPost ) );
+		$expect( strpos( wp_json_encode( $urls ), 'dunes' ) === false && strpos( wp_json_encode( $urls ), 'external.png' ) !== false, 'Rank Math retained a previously visible photo.' );
+	}
+	if ( function_exists( 'aioseo' ) ) {
+		$indexed = array();
+		$read    = static function ( $list ) use ( &$indexed ) {
+			$indexed = $list;
+			return $list;
+		};
+		add_filter( 'aioseo_sitemap_images', $read, 999 );
+		try {
+			$fields = array( 'ID', 'post_type', 'post_content', 'post_excerpt', 'post_modified_gmt' );
+			aioseo()->sitemap->image->scanPost( (object) array_intersect_key( get_post( $indexPost )->to_array(), array_flip( $fields ) ) );
+			$expect( strpos( wp_json_encode( $indexed ), 'dunes' ) === false && strpos( wp_json_encode( $indexed ), 'external.png' ) !== false, 'AIOSEO retained a previously visible photo.' );
+		} finally {
+			remove_filter( 'aioseo_sitemap_images', $read, 999 );
+		}
+	}
+	$expect( Documents::read( $indexPost ) === $indexBefore, 'An indexing request changed the editable page or its readable copy.' );
+	$oldHtml    = '<div class="so-content"><section>' . $picture . '<img src="/external.png"></section><section>A sheltered path.</section></div>';
+	$oldGallery = $create( $oldHtml, $embedded );
+	$original   = Documents::read( $oldGallery );
+	$plan       = Conversion::describe( $oldGallery );
 	$expect( isset( $plan['choices']['media'] ) && ! isset( $plan['choices']['refresh'] ), 'A gallery with a newly restricted photo needs a draft.' );
 	$draft = Conversion::run( $oldGallery, 'media', false, $plan['token'] );
 	$expect( $draft && ! is_wp_error( $draft ) && $draft !== $oldGallery && get_post_status( $draft ) === 'draft', 'A partial gallery could not be rebuilt in a separate draft.' );
@@ -258,7 +353,8 @@ try {
 			'post_password' => '',
 		)
 	);
-	$again       = $report();
+	$again = $report();
+	$expect( strpos( Seo::media( '', $indexPost ), 'dunes' ) !== false && Documents::read( $indexPost ) === $indexBefore, 'A public photo did not return to the media index after the parent was unlocked.' );
 	$galleryHtml = $publicCopy( $nestedGallery );
 	$expect( substr_count( $galleryHtml, '<img' ) === 2 && strpos( $galleryHtml, 'Cliff edge' ) !== false, 'A public photo did not return with its custom description.' );
 	$expect( $publicCopy( $legacyGallery ) === Portable::safe( $legacyBody ), 'A restored old gallery changed its original image links or captions.' );

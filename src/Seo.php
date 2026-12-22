@@ -52,11 +52,11 @@ final class Seo {
 	}
 
 	/** Preserve non-layout siblings without firing unrelated dynamic block callbacks. */
-	private static function blocks( array $blocks, bool $static, array $overrides = array() ): array {
+	private static function blocks( array $blocks, bool $static, array &$excluded, array $overrides = array() ): array {
 		foreach ( $blocks as $index => $block ) {
 			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
 				if ( ! empty( $block['innerBlocks'] ) ) {
-					$blocks[ $index ]['innerBlocks'] = self::blocks( $block['innerBlocks'], $static, $block['soOverrides'] ?? $overrides );
+					$blocks[ $index ]['innerBlocks'] = self::blocks( $block['innerBlocks'], $static, $excluded, $block['soOverrides'] ?? $overrides );
 				} elseif ( $overrides ) {
 					$blocks[ $index ] = IndexPatterns::bind( $block, $overrides );
 				}
@@ -65,7 +65,7 @@ final class Seo {
 			$data = Layout::validate( Layout::decode( $block['attrs']['panelsData'] ?? null ), true );
 			if ( $data ) {
 				$key              = $block['attrs']['builder_id'] ?? wp_unique_id( 'seo-' );
-				$value            = self::layout( $data, $key, $static );
+				$value            = self::layout( $data, $key, $static, $excluded );
 				$blocks[ $index ] = array(
 					'blockName'    => null,
 					'attrs'        => array(),
@@ -78,17 +78,17 @@ final class Seo {
 		return $blocks;
 	}
 
-	private static function layout( array $data, $key, bool $static ): string {
+	private static function layout( array $data, $key, bool $static, array &$excluded ): string {
 		if ( $static ) {
 			return Portable::layout( $data );
 		}
 		$renderer = Plugin::renderer();
 		$html     = $renderer->render( $renderer->canonicalize_layout_id( $key ), false, $data, $tree, true );
-		return $html !== '' ? $html : Portable::layout( $data );
+		return MediaReview::indexImages( $data, $html !== '' ? $html : Portable::layout( $data ), $excluded );
 	}
 
 	/** Use live widget HTML only when requested for media discovery in a saved public layout. */
-	private static function document( $post, bool $static ) {
+	private static function document( $post, bool $static, array &$excluded = array() ) {
 		if ( ! self::readable( $post, $static ) ) {
 			return null;
 		}
@@ -110,9 +110,9 @@ final class Seo {
 			$GLOBALS['post']                             = $post;
 			$GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] = true;
 			if ( $classic ) {
-				return self::layout( $classic, $post->ID, $static );
+				return self::layout( $classic, $post->ID, $static, $excluded );
 			}
-			return serialize_blocks( self::blocks( $blocks, $static ) );
+			return serialize_blocks( self::blocks( $blocks, $static, $excluded ) );
 		} finally {
 			unset( self::$reading[ $post->ID ] );
 			foreach ( $bindings as $name ) {
@@ -138,8 +138,9 @@ final class Seo {
 		return $context instanceof \WP_Post ? $context : get_post( $id );
 	}
 
-	public static function media( $content, $post ) {
-		return self::document( self::post( $post ), false ) ?? $content;
+	public static function media( $content, $post, array &$excluded = array() ) {
+		$excluded = array();
+		return self::document( self::post( $post ), false, $excluded ) ?? $content;
 	}
 
 	public static function analysis( $content, $context = null ) {

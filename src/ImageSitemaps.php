@@ -3,7 +3,8 @@ namespace SiteOrigin\Panels;
 
 /** Supplement each provider's image list without writing to its index. */
 final class ImageSitemaps {
-	private static $rankPost = 0;
+	private static $rankPost     = 0;
+	private static $rankExcluded = array();
 
 	/** Yoast first scans raw HTML, before providing a post ID. Skip known
 	 * Layout mirrors here so a migrated site does not also list the old URL.
@@ -21,20 +22,30 @@ final class ImageSitemaps {
 
 	/** Rank Math parses this HTML and calls the list filter immediately afterwards. */
 	public static function rankContent( $content, $id ) {
-		$page           = Seo::post( $id );
-		$markup         = Seo::media( null, $page );
-		self::$rankPost = $markup !== null ? (int) $page->ID : 0;
+		$page     = Seo::post( $id );
+		$excluded = array();
+		$markup   = Seo::media( null, $page, $excluded );
+		if ( $excluded && $markup ) {
+			foreach ( self::sources( $markup ) as $src ) {
+				unset( $excluded[ MediaReview::address( self::url( $src ) ) ] );
+			}
+		}
+		self::$rankPost     = $markup !== null ? (int) $page->ID : 0;
+		self::$rankExcluded = $excluded;
 		return $markup ?? $content;
 	}
 
 	/** Keep distinct provider metadata, even if two descriptions share an image. */
 	public static function rankImages( $list, $id ) {
-		$rendered       = self::$rankPost;
-		self::$rankPost = 0;
-		$id             = Layout::positiveInt( $id->ID ?? $id, true );
-		if ( ! $rendered || $rendered !== $id || ! is_array( $list ) || count( $list ) < 2 ) {
+		$rendered           = self::$rankPost;
+		$excluded           = self::$rankExcluded;
+		self::$rankPost     = 0;
+		self::$rankExcluded = array();
+		$id                 = Layout::positiveInt( $id->ID ?? $id, true );
+		if ( ! $rendered || $rendered !== $id || ! is_array( $list ) ) {
 			return $list;
 		}
+		$list = self::withoutExcluded( $list, $excluded );
 		$seen = array();
 		foreach ( $list as $key => $image ) {
 			$url = is_array( $image ) ? ( $image['src'] ?? null ) : null;
@@ -90,8 +101,22 @@ final class ImageSitemaps {
 		return ! empty( $parts['host'] ) && ! isset( $parts['user'] ) && ! isset( $parts['pass'] ) ? $url : '';
 	}
 
-	private static function imageUrls( $post ): array {
-		$html = Seo::media( '', $post );
+	/** Only remove an exact attachment URL. Preserve unrelated provider entries and metadata. */
+	private static function withoutExcluded( array $items, array $excluded ): array {
+		if ( ! $excluded ) {
+			return $items;
+		}
+		foreach ( $items as $key => $entry ) {
+			$raw = is_array( $entry ) ? ( $entry['src'] ?? null ) : $entry;
+			if ( isset( $excluded[ MediaReview::address( self::url( $raw ) ) ] ) ) {
+				unset( $items[ $key ] );
+			}
+		}
+		return $items;
+	}
+
+	private static function imageUrls( $post, array &$excluded ): array {
+		$html = Seo::media( '', $post, $excluded );
 		if ( ! $html ) {
 			return array();
 		}
@@ -105,21 +130,31 @@ final class ImageSitemaps {
 		foreach ( self::sources( $html ) as $raw ) {
 			$url = self::url( $raw );
 			if ( $url ) {
+				// A separate native block may legitimately use the same URL.
+				unset( $excluded[ MediaReview::address( $url ) ] );
 				$urls[ $url ] = $url;
 			}
 		}
 		return $urls;
 	}
 
-	/** AIOSEO already renders blocks. Supplement only a missing or partial classic mirror. */
+	/** AIOSEO already renders blocks. For mixed pages reconcile stale entries
+	 * only. Supplement a missing or partial mirror on Classic pages. */
 	public static function classicImages( $list, $row ) {
 		$id = Layout::positiveInt( $row->ID ?? null, true );
-		if ( ! is_array( $list ) || ! $id || ! Sources::classic( $id ) ) {
+		if ( ! is_array( $list ) || ! $id ) {
 			return $list;
 		}
 		// Scheduled scans pass a partial row. Resolve the full post for visibility.
-		$urls = self::imageUrls( get_post( $id ) );
-		if ( ! $urls ) {
+		$page    = get_post( $id );
+		$classic = Sources::classic( $id );
+		if ( ! $classic && ( ! $list || ! Sources::hasLayout( $page->post_content ?? '' ) ) ) {
+			return $list;
+		}
+		$excluded = array();
+		$urls     = self::imageUrls( $page, $excluded );
+		$list     = self::withoutExcluded( $list, $excluded );
+		if ( ! $classic || ! $urls ) {
 			return $list;
 		}
 		$helper = function_exists( 'aioseo' ) ? ( aioseo()->helpers ?? null ) : null;
@@ -137,19 +172,33 @@ final class ImageSitemaps {
 		return $list;
 	}
 
+	private static function xmlPath( string $value ): string {
+		$raw = preg_replace( '~^<!\[CDATA\[(.*)\]\]>$~s', '$1', trim( $value ) );
+		return MediaReview::address( self::url( wp_specialchars_decode( $raw, ENT_QUOTES ) ) );
+	}
+
+	/** SEOPress may drop this site's explicit port. Never guess a foreign host. */
+	private static function localAlias( string $path, array $site ): string {
+		if ( isset( $site['port'] ) && wp_parse_url( $path, PHP_URL_PORT ) === $site['port'] && wp_parse_url( $path, PHP_URL_HOST ) === $site['host'] ) {
+			return str_replace( '://' . $site['host'] . ':' . $site['port'] . '/', '://' . $site['host'] . '/', $path );
+		}
+		return '';
+	}
+
 	/** SEOPress sends the current URL fragment just before closing its <url> tag. */
 	public static function xmlImages( $xml, $page ) {
 		$id = Layout::positiveInt( $page->ID ?? $page, true );
 		if ( ! is_string( $xml ) || $xml === '' || ! $id || get_post_meta( $id, '_seopress_robots_imageindex', true ) === 'yes' ) {
 			return $xml;
 		}
-		$urls = self::imageUrls( get_post( $id ) );
-		if ( ! $urls ) {
+		$excluded = array();
+		$urls     = self::imageUrls( get_post( $id ), $excluded );
+		if ( ! $urls && ! $excluded ) {
 			return $xml;
 		}
 		$wanted  = array();
 		$aliases = array();
-		$site    = wp_parse_url( home_url() );
+		$site    = (array) wp_parse_url( home_url() );
 		foreach ( $urls as $url ) {
 			$value = self::url( apply_filters( 'seopress_sitemaps_single_img_url', $url ) );
 			$path  = preg_replace( '~[?#].*$~', '', $value );
@@ -157,20 +206,42 @@ final class ImageSitemaps {
 				continue;
 			}
 			$wanted[ $path ] = true;
-			// SEOPress can drop an explicit port when rebuilding the URL.
-			// Only repair a match to this site's own image.
-			if ( isset( $site['port'] ) && wp_parse_url( $path, PHP_URL_PORT ) === $site['port'] && wp_parse_url( $path, PHP_URL_HOST ) === $site['host'] ) {
-				$aliases[ str_replace( '://' . $site['host'] . ':' . $site['port'] . '/', '://' . $site['host'] . '/', $path ) ] = $path;
+			$alias           = self::localAlias( $path, $site );
+			if ( $alias !== '' ) {
+				$aliases[ $alias ] = $path;
 			}
 		}
-		$aliases = array_diff_key( $aliases, $wanted );
-		$offset  = (int) strrpos( $xml, '<url>' );
+		foreach ( array_keys( $excluded ) as $url ) {
+			$alias = self::localAlias( $url, $site );
+			if ( $alias !== '' && ! isset( $wanted[ $alias ] ) ) {
+				$excluded[ $alias ] = true;
+			}
+		}
+		$excluded = array_diff_key( $excluded, $wanted );
+		$aliases  = array_diff_key( $aliases, $wanted );
+		$offset   = (int) strrpos( $xml, '<url>' );
+		$fragment = substr( $xml, $offset );
+		if ( $excluded ) {
+			// A caption describes the removed photo. Keep the rest of this URL
+			// and every preceding page in the sitemap exactly as supplied.
+			$fragment = preg_replace_callback(
+				'~<image:image>.*?</image:image>~s',
+				static function ( $match ) use ( $excluded ) {
+					if ( ! preg_match( '~<image:loc>(.*?)</image:loc>~s', $match[0], $location ) ) {
+						return $match[0];
+					}
+					return isset( $excluded[ self::xmlPath( $location[1] ) ] ) ? '' : $match[0];
+				},
+				$fragment
+			);
+			if ( ! is_string( $fragment ) ) {
+				return $xml;
+			}
+		}
 		$current = preg_replace_callback(
 			'~<image:loc>(.*?)</image:loc>~s',
 			static function ( $match ) use ( &$wanted, $aliases ) {
-				$raw    = preg_replace( '~^<!\[CDATA\[(.*)\]\]>$~s', '$1', trim( $match[1] ) );
-				$source = self::url( wp_specialchars_decode( $raw, ENT_QUOTES ) );
-				$path   = preg_replace( '~[?#].*$~', '', $source );
+				$path = self::xmlPath( $match[1] );
 				if ( isset( $aliases[ $path ], $wanted[ $aliases[ $path ] ] ) ) {
 					$path = $aliases[ $path ];
 					unset( $wanted[ $path ] );
@@ -179,7 +250,7 @@ final class ImageSitemaps {
 				unset( $wanted[ $path ] );
 				return $match[0];
 			},
-			substr( $xml, $offset )
+			$fragment
 		);
 		if ( ! is_string( $current ) ) {
 			return $xml;
@@ -195,13 +266,16 @@ final class ImageSitemaps {
 		if ( ! $post || ! is_array( $list ) ) {
 			return $list;
 		}
-		$seen = array();
+		$excluded = array();
+		$urls     = self::imageUrls( $post, $excluded );
+		$list     = self::withoutExcluded( $list, $excluded );
+		$seen     = array();
 		foreach ( $list as $item ) {
 			if ( is_array( $item ) ) {
 				$seen[ self::url( $item['src'] ?? null ) ] = true;
 			}
 		}
-		foreach ( self::imageUrls( $post ) as $url ) {
+		foreach ( $urls as $url ) {
 			if ( isset( $seen[ $url ] ) ) {
 				continue;
 			}

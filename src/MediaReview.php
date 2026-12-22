@@ -103,7 +103,7 @@ final class MediaReview {
 		}
 	}
 
-	private static function address( string $href ): string {
+	public static function address( string $href ): string {
 		$href = html_entity_decode( trim( $href ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		return preg_replace( '~[?#].*\z~s', '', $href );
 	}
@@ -138,7 +138,7 @@ final class MediaReview {
 					self::add( $classes, $attrs['data-id']['value'] ?? 0 );
 				}
 			}
-			foreach ( array( 'href', 'src', 'poster' ) as $key ) {
+			foreach ( array( 'href', 'src', 'data-src', 'poster' ) as $key ) {
 				if ( isset( $attrs[ $key ]['value'] ) ) {
 					$files[ self::address( $attrs[ $key ]['value'] ) ] = true;
 				}
@@ -225,6 +225,51 @@ final class MediaReview {
 			}
 		}
 		return implode( '', $parts );
+	}
+
+	/**
+	 * A public page may still contain a copy from before the parent of a
+	 * photo was locked. Keep the editor and front end untouched. Pass exact
+	 * file locations to indexers that already parsed the stored HTML.
+	 */
+	public static function indexImages( array $layout, string $html, array &$excluded ): string {
+		$ids = array();
+		self::collect( $layout, $ids, 0 );
+		if ( ! $ids && stripos( $html, 'wp-image-' ) === false ) {
+			return $html;
+		}
+		$parts  = array();
+		$images = array();
+		if ( stripos( $html, '<img' ) !== false ) {
+			$parts = wp_html_split( $html );
+			foreach ( $parts as $index => $tag ) {
+				if ( ! preg_match( '/^<img\s/i', $tag ) ) {
+					continue;
+				}
+				$files   = array();
+				$classes = array();
+				self::references( array( $tag ), $files, $classes );
+				$ids             += $classes;
+				$images[ $index ] = array( $files, $classes );
+			}
+		}
+		$hidden = array();
+		$urls   = array();
+		foreach ( self::restricted( $ids ) as $id ) {
+			$hidden[ $id ] = true;
+			$urls         += self::addresses( $id );
+		}
+		if ( ! $hidden ) {
+			return $html;
+		}
+		$excluded += $urls;
+		foreach ( $images as $index => $image ) {
+			list( $files, $classes ) = $image;
+			if ( array_intersect_key( $classes, $hidden ) || array_intersect_key( $files, $urls ) ) {
+				unset( $parts[ $index ] );
+			}
+		}
+		return $images ? implode( '', $parts ) : $html;
 	}
 
 	/** Return only a decision. Reports must not include attachment details. */
