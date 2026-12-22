@@ -3,18 +3,19 @@
 use SiteOrigin\Panels\BlockSpans;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\TemplateSource;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'edit_theme_options' ) ) {
 	throw new RuntimeException( 'Use a local template editor test account.' );
 }
-$checks    = 0;
-$expect    = static function ( $ok, $message ) use ( &$checks ) {
+$checks      = 0;
+$expect      = static function ( $ok, $message ) use ( &$checks ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( $message );
 	}
 	++$checks;
 };
-$call      = static function ( $method, $route, $parameters = array() ) use ( $expect ) {
+$call        = static function ( $method, $route, $parameters = array() ) use ( $expect ) {
 	$request = new WP_REST_Request( $method, $route );
 	if ( $method === 'GET' ) {
 		$request->set_query_params( $parameters );
@@ -26,7 +27,7 @@ $call      = static function ( $method, $route, $parameters = array() ) use ( $e
 	$expect( in_array( $result->get_status(), array( 200, 201 ), true ), $method . ' ' . $route . ' ' . ( $data['message'] ?? $result->get_status() ) );
 	return $data;
 };
-$document  = array(
+$document    = array(
 	'grids'      => array( array( 'cells' => 1 ) ),
 	'grid_cells' => array(
 		array(
@@ -46,7 +47,7 @@ $document  = array(
 	),
 	'extension'  => json_decode( '{"all":{"0":"Coast","1":{}},"empty":{},"list":[],"steps":[{},{"0":[]}]}' ),
 );
-$make      = static function ( $key ) use ( $document ) {
+$make        = static function ( $key ) use ( $document ) {
 	return get_comment_delimited_block_content(
 		Editor::BLOCK,
 		array(
@@ -56,13 +57,96 @@ $make      = static function ( $key ) use ( $document ) {
 		''
 	);
 };
-$paragraph = '<!-- wp:paragraph --><p>Harbour report</p><!-- /wp:paragraph -->';
-$check     = static function ( $body, $message ) use ( $expect, $document ) {
+$paragraph   = '<!-- wp:paragraph --><p>Harbour report</p><!-- /wp:paragraph -->';
+$check       = static function ( $body, $message ) use ( $expect, $document ) {
 	$layout = BlockSpans::layoutSource( $body );
 	$expect( wp_json_encode( $layout->extension ?? null ) === wp_json_encode( $document['extension'] ), $message . ' changed the layout extension objects.' );
 };
-$removed   = array();
-$owner     = get_current_user_id();
+$removed     = array();
+$owner       = get_current_user_id();
+$patternName = 'so-test/tide-' . wp_generate_uuid4();
+$registered  = function_exists( 'resolve_pattern_blocks' ) && register_block_pattern(
+	$patternName,
+	array(
+		'title'   => 'Tidal chart',
+		'content' => $make( 'from-pattern' ),
+	)
+);
+try {
+	if ( $registered ) {
+		$cycle     = $patternName . '-cycle';
+		$reference = get_comment_delimited_block_content( 'core/pattern', array( 'slug' => $cycle ), '' );
+		$real      = get_comment_delimited_block_content( 'core/pattern', array( 'slug' => $patternName ), '' );
+		$expect(
+			register_block_pattern(
+				$cycle,
+				array(
+					'title'   => 'Cycle',
+					'content' => $reference,
+				)
+			),
+			'Set up a circular pattern.'
+		);
+		try {
+			$expect( ( new TemplateSource() )->expand( $real . $reference, 0 ) === '', 'Discard all hints from a circular pattern.' );
+			$expect( ( new TemplateSource() )->expand( str_repeat( $real, 257 ), 0 ) === '', 'Repeated references have a work limit.' );
+			$expect( ( new TemplateSource() )->expand( $real . str_repeat( 'x', 1048576 ), 0 ) === '', 'Bound the size of a repeated pattern.' );
+			$expect( substr_count( ( new TemplateSource() )->expand( $real . $real, 0 ), 'from-pattern' ) === 2, 'Allow independent occurrences of a named pattern.' );
+		} finally {
+			unregister_block_pattern( $cycle );
+		}
+	}
+	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
+		$entity          = new WP_Block_Template();
+		$entity->id      = get_stylesheet() . '//so-harbour-' . wp_generate_uuid4();
+		$entity->type    = $type;
+		$entity->source  = 'theme';
+		$entity->content = $paragraph;
+		if ( $registered ) {
+			$entity->content .= get_comment_delimited_block_content( 'core/pattern', array( 'slug' => $patternName ), '' );
+		}
+		$entity->content .= $paragraph . $make( 'on-page' );
+		$parsed           = parse_blocks( $entity->content );
+		$expanded         = $registered ? resolve_pattern_blocks( $parsed ) : $parsed;
+		$lossy            = str_replace( 'Harbour report', 'Port ouvert', serialize_blocks( $expanded ) );
+		$record           = array(
+			'id'      => $entity->id,
+			'content' => array( 'raw' => $lossy ),
+		);
+		$lookups          = 0;
+		$lookup           = static function ( $value, $key, $kind ) use ( $entity, &$lookups ) {
+			++$lookups;
+			return $key === $entity->id && $kind === $entity->type ? $entity : $value;
+		};
+		add_filter( 'pre_get_block_template', $lookup, 10, 3 );
+		add_filter( 'pre_get_block_file_template', $lookup, 10, 3 );
+		try {
+			foreach ( array( array( 'wp_id' => 0 ), array( 'wp_id' => '0' ), array() ) as $projection ) {
+				$result = BlockSpans::templateItem( $projection + $record, $type );
+				$fixed  = $result['content']['raw'];
+				$expect( substr_count( $fixed, '"all":{"0":"Coast","1":{}}' ) === ( $registered ? 2 : 1 ), "Container types in $type with no stored post." );
+				$expect( parse_blocks( $fixed ) === parse_blocks( $lossy ) && substr_count( $fixed, 'Port ouvert' ) === 2, 'Preserve translated values and block-hook metadata.' );
+				$expect( ! $registered || strpos( $fixed, 'from-pattern' ) < strpos( $fixed, 'on-page' ), 'Keep the order of layouts supplied by a pattern.' );
+			}
+			$before = $lookups;
+			foreach ( array( 'foreign-theme//page', 'no-theme-id', get_stylesheet() . '//', get_stylesheet() . '//../page', get_stylesheet() . '///page', get_stylesheet() . '//foo//page', get_stylesheet() . "//pa\0ge" ) as $unrelated ) {
+				$test = array( 'id' => $unrelated ) + $record;
+				$expect( BlockSpans::templateItem( $test, $type ) === $test, 'Ignore unrelated files.' );
+			}
+			$expect( BlockSpans::templateItem( $record, 'page' ) === $record, 'Only process template and template part controllers.' );
+			wp_set_current_user( 0 );
+			$expect( BlockSpans::templateItem( $record, $type ) === $record && $before === $lookups, 'No theme lookups for invalid entities or a logged-out visitor.' );
+		} finally {
+			wp_set_current_user( $owner );
+			remove_filter( 'pre_get_block_template', $lookup, 10 );
+			remove_filter( 'pre_get_block_file_template', $lookup, 10 );
+		}
+	}
+} finally {
+	if ( $registered ) {
+		unregister_block_pattern( $patternName );
+	}
+}
 try {
 	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
 		$base   = '/wp/v2/' . get_post_type_object( $type )->rest_base;

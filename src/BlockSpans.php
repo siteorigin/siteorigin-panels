@@ -202,7 +202,7 @@ final class BlockSpans {
 		return $response;
 	}
 
-	/** Restore only the JSON types of surviving Layout blocks on saved templates. */
+	/** Restore only the JSON types of surviving Layout blocks on templates and parts. */
 	public static function templateItem( $item, string $type ) {
 		if ( ! is_array( $item ) || ! is_array( $item['content'] ?? null ) ) {
 			return $item;
@@ -211,17 +211,15 @@ final class BlockSpans {
 		if ( ! is_string( $body ) || ! Sources::hasLayout( $body ) ) {
 			return $item;
 		}
-		$id = $item['wp_id'] ?? null;
-		// A request for just content.raw can omit wp_id. WordPress retains
-		// the theme-qualified entity ID, which also disambiguates child themes.
-		if ( $id === null && is_string( $item['id'] ?? null ) && strpos( $item['id'], '//' ) > 0 ) {
-			$template = get_block_template( $item['id'], $type );
-			$id       = $template->wp_id ?? null;
-		}
-		$id   = Layout::positiveInt( $id );
-		$post = $id ? get_post( $id ) : null;
-		if ( $post && $post->post_type === $type && current_user_can( 'edit_post', $id ) ) {
-			$item['content']['raw'] = self::restoreMaps( $post->post_content, $body );
+		$source = TemplateSource::read( $item, $type );
+		if ( $source !== '' && $source !== $body ) {
+			// Only look up registered patterns when WordPress has supplied
+			// more layouts than the original template contains directly.
+			if ( function_exists( 'resolve_pattern_blocks' ) && ( strpos( $source, 'wp:pattern' ) !== false || strpos( $source, 'wp:core/pattern' ) !== false ) &&
+				count( self::attributes( $source ) ) < count( self::attributes( $body ) ) ) {
+				$source = ( new TemplateSource() )->expand( $source, strlen( $body ) );
+			}
+			$item['content']['raw'] = self::restoreMaps( $source, $body );
 		}
 		return $item;
 	}

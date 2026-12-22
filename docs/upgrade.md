@@ -9,6 +9,8 @@ Work on a copy of the site with local mail delivery and scheduled integrations d
 3. In **Tools → Page Builder**, review a page by ID, then create a draft. The **Convert layout** action on the post list opens the same screen. Exercise two edits in both editors and reopen the draft after each save. Check unaffected widgets and inspect changes to reusable layouts separately.
 4. Deactivate the plugins on the copy and check actual visitor output. Reactivate them before editing. Legacy self-closing Layout blocks have no portable HTML until they are saved with a readable copy. Check warnings for forms, live queries, unavailable widgets and widgets that have no static equivalent.
 
+On a block theme, include a template and a template part that have never been customized. Edit a neighboring paragraph, save, reopen and compare the widget settings. Include a named pattern with a Layout if the theme provides one. The Site Editor may expand patterns, attach metadata and translate text on the first read. Page Builder consults the active theme and WordPress pattern registry only to recover JSON object shapes for matching layouts. Check customizations separately after saving.
+
 If the conversion screen reports that the page changed, reopen the latest page and review it again. A widget extension can save a newer edit while preparing the conversion. On a network, make sure any integration that visits another site returns to the original site before its callback finishes. A review belongs to the site, page and account that opened it.
 
 ### Keep the old layout or preview the new styles
