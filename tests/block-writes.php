@@ -84,11 +84,21 @@ $expect( BlockInputs::repair( $escaped ) === $query, 'Undo one core ampersand pa
 $expect( BlockInputs::repair( $escaped, $escaped ) === $escaped, 'Authored entities survive unchanged' );
 $expect( BlockInputs::repair( '<p>Salt &amp; pepper</p>' ) === '<p>Salt &amp; pepper</p>', 'Never decode HTML in a rich text field' );
 $expect( BlockInputs::repair( 'A &amp;amp; B' ) === 'A &amp; B', 'Undo only a single pass' );
-$make   = static function ( $data ) {
+$make  = static function ( $data ) {
 	return get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $data ), '' );
 };
-$left   = "<!-- wp:group { \"className\" : \"unrelated\" } -->\n<div class=\"wp-block-group unrelated\">\n<!-- wp:paragraph { \"align\" : \"left\" } -->\n<p>Sand &amp; sea</p>\n<!-- /wp:paragraph -->\n";
-$right  = "\n<!-- wp:separator  { \"opacity\" : \"css\" } /-->\n</div>\n<!-- /wp:group -->";
+$left  = "<!-- wp:group { \"className\" : \"unrelated\" } -->\n<div class=\"wp-block-group unrelated\">\n<!-- wp:paragraph { \"align\" : \"left\" } -->\n<p>Sand &amp; sea</p>\n<!-- /wp:paragraph -->\n";
+$right = "\n<!-- wp:separator  { \"opacity\" : \"css\" } /-->\n</div>\n<!-- /wp:group -->";
+// A paired Layout inside a Group can precede a self-closing one. Core 6.9
+// also reports the paired block's HTML as a match for its parent's name.
+$paired   = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $doc ), '<p>海岸 · Kogel Bay</p>' );
+$empty    = $make( $doc );
+$compound = $left . $paired . $empty . $right;
+$expect( BlockSpans::collapse( $compound, array( true, null ) ) === $left . $empty . $empty . $right, 'A paired Layout occupies one position even with non-ASCII inner HTML.' );
+$unchanged                    = parse_blocks( $compound );
+$changed                      = $unchanged;
+$changed[0]['innerBlocks'][2] = parse_blocks( $paired )[0];
+$expect( BlockSpans::rewrite( $compound, $unchanged, $changed ) === $left . $paired . $paired . $right, 'An adjacent Layout can change without normalizing the original Group or its first Layout.' );
 $widget = new SiteOrigin_Test_Query_Widget();
 register_widget( $widget );
 $owner     = get_current_user_id();

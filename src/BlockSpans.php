@@ -24,7 +24,12 @@ final class BlockSpans {
 	private static function delimiters( string $body ): \Generator {
 		if ( class_exists( 'WP_Block_Processor' ) ) {
 			$scanner = new \WP_Block_Processor( $body );
-			while ( $scanner->next_delimiter( Editor::BLOCK ) ) {
+			// In WordPress 6.9 the name-filtered scan can include inner HTML.
+			// Scan real delimiters first so one saved copy occupies one slot.
+			while ( $scanner->next_delimiter() ) {
+				if ( $scanner->get_block_type() !== Editor::BLOCK ) {
+					continue;
+				}
 				$range = $scanner->get_span();
 				yield array( $scanner->get_delimiter_type(), $range->start, $range->length );
 			}
