@@ -327,29 +327,17 @@ class Abilities {
 		if ( ! is_int( $key ) || ( $blocks[ $key ]['blockName'] ?? null ) !== Editor::BLOCK ) {
 			return new \WP_Error( 'block_index_not_found', __( 'The selected layout is no longer present.', 'siteorigin-panels' ) );
 		}
-		$before         = $blocks;
-		$attrs          = $blocks[ $key ]['attrs'];
-		$kept           = array();
-		$objects        = array();
-		$stored         = Layout::decode( $attrs['panelsData'] ) ?: array();
-		$next           = $this->input( $panels_data, $objects, $stored );
-		$data           = Blocks::prepareAbility( $next, $stored, $post, $index, $kept, $objects );
+		$before  = $blocks;
+		$attrs   = $blocks[ $key ]['attrs'];
+		$kept    = array();
+		$objects = array();
+		$stored  = Layout::decode( $attrs['panelsData'] ) ?: array();
+		$next    = $this->input( $panels_data, $objects, $stored );
+		$data    = Blocks::prepareAbility( $next, $stored, $post, $index, $kept, $objects );
+		BeforeWrite::run( $data, $id, 'block', $index );
 		$blocks[ $key ] = Blocks::block( $data, $attrs, Audience::document( $id ) );
 		$serialized     = BlockSpans::rewrite( $post->post_content, $before, $blocks );
-		if ( ! current_user_can( 'unfiltered_html' ) ) {
-			$guarded = parse_blocks( wp_kses_post( $serialized ) );
-			foreach ( $kept as $i => $widget ) {
-				if ( ( $guarded[ $key ]['attrs']['panelsData']['widgets'][ $i ] ?? null ) !== $widget ) {
-					return new \WP_Error(
-						'siteorigin_panels_layout_update_needs_unfiltered_html',
-						__( 'This update would alter existing markup. Ask an administrator to save the layout.', 'siteorigin-panels' ),
-						array( 'status' => 403 )
-					);
-				}
-			}
-		}
-		BeforeWrite::run( $data, $id, 'block', $index );
-		$result = Blocks::storePrepared( $id, $serialized );
+		$result         = Blocks::storePrepared( $id, $serialized );
 		if ( is_wp_error( $result ) || $result !== $id ) {
 			return new \WP_Error( 'block_write_failed', __( 'WordPress could not save the Layout block.', 'siteorigin-panels' ) );
 		}

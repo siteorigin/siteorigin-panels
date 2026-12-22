@@ -29,7 +29,8 @@ class StyleFields {
 		return $valid;
 	}
 
-	private static function cleanChanges( $before, $after, int $depth = 0 ) {
+	/** @internal Recheck fields supplied by a style or post content filter. */
+	public static function cleanChanges( $before, $after, int $depth = 0 ) {
 		if ( ! is_array( $after ) || ! is_array( $before ) || $depth > 64 ) {
 			return Widgets::clean( $after );
 		}

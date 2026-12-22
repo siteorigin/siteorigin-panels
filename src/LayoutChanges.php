@@ -38,7 +38,7 @@ final class LayoutChanges {
 				$input = BeforeWrite::detach( $filtered );
 			}
 		}
-		$data = Layout::forWrite( $input, $old );
+		$data = $storage === 'block' ? AbilityBlock::validate( $input, $old ) : Layout::forWrite( $input, $old );
 		if ( ! $data ) {
 			throw new \InvalidArgumentException( __( 'A layout requires grids and grid_cells with a valid row and cell for each widget.', 'siteorigin-panels' ) );
 		}

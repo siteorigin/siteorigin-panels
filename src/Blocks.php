@@ -454,7 +454,10 @@ class Blocks {
 	public static function prepareAbility( array $next, array $old, $post, int $index, array &$kept, array $objects = array() ): array {
 		$report = new BlockReport();
 		try {
-			return LayoutChanges::prepare( $next, $old, $post, 'block', $kept, $report, $objects );
+			$data = LayoutChanges::prepare( $next, $old, $post, 'block', $kept, $report, $objects );
+			$data = AbilityBlock::stored( $data, $old, $post->ID, $kept );
+			$report->snapshot( $data );
+			return $data;
 		} finally {
 			$report->finish( $post->ID, 'ability', $index );
 		}
@@ -464,6 +467,9 @@ class Blocks {
 		$attrs = $block['attrs'] ?? array();
 		$input = Layout::decode( $attrs['panelsData'] ?? null );
 		if ( ! $input ) {
+			if ( $input === array() && $this->find_layout_block( $block ) ) {
+				BeforeWrite::run( array(), $post_id, 'block', $block_index );
+			}
 			return $block;
 		}
 		$kept = array();
