@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
 import {
 	control,
+	clipboardEvent,
 	dialog,
 	textbox,
 	apply,
@@ -293,6 +294,73 @@ test(
 				? (await getBlocks(page))[0].attributes.panelsData
 				: await layout(page);
 			assert.deepEqual(await inspect(stored.widgets[0].text), expected);
+		}
+	},
+);
+
+test(
+	'Pasting into a Text widget preserves the selection on unsupported data and treats pasted text literally',
+	{ skip, timeout: 79000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').click();
+			const modal = dialog(page);
+			await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+			const text = textbox(page, 'Text');
+			await control(modal, 'HTML').click();
+			const original = '<p>Harbour <em>ferry</em> returns</p>';
+			await text.fill(original);
+			await control(modal, 'Visual').click();
+			const selection = () =>
+				text.evaluate((node) => String(node.ownerDocument.getSelection()));
+			await text.evaluate((node) => {
+				node.focus();
+				const range = document.createRange();
+				range.setStart(node.firstChild, 0);
+				range.setEnd(node.firstChild, 7);
+				const sel = node.ownerDocument.getSelection();
+				sel.removeAllRanges();
+				sel.addRange(range);
+			});
+			assert.equal(await selection(), 'Harbour');
+			const outer = block ? await getBlocks(page) : await layout(page);
+			const status = modal.getByRole('status').filter({ hasText: 'no plain text to paste' });
+			for (const formats of [
+				{ 'application/x-editor-attachment': 'opaque' },
+				{ 'text/plain': '', 'text/html': '<br>' },
+				{ 'text/html': '<b>Formatted content only</b>' },
+			]) {
+				const pasted = await clipboardEvent(text, 'paste', formats);
+				assert.equal(pasted.prevented, true);
+				await status.waitFor();
+				assert.equal(await text.textContent(), 'Harbour ferry returns');
+				assert.equal(await selection(), 'Harbour');
+			}
+			await clipboardEvent(text, 'paste', {
+				'text/plain': 'North\r\nCafé & coast',
+				'text/html': '<strong>Ignored formatting</strong>',
+			});
+			await page.keyboard.type('!');
+			await status.waitFor({ state: 'hidden' });
+			await control(modal, 'HTML').click();
+			assert.equal(
+				await text.inputValue(),
+				'<p>North<br>Café &amp; coast! <em>ferry</em> returns</p>',
+			);
+			assert.deepEqual(block ? await getBlocks(page) : await layout(page), outer);
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			const saved = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			assert.equal(
+				saved.widgets[0].text,
+				'<p>North<br>Café &amp; coast! <em>ferry</em> returns</p>',
+			);
 		}
 	},
 );

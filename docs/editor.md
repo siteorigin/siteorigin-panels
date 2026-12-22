@@ -34,6 +34,8 @@ If the editor cannot place a widget or read a layout, choose **Download original
 
 In a Text widget, **Visual** handles plain text, simple inline formatting and a single plain paragraph. Editing the words keeps the original paragraph tags. **HTML** shows the source and remains available for richer markup, including multiple paragraphs, styles and custom attributes.
 
+**Visual** pastes plain text. If your clipboard only contains a file, image or formatted item with no plain text, the selection stays in place. Use **HTML** to paste source markup you have copied as text.
+
 To change a link, put the cursor inside it and press **Ctrl+K** or **Command+K**. Editing the URL keeps its title, target and relationship attributes. **Unlink** keeps the words and removes the link under the cursor, even when another link touches it.
 
 Older plain Text widgets have an **Automatically add paragraphs** checkbox. WordPress manages paragraph formatting for widgets saved in its visual mode. Switching between **Visual** and **HTML** in Page Builder keeps the widget’s existing paragraph setting.

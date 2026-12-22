@@ -162,6 +162,31 @@ export const getBlocks = (page) =>
 	page.evaluate(() => wp.data.select('core/block-editor').getBlocks());
 export const post = async (page, id) =>
 	page.evaluate((id) => wp.apiFetch({ path: '/wp/v2/pages/' + id + '?context=edit' }), id);
+/** Send the platform event through the active WordPress editor without
+ * reading or replacing the device clipboard. Use the control's own realm
+ * because the post canvas can be in an iframe. */
+export function clipboardEvent(target, type, values = {}) {
+	return target.evaluate(
+		(node, { type, values }) => {
+			const view = node.ownerDocument.defaultView;
+			const data = new view.DataTransfer();
+			for (const [mime, value] of Object.entries(values)) data.setData(mime, value);
+			const event = new view.ClipboardEvent(type, {
+				bubbles: true,
+				cancelable: true,
+				clipboardData: data,
+			});
+			node.dispatchEvent(event);
+			return {
+				prevented: event.defaultPrevented,
+				plain: data.getData('text/plain'),
+				html: data.getData('text/html'),
+			};
+		},
+		{ type, values },
+	);
+}
+
 export async function insert(page, attributes = {}) {
 	await page.evaluate(
 		({ name, attributes, title }) => {

@@ -149,6 +149,7 @@ function Visual({
 	const typing = useRef<Mark[] | null>(null);
 	const [marks, mark] = useState<Mark[]>([]);
 	const [link, editLink] = useState<string | null>(null);
+	const [emptyPaste, setEmptyPaste] = useState(false);
 	const undo = useRef<Snapshot[]>([]);
 	const redo = useRef<Snapshot[]>([]);
 	const rich = wp.richText;
@@ -242,6 +243,7 @@ function Visual({
 	}, [formatted]);
 
 	function save(html: string, where?: Selection) {
+		if (emptyPaste) setEmptyPaste(false);
 		const source = breaks.current ? html : html.replace(/<br\s*\/?>/gi, '\n');
 		if (source === value) {
 			if (where) restore(where);
@@ -428,8 +430,15 @@ function Visual({
 				onPasteCapture={(event) => {
 					event.preventDefault();
 					event.stopPropagation();
+					// RichText interprets inserting an empty string as deleting
+					// the range. An image or HTML-only item has no plain text.
+					const text = event.clipboardData?.getData('text/plain');
+					if (!text) {
+						setEmptyPaste(true);
+						return;
+					}
 					capture();
-					insert(event.clipboardData.getData('text/plain'));
+					insert(text.replace(/\r\n?/g, '\n'));
 				}}
 				onDropCapture={(event) => {
 					event.preventDefault();
@@ -452,6 +461,14 @@ function Visual({
 					}}
 				/>
 			</div>
+			{emptyPaste && (
+				<Message>
+					{wp.i18n.__(
+						'The clipboard has no plain text to paste. Your text is unchanged.',
+						'siteorigin-panels',
+					)}
+				</Message>
+			)}
 		</div>
 	);
 }
