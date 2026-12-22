@@ -189,4 +189,6 @@ $legacy = require __DIR__ . '/access/legacy.php';
 $legacy( $layout, $expect );
 $blocks = require __DIR__ . '/access/blocks.php';
 $blocks( $layout, $expect );
+$queried = require __DIR__ . '/access/queried.php';
+$queried( $layout, $expect );
 WP_CLI::success( "$checks document access checks passed." );

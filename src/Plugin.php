@@ -64,6 +64,7 @@ class Plugin {
 		add_action( 'wp_head', array( $output, 'print_inline_css' ), 99 );
 		add_action( 'switch_blog', array( $output, 'switchSite' ), 10, 3 );
 		add_action( 'wp_footer', array( $output, 'print_inline_css' ), 19 );
+		add_action( 'before_delete_post', array( DocumentAccess::class, 'deleting' ), 10, 2 );
 		add_filter( 'the_content', array( DocumentAccess::class, 'beforeBlocks' ), 0 );
 		// Replace the stored copy before core expands shortcodes at 11. Themes
 		// also append to the rendered layout at the default priority.

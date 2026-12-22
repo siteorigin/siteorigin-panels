@@ -8,6 +8,17 @@ namespace SiteOrigin\Panels;
 final class DocumentAccess {
 	const EMPTY_EXCERPT = '<!-- siteorigin-panels-withheld -->';
 
+	private static $removed = array();
+
+	/** Preserve ownership while core deletes the layout metadata. A theme
+	 * may still have the query result when it renders its loop or header. */
+	public static function deleting( $id, $post = null ) {
+		if ( $post instanceof \WP_Post && $id > 0 && 'revision' !== $post->post_type &&
+			( metadata_exists( 'post', $id, 'panels_data' ) || IndexPatterns::hasLayout( $post->post_content ) ) ) {
+			self::$removed[ get_current_blog_id() ][ $id ] = true;
+		}
+	}
+
 	/** Restrict the early WordPress filters to pages that include our content.
 	 * A theme can pass an earlier WP_Post, or request a different loop's post. */
 	private static function withheld( $post ): bool {
@@ -15,7 +26,10 @@ final class DocumentAccess {
 			return false;
 		}
 		$current = get_post( $post->ID );
-		if ( ! $current || ( $current->post_status === 'publish' && $current->post_password === '' && ! metadata_exists( 'post', $post->ID, 'siteorigin_premium_meta' ) ) ||
+		if ( ! $current ) {
+			return isset( self::$removed[ get_current_blog_id() ][ $post->ID ] );
+		}
+		if ( ( $current->post_status === 'publish' && $current->post_password === '' && ! metadata_exists( 'post', $post->ID, 'siteorigin_premium_meta' ) ) ||
 			self::visible( $current ) ) {
 			return false;
 		}
@@ -109,6 +123,20 @@ final class DocumentAccess {
 	/** Password cookies can authorize an ordinary request, never a shared index. */
 	public static function visible( \WP_Post $post, bool $shared = false ): bool {
 		$shared = $shared || Seo::indexing() || doing_action( 'wpseo_head' );
+		// A WP_Post from a theme can predate a visibility change. Keep stricter
+		// restrictions on previews, including virtual posts with no stored row.
+		$current = $post->ID > 0 ? get_post( $post->ID ) : null;
+		if ( ! $current && isset( self::$removed[ get_current_blog_id() ][ $post->ID ] ) ) {
+			return false;
+		}
+		if ( $current && ( $current->post_status !== $post->post_status || $current->post_password !== $post->post_password ||
+			$current->post_type !== $post->post_type ) && ! self::readable( $current, $shared ) ) {
+			return false;
+		}
+		return self::readable( $post, $shared );
+	}
+
+	private static function readable( \WP_Post $post, bool $shared ): bool {
 		$status = get_post_status_object( get_post_status( $post ) );
 		if ( ( ! $status || ! $status->public ) && ( $shared || ! current_user_can( 'read_post', $post->ID ) ) ) {
 			return false;

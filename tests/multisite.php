@@ -8,6 +8,7 @@ use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\BlockStyles;
 use SiteOrigin\Panels\Conversion;
 use SiteOrigin\Panels\CssMode;
+use SiteOrigin\Panels\DocumentAccess;
 use SiteOrigin\Panels\Drafts;
 use SiteOrigin\Panels\Plugin;
 use SiteOrigin\Panels\Rollback;
@@ -140,6 +141,7 @@ try {
 	$sidebar   = Sidebars::single();
 	$classic   = wp_insert_post(
 		array(
+			'import_id'   => max( $top(), $visit( $second, $top ) ) + 2,
 			'post_type'   => 'page',
 			'post_title'  => 'Sidebar test',
 			'post_status' => 'draft',
@@ -166,6 +168,8 @@ try {
 		);
 		$expect( isset( wp_get_sidebars_widgets()[ $key ] ), 'Restore the original sidebar registration.' );
 		$expect( $instance() === 'shared-layout-so-2', 'Resume the previous block style scope.' );
+		$virtual              = clone get_post( $classic );
+		$virtual->post_status = 'publish';
 	} finally {
 		$GLOBALS['wp_query'] = $old_query;
 		$sidebar->reset();
@@ -173,6 +177,14 @@ try {
 			wp_delete_post( $classic, true );
 		}
 	}
+	$expect( ! DocumentAccess::visible( $virtual ), 'Retire the original layout after its deletion.' );
+	$visit(
+		$second,
+		static function () use ( $virtual, $expect ) {
+			$expect( ! get_post( $virtual->ID ) && DocumentAccess::visible( $virtual ), 'A virtual page on another site can use the same numeric ID.' );
+		}
+	);
+	$expect( ! DocumentAccess::visible( $virtual ), 'Returning restores the original site’s deletion record.' );
 	$user = wp_insert_user(
 		array(
 			'user_login' => 'network_' . wp_generate_uuid4(),
