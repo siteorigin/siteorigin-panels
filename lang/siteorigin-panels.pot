@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T04:52:10+00:00\n"
+"POT-Creation-Date: 2026-12-22T05:01:08+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1915,7 +1915,7 @@ msgstr ""
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/ReviewedContent.php:166
+#: src/ReviewedContent.php:233
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
