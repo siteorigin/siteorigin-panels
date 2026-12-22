@@ -111,6 +111,8 @@ wp siteorigin-panels convert 15 --to=builder --write --user=operator
 
 Without `--write` the converter reports what it would do. With `--write` it creates a draft by default. Use `--in-place` only after reviewing the draft. Each in-place conversion that changes the page replaces its previous conversion backup. Restore is available while the page body, layout, password and Premium visibility rules match the converted version. If a later change prevents a restore, undo the other tool’s change first or review WordPress revisions. A batch can stop after saving earlier pages. Check the list of saved IDs before retrying.
 
+If a plugin changes the reviewed content during a conversion, Page Builder stops the replacement or discards the changed draft. Check the page, the previous undo and any translation or formatting filters that run on save. Test again on a staging copy before retrying a batch.
+
 | Target | Effect |
 | --- | --- |
 | `block` | Create a SiteOrigin Layout block with the widget data and a readable copy. |

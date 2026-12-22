@@ -41,8 +41,17 @@ try {
 	$doc['extension']               = array( 'unknown' => 'Compatibility data' );
 	$doc['widgets'][0]['extension'] = array( 'some_data' => true );
 	update_post_meta( $draft, 'panels_data', wp_slash( $doc ) );
+	// Exercise an older layout without a portable copy. Even the HTML
+	// conversion must write new post_content, not just remove metadata.
+	wp_update_post(
+		array(
+			'ID'           => $draft,
+			'post_content' => '',
+		)
+	);
 	$before = Documents::read( $draft );
-	$plan   = Conversion::describe( $draft );
+	$expect( $before['content'] === '', 'Start without an HTML copy.' );
+	$plan = Conversion::describe( $draft );
 	$expect( $plan['source'] === 'builder', 'Classic source detected' );
 	$expect( Conversion::run( $draft, 'block', true, $plan['token'] ) === $draft, 'Converted in place' );
 	$block = Documents::read( $draft );
@@ -52,6 +61,76 @@ try {
 	$expect( is_wp_error( Conversion::run( $draft, 'builder', true, $plan['token'] ) ) && Documents::read( $draft ) === $block, 'Stale request declined' );
 	$expect( is_wp_error( Conversion::run( $draft, 'restore' ) ), 'Restore requires explicit target' );
 	$expect( Conversion::run( $draft, 'restore', true ) === $draft && Documents::read( $draft ) === $before, 'One-click rollback' );
+
+	// A plugin can change the reviewed words before or after core checks for
+	// empty content. A successful conversion must still have a usable undo.
+	foreach ( array(
+		array( $draft, 'block' ),
+		array( $draft, 'portable' ),
+		array( $draft, 'refresh' ),
+		array( $id, 'builder' ),
+	) as list( $target, $format ) ) {
+		$original = Documents::read( $target );
+		$undo     = get_post_meta( $target, Documents::BACKUP, true );
+		wp_save_post_revision( $target );
+		$revisions = array_keys( wp_get_post_revisions( $target ) );
+		foreach ( array( 'content_save_pre', 'wp_insert_post_data' ) as $hook ) {
+			$calls  = 0;
+			$change = static function ( $text ) use ( &$calls ) {
+				if ( strpos( $text, 'Moonlit cove' ) !== false ) {
+					++$calls;
+					return str_replace( 'Moonlit cove', 'Another bay', $text );
+				}
+				return $text;
+			};
+			$filter = $hook === 'content_save_pre' ? $change : static function ( $fields, $post ) use ( $change, $target ) {
+				if ( (int) ( $post['ID'] ?? 0 ) === $target ) {
+					$fields['post_content'] = $change( $fields['post_content'] );
+				}
+				return $fields;
+			};
+			add_filter( $hook, $filter, 500, 2 );
+			try {
+				$result = Conversion::run( $target, $format, true );
+			} finally {
+				remove_filter( $hook, $filter, 500 );
+			}
+			$expect( $calls > 0, "Missing filtered content for $format, $hook" );
+			$expect( is_wp_error( $result ), "Accepted changed content for $format, $hook" );
+			$expect( Documents::read( $target ) === $original, "Lost the source for $format, $hook" );
+			$expect( get_post_meta( $target, Documents::BACKUP, true ) === $undo, "Lost the previous undo for $format, $hook" );
+			$expect( array_keys( wp_get_post_revisions( $target ) ) === $revisions, "Created an incomplete revision for $format, $hook" );
+		}
+	}
+	$expect( Conversion::run( $draft, 'restore', true ) === $draft && Documents::read( $draft ) === $block, 'The previous undo still works after a filtered conversion.' );
+	$expect( Conversion::run( $draft, 'restore', true ) === $draft && Documents::read( $draft ) === $before, 'Undo remains reversible.' );
+	foreach ( array(
+		array( $draft, 'block' ),
+		array( $draft, 'portable' ),
+		array( $id, 'builder' ),
+	) as list( $target, $format ) ) {
+		$attempt = 0;
+		$alter   = static function ( $fields, $post ) use ( &$attempt, $target ) {
+			$other = (int) ( $post['ID'] ?? 0 );
+			if ( $other && (int) get_post_meta( $other, '_so_converted_from', true ) === $target && strpos( $fields['post_content'], 'Moonlit cove' ) !== false ) {
+				$attempt                = $other;
+				$fields['post_content'] = 'Another bay';
+			}
+			return $fields;
+		};
+		add_filter( 'wp_insert_post_data', $alter, 500, 2 );
+		try {
+			$result = Conversion::run( $target, $format );
+		} finally {
+			remove_filter( 'wp_insert_post_data', $alter, 500 );
+			if ( $attempt ) {
+				$created[] = $attempt;
+			}
+		}
+		$expect( $attempt && $attempt !== $target, "Missing separate draft for $format" );
+		$expect( is_wp_error( $result ) && ! get_post( $attempt ), "Kept a draft changed by a save filter for $format" );
+		$expect( Documents::read( $draft ) === $before && Documents::read( $id ) === $start, "Draft creation for $format changed the source." );
+	}
 	$copy = Conversion::run( $draft, 'portable' );
 	$expect( ! is_wp_error( $copy ), 'Create independent copy' );
 	$created[] = $copy;

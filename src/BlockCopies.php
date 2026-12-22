@@ -128,41 +128,12 @@ final class BlockCopies {
 
 	/** @internal Only for the result of a copy review or an authorized restore. */
 	public static function storeExact( int $id, string $body ) {
-		$original = get_post_field( 'post_content', $id, 'raw' );
-		$site     = get_current_blog_id();
-		$previous = self::$writing;
-		$changed  = false;
-		// Let core reject the update before writing when content_save_pre
-		// filters (including KSES) changed any part of the proposed document.
-		$check = static function ( $empty, $post ) use ( $site, $id, $body, &$changed ) {
-			if ( get_current_blog_id() === $site && (int) ( $post['ID'] ?? 0 ) === $id && wp_unslash( $post['post_content'] ?? '' ) !== $body ) {
-				$changed = true;
-				return true;
-			}
-			return $empty;
-		};
-		// A later editor or translation filter can still revise the body
-		// after the empty-content check. Leave the previous content in place.
-		$guard = static function ( $data, $post ) use ( $site, $id, $body, $original, &$changed ) {
-			if ( get_current_blog_id() === $site && (int) ( $post['ID'] ?? 0 ) === $id && wp_unslash( $data['post_content'] ?? '' ) !== $body ) {
-				$changed              = true;
-				$data['post_content'] = wp_slash( $original );
-			}
-			return $data;
-		};
-		add_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX, 2 );
-		add_filter( 'wp_insert_post_data', $guard, PHP_INT_MAX, 2 );
-		self::$writing = array( $site, get_current_user_id(), $id, $body );
+		$previous      = self::$writing;
+		self::$writing = array( get_current_blog_id(), get_current_user_id(), $id, $body );
 		try {
-			$result = Blocks::storePrepared( $id, $body );
+			return Blocks::storePrepared( $id, $body );
 		} finally {
 			self::$writing = $previous;
-			remove_filter( 'wp_insert_post_empty_content', $check, PHP_INT_MAX );
-			remove_filter( 'wp_insert_post_data', $guard, PHP_INT_MAX );
 		}
-		if ( $changed ) {
-			return new \WP_Error( 'so_refresh_filtered', __( 'A save filter would have changed the page content. Check the blocks in the editor before refreshing.', 'siteorigin-panels' ) );
-		}
-		return $result;
 	}
 }

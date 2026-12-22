@@ -382,7 +382,16 @@ final class Conversion {
 		} else {
 			$body = $portable;
 		}
+		if ( ! $inPlace ) {
+			$draftBody = $body instanceof Mirror ? $body->html( $target ) : ( $copies ? $copies->html() : $body );
+		}
 		$result = Documents::write( $target, $meta, $body, $inPlace, $format === 'block', false, ClassicMaps::capture( $meta, $source ) );
+		if ( ! $inPlace && ! is_wp_error( $result ) ) {
+			$stored = Documents::read( $target );
+			if ( $stored['content'] !== $draftBody || ! LayoutValues::sameStored( $stored['layout'], $meta ?? '' ) ) {
+				$result = new \WP_Error( 'so_conversion_filtered', __( 'Another save operation changed the conversion draft. The draft was discarded and the source page was kept.', 'siteorigin-panels' ) );
+			}
+		}
 		if ( ! $inPlace && ! is_wp_error( $result ) && ! self::draftMatches( $target, $post ) ) {
 			$result = new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
 		}

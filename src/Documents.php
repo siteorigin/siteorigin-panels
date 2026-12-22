@@ -163,6 +163,15 @@ final class Documents {
 		// have a current revision. Preserve it before changing the metadata.
 		$ok          = false;
 		$metaWritten = false;
+		$undo        = static function () use ( $id, $before, $prior, $metaChanged, &$metaWritten ) {
+			if ( $metaWritten ) {
+				if ( $metaChanged ) {
+					self::meta( $id, $before['layout'] );
+				}
+				ClassicMaps::store( $id, $before['layout'], $prior );
+				$metaWritten = false;
+			}
+		};
 		try {
 			wp_save_post_revision( $id );
 			if ( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) {
@@ -174,18 +183,17 @@ final class Documents {
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
 			if ( $bodyChanged ) {
-				$result = Admin::single()->with_save_guard(
-					static function () use ( $id, $body, $prepared, $mirror, $copies, $restoring ) {
-						if ( $restoring && $prepared ) {
-							return BlockCopies::storeExact( $id, $body );
-						}
-						if ( $mirror ) {
-							return $mirror->store( $id );
-						}
-						if ( $copies ) {
-							return $copies->store( $id );
-						}
-						return $prepared ? Blocks::storePrepared( $id, $body ) :
+				$save     = static function () use ( $id, $body, $prepared, $mirror, $copies, $restoring ) {
+					if ( $restoring && $prepared ) {
+						return BlockCopies::storeExact( $id, $body );
+					}
+					if ( $mirror ) {
+						return $mirror->store( $id );
+					}
+					if ( $copies ) {
+						return $copies->store( $id );
+					}
+					return $prepared ? Blocks::storePrepared( $id, $body ) :
 						wp_update_post(
 							wp_slash(
 								array(
@@ -195,6 +203,11 @@ final class Documents {
 							),
 							true
 						);
+				};
+				$reviewed = $snapshot || $copies || $prepared;
+				$result   = Admin::single()->with_save_guard(
+					static function () use ( $id, $body, $save, $undo, $reviewed ) {
+						return $reviewed ? ReviewedContent::store( $id, $body, $save, $undo ) : $save();
 					}
 				);
 				if ( is_wp_error( $result ) ) {
@@ -210,12 +223,7 @@ final class Documents {
 			return $id;
 		} finally {
 			if ( ! $ok ) {
-				if ( $metaWritten ) {
-					if ( $metaChanged ) {
-						self::meta( $id, $before['layout'] );
-					}
-					ClassicMaps::store( $id, $before['layout'], $prior );
-				}
+				$undo();
 				if ( $snapshot && LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) {
 					if ( $oldBackup === '' ) {
 						delete_post_meta( $id, self::BACKUP );
