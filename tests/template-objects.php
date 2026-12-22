@@ -65,19 +65,20 @@ $removed   = array();
 $owner     = get_current_user_id();
 try {
 	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
-		$base    = '/wp/v2/' . get_post_type_object( $type )->rest_base;
-		$key     = 'so-harbour-' . wp_generate_uuid4();
-		$text    = $paragraph . '<!-- wp:group --><div class="wp-block-group">' . $make( $key ) . '</div><!-- /wp:group -->';
-		$created = $call(
-			'POST',
-			$base,
-			array(
-				'slug'    => $key,
-				'title'   => 'Harbour',
-				'status'  => 'publish',
-				'content' => $text,
-			)
+		$base   = '/wp/v2/' . get_post_type_object( $type )->rest_base;
+		$key    = 'so-harbour-' . wp_generate_uuid4();
+		$text   = $paragraph . '<!-- wp:group --><div class="wp-block-group">' . $make( $key ) . '</div><!-- /wp:group -->';
+		$fields = array(
+			'slug'    => $key,
+			'title'   => 'Harbour',
+			'status'  => 'publish',
+			'content' => $text,
 		);
+		if ( $type === 'wp_template_part' ) {
+			// The 5.9 controller otherwise reads the area from a missing original.
+			$fields['area'] = WP_TEMPLATE_PART_AREA_UNCATEGORIZED;
+		}
+		$created = $call( 'POST', $base, $fields );
 		$id      = (int) ( $created['wp_id'] ?? 0 );
 		if ( $id && get_post_type( $id ) === $type && get_post_field( 'post_name', $id, 'raw' ) === $key ) {
 			$removed[] = $id;
