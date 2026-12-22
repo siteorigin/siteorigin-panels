@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T02:09:39+00:00\n"
+"POT-Creation-Date: 2026-12-22T02:18:38+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -2274,13 +2274,13 @@ msgid "Choose a row, column or widget."
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:636
+#: src/Styles.php:677
 #, php-format
 msgid "%s ID"
 msgstr ""
 
 #. translators: %s is the name of a layout element such as a row.
-#: src/Styles.php:642
+#: src/Styles.php:683
 #, php-format
 msgid "%s Class"
 msgstr ""
