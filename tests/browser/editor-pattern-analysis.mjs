@@ -60,7 +60,7 @@ async function observe(page) {
 				node.innerHTML = markup;
 				return (
 					(node.content.textContent || '').match(
-						/(?:Opening page|Shared lead|Shared override|Shared light|Shared button|Shared end|Page light|Updated page|Page middle|Page button|Closing layout|Closing page|Members only)/g,
+						/(?:Opening page|Shared lead|Shared override|Shared light|Shared button|Shared end|Page light|Updated page|Page middle|Page button|Closing layout|Closing page|Members only|Hidden paragraph|Hidden action)/g,
 					) || []
 				);
 			};
@@ -162,9 +162,11 @@ export async function checkPatternAnalysis(t) {
 			paragraph('Shared end'),
 		]);
 		const hidden = await fixture.add('wp_block', 'Conditional notes', [layout('Members only')]);
+		const hide = { metadata: { blockVisibility: false } };
+		const viewport = { metadata: { blockVisibility: { viewport: { mobile: false } } } };
 		const record = await fixture.add('page', 'Mixed post', [
 			paragraph('Opening page'),
-			reference(pattern.id),
+			['core/block', { ref: pattern.id, ...viewport }],
 			layout('Page light'),
 			paragraph('Page middle'),
 			[
@@ -175,6 +177,14 @@ export async function checkPatternAnalysis(t) {
 				},
 				[reference(hidden.id)],
 			],
+			['core/block', { ref: hidden.id, ...hide }],
+			[
+				'core/group',
+				hide,
+				[reference(hidden.id), paragraph('Hidden paragraph'), button(wb, 'Hidden action')],
+			],
+			['core/paragraph', { ...hide, content: 'Hidden paragraph' }],
+			[wb, { ...button(wb, 'Hidden action')[1], ...hide }],
 			['core/block', { ref: pattern.id, content: { Intro: { content: 'Shared override' } } }],
 			button(wb, 'Page button'),
 			layout('Closing layout'),
@@ -200,8 +210,10 @@ export async function checkPatternAnalysis(t) {
 			dirty: wp.data.select('core/editor').isEditedPostDirty(),
 		}));
 		assert.equal(state.dirty, false);
-		assert.equal(state.raw.match(/<!-- wp:block /g)?.length, 3);
+		assert.equal(state.raw.match(/<!-- wp:block /g)?.length, 5);
 		assert.doesNotMatch(state.raw, /Shared light|Members only/);
+		assert.match(state.raw, /Hidden paragraph/);
+		assert.equal(state.raw.match(/"blockVisibility":false/g)?.length, 4);
 		await page.evaluate((name) => {
 			const store = wp.data.select('core/block-editor');
 			const own = store.getBlocks().find((item) => item.name === name);
@@ -222,9 +234,11 @@ export async function checkPatternAnalysis(t) {
 		await verify(true, true);
 		assert.equal(await saveBlock(page), record.id);
 		const current = (await post(page, record.id)).content.raw;
-		assert.equal(current.match(/<!-- wp:block /g)?.length, 2);
+		assert.equal(current.match(/<!-- wp:block /g)?.length, 4);
 		assert.match(current, /Updated page/);
 		assert.doesNotMatch(current, /Shared light|Members only/);
+		assert.match(current, /Hidden paragraph/);
+		assert.equal(current.match(/"blockVisibility":false/g)?.length, 4);
 		assert.equal(
 			await snapshot(),
 			original,
