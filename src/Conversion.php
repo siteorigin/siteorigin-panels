@@ -170,7 +170,7 @@ final class Conversion {
 		}
 		$meta = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
 		$rule = $meta['toggle_visibility'] ?? null;
-		if ( Audience::conditional( $attrs['siteoriginPremium'] ?? null ) ) {
+		if ( Audience::blockRestricted( $attrs ) ) {
 			unset( $choices['builder'], $choices['portable'] );
 			$warnings[] = __( 'Keep this Layout block to preserve its block visibility rules.', 'siteorigin-panels' );
 		} elseif ( $conditional || ( $copies && $copies->conditional() ) || ( $layout && Audience::contains( $layout ) ) ) {

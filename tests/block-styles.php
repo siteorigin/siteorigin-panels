@@ -86,6 +86,13 @@ try {
 	$expect( $renderer->pending_css() === '', 'The footer preference was ignored.' );
 	$mode = 'header';
 	Settings::single()->clear_cache();
+	$hidden               = clone $fake;
+	$hidden->post_content = '<!-- wp:group {"metadata":{"blockVisibility":false}} --><div>' . $coast . '</div><!-- /wp:group -->' .
+		'<!-- wp:group {"siteoriginPremium":{"disable_widget":true}} --><div>' . $coast . '</div><!-- /wp:group -->';
+	BlockStyles::preload( $hidden );
+	$expect( ! $calls && '' === $renderer->pending_css(), 'Hidden Groups must not reserve a duplicate render ID or add styles to the page.' );
+	$raw                = $hidden->post_content . $raw;
+	$fake->post_content = $raw;
 	Blocks::single()->maybe_generate_layout_block_css();
 	$expect( $calls === 0 && $renderer->pending_css(), 'Header styles ran a widget or did not reach the queue.' );
 	$css      = Html::capture(
@@ -99,6 +106,7 @@ try {
 	$body = apply_filters( 'the_content', $raw );
 	$keys = $ids( $body );
 	$expect( count( array_unique( $keys ) ) === 4 && $keys[0] === 'gb_A-5', 'Repeated or synthetic IDs collided.' );
+	$expect( false === strpos( $css, '#pl-gb_A-5-so-3' . $selector ), 'The head counted an invisible occurrence of a shared builder ID.' );
 	$expect( $calls === 4, 'Each widget must render exactly once per content pass.' );
 	foreach ( $keys as $key ) {
 		$expect( strpos( $css, '#pl-' . $key . $selector ) !== false, 'Generated selector missed its block.' );

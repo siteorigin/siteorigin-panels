@@ -272,6 +272,8 @@ try {
 	$conditional = $create( serialize_block( $protected ) );
 	$plan        = Conversion::describe( $conditional );
 	$expect( isset( $plan['choices']['refresh'] ) && ! isset( $plan['choices']['builder'] ) && ! isset( $plan['choices']['portable'] ), 'Block-level conditions would be lost in conversion.' );
+	$native = require __DIR__ . '/access/native.php';
+	$native( $basic, $create, $expect );
 	// A stored rule still controls shared copies across companion updates.
 		$sample = $create();
 	foreach ( array( 'page', 'content' ) as $target ) {

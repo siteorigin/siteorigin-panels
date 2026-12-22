@@ -244,7 +244,7 @@ class Blocks {
 	}
 
 	public static function block( array $doc, array $attrs = array(), bool $conditional = false ): array {
-		$portable                = $conditional || Audience::conditional( $attrs['siteoriginPremium'] ?? null ) ? '' : Portable::layout( $doc );
+		$portable                = $conditional || Audience::blockRestricted( $attrs ) ? '' : Portable::layout( $doc );
 		$attrs['panelsData']     = $doc;
 		$attrs['contentPreview'] = $portable;
 		unset( $attrs['soFallback'] );
@@ -390,7 +390,7 @@ class Blocks {
 					$blocks[ $index ] = $import->retain( $error->getMessage() );
 				}
 			} elseif ( ! empty( $node['innerBlocks'] ) ) {
-				$nextHidden                      = $hidden || Audience::conditional( $node['attrs']['siteoriginPremium'] ?? null );
+				$nextHidden                      = $hidden || Audience::blockRestricted( $node['attrs'] ?? null );
 				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $history, $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted, $nextHidden, $import );
 			}
 		}

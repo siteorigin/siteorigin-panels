@@ -61,7 +61,7 @@ final class IndexPatterns {
 	private function expand( array $blocks, array $path, int $depth ): array {
 		foreach ( $blocks as $index => $block ) {
 			$name       = $block['blockName'] ?? null;
-			$restricted = Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null );
+			$restricted = Audience::blockRestricted( $block['attrs'] ?? null );
 			if ( $this->inspect && ( $this->withheld || $depth >= Layout::MAX_DEPTH || $restricted || Audience::contains( $block['attrs'] ?? array() ) ) ) {
 				$this->withheld = true;
 				break;

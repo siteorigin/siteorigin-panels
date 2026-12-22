@@ -73,7 +73,7 @@ final class DocumentAccess {
 			return $pages;
 		}
 		$body = $post->post_content;
-		if ( count( $pages ) === 1 && false === strpos( $body, 'siteoriginPremium' ) && false === strpos( $body, '\u' ) &&
+		if ( count( $pages ) === 1 && ! Audience::mayHaveRule( $body ) &&
 			false === stripos( $body, '[toggle_visibility' ) ) {
 			return $pages;
 		}

@@ -49,7 +49,7 @@ final class BlockCopies {
 		}
 		foreach ( $blocks as $index => $block ) {
 			$attrs  = (array) ( $block['attrs'] ?? array() );
-			$hidden = $restricted || Audience::conditional( $attrs['siteoriginPremium'] ?? null );
+			$hidden = $restricted || Audience::blockRestricted( $attrs );
 			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
 				if ( ! empty( $block['innerBlocks'] ) ) {
 					$blocks[ $index ]['innerBlocks'] = $this->visit( $block['innerBlocks'], $hidden, $depth + 1, $placements );

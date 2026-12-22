@@ -101,6 +101,11 @@ final class BlockStyles {
 
 	private function collect( array $blocks, int $post, Renderer $renderer ) {
 		foreach ( $blocks as $block ) {
+			// Only visible Layouts consume render IDs in the body. Count the
+			// same occurrences here so duplicate IDs retain the correct styles.
+			if ( '' === Audience::beforeBlock( null, $block ) ) {
+				continue;
+			}
 			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
 				if ( ! empty( $block['innerBlocks'] ) ) {
 					$this->collect( $block['innerBlocks'], $post, $renderer );

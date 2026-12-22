@@ -134,7 +134,7 @@ final class CopyReview {
 		}
 		foreach ( $blocks as $block ) {
 			$attrs      = (array) ( $block['attrs'] ?? array() );
-			$restricted = $hidden || Audience::conditional( $attrs['siteoriginPremium'] ?? null );
+			$restricted = $hidden || Audience::blockRestricted( $attrs );
 			if ( ( $block['blockName'] ?? '' ) !== Editor::BLOCK ) {
 				if ( ! empty( $block['innerBlocks'] ) ) {
 					self::walk( $block['innerBlocks'], $flags, $restricted, $depth + 1 );

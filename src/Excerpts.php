@@ -10,7 +10,7 @@ final class Excerpts {
 			return null;
 		}
 		foreach ( $blocks as $item ) {
-			if ( Audience::conditional( $item['attrs']['siteoriginPremium'] ?? null ) ) {
+			if ( Audience::blockRestricted( $item['attrs'] ?? null ) ) {
 				continue;
 			}
 			$name = $item['blockName'] ?? null;

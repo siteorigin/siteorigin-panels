@@ -118,7 +118,7 @@ final class AioseoImages {
 
 	private static function blocks( array $blocks, array &$images, array &$excluded, array $overrides = array() ) {
 		foreach ( $blocks as $block ) {
-			if ( Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null ) ) {
+			if ( Audience::blockRestricted( $block['attrs'] ?? null ) ) {
 				continue;
 			}
 			$name = $block['blockName'] ?? '';

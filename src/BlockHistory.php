@@ -150,7 +150,7 @@ final class BlockHistory {
 					'hidden' => $hidden,
 				);
 			} elseif ( ! empty( $block['innerBlocks'] ) ) {
-				self::collect( $block['innerBlocks'], $hidden || Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null ), $location, $out );
+				self::collect( $block['innerBlocks'], $hidden || Audience::blockRestricted( $block['attrs'] ?? null ), $location, $out );
 			}
 		}
 	}

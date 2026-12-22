@@ -85,6 +85,21 @@ final class Audience {
 		return ! is_array( $value ) && ! empty( $value );
 	}
 
+	/** A viewport map only controls styles. Gutenberg's boolean false hides the entire block. */
+	private static function coreHidden( $attrs ): bool {
+		$metadata = is_object( $attrs ) ? $attrs->metadata ?? null : $attrs['metadata'] ?? null;
+		return is_object( $metadata ) ? false === ( $metadata->blockVisibility ?? null ) : false === ( $metadata['blockVisibility'] ?? null );
+	}
+
+	public static function blockRestricted( $attrs ): bool {
+		$attrs = (array) $attrs;
+		return self::coreHidden( $attrs ) || self::conditional( $attrs['siteoriginPremium'] ?? null );
+	}
+
+	public static function mayHaveRule( string $source ): bool {
+		return false !== strpos( $source, 'siteoriginPremium' ) || false !== strpos( $source, 'blockVisibility' ) || false !== strpos( $source, '\u' );
+	}
+
 	/** Does flattening a layout or compound widget discard a display condition? */
 	public static function contains( $value, int $depth = 0 ): bool {
 		if ( $depth > 96 ) {
@@ -94,7 +109,7 @@ final class Audience {
 			if ( self::text( $value ) !== $value ) {
 				return true;
 			}
-			if ( strpos( $value, 'toggle_' ) === false && strpos( $value, 'disable_' ) === false ) {
+			if ( strpos( $value, 'toggle_' ) === false && strpos( $value, 'disable_' ) === false && ! self::mayHaveRule( $value ) ) {
 				return false;
 			}
 			if ( Sources::hasBlocks( $value ) ) {
@@ -106,7 +121,7 @@ final class Audience {
 			return false;
 		}
 		$values = (array) $value;
-		if ( self::conditional( $values['style'] ?? null ) || self::conditional( $values['siteoriginPremium'] ?? null ) ) {
+		if ( self::conditional( $values['style'] ?? null ) || self::blockRestricted( $values ) ) {
 			return true;
 		}
 		foreach ( $values as $item ) {
@@ -119,7 +134,7 @@ final class Audience {
 
 	/** Discard conditional ranges in a core Block widget without rendering dynamic blocks. */
 	public static function markup( string $html ): string {
-		if ( strpos( $html, 'siteoriginPremium' ) === false || ! Sources::hasBlocks( $html ) ) {
+		if ( ! self::mayHaveRule( $html ) || ! Sources::hasBlocks( $html ) ) {
 			return $html;
 		}
 		$blocks = parse_blocks( $html );
@@ -129,7 +144,7 @@ final class Audience {
 
 	private static function stripBlocks( array $blocks, int $depth = 0 ): array {
 		foreach ( $blocks as $index => $item ) {
-			if ( $depth >= 96 || self::conditional( $item['attrs']['siteoriginPremium'] ?? null ) ) {
+			if ( $depth >= 96 || self::blockRestricted( $item['attrs'] ?? null ) ) {
 				$blocks[ $index ] = array(
 					'blockName'    => null,
 					'attrs'        => array(),
@@ -209,7 +224,7 @@ final class Audience {
 			if ( ! is_string( $source ) ) {
 				continue;
 			}
-			if ( $depth || false !== strpos( $source, 'siteoriginPremium' ) || false !== strpos( $source, '\u' ) ) {
+			if ( $depth || self::mayHaveRule( $source ) ) {
 				$source = self::page( $source, $depth );
 			}
 			$pages[ $key ] = $strip ? self::outsideShortcodes( $source, $shortcodes ) : $source;
@@ -235,7 +250,7 @@ final class Audience {
 				} elseif ( 'block-closer' === $kind && ! --$depth ) {
 					$cursor = $scan->offset;
 				}
-			} elseif ( 'block-closer' !== $kind && ! self::permitted( $name, $attrs['siteoriginPremium'] ?? null ) ) {
+			} elseif ( 'block-closer' !== $kind && ( self::coreHidden( $attrs ) || ! self::permitted( $name, $attrs['siteoriginPremium'] ?? null ) ) ) {
 				$public .= substr( $source, $cursor, $start - $cursor );
 				$depth   = (int) ( 'block-opener' === $kind );
 				$cursor  = $scan->offset;
@@ -254,7 +269,7 @@ final class Audience {
 
 	public static function inherited( $parent ): bool {
 		return $parent instanceof \WP_Block && ( ! empty( $parent->parsed_block['_so_panels_conditional'] ) ||
-			self::conditional( $parent->parsed_block['attrs']['siteoriginPremium'] ?? null ) );
+			self::blockRestricted( $parent->parsed_block['attrs'] ?? null ) );
 	}
 
 	/** A registered provider can still deny access to this particular block. */
@@ -274,7 +289,7 @@ final class Audience {
 	}
 
 	private static function withheld( $block ): bool {
-		return ! empty( $block['_so_panels_withheld'] ) ||
+		return ! empty( $block['_so_panels_withheld'] ) || self::coreHidden( $block['attrs'] ?? null ) ||
 			( ! empty( $block['_so_panels_conditional'] ) && ( Seo::indexing() || doing_action( 'wpseo_head' ) || ! has_filter( 'siteorigin_premium_block_visible' ) ) ) ||
 			( ! empty( $block['attrs']['siteoriginPremium'] ) && ! self::permitted( $block['blockName'] ?? '', $block['attrs']['siteoriginPremium'] ) );
 	}
@@ -283,7 +298,7 @@ final class Audience {
 	public static function layoutAllowed( $attrs, $block ): bool {
 		$parsed = $block->parsed_block ?? array();
 		$live   = $attrs['siteoriginPremium'] ?? null;
-		return ! self::withheld( $parsed ) && ( $live === ( $parsed['attrs']['siteoriginPremium'] ?? null ) || self::permitted( Editor::BLOCK, $live ) );
+		return ! self::coreHidden( $attrs ) && ! self::withheld( $parsed ) && ( $live === ( $parsed['attrs']['siteoriginPremium'] ?? null ) || self::permitted( Editor::BLOCK, $live ) );
 	}
 
 	/** A direct WP_Block render skips its own pre-render hook. Check its rule
