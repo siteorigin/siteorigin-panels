@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip } from './session.mjs';
-import { blockName, control, getBlocks, gutenberg } from './editor-page.mjs';
+import {
+	apply,
+	blockName,
+	control,
+	dialog,
+	getBlocks,
+	gutenberg,
+	textbox,
+} from './editor-page.mjs';
 
 async function start(t) {
 	const page = await session(t, { reducedMotion: 'reduce' });
@@ -118,6 +126,181 @@ const route = {
 	],
 };
 
+async function collection(page, canvas) {
+	const ids = await page.evaluate(
+		({ blockName, route }) => {
+			const make = wp.blocks.createBlock;
+			const layout = (name, attributes = {}) =>
+				make(blockName, {
+					panelsData: { ...route, grids: [{ cells: 1, label: name }] },
+					...attributes,
+				});
+			const first = layout('Cliffs');
+			const middle = layout('Flood walls', { lock: { move: true, remove: true } });
+			const locked = layout('Breakwater', { lock: { edit: true } });
+			const group = make('core/group', {}, [middle]);
+			const p = (content) => make('core/paragraph', { content });
+			const d = wp.data.dispatch('core/block-editor');
+			d.insertBlocks([first, p('Low water'), group, locked, p('Dusk')]);
+			d.selectBlock(first.clientId);
+			return {
+				first: first.clientId,
+				middle: middle.clientId,
+				locked: locked.clientId,
+				group: group.clientId,
+			};
+		},
+		{ blockName, route },
+	);
+	const by = (key) => canvas.locator(`[data-so-layout-owner="${ids[key]}"]`);
+	await by('first').waitFor();
+	const select = async (key) => {
+		await page.evaluate(
+			(id) => wp.data.dispatch('core/block-editor').selectBlock(id),
+			ids[key],
+		);
+		await by(key).focus();
+	};
+	return { ids, by, select };
+}
+
+// Core briefly reports a pointer between two blocks in preference to the
+// current keyboard selection. Reproduce it without a timing-dependent hover.
+async function pointerBetweenOuterBlocks(page) {
+	await page.evaluate(() => {
+		wp.data
+			.dispatch('core/block-editor')
+			.showInsertionPoint(undefined, 1, { __unstableWithInserter: true });
+	});
+}
+
+async function palette(page, label, beforeRun) {
+	await page.keyboard.press('ControlOrMeta+k');
+	// A command can replace the palette with another dialog containing
+	// its own combobox (for example, the row's column count).
+	const popup = page.locator('.commands-command-menu:visible');
+	const search = popup.getByRole('combobox');
+	await search.fill(label);
+	await popup
+		.locator('[role="option"][aria-selected="true"]')
+		.filter({ hasText: label })
+		.waitFor();
+	if (beforeRun) await beforeRun(page);
+	await search.press('Enter');
+	await search.waitFor({ state: 'hidden' });
+}
+
+test(
+	'Gutenberg command palette follows selection, edit locks and the current layout mode',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const { page, canvas, prompt, action } = await start(t);
+		await prompt.waitFor();
+		if (!(await page.evaluate(() => !!wp.commands?.useCommand))) {
+			assert.equal(await page.locator('#wp-commands-js').count(), 0);
+			assert.equal(await prompt.count(), 1);
+			return;
+		}
+		const { by, select, ids } = await collection(page, canvas);
+		const before = await getBlocks(page);
+		const available = async (name, enabled = true) => {
+			await page.waitForFunction(
+				({ name, enabled }) =>
+					wp.data
+						.select('core/commands')
+						.getCommands()
+						.filter((e) => e.name === 'siteorigin-panels/' + name).length ===
+					Number(enabled),
+				{ name, enabled },
+			);
+		};
+		const escape = async () => {
+			await page.keyboard.press('Escape');
+			await dialog(page).waitFor({ state: 'hidden' });
+		};
+		const first = by('first');
+		if (await first.locator('.sop-preview-edit').count())
+			await first.locator('.sop-preview-edit').click();
+		await control(first, 'Add widget').first().focus();
+		await available('preview');
+		await palette(page, 'Preview SiteOrigin Layout');
+		await first.locator('.sop-preview-edit:focus').waitFor();
+		await available('edit');
+		await palette(page, 'Edit SiteOrigin Layout');
+		await first.locator('.sop-toolbar').waitFor();
+		await palette(page, 'Add widget to SiteOrigin Layout');
+		await dialog(page)
+			.getByRole('searchbox', { name: 'Search widgets' })
+			.and(page.locator(':focus'))
+			.waitFor();
+		await escape();
+		await available('live-editor');
+		await palette(page, 'Open SiteOrigin Live Editor');
+		await dialog(page).locator('.sop-live-editor').waitFor();
+		await escape();
+		// Opening an unrelated modal here would dismiss the unfinished
+		// widget and put the palette behind a Discard changes prompt.
+		await first.locator('.sop-card-main').first().press('Enter');
+		const input = textbox(page, 'Title');
+		await input.fill('Last crossing');
+		for (const target of [
+			input,
+			dialog(page).locator('.components-modal__header button').first(),
+		]) {
+			await target.press('ControlOrMeta+k');
+			assert.equal(
+				await page.evaluate(() => wp.data.select('core/commands').isOpen()),
+				false,
+			);
+			assert.equal(await page.locator('.sop-modal:visible').count(), 1);
+			assert.equal(await input.inputValue(), 'Last crossing');
+		}
+		await apply(page);
+		await dialog(page).waitFor({ state: 'hidden' });
+		assert.equal(
+			(await getBlocks(page))[0].attributes.panelsData.widgets[0].title,
+			'Last crossing',
+		);
+		await action('Undo');
+		assert.deepEqual(await getBlocks(page), before);
+		await select('locked');
+		await available('add-row', false);
+		await available('add-widget', false);
+		await available('live-editor', false);
+		await select('middle');
+		await available('add-row');
+		await palette(page, 'Add row to SiteOrigin Layout');
+		await dialog(page)
+			.getByRole('combobox', { name: 'Number of columns' })
+			.and(page.locator(':focus'))
+			.waitFor();
+		await escape();
+		assert.deepEqual(await getBlocks(page), before);
+		await available('insert-layout');
+		await palette(page, 'Add SiteOrigin Layout', pointerBetweenOuterBlocks);
+		await page.waitForFunction(
+			({ group, count }) => {
+				const blocks = wp.data.select('core/block-editor');
+				return blocks.getBlockCount(group) > 1 || blocks.getBlockCount() > count;
+			},
+			{ group: ids.group, count: before.length },
+		);
+		const after = await getBlocks(page);
+		assert.equal(after.length, before.length);
+		assert.equal(after[2].innerBlocks.length, 2);
+		assert.equal(after[2].innerBlocks[0].clientId, ids.middle);
+		assert.equal(after[2].innerBlocks[1].name, blockName);
+		assert.equal(
+			await page.evaluate(() =>
+				wp.data.select('core/block-editor').getSelectedBlockClientId(),
+			),
+			after[2].innerBlocks[1].clientId,
+		);
+		await action('Undo');
+		assert.deepEqual(await getBlocks(page), before);
+	},
+);
+
 test(
 	'Quick add inserts at the selected Layout in a Group and respects a change to the Group lock',
 	{ skip, timeout: 56000 },
@@ -143,6 +326,7 @@ test(
 		await prompt.waitFor({ state: 'hidden' });
 		const [, before] = await getBlocks(page);
 		const add = await shortcut(page);
+		await pointerBetweenOuterBlocks(page);
 		await add.click();
 		const blocks = await getBlocks(page);
 		assert.equal(blocks.length, 3);
@@ -175,6 +359,7 @@ test(
 				!wp.data.select('core/block-editor').canInsertBlockType(blockName, group),
 			{ group, blockName },
 		);
+		await pointerBetweenOuterBlocks(page);
 		const locked = await shortcut(page);
 		assert.equal(await locked.count(), 0);
 		assert.deepEqual((await getBlocks(page))[1].innerBlocks, before.innerBlocks);

@@ -4,7 +4,9 @@
 
 In the block editor, insert **SiteOrigin Layout**. Start with a column preset, choose a layout, or import a JSON export. In a classic page, open Page Builder. When the page already has classic content, review the import before saving. The classic import reads the original source unless the visual editor has unsaved changes.
 
-With quick add enabled, the **Add SiteOrigin Layout** button appears on an empty post or page. You can also use **Add SiteOrigin Layout** from WordPress’s **Options** menu, under **Panels** in recent versions. The menu follows the usual block insertion point. To insert inside a Group, select a block in that Group first. A locked Group can prevent insertion.
+With quick add enabled, the **Add SiteOrigin Layout** button appears on an empty post or page. You can also use **Add SiteOrigin Layout** from WordPress’s **Options** menu, under **Panels** in recent versions. The menu inserts a new Layout after the selected block. To insert inside a Group, select a block in that Group first. A locked Group can prevent insertion.
+
+Where WordPress provides the command palette, press **Ctrl+K** or **⌘K** and type **SiteOrigin**. With a Layout block selected you can add a widget or row, switch between editing and preview, or open the Live Editor. The commands follow the selected block’s editing permissions. **Add SiteOrigin Layout** inserts a separate block and follows the quick add preference.
 
 When you open a block page in Classic, **Use existing content** can bring its blocks into a WordPress **Block** widget. Keep that widget for live content such as Latest Posts. A static copy cannot show new posts automatically. If the page already includes a SiteOrigin Layout, open it in the block editor or review the options in **Tools → Page Builder**. The import leaves the Layout and its surrounding blocks in place.
 
@@ -44,6 +46,7 @@ Choose **Move row to…**, **Move column…** or **Move to…** on a widget to s
 | --- | --- |
 | Add widget | Start typing to filter widgets. Down moves to the first result and Enter opens it. A single result also opens with Enter from the search box. |
 | Row and widget dialogs | A new row opens on the column count. Text opens on its title. Escape returns to the launcher unless there are edits to review. |
+| Command palette | Open it from the block editor. A Page Builder dialog keeps its own shortcuts until you finish or cancel. In visual text, Ctrl or Command with K edits a link. |
 | History | The current entry receives focus. Use Tab to explore other snapshots. At either end of the toolbar history, focus moves from the disabled command to its available counterpart. |
 | A widget or row move handle | Up and Down move the item. Focus follows the handle and keeps the item in view as you move along the page. Open a widget’s move dialog to choose another row, column or position. |
 | A column divider | Left and Right move the divider by one percentage point. Hold Shift for five points. Home and End select the available limits. Direction follows the interface language. |

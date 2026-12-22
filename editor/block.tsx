@@ -1,6 +1,7 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
 import { entityOrders, orderForBlock } from './block-order.ts';
 import { QuickAdd } from './block-insert.tsx';
+import { LayoutCommands } from './block-commands.tsx';
 import { inMode, layoutEditingMode, permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
@@ -24,6 +25,7 @@ type Attributes = Data & {
 	soFallback?: string;
 };
 type Edit = {
+	isSelected?: boolean;
 	context?: { postId?: number | string; postType?: string };
 	attributes: Attributes;
 	setAttributes: (changes: Partial<Attributes>) => void;
@@ -43,7 +45,14 @@ function describe(value: unknown, attributes: Attributes) {
 	}
 }
 
-function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, context }: Edit) {
+function LayoutBlock({
+	attributes,
+	setAttributes,
+	clientId,
+	toggleSelection,
+	context,
+	isSelected,
+}: Edit) {
 	const registry = wp.data.useRegistry();
 	const mode = wp.data.useSelect(
 		(select: (store: string) => any) =>
@@ -245,6 +254,17 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 		<div {...props} data-so-layout-owner={clientId}>
 			{stats && !passive && (
 				<>
+					{isSelected && wp.commands?.useCommand && (
+						<LayoutCommands
+							clientId={clientId}
+							mode={mode}
+							supports={supports}
+							filled={filled}
+							editing={editingNow}
+							toggle={toggle}
+							api={api}
+						/>
+					)}
 					<BlockControls group="block">
 						<ToolbarGroup>
 							<ToolbarButton

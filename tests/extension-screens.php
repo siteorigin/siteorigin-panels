@@ -76,10 +76,14 @@ try {
 	$expect( array( 'wp-hooks' ) === wp_scripts()->registered[ $hook ]->deps, 'The block schema depends on wp-blocks or on a later bundle.' );
 	$expect( 1 === count( array_keys( wp_scripts()->registered['wp-blocks']->deps, $hook, true ) ), 'Expected one shared schema for the editor.' );
 	$expect( '.editor-styles-wrapper' === $blocks->override_container( '.shell' ), 'The block editor must size stretched rows against the canvas.' );
+	$has_palette = wp_script_is( 'wp-commands', 'registered' );
+	$expect( ! in_array( 'wp-commands', wp_scripts()->registered[ Editor::SCRIPT ]->deps, true ), 'The generic editor registration requested the block command palette.' );
 	$blocks->enqueue_layout_block_editor_assets();
 	$expect( wp_script_is( Editor::SCRIPT ) && wp_style_is( Editor::SCRIPT ), 'Editor controls missing in a block context.' );
 	$before = wp_scripts()->get_data( Editor::SCRIPT, 'before' );
 	$blocks->enqueue_layout_block_editor_assets();
+	$palette = array_keys( wp_scripts()->registered[ Editor::SCRIPT ]->deps, 'wp-commands', true );
+	$expect( count( $palette ) === ( $has_palette ? 1 : 0 ), 'Block editor commands must load exactly once where WordPress provides the command palette.' );
 	$expect( $before && $before === wp_scripts()->get_data( Editor::SCRIPT, 'before' ), 'Repeated editor action replaced the shared configuration.' );
 	WP_CLI::success( "$checks admin screen checks passed." );
 } finally {

@@ -252,6 +252,14 @@ final class Editor {
 		if ( wp_script_is( 'sowb-editor', 'registered' ) ) {
 			wp_enqueue_script( 'sowb-editor' );
 		}
+		// The palette is optional. Older block editors and Classic use the
+		// same bundle and must still load without a wp-commands registration.
+		if ( self::isBlock() && in_array( get_current_screen()->base, array( 'post', 'site-editor' ), true ) && wp_script_is( 'wp-commands', 'registered' ) ) {
+			$script = wp_scripts()->registered[ self::SCRIPT ];
+			if ( ! in_array( 'wp-commands', $script->deps, true ) ) {
+				$script->deps[] = 'wp-commands';
+			}
+		}
 		wp_enqueue_script( self::SCRIPT );
 		$styles  = array();
 		$groups  = array();

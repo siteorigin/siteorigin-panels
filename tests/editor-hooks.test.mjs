@@ -1,6 +1,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { keepDialog } from '../editor/focus.ts';
 import { announce, editorFilter } from '../editor/hooks.ts';
+
+test('Dialogs follow the registered palette keys after local shortcuts and composition', (t) => {
+	const previous = globalThis.wp;
+	t.after(() => {
+		if (previous === undefined) delete globalThis.wp;
+		else globalThis.wp = previous;
+	});
+	function type(key, props = {}, handled = false) {
+		const calls = [];
+		keepDialog({
+			nativeEvent: { key, metaKey: true, ...props },
+			defaultPrevented: handled,
+			stopPropagation: () => calls.push('stop'),
+			preventDefault: () => calls.push('prevent'),
+		});
+		return calls;
+	}
+	globalThis.wp = {};
+	assert.deepEqual(type('k'), []);
+	const mapping = [{ modifier: 'primary', character: 'k' }];
+	wp.commands = { useCommand() {} };
+	wp.keycodes = { isKeyboardEvent: { primary: (e, key) => e.metaKey && e.key === key } };
+	wp.data = {
+		select: (store) =>
+			store === 'core/keyboard-shortcuts' && {
+				getAllShortcutKeyCombinations: (name) => (name === 'core/commands' ? mapping : []),
+			},
+	};
+	assert.deepEqual(type('k'), ['prevent', 'stop']);
+	assert.deepEqual(type('k', { metaKey: false, ctrlKey: true }), []);
+	assert.deepEqual(type('k', { isComposing: true }), []);
+	assert.deepEqual(type('k', { keyCode: 229 }), []);
+	assert.deepEqual(type('k', {}, true), []);
+	mapping[0].character = 'j';
+	assert.deepEqual(type('k'), []);
+	assert.deepEqual(type('j'), ['prevent', 'stop']);
+});
 
 test('Editor hooks keep validation refusals distinct from missing listeners and thrown errors', (t) => {
 	const prior = globalThis.wp;

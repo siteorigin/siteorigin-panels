@@ -27,6 +27,17 @@ declare global {
 		}) => Promise<T>;
 		blockEditor: any;
 		components: any;
+		commands?: {
+			useCommand: (command: {
+				name: string;
+				label: string;
+				icon: React.ReactElement;
+				callback: (context: { close: () => void }) => void;
+			}) => void;
+		};
+		keycodes?: {
+			isKeyboardEvent: Record<string, (event: KeyboardEvent, character: string) => boolean>;
+		};
 		blocks: any;
 		autop: { autop: (content: string) => string };
 		blockSerializationDefaultParser?: { parse: (value: string) => any[] };

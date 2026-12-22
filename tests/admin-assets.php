@@ -91,6 +91,7 @@ try {
 	add_action( 'admin_print_scripts-post.php', $script );
 	$print( 'admin_print_scripts-post.php' );
 	$expect( $queued(), 'An extension can still trigger the later print phase.' );
+	$expect( ! in_array( 'wp-commands', wp_scripts()->registered[ Editor::SCRIPT ]->deps, true ), 'Classic editing should not request the Gutenberg command palette.' );
 	$before = wp_scripts()->get_data( Editor::SCRIPT, 'before' );
 	wp_dequeue_script( Editor::SCRIPT );
 	wp_dequeue_style( Editor::SCRIPT );

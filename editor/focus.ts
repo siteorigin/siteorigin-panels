@@ -38,6 +38,25 @@ export function historyShortcut(event: React.KeyboardEvent) {
 	return key === 'z' || (key === 'y' && !event.shiftKey);
 }
 
+/** A second, unrelated WordPress modal dismisses the first. Let nested link
+ * editors handle their shortcuts, then keep the command palette from
+ * opening underneath an unfinished form. Follow the host's key mapping. */
+export function keepDialog(event: React.KeyboardEvent) {
+	if (!wp.commands?.useCommand || event.defaultPrevented || composing(event.nativeEvent)) return;
+	const keys = wp.data
+		.select('core/keyboard-shortcuts')
+		?.getAllShortcutKeyCombinations?.('core/commands');
+	type Combination = { modifier?: string; character: string };
+	if (
+		!keys?.some(({ modifier, character }: Combination) =>
+			wp.keycodes?.isKeyboardEvent[modifier ?? 'undefined']?.(event.nativeEvent, character),
+		)
+	)
+		return;
+	event.preventDefault();
+	event.stopPropagation();
+}
+
 export function ownsBlockHistory(event: React.KeyboardEvent) {
 	if (!historyShortcut(event) || !shortcutTarget(event)) return false;
 	const target = event.target as Element;
@@ -299,9 +318,9 @@ export function useBoardFocus(
 		const previous = before.current;
 		before.current = { live, preview, dialog };
 		const closedLive = previous.live && !live;
-		const showBoard = previous.preview && !preview;
+		const switchedView = previous.preview !== preview;
 		const origin = previous.dialog && !dialog ? launcher.current : null;
-		if (dialog || (!origin && !closedLive && !showBoard)) return;
+		if (dialog || (!origin && !closedLive && !switchedView)) return;
 		const frame = requestAnimationFrame(() => {
 			const board = root.current;
 			if (!board) return;

@@ -1,4 +1,5 @@
 import { blockName, config } from './config.ts';
+import { PaletteCommand } from './block-commands.tsx';
 import { layoutEditingMode } from './supports.ts';
 import { Button, Icon } from './ui.tsx';
 
@@ -42,7 +43,15 @@ function destination(select: Select) {
 		(editor.getEditorMode?.() ?? select('core/edit-post')?.getEditorMode?.()) === 'text'
 	)
 		return;
-	const point = blocks.getBlockInsertionPoint();
+	// The inline + between blocks can briefly keep the pointer's insertion
+	// cue after focus moves. Keyboard and menu actions must follow the
+	// selection, including the selected Group's lock, even during that gap.
+	const end = blocks.getBlockSelectionEnd();
+	const point = end
+		? { rootClientId: blocks.getBlockRootClientId(end), index: blocks.getBlockIndex(end) + 1 }
+		: blocks.getBlockInsertionPoint();
+	// Do not append elsewhere while core reconciles a deleted selection.
+	if (end && !point.index && blocks.getBlockCount()) return;
 	const root = point.rootClientId || undefined;
 	if (
 		blocks.getTemplateLock?.(root) ||
@@ -127,6 +136,12 @@ export function QuickAdd() {
 	return (
 		<>
 			{point.empty && <EmptyPost insert={() => insert(true)} />}
+			<PaletteCommand
+				name="insert-layout"
+				label={wp.i18n.__('Add SiteOrigin Layout', 'siteorigin-panels')}
+				icon="logo"
+				run={() => insert(false)}
+			/>
 			{Entry && (
 				<Entry icon={<Icon name="logo" size={20} />} onClick={() => insert(false)}>
 					{wp.i18n.__('Add SiteOrigin Layout', 'siteorigin-panels')}

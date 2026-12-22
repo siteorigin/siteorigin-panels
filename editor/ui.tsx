@@ -1,5 +1,5 @@
 import { useDialogEvents, type DialogKind, type DialogView } from './extensions.ts';
-import { historyShortcut, useDialogFocus } from './focus.ts';
+import { historyShortcut, keepDialog, useDialogFocus } from './focus.ts';
 import { composing } from './locale.ts';
 import { reportExtensionError } from './hooks.ts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
@@ -177,6 +177,7 @@ export function Dialog({
 			title={title}
 			shouldCloseOnClickOutside={false}
 			onRequestClose={dismiss}
+			onKeyDown={keepDialog}
 		>
 			<DialogBody type={type} title={title} close={dismiss} view={view}>
 				<div ref={body} className="sop-dialog__body" aria-busy={busy}>
