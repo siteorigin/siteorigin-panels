@@ -24,6 +24,8 @@ return static function ( array $layout, callable $create, callable $expect ) {
 	$expect( false !== strpos( $render, 'Public footpath' ) && false === strpos( $render, 'Cliff walk' ) && false === strpos( $render, 'Secret cliff' ), 'Core or a cached synced reference printed its hidden Group.' );
 	$expect( false !== strpos( do_blocks( $ref ), 'Cliff walk' ), 'Hiding one reference also hid the second public use of the same pattern.' );
 
+	$rest = require __DIR__ . '/preview-response.php';
+	$rest( $host, $open, $regular, $expect );
 	$manual = new SharedDescriptions( $host );
 	$before = get_post_meta( $host->ID, 'panels_data', true );
 	foreach ( SharedDescriptions::FIELDS as $provider => $keys ) {

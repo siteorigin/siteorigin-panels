@@ -86,7 +86,9 @@ class Blocks {
 		self::single()->registerWrites();
 		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
 			add_filter( 'rest_prepare_' . $type, array( BlockSpans::class, 'editResponse' ), 90, 3 );
+			add_filter( 'rest_prepare_' . $type, array( SharedDescriptions::class, 'response' ), PHP_INT_MAX, 3 );
 		}
+		add_filter( 'rest_request_after_callbacks', array( SharedDescriptions::class, 'head' ), PHP_INT_MAX, 3 );
 		// Templates can come from a theme file. Their controllers do not run
 		// the ordinary post response filters, even for user overrides.
 		add_filter( 'rest_request_after_callbacks', array( self::class, 'templateResponse' ), 90, 3 );

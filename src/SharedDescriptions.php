@@ -22,6 +22,17 @@ final class SharedDescriptions {
 		'aioseo'   => array( '_aioseo_description', '_aioseo_og_description', '_aioseo_twitter_description' ),
 	);
 
+	/** Public REST fields can contain complete HTML or a previously indexed copy of a page. */
+	const PUBLIC_FIELDS = array(
+		'yoast_head',
+		'yoast_head_json',
+		'aioseo_head',
+		'aioseo_head_json',
+		'aioseo_meta_data',
+		'_aioseop_title',
+		'_aioseop_description',
+	);
+
 	public static function owns( $post ): bool {
 		return $post instanceof \WP_Post && $post->ID > 0 &&
 			( IndexPatterns::hasLayout( $post->post_content ) || Sources::classic( $post->ID ) );
@@ -44,28 +55,77 @@ final class SharedDescriptions {
 			( $classic && Audience::contains( $classic ) ) || IndexPatterns::conditional( $body );
 	}
 
+	/** Resolve the current post, even when a caller supplies an old WP_Post from a list or cache. */
+	private static function source( $post ) {
+		if ( ! $post instanceof \WP_Post || $post->ID <= 0 ) {
+			return null;
+		}
+		$post = get_post( $post->ID );
+		if ( ! $post ) {
+			return null;
+		}
+		$classic = Sources::classic( $post->ID );
+		if ( ! $classic && ! IndexPatterns::hasLayout( $post->post_content ) ) {
+			return null;
+		}
+		$limited = self::conditional( $post, $post->post_content, $classic ) ||
+			apply_filters( 'siteorigin_widgets_shared_source_restricted', false, $post, $post->post_content );
+		return $limited ? $post : null;
+	}
+
 	public static function singular() {
 		if ( ! is_singular() || is_feed() || is_admin() || false !== has_action( 'template_redirect', array( 'SiteOrigin\Premium\SearchMetadata', 'singular' ) ) ) {
 			return;
 		}
-		$post = get_queried_object();
-		if ( ! $post instanceof \WP_Post || $post->ID <= 0 ) {
-			return;
-		}
-		$post = get_post( $post->ID );
+		$post = self::source( get_queried_object() );
 		if ( ! $post ) {
-			return;
-		}
-		$classic = Sources::classic( $post->ID );
-		if ( ! $classic && ! IndexPatterns::hasLayout( $post->post_content ) ) {
-			return;
-		}
-		if ( ! self::conditional( $post, $post->post_content, $classic ) &&
-			! apply_filters( 'siteorigin_widgets_shared_source_restricted', false, $post, $post->post_content ) ) {
 			return;
 		}
 		$guard = new self( $post );
 		$guard->register( Compatibility::seo() );
+	}
+
+	/** Apply the same rule to single items, lists, embeds and requests for selected fields. */
+	public static function response( $response, $post, $request ) {
+		if ( ! $response instanceof \WP_REST_Response || ! $post instanceof \WP_Post || ! $request instanceof \WP_REST_Request ||
+			false !== has_filter( current_filter(), array( 'SiteOrigin\Premium\SearchMetadata', 'response' ) ) ) {
+			return $response;
+		}
+		$data = $response->get_data();
+		if ( ! is_array( $data ) || ! array_intersect( self::PUBLIC_FIELDS, array_keys( $data ) ) ||
+			( 'edit' === $request->get_param( 'context' ) && current_user_can( 'edit_post', $post->ID ) ) || ! self::source( $post ) ) {
+			return $response;
+		}
+		$copy = clone $response;
+		$copy->set_data( array_diff_key( $data, array_flip( self::PUBLIC_FIELDS ) ) );
+		return $copy;
+	}
+
+	/** The separate Yoast endpoint returns both formats in a single object. */
+	public static function head( $response, $handler, $request ) {
+		if ( ! $request instanceof \WP_REST_Request || ! $response instanceof \WP_REST_Response ||
+			! in_array( $request->get_method(), array( 'GET', 'HEAD' ), true ) ||
+			0 !== strcasecmp( '/yoast/v1/get_head', untrailingslashit( $request->get_route() ) ) ||
+			false !== has_filter( current_filter(), array( 'SiteOrigin\Premium\SearchMetadata', 'head' ) ) ) {
+			return $response;
+		}
+		$payload = $response->get_data();
+		if ( ! is_array( $payload ) && ! $payload instanceof \stdClass ) {
+			return $response;
+		}
+		$data = (array) $payload;
+		if ( ( empty( $data['html'] ) && empty( $data['json'] ) ) || ! self::source( SharedPreviewUrl::post( $request->get_param( 'url' ) ) ) ) {
+			return $response;
+		}
+		if ( array_key_exists( 'html', $data ) ) {
+			$data['html'] = '';
+		}
+		if ( array_key_exists( 'json', $data ) ) {
+			$data['json'] = new \stdClass();
+		}
+		$copy = clone $response;
+		$copy->set_data( is_object( $payload ) ? (object) $data : $data );
+		return $copy;
 	}
 
 	public function __construct( \WP_Post $post ) {

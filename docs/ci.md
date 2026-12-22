@@ -45,6 +45,16 @@ The runner records each release from its own `wp-includes/version.php` and rejec
 
 Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
 
+## Checking public metadata
+
+Run this check separately with Yoast SEO, Rank Math, SEOPress or All in One SEO. Use a disposable local site with both WordPress URLs set to the same `http://127.0.0.1` address including the port, pretty permalinks enabled, outbound HTTP blocked, and a separate web server running. Leave automatic descriptions and social cards enabled. The script publishes five temporary pages and removes them after the checks.
+
+```sh
+WP_ALLOW_WRITES=1 wp eval-file tests/providers/public-metadata.php --user=builder
+```
+
+The requests check visible and hidden text, a chosen excerpt, an image inside a restricted Group, and an entire page hidden from guests. For Yoast and All in One SEO, the script also checks REST responses for a single page, a field subset and a list. For Yoast it tests the dedicated preview endpoint with a conflicting post ID in the query. Only the synthetic pages use a portless indexing URL. The HTTP requests always use the fixture server’s local port.
+
 ## Testing All in One SEO image storage
 
 On disposable sites with All in One SEO active, run both `wp eval-file tests/sitemap-images.php --user=builder` and `wp eval-file tests/media-review.php --user=builder` as a local administrator. Run them once with SQLite and once with MariaDB or MySQL. Both runs check the provider’s final image selection. The MariaDB or MySQL run also reads the saved images back and checks that a previously public photo stays out of the record.
