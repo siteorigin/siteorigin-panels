@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T06:30:38+00:00\n"
+"POT-Creation-Date: 2026-12-22T06:43:35+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -3644,14 +3644,20 @@ msgstr ""
 msgid "Widget unavailable"
 msgstr ""
 
+#. translators: 1: New widget position. 2: Total widgets in this column.
 #: assets/editor.js:7
-msgid "Move widget"
+#, js-format
+msgid "Moved widget to position %1$d of %2$d"
 msgstr ""
 
 #. translators: %s: Name of the item to move.
 #: assets/editor.js:7
 #, js-format
 msgid "Move %s"
+msgstr ""
+
+#: assets/editor.js:7
+msgid "Drag or use the up and down arrow keys"
 msgstr ""
 
 #: assets/editor.js:7
@@ -3684,8 +3690,10 @@ msgstr ""
 msgid "Paste below"
 msgstr ""
 
+#. translators: 1: New row position. 2: Total rows in the layout.
 #: assets/editor.js:7
-msgid "Drag or use the up and down arrow keys"
+#, js-format
+msgid "Moved row to position %1$d of %2$d"
 msgstr ""
 
 #. translators: %s: Name of the item being styled.
@@ -3758,6 +3766,10 @@ msgstr ""
 
 #: assets/editor.js:7
 msgid "Move column"
+msgstr ""
+
+#: assets/editor.js:7
+msgid "Move widget"
 msgstr ""
 
 #: assets/editor.js:7
