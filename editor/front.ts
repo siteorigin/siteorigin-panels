@@ -56,7 +56,13 @@ function slideOffset(slide: Element | null, target: Element) {
 	}
 	function update() {
 		frame = 0;
-		if (needsLayout) levels.forEach(measure);
+		if (needsLayout) {
+			// Keep the theme fallback until this frame, then measure without
+			// its offsets. No paint should see an unmarked, unmeasured row.
+			if (document.body.classList.contains('siteorigin-panels-before-js'))
+				document.body.classList.remove('siteorigin-panels-before-js');
+			levels.forEach(measure);
+		}
 		needsLayout = false;
 		moving.update();
 	}
@@ -66,7 +72,6 @@ function slideOffset(slide: Element | null, target: Element) {
 	}
 	const observer = 'ResizeObserver' in window ? new ResizeObserver(() => schedule()) : null;
 	function scan() {
-		document.body.classList.remove('siteorigin-panels-before-js');
 		moving.scan();
 		observer?.disconnect();
 		levels.length = 0;

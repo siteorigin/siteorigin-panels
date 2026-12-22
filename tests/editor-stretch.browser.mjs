@@ -75,13 +75,32 @@ test(
 				'<script>' +
 				script +
 				'</script>' +
-				'<script>window.early = [document.readyState, document.querySelectorAll("[data-so-measured]").length, document.documentElement.scrollWidth - document.documentElement.clientWidth]</script>',
+				`<script>
+				function sample() {
+					return [
+						document.body.classList.contains('siteorigin-panels-before-js'),
+						document.querySelectorAll('article:not([hidden]) [data-so-measured]').length,
+						document.documentElement.scrollWidth - document.documentElement.clientWidth,
+						typeof window.panelsStyles,
+					];
+				}
+				window.early = [document.readyState, ...sample()];
+				document.addEventListener('DOMContentLoaded', () => {
+					window.beforeFrame = sample();
+					requestAnimationFrame(() => { window.firstFrame = sample(); });
+				});
+				</script>`,
 		);
-		assert.deepEqual(await page.evaluate(() => window.early), ['loading', 0, 0]);
+		const pending = [true, 0, 0, 'undefined'];
+		assert.deepEqual(await page.evaluate(() => window.early), ['loading', ...pending]);
+		assert.deepEqual(await page.evaluate(() => window.beforeFrame), pending);
 		assert.equal(await check(page, 'initial'), 12);
-		await page.evaluate(() =>
-			document.querySelectorAll('article[hidden]').forEach((el) => (el.hidden = false)),
-		);
+		assert.deepEqual(await page.evaluate(() => window.firstFrame), [false, 32, 0, 'undefined']);
+		await page.evaluate(() => {
+			// Simulate a caching plugin releasing inline settings after DOM ready.
+			window.panelsStyles = { fullContainer: 'body', stretchRows: true };
+			document.querySelectorAll('article[hidden]').forEach((el) => (el.hidden = false));
+		});
 		assert.equal(await check(page, 'revealed'), 16);
 		for (const dir of ['ltr', 'rtl']) {
 			await page.evaluate((value) => (document.documentElement.dir = value), dir);
