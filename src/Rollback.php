@@ -92,7 +92,7 @@ final class Rollback {
 			$backup  = get_option( self::AREAS );
 		}
 		$exists = self::saved( $id );
-		$token  = self::digest( array( get_current_blog_id(), $id, $restore, $current, $backup ) );
+		$token  = self::digest( array( get_current_blog_id(), get_current_user_id(), $id, $restore, $current, $backup ) );
 		$next   = $current;
 		$count  = 0;
 		try {
@@ -124,37 +124,65 @@ final class Rollback {
 	}
 
 	public static function inspect( int $id, bool $restore = false ) {
-		$plan = self::plan( $id, $restore );
+		$context = new EditContext();
+		$plan    = self::plan( $id, $restore );
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
 		return is_wp_error( $plan ) ? $plan : array_intersect_key( $plan, array_flip( array( 'token', 'count', 'exists' ) ) );
 	}
 
-	private static function reserve( int $id, array $backup ): bool {
+	private static function reserve( int $id, array $backup, EditContext $context ): bool {
 		if ( $id ) {
-			$created = add_post_meta( $id, self::BACKUP, wp_slash( $backup ), true );
-			if ( $created && get_post_meta( $id, self::BACKUP, true ) !== $backup ) {
-				delete_metadata_by_mid( 'post', $created );
-				return false;
-			}
-			return (bool) $created;
+			$created = $context->metadata(
+				static function () use ( $id, $backup ) {
+					return add_post_meta( $id, self::BACKUP, wp_slash( $backup ), true );
+				}
+			);
+			return $created && $context->onSite() && get_post_meta( $id, self::BACKUP, true ) === $backup;
 		}
-		return add_option( self::AREAS, $backup, '', false ) && get_option( self::AREAS ) === $backup;
+		$created = $context->option(
+			self::AREAS,
+			static function () use ( $backup ) {
+				return add_option( self::AREAS, $backup, '', false );
+			}
+		);
+		return $created && $context->onSite() && get_option( self::AREAS ) === $backup;
 	}
 
-	private static function forget( int $id, array $backup ): bool {
-		if ( $id ) {
-			return delete_post_meta( $id, self::BACKUP, wp_slash( $backup ) );
+	private static function forget( int $id, array $backup, EditContext $context ): bool {
+		if ( ! $context->onSite() ) {
+			return false;
 		}
-		return get_option( self::AREAS ) === $backup && delete_option( self::AREAS );
+		if ( $id ) {
+			return $context->metadata(
+				static function () use ( $id, $backup ) {
+					return delete_post_meta( $id, self::BACKUP, wp_slash( $backup ) );
+				}
+			);
+		}
+		return $context->option(
+			self::AREAS,
+			static function () use ( $backup ) {
+				return get_option( self::AREAS ) === $backup && delete_option( self::AREAS );
+			}
+		);
 	}
 
 	/**
 	 * Save filters from either plugin would immediately recreate a portable copy.
 	 * Change only the exact value read, with byte equality on both MySQL and SQLite.
 	 */
-	private static function replace( int $id, $current, $next ): bool {
+	private static function replace( int $id, $current, $next, EditContext $context ): bool {
 		global $wpdb;
 		if ( $id ) {
-			wp_save_post_revision( $id );
+			$context->revision( $id );
+		}
+		if ( ! $context->current() || ! current_user_can( 'manage_options' ) ||
+			! ( $id ? current_user_can( 'edit_post', $id ) : current_user_can( 'edit_theme_options' ) ) || ! $context->current() ) {
+			return false;
+		}
+		if ( $id ) {
 			$written = $wpdb->query(
 				$wpdb->prepare(
 					"UPDATE {$wpdb->posts} SET post_content = %s WHERE ID = %d AND HEX(post_content) = HEX(%s)",
@@ -164,8 +192,8 @@ final class Rollback {
 				)
 			);
 			clean_post_cache( $id );
-			if ( $written === 1 ) {
-				wp_save_post_revision( $id );
+			if ( $written === 1 && $context->current() ) {
+				$context->revision( $id );
 			}
 		} else {
 			$written = $wpdb->query(
@@ -179,14 +207,20 @@ final class Rollback {
 			wp_cache_delete( 'widget_block', 'options' );
 			if ( $written === 1 ) {
 				do_action( 'update_option_widget_block', $current, $next, 'widget_block' );
-				do_action( 'updated_option', 'widget_block', $current, $next );
+				if ( $context->current() ) {
+					do_action( 'updated_option', 'widget_block', $current, $next );
+				}
 			}
 		}
 		return $written === 1;
 	}
 
 	public static function apply( int $id, bool $restore, string $token ) {
-		$plan = self::plan( $id, $restore );
+		$context = new EditContext();
+		$plan    = self::plan( $id, $restore );
+		if ( ! $context->current() ) {
+			return ReviewedContent::conflict();
+		}
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
 		}
@@ -196,19 +230,26 @@ final class Rollback {
 		if ( ! $plan['count'] ) {
 			return 0;
 		}
-		if ( ! $restore && ! self::reserve( $id, $plan['backup'] ) ) {
+		if ( ! $restore && ! self::reserve( $id, $plan['backup'], $context ) ) {
 			return new \WP_Error( 'so_downgrade_copy', __( 'The original could not be backed up. No block was changed.', 'siteorigin-panels' ) );
 		}
-		if ( ! self::replace( $id, $plan['current'], $plan['next'] ) ) {
+		if ( ! $context->current() || ! self::replace( $id, $plan['current'], $plan['next'], $context ) ) {
 			if ( ! $restore ) {
-				self::forget( $id, $plan['backup'] );
+				self::forget( $id, $plan['backup'], $context );
 			}
 			return new \WP_Error( 'so_downgrade_write', __( 'The database rejected the change or another writer saved first. Review the latest content.', 'siteorigin-panels' ) );
 		}
-		if ( $restore && ! self::forget( $id, $plan['backup'] ) ) {
+		if ( $restore && ! self::forget( $id, $plan['backup'], $context ) ) {
 			return new \WP_Error( 'so_downgrade_cleanup', __( 'The original was restored but the downgrade snapshot could not be removed.', 'siteorigin-panels' ) );
 		}
-		do_action( 'siteorigin_panels_rollback_applied', $id, $restore, $plan['count'] );
+		// A post-commit hook cannot move a completed change to another blog.
+		if ( $context->current() ) {
+			try {
+				do_action( 'siteorigin_panels_rollback_applied', $id, $restore, $plan['count'] );
+			} finally {
+				$context->onSite();
+			}
+		}
 		return $plan['count'];
 	}
 }

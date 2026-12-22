@@ -126,6 +126,23 @@ final class EditContext {
 		);
 	}
 
+	/** Option hooks run on both sides of core choosing the current site's table. */
+	public function option( string $name, callable $save ) {
+		return $this->during(
+			array(
+				"sanitize_option_{$name}",
+				"pre_option_{$name}",
+				'add_option',
+				"add_option_{$name}",
+				'added_option',
+				'delete_option',
+				"delete_option_{$name}",
+				'deleted_option',
+			),
+			$save
+		);
+	}
+
 	public function revision( int $id ) {
 		return $this->insert(
 			static function () use ( $id ) {

@@ -198,7 +198,7 @@ Reopen both editors, compare the original database content and metadata, then re
 
 Run `wp eval-file tests/rollback.php --user=operator` on a disposable local site. It creates and deletes a draft and temporarily replaces block widget settings. The browser tests require `WP_BASE_URL`, `WP_USER`, `WP_PASSWORD` and `WP_ALLOW_WRITES=1`. Restrict these to the staging copy.
 
-For a network, run `WP_SECOND_SITE=3 wp eval-file tests/multisite.php --user=operator` from another blog as a super administrator. Choose two test sites with Page Builder active. The test creates matching post IDs on both sites, a temporary editor on the first site and different site settings. It checks isolation and cleanup when switching between the sites.
+For a network, run `WP_SECOND_SITE=3 wp eval-file tests/multisite.php --user=operator` from another blog as a super administrator. Choose two disposable sites with Page Builder active and no pending widget area restores. The test creates matching post IDs on both sites, a temporary editor on the first site and different site settings. It replaces and restores `widget_block` on both sites. It checks which site receives the post, revisions and widget area snapshots when a callback visits another site or changes accounts during conversion, downgrade or restore.
 
 - `node --test tests/rollback.browser.mjs` checks the administration screen with a newly created mixed draft.
 - `tests/upgrade.browser.mjs` uses `WP_UPGRADE_BLOCK_DRAFT` and `WP_UPGRADE_CLASSIC_DRAFT`. Use two conversion drafts created from equivalent release pages containing a Widgets Bundle button and other widgets.
