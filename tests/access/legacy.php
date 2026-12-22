@@ -69,6 +69,8 @@ return static function ( array $layout, callable $expect ) {
 	$clock['advanced']['scheduling']['toggle_date_from'] = '2001-02-01 12:35';
 	$clockTime = $active;
 	$clockTime['advanced']['scheduling']['toggle_time_to'] = '6:30 pm';
+	$picker = $active;
+	$picker['advanced']['scheduling']['toggle_date_from'] = 'Sat Mar 5 2005';
 	$cases = array(
 		'guest'                    => array( array( 'action' => 'disable_logged_in' ), true, false ),
 		'member'                   => array( array( 'action' => 'disable_logged_out' ), false, true ),
@@ -92,6 +94,7 @@ return static function ( array $layout, callable $expect ) {
 		'reviewed roles'           => array( $selected + $show + $role, false, false ),
 		'ended'                    => array( $show + $early, false, false ),
 		'current'                  => array( $show + $active, true, true ),
+		'weekday in picker'        => array( $show + $picker, true, true ),
 		'current with time'        => array( $show + $clockTime, true, true ),
 		'duplicate time'           => array( $show + $clock, false, false ),
 		'login with one date'      => array(

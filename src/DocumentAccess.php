@@ -177,10 +177,12 @@ final class DocumentAccess {
 				if ( ! is_string( $date ) || strpos( $date, "\0" ) !== false ) {
 					return false;
 				}
-				$parsed = date_parse( $date );
-				// The original provider appends its own clock and time zone.
+				// Validate the same combined input the old provider will use.
+				// Its picker could include the day of the week, e.g. Sat Mar 5 2005.
+				$parsed = date_parse( $date . ' 00:00' );
+				unset( $parsed['relative']['weekday'] );
 				if ( $parsed['error_count'] || $parsed['warning_count'] || ! $parsed['year'] || ! $parsed['month'] || ! $parsed['day'] ||
-					false !== $parsed['hour'] || ! empty( $parsed['is_localtime'] ) || ! empty( $parsed['relative'] ) ) {
+					! empty( $parsed['is_localtime'] ) || array_filter( $parsed['relative'] ?? array() ) ) {
 					return false;
 				}
 			}
