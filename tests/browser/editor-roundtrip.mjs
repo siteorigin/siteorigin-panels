@@ -630,7 +630,13 @@ test(
 		assert.equal((await layout(page)).widgets[0].text, content);
 		const saved = (await post(page, id)).content.raw;
 		assert.match(saved, /<strong>slowly<\/strong>/);
-		assert.match(saved, /&#0*91;trail_note/, 'Shortcode is inert in portable output');
+		// WordPress can turn decimal entities back into live shortcode delimiters.
+		assert.match(
+			saved,
+			/&#x5B;trail_note place="pass"&#x5D;/,
+			'Both shortcode brackets stay inert in portable output',
+		);
+		assert.doesNotMatch(saved, /\[trail_note\b/);
 		await menu(board, 'More layout actions', 'Return to classic editor');
 		const download = page.waitForEvent('download');
 		await control(dialog(page), 'Download a backup').click();
