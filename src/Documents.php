@@ -121,12 +121,17 @@ final class Documents {
 		if ( $layout !== null && ! Layout::validate( Layout::decode( $layout ), true ) ) {
 			return new \WP_Error( 'so_write_invalid', __( 'Check the layout before saving.', 'siteorigin-panels' ) );
 		}
+		$site   = get_current_blog_id();
+		$user   = get_current_user_id();
 		$mirror = $body instanceof Mirror ? $body : null;
 		$copies = $body instanceof BlockCopies ? $body : null;
 		if ( $mirror ) {
 			$body = $mirror->html( $id );
 		} elseif ( $copies ) {
 			$body = $copies->html();
+		}
+		if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ) {
+			return ReviewedContent::conflict();
 		}
 		$before      = self::read( $id );
 		$prior       = $before['maps'] ?? array();
@@ -163,51 +168,62 @@ final class Documents {
 		// have a current revision. Preserve it before changing the metadata.
 		$ok          = false;
 		$metaWritten = false;
-		$undo        = static function () use ( $id, $before, $prior, $metaChanged, &$metaWritten ) {
-			if ( $metaWritten ) {
-				if ( $metaChanged ) {
-					self::meta( $id, $before['layout'] );
-				}
-				ClassicMaps::store( $id, $before['layout'], $prior );
-				$metaWritten = false;
+		$staged      = false;
+		$undo        = static function () use ( $id, $site, $before, $prior, $layout, $maps, $metaChanged, &$staged, &$metaWritten ) {
+			if ( ! $metaWritten || $site !== get_current_blog_id() ) {
+				return;
 			}
+			if ( $staged && ( ! LayoutValues::sameStored( get_post_meta( $id, 'panels_data', true ), $layout ?? '' ) || ClassicMaps::read( $id, $layout ) !== $maps ) ) {
+				// A second edit now owns the metadata.
+				return;
+			}
+			$metaWritten = false;
+			if ( $metaChanged ) {
+				self::meta( $id, $before['layout'] );
+			}
+			ClassicMaps::store( $id, $before['layout'], $prior );
 		};
 		try {
+			if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ) {
+				return ReviewedContent::conflict();
+			}
 			wp_save_post_revision( $id );
-			if ( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) {
-				return new \WP_Error( 'so_conversion_stale', __( 'The page changed during conversion. Review the latest version first.', 'siteorigin-panels' ) );
+			if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ||
+				( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) ) {
+				return ReviewedContent::conflict();
 			}
 			$metaWritten = $metaChanged || $maps !== $prior;
-			if ( ( $metaChanged && ! self::meta( $id, $layout ) ) ||
-				( $metaWritten && ! ClassicMaps::store( $id, $layout, $maps ) ) ) {
+			if ( $metaChanged && ! self::meta( $id, $layout ) ) {
+				// An add or update listener can already have completed a new save.
+				$current = get_post_meta( $id, 'panels_data', true );
+				if ( ! LayoutValues::sameStored( $current, $before['layout'] ) && ( $current === '' || Layout::validate( Layout::decode( $current ), true ) ) ) {
+					$metaWritten = false;
+					return ReviewedContent::conflict();
+				}
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
+			if ( $metaWritten && ! ClassicMaps::store( $id, $layout, $maps ) ) {
+				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
+			}
+			$staged = true;
+			if ( $site !== get_current_blog_id() || $user !== get_current_user_id() ||
+				( $snapshot && ( ! self::matches( $id, $backup, $target ) || get_post_field( 'post_content', $id, 'raw' ) !== $before['content'] ) ) ) {
+				return ReviewedContent::conflict();
+			}
 			if ( $bodyChanged ) {
-				$save     = static function () use ( $id, $body, $prepared, $mirror, $copies, $restoring ) {
-					if ( $restoring && $prepared ) {
-						return BlockCopies::storeExact( $id, $body );
-					}
-					if ( $mirror ) {
-						return $mirror->store( $id );
-					}
-					if ( $copies ) {
-						return $copies->store( $id );
-					}
-					return $prepared ? Blocks::storePrepared( $id, $body ) :
-						wp_update_post(
-							wp_slash(
-								array(
-									'ID'           => $id,
-									'post_content' => $body,
-								)
-							),
-							true
-						);
-				};
-				$reviewed = $snapshot || $copies || $prepared;
-				$result   = Admin::single()->with_save_guard(
-					static function () use ( $id, $body, $save, $undo, $reviewed ) {
-						return $reviewed ? ReviewedContent::store( $id, $body, $save, $undo ) : $save();
+				$review = $snapshot || $copies || $prepared ? new ReviewedContent( $id, $before['content'], $body, $undo ) : null;
+				$result = Admin::single()->with_save_guard(
+					static function () use ( $id, $body, $prepared, $mirror, $copies, $restoring, $review ) {
+						if ( $restoring && $prepared ) {
+							return BlockCopies::storeExact( $id, $body, $review );
+						}
+						if ( $mirror ) {
+							return $mirror->store( $id, $review );
+						}
+						if ( $copies ) {
+							return $copies->store( $id, $review );
+						}
+						return $prepared ? Blocks::storePrepared( $id, $body, $review ) : ReviewedContent::update( $id, $body, $review );
 					}
 				);
 				if ( is_wp_error( $result ) ) {
@@ -220,9 +236,14 @@ final class Documents {
 				wp_save_post_revision( $id );
 			}
 			$ok = true;
+			// A save_post listener may have completed an independent edit after
+			// the write. Do not report success or undo that newer document.
+			if ( $snapshot && ( $site !== get_current_blog_id() || ! self::matches( $id, $backup, self::read( $id ) ) ) ) {
+				return ReviewedContent::conflict();
+			}
 			return $id;
 		} finally {
-			if ( ! $ok ) {
+			if ( ! $ok && $site === get_current_blog_id() ) {
 				$undo();
 				if ( $snapshot && LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) {
 					if ( $oldBackup === '' ) {

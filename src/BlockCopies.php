@@ -122,16 +122,16 @@ final class BlockCopies {
 	}
 
 	/** WordPress must be able to store a reviewed copy without rewriting any sibling. */
-	public function store( int $id ) {
-		return self::storeExact( $id, $this->body );
+	public function store( int $id, $review = null ) {
+		return self::storeExact( $id, $this->body, $review );
 	}
 
 	/** @internal Only for the result of a copy review or an authorized restore. */
-	public static function storeExact( int $id, string $body ) {
+	public static function storeExact( int $id, string $body, $review = null ) {
 		$previous      = self::$writing;
 		self::$writing = array( get_current_blog_id(), get_current_user_id(), $id, $body );
 		try {
-			return Blocks::storePrepared( $id, $body );
+			return Blocks::storePrepared( $id, $body, $review );
 		} finally {
 			self::$writing = $previous;
 		}

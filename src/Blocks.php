@@ -10,22 +10,14 @@ class Blocks {
 	private $validatedTypes    = array();
 
 	/** Recognize only the exact final document that already passed the ability filters. */
-	public static function storePrepared( int $id, string $body ) {
+	public static function storePrepared( int $id, string $body, $review = null ) {
 		if ( ! current_user_can( 'edit_post', $id ) ) {
 			return new \WP_Error( 'siteorigin_panels_cannot_update_layout', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
 		}
 		$previous       = self::$prepared;
 		self::$prepared = array( self::writer( $id ) => $body );
 		try {
-			return wp_update_post(
-				wp_slash(
-					array(
-						'ID'           => $id,
-						'post_content' => $body,
-					)
-				),
-				true
-			);
+			return ReviewedContent::update( $id, $body, $review );
 		} finally {
 			self::$prepared = $previous;
 		}

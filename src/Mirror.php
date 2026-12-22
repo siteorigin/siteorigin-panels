@@ -23,7 +23,7 @@ final class Mirror {
 		return $this->html;
 	}
 
-	public function store( int $id ) {
+	public function store( int $id, $review = null ) {
 		$post = get_post( $id );
 		if ( ! $post || ! current_user_can( 'edit_post', $id ) || ! Layout::validate( $this->layout, true ) ) {
 			return new \WP_Error( 'so_mirror_denied', __( 'Could not update the readable copy of this layout.', 'siteorigin-panels' ) );
@@ -32,6 +32,9 @@ final class Mirror {
 		$post->post_content = $html;
 		$method             = apply_filters( 'siteorigin_panels_copy_content_update_method', 'wp_update_post', $post, $id, $this->layout );
 		if ( $method === 'direct_db' ) {
+			if ( $review instanceof ReviewedContent && ! $review->current( $id, $html ) ) {
+				return ReviewedContent::conflict();
+			}
 			global $wpdb;
 			$written = $wpdb->update( $wpdb->posts, array( 'post_content' => $html ), array( 'ID' => $id ), array( '%s' ), array( '%d' ) );
 			if ( $written === false ) {
@@ -50,15 +53,7 @@ final class Mirror {
 		};
 		add_filter( 'pre_wp_unique_post_slug', $preserve, PHP_INT_MAX, 3 );
 		try {
-			return wp_update_post(
-				wp_slash(
-					array(
-						'ID'           => $id,
-						'post_content' => $html,
-					)
-				),
-				true
-			);
+			return ReviewedContent::update( $id, $html, $review );
 		} finally {
 			remove_filter( 'pre_wp_unique_post_slug', $preserve, PHP_INT_MAX );
 		}

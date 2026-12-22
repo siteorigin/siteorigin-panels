@@ -187,6 +187,7 @@ This record links older commits on the develop branch to observable behavior in 
 | Widgets Bundle 3f403050 | A theme can run shortcodes twice and generate a layout copy inside a shortcode. WordPress restores decimal bracket entities after callbacks. Keep examples literal through HTML filtering and both passes. | `tests/portable-media.php` checks the output of the Text and Editor widgets, captions and an active neighboring shortcode. |
 | 7871706c, 9d070049 | A published page may include legacy private widget settings. Public readers get the rendered text. Editing permission is required to read the source through Page Builder. | `tests/layout-requests.php` checks saved Contact settings, public page and list views, embed responses, the editor, layout API and direct ability calls. |
 | 9d070049, 3bbde13d, 22d3e0c0 | Check both early and late content filters on reviewed conversions. Preserve the old layout before WordPress records its revision, and reject a filtered copy in a new draft. | `tests/conversions.php` checks the previous undo and revision list after filtered Classic, Layout, HTML and copy refresh writes. |
+| 22d3e0c0, 8d7c79ac | A second save in a callback can belong to another editor, including on the same page. Give a reviewed write its own request marker and check which fields still belong to it before reverting. | `tests/conversion-conflicts.php` covers early and late saves, title edits, metadata callbacks, event providers, the direct database path and unrelated pages. |
 
 ## Reviewing changes
 
