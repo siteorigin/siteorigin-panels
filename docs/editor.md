@@ -4,7 +4,9 @@
 
 In the block editor, insert **SiteOrigin Layout**. Start with a column preset, choose a layout, or import a JSON export. In a classic page, open Page Builder. When the page already has classic content, review the import before saving. The classic import reads the original source unless the visual editor has unsaved changes.
 
-With quick add enabled, the **Add SiteOrigin Layout** button appears on an empty post or page. You can also use **Add SiteOrigin Layout** from WordPress’s **Options** menu, under **Panels** in recent versions. The menu inserts a new Layout after the selected block. To insert inside a Group, select a block in that Group first. A locked Group can prevent insertion.
+With quick add enabled, the **Add SiteOrigin Layout** button appears on an empty post or page. Press **Tab** from the empty Paragraph to reach it. Press **Shift+Tab** to return or **Enter** to insert the Layout.
+
+You can also use **Add SiteOrigin Layout** from WordPress’s **Options** menu, under **Panels** in recent versions. The menu inserts a new Layout after the selected block. To insert inside a Group, select a block in that Group first. A locked Group can prevent insertion.
 
 Where WordPress provides the command palette, press **Ctrl+K** or **⌘K** and type **SiteOrigin**. With a Layout block selected you can add a widget or row, switch between editing and preview, or open the Live Editor. The commands follow the selected block’s editing permissions. **Add SiteOrigin Layout** inserts a separate block and follows the quick add preference.
 

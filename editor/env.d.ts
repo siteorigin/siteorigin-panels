@@ -27,6 +27,9 @@ declare global {
 		}) => Promise<T>;
 		blockEditor: any;
 		components: any;
+		dom?: {
+			focus: { tabbable: { findNext: (target: HTMLElement) => HTMLElement | null } };
+		};
 		commands?: {
 			useCommand: (command: {
 				name: string;

@@ -1,5 +1,6 @@
 import { blockName, config } from './config.ts';
 import { PaletteCommand } from './block-commands.tsx';
+import { composing } from './locale.ts';
 import { layoutEditingMode } from './supports.ts';
 import { Button, Icon } from './ui.tsx';
 
@@ -72,6 +73,40 @@ function destination(select: Select) {
  * the visible writing canvas, never in a pattern preview or nested editor. */
 function EmptyPost({ insert }: { insert: () => void }) {
 	const [host, setHost] = wp.element.useState<HTMLElement | null>(null);
+	// Core normally takes Tab out of the writing canvas. Stop at the quick
+	// action first only when WordPress identifies it as the next focusable
+	// item after the empty Paragraph.
+	wp.element.useLayoutEffect(() => {
+		const root = host?.parentElement;
+		if (!root) return;
+		function tab(event: KeyboardEvent) {
+			if (
+				event.key !== 'Tab' ||
+				event.defaultPrevented ||
+				event.ctrlKey ||
+				event.altKey ||
+				event.metaKey ||
+				composing(event)
+			)
+				return;
+			const button = host?.querySelector<HTMLButtonElement>('button:enabled');
+			const paragraph = root?.querySelector<HTMLElement>(
+				':scope > [data-type="core/paragraph"][contenteditable="true"]',
+			);
+			if (
+				!button ||
+				!paragraph ||
+				event.target !== (event.shiftKey ? button : paragraph) ||
+				wp.dom?.focus?.tabbable?.findNext?.(paragraph) !== button
+			)
+				return;
+			const next = event.shiftKey ? paragraph : button;
+			next.focus();
+			if (next.ownerDocument.activeElement === next) event.preventDefault();
+		}
+		root.addEventListener('keydown', tab);
+		return () => root.removeEventListener('keydown', tab);
+	}, [host]);
 	wp.element.useLayoutEffect(() => {
 		let slot: HTMLElement | undefined;
 		let frame: HTMLIFrameElement | null = null;
@@ -81,8 +116,22 @@ function EmptyPost({ insert }: { insert: () => void }) {
 			if (
 				slot?.isConnected &&
 				(!frame || (frame.isConnected && frame.contentDocument === slot.ownerDocument))
-			)
+			) {
+				// WordPress 6.6 appends the first Paragraph after our slot
+				// when the author activates the blank appender. Keep the
+				// shortcut below it in both reading order and tab order.
+				if (slot.nextElementSibling) {
+					const paragraph = slot.parentElement?.querySelector(
+						':scope > [data-type="core/paragraph"]',
+					);
+					if (
+						paragraph &&
+						slot.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING
+					)
+						paragraph.after(slot);
+				}
 				return;
+			}
 			observer.disconnect();
 			observer.observe(document.body, changes);
 			frame?.removeEventListener('load', attach);

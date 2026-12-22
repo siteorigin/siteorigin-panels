@@ -78,6 +78,18 @@ test(
 			.first();
 		await paragraph.click();
 		await page.waitForFunction(() => wp.data.select('core/block-editor').getBlockCount() === 1);
+		const empty = await getBlocks(page);
+		await page.keyboard.press('Tab');
+		await prompt.and(canvas.locator(':focus')).waitFor();
+		await page.keyboard.press('Shift+Tab');
+		await paragraph.and(canvas.locator(':focus')).waitFor();
+		assert.deepEqual(await getBlocks(page), empty);
+		await page.keyboard.press('Tab');
+		await prompt.and(canvas.locator(':focus')).waitFor();
+		// Tab must still leave the writing canvas past this one control.
+		await page.keyboard.press('Tab');
+		assert.equal(await prompt.and(canvas.locator(':focus')).count(), 0);
+		assert.equal(await paragraph.and(canvas.locator(':focus')).count(), 0);
 		await prompt.click();
 		await board.waitFor();
 		assert.deepEqual(
