@@ -12,6 +12,7 @@ import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
 import { checkHeadings } from './browser/editor-headings.mjs';
+import { checkIsolation } from './browser/editor-isolation.mjs';
 import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
 import { checkMediaWidgets } from './browser/editor-media.mjs';
@@ -65,6 +66,13 @@ if (process.env.WP_TEST_EDITOR_HEADINGS === '1')
 		'Heading Color follows the nearest setting while preserving widget and link choices',
 		{ skip, timeout: 120000 },
 		checkHeadings,
+	);
+
+if (process.env.WP_TEST_EDITOR_ISOLATION === '1')
+	test(
+		'WordPress media isolation preserves Live, History and inline Gutenberg previews',
+		{ skip, timeout: 90000 },
+		checkIsolation,
 	);
 
 if (process.env.WP_TEST_EDITOR_CATALOG === '1') {
