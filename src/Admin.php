@@ -55,12 +55,17 @@ class Admin {
 		Editor::box( $post );
 	}
 
+	private static function layoutKeys(): array {
+		return array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, LayoutImport::BACKUP, ClassicMaps::KEY, '_so_layout_revision' );
+	}
+
 	private static function reserved( $name ): bool {
 		if ( ! is_string( $name ) ) {
 			return false;
 		}
 		$normalized = strtolower( trim( remove_accents( wp_unslash( $name ) ) ) );
-		return in_array( sanitize_key( $normalized ), array( 'panels_data', Documents::BACKUP, Sources::ARCHIVED, Rollback::BACKUP, LayoutImport::BACKUP, ClassicMaps::KEY, '_so_layout_revision' ), true );
+		$keys       = self::layoutKeys();
+		return in_array( $normalized, $keys, true ) || in_array( sanitize_key( $normalized ), $keys, true );
 	}
 
 	public static function protectedMeta( $protected, $key, $type ) {
@@ -68,13 +73,34 @@ class Admin {
 	}
 
 	public static function protect( $caps, $cap, $user, $args ) {
-		if ( in_array( $cap, array( 'add_post_meta', 'edit_post_meta', 'delete_post_meta' ), true ) && self::reserved( $args[1] ?? null ) ) {
-			// Only the validated builder save path is available to authors.
-			if ( ! user_can( $user, 'unfiltered_html' ) ) {
-				return array( 'do_not_allow' );
-			}
+		if ( ! in_array( $cap, array( 'add_post_meta', 'edit_post_meta', 'delete_post_meta' ), true ) ||
+			! is_string( $args[1] ?? null ) || $args[1] === '' || in_array( 'do_not_allow', $caps, true ) || user_can( $user, 'unfiltered_html' ) ) {
+			return $caps;
+		}
+		if ( self::reserved( $args[1] ) || self::matchesStoredKey( $args[1] ) ) {
+			return array( 'do_not_allow' );
 		}
 		return $caps;
+	}
+
+	/**
+	 * Metadata writes compare names with the column's collation. Ask that
+	 * column about both WordPress forms of a field in one indexed lookup.
+	 * A layout can be added between checks, including on another site after
+	 * switch_to_blog(), so a negative result is never memoized.
+	 */
+	private static function matchesStoredKey( string $name ): bool {
+		global $wpdb;
+		$keys  = self::layoutKeys();
+		$found = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM {$wpdb->postmeta} WHERE meta_key IN (%s, %s)
+				AND meta_key IN (" . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ') LIMIT 1',
+				array_merge( array( $name, wp_unslash( $name ) ), $keys )
+			)
+		);
+		// An inconclusive lookup cannot authorize a raw metadata change.
+		return $found !== null || (bool) $wpdb->last_error;
 	}
 
 	public static function notice( $reason ) {

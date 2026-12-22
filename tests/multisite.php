@@ -182,6 +182,12 @@ try {
 	$expect( is_int( $user ) && is_user_member_of_blog( $user, $first ) && ! is_user_member_of_blog( $user, $second ), 'Create an editor on just the first site.' );
 	wp_set_current_user( $user );
 	$expect( ! current_user_can( 'unfiltered_html' ), 'Ordinary network editors have filtered HTML.' );
+	$expect( current_user_can( 'edit_post', $id ), 'The local editor can edit this page.' );
+	foreach ( array( 'add_post_meta', 'edit_post_meta', 'delete_post_meta' ) as $operation ) {
+		$expect( ! current_user_can( $operation, $id, 'panels_data' ), 'A network editor must use the layout save path.' );
+		$expect( ! current_user_can( $operation, $id, Rollback::BACKUP ), 'The rollback source must stay read-only to the editor.' );
+		$expect( current_user_can( $operation, $id, 'so_test_caption' ), 'The layout policy changed an ordinary custom field.' );
+	}
 	$copy = $draft( $doc );
 	$expect( $copy instanceof WP_REST_Response, 'An editor can save a recovery draft on their site.' );
 	$token = $copy->get_data()['draft']['token'];

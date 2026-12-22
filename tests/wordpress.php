@@ -2,9 +2,14 @@
 /** Run with wp eval-file tests/wordpress.php --user=<administrator> on a local test site. */
 use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\ClassicMaps;
+use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\LayoutImport;
+use SiteOrigin\Panels\Rollback;
 use SiteOrigin\Panels\Routes;
+use SiteOrigin\Panels\Sources;
 use SiteOrigin\Panels\Widgets;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
@@ -84,6 +89,44 @@ $check( ! is_wp_error( $id ), 'Could not create test post' );
 $owner    = get_current_user_id();
 $registry = WP_Block_Type_Registry::get_instance();
 try {
+	// Isolate the SiteOrigin decision from unrelated grants and denials that
+	// core or another extension can add to the final map_meta_cap result.
+	$mapped  = array( 'edit_pages' );
+	$denied  = array( 'do_not_allow' );
+	$other   = array( $id, 'so_test_caption' );
+	$queries = 0;
+	$watch   = static function ( $sql ) use ( &$queries ) {
+		global $wpdb;
+		if ( strpos( $sql, $wpdb->postmeta ) !== false && strpos( $sql, 'so_test_caption' ) !== false ) {
+			++$queries;
+		}
+		return $sql;
+	};
+	$private = array( 'panels_data', Documents::BACKUP, Rollback::BACKUP, LayoutImport::BACKUP, ClassicMaps::KEY, Sources::ARCHIVED, '_so_layout_revision' );
+	$trusted = user_can( $owner, 'unfiltered_html' );
+	add_filter( 'query', $watch );
+	try {
+		foreach ( $private as $key ) {
+			$check( is_protected_meta( $key, 'post' ), 'A layout source appeared in the public custom field list.' );
+			foreach ( array( 'add_post_meta', 'edit_post_meta', 'delete_post_meta' ) as $action ) {
+				$check( Admin::protect( $mapped, $action, 0, array( $id, $key ) ) === $denied, 'Deny direct writes to ' . $key );
+				$check( Admin::protect( $mapped, $action, $owner, array( $id, $key ) ) === ( $trusted ? $mapped : $denied ), 'Use the specified account for the layout metadata policy.' );
+				$check( Admin::protect( $denied, $action, $owner, array( $id, $key ) ) === $denied, 'Never undo another denial.' );
+			}
+		}
+		$check( Admin::protect( $mapped, 'edit_post_meta', 0, array( $id ) ) === $mapped, 'Missing keys leave the core map alone.' );
+		$check( Admin::protect( $mapped, 'edit_user_meta', 0, $other ) === $mapped, 'The layout policy applies only to post metadata.' );
+		if ( $trusted ) {
+			$check( Admin::protect( $mapped, 'edit_post_meta', $owner, $other ) === $mapped, 'Keep ordinary custom field permissions.' );
+		}
+		$check( $queries === 0, 'Unrelated actions and trusted callers should not query the layout keys.' );
+		foreach ( array( 1, 2 ) as $round ) {
+			$check( Admin::protect( $mapped, 'edit_post_meta', 0, $other ) === $mapped, 'A separate field should retain its permissions.' );
+			$check( $queries === $round, 'Check the live database once per unfamiliar key, without caching an earlier answer.' );
+		}
+	} finally {
+		remove_filter( 'query', $watch );
+	}
 	$check( $registry->is_registered( Editor::BLOCK ), 'Layout Block registration' );
 	$check( Widgets::registered( 'SiteOrigin_Panels_Widgets_Layout' ) instanceof WP_Widget, 'Builder widget registration' );
 	$request = new WP_REST_Request( 'POST', '/' . Routes::API . '/preview' );
