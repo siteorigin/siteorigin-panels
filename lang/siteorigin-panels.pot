@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T05:34:24+00:00\n"
+"POT-Creation-Date: 2026-12-22T05:50:38+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -202,7 +202,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:404
+#: src/Blocks.php:405
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -222,30 +222,30 @@ msgstr ""
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
-#: src/builtins.php:21
+#: src/builtins.php:22
 msgid "Layout Builder"
 msgstr ""
 
-#: src/builtins.php:23
+#: src/builtins.php:24
 msgid "Nest a responsive layout inside a widget."
 msgstr ""
 
-#: src/builtins.php:87
+#: src/builtins.php:88
 msgid "Post Content"
 msgstr ""
 
-#: src/builtins.php:89
+#: src/builtins.php:90
 msgid "Display the current title, featured image or content."
 msgstr ""
 
-#: src/builtins.php:98
+#: src/builtins.php:99
 #: src/legacy-widgets.php:278
 #: assets/editor.js:4
 msgid "None"
 msgstr ""
 
-#: src/builtins.php:99
-#: src/builtins.php:225
+#: src/builtins.php:100
+#: src/builtins.php:232
 #: src/Historic.php:67
 #: src/legacy-widgets.php:282
 #: src/loop-helper.php:17
@@ -253,52 +253,52 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: src/builtins.php:100
+#: src/builtins.php:101
 msgid "Featured image"
 msgstr ""
 
-#: src/builtins.php:101
+#: src/builtins.php:102
 #: src/Preferences.php:124
 #: assets/editor.js:6
 msgid "Content"
 msgstr ""
 
-#: src/builtins.php:130
+#: src/builtins.php:131
 msgid "Display"
 msgstr ""
 
-#: src/builtins.php:160
+#: src/builtins.php:161
 #: src/loop-helper.php:34
 msgid "Post Loop"
 msgstr ""
 
-#: src/builtins.php:162
+#: src/builtins.php:163
 msgid "Show a list of posts using a template from this theme."
 msgstr ""
 
-#: src/builtins.php:218
+#: src/builtins.php:225
 #: src/loop-helper.php:21
 #: assets/editor.js:6
 msgid "Template"
 msgstr ""
 
-#: src/builtins.php:219
+#: src/builtins.php:226
 #: src/loop-helper.php:22
 #: assets/editor.js:6
 msgid "Title and excerpt"
 msgstr ""
 
-#: src/builtins.php:226
+#: src/builtins.php:233
 #: src/loop-helper.php:27
 msgid "Posts query"
 msgstr ""
 
-#: src/builtins.php:227
+#: src/builtins.php:234
 #: assets/editor.js:6
 msgid "Additional query arguments"
 msgstr ""
 
-#: src/builtins.php:241
+#: src/builtins.php:248
 #: src/loop-helper.php:31
 #: assets/editor.js:6
 msgid "Follow the more tag"
