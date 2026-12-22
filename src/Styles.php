@@ -41,9 +41,14 @@ class Styles {
 		);
 	}
 
+	private function originalRule( string $name ): bool {
+		global $wp_filter;
+		$priorities = $wp_filter[ $name ]->callbacks ?? array();
+		return count( $priorities ) === 1 && array_values( $priorities[10] ?? array() ) === ( $this->rules[ $name ] ?? null );
+	}
+
 	/** A theme can remove, reorder or add callbacks between the two passes. */
 	public function builtInRulesOnly(): bool {
-		global $wp_filter;
 		foreach ( array(
 			'all',
 			'siteorigin_panels_generated_css',
@@ -59,9 +64,8 @@ class Styles {
 				return false;
 			}
 		}
-		foreach ( $this->rules as $name => $expected ) {
-			$priorities = $wp_filter[ $name ]->callbacks ?? array();
-			if ( count( $priorities ) !== 1 || array_values( $priorities[10] ?? array() ) !== $expected ) {
+		foreach ( array_keys( $this->rules ) as $name ) {
+			if ( ! $this->originalRule( $name ) ) {
 				return false;
 			}
 		}
@@ -558,8 +562,42 @@ class Styles {
 		return (array) apply_filters( "siteorigin_panels_general_style_{$prefix}css", $props, $style );
 	}
 
+	/**
+	 * Empty controls and saved subfield defaults produce no declarations by
+	 * themselves. Check the current hooks on every element, since a widget
+	 * can install a theme rule partway through a layout.
+	 */
+	private static function dormant( string $scope, array $style ): bool {
+		global $wp_filter;
+		static $defaults = array(
+			'background_image_size' => true,
+			'background_display'    => true,
+			'border_thickness'      => true,
+			'box_shadow'            => true,
+			'box_shadow_opacity'    => true,
+		);
+		if ( $style && ( count( $style ) > count( $defaults ) || ! empty( $style['box_shadow'] ) ||
+			( $style['background_display'] ?? 'tile' ) !== 'tile' || array_diff_key( $style, $defaults ) ) ) {
+			return false;
+		}
+		if ( isset( $wp_filter['all'] ) || isset( $wp_filter['siteorigin_panels_general_style_css'] ) ||
+			isset( $wp_filter['siteorigin_panels_general_style_mobile_css'] ) || isset( $wp_filter['siteorigin_panels_general_style_tablet_css'] ) ) {
+			return false;
+		}
+		$styles = self::single();
+		foreach ( array( 'css', 'mobile_css', 'tablet_css' ) as $suffix ) {
+			if ( ! $styles->originalRule( "siteorigin_panels_{$scope}_style_{$suffix}" ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** Even an empty layout can acquire a theme rule through a CSS-only filter. */
 	private static function filteredWrapper( string $scope, array $style ): bool {
+		if ( self::dormant( $scope, $style ) ) {
+			return false;
+		}
 		foreach ( self::devices() as $prefix => $width ) {
 			$properties = self::properties( $scope, $prefix, $style );
 			if ( $properties && Css::declarations( $properties ) !== '' ) {
@@ -570,6 +608,9 @@ class Styles {
 	}
 
 	public static function add( Css $sheet, string $selector, string $scope, array $style ) {
+		if ( get_class( $sheet ) === Css::class && self::dormant( $scope, $style ) ) {
+			return;
+		}
 		$target  = $selector . ( $sheet->compact() ? '>' : '> ' ) . '.panel-' . $scope . '-style';
 		$heading = false;
 		foreach ( self::devices() as $prefix => $width ) {

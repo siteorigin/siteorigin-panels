@@ -92,6 +92,83 @@ try {
 	} finally {
 		remove_filter( 'siteorigin_panels_general_style_mobile_css', $generic );
 	}
+
+	// Compare the ordinary path with a listener that observes every rule.
+	// An enabled field still matters when all its neighbours contain defaults.
+	$neutral     = array(
+		'background_image_size' => 'medium',
+		'background_display'    => 'tile',
+		'border_thickness'      => '9px',
+		'box_shadow'            => false,
+		'box_shadow_opacity'    => 8,
+	);
+	$stylesToTry = array(
+		array(),
+		$neutral,
+		array( 'border_color' => '#738159' ) + $neutral,
+		array(
+			'box_shadow'       => true,
+			'box_shadow_color' => '#829274',
+		) + $neutral,
+		array( 'background_image_attachment_fallback' => 'https://example.org/test.jpg' ) + $neutral,
+		array( 'mobile_padding' => '3px' ) + $neutral,
+		array( 'tablet_padding' => '17px' ),
+	);
+	$compile     = static function ( $scope, $values ) {
+		$sheet = new Css( true );
+		Styles::add( $sheet, '#base', $scope, $values );
+		return array( $sheet->get_css(), Styles::wrapper( $scope, $values, 'base' ) );
+	};
+	$seen        = array();
+	$observe     = static function ( $name ) use ( &$seen ) {
+		if ( is_string( $name ) && preg_match( '/^siteorigin_panels_(row|cell|widget|general)_style_(mobile_|tablet_)?css$/', $name ) ) {
+			$seen[ $name ] = true;
+		}
+	};
+	foreach ( $types as $scope ) {
+		foreach ( $stylesToTry as $i => $trial ) {
+			$plain = $compile( $scope, $trial );
+			$seen  = array();
+			add_action( 'all', $observe );
+			try {
+				$expect( $compile( $scope, $trial ) === $plain, "An observer changed the $scope output for sample $i." );
+				$expect( count( $seen ) === 6, "An observer missed a $scope declaration filter for sample $i." );
+			} finally {
+				remove_action( 'all', $observe );
+			}
+		}
+	}
+	$sheet = new class( true ) extends Css {
+		public $requests = 0;
+		public function add_css( $selector, $attributes, $resolution = 1920 ) {
+			++$this->requests;
+			parent::add_css( $selector, $attributes, $resolution );
+		}
+	};
+	Styles::add( $sheet, '#custom', 'row', array() );
+	$expect( $sheet->requests === 3, 'A custom CSS collector must still see empty declarations for every width.' );
+
+	// Replace rather than append a callback. The original priority, arity
+	// and number of registered listeners remain the same.
+	$phone       = 'siteorigin_panels_row_style_mobile_css';
+	$prior       = array( $owner, 'general_style_mobile_css' );
+	$replacement = static function ( $css, $style ) {
+		if ( isset( $style['border_thickness'] ) ) {
+			$css['--theme-width'] = $style['border_thickness'];
+		}
+		return $css;
+	};
+	remove_filter( $phone, $prior, 10 );
+	add_filter( $phone, $replacement, 10, 2 );
+	try {
+		$rule = $compile( 'row', $neutral );
+		$expect( strpos( $rule[0], '--theme-width:9px' ) !== false && $rule[1] !== '', 'A replacement callback needs a rule and a matching HTML element.' );
+	} finally {
+		remove_filter( $phone, $replacement, 10 );
+		add_filter( $phone, $prior, 10, 2 );
+	}
+	$expect( strpos( $compile( 'row', $neutral )[0], '--theme-width' ) === false, 'A removed rule appeared on a later element.' );
+
 	// Two identical empty widgets may acquire different CSS through a theme
 	// hook. Only the responsive widths are common to both.
 	$original        = $config;
