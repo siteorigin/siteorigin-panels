@@ -18,6 +18,8 @@ An eye with a slash marks a saved visibility rule on a row, column or widget. Ho
 
 Opening and applying a row, column or widget without changes leaves the layout history alone. If you press Escape while editing column settings, choose **Keep editing** to return to the field or **Discard changes** to close the dialog. **Apply and save** still saves earlier edits to the page.
 
+Apply dialog edits before leaving the page. While a widget, row or column has pending changes, Page Builder asks the browser to warn you before reloading or closing the tab. If you choose to stay, the dialog keeps your edits. Only applied changes reach the post editor or a recovery copy.
+
 Some older Layout Builder widgets contain entries that never appeared on the page. A notice identifies these layouts. You can edit the visible widgets, but the nested row and column structure stays locked so each hidden entry keeps its position. Copies and conversions keep the entries hidden. Where the notice links to **Tools → Page Builder**, open it to recover the hidden widgets on a separate draft. Review that draft before publishing it. The recovery action leaves the source page unchanged.
 
 If the editor cannot place a widget or read a layout, choose **Download original data** to keep a copy. On a saved post, **Review recovery options** opens the tools for that post in another tab. If the tools offer **Review unplaced widgets in a new draft**, you can inspect the recovered content before deciding what to keep.

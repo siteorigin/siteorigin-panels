@@ -19,6 +19,7 @@ import { groupWidgets, plainLabel, searchWords, widgetVisible } from './widget-c
 import type { DialogView } from './extensions.ts';
 import { advanceLabel, ownsShortcut, useValidationFocus } from './focus.ts';
 import { holdSave, validateDialog, type ValidationHost } from './validation.ts';
+import { useDialogChanges } from './unsaved.ts';
 import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { AudienceContext, usePostId } from './context.ts';
@@ -345,6 +346,7 @@ export function WidgetDialog({
 	const focus = useValidationFocus(error, waiting);
 	const dialog = useRef<DialogView | null>(null);
 	const [dirty, touched] = useState(false);
+	useDialogChanges(dirty);
 	const [confirmExit, confirm] = useState(false);
 	const bridge = useRef<FormBridge | null>(null);
 	const request = useRef<AbortController | null>(null);

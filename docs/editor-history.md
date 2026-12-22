@@ -127,6 +127,8 @@ The [conversion checks](../tests/browser/editor-conversion.mjs) reopen Text widg
 
 ### Dialog focus
 
+Editing a widget on a saved page can leave WordPress reporting a clean post until Apply. The [saving tests](../tests/browser/editor-saving.mjs) reload with an unapplied title in Classic and Gutenberg, choose to stay and check that the title is still present. Row and column dialogs use the same navigation guard. Discarding or applying releases each dialog’s own guard without releasing a parent dialog’s pending edits.
+
 In `35a2a80b`, Enter finished editing a label. The Escape handlers in `19075f0d` and `b1c59219` dismissed the frontmost dialog or live editor. [Nested keyboard tests](../tests/browser/editor-panes.mjs) check label focus, independent history and an extension that consumes Enter. React also bubbles events across portals. [The real Widgets Bundle picker](../tests/browser/editor-bundle-flush.mjs) must let the user search, dismiss or choose an icon without applying the unfinished Button widget.
 
 The previous and next actions from `e50e5e65` follow visible board order across columns and rows and skip read-only entries. Navigation applies the current widget to the layout, waits for validation and leaves the WordPress document save for an explicit request. [Widget checks](../tests/browser/editor-widgets.mjs) cover keyboard navigation, an asynchronous veto, unchanged reviews and Undo in both Classic and Gutenberg.

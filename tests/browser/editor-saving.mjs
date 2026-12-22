@@ -8,6 +8,7 @@ import {
 	apply,
 	form,
 	layout,
+	menu,
 	open,
 	draft,
 	classicSaveReady,
@@ -334,6 +335,88 @@ test(
 		await persisted(page, 'Windward routes');
 		assert.equal(await locked(), false);
 		assert.match((await post(page, id)).content.raw, /Windward routes/);
+	},
+);
+
+test(
+	'Unapplied widget, row and column changes warn before leaving a saved post in either editor',
+	{ skip, timeout: 95000 },
+	async (t) => {
+		const page = await session(t);
+		const modal = dialog(page);
+		const guarded = () =>
+			page.evaluate(
+				() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+			);
+		const discard = async () => {
+			await control(modal, 'Cancel').click();
+			await control(modal, 'Discard changes').waitFor();
+			assert.equal(await guarded(), true, 'The decision is still pending');
+			await control(modal, 'Discard changes').click();
+			await modal.waitFor({ state: 'hidden' });
+			assert.equal(await guarded(), false, 'Discarding leaves the saved post clean');
+		};
+		for (const block of [false, true]) {
+			let board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await control(board, 'Two columns').click();
+			await addText(page, board, 'Old route', 'On foot');
+			if (block) {
+				board = await gutenberg(page, await saveBlock(page));
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await saveClassic(page);
+			await board.locator('.sop-card-main').first().click();
+			const title = textbox(page, 'Title');
+			await title.waitFor();
+			assert.equal(await guarded(), false, 'Opening a dialog has not changed the post');
+			await title.fill('Unsaved trail');
+			await stayOnPage(page);
+			assert.equal(await title.inputValue(), 'Unsaved trail');
+			await discard();
+			await board.getByText('Old route', { exact: true }).first().waitFor();
+			await control(board, 'Add row').first().click();
+			await textbox(page, 'Row label').fill('Proposed route');
+			assert.equal(await guarded(), true);
+			await discard();
+			await menu(board, 'Row 1, Column 2 actions', 'Column styles');
+			await modal.getByRole('searchbox').first().fill('Background color');
+			await textbox(page, 'Background color').fill('#225588');
+			assert.equal(await guarded(), true);
+			await discard();
+			if (block) continue;
+			await board.locator('.sop-add-widget').last().click();
+			await modal.locator('[data-so-widget="SiteOrigin_Panels_Widgets_Layout"]').click();
+			const nested = modal.locator('[data-so-editor="field"]').first();
+			await control(nested, 'One column').click();
+			await nested.locator('.sop-add-widget').click();
+			await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+			await textbox(page, 'Title').fill('Inside');
+			await control(modal, 'Cancel').click();
+			await control(modal, 'Discard changes').click();
+			await nested.waitFor();
+			assert.equal(await guarded(), true, 'The outer widget still has a pending row');
+			await discard();
+			await board.locator('.sop-card-main').first().click();
+			await title.fill('Applied trail');
+			await saveMode(page).check();
+			await classicSaveReady(page);
+			const prompts = [];
+			const leaving = async (prompt) => {
+				prompts.push(prompt.type());
+				await prompt.accept();
+			};
+			page.on('dialog', leaving);
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+				control(modal, 'Apply and save').click(),
+			]);
+			page.off('dialog', leaving);
+			assert.deepEqual(prompts, [], 'Apply and save must leave without a warning');
+			await board.waitFor();
+			assert.equal((await layout(page)).widgets[0].title, 'Applied trail');
+		}
 	},
 );
 

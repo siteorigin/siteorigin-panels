@@ -1,5 +1,22 @@
 import { readStored, write } from './layout.ts';
 
+function warnBeforeLeaving(event: BeforeUnloadEvent) {
+	event.preventDefault();
+	event.returnValue = true;
+}
+
+/** A dialog edit is still private to that dialog. Neither the post editor
+ * nor Classic's recovery copy has received it. Install one listener per
+ * dirty dialog so closing a nested form cannot release its parent. */
+export function useDialogChanges(changed: boolean) {
+	wp.element.useLayoutEffect(() => {
+		if (!changed) return;
+		const warn = (event: BeforeUnloadEvent) => warnBeforeLeaving(event);
+		window.addEventListener('beforeunload', warn);
+		return () => window.removeEventListener('beforeunload', warn);
+	}, [changed]);
+}
+
 /** A preview posts the form into a different window. The source document
  * still owns unsaved changes and its private recovery point. */
 export function staysOpen(form: HTMLFormElement, event: SubmitEvent) {
@@ -23,8 +40,7 @@ export function guardChanges(form: HTMLFormElement, initial: unknown) {
 	let saving: SubmitEvent | undefined;
 	function warn(event: BeforeUnloadEvent) {
 		if (saving && !saving.defaultPrevented) return;
-		event.preventDefault();
-		event.returnValue = true;
+		warnBeforeLeaving(event);
 	}
 	function refresh() {
 		saving = undefined;

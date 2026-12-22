@@ -1,6 +1,7 @@
 import { config, legacy, rowColor, rowColorKey } from './config.ts';
 import { composing } from './locale.ts';
 import { advanceLabel } from './focus.ts';
+import { useDialogChanges } from './unsaved.ts';
 import { columnCounts, configuredPresets, initialRow } from './presets.ts';
 import {
 	fields,
@@ -304,6 +305,7 @@ export function RowDialog({
 	const [customRatio, ratio] = useState(string(base.fields.ratio) || '1.618');
 	const [reverse, flip] = useState(base.fields.ratio_direction === 'right');
 	const [dirty, touched] = useState(false);
+	useDialogChanges(dirty);
 	const [confirmExit, setExit] = useState(false);
 	const [review, warn] = useState<{ copy: boolean; accept: () => void } | null>(null);
 	const values = weights(current);
@@ -770,6 +772,7 @@ export function ColumnDialog({
 	const [confirmExit, setExit] = useState(false);
 	const style = draft ?? initial;
 	const changed = !!draft && JSON.stringify(style) !== JSON.stringify(initial);
+	useDialogChanges(changed);
 	function softClose() {
 		changed ? setExit(true) : close();
 	}
