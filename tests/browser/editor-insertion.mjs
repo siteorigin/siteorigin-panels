@@ -719,3 +719,83 @@ test(
 		await listTransfer(page, ids, before);
 	},
 );
+
+test(
+	'Adding a Layout follows both ends of a multi-selection without replacing the selected blocks',
+	{ skip, timeout: 61000 },
+	async (t) => {
+		const { page, canvas, prompt, action } = await start(t);
+		await prompt.waitFor();
+		const { ids, by } = await collection(page, canvas);
+		const more = await page.evaluate(
+			({ group, blockName, route }) => {
+				const d = wp.data.dispatch('core/block-editor');
+				const next = wp.blocks.createBlock(blockName, {
+					panelsData: { ...route, grids: [{ label: 'Herons', cells: 1 }] },
+				});
+				d.insertBlocks(
+					[wp.blocks.createBlock('core/paragraph', { content: 'Inside the bay' }), next],
+					1,
+					group,
+				);
+				return next.clientId;
+			},
+			{ group: ids.group, blockName, route },
+		);
+		const available = await page.evaluate(() => !!wp.commands?.useCommand);
+		const all = await getBlocks(page);
+		const elements = all[2].innerBlocks;
+		assert.equal(elements.length, 3);
+		const span = async (reverse) => {
+			await by('middle').focus();
+			const order = [ids.middle, more];
+			if (reverse) order.reverse();
+			await page.evaluate(
+				([first, last]) => wp.data.dispatch('core/block-editor').multiSelect(first, last),
+				order,
+			);
+			await page.waitForFunction((last) => {
+				const blocks = wp.data.select('core/block-editor');
+				if (blocks.getBlockSelectionEnd() !== last || blocks.getSelectedBlockClientId())
+					return false;
+				if (!wp.commands?.useCommand) return true;
+				const commands = wp.data
+					.select('core/commands')
+					.getCommands()
+					.map((c) => c.name)
+					.filter((key) => key.startsWith('siteorigin-panels/'));
+				return commands.length === 1 && commands[0] === 'siteorigin-panels/insert-layout';
+			}, order[1]);
+		};
+		for (const reverse of [false, true]) {
+			await span(reverse);
+			if (available) await palette(page, 'Add SiteOrigin Layout', pointerBetweenOuterBlocks);
+			else {
+				const add = await shortcut(page);
+				await pointerBetweenOuterBlocks(page);
+				await add.click();
+			}
+			await page.waitForFunction(
+				({ group, total }) => {
+					const s = wp.data.select('core/block-editor');
+					return s.getBlockCount(group) !== 3 || s.getBlockCount() !== total;
+				},
+				{ group: ids.group, total: all.length },
+			);
+			const blocks = await getBlocks(page);
+			const children = blocks[2].innerBlocks;
+			assert.equal(children.length, 4);
+			const [added] = children.splice(reverse ? 1 : 3, 1);
+			assert.equal(added.name, blockName);
+			assert.equal(
+				await page.evaluate(() =>
+					wp.data.select('core/block-editor').getSelectedBlockClientId(),
+				),
+				added.clientId,
+			);
+			assert.deepEqual(blocks, all);
+			await action('Undo');
+			assert.deepEqual(await getBlocks(page), all);
+		}
+	},
+);
