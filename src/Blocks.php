@@ -394,7 +394,12 @@ class Blocks {
 			return self::block( $input, $attrs, $hidden );
 		}
 		$filtered = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
-		$limit    = $untrusted || $filtered !== $input;
+		if ( ! is_array( $filtered ) ) {
+			// No layout supplied. Keep the author's input and the original
+			// trust level, including for callers that require filtering.
+			$filtered = $input;
+		}
+		$limit = $untrusted || $filtered !== $input;
 		if ( $report ) {
 			$report->start( $filtered );
 		}

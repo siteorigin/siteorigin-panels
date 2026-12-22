@@ -284,6 +284,93 @@ try {
 	} finally {
 		remove_filter( 'widget_update_callback', $remove, 1000 );
 	}
+	// An optional provider may decide it has no response. A non-layout
+	// return must neither replace the page nor reclassify authored content.
+	$embed                           = '<iframe title="Harbour" src="https://example.org/forecast/"></iframe>';
+	$fixture                         = $doc;
+	$fixture['widgets'][0]           = $fields;
+	$fixture['widgets'][0]['markup'] = $embed;
+	$sourceBlock                     = parse_blocks( $make( $fixture ) )[0];
+	$contentOf                       = static function ( $node ) {
+		return $node['attrs']['panelsData']['widgets'][0]['markup'];
+	};
+	$mode                            = null;
+	$visits                          = 0;
+	$bridge                          = static function ( $incoming ) use ( &$mode, &$visits ) {
+		++$visits;
+		if ( $mode === 'new' ) {
+			$incoming['widgets'][0]['plain'] = 'From the provider';
+			return $incoming;
+		}
+		if ( $mode === 'same' ) {
+			return $incoming;
+		}
+		if ( $mode === 'interrupt' ) {
+			throw new RuntimeException( 'Provider paused' );
+		}
+		return $mode;
+	};
+	add_filter( 'siteorigin_panels_ai_block_layout_pre_save', $bridge, 100 );
+	try {
+		foreach ( array( null, false, 'No changes', new WP_Error( 'empty_response' ), 'same' ) as $mode ) {
+			$visits  = 0;
+			$updates = $widget->updates;
+			$direct  = $block_api->sanitize_block( $sourceBlock );
+			$expect( $contentOf( $direct ) === $embed, 'An absent provider response must retain administrator-authored content.' );
+			$expect( $visits === 1 && $widget->updates === $updates + 1, 'Each change should reach the provider and widget once.' );
+			$expect( $contentOf( $block_api->sanitize_block_untrusted( $sourceBlock ) ) === '', 'A missing provider response cannot grant a programmatic write additional rights.' );
+		}
+		$mode    = 'new';
+		$changed = $block_api->sanitize_block( $sourceBlock );
+		$expect( $contentOf( $changed ) === '' && $changed['attrs']['panelsData']['widgets'][0]['plain'] === 'From the provider', 'Restrict changed content even when an administrator saves.' );
+		$mode = 'interrupt';
+		try {
+			$block_api->sanitize_block_untrusted( $sourceBlock );
+			throw new RuntimeException( 'Expected an interrupted save.' );
+		} catch ( RuntimeException $failure ) {
+			$expect( $failure->getMessage() === 'Provider paused', 'Unexpected provider failure.' );
+		}
+		$mode = 'same';
+		$expect( $contentOf( $block_api->sanitize_block( $sourceBlock ) ) === $embed, 'A failed programmatic save must not change the next author save.' );
+		$visits = 0;
+		Blocks::render( $sourceBlock['attrs'] );
+		$expect( $visits === 0, 'Rendering a block must not invoke a save-only filter.' );
+		$mode    = null;
+		$updates = $widget->updates;
+		$saved   = wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $id,
+					'post_content' => $make( $fixture ),
+				)
+			),
+			true
+		);
+		$expect( $saved === $id, 'Empty provider output must not reject a post update.' );
+		$persisted = parse_blocks( get_post_field( 'post_content', $id, 'raw' ) );
+		$expect( $contentOf( $persisted[0] ) === $embed, 'The saved block must retain the author embed.' );
+		$expect( $visits === 1 && $widget->updates === $updates + 1, 'Run each save callback once for a post update.' );
+
+		$mode   = 'same';
+		$inner  = null;
+		$nested = static function ( $incoming ) use ( &$inner, $sourceBlock, $block_api ) {
+			if ( $inner === null ) {
+				$inner = false;
+				$inner = $block_api->sanitize_block_untrusted( $sourceBlock );
+			}
+			return $incoming;
+		};
+		add_filter( 'siteorigin_panels_ai_block_layout_pre_save', $nested, 150 );
+		try {
+			$outer = $block_api->sanitize_block_untrusted( $sourceBlock );
+			$expect( $contentOf( $inner ) === '' && $contentOf( $outer ) === '', 'Both untrusted calls must filter the embed during a nested save.' );
+		} finally {
+			remove_filter( 'siteorigin_panels_ai_block_layout_pre_save', $nested, 150 );
+		}
+		$expect( $contentOf( $block_api->sanitize_block( $sourceBlock ) ) === $embed, 'Nested calls must restore the author save policy.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_ai_block_layout_pre_save', $bridge, 100 );
+	}
 } finally {
 	wp_set_current_user( $owner );
 	unregister_widget( $widget );
