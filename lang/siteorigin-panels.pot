@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T01:42:28+00:00\n"
+"POT-Creation-Date: 2026-12-22T01:53:00+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -234,22 +234,22 @@ msgstr ""
 msgid "Nest a responsive layout inside a widget."
 msgstr ""
 
-#: src/builtins.php:80
+#: src/builtins.php:87
 msgid "Post Content"
 msgstr ""
 
-#: src/builtins.php:82
+#: src/builtins.php:89
 msgid "Display the current title, featured image or content."
 msgstr ""
 
-#: src/builtins.php:91
+#: src/builtins.php:98
 #: src/legacy-widgets.php:278
 #: assets/editor.js:4
 msgid "None"
 msgstr ""
 
-#: src/builtins.php:92
-#: src/builtins.php:212
+#: src/builtins.php:99
+#: src/builtins.php:219
 #: src/Historic.php:67
 #: src/legacy-widgets.php:282
 #: src/loop-helper.php:17
@@ -257,52 +257,52 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: src/builtins.php:93
+#: src/builtins.php:100
 msgid "Featured image"
 msgstr ""
 
-#: src/builtins.php:94
+#: src/builtins.php:101
 #: src/Preferences.php:124
 #: assets/editor.js:6
 msgid "Content"
 msgstr ""
 
-#: src/builtins.php:123
+#: src/builtins.php:130
 msgid "Display"
 msgstr ""
 
-#: src/builtins.php:153
+#: src/builtins.php:160
 #: src/loop-helper.php:34
 msgid "Post Loop"
 msgstr ""
 
-#: src/builtins.php:155
+#: src/builtins.php:162
 msgid "Show a list of posts using a template from this theme."
 msgstr ""
 
-#: src/builtins.php:205
+#: src/builtins.php:212
 #: src/loop-helper.php:21
 #: assets/editor.js:6
 msgid "Template"
 msgstr ""
 
-#: src/builtins.php:206
+#: src/builtins.php:213
 #: src/loop-helper.php:22
 #: assets/editor.js:6
 msgid "Title and excerpt"
 msgstr ""
 
-#: src/builtins.php:213
+#: src/builtins.php:220
 #: src/loop-helper.php:27
 msgid "Posts query"
 msgstr ""
 
-#: src/builtins.php:214
+#: src/builtins.php:221
 #: assets/editor.js:6
 msgid "Additional query arguments"
 msgstr ""
 
-#: src/builtins.php:228
+#: src/builtins.php:235
 #: src/loop-helper.php:31
 #: assets/editor.js:6
 msgid "Follow the more tag"
