@@ -117,6 +117,17 @@ try {
 	$first = $body();
 	$expect( strpos( $first, 'The coastal market' ) !== false && strpos( $first, 'Static store description' ) === false, 'WooCommerce did not render the shop layout.' );
 	$expect( $GLOBALS['post'] === $checkout, 'Store description changed the current post.' );
+	$card   = '';
+	$inside = static function () use ( &$card ) {
+		$card = wc_format_content( 'A product card in the same archive section' );
+	};
+	add_action( 'woocommerce_archive_description', $inside, 12 );
+	try {
+		$expect( strpos( $body(), 'The coastal market' ) !== false, 'A second formatting pass lost the store.' );
+		$expect( strpos( $card, 'A product card' ) !== false && strpos( $card, 'The coastal market' ) === false, 'An unrelated product card inherited the shop layout.' );
+	} finally {
+		remove_action( 'woocommerce_archive_description', $inside, 12 );
+	}
 	$expect( strpos( Renderer::single()->pending_css(), '.shop-page > .inside{width:auto;' ) !== false, 'Store lost its full-width style.' );
 	$query->set( 'paged', 1 );
 	$expect( strpos( $body(), 'The coastal market' ) !== false, 'Explicit first page lost the layout.' );
@@ -134,9 +145,55 @@ try {
 	);
 	$expect( $locked === $shop && post_password_required( $shop ), 'Password protection was not set.' );
 	$expect( '' === Plugin::renderer()->render() && false === strpos( $body(), 'The coastal market' ), 'A shop description must respect the page password.' );
+	$expect( strpos( $body(), 'Static store description' ) === false, 'Do not fall back to the saved text of the protected shop.' );
+	$calls = 0;
+	add_shortcode(
+		'so_local_market',
+		static function () use ( &$calls ) {
+			++$calls;
+			return 'Market hours';
+		}
+	);
+	$reader = get_current_user_id();
+	try {
+		foreach ( array( 'password', 'zero', 'page', 'content' ) as $case ) {
+			wp_set_current_user( $reader );
+			wp_update_post(
+				array(
+					'ID'            => $shop,
+					'post_content'  => '<form><p>Private market [so_local_market]</p></form>',
+					'post_password' => $case === 'password' ? 'market' : ( $case === 'zero' ? '0' : '' ),
+				)
+			);
+			if ( in_array( $case, array( 'page', 'content' ), true ) ) {
+				update_post_meta(
+					$shop,
+					'siteorigin_premium_meta',
+					array(
+						'toggle_visibility' => array(
+							'target' => $case,
+							'action' => 'disable_logged_out',
+						),
+					)
+				);
+			}
+			wp_set_current_user( 0 );
+			$calls  = 0;
+			$output = $body();
+			$expect( strpos( $output, 'The coastal market' ) === false && strpos( $output, 'Private market' ) === false && strpos( $output, 'Market hours' ) === false, "Check the hidden archive and its fallback at $case." );
+			$expect( $calls === 0, "A shortcode ran before the $case check." );
+			$expect( strpos( wc_format_content( 'Ordinary [so_local_market]' ), 'Market hours' ) !== false && $calls === 1, 'Do not disable a product shortcode outside the description.' );
+			$expect( $GLOBALS['post'] === $checkout, "Keep the active loop post at $case." );
+		}
+	} finally {
+		wp_set_current_user( $reader );
+		remove_shortcode( 'so_local_market' );
+		delete_post_meta( $shop, 'siteorigin_premium_meta' );
+	}
 	wp_update_post(
 		array(
 			'ID'            => $shop,
+			'post_content'  => 'Static store description',
 			'post_password' => '',
 		)
 	);

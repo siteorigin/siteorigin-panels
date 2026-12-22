@@ -12,6 +12,7 @@ class Shop {
 	}
 
 	public function __construct() {
+		add_filter( 'woocommerce_short_description', array( $this, 'beforeDescription' ), 0 );
 		add_filter( 'woocommerce_format_content', array( $this, 'generate_shop_content' ), 10, 2 );
 	}
 
@@ -43,13 +44,38 @@ class Shop {
 		return is_post_publicly_viewable( $page ) || current_user_can( 'read_post', $id ) ? $page : null;
 	}
 
-	public function generate_shop_content( $content, $_raw_content = '' ) {
+	/** A product card may format its own text inside the archive action. */
+	private static function source( $raw ) {
 		if ( ! self::is_shop_description_context() || ! function_exists( 'wc_get_page_id' ) ) {
+			return null;
+		}
+		$id   = (int) wc_get_page_id( 'shop' );
+		$page = $id > 0 ? get_post( $id ) : null;
+		if ( ! $page || null === $raw ) {
+			return $page;
+		}
+		// WooCommerce filters the page before passing it to wc_format_content.
+		// Its allowlist includes form controls in addition to ordinary post HTML.
+		if ( ! is_string( $raw ) || ( $raw !== $page->post_content && wp_kses_post( $raw ) !== wp_kses_post( $page->post_content ) ) ) {
+			return null;
+		}
+		return $page;
+	}
+
+	/** wc_format_content runs block and shortcode callbacks before the final filter. */
+	public function beforeDescription( $raw ) {
+		$page = self::source( $raw );
+		return $page && ! self::readablePage( $page->ID ) ? '' : $raw;
+	}
+
+	public function generate_shop_content( $content, $_raw_content = null ) {
+		$source = self::source( $_raw_content );
+		if ( ! $source ) {
 			return $content;
 		}
-		$page = self::readablePage( (int) wc_get_page_id( 'shop' ) );
+		$page = self::readablePage( $source->ID );
 		if ( ! $page ) {
-			return $content;
+			return '';
 		}
 		$previous = $GLOBALS['post'] ?? null;
 		try {
