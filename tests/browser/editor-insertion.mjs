@@ -8,7 +8,9 @@ import {
 	dialog,
 	getBlocks,
 	gutenberg,
+	saveBlock,
 	textbox,
+	title,
 } from './editor-page.mjs';
 
 async function start(t) {
@@ -435,5 +437,133 @@ test(
 		await action('Redo');
 		await named.waitFor();
 		assert.deepEqual(await getBlocks(page), changed);
+	},
+);
+
+test(
+	'Keyboard undo and redo return a saved Layout with locked and unavailable widgets to the exact post history',
+	{ skip, timeout: 76000 },
+	async (t) => {
+		const { page, board: draft } = await start(t);
+		await page.evaluate(
+			({ route, blockName, title }) => {
+				const make = wp.blocks.createBlock;
+				const item = make(blockName, { panelsData: route });
+				const group = make('core/group', {}, [
+					item,
+					make('core/paragraph', { content: 'Open water' }),
+				]);
+				wp.data.dispatch('core/editor').editPost({ title });
+				wp.data
+					.dispatch('core/block-editor')
+					.insertBlocks([make('core/paragraph', { content: 'Evening ferry' }), group]);
+			},
+			{ route, blockName, title },
+		);
+		await draft.waitFor();
+		const id = await saveBlock(page);
+		const board = await gutenberg(page, id);
+		const cards = board.locator('.sop-card-main');
+		async function show() {
+			await board.waitFor();
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+			await cards.first().waitFor();
+		}
+		const snapshot = () =>
+			page.evaluate(() => {
+				const [before, group] = wp.data.select('core/block-editor').getBlocks();
+				const [block, after] = group.innerBlocks;
+				return {
+					post: wp.blocks.serialize([before, group]),
+					before: wp.blocks.serialize(before),
+					after: wp.blocks.serialize(after),
+					layout: wp.blocks.serialize(block),
+					widgets: block.attributes.panelsData.widgets,
+					dirty: wp.data.select('core/editor').isEditedPostDirty(),
+				};
+			});
+		await show();
+		const saved = await snapshot();
+		assert.equal(saved.dirty, false);
+		assert.equal(saved.widgets[1].panels_info.read_only, true);
+		assert.deepEqual(saved.widgets[2].region, route.widgets[2].region);
+		assert.ok(await cards.nth(1).isDisabled());
+		const missing = board.locator('.sop-card--unavailable .sop-card-main');
+		await missing.press('Enter');
+		await dialog(page)
+			.getByText(/Its saved settings have been kept/)
+			.waitFor();
+		await page.keyboard.press('Escape');
+		await dialog(page).waitFor({ state: 'hidden' });
+		assert.deepEqual(await snapshot(), saved);
+		const paragraph = (content) =>
+			page.evaluate((content) => {
+				const blocks = wp.data.select('core/block-editor');
+				const edit = wp.data.dispatch('core/block-editor');
+				edit.__unstableMarkLastChangeAsPersistent?.();
+				edit.updateBlockAttributes(blocks.getBlocks()[1].innerBlocks[1].clientId, {
+					content,
+				});
+			}, content);
+		// WordPress 5.9 can keep content in getPostEdits() even when Undo
+		// restores identical markup. Measure core's own Paragraph behavior
+		// on this editor and require the Layout to return to that same state.
+		await paragraph('Ferry times');
+		await page.waitForFunction(() => wp.data.select('core/editor').hasEditorUndo());
+		assert.match((await snapshot()).after, /Ferry times/);
+		await page.evaluate(() => wp.data.dispatch('core/editor').undo());
+		await page.waitForFunction(() => !wp.data.select('core/editor').hasEditorUndo());
+		const nativeUndo = await snapshot();
+		assert.deepEqual(nativeUndo, { ...saved, dirty: nativeUndo.dirty });
+		// WordPress 6.6 can remount the Group in its saved preview mode.
+		await show();
+		await cards.first().press('Enter');
+		await textbox(page, 'Title').fill('Last ferry');
+		await apply(page);
+		await dialog(page).waitFor({ state: 'hidden' });
+		await page.waitForFunction(() => wp.data.select('core/editor').isEditedPostDirty());
+		const first = await snapshot();
+		assert.equal(first.widgets[0].title, 'Last ferry');
+		assert.equal(first.dirty, true);
+		assert.deepEqual(first.widgets.slice(1), saved.widgets.slice(1));
+		assert.equal(first.before, saved.before);
+		assert.equal(first.after, saved.after);
+		await paragraph('High water');
+		const second = await snapshot();
+		assert.match(second.after, /High water/);
+		assert.equal(second.layout, first.layout);
+		for (const [key, expected] of [
+			['z', first],
+			['z', nativeUndo],
+			['Shift+z', first],
+			['Shift+z', second],
+		]) {
+			await show();
+			await missing.press('ControlOrMeta+' + key);
+			await page.waitForFunction(
+				({ post, dirty }) => {
+					return (
+						wp.blocks.serialize(wp.data.select('core/block-editor').getBlocks()) ===
+							post && wp.data.select('core/editor').isEditedPostDirty() === dirty
+					);
+				},
+				{ post: expected.post, dirty: expected.dirty },
+			);
+			assert.deepEqual(await snapshot(), expected);
+			assert.equal(
+				await page.evaluate(() => wp.data.select('core/editor').hasEditorUndo()),
+				expected !== nativeUndo,
+			);
+		}
+		await saveBlock(page);
+		await gutenberg(page, id);
+		await show();
+		const restored = await snapshot();
+		assert.equal(restored.widgets[0].title, 'Last ferry');
+		assert.deepEqual(restored.widgets.slice(1), saved.widgets.slice(1));
+		assert.equal(restored.before, saved.before);
+		assert.equal(restored.after, second.after);
+		assert.equal(restored.dirty, false);
 	},
 );
