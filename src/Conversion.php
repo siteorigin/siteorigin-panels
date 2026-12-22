@@ -224,7 +224,7 @@ final class Conversion {
 			return new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
 		}
 		$id        = $post->ID;
-		$template  = get_page_template_slug( $id );
+		$template  = Shop::draftTemplate( $id );
 		$thumbnail = has_post_thumbnail( $id ) ? get_post_thumbnail_id( $id ) : 0;
 		if ( ! $context->current() ) {
 			return ReviewedContent::conflict();

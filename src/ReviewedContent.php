@@ -60,9 +60,13 @@ final class ReviewedContent {
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
 			return new \WP_Error( 'so_write_denied', __( 'You cannot change this document.', 'siteorigin-panels' ) );
 		}
+		// WP_Post::to_array() includes a virtual page_template. Without an
+		// explicit empty input core may try to save a provider's archive
+		// template after it has already replaced the post body.
 		$post = array(
-			'ID'           => $id,
-			'post_content' => $body,
+			'ID'            => $id,
+			'post_content'  => $body,
+			'page_template' => '',
 		);
 		if ( $review instanceof self && ! $review->current( $id, $body ) ) {
 			return self::conflict();

@@ -81,6 +81,16 @@ class Shop {
 		return is_post_publicly_viewable( $page ) || current_user_can( 'read_post', $id ) ? $page : null;
 	}
 
+	/** WooCommerce supplies the catalog archive on a single-key lookup.
+	 * A separate draft is an ordinary page and needs the author's choice. */
+	public static function draftTemplate( int $id ): string {
+		$name = get_page_template_slug( $id );
+		if ( $name === 'archive-product' && function_exists( 'wc_get_page_id' ) && (int) wc_get_page_id( 'shop' ) === $id ) {
+			$name = get_post_meta( $id )['_wp_page_template'][0] ?? '';
+		}
+		return is_string( $name ) && $name !== 'default' ? $name : '';
+	}
+
 	/** A product card may format its own text inside the archive action. */
 	private static function source( $raw ) {
 		if ( ! self::is_shop_description_context() || ! function_exists( 'wc_get_page_id' ) ) {

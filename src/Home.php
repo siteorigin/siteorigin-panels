@@ -151,8 +151,9 @@ class Home {
 			if ( get_post_status( $id ) !== $status ) {
 				$change = wp_update_post(
 					array(
-						'ID'          => $id,
-						'post_status' => $status,
+						'ID'            => $id,
+						'post_status'   => $status,
+						'page_template' => '',
 					),
 					true
 				);

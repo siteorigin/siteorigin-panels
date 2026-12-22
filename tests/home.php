@@ -102,14 +102,17 @@ try {
 	$expect( ! $admin->home_page_saved() && get_post_status( $id ) === 'publish', 'Editing privileges required' );
 	wp_set_current_user( $owner );
 	$_POST['_sopanels_home_nonce'] = wp_create_nonce( 'save' );
+	update_post_meta( $id, '_wp_page_template', 'previous-home-page.php' );
 	$admin->save_home_page();
 	$expect( $admin->home_page_saved() && get_post_status( $id ) === 'draft', 'Disabled builder page returned to draft' );
+	$expect( get_post_meta( $id, '_wp_page_template', true ) === 'previous-home-page.php', 'A status-only change must keep a prior theme template.' );
 	$expect( get_post_meta( $id, 'panels_data', true ) === $encoded, 'Switching home page status rewrote its JSON layout.' );
 	$expect( (int) get_option( 'page_on_front' ) === $front && get_option( 'show_on_front' ) === 'page', 'Previous front page restored' );
 	$expect( Home::single()->target() === $id, 'Disabled layout remains available' );
 	$_POST['panels_data'] = wp_slash( wp_json_encode( Layout::emptyLayout() ) );
 	$admin->save_home_page();
 	$expect( $admin->home_page_saved() && get_post_meta( $id, 'panels_data', true ) === Layout::emptyLayout(), 'Explicit empty home layout' );
+	$expect( get_post_meta( $id, '_wp_page_template', true ) === 'previous-home-page.php', 'Editing the home layout must not reset its template.' );
 	$expect( count( $announced ) === 1, 'Update and validation retries must not trigger another create action.' );
 } finally {
 	remove_action( 'siteorigin_panels_create_home_page', $observe );

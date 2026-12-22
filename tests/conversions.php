@@ -136,6 +136,17 @@ try {
 	$created[] = $copy;
 	$html      = Documents::read( $copy );
 	$expect( ! $html['layout'] && ! has_blocks( $html['content'] ) && strpos( $html['content'], 'Moonlit cove' ) !== false, 'HTML works without plugins' );
+	// A previous theme can leave a template that the active theme cannot offer.
+	// Revalidating that template would fail after the database body had changed.
+	update_post_meta( $copy, '_wp_page_template', 'last-season.php' );
+	$expect( Conversion::run( $copy, 'builder', true ) === $copy, 'Convert without resetting an unavailable theme template.' );
+	$expect( get_post_meta( $copy, '_wp_page_template', true ) === 'last-season.php', 'Retain the template when saving the readable copy.' );
+	$expect( Documents::restore( $copy ) === $copy, 'Restore without validating the previous theme.' );
+	clean_post_cache( $copy );
+	$expect( Documents::read( $copy ) === $html && get_post_meta( $copy, '_wp_page_template', true ) === 'last-season.php', 'Restore the exact document and keep the selected template.' );
+	$expect( Conversion::run( $copy, 'block', true ) === $copy, 'Convert a page from the previous theme directly to a Layout block.' );
+	$expect( Documents::restore( $copy ) === $copy && Documents::read( $copy ) === $html, 'Undo the Layout block conversion exactly.' );
+	$expect( get_post_meta( $copy, '_wp_page_template', true ) === 'last-season.php', 'Undo never substitutes a template from a different theme.' );
 	$malformed               = $doc;
 	$malformed['grid_cells'] = array();
 	update_post_meta( $draft, 'panels_data', wp_slash( $malformed ) );
