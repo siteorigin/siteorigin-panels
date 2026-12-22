@@ -1,4 +1,4 @@
-import { conditional, markers, restrictedHeader } from './audience.ts';
+import { blockAudience, conditional, markers, restrictedHeader } from './audience.ts';
 import type { LayoutOrder } from './collections.ts';
 import { fields, record, type Data } from './layout.ts';
 
@@ -68,17 +68,29 @@ function overrides(
 function references(markup: string) {
 	const positions: Slot[] = [];
 	let depth = 0;
+	const blocked: string[] = [];
 	for (const token of markers(markup)) {
-		if (token.name === layout && !token.single)
-			depth = Math.max(0, depth + (token.closing ? -1 : 1));
-		if (depth || !token.single || !['block', 'core/block'].includes(token.name)) continue;
+		if (token.name === layout) {
+			if (!token.single) depth = Math.max(0, depth + (token.closing ? -1 : 1));
+			continue;
+		}
+		if (depth) continue;
+		// Compare the saved ancestor too. The editor may be migrating its
+		// attributes, or a provider may still be analyzing an older copy.
+		if (!token.single) {
+			if (token.closing) {
+				if (blocked[blocked.length - 1] === token.name) blocked.pop();
+			} else if (blocked.length || restrictedHeader(token.header)) blocked.push(token.name);
+			continue;
+		}
+		if (!['block', 'core/block'].includes(token.name)) continue;
 		const ref = JSON.parse(token.header || '{}')?.ref;
 		if (Number.isSafeInteger(ref) && ref > 0)
 			positions.push({
 				start: token.start,
 				end: token.end,
 				ref,
-				blocked: restrictedHeader(token.header),
+				blocked: !!blocked.length || !!restrictedHeader(token.header),
 			});
 	}
 	return positions;
@@ -147,7 +159,7 @@ export function patternContent(
 					positions.push(ancestors.length ? (order?.(block.clientId) ?? -1) : ordinal++);
 					continue;
 				}
-				const hidden = restricted || conditional(block.attributes?.siteoriginPremium);
+				const hidden = restricted || conditional(blockAudience(block.attributes));
 				const ref = block.attributes?.ref;
 				if (block.name !== 'core/block' || typeof ref !== 'number' || ref <= 0) {
 					if (block.innerBlocks?.length) visit(block.innerBlocks, hidden);
@@ -196,8 +208,9 @@ export function patternContent(
 						slots.length === edits.length &&
 						slots.every(
 							(slot, i) =>
+								slot.blocked === edits[i].blocked &&
 								markup.slice(slot.start, slot.end) ===
-								source.slice(edits[i].start, edits[i].end),
+									source.slice(edits[i].start, edits[i].end),
 						)
 					)
 						return splice(

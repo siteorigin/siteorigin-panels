@@ -1,5 +1,5 @@
 import { carriesWrapper, make, only, wrapperFields, type Block } from './block-data.ts';
-import { inheritedAudience, restrictedLayout } from './audience.ts';
+import { blockAudience, inheritedAudience, restrictedLayout } from './audience.ts';
 import { asChild, hiddenInRow } from './nested.ts';
 import { standalone, convertWidget } from './block-widgets.ts';
 import type { Attachments } from './block-media.ts';
@@ -182,7 +182,7 @@ export function asGroup(
 	if (
 		!support.grid ||
 		!canMakeGroup(page, attributes) ||
-		restrictedLayout(data, attributes.siteoriginPremium) ||
+		restrictedLayout(data, blockAudience(attributes)) ||
 		restrictedByAttributes(attributes)
 	)
 		return original();
@@ -377,7 +377,7 @@ export const transforms = {
 						conversionSupport().grid &&
 						canMakeGroup(page, attributes) &&
 						(!block?.clientId || !restrictedBlock(block.clientId)) &&
-						!restrictedLayout(attributes.panelsData, attributes.siteoriginPremium) &&
+						!restrictedLayout(attributes.panelsData, blockAudience(attributes)) &&
 						!!page.rows.length
 					);
 				} catch {

@@ -12,8 +12,9 @@ import {
 import { blockName, config, post } from './config.ts';
 import { patternContent } from './analysis-patterns.ts';
 import { entityOrders, orderForBlock, ownedLayout, type LayoutOrders } from './block-order.ts';
-import type { editorView } from './extensions.ts';
+import { editorView } from './extensions.ts';
 import { previewLayout, readStored } from './layout.ts';
+import { readOnly } from './supports.ts';
 
 type Application = {
 	registerPlugin: (name: string, settings: { status: string }) => void;
@@ -87,6 +88,7 @@ type View = {
 const cache = new Map<string, string>();
 let classic: { view: View; preview: string } | undefined;
 const blockViews = new Map<string, ReturnType<typeof editorView>>();
+const previews = new Map<string, ReturnType<typeof editorView>>();
 let blockOrder: string[] = [];
 let source: Content = [];
 let patterns: ReturnType<typeof patternContent>;
@@ -156,8 +158,44 @@ function display(view: View, html: string) {
 		view.trigger('content_change', view.getData(), { reason: 'analysis' });
 }
 
+function detach(view: ReturnType<typeof editorView>) {
+	view.contentPreview = '';
+	view.layoutPreview = '';
+	view.off();
+}
+
+/** Gutenberg unmounts unselected hidden blocks, including the children of
+ * a hidden Group. Keep one analysis slot in document order without binding
+ * editing commands or retaining the previous rendered content. A viewport
+ * preference can also unmount a block whose text is still public. */
+function viewForAnalysis(id: string) {
+	const mounted = blockViews.get(id);
+	if (mounted) return mounted;
+	const cached = previews.get(id);
+	if (cached) return cached;
+	// Leave an ordinary block's initial mount to its real editor. In
+	// particular, do not announce an inert view to extensions on first load.
+	const blocks = wp.data.select('core/block-editor');
+	const controlled = [id, ...(blocks.getBlockParents?.(id) ?? [])].some((key) => {
+		const flag = blocks.getBlockAttributes?.(key)?.metadata?.blockVisibility;
+		return flag === false || Object.values(flag?.viewport ?? {}).includes(false);
+	});
+	if (!controlled) return;
+	const view = editorView(id, { current: null }, { ...readOnly }, config.builderType);
+	previews.set(id, view);
+	return view;
+}
+
 function publish() {
 	const items = layouts(source);
+	if (previews.size) {
+		const current = new Set(blockOrder);
+		for (const [id, view] of previews) {
+			if (current.has(id) && !blockViews.has(id)) continue;
+			detach(view);
+			previews.delete(id);
+		}
+	}
 	if (classic) {
 		classic.preview = items.length ? render(items[0]) : '';
 		display(classic.view, classic.preview);
@@ -167,7 +205,7 @@ function publish() {
 		const mixed = config.seo?.aioseo ? sections(source, render) : [];
 		const list: View[] = [];
 		for (const [index, id] of blockOrder.entries()) {
-			const view = blockViews.get(id);
+			const view = viewForAnalysis(id);
 			if (!view) continue;
 			const item = items[index];
 			view.layoutPreview = item ? render(item) : '';
@@ -180,7 +218,8 @@ function publish() {
 			list.push(view);
 		}
 		if (list.length) window.soPanelsBuilderView = list;
-	}
+		else if (Array.isArray(window.soPanelsBuilderView)) delete window.soPanelsBuilderView;
+	} else if (Array.isArray(window.soPanelsBuilderView)) delete window.soPanelsBuilderView;
 }
 
 let context = 0;
@@ -246,8 +285,8 @@ export function blockView(clientId: string, view: ReturnType<typeof editorView>)
 	blockViews.set(clientId, view);
 	queueMicrotask(() => syncBlocks(true));
 	return () => {
-		blockViews.delete(clientId);
-		view.off();
+		if (blockViews.get(clientId) === view) blockViews.delete(clientId);
+		detach(view);
 		queueMicrotask(() => syncBlocks(true));
 	};
 }
@@ -265,7 +304,6 @@ function clearBlocks(postId: number) {
 	lastContent = '';
 	lastTree = undefined;
 	blockOrder = [];
-	if (Array.isArray(window.soPanelsBuilderView)) delete window.soPanelsBuilderView;
 	update([], postId);
 }
 function syncBlocks(force = false) {

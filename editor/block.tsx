@@ -9,7 +9,7 @@ import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
 import { asGroup, canMakeGroup, conversionSupport, transforms } from './blocks.ts';
 import type { Attachments } from './block-media.ts';
-import { inheritedAudience, restrictedLayout } from './audience.ts';
+import { blockAudience, conditional, inheritedAudience, restrictedLayout } from './audience.ts';
 import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, display, libraryLabel } from './config.ts';
 import { exportStem } from './transfer.ts';
@@ -110,8 +110,8 @@ function LayoutBlock({
 	const data = attributes.panelsData ?? false;
 	const stats = wp.element.useMemo(() => describe(data, attributes), [data, attributes]);
 	const protectedContent = wp.element.useMemo(
-		() => restrictedLayout(data, attributes.siteoriginPremium),
-		[data, attributes.siteoriginPremium],
+		() => restrictedLayout(data, blockAudience(attributes)),
+		[data, attributes.metadata, attributes.siteoriginPremium],
 	);
 	const filled = !!stats?.rows;
 	const passive =
@@ -257,12 +257,16 @@ function LayoutBlock({
 		[clientId, supports.revertToEditor, protectedContent, stats?.portable],
 	);
 	function convert(page: Page, images?: Attachments) {
+		// A media lookup can outlive a visibility edit in another control.
+		const current = registry.select('core/block-editor');
 		if (
 			!canConvert ||
-			layoutEditingMode(registry.select('core/block-editor'), clientId) !== 'default'
+			layoutEditingMode(current, clientId) !== 'default' ||
+			conditional(blockAudience(current.getBlockAttributes?.(clientId))) ||
+			inheritedAudience(current, clientId)
 		)
 			return;
-		const support = conversionSupport(registry.select('core/block-editor'));
+		const support = conversionSupport(current);
 		controls.replaceBlocks(clientId, [asGroup(page, attributes, images, support)]);
 	}
 	return (

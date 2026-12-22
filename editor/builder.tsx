@@ -442,6 +442,20 @@ function Editor({
 		fail(message);
 	}
 
+	// The block or a parent can be hidden or locked while the conversion
+	// dialog is waiting for image data. Dismiss it and cancel the lookup.
+	const lostConversion = modal?.kind === 'core' && (!toBlocks || !supports.revertToEditor);
+	useLayoutEffect(() => {
+		if (!lostConversion) return;
+		close();
+		invalid(
+			wp.i18n.__(
+				'Conversion stopped. Check the layout’s visibility and editing permissions.',
+				'siteorigin-panels',
+			),
+		);
+	}, [lostConversion]);
+
 	function ordered(history: History) {
 		const pending = pendingOrder.current;
 		if (!pending || !hostState.current) return history;
@@ -698,7 +712,7 @@ function Editor({
 			showLibrary: () => supports.prebuilt && open({ kind: 'library' }),
 			openEditor: () => edit?.(),
 			openLive,
-			convert: () => supports.revertToEditor && open({ kind: 'core' }),
+			convert: () => toBlocks && supports.revertToEditor && open({ kind: 'core' }),
 			undo: () => step(-1),
 			redo: () => step(1),
 		};

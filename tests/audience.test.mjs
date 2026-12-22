@@ -1,12 +1,63 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	blockAudience,
 	conditional,
 	containsAudience,
+	inheritedAudience,
 	losesRule,
 	restrictedLayout,
 	visibility,
 } from '../editor/audience.ts';
+
+test('Core Hide restricts copies from the block and its parent without changing saved metadata', () => {
+	const premium = Object.freeze({ disable_mobile: true });
+	const attrs = (value) => ({
+		metadata: Object.freeze({ name: 'Coast', blockVisibility: value }),
+		siteoriginPremium: premium,
+	});
+	const hidden = attrs(false);
+	const group = (attributes) => ({
+		getBlockParents: () => ['outer', 'inner'],
+		getBlockAttributes: (id) => (id === 'outer' ? attributes : {}),
+	});
+	const rules = [blockAudience(hidden)];
+	assert.equal(inheritedAudience(group(hidden), 'child'), true);
+	assert.equal(losesRule(rules, []), true);
+	assert.equal(losesRule(rules, [{ disable_widget: true }]), false);
+	assert.equal(losesRule([{ disable_logged_in: true }], rules), false);
+	for (const value of [true, 'false', null, undefined, 0, { viewport: { mobile: false } }]) {
+		const ordinary = attrs(value);
+		assert.equal(blockAudience(ordinary), premium);
+		assert.equal(inheritedAudience(group(ordinary), 'child'), false);
+		assert.equal(losesRule(rules, [blockAudience(ordinary)]), true);
+		assert.equal(containsAudience(ordinary), false);
+	}
+	assert.equal(
+		inheritedAudience(
+			group({ ...attrs(true), siteoriginPremium: { disable_row: true } }),
+			'child',
+		),
+		true,
+	);
+});
+
+test('Saved core Hide rules survive nested documents and escaped JSON keys', () => {
+	const opening = '<!-- wp:group {"metadata":{"blockVisibility":false}} -->';
+	for (const token of [opening, opening.replace('blockV', 'block\\u0056')]) {
+		const markup = token + '<p>Behind the gate</p><!-- /wp:group -->';
+		const value = { widgets: [{ content: markup }] };
+		assert.equal(containsAudience(markup), true);
+		assert.equal(containsAudience(JSON.stringify(value)), true);
+		assert.equal(restrictedLayout({ panels_data: JSON.stringify(value) }), true);
+		assert.equal(
+			containsAudience(markup.replace('false', '{"viewport":{"mobile":false}}')),
+			false,
+		);
+	}
+	assert.equal(containsAudience('A note on metadata.blockVisibility false'), false);
+	assert.equal(containsAudience('<!-- wp:group {"blockVisibility":false} /-->'), false);
+});
 
 test('An empty schedule group retains the flat dates, while an empty role group stays off', () => {
 	const date = '2099-05-28';

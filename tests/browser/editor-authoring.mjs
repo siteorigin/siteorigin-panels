@@ -1014,6 +1014,37 @@ test(
 		);
 		await inspect(board);
 		assert.equal(await page.evaluate(() => window.libraryCheck()), false);
+		const native = await page.evaluate(
+			() => !!wp.blocks.getBlockType('core/group')?.attributes?.metadata,
+		);
+		if (native) {
+			// Selecting the Layout keeps its controls mounted while editing
+			// the parent Group's visibility. Its inline controls collapse,
+			// but an existing Live Editor workspace still owns its commands.
+			await control(board, 'Live editor').click();
+			const live = page.locator('.sop-live-editor');
+			await live.waitFor();
+			const show = (value) =>
+				page.evaluate(
+					({ parent, value }) => {
+						const editor = wp.data.dispatch('core/block-editor');
+						const [layout] = wp.data.select('core/block-editor').getBlocks(parent);
+						editor.selectBlock(layout.clientId);
+						editor.updateBlockAttributes(parent, {
+							metadata: { blockVisibility: value },
+						});
+						return window.libraryCheck();
+					},
+					{ parent, value },
+				);
+			assert.equal(await show(false), true);
+			await more(live, 'Copy layout');
+			await cancel();
+			assert.deepEqual(await state(), initial);
+			assert.equal(await show({ viewport: { mobile: false } }), false);
+			await page.keyboard.press('Escape');
+			await live.waitFor({ state: 'hidden' });
+		}
 		await page.evaluate(() => {
 			window.postRules = [{ toggle_scheduling_toggle_date_to: '2030-01-01' }];
 		});
@@ -1170,8 +1201,8 @@ test(
 		const count = async () =>
 			(await getBlocks(page)).map((item) => item.attributes.panelsData.widgets.length);
 		const modal = dialog(page);
-		async function pick(copy = false) {
-			await menu(board, 'Row 1 actions', 'Move row to…');
+		async function pick(copy = false, panel = board) {
+			await menu(panel, 'Row 1 actions', 'Move row to…');
 			await modal.getByRole('combobox', { name: 'Layout block' }).selectOption(ids[1]);
 			if (copy)
 				await modal.getByRole('checkbox', { name: 'Keep a copy in this layout' }).check();
@@ -1201,6 +1232,45 @@ test(
 		assert.deepEqual(await count(), [0, 2]);
 		await page.evaluate(() => wp.data.dispatch('core/editor').undo());
 		assert.deepEqual(await count(), [1, 1]);
+		if (
+			await page.evaluate(
+				(name) => !!wp.blocks.getBlockType(name).attributes.metadata,
+				blockName,
+			)
+		) {
+			await control(board, 'Live editor').click();
+			const live = page.locator('.sop-live-editor');
+			await live.waitFor();
+			await page.evaluate(([source, target]) => {
+				const editor = wp.data.dispatch('core/block-editor');
+				editor.selectBlock(source);
+				editor.updateBlockAttributes(source, {
+					siteoriginPremium: {},
+					metadata: { blockVisibility: false },
+				});
+				editor.updateBlockAttributes(target, {
+					siteoriginPremium: {},
+					metadata: { blockVisibility: { viewport: { mobile: false } } },
+				});
+			}, ids);
+			await pick(true, live);
+			await control(modal, 'Copy anyway').waitFor();
+			assert.deepEqual(await count(), [1, 1]);
+			await control(modal, 'Cancel').click();
+			await control(modal, 'Cancel').click();
+			await page.evaluate(
+				(id) =>
+					wp.data
+						.dispatch('core/block-editor')
+						.updateBlockAttributes(id, { metadata: { blockVisibility: false } }),
+				ids[1],
+			);
+			await pick(true, live);
+			await page.getByRole('combobox', { name: 'Layout block' }).waitFor({ state: 'hidden' });
+			assert.deepEqual(await count(), [1, 2]);
+			await page.keyboard.press('Escape');
+			await live.waitFor({ state: 'hidden' });
+		}
 	},
 );
 

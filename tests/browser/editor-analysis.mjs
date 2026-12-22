@@ -263,12 +263,19 @@ test(
 				widget.widgets[0].panels_info.style = { toggle_user_role: { roles: ['editor'] } };
 				const pane = data('Nested');
 				pane.widgets[0].panels_data = JSON.stringify(widget);
+				const wrapped = data('');
+				wrapped.widgets[0] = {
+					content:
+						'<!-- wp:paragraph {"metadata":{"blockVisibility":false}} --><p>Hidden</p><!-- /wp:paragraph -->',
+					panels_info: { class: 'WP_Widget_Block', grid: 0, cell: 0 },
+				};
 				const checks = [
 					check(data('Text'), conditional),
 					check(row),
 					check(column),
 					check(widget),
 					check(pane),
+					check(wrapped),
 					check(data('[toggle_visibility]Members[/toggle_visibility]')),
 				];
 				const ordinaryResult = check(data('Plain'), third.attributes.siteoriginPremium);
@@ -294,7 +301,7 @@ test(
 			},
 			{ name: blockName, direct, child, ordinary },
 		);
-		assert.deepEqual(records.checks, Array(6).fill([false, blockName]));
+		assert.deepEqual(records.checks, Array(7).fill([false, blockName]));
 		assert.deepEqual(records.ordinaryResult, [true, 'core/group']);
 		assert.deepEqual(records.converted, [blockName, blockName, 'core/columns']);
 		const projected = () =>
@@ -328,19 +335,29 @@ test(
 		};
 		await checkText([ordinary], [direct, child]);
 		if (records.active) assert.deepEqual(batches.flat(), [ordinary]);
-		await board.waitFor();
-		if (await board.locator('.sop-preview-edit').count())
-			await board.locator('.sop-preview-edit').click();
-		async function canConvert(expected) {
-			await control(board, 'More layout actions').click();
-			await page.locator('.sop-menu-host [role=menu]').waitFor();
-			assert.equal(
-				await page
-					.getByRole('menuitem', { name: 'Convert to WordPress blocks', exact: true })
-					.count(),
-				Number(expected),
+		const live = page.locator('.sop-live-editor');
+		async function editFirst() {
+			await page.evaluate(
+				(id) => wp.data.dispatch('core/block-editor').selectBlock(id),
+				records.first,
 			);
-			await page.keyboard.press('Escape');
+			await board
+				.locator('xpath=ancestor::*[@data-so-layout-owner="' + records.first + '"]')
+				.waitFor();
+			if (await board.locator('.sop-preview-edit').count())
+				await board.locator('.sop-preview-edit').click();
+		}
+		async function canConvert(expected, open = false, panel = board) {
+			if (panel === board) await editFirst();
+			await control(panel, 'More layout actions').click();
+			await page.locator('.sop-menu-host [role=menu]').waitFor();
+			const convert = page.getByRole('menuitem', {
+				name: 'Convert to WordPress blocks',
+				exact: true,
+			});
+			assert.equal(await convert.count(), Number(expected));
+			if (open) await convert.click();
+			else await page.keyboard.press('Escape');
 		}
 		await canConvert(false);
 		async function hide(ids, hidden) {
@@ -362,5 +379,122 @@ test(
 		await checkText([ordinary], [direct, child]);
 		await canConvert(false);
 		if (records.active) assert.deepEqual(batches.flat(), [ordinary, direct, child]);
+
+		// Keep the exact same Layout instances, fallback markup and cached
+		// SEO results. Only core metadata changes between these states.
+		const native = await page.evaluate((name) => {
+			const { getBlockType, createBlock } = wp.blocks;
+			if (
+				![name, 'core/group', 'core/paragraph'].every(
+					(type) => getBlockType(type)?.attributes?.metadata,
+				)
+			)
+				return;
+			const editor = wp.data.dispatch('core/block-editor');
+			const [first, parent, plain] = wp.data.select('core/block-editor').getBlocks();
+			if (parent.name !== 'core/group') return;
+			const text = (content, hidden = false) =>
+				createBlock('core/paragraph', {
+					content,
+					metadata: hidden ? { blockVisibility: false } : {},
+				});
+			const direct = {
+				...first,
+				attributes: {
+					...first.attributes,
+					siteoriginPremium: {},
+					metadata: { blockVisibility: false },
+				},
+			};
+			const group = {
+				...parent,
+				attributes: {
+					...parent.attributes,
+					siteoriginPremium: {},
+					metadata: { blockVisibility: false },
+				},
+				innerBlocks: [...parent.innerBlocks, text('Group notice')],
+			};
+			const outside = text('Public notice');
+			const inside = text('Hidden notice', true);
+			const viewport = { blockVisibility: { viewport: { mobile: false } } };
+			const visible = { ...plain, attributes: { ...plain.attributes, metadata: viewport } };
+			editor.resetBlocks([direct, group, outside, inside, visible]);
+			const convert = (block) =>
+				wp.blocks.switchToBlockType([block], 'core/group')?.[0]?.innerBlocks[0]?.name ??
+				block.name;
+			const transform = getBlockType(name).transforms.to.find((t) =>
+				t.blocks.includes('core/group'),
+			);
+			const asGroup = (attrs) =>
+				SiteOriginPanels.asGroup(SiteOriginPanels.read(attrs.panelsData), attrs);
+			return {
+				id: visible.clientId,
+				hidden: [direct, group.innerBlocks[0]].map((block) => [
+					transform.isMatch(block.attributes, block),
+					convert(block),
+					asGroup(block.attributes).name,
+				]),
+				visible: [convert(visible), asGroup(visible.attributes).attributes.metadata],
+			};
+		}, blockName);
+		if (!native) return;
+		assert.deepEqual(native.hidden, Array(2).fill([false, blockName, blockName]));
+		assert.deepEqual(native.visible, [
+			'core/columns',
+			{ blockVisibility: { viewport: { mobile: false } } },
+		]);
+		await checkText([ordinary], [direct, child]);
+		assert.match(await projected(), /Public notice/);
+		assert.doesNotMatch(await projected(), /Group notice|Hidden notice/);
+		if (records.active) assert.deepEqual(batches.flat(), [ordinary, direct, child]);
+		const display = (id, value) =>
+			page.evaluate(
+				({ id, value }) => {
+					wp.data.dispatch('core/block-editor').updateBlockAttributes(id, {
+						metadata: { blockVisibility: value },
+					});
+				},
+				{ id, value },
+			);
+		// WordPress 7.2 unmounts the entire canvas for each unselected
+		// hidden block. No stale view or gap may reach AIOSEO in that state.
+		await page.evaluate(() => wp.data.dispatch('core/block-editor').clearSelectedBlock());
+		await display(native.id, false);
+		await checkText([], [direct, child, ordinary]);
+		const text = await page.evaluate(() => ({
+			aioseo: !!window.SiteOriginPanelsConfig.seo?.aioseo,
+			content: window.soPanelsBuilderView.map((view) => view.contentPreview).join(''),
+		}));
+		if (text.aioseo) assert.equal(text.content.split('Public notice').length, 2);
+		for (const hidden of [direct, child, ordinary, 'Group notice', 'Hidden notice'])
+			assert.ok(!text.content.includes(hidden));
+		await display(native.id, { viewport: { mobile: false } });
+		await display(records.parent, { viewport: { mobile: false } });
+		await checkText([ordinary, child], [direct]);
+		assert.match(await projected(), /Group notice/);
+		assert.doesNotMatch(await projected(), /Hidden notice/);
+		await display(records.first, true);
+		await checkText([ordinary, direct, child], []);
+		// Core collapses the inline controls of a hidden block. A live
+		// workspace opened just before Hide can still own a pending command.
+		await editFirst();
+		await control(board, 'Live editor').click();
+		await canConvert(true, true, live);
+		const review = page.getByRole('dialog', { name: 'Convert to WordPress blocks?' });
+		await review.waitFor();
+		await display(records.first, false);
+		await review.waitFor({ state: 'hidden' });
+		await checkText([ordinary, child], [direct]);
+		assert.equal(
+			await page.evaluate(
+				(id) => wp.data.select('core/block-editor').getBlockName(id),
+				records.first,
+			),
+			blockName,
+		);
+		await canConvert(false, false, live);
+		await page.keyboard.press('Escape');
+		await live.waitFor({ state: 'hidden' });
 	},
 );

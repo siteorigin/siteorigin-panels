@@ -91,6 +91,109 @@ test(
 );
 
 test(
+	'Core Hide clears both saved Layout previews until each block or Group is shown again',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		const metadata = await page.evaluate(
+			(name) =>
+				[name, 'core/group'].every(
+					(type) => wp.blocks.getBlockType(type)?.attributes?.metadata,
+				),
+			blockName,
+		);
+		assert.ok(metadata, 'The editor can preserve Hide on imported blocks');
+		const direct = 'At the harbour';
+		const nested = 'On the hill';
+		const viewport = { viewport: { mobile: false } };
+		await page.evaluate(
+			({ direct, nested, title, name }) => {
+				const create = wp.blocks.createBlock;
+				const item = (text) =>
+					create(name, {
+						panelsData: {
+							grids: [{ cells: 1 }],
+							grid_cells: [{ grid: 0, weight: 1 }],
+							widgets: [
+								{
+									text,
+									panels_info: {
+										class: 'WP_Widget_Text',
+										grid: 0,
+										cell: 0,
+										id: 0,
+									},
+								},
+							],
+						},
+					});
+				wp.data.dispatch('core/editor').editPost({ title });
+				const parent = create('core/group', {}, [item(nested)]);
+				delete parent.attributes.layout;
+				wp.data.dispatch('core/block-editor').resetBlocks([item(direct), parent]);
+			},
+			{ direct, nested, title, name: blockName },
+		);
+		const id = await saveBlock(page);
+		async function read() {
+			await gutenberg(page, id);
+			const [first, group] = await getBlocks(page);
+			const [child] = group.innerBlocks;
+			assert.ok(first.isValid && group.isValid && child.isValid);
+			assert.equal(first.name, blockName);
+			assert.equal(child.name, blockName);
+			assert.equal(
+				await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+				false,
+			);
+			return [first.attributes, child.attributes];
+		}
+		const original = await read();
+		function check(attrs, states) {
+			for (const [index, marker] of [direct, nested].entries()) {
+				const item = attrs[index];
+				assert.deepEqual(item.panelsData, original[index].panelsData);
+				assert.equal(item.panelsData.widgets[0].text, marker);
+				for (const field of ['soFallback', 'contentPreview'])
+					assert.equal(
+						!!item[field]?.includes(marker),
+						states[index],
+						field + ' for ' + marker,
+					);
+			}
+		}
+		async function change(states) {
+			await page.evaluate((states) => {
+				const data = wp.data.select('core/block-editor');
+				const editor = wp.data.dispatch('core/block-editor');
+				data.getBlocks().forEach((block, index) => {
+					const metadata = {
+						...block.attributes.metadata,
+						blockVisibility: states[index],
+					};
+					editor.updateBlockAttributes(block.clientId, { metadata });
+				});
+			}, states);
+			assert.equal(await saveBlock(page), id);
+			const loaded = await read();
+			const saved = (await getBlocks(page)).map(
+				(item) => item.attributes.metadata?.blockVisibility,
+			);
+			assert.deepEqual(saved, states);
+			check(
+				loaded,
+				states.map((setting) => setting !== false),
+			);
+		}
+		check(original, [true, true]);
+		await change([false, false]);
+		await change([viewport, false]);
+		await change([viewport, viewport]);
+	},
+);
+
+test(
 	'Classic, live editor, Layout block, native blocks and undo preserve a real page',
 	{ skip, timeout: 100000 },
 	async (t) => {

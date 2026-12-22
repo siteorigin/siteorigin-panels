@@ -119,6 +119,77 @@ test('Identical data in different audiences cannot reuse a hidden preview, even 
 	);
 });
 
+test('Core Hide removes a whole group, a single Layout and hidden native siblings in mixed search text', () => {
+	const metadata = { blockVisibility: false };
+	const viewport = { blockVisibility: { viewport: { mobile: false } } };
+	const data = page('Duplicate');
+	const group = '<!-- wp:group {"metadata":{"blockVisibility":false}} -->';
+	const closeGroup = '<!-- /wp:group -->';
+	const reusable = start({ panelsData: data }) + 'Old copy' + close;
+	const hidden = block({ panelsData: data, metadata, contentPreview: 'Hidden' });
+	const shown = block({ panelsData: data, metadata: viewport });
+	const outside = '<!-- wp:paragraph --><p>Ticket office</p><!-- /wp:paragraph -->';
+	const locked = outside.replace(
+		'paragraph -->',
+		'paragraph {"metadata":{"blockVisibility":false}} -->',
+	);
+	const single = '<!-- wp:latest-posts {"metadata":{"block\\u0056isibility":false}} /-->';
+	const inside = '<!-- wp:paragraph --><p>Staff</p><!-- /wp:paragraph -->';
+	const source =
+		locked + group + inside + reusable + closeGroup + outside + hidden + shown + single;
+	const doc = parts(source);
+	assert.deepEqual(
+		layouts(doc).map((item) => item.layout?.grids[0].label),
+		[undefined, undefined, 'Duplicate'],
+	);
+	const render = (item) => (item.layout ? 'Public' : item.fallback);
+	assert.equal(replaceLayouts(doc, render), outside + 'Public');
+	assert.deepEqual(sections(doc, render), ['', outside, 'Public']);
+	assert.deepEqual(missing(doc, new Map()), [[layouts(doc)[2]]]);
+	assert.equal(fragment(data, group + 'Private' + closeGroup).fallback, '');
+	const widget = { content: group + 'Private' + closeGroup };
+	assert.equal(fragment({ ...data, widgets: [widget] }, 'Old copy').fallback, '');
+});
+
+test('A neighbouring integration retains its wrapper but never receives a core-hidden native child', () => {
+	const open = '<!-- wp:group {"siteoriginPremium":{"disable_logged_out":true}} -->';
+	const end = '<!-- /wp:group -->';
+	const button = '<!-- wp:sowb/button {"widgetData":{"text":"Separate"}} /-->';
+	const hide = '{"metadata":{"blockVisibility":false}}';
+	const hidden = '<!-- wp:paragraph ' + hide + ' --><p>Private</p><!-- /wp:paragraph -->';
+	const single = '<!-- wp:latest-posts ' + hide + ' /-->';
+	const nested = '<!-- wp:group ' + hide + ' -->' + hidden + button + end;
+	const outside = block({ panelsData: page('Public') });
+	const adjacent = open + hidden + button + single + nested + end;
+	const render = (item) => item.layout?.grids[0].label || '';
+	assert.equal(replaceLayouts(parts(adjacent + outside), render), open + button + end + 'Public');
+	const inside = open + hidden + button + outside + single + nested + end;
+	assert.equal(replaceLayouts(parts(inside + outside), render), 'Public');
+});
+
+test('Stray comments in hidden fallback HTML cannot expose a fragment or consume a public sibling', () => {
+	const metadata = { blockVisibility: false };
+	const group = '<!-- wp:group {"metadata":{"blockVisibility":false}} -->';
+	const end = '<!-- /wp:group -->';
+	const outside = '<!-- wp:paragraph --><p>Public</p><!-- /wp:paragraph -->';
+	const data = page('Old notes');
+	for (const token of ['<!-- wp:paragraph -->', '<!-- /wp:paragraph -->', '<!-- /wp:group -->']) {
+		const stale = '<p>Private</p>' + token + '<p>Still private</p>' + close;
+		for (const hidden of [
+			start({ metadata, panelsData: data }) + stale,
+			group + '<!-- /wp:separator -->' + start({ panelsData: data }) + stale + end,
+		]) {
+			const doc = parts(outside + hidden + outside);
+			assert.deepEqual(layouts(doc), [{ key: '', fallback: '' }]);
+			assert.equal(
+				replaceLayouts(doc, (item) => item.fallback),
+				outside + outside,
+			);
+			assert.deepEqual(missing(doc, new Map()), []);
+		}
+	}
+});
+
 test('A conditional widget keeps its server-side public siblings without trusting an old fallback', () => {
 	const data = page('Parent');
 	data.widgets.push({

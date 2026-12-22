@@ -409,6 +409,56 @@ test('Hidden pattern references never ask for children and a marker inside an op
 	assert.equal(layouts(parts(mapped.body)).length, 1);
 });
 
+test('Core Hide is honored on both sides of a synced pattern reference, including its ancestor', () => {
+	const hidden = { metadata: { blockVisibility: false } };
+	const visible = { metadata: { blockVisibility: { viewport: { mobile: false } } } };
+	const ref = (id, attrs, saved = attrs) => {
+		const block = pattern(42, id);
+		block.attributes = { ...block.attributes, ...attrs };
+		block.markup = '<!-- wp:block ' + JSON.stringify({ ref: 42, ...saved }) + ' /-->';
+		return block;
+	};
+	const group = (id, attrs, saved = attrs) => {
+		const child = ref(id, {});
+		return {
+			name: 'core/group',
+			attributes: attrs,
+			innerBlocks: [child],
+			markup:
+				'<!-- wp:group ' +
+				JSON.stringify(saved) +
+				' -->' +
+				child.markup +
+				'<!-- /wp:group -->',
+		};
+	};
+	const stray = group('hidden-old-ancestor', {}, hidden);
+	stray.markup = stray.markup.replace('<!-- wp:block ', '<!-- /wp:separator --><!-- wp:block ');
+	const tree = [
+		ref('hidden-live', hidden, {}),
+		ref('hidden-saved', {}, hidden),
+		group('hidden-ancestor', hidden),
+		group('hidden-saved-ancestor', {}, hidden),
+		stray,
+		group('public', visible),
+		ref('public-instance', visible),
+		board('last'),
+	];
+	const seen = [];
+	const result = patternContent(
+		serialize(tree),
+		tree,
+		(id) => {
+			seen.push(id);
+			return [board(id)];
+		},
+		serialize,
+	);
+	assert.deepEqual(seen, ['public', 'public-instance']);
+	assert.deepEqual(result.ids, ['public', 'public-instance', 'last']);
+	assert.equal(layouts(parts(result.body)).length, 3);
+});
+
 test('Pattern overrides affect only supported bound fields in this instance and never mutate the source', () => {
 	const ref = pattern(7, 'current');
 	ref.attributes.content = {

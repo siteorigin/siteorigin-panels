@@ -1,4 +1,5 @@
 import { blockName, widgetSubtitle, widgetTitle } from './config.ts';
+import { blockAudience } from './audience.ts';
 import { orderForBlock, type LayoutOrders } from './block-order.ts';
 import {
 	changesAudience,
@@ -104,8 +105,8 @@ function describe(block: Block, page: Page, index: number) {
 	return name ? title + ' · ' + name.slice(0, 72) : title;
 }
 export function audienceScope(blocks: Selectors, id: string) {
-	return [id, ...(blocks.getBlockParents?.(id) ?? [])].map(
-		(key) => blocks.getBlock(key)?.attributes.siteoriginPremium,
+	return [id, ...(blocks.getBlockParents?.(id) ?? [])].map((key) =>
+		blockAudience(blocks.getBlock(key)?.attributes),
 	);
 }
 function fingerprint(blocks: Selectors, id: string) {

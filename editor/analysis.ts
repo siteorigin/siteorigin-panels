@@ -69,15 +69,28 @@ export function parts(
 		ordinal++;
 		return decode(attributes, fallback, index === -1 ? undefined : orders, index);
 	}
-	let hidden: { start: number; depth: number; layouts: number } | undefined;
+	type Omission = { start: number; level: number; end?: number };
+	let hidden:
+		| { start: number; open: string[]; layouts: number; core: boolean; native: Omission[] }
+		| undefined;
 	function endHidden(end: number) {
-		if (hidden?.layouts) {
+		// In a mixed post, core Hide also removes neighbouring paragraphs
+		// from the public text. Other integrations project their own rules
+		// on ranges outside a Layout.
+		if (hidden && (hidden.layouts || hidden.core)) {
 			result.push(source.slice(start, hidden.start));
 			// AIOSEO indexes builder views by their original positions. Keep
 			// a slot per hidden layout, without its data or a cached fallback.
 			for (let i = 0; i < hidden.layouts; i++) result.push({ key: '', fallback: '' });
 			ordinal += hidden.layouts;
 			start = end;
+		} else if (hidden) {
+			// Another provider owns the enclosing restricted block. Leave
+			// its markup intact except for children hidden by WordPress.
+			for (const range of hidden.native) {
+				result.push(source.slice(start, range.start));
+				start = range.end ?? end;
+			}
 		}
 		hidden = undefined;
 		depth = 0;
@@ -85,15 +98,37 @@ export function parts(
 	for (const entry of markers(source)) {
 		const { start: left, end: cursor, closing, single } = entry;
 		const layout = entry.name === layoutName;
-		if (!hidden && !depth && !closing && (layout || !single) && restrictedHeader(entry.header))
-			hidden = { start: left, depth: 0, layouts: 0 };
+		if (!hidden && !depth && !closing) {
+			const rule = restrictedHeader(entry.header);
+			if (rule && (layout || !single || rule === 'core'))
+				hidden = { start: left, open: [], layouts: 0, core: rule === 'core', native: [] };
+		}
 		if (hidden) {
+			// Old widgets could leave stray block comments in their saved
+			// HTML. A Paragraph marker cannot close a Layout or its Group.
+			if (depth && !layout) continue;
+			let range = hidden.native[hidden.native.length - 1];
 			if (layout) {
 				if (!closing && !depth) hidden.layouts++;
 				if (!single) depth = Math.max(0, depth + (closing ? -1 : 1));
+			} else if (
+				!closing &&
+				!hidden.core &&
+				!hidden.layouts &&
+				hidden.open.length &&
+				(!range || range.end !== undefined) &&
+				restrictedHeader(entry.header) === 'core'
+			) {
+				range = { start: left, level: hidden.open.length };
+				hidden.native.push(range);
 			}
-			if (!single) hidden.depth += closing ? -1 : 1;
-			if (!hidden.depth) endHidden(cursor);
+			if (!single) {
+				if (!closing) hidden.open.push(entry.name);
+				else if (hidden.open[hidden.open.length - 1] === entry.name) hidden.open.pop();
+			}
+			if (range && range.end === undefined && range.level === hidden.open.length)
+				range.end = cursor;
+			if (!hidden.open.length) endHidden(cursor);
 			continue;
 		}
 		if (!layout) continue;

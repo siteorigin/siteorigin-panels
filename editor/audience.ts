@@ -1,4 +1,4 @@
-import { fields, type Data } from './layout.ts';
+import { fields, record, type Data } from './layout.ts';
 
 function present(value: unknown) {
 	if (!value || value === '0') return false;
@@ -51,6 +51,17 @@ export function conditional(options: unknown) {
 	);
 }
 
+/** WordPress can also hide a block without Premium. Only boolean false
+ * removes the block entirely. A viewport map affects presentation. Project
+ * Hide onto the same rule used by copy and move, never into saved settings. */
+function hidden(attributes?: Data | null) {
+	return record(attributes?.metadata) && attributes.metadata.blockVisibility === false;
+}
+
+export function blockAudience(attributes?: Data | null) {
+	return hidden(attributes) ? { disable_widget: true } : attributes?.siteoriginPremium;
+}
+
 /** The editor identifies saved display rules even when the add-on is
  * inactive. Do not include role names, dates or rules from nested content. */
 export function visibility(...sources: unknown[]) {
@@ -96,10 +107,20 @@ export function* markers(markup: string) {
 	}
 }
 
-export function restrictedHeader(header: string) {
-	if (!header.includes('siteoriginPremium')) return false;
+function mayHaveRule(source: string) {
+	return (
+		source.includes('blockVisibility') ||
+		source.includes('siteoriginPremium') ||
+		source.includes('\\u')
+	);
+}
+
+export function restrictedHeader(header: string): 'core' | 'premium' | false {
+	if (!mayHaveRule(header)) return false;
 	try {
-		return conditional(JSON.parse(header)?.siteoriginPremium);
+		const attributes = JSON.parse(header);
+		if (hidden(attributes)) return 'core';
+		return conditional(attributes?.siteoriginPremium) && 'premium';
 	} catch {
 		return false;
 	}
@@ -111,7 +132,8 @@ export function containsAudience(value: unknown, depth = 0): boolean {
 	if (depth > 96) return true;
 	if (typeof value === 'string') {
 		if (/(?:^|[^\[])\[\/?toggle_visibility(?=[\s/\]])[^\]]*\]/i.test(value)) return true;
-		if (!value.includes('toggle_') && !value.includes('disable_')) return false;
+		if (!value.includes('toggle_') && !value.includes('disable_') && !mayHaveRule(value))
+			return false;
 		if (/^\s*[\[{"]/.test(value)) {
 			try {
 				return containsAudience(JSON.parse(value), depth + 1);
@@ -119,13 +141,13 @@ export function containsAudience(value: unknown, depth = 0): boolean {
 				// A widget can contain literal text followed by valid blocks.
 			}
 		}
-		if (value.includes('wp:') && value.includes('siteoriginPremium'))
+		if (value.includes('wp:') && mayHaveRule(value))
 			for (const entry of markers(value)) if (restrictedHeader(entry.header)) return true;
 		return false;
 	}
 	if (!value || typeof value !== 'object') return false;
 	const data = fields(value);
-	if (conditional(data.style) || conditional(data.siteoriginPremium)) return true;
+	if (conditional(data.style) || conditional(blockAudience(data))) return true;
 	return Object.values(value).some((item) => containsAudience(item, depth + 1));
 }
 
@@ -135,12 +157,12 @@ export function restrictedLayout(value: unknown, settings: unknown) {
 
 type Blocks = {
 	getBlockParents?: (id: string) => string[];
-	getBlockAttributes?: (id: string) => { siteoriginPremium?: unknown } | undefined;
+	getBlockAttributes?: (id: string) => Data | null | undefined;
 };
 export function inheritedAudience(blocks: Blocks | undefined, clientId: string) {
 	return !!blocks
 		?.getBlockParents?.(clientId)
-		?.some((id) => conditional(blocks.getBlockAttributes?.(id)?.siteoriginPremium));
+		?.some((id) => conditional(blockAudience(blocks.getBlockAttributes?.(id))));
 }
 
 /** Multi-select saved either a list of slugs or a slug-to-slug map. Other
