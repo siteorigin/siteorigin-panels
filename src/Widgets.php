@@ -218,6 +218,20 @@ final class Widgets {
 		if ( ! $widget ) {
 			return $edited + $input;
 		}
+		// WordPress can display saved visual Text without automatic paragraphs,
+		// but update() enables them on any edit. Preserve only an existing,
+		// unchanged pair. Core still sanitizes the text and extensions can
+		// override either setting through widget_update_callback below.
+		if (
+			get_class( $widget ) === 'WP_Widget_Text' &&
+			in_array( $input['visual'] ?? null, array( true, 1, '1' ), true ) &&
+			in_array( $input['filter'] ?? null, array( false, 0, '0', '' ), true ) &&
+			$input['visual'] === ( $previous['visual'] ?? null ) &&
+			$input['filter'] === ( $previous['filter'] ?? null )
+		) {
+			$options['visual'] = $input['visual'];
+			$options['filter'] = $input['filter'];
+		}
 		$input   = self::coreDefaults( $widget, $input );
 		$input   = WidgetControls::formInput( $widget, $input, $stored );
 		$changed = self::isolated(

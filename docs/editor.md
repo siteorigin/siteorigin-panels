@@ -26,6 +26,8 @@ In a Text widget, **Visual** handles plain text, simple inline formatting and a 
 
 To change a link, put the cursor inside it and press **Ctrl+K** or **Command+K**. Editing the URL keeps its title, target and relationship attributes. **Unlink** keeps the words and removes the link under the cursor, even when another link touches it.
 
+Older plain Text widgets have an **Automatically add paragraphs** checkbox. WordPress manages paragraph formatting for widgets saved in its visual mode. Switching between **Visual** and **HTML** in Page Builder keeps the widget’s existing paragraph setting.
+
 Use **Duplicate widget** or **Duplicate row** to make a copy directly after the original. These buttons appear beside the item when there is enough space. The actions menu also offers **Duplicate** at any width. **Undo** removes the copy.
 
 WordPress can briefly disable **Save Draft** while it saves a new page title. If **Apply and save** reports that you need to use the page controls, your edits are still in Page Builder. Wait for **Save Draft** or **Update** to become available, then use it to finish saving.

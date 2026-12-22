@@ -692,6 +692,63 @@ test(
 );
 
 test(
+	'Text paragraph controls follow the saved WordPress mode and keep imported plain text plain',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await page.evaluate(() =>
+			window.soPanelsBuilderView.setData({
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{ visual: true, filter: true },
+					{ filter: 'content' },
+					{},
+					{ filter: false },
+				].map((flags, id) => ({
+					title: 'Route ' + id,
+					text: 'Bridge\n\nHill',
+					...flags,
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id },
+				})),
+			}),
+		);
+		const modal = dialog(page);
+		const paragraphs = modal.getByRole('checkbox', { name: 'Automatically add paragraphs' });
+		for (let index = 0; index < 4; index++) {
+			await board.locator('.sop-card-main').nth(index).click();
+			const text = textbox(page, 'Text');
+			await text.waitFor();
+			if (index < 2) assert.equal(await paragraphs.count(), 0);
+			else assert.equal(await paragraphs.isChecked(), false);
+			if (index === 3) await paragraphs.check();
+			if (index % 2) await control(modal, 'HTML').click();
+			await text.fill('Updated ' + index);
+			await apply(page);
+		}
+		assert.deepEqual(
+			(await layout(page)).widgets.map((w) => w.filter),
+			[true, 'content', false, true],
+		);
+		await board.locator('.sop-add-widget').click();
+		await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+		assert.equal(await paragraphs.isChecked(), true);
+		await textbox(page, 'Text').fill('New');
+		await apply(page);
+		await saveClassic(page);
+		const saved = (await layout(page)).widgets;
+		assert.deepEqual(
+			saved.map((w) => w.filter),
+			[true, true, false, true, true],
+		);
+		assert.equal(saved[0].visual, true);
+		assert.equal(saved[1].visual, true);
+		assert.equal(saved[2].text, 'Updated 2');
+	},
+);
+
+test(
 	'AMP Text widgets keep their own class while using the native text editor',
 	{ skip, timeout: 50000 },
 	async (t) => {

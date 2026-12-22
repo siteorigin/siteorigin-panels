@@ -103,25 +103,33 @@ export function CoreFields({ widgetClass, value, onChange }: Props) {
 					change={set('content')}
 				/>
 			);
-		if (widgetClass === 'WP_Widget_Text' || widgetClass === 'AMP_Widget_Text')
+		if (widgetClass === 'WP_Widget_Text' || widgetClass === 'AMP_Widget_Text') {
+			// Core controls paragraphs in visual-mode Text widgets, including
+			// the 4.8 format. Older plain text without a filter renders as-is.
+			const managed = (!!value.visual && value.visual !== '0') || value.filter === 'content';
+			const paragraphs = value.filter ?? value.text === undefined;
+			const change = (text: string) => patch({ text, filter: paragraphs });
 			return (
 				<>
 					<TextEditor
 						label={wp.i18n.__('Text', 'siteorigin-panels')}
 						value={string(value.text)}
-						change={(text) => patch({ text, filter: value.filter ?? true })}
+						change={change}
 					>
 						<Markup
 							label={wp.i18n.__('Text', 'siteorigin-panels')}
 							value={string(value.text)}
-							change={(text) => patch({ text, filter: value.filter ?? true })}
+							change={change}
 						/>
 					</TextEditor>
-					<Check value={value.filter ?? true} set={set('filter')}>
-						{wp.i18n.__('Automatically add paragraphs', 'siteorigin-panels')}
-					</Check>
+					{!managed && (
+						<Check value={paragraphs} set={set('filter')}>
+							{wp.i18n.__('Automatically add paragraphs', 'siteorigin-panels')}
+						</Check>
+					)}
 				</>
 			);
+		}
 		return <MediaWidget widgetClass={widgetClass} value={value} onChange={onChange} />;
 	}
 	return (

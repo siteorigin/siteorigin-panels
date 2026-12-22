@@ -63,6 +63,64 @@ try {
 	restore_error_handler();
 }
 
+// Some saved Text widgets have a visual editor but no automatic paragraphs.
+// Core displays the setting on the page but normally forces it on at update.
+$plain  = array(
+	'title'  => 'Route',
+	'text'   => "Bridge\n\nHill",
+	'visual' => true,
+	'filter' => false,
+);
+$rename = array( 'title' => '<em>Waypoints</em>' ) + $plain;
+$result = Widgets::update( 'WP_Widget_Text', $rename, $plain, true );
+$expect( $result['filter'] === false && $result['visual'] === true && $result['title'] === 'Waypoints', 'A title edit changed the historical paragraph mode or missed title sanitization.' );
+$render = static function ( $settings ) {
+	return Html::capture(
+		static function () use ( $settings ) {
+			Widgets::registered( 'WP_Widget_Text' )->widget(
+				array(
+					'before_widget' => '',
+					'after_widget'  => '',
+					'before_title'  => '',
+					'after_title'   => '',
+				),
+				$settings
+			);
+		}
+	);
+};
+$expect( strpos( $render( $plain ), '<p>' ) === false && strpos( $render( $result ), '<p>' ) === false, 'A title edit added paragraphs to existing text.' );
+$flags  = array(
+	'visual' => '1',
+	'filter' => '0',
+) + $plain;
+$result = Widgets::update( 'WP_Widget_Text', array( 'text' => 'Cove' ) + $flags, $flags, true );
+$expect( $result['filter'] === '0' && $result['visual'] === '1', 'A text edit cast historical flag strings.' );
+foreach ( array( array(), array( 'visual' => false ) + $plain, array( 'filter' => true ) + $plain ) as $prior ) {
+	$result = Widgets::update( 'WP_Widget_Text', $rename, $prior, true );
+	$expect( $result['filter'] === true, 'A new or changed pair bypassed the WordPress visual editor setting.' );
+}
+class Panels_Test_Inherited_Text extends WP_Widget_Text {}
+register_widget( 'Panels_Test_Inherited_Text' );
+try {
+	$result = Widgets::update( 'Panels_Test_Inherited_Text', $rename, $plain, true );
+	$expect( $result['filter'] === true, 'A subclass lost control of its own update.' );
+} finally {
+	unregister_widget( 'Panels_Test_Inherited_Text' );
+}
+$override = static function ( $instance ) use ( $expect ) {
+	$expect( $instance['filter'] === false, 'Extensions did not see the original paragraph mode.' );
+	$instance['filter'] = true;
+	return $instance;
+};
+add_filter( 'widget_update_callback', $override, 1000 );
+try {
+	$result = Widgets::update( 'WP_Widget_Text', $rename, $plain, true );
+	$expect( $result['filter'] === true, 'An extension could not override the paragraph mode.' );
+} finally {
+	remove_filter( 'widget_update_callback', $override, 1000 );
+}
+
 class Panels_Test_Registry_Instance extends WP_Widget {
 	public function __construct() {
 		parent::__construct( 'panel-test-registry', 'Registry example' );
