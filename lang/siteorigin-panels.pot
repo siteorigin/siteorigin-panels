@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T02:37:52+00:00\n"
+"POT-Creation-Date: 2026-12-22T02:50:12+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -206,7 +206,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:387
+#: src/Blocks.php:409
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -214,15 +214,15 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:272
+#: src/BlockSpans.php:300
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:286
+#: src/BlockSpans.php:314
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:297
+#: src/BlockSpans.php:325
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
