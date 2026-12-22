@@ -256,6 +256,65 @@ test(
 );
 
 test(
+	'Typing in long formatted Text reuses the active selection and preserves every link through undo',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		const article = Array.from(
+			{ length: 36 },
+			(_, index) =>
+				`Café <em>by the sea</em> and <a href="/shore/${index}">route ${index}</a>. `,
+		).join('');
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').click();
+			const modal = dialog(page);
+			await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+			const text = textbox(page, 'Text');
+			await control(modal, 'HTML').click();
+			await text.fill(`<p>${article}End here.</p>`);
+			await control(modal, 'Visual').click();
+			await text.evaluate((node) => {
+				const api = wp.richText;
+				window.textCalls = { source: 0, range: 0 };
+				wp.richText = {
+					...api,
+					create(data) {
+						if (data?.html?.includes('/shore/35')) window.textCalls.source++;
+						if (data?.element === node && data.range) window.textCalls.range++;
+						return api.create(data);
+					},
+				};
+				node.focus();
+				getSelection().collapse(node.querySelector('em').firstChild, 3);
+			});
+			await modal
+				.locator('.sop-format button[aria-label="Italic"][aria-pressed="true"]')
+				.waitFor();
+			await text.evaluate((node) => {
+				const end = node.lastChild;
+				getSelection().collapse(end, end.length - ' here.'.length);
+			});
+			await page.keyboard.type(' the walk');
+			await page.keyboard.press('ControlOrMeta+z');
+			assert.match(await text.textContent(), /End the wal here\.$/);
+			await page.keyboard.press('ControlOrMeta+Shift+z');
+			await page.keyboard.type(' now');
+			const calls = await page.evaluate(() => window.textCalls);
+			assert.ok(calls.range > 0);
+			assert.equal(calls.source, 0);
+			await apply(page);
+			const data = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			assert.equal(data.widgets[0].text, `<p>${article}End the walk now here.</p>`);
+		}
+	},
+);
+
+test(
 	'An existing plain paragraph opens visually, preserving its wrapper and richer source markup',
 	{ skip, timeout: 60000 },
 	async (t) => {

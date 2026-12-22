@@ -121,6 +121,8 @@ The [editor controls tests](../tests/browser/editor-controls.mjs) use Turkish na
 
 The [Text widget tests](../tests/browser/editor-widgets.mjs) save adjacent links in both editors. A caret at the shared boundary can belong to either link. Editing a URL keeps the other link, nested emphasis, title, target and relationship. WordPress versions differ in which attributes they register on a link, so the editor preserves both registered and unregistered attributes. The tests also unlink a single destination, undo and reopen the saved draft.
 
+The toolbar reads active formatting from the live selection. A long paragraph test counts WordPress rich-text calls while typing between words, undoing and redoing. It checks the italic toolbar state, the restored caret and all 36 links. Ordinary typing no longer asks WordPress to reparse the entire HTML source.
+
 Commits `e33166a2`, `b2c9eb89` and `ecdbcac3` adopted WordPress’s Text controls. Core distinguishes the old plain Text widget from visual mode, which also includes WordPress 4.8’s `filter: "content"`. Only plain Text has a paragraph checkbox. A missing filter on existing text means automatic paragraphs are off.
 
 The earlier save path in `eaab65c7` passed edited values through the widget’s own update method. Core will display an imported `visual: true, filter: false` pair without automatic paragraphs but forces them on at the next update, even for a title change. Page Builder still runs that sanitizer. For the exact core Text widget, it retains matching previously saved flag values before calling `widget_update_callback`. [Core widget checks](../tests/core-widgets.php) cover the rendered text, booleans, numeric strings, new or changed settings, subclass behavior and extension overrides.

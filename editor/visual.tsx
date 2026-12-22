@@ -4,6 +4,7 @@ import { composing } from './locale.ts';
 const { useEffect, useLayoutEffect, useMemo, useRef, useState } = wp.element;
 
 type Props = { value: string; change: (next: string) => void; label: string };
+type Accept = (html: string) => boolean;
 type Selection = { start: number; end: number; linkAt?: number };
 type Mark = 'strong' | 'em' | 'code' | 's' | 'a';
 type Snapshot = Selection & { source: string };
@@ -28,8 +29,7 @@ function urlAllowed(value: string) {
 // The visual control only accepts the inline elements it can represent.
 // Richer content remains available in the HTML editor without normalization.
 function supported(html: string) {
-	if (!wp.blockEditor?.RichText || !wp.richText?.toggleFormat || /<!|<\?/.test(html))
-		return false;
+	if (/<!|<\?/.test(html)) return false;
 	const template = document.createElement('template');
 	template.innerHTML = html;
 	for (const element of template.content.querySelectorAll('*')) {
@@ -48,13 +48,26 @@ function supported(html: string) {
 	return true;
 }
 
-function visualSource(html: string) {
+// RichText proposes an edit before the widget receives it back from its
+// parent. Validate that exact HTML once, scoped to this open text field.
+function inlineCheck(): Accept {
+	let previous: string | undefined;
+	return (html) => {
+		if (!wp.blockEditor?.RichText || !wp.richText?.toggleFormat) return false;
+		if (!html.includes('<') || html === previous) return true;
+		if (!supported(html)) return false;
+		previous = html;
+		return true;
+	};
+}
+
+function visualSource(html: string, accept: Accept) {
 	// Classic Text widgets often store one explicit paragraph. RichText
 	// should only see its inline contents. Own the original wrapper here
 	// so switching tabs or editing words cannot normalize its source.
 	const paragraph = /^(\s*<p[ \t]*>)(.*)(<\/p[ \t]*>\s*)$/i.exec(html);
 	const [, before, body, after] = paragraph || ['', '', html, ''];
-	return supported(body) ? { before, body, after } : null;
+	return accept(body) ? { before, body, after } : null;
 }
 
 function format(tag: Mark, href?: string) {
@@ -70,7 +83,7 @@ function format(tag: Mark, href?: string) {
 	};
 }
 
-function selected(element: HTMLElement): Selection | undefined {
+function selected(element: HTMLElement) {
 	const selection = element.ownerDocument.getSelection();
 	if (!selection?.rangeCount) return;
 	const range = selection.getRangeAt(0);
@@ -83,7 +96,7 @@ function selected(element: HTMLElement): Selection | undefined {
 	const parent = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
 	const linkAt =
 		range.collapsed && parent?.closest('a') ? start - (range.startOffset ? 1 : 0) : undefined;
-	return { start, end: record.end || 0, linkAt };
+	return { data: record, span: { start, end: record.end || 0, linkAt } };
 }
 
 // WordPress indexes breaks as a character. Count text nodes and line breaks
@@ -122,7 +135,13 @@ function focus(element: HTMLElement, { start, end, linkAt }: Selection) {
 	selection?.addRange(range);
 }
 
-function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean }) {
+function Visual({
+	value,
+	change,
+	label,
+	wrapped,
+	accept,
+}: Props & { wrapped: boolean; accept: Accept }) {
 	const root = useRef<HTMLDivElement>(null);
 	const editor = () => root.current?.querySelector<HTMLElement>('.sop-visual-input');
 	const last = useRef<Selection>({ start: 0, end: 0 });
@@ -136,7 +155,15 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 	const Input = wp.blockEditor.RichText;
 	const breaks = useRef(wrapped || /<br\b/i.test(value));
 	const formatted = value.replace(/\r?\n/g, '<br>');
-	const record = () => ({ ...rich.create({ html: formatted }), ...last.current });
+	function record() {
+		// Formatting commands edit the last committed source. Only at that
+		// point can the live caret be ahead of the text we're changing.
+		const data = rich.create({ html: formatted });
+		const limit = data.text.length;
+		const { start, end } = last.current;
+		if (end > limit) last.current = { start: Math.min(start, limit), end: limit };
+		return { ...data, ...last.current };
+	}
 	const types = useMemo(
 		() => ({
 			strong: format('strong'),
@@ -153,7 +180,7 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 			return data.formats[data.linkAt]?.find((item: { type: string }) => item.type === type);
 		return rich.getActiveFormat(data, type);
 	}
-	function active(data = record()): Mark[] {
+	function active(data: ReturnType<typeof record>): Mark[] {
 		return (Object.keys(types) as Mark[]).filter((tag) => current(data, tag));
 	}
 	function restore(where: Selection) {
@@ -170,25 +197,29 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 	function capture() {
 		const element = editor();
 		if (!element) return;
-		const span = selected(element);
-		if (!span) return;
-		const limit = rich.create({ html: formatted }).text.length;
-		last.current = {
-			...span,
-			start: Math.min(span.start, limit),
-			end: Math.min(span.end, limit),
-		};
+		const selection = selected(element);
+		if (!selection) return;
+		// The range already includes the visible formats. Reuse them for
+		// the toolbar, but retain only the small offsets in undo history.
+		last.current = selection.span;
+		return { ...selection.data, ...selection.span };
 	}
 	useEffect(() => {
 		function select() {
 			const element = editor();
 			if (!element?.contains(document.getSelection()?.anchorNode || null)) return;
-			capture();
-			mark(typing.current || active());
+			const data = capture();
+			if (!data) return;
+			const next = typing.current || active(data);
+			mark((previous) =>
+				previous.length === next.length && next.every((tag, i) => tag === previous[i])
+					? previous
+					: next,
+			);
 		}
 		document.addEventListener('selectionchange', select);
 		return () => document.removeEventListener('selectionchange', select);
-	}, [formatted]);
+	}, [rich, types]);
 	useLayoutEffect(() => {
 		const surface = root.current;
 		if (!surface) return;
@@ -251,8 +282,8 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 		set(rich.toggleFormat(base, types[tag]), span);
 	}
 	function insert(text: string) {
-		const span = last.current;
 		const base = record();
+		const span = last.current;
 		let addition = rich.create({ text });
 		for (const tag of typing.current || active(base)) {
 			const style = current(base, tag) || types[tag];
@@ -417,7 +448,7 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 					withoutInteractiveFormatting
 					onChange={(next: unknown) => {
 						const output = String(next ?? '');
-						if (supported(output)) save(output);
+						if (accept(output)) save(output);
 					}}
 				/>
 			</div>
@@ -431,7 +462,8 @@ export function TextEditor({
 	label,
 	children,
 }: Props & { children: React.ReactNode }) {
-	const source = useMemo(() => visualSource(value), [value]);
+	const accept = useMemo(inlineCheck, []);
+	const source = useMemo(() => visualSource(value, accept), [value, accept]);
 	const [mode, select] = useState<'visual' | 'html'>(() => (source ? 'visual' : 'html'));
 	return (
 		<div className="sop-text-editor">
@@ -459,6 +491,7 @@ export function TextEditor({
 			{mode === 'visual' && source ? (
 				<Visual
 					value={source.body}
+					accept={accept}
 					change={(body) => change(source.before + body + source.after)}
 					label={label}
 					wrapped={!!source.before}
