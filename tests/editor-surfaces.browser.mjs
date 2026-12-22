@@ -11,6 +11,7 @@ import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
+import { checkHeadings } from './browser/editor-headings.mjs';
 import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
 import { checkMediaWidgets } from './browser/editor-media.mjs';
@@ -57,6 +58,13 @@ if (process.env.WP_TEST_STYLE_FORMS === '1')
 		'Server style controls initialize in the right panel and keep edits on save',
 		{ skip, timeout: 120000 },
 		checkStyles,
+	);
+
+if (process.env.WP_TEST_EDITOR_HEADINGS === '1')
+	test(
+		'Heading Color follows the nearest setting while preserving widget and link choices',
+		{ skip, timeout: 120000 },
+		checkHeadings,
 	);
 
 if (process.env.WP_TEST_EDITOR_CATALOG === '1') {

@@ -122,9 +122,7 @@ final class Grid {
 				$key       = $rowKey . '-' . Layout::identifier( $ci );
 				$cellId    = '#pgc-' . $key;
 				$cellStyle = (array) ( $cell['style'] ?? array() );
-				if ( $legacy ) {
-					LegacyGrid::headings( $sheet, $cellId, 'cell', $cellStyle );
-				} elseif ( isset( $cellStyle['vertical_alignment'] ) ) {
+				if ( ! $legacy && isset( $cellStyle['vertical_alignment'] ) ) {
 					$sheet->add_css( $cellId, array( 'align-self' => self::alignment( $cellStyle['vertical_alignment'] ) ) );
 				}
 				if ( $grid && $pairs && $stack && $reverse && count( $cells ) > 2 ) {
@@ -147,11 +145,8 @@ final class Grid {
 					$target      = ( $classic ? $base . ' ' : '' ) . '#panel-' . $key . '-' . Layout::identifier( $wi );
 					$widgetStyle = (array) ( Layout::info( $widget )['style'] ?? array() );
 					$rules       = (array) apply_filters( 'siteorigin_panels_css_widget_css', array(), $widgetStyle, $row, $ri, $cell, (int) $ci - 1, $widget, $wi, $data, $id );
-					if ( $legacy ) {
-						LegacyGrid::headings( $sheet, $target, 'widget', $widgetStyle );
-						if ( ! isset( $rules['margin'] ) && ! isset( $rules['margin-bottom'] ) ) {
-							$rules['margin-bottom'] = $remaining ? Styles::length( $widgetGap, $margin ) : $lastGap;
-						}
+					if ( $legacy && ! isset( $rules['margin'] ) && ! isset( $rules['margin-bottom'] ) ) {
+						$rules['margin-bottom'] = $remaining ? Styles::length( $widgetGap, $margin ) : $lastGap;
 					}
 					$sheet->add_css( $target, $rules );
 					if ( $classic || $options['responsive'] ) {

@@ -137,9 +137,23 @@ try {
 		),
 		'text'        => 'Forecast for tomorrow',
 	);
+	// All renderers inherit the nearest heading color from its wrapper.
+	// A second, ID-specific color declaration would override widget links.
+	$colors = $styled;
+	$colors['grids']['海岸']['style']['heading_color']                     = '#a74835';
+	$colors['grid_cells'][1]['style']['heading_color']                   = '#1d6b54';
+	$colors['widgets']['map-7']['panels_info']['style']['heading_color'] = '#b54229';
+	$colors['widgets']['map-7']['text']                                  = '<h3><a href="/forecast">Wind direction</a></h3>';
 	try {
 		foreach ( array( 'modern', 'legacy' ) as $appearance ) {
 			foreach ( array( $render, $floats ) as $engine ) {
+				$view  = $engine->render( 'headings', false, $colors );
+				$sheet = $engine->generate_css( 'headings', $colors );
+				$expect( substr_count( $view, 'so-heading-color' ) === 2 && strpos( $sheet, '#a74835' ) === false, 'Heading color belongs to columns and widgets only.' );
+				foreach ( array( '#1d6b54', '#b54229' ) as $color ) {
+					$expect( strpos( $sheet, '--so-heading-color:' . $color ) !== false && substr_count( $sheet, $color ) === 1, "A heading color must remain overridable on $appearance " . get_class( $engine ) );
+				}
+				$expect( strpos( $sheet, 'color:#014972' ) !== false, 'Keep the independent link color.' );
 				foreach ( $layoutIDs as $source => $key ) {
 					$expect( $engine->canonicalize_layout_id( $source ) === $key && $engine->canonicalize_layout_id( $key ) === $key, 'Preserve deterministic customer selectors.' );
 					$output = $engine->render( $source, false, $styled );

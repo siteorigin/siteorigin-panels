@@ -142,20 +142,4 @@ final class LegacyGrid {
 			}
 		}
 	}
-
-	public static function headings( Css $sheet, string $target, string $scope, array $style ) {
-		$ink = Styles::color( $style['heading_color'] ?? null );
-		if ( $ink === '' ) {
-			return;
-		}
-		$names = array();
-		$links = array();
-		for ( $i = 1; $i <= 6; ++$i ) {
-			$heading = $target . '>.panel-' . $scope . '-style h' . $i;
-			$names[] = $heading;
-			$links[] = $heading . ' a';
-		}
-		$sheet->add_css( implode( ',', $names ), array( 'color' => $ink ) );
-		$sheet->add_css( implode( ',', $links ), array( 'color' => 'inherit' ) );
-	}
 }
