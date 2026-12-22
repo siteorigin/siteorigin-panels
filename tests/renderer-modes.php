@@ -102,6 +102,61 @@ try {
 	$expect( Plugin::renderer() === $floats && strpos( $old, 'float:right' ) !== false && strpos( $old, 'width:60%' ) !== false && strpos( $old, 'padding-left:0.75em' ) !== false, 'Both preferences retain explicit floats and the saved proportions.' );
 	$expect( strpos( $old, '--so-tracks' ) === false && strpos( $old, 'column-reverse' ) === false && strpos( $old, '#pl-historic .so-panel:last-child' ) !== false, 'Classic float layouts retain their own widget spacing.' );
 
+	// An existing site's custom CSS can target either a literal layout ID
+	// or the token assigned to it by the earlier renderer. These examples
+	// were measured by calling the public method on Page Builder 2.39.
+	$layoutIDs = array(
+		'gb_cape'              => 'gb_cape',
+		'gb label'             => 'gb_c6eb844eabec5345264a2',
+		'gb/label'             => 'gb_cff62d60476bd454ccfb7',
+		'海辺'                   => 'gb_c74e34441bd0e5916f18a',
+		'harbour.27'           => 'gb_c1afe80d311d994dd106c',
+		str_repeat( 'a', 200 ) => str_repeat( 'a', 200 ),
+		str_repeat( 'a', 201 ) => 'gb_cc8df67ab4d3edc875424',
+	);
+	foreach ( array(
+		array( 'one' => 1 ),
+		(object) array( 'station' => 'lighthouse' ),
+		true,
+		1.5,
+	) as $odd ) {
+		$token = $render->canonicalize_layout_id( $odd );
+		$expect( preg_match( '/^gb_c[a-f0-9]{20}\z/', $token ) && $token === $floats->canonicalize_layout_id( $odd ), 'Both renderers must agree on a fallback layout ID.' );
+	}
+	$styled                          = $doc;
+	$styled['grids']                 = array( '海岸' => $doc['grids'][0] );
+	$styled['grid_cells'][0]['grid'] = '海岸';
+	$styled['grid_cells'][1]['grid'] = '海岸';
+	$styled['widgets']['map-7']      = array(
+		'panels_info' => array(
+			'class' => 'WP_Widget_Text',
+			'grid'  => '海岸',
+			'cell'  => 1,
+			'id'    => 'Station / 7',
+			'style' => array( 'link_color' => '#014972' ),
+		),
+		'text'        => 'Forecast for tomorrow',
+	);
+	try {
+		foreach ( array( 'modern', 'legacy' ) as $appearance ) {
+			foreach ( array( $render, $floats ) as $engine ) {
+				foreach ( $layoutIDs as $source => $key ) {
+					$expect( $engine->canonicalize_layout_id( $source ) === $key && $engine->canonicalize_layout_id( $key ) === $key, 'Preserve deterministic customer selectors.' );
+					$output = $engine->render( $source, false, $styled );
+					$sheet  = $engine->generate_css( $source, $styled );
+					$expect( strpos( $output, 'Forecast for tomorrow' ) !== false, 'The widget on the named row must render.' );
+					$expect( substr_count( $output, 'id="pl-' . $key . '"' ) === 1, 'Use the same layout token on the wrapper.' );
+					foreach ( array( "pg-$key-海岸", "pgc-$key-海岸-1", "panel-$key-海岸-1-0" ) as $target ) {
+						$expect( substr_count( $output, 'id="' . $target . '"' ) === 1 && strpos( $sheet, '#' . $target ) !== false, "HTML and CSS disagree for $appearance / $target." );
+					}
+					$expect( strpos( $sheet, 'color:#014972' ) !== false && strpos( $sheet, 'Station / 7' ) === false, 'A provider ID must not replace a positional widget selector.' );
+				}
+			}
+		}
+	} finally {
+		$appearance = 'legacy';
+	}
+
 	// Reading a site preference for every row, column and breakpoint grows
 	// with the page. Each independently rendered layout needs one choice.
 	$reads   = 0;

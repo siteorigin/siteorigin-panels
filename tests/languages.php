@@ -21,7 +21,9 @@ $prefixes   = array( 'de' => 'de-de' );
 $language   = static function () use ( &$code ) {
 	return $code;
 };
-$prefix     = static function ( $codes ) use ( &$prefixes ) {
+$lookups    = 0;
+$prefix     = static function ( $codes ) use ( &$prefixes, &$lookups ) {
+	++$lookups;
 	return $prefixes ?? $codes;
 };
 $uri        = $_SERVER['REQUEST_URI'] ?? null;
@@ -154,11 +156,16 @@ try {
 	$expect( Translations::path( '/en.us/path/' ) === '/path/' && Translations::path( '/enXus/path/' ) === '/enXus/path/', 'A literal prefix was treated as a pattern.' );
 	$prefixes = array( 'de' => '0' );
 	$expect( Translations::path( '/0/path/' ) === '/path/', 'A zero prefix is a valid directory.' );
-	foreach ( array( null, array(), array( 'de' => '' ), array( 'de' => array() ) ) as $prefixes ) {
+	foreach ( array( null, array(), array( 'de' => '' ), array( 'de' => array() ), array( 'it' => 'it-it' ), false, 'de-at', array( 'de' => 7 ) ) as $prefixes ) {
 		$expect( Translations::path( '/de/story/' ) === '/story/', 'Legacy WPML language fallback did not match.' );
 	}
-	$code = null;
-	$expect( Translations::path( '/de/story/' ) === '/de/story/', 'A path changed with WPML off.' );
+	$prefixes = array( 'de' => 'de+at' );
+	$expect( Translations::path( '/de%2Bat/story/' ) === '/story/' && Translations::path( '/de+at/story/' ) === '/story/', 'Match a literal language segment before looking up the post.' );
+	$expect( Translations::path( '/de+at-history/story/' ) === '/de+at-history/story/', 'A prefix can only consume an entire directory.' );
+	$beforeMaps = $lookups;
+	foreach ( array( null, false, '', array( 'de' ) ) as $code ) {
+		$expect( Translations::path( '/de/story/' ) === '/de/story/' && $lookups === $beforeMaps, 'A site without an active language must skip the mapping filter.' );
+	}
 	$code     = 'de';
 	$prefixes = array( 'de' => 'de-de' );
 	$expect( (int) $simulation->lookup( '/de-de/' . $slug . '/' )->ID === $id, 'Translated path failed the real WordPress page lookup.' );
