@@ -5,6 +5,7 @@ use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Markup;
+use SiteOrigin\Panels\StyleFields;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local test site with a disposable editor account.' );
@@ -107,13 +108,83 @@ try {
 	$expect( count( $ambiguous ) === 1 && $ambiguous[0]['widget_id'] === null, 'Do not name a widget when IDs collide' );
 	$expect( $submit( $id, $block( $doc ) )->get_status() === 200, 'Submit the administrator’s layout' );
 	$expect( $read( $id )['content'] === $embed && $note->changes === 1 && ! $captures, 'An administrator keeps the embed with one widget update' );
+
+	// Follow the values through the migration and style callbacks, including
+	// a failed save before the final document is ready.
+	$phase              = 'relocate';
+	$migrate            = static function ( $layout ) use ( &$phase ) {
+		if ( ( $layout['widgets'][0]['panels_info']['widget_id'] ?? '' ) !== 'ferry' ) {
+			return $layout;
+		}
+		if ( $phase === 'swap' ) {
+			$layout['widgets'] = array_reverse( $layout['widgets'] );
+		} else {
+			if ( $phase !== 'discard' ) {
+				$layout['widgets'][1]['content'] = $layout['widgets'][0]['content'];
+			}
+			$layout['widgets'][0]['content'] = '';
+		}
+		return $layout;
+	};
+	$changes            = $doc;
+	$changes['widgets'] = array( $make( 'ferry', $embed ), $make( 'berth', '' ) );
+	$checkMigration     = static function ( $layout ) use ( $id, $block ) {
+		return Blocks::check(
+			(object) array(
+				'ID'           => $id,
+				'post_content' => $block( $layout ),
+			),
+			array()
+		);
+	};
+	$styles             = StyleFields::single();
+	$watched            = 0;
+	add_filter( 'siteorigin_panels_data_migration', $migrate, 200 );
+	try {
+		$moved = $checkMigration( $changes );
+		$expect( ! is_wp_error( $moved ) && ! $captures, 'A migration moving markup between widgets did not discard it.' );
+		$body = parse_blocks( $moved->post_content )[0]['attrs']['panelsData'];
+		$expect( $body['widgets'][0]['content'] === '' && $body['widgets'][1]['content'] === $embed, 'The migration must actually move the embed.' );
+		$phase   = 'swap';
+		$swapped = $checkMigration( $changes );
+		$expect( ! is_wp_error( $swapped ) && ! $captures && parse_blocks( $swapped->post_content )[0]['attrs']['panelsData']['widgets'][0]['panels_info']['widget_id'] === 'berth', 'A migration swapping widgets must not raise a removal.' );
+		$phase                            = 'relocate';
+		$changes['widgets'][1]['content'] = str_replace( 'trail', 'bay', $embed );
+		$expect( ! is_wp_error( $checkMigration( $changes ) ), 'Migrate two distinct embeds.' );
+		$expect( count( $captures ) === 1 && array_column( $captures[0]['widgets'], 'widget_id' ) === array( null ), 'A move and a loss together cannot be assigned to one widget.' );
+		$captures = array();
+		$phase    = 'discard';
+		$styles->observe_next_sanitize_all(
+			static function ( $after ) use ( &$watched ) {
+				++$watched;
+				if ( $after['widgets'][0]['content'] === '' ) {
+					throw new RuntimeException( 'Interrupted after migration' );
+				}
+			}
+		);
+		try {
+			$checkMigration( $changes );
+			$expect( false, 'The style observer must stop the save.' );
+		} catch ( RuntimeException $exception ) {
+			$expect( $exception->getMessage() === 'Interrupted after migration', 'The style failure should propagate.' );
+		}
+		$expect( count( $captures ) === 1 && array_column( $captures[0]['widgets'], 'widget_id' ) === array( 'ferry' ), 'A completed removal must still be reported if a later callback stops the save.' );
+		$styles->sanitize_all( $changes );
+		$expect( $watched === 1 && count( $captures ) === 1, 'A separate call cannot inherit the observer or report from the interrupted save.' );
+	} finally {
+		$styles->observe_next_sanitize_all( null );
+		remove_filter( 'siteorigin_panels_data_migration', $migrate, 200 );
+	}
+	$captures   = array();
+	$beforeRest = $note->changes;
+	$expect( $beforeRest === 9, 'Each migration should update both widgets once.' );
 	$doc['widgets'][0]['title'] = 'new-trail';
 	add_filter( 'map_meta_cap', $limit, 100, 2 );
 	kses_init();
 	$expect( ! current_user_can( 'unfiltered_html' ), 'Restricted editing context' );
 	$expect( $submit( $id, $block( $doc ) )->get_status() === 200, 'Submit a restricted editor’s layout' );
 	$stored = $read( $id );
-	$expect( $stored['title'] === 'new-trail+' && $note->changes === 2, 'REST and post filters share one widget update' );
+	$expect( $stored['title'] === 'new-trail+' && $note->changes === $beforeRest + 1, 'REST and post filters share one widget update' );
 	$expect( $stored['content'] === '<p>A map</p>' && $stored['posts'] === 'post_type=post&category=sea', 'Removed embed leaves ordinary HTML and query arguments intact' );
 	$expect( count( $captures ) === 1 && $captures[0]['post_id'] === $id && $captures[0]['context'] === 'rest_pre_insert', 'REST report is issued once with the correct post' );
 	$entry = $captures[0]['widgets'][0];
