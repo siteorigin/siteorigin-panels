@@ -12,6 +12,20 @@ final class IndexPatterns {
 	private $remaining = self::MAX_BYTES;
 	private $visits    = 0;
 	private $found     = false;
+	private $inspect   = false;
+	private $withheld  = false;
+
+	/** A social preview is shared. Do not let it run an automatic excerpt
+	 * through a visitor-specific block or a protected pattern reference. */
+	public static function conditional( string $body ): bool {
+		if ( ! Sources::hasBlocks( $body ) ) {
+			return Audience::text( $body ) !== $body;
+		}
+		$reader          = new self();
+		$reader->inspect = true;
+		$reader->read( $body, array(), 0 );
+		return $reader->withheld;
+	}
 
 	/** A null result leaves a provider's own reading of an unrelated post intact. */
 	public static function layouts( string $body ) {
@@ -24,6 +38,10 @@ final class IndexPatterns {
 	}
 
 	private function read( string $source, array $path, int $depth ): array {
+		if ( $this->inspect && Audience::text( $source ) !== $source ) {
+			$this->withheld = true;
+			return array();
+		}
 		$this->found = $this->found || Sources::hasLayout( $source );
 		return $this->expand( parse_blocks( $source ), $path, $depth );
 	}
@@ -44,6 +62,10 @@ final class IndexPatterns {
 		foreach ( $blocks as $index => $block ) {
 			$name       = $block['blockName'] ?? null;
 			$restricted = $conditional || Audience::conditional( $block['attrs']['siteoriginPremium'] ?? null );
+			if ( $this->inspect && ( $this->withheld || $depth >= Layout::MAX_DEPTH || $restricted || Audience::contains( $block['attrs'] ?? array() ) ) ) {
+				$this->withheld = true;
+				break;
+			}
 			// Never add hidden material from a reference. On the host document
 			// leave unrelated native blocks to their own provider.
 			if ( $depth >= Layout::MAX_DEPTH || ( $restricted && ( $path || $name === Editor::BLOCK || $name === 'core/block' ) ) ) {
@@ -60,15 +82,18 @@ final class IndexPatterns {
 	private function reference( array $attributes, array $path, int $depth ): array {
 		$id = $attributes['ref'] ?? null;
 		if ( ! is_int( $id ) || $id <= 0 || isset( $path[ $id ] ) || ++$this->visits > self::MAX_REFERENCES || $depth + 1 >= Layout::MAX_DEPTH ) {
+			$this->withheld = true;
 			return self::slot();
 		}
 		$pattern = get_post( $id );
 		if ( ! $pattern || $pattern->post_type !== 'wp_block' || $pattern->post_status !== 'publish' ||
 			$pattern->post_password !== '' || Audience::document( $id ) ) {
+			$this->withheld = true;
 			return self::slot();
 		}
 		$length = strlen( $pattern->post_content );
 		if ( $length > $this->remaining ) {
+			$this->withheld = true;
 			return self::slot();
 		}
 		// A repeat in a different branch is an intentional second instance.

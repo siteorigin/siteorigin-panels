@@ -14,6 +14,43 @@ class Shop {
 	public function __construct() {
 		add_filter( 'woocommerce_short_description', array( $this, 'beforeDescription' ), 0 );
 		add_filter( 'woocommerce_format_content', array( $this, 'generate_shop_content' ), 10, 2 );
+		add_filter( 'woocommerce_enable_open_graph', array( $this, 'enableSharing' ), 20 );
+		add_filter( 'woocommerce_open_graph_tags', array( $this, 'sharingTags' ), PHP_INT_MAX, 2 );
+	}
+
+	/** Search and paginated results can use the same queried page as the shop. */
+	private static function cardId(): int {
+		if ( ! did_action( 'init' ) || ! function_exists( 'is_shop' ) || is_search() || is_paged() || absint( get_query_var( 'paged' ) ) > 1 ||
+			( isset( $_GET['product-page'] ) && 1 !== absint( $_GET['product-page'] ) ) ) {
+			return 0;
+		}
+		return self::archiveId();
+	}
+
+	/** A card can be cached and shown to someone other than the current reader. */
+	private static function shareable( int $id ): bool {
+		$page = get_post( $id );
+		if ( ! $page || ! DocumentAccess::visible( $page, true ) || PortableMedia::restricted( get_post_thumbnail_id( $id ) ) ) {
+			return false;
+		}
+		if ( trim( $page->post_excerpt ) !== '' ) {
+			return ! Audience::contains( $page->post_excerpt );
+		}
+		return ! Audience::contains( Sources::classic( $id ) ) && ! IndexPatterns::conditional( $page->post_content );
+	}
+
+	/** Stop before WooCommerce asks WordPress to run the excerpt filters. */
+	public function enableSharing( $enabled ) {
+		$id = $enabled ? self::cardId() : 0;
+		return $id && ! self::shareable( $id ) ? false : $enabled;
+	}
+
+	/** A provider may supply its own tags or re-enable a disabled card. */
+	public function sharingTags( $tags, $context = null ) {
+		if ( ! $tags || ! $context instanceof \WP_Post || (int) $context->ID !== self::cardId() ) {
+			return $tags;
+		}
+		return self::shareable( (int) $context->ID ) ? $tags : array();
 	}
 
 	public static function is_shop_description_context() {

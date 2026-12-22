@@ -212,6 +212,8 @@ try {
 	} finally {
 		remove_filter( 'siteorigin_panels_render', $fail );
 	}
+	$sharing = require __DIR__ . '/shop/sharing.php';
+	$sharing( $shop, $query, $checkout, $expect );
 	WP_CLI::success( "$checks WooCommerce archive checks passed." );
 } finally {
 	remove_filter( 'woocommerce_get_shop_page_id', $source );
