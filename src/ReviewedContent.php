@@ -34,6 +34,19 @@ final class ReviewedContent {
 		return $post ? get_object_vars( $post ) : array();
 	}
 
+	/** Fields a conversion must leave alone, even if a filter rewrites the save. */
+	public static function identity( array $source, bool $slashed = false ): array {
+		$values = array();
+		foreach ( array( 'post_title', 'post_name', 'post_type', 'post_parent', 'post_author', 'post_excerpt', 'post_status', 'post_password', 'menu_order' ) as $key ) {
+			if ( ! isset( $source[ $key ] ) || ! is_scalar( $source[ $key ] ) ) {
+				return array();
+			}
+			$value          = (string) $source[ $key ];
+			$values[ $key ] = $slashed ? wp_unslash( $value ) : $value;
+		}
+		return $values;
+	}
+
 	public function current( int $id, string $body ): bool {
 		return $this->context->current() && $id === $this->id && $body === $this->body &&
 			current_user_can( 'edit_post', $id ) &&
@@ -51,13 +64,22 @@ final class ReviewedContent {
 			'ID'           => $id,
 			'post_content' => $body,
 		);
-		if ( $review instanceof self ) {
-			if ( ! $review->current( $id, $body ) ) {
-				return self::conflict();
-			}
-			return $review->commit( $post );
+		if ( $review instanceof self && ! $review->current( $id, $body ) ) {
+			return self::conflict();
 		}
-		return wp_update_post( wp_slash( $post ), true );
+		// A multilingual slug filter may propose a different translation's
+		// address on a content-only update. Let independent saves run normally.
+		$name     = (string) get_post_field( 'post_name', $id, 'raw' );
+		$depth    = count( $GLOBALS['wp_current_filter'] ?? array() ) + 1;
+		$preserve = static function ( $value, $proposed, $target ) use ( $name, $id, $depth ) {
+			return $name !== '' && (int) $target === $id && count( $GLOBALS['wp_current_filter'] ) === $depth ? $name : $value;
+		};
+		add_filter( 'pre_wp_unique_post_slug', $preserve, PHP_INT_MAX, 3 );
+		try {
+			return $review instanceof self ? $review->commit( $post ) : wp_update_post( wp_slash( $post ), true );
+		} finally {
+			remove_filter( 'pre_wp_unique_post_slug', $preserve, PHP_INT_MAX );
+		}
 	}
 
 	/**
@@ -173,22 +195,21 @@ final class ReviewedContent {
 			}
 			$id       = (int) ( $post['ID'] ?? 0 );
 			$conflict = ! $this->current( $id, $this->body );
-			$changed  = wp_unslash( $data['post_content'] ?? '' ) !== $this->body;
-			if ( $conflict ) {
+			$changed  = wp_unslash( $data['post_content'] ?? '' ) !== $this->body ||
+				self::identity( $data, true ) !== self::identity( $this->post );
+			if ( $conflict || $changed ) {
 				$live = self::fields( $id );
 				if ( $live ) {
 					$data = wp_slash( array_intersect_key( $live, $data ) );
 				}
-			} elseif ( $changed ) {
-				$data['post_content'] = wp_slash( $this->original );
 			}
 			if ( ( $changed || $conflict ) && $this->context->onSite() ) {
 				call_user_func( $this->undo );
 			}
-			$pending = ! $changed && ! $conflict;
+			$pending = true;
 			return $data;
 		};
-		$before = function ( $id, $columns ) use ( $depth, &$pending, &$conflict, &$late, &$decline ) {
+		$before = function ( $id, $columns ) use ( $depth, &$pending, &$changed, &$conflict, &$late, &$decline ) {
 			if ( ! $pending || (int) $id !== $this->id || count( $GLOBALS['wp_current_filter'] ) !== $depth ) {
 				return;
 			}
@@ -199,9 +220,11 @@ final class ReviewedContent {
 			if ( $this->context->onSite() ) {
 				wp_cache_delete( $this->id, 'posts' );
 			}
-			if ( ! $this->current( $this->id, $this->body ) ) {
-				$conflict = true;
-				$late     = array( self::fields( $this->id ), $columns );
+			if ( ! $changed && ! $conflict ) {
+				$conflict = ! $this->current( $this->id, $this->body );
+			}
+			if ( $changed || $conflict ) {
+				$late = array( self::fields( $this->id ), $columns );
 				if ( $this->context->onSite() ) {
 					call_user_func( $this->undo );
 				}

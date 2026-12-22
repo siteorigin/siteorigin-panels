@@ -188,10 +188,10 @@ final class Conversion {
 		if ( $post->post_status === 'private' ) {
 			$warnings[] = __( 'This source is private. A conversion draft is unpublished. Choose Private in WordPress if you publish the copy.', 'siteorigin-panels' );
 		}
-		// Language and visibility can change without updating the post timestamp.
-		$language   = DraftLanguage::read( $post );
-		$visibility = wp_hash( serialize( array( $post->post_status, $post->post_password ) ) );
-		$token      = hash( 'sha256', serialize( array( get_current_blog_id(), get_current_user_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $visibility, $language, $media ) ) );
+		// Importers can change individual fields without updating the timestamp.
+		$language = DraftLanguage::read( $post );
+		$identity = wp_hash( serialize( ReviewedContent::identity( get_object_vars( $post ) ) ) );
+		$token    = hash( 'sha256', serialize( array( get_current_blog_id(), get_current_user_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $identity, $language, $media ) ) );
 		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language', 'placement' );
 	}
 
@@ -205,12 +205,7 @@ final class Conversion {
 		$post = $id > 0 ? get_post( $id ) : null;
 		return $post ? array(
 			Documents::reviewVersion( $id ),
-			$post->post_title,
-			$post->post_name,
-			$post->post_status,
-			$post->post_author,
-			$post->post_parent,
-			$post->post_excerpt,
+			ReviewedContent::identity( get_object_vars( $post ) ),
 			get_post_meta( $id, Sources::ARCHIVED, true ),
 		) : array();
 	}

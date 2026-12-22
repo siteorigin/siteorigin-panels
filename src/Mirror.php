@@ -49,17 +49,6 @@ final class Mirror {
 			return $id;
 		}
 
-		// Multilingual plugins may recompute a translated slug on a second save.
-		// Restrict the override to this post, including when a save hook edits a neighbour.
-		$name     = $post->post_name;
-		$preserve = static function ( $value, $proposed, $target ) use ( $name, $id ) {
-			return (int) $target === $id && $name !== '' ? $name : $value;
-		};
-		add_filter( 'pre_wp_unique_post_slug', $preserve, PHP_INT_MAX, 3 );
-		try {
-			return ReviewedContent::update( $id, $html, $review );
-		} finally {
-			remove_filter( 'pre_wp_unique_post_slug', $preserve, PHP_INT_MAX );
-		}
+		return ReviewedContent::update( $id, $html, $review );
 	}
 }

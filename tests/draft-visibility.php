@@ -103,6 +103,77 @@ try {
 		$created[] = $blocked;
 	}
 	$expect( is_wp_error( $blocked ) && count( $intercepted ) === 1 && ! get_post( $intercepted[0] ), 'Discard the new draft if a later filter removed its password while saving content.' );
+
+	// A conversion in place has no reason to change the rest of a page.
+	// Exercise a content filter after both the post and layout have been read.
+	foreach ( array( 'block', 'builder' ) as $format ) {
+		$baseline = array(
+			'post_type'     => 'page',
+			'post_status'   => 'publish',
+			'post_title'    => "L'heure du départ",
+			'post_name'     => 'ferry-times-' . wp_generate_uuid4(),
+			'post_password' => $password,
+			'post_content'  => '<!-- wp:paragraph --><p>Evening ferry</p><!-- /wp:paragraph -->',
+			'post_excerpt'  => 'Passes \\ groups',
+			'menu_order'    => 6,
+		);
+		$page     = wp_insert_post( wp_slash( $baseline ), true );
+		$expect( is_int( $page ) && $page > 0, 'Create the protected page.' );
+		$created[] = $page;
+		$read      = static function () use ( $page ) {
+			clean_post_cache( $page );
+			$fields = get_object_vars( get_post( $page ) );
+			unset( $fields['post_modified'], $fields['post_modified_gmt'] );
+			return array( $fields, Documents::read( $page ), get_post_meta( $page, Documents::BACKUP, true ) );
+		};
+		$old       = $read();
+		$token     = Conversion::describe( $page )['token'];
+		$columns   = array(
+			'post_password' => '',
+			'post_title'    => 'Title changed by a save listener',
+			'post_status'   => 'draft',
+			'post_parent'   => $id,
+			'post_author'   => 0,
+			'post_excerpt'  => '',
+			'post_name'     => 'unrelated-permalink',
+			'menu_order'    => 7,
+		);
+		foreach ( $columns as $field => $change ) {
+			$ran   = false;
+			$guard = static function ( $data, $request ) use ( $field, $change, $page, &$ran ) {
+				if ( (int) ( $request['ID'] ?? 0 ) === $page ) {
+					$ran            = true;
+					$data[ $field ] = $change;
+				}
+				return $data;
+			};
+			add_filter( 'wp_insert_post_data', $guard, 300, 2 );
+			try {
+				$failed = Conversion::run( $page, $format, true, $token );
+			} finally {
+				remove_filter( 'wp_insert_post_data', $guard, 300 );
+			}
+			$expect( $ran && is_wp_error( $failed ) && $failed->get_error_code() === 'so_refresh_filtered', "Detect a change to $field during $format conversion." );
+			$expect( $read() === $old, "Leave the original post, layout and backup alone after a filtered $field." );
+		}
+		global $wpdb;
+		$wpdb->update( $wpdb->posts, array( 'post_title' => 'Later heading' ), array( 'ID' => $page ) );
+		$latest = $read();
+		$stale  = Conversion::run( $page, $format, true, $token );
+		$expect( is_wp_error( $stale ) && $stale->get_error_code() === 'so_conversion_stale' && $latest === $read(), 'A new title alone invalidates a review even within one second.' );
+
+		$slug = static function ( $value, $target ) use ( $page ) {
+			return (int) $target === $page ? 'other-language-page' : $value;
+		};
+		add_filter( 'wp_unique_post_slug', $slug, 10, 2 );
+		try {
+			$expect( Conversion::run( $page, $format, true ) === $page && get_post( $page )->post_name === $baseline['post_name'], "Keep the permalink through a translated $format conversion." );
+			$expect( Documents::restore( $page ) === $page && get_post( $page )->post_name === $baseline['post_name'], 'The undo uses the same permalink.' );
+			$expect( wp_unique_post_slug( 'probe', $page, 'publish', 'page', 0 ) === 'other-language-page', 'Restore the translation filter after conversion.' );
+		} finally {
+			remove_filter( 'wp_unique_post_slug', $slug, 10 );
+		}
+	}
 	WP_CLI::success( "$checks draft visibility checks passed." );
 } finally {
 	if ( $guard ) {
