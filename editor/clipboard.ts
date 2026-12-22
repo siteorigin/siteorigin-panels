@@ -1,6 +1,6 @@
 import { accountId as user, storageKey } from './config.ts';
 import { LayoutError } from './layout.ts';
-import { decodeTransfer, encode, MAX_BYTES } from './transfer.ts';
+import { encode, MAX_BYTES, unpack } from './transfer.ts';
 
 let local: { key: string; until: number; value: string } | undefined;
 const ttl = 60 * 60 * 1000;
@@ -32,15 +32,23 @@ function retain(value: string): 'tab' | 'editor' {
  * Leave the existing copy intact if the new item cannot be reviewed. */
 export function stageTransfer(text: string) {
 	if (typeof text !== 'string') throw new LayoutError('clipboard');
-	if (text.length > MAX_BYTES || new Blob([text]).size > MAX_BYTES) throw new LayoutError('size');
-	const { content } = decodeTransfer(text);
-	if (!Object.keys(content.grids).length) throw new LayoutError('clipboard');
+	if (!unpack(text).page.rows.length) throw new LayoutError('clipboard');
 	return retain(text);
+}
+
+export function clipboardLimit(reason: unknown) {
+	if (reason instanceof LayoutError && reason.message === 'size')
+		return wp.i18n.__(
+			'Page Builder accepts clipboard items up to 16 MiB.',
+			'siteorigin-panels',
+		);
 }
 
 export async function copy(item: Parameters<typeof encode>[0]) {
 	const value = encode(item);
-	const scope = retain(value);
+	// The encoded envelope can exceed the limit even for a valid document.
+	// Verify the actual paste path before replacing either clipboard.
+	const scope = stageTransfer(value);
 	try {
 		await navigator.clipboard.writeText(value);
 		return 'system';

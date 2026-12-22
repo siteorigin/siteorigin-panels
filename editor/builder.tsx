@@ -95,7 +95,7 @@ import { Devices, Preview, type Device } from './preview.tsx';
 import { ColumnDialog, RowDialog } from './row.tsx';
 import { ExistingContent } from './reconstruct.tsx';
 import { attachmentIds, loadAttachments, type Attachments } from './block-media.ts';
-import { copy } from './clipboard.ts';
+import { clipboardLimit, copy } from './clipboard.ts';
 import { download, downloadSource } from './transfer.ts';
 import { Busy, Button, Confirm, ConfirmAudience, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, MenuProvider, type MenuAction } from './menu.tsx';
@@ -770,7 +770,7 @@ function Editor({
 							),
 			);
 		} catch (reason) {
-			fail(failure(reason));
+			fail(clipboardLimit(reason) || failure(reason));
 		}
 	}
 	function addExisting() {

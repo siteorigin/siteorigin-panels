@@ -20,7 +20,7 @@ import {
 } from './layout.ts';
 import { Placement } from './placement.tsx';
 import { Preview } from './preview.tsx';
-import { copied, discardCopied, previousCopy } from './clipboard.ts';
+import { clipboardLimit, copied, discardCopied, previousCopy } from './clipboard.ts';
 import { MAX_BYTES, unpack, type Transfer } from './transfer.ts';
 import {
 	Busy,
@@ -163,9 +163,9 @@ export function LayoutLibrary({
 			} else destination(point);
 			choose(item);
 			fail('');
-		} catch {
+		} catch (reason) {
 			choose(null);
-			fail(incomplete());
+			fail(clipboardLimit(reason) || incomplete());
 		}
 	}
 	function clear() {

@@ -131,6 +131,8 @@ The [editor controls tests](../tests/browser/editor-controls.mjs) cover Classic 
 
 The [clipboard checks](../tests/browser/editor-authoring.mjs) interrupt a copy with Escape and Cancel, then compare the original in-tab copy and a simulated device clipboard. They also change an outer Group and document rule while the Layout remains open. A nested Layout Builder inherits its containing widget’s audience. [Transfer tests](../tests/exchange.test.mjs) distinguish equivalent role selectors, dates and an item that carries its own account settings.
 
+The [clipboard size check](../tests/editor-clipboard.test.mjs) starts with a usable item and tries to replace it with a larger layout. It counts the full UTF-8 document, including the transfer format, and compares the earlier copy in memory, the tab and a simulated device clipboard after rejection. The test also checks site and user changes in a shared tab.
+
 ### Extension controls
 
 Page Builder `803b35f7` and Widgets Bundle `7e3fa021` let a field identify its own builder. The [nested form checks](../tests/browser/editor-panes.mjs) read the builder type from the field definitions, React control and setup event. The Layout Slider frame can expose its own settings without changing the controls on the parent page.

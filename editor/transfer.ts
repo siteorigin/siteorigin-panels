@@ -92,6 +92,14 @@ function fromLegacy(source: Data): Transfer {
 }
 
 export function unpack(source: unknown): Transfer {
+	// A UTF-16 code unit needs at most three UTF-8 bytes. Count actual
+	// bytes near the limit, without allocating a Blob for ordinary copies.
+	if (
+		typeof source === 'string' &&
+		(source.length > MAX_BYTES ||
+			(source.length > MAX_BYTES / 3 && new Blob([source]).size > MAX_BYTES))
+	)
+		throw new LayoutError('size');
 	const data = decode(source);
 	if (record(data) && typeof data.siteorigin === 'string' && 'content' in data) {
 		const kind = data.siteorigin;
