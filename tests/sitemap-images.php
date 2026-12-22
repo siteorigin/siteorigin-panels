@@ -198,18 +198,11 @@ try {
 		$expect( substr_count( $result, $image ) === 1 && strpos( $result, $old ) === false, 'SEOPress did not use the current media.' );
 	}
 	if ( $providers['aioseo'] ) {
-		$scan    = array();
-		$capture = static function ( $values ) use ( &$scan ) {
-			$scan = $values;
-			return $values;
-		};
-		add_filter( 'aioseo_sitemap_images', $capture, 999 );
-		try {
-			$fields = array( 'ID', 'post_type', 'post_content', 'post_excerpt', 'post_modified_gmt' );
-			aioseo()->sitemap->image->scanPost( (object) array_intersect_key( get_post( $classic )->to_array(), array_flip( $fields ) ) );
-			$expect( $scan === array( $image ), 'The AIOSEO scanner ignored an old page without an image mirror.' );
-		} finally {
-			remove_filter( 'aioseo_sitemap_images', $capture, 999 );
+		$scan    = require __DIR__ . '/access/sitemap-scan.php';
+		$results = $scan( $classic, $expect );
+		$expect( $results['selection'] === array( $image ), 'The AIOSEO scanner ignored an old page without an image mirror.' );
+		if ( array_key_exists( 'storage', $results ) ) {
+			$expect( 1 === count( (array) $results['storage'] ) && false !== strpos( wp_json_encode( $results['storage'] ), 'default.png' ), 'AIOSEO did not persist the selected classic image exactly once.' );
 		}
 	}
 } finally {

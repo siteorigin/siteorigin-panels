@@ -290,18 +290,9 @@ try {
 		$expect( strpos( wp_json_encode( $urls ), 'dunes' ) === false && strpos( wp_json_encode( $urls ), 'external.png' ) !== false, 'Rank Math retained a previously visible photo.' );
 	}
 	if ( function_exists( 'aioseo' ) ) {
-		$indexed = array();
-		$read    = static function ( $list ) use ( &$indexed ) {
-			$indexed = $list;
-			return $list;
-		};
-		add_filter( 'aioseo_sitemap_images', $read, 999 );
-		try {
-			$fields = array( 'ID', 'post_type', 'post_content', 'post_excerpt', 'post_modified_gmt' );
-			aioseo()->sitemap->image->scanPost( (object) array_intersect_key( get_post( $indexPost )->to_array(), array_flip( $fields ) ) );
-			$expect( strpos( wp_json_encode( $indexed ), 'dunes' ) === false && strpos( wp_json_encode( $indexed ), 'external.png' ) !== false, 'AIOSEO retained a previously visible photo.' );
-		} finally {
-			remove_filter( 'aioseo_sitemap_images', $read, 999 );
+		$scan = require __DIR__ . '/access/sitemap-scan.php';
+		foreach ( $scan( $indexPost, $expect ) as $phase => $indexed ) {
+			$expect( strpos( wp_json_encode( $indexed ), 'dunes' ) === false && strpos( wp_json_encode( $indexed ), 'external.png' ) !== false, 'AIOSEO retained a previously visible photo during ' . $phase . '.' );
 		}
 	}
 	$expect( Documents::read( $indexPost ) === $indexBefore, 'An indexing request changed the editable page or its readable copy.' );

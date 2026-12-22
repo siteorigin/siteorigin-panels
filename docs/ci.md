@@ -45,6 +45,12 @@ The runner records each release from its own `wp-includes/version.php` and rejec
 
 Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
 
+## Testing All in One SEO image storage
+
+On disposable sites with All in One SEO active, run both `wp eval-file tests/sitemap-images.php --user=builder` and `wp eval-file tests/media-review.php --user=builder` as a local administrator. Run them once with SQLite and once with MariaDB or MySQL. Both runs check the provider’s final image selection. The MariaDB or MySQL run also reads the saved images back and checks that a previously public photo stays out of the record.
+
+The SQLite adapter used in these tests lacks the MySQL function `LAST_INSERT_ID()`. AIOSEO 5.0.7 uses that function to store a scan even on a plain post with all SiteOrigin plugins inactive. On SQLite the tests end the scan at the image filter, before that write. Use the MariaDB or MySQL run to verify persistence.
+
 ## Testing the WordPress MCP adapter
 
 Supply a trusted local release ZIP to test discovery and editing over HTTP. The reference checks used [WordPress MCP Adapter 0.6.1](https://github.com/WordPress/mcp-adapter/releases/tag/v0.6.1). Its published release archive has SHA-256 `1c3cd47c32e99b4e7d8690a44a7890256e92a8b96f61776cbe1894e5483cf676`. The adapter stays outside the Page Builder package.
