@@ -174,6 +174,62 @@ try {
 			remove_filter( 'wp_unique_post_slug', $slug, 10 );
 		}
 	}
+	// Deleting a rejected copy after insertion would still notify publication
+	// listeners. Observe status transitions at both stages of each draft.
+	$actor   = get_current_user_id();
+	$changes = array(
+		'post_password' => '',
+		'post_status'   => 'publish',
+		'post_author'   => 0,
+		'post_type'     => 'post',
+	);
+	foreach ( array(
+		'builder'  => $id,
+		'block'    => $id,
+		'refresh'  => $copies[1],
+		'portable' => $copies[1],
+	) as $mode => $sourceID ) {
+		$expected = get_post( $sourceID );
+		foreach ( array( 'insert', 'update' ) as $phase ) {
+			foreach ( $changes as $column => $proposal ) {
+				$label       = "$mode $phase $column";
+				$altered     = false;
+				$transitions = array();
+				$guard       = static function ( $data, $input ) use ( $sourceID, $phase, $column, $proposal, &$altered ) {
+					if ( ( $data['post_type'] ?? null ) === 'page' && ( $data['post_status'] ?? null ) === 'draft' &&
+						(int) ( $input['ID'] ?? 0 ) !== $sourceID && empty( $input['ID'] ) === ( $phase === 'insert' ) ) {
+						$altered         = true;
+						$data[ $column ] = $proposal;
+					}
+					return $data;
+				};
+				$watch       = static function ( $next, $prior, $post ) use ( $sourceID, &$transitions ) {
+					if ( in_array( $post->post_type, array( 'post', 'page' ), true ) && $post->ID !== $sourceID ) {
+						$transitions[] = clone $post;
+					}
+				};
+				add_filter( 'wp_insert_post_data', $guard, 900, 2 );
+				add_action( 'transition_post_status', $watch, 10, 3 );
+				try {
+					$result = Conversion::run( $sourceID, $mode );
+				} finally {
+					remove_action( 'transition_post_status', $watch, 10 );
+					remove_filter( 'wp_insert_post_data', $guard, 900 );
+				}
+				if ( is_int( $result ) && $result !== $sourceID ) {
+					$created[] = $result;
+				}
+				$expect( $altered && is_wp_error( $result ) && $transitions, "Reject the filtered draft at $label." );
+				foreach ( $transitions as $event ) {
+					$empty = $event->post_title === '' && $event->post_excerpt === '' && $event->post_content === '';
+					$expect( $event->post_status === 'draft' && $event->post_type === 'page' && (int) $event->post_author === $actor, "Never notify a different author, status or post type at $label." );
+					$expect( $empty || $event->post_password === $expected->post_password, "A notification received unprotected source material at $label." );
+					$expect( ! get_post( $event->ID ), "Remove the unfinished draft at $label." );
+				}
+				$expect( get_post( $sourceID )->post_content === $expected->post_content, "Do not alter the source at $label." );
+			}
+		}
+	}
 	WP_CLI::success( "$checks draft visibility checks passed." );
 } finally {
 	if ( $guard ) {

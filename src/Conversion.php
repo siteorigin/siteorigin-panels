@@ -195,11 +195,6 @@ final class Conversion {
 		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language', 'placement' );
 	}
 
-	private static function draftMatches( int $id, \WP_Post $source ): bool {
-		$copy = get_post( $id );
-		return $copy && $copy->post_status === 'draft' && $copy->post_password === $source->post_password;
-	}
-
 	/** A widget provider can save the page while preparing the conversion. */
 	private static function sourceVersion( int $id ): array {
 		$post = $id > 0 ? get_post( $id ) : null;
@@ -211,27 +206,8 @@ final class Conversion {
 	}
 
 	/** Own the draft until its identity, language and visibility have all been checked. */
-	private static function createDraft( \WP_Post $post, array $language, bool $restricted, EditContext $context, callable $unchanged ) {
-		$fields = wp_slash(
-			array(
-				'post_type'     => $post->post_type,
-				/* translators: %s is the original post title. */
-				'post_title'    => sprintf( __( '%s (conversion draft)', 'siteorigin-panels' ), $post->post_title ),
-				'post_status'   => 'draft',
-				'post_password' => $post->post_password,
-				'post_author'   => get_current_user_id(),
-				'post_parent'   => $post->post_parent,
-				'post_excerpt'  => $post->post_excerpt,
-			)
-		);
-		if ( ! $context->current() ) {
-			return ReviewedContent::conflict();
-		}
-		$target = $context->insert(
-			static function () use ( $fields ) {
-				return wp_insert_post( $fields, true );
-			}
-		);
+	private static function createDraft( ConversionDraft $draft, \WP_Post $post, array $language, bool $restricted, EditContext $context, callable $unchanged ) {
+		$target = $draft->insert( $post, $context );
 		if ( is_wp_error( $target ) ) {
 			return $target;
 		}
@@ -243,7 +219,7 @@ final class Conversion {
 			if ( ! $unchanged() ) {
 				return ReviewedContent::conflict();
 			}
-			if ( ! self::draftMatches( $target, $post ) ) {
+			if ( ! $draft->matches( $target ) ) {
 				return new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
 			}
 			if ( ! DraftLanguage::assign( $target, $language ) ) {
@@ -419,7 +395,8 @@ final class Conversion {
 		if ( $to === 'portable' && trim( $portable ) === '' ) {
 			return new \WP_Error( 'so_conversion_empty', __( 'There is no readable static content to save.', 'siteorigin-panels' ) );
 		}
-		$target = $inPlace ? $id : self::createDraft( $post, $plan['language'], $restricted, $context, $unchanged );
+		$draft  = $inPlace ? null : new ConversionDraft( $post );
+		$target = $inPlace ? $id : self::createDraft( $draft, $post, $plan['language'], $restricted, $context, $unchanged );
 		if ( is_wp_error( $target ) ) {
 			return $target;
 		}
@@ -458,7 +435,7 @@ final class Conversion {
 			$draftBody = $body instanceof Mirror ? $body->html( $target ) : ( $copies ? $copies->html() : $body );
 		}
 		$maps   = ClassicMaps::capture( $meta, $source );
-		$result = $unchanged() ? Documents::write( $target, $meta, $body, $inPlace, $format === 'block', false, $maps ) : ReviewedContent::conflict();
+		$result = $unchanged() ? Documents::write( $target, $meta, $body, $inPlace, $format === 'block', false, $maps, $draft ) : ReviewedContent::conflict();
 		if ( ! $context->current() || ( ! $inPlace && ! $unchanged() ) ) {
 			$result = ReviewedContent::conflict();
 		}
@@ -468,7 +445,7 @@ final class Conversion {
 				$result = new \WP_Error( 'so_conversion_filtered', __( 'Another save operation changed the conversion draft. The draft was discarded and the source page was kept.', 'siteorigin-panels' ) );
 			}
 		}
-		if ( ! $inPlace && ! is_wp_error( $result ) && ! self::draftMatches( $target, $post ) ) {
+		if ( ! $inPlace && ! is_wp_error( $result ) && ! $draft->matches( $target ) ) {
 			$result = new \WP_Error( 'so_conversion_protection', __( 'WordPress could not keep the draft status and page protection. The copy was discarded.', 'siteorigin-panels' ) );
 		}
 		if ( ! $inPlace && ! is_wp_error( $result ) && ! DraftLanguage::matches( $target, $plan['language'] ) ) {

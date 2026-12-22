@@ -114,7 +114,7 @@ final class Documents {
 	}
 
 	/** $body === null leaves post_content alone. $layout === null removes classic metadata. */
-	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false, bool $restoring = false, $maps = null ) {
+	public static function write( int $id, $layout, $body, bool $snapshot = false, bool $prepared = false, bool $restoring = false, $maps = null, $draft = null ) {
 		$context = new EditContext();
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) || wp_is_post_revision( $id ) ) {
 			return new \WP_Error( 'so_write_denied', __( 'You cannot change this document.', 'siteorigin-panels' ) );
@@ -122,7 +122,7 @@ final class Documents {
 		if ( $layout !== null && ! Layout::validate( Layout::decode( $layout ), true ) ) {
 			return new \WP_Error( 'so_write_invalid', __( 'Check the layout before saving.', 'siteorigin-panels' ) );
 		}
-		if ( ! $context->current() ) {
+		if ( ! $context->current() || ( $draft && ! $draft->matches( $id ) ) ) {
 			return ReviewedContent::conflict();
 		}
 		$before  = self::read( $id );
@@ -203,7 +203,7 @@ final class Documents {
 				}
 			}
 			$context->revision( $id );
-			if ( ! $context->current() ||
+			if ( ! $context->current() || ( $draft && ! $draft->matches( $id ) ) ||
 				( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) ) {
 				return ReviewedContent::conflict();
 			}
@@ -235,12 +235,12 @@ final class Documents {
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
 			$staged = true;
-			if ( ! $context->current() ||
+			if ( ! $context->current() || ( $draft && ! $draft->matches( $id ) ) ||
 				( $snapshot && ( ! self::matches( $id, $backup, $target ) || get_post_field( 'post_content', $id, 'raw' ) !== $before['content'] ) ) ) {
 				return ReviewedContent::conflict();
 			}
 			if ( $bodyChanged ) {
-				$review = $snapshot || $copies || $prepared ? new ReviewedContent( $id, $before['content'], $body, $undo ) : null;
+				$review = $snapshot || $copies || $prepared || $draft ? new ReviewedContent( $id, $before['content'], $body, $undo ) : null;
 				$result = Admin::single()->with_save_guard(
 					static function () use ( $id, $body, $prepared, $mirror, $copies, $restoring, $review ) {
 						if ( $restoring && $prepared ) {
