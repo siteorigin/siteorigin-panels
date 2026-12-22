@@ -480,9 +480,17 @@ final class Conversion {
 			$result = new \WP_Error( 'so_conversion_language', __( 'The draft could not keep the original language in a separate translation group. The copy was discarded.', 'siteorigin-panels' ) );
 		}
 		if ( is_wp_error( $result ) && ! $inPlace && $context->onSite() ) {
-			wp_delete_post( $target, true );
-		} elseif ( ! is_wp_error( $result ) ) {
-			do_action( 'siteorigin_panels_converted', $target, $id, $to );
+			try {
+				wp_delete_post( $target, true );
+			} finally {
+				$context->onSite();
+			}
+		} elseif ( ! is_wp_error( $result ) && $context->current() ) {
+			try {
+				do_action( 'siteorigin_panels_converted', $target, $id, $to );
+			} finally {
+				$context->onSite();
+			}
 		}
 		return $result;
 	}

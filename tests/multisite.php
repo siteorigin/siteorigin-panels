@@ -213,6 +213,23 @@ try {
 	wp_set_current_user( $user );
 	$expect( ! current_user_can( 'unfiltered_html' ), 'Ordinary network editors have filtered HTML.' );
 	$expect( current_user_can( 'edit_post', $id ), 'The local editor can edit this page.' );
+	$reviewer = static function ( $caps ) {
+		$caps['manage_options'] = true;
+		return $caps;
+	};
+	add_filter( 'user_has_cap', $reviewer );
+	try {
+		$otherPlan   = Rollback::inspect( $id );
+		$otherSource = Conversion::describe( $id );
+		$expect( is_array( $otherPlan ) && $otherPlan['token'] !== $rollback['token'], 'Two qualified operators must review the downgrade separately.' );
+		$expect( is_array( $otherSource ) && $otherSource['token'] !== $conversion['token'], 'Conversion reviews belong to the account that inspected the document.' );
+		$denied  = Rollback::apply( $id, false, $rollback['token'] );
+		$blocked = Conversion::run( $id, 'builder', true, $conversion['token'] );
+		$expect( is_wp_error( $denied ) && $denied->get_error_code() === 'so_downgrade_stale' && ! Rollback::saved( $id ), 'Reject an earlier account’s downgrade review.' );
+		$expect( is_wp_error( $blocked ) && $blocked->get_error_code() === 'so_conversion_stale' && get_post( $id )->post_content === $raw, 'Reject an earlier account’s conversion review.' );
+	} finally {
+		remove_filter( 'user_has_cap', $reviewer );
+	}
 	foreach ( array( 'add_post_meta', 'edit_post_meta', 'delete_post_meta' ) as $operation ) {
 		$expect( ! current_user_can( $operation, $id, 'panels_data' ), 'A network editor must use the layout save path.' );
 		$expect( ! current_user_can( $operation, $id, Rollback::BACKUP ), 'The rollback source must stay read-only to the editor.' );

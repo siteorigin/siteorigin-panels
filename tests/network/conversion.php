@@ -144,7 +144,7 @@ return static function ( int $id, int $first, int $second, int $editor, callable
 	}
 
 	// An extension may legitimately save on a different site and return.
-	$nested = static function ( $method ) use ( $visit, $second, $id ) {
+	$nested   = static function ( $method ) use ( $visit, $second, $id ) {
 		$visit(
 			$second,
 			static function () use ( $id ) {
@@ -153,11 +153,24 @@ return static function ( int $id, int $first, int $second, int $editor, callable
 		);
 		return $method;
 	};
+	$finished = false;
+	$away     = static function ( $target, $source ) use ( $id, $second, &$finished ) {
+		if ( $target === $id && $source === $id ) {
+			$finished = true;
+			switch_to_blog( $second );
+		}
+	};
 	add_filter( 'siteorigin_panels_copy_content_update_method', $nested );
+	add_action( 'siteorigin_panels_converted', $away, 10, 2 );
 	try {
 		$expect( Conversion::run( $id, 'builder', true ) === $id, 'A balanced visit keeps the conversion available.' );
+		$expect( $finished && ! ms_is_switched() && get_current_blog_id() === $first, 'Return to the original site after notifying a listener of the completed conversion.' );
 	} finally {
 		remove_filter( 'siteorigin_panels_copy_content_update_method', $nested );
+		remove_action( 'siteorigin_panels_converted', $away, 10 );
+		while ( ms_is_switched() ) {
+			restore_current_blog();
+		}
 	}
 	$expect(
 		$visit(
