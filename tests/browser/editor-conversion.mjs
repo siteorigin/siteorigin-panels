@@ -267,17 +267,21 @@ test(
 		await page.evaluate(
 			({ thumbnail, full }) => {
 				const fetch = wp.apiFetch;
-				let first = true;
+				const requests = [];
 				wp.apiFetch = (options) => {
 					if (
 						!options.path?.includes('/wp/v2/media?') ||
 						!options.path.includes('include=98994')
 					)
 						return fetch(options);
-					if (first) {
-						first = false;
+					requests.push(options.signal);
+					if (requests.length === 1) {
 						return new Promise((resolve) => {
-							window.releaseFirst = () => resolve([]);
+							window.releaseFirst = () => {
+								const aborted = requests.map((signal) => signal.aborted);
+								resolve([]);
+								return aborted;
+							};
 						});
 					}
 					return Promise.resolve([
@@ -297,9 +301,17 @@ test(
 			.getByText(/Checking image sizes/)
 			.waitFor();
 		assert.ok(await control(dialog(page), 'Convert to blocks').isDisabled());
-		await control(dialog(page), 'Cancel').click();
+		const cancel = control(dialog(page), 'Cancel');
+		assert.ok(await cancel.isEnabled());
+		await cancel.click();
+		await dialog(page).waitFor({ state: 'hidden' });
 		await review(board);
-		await page.evaluate(() => window.releaseFirst());
+		// A review opens before its media request settles. Wait for the
+		// second crop before resolving the stale request with no images.
+		await dialog(page)
+			.getByRole('button', { name: 'Convert to blocks', exact: true, disabled: false })
+			.waitFor();
+		assert.deepEqual(await page.evaluate(() => window.releaseFirst()), [true, false]);
 		await apply(page);
 		const blocks = flatten(await getBlocks(page));
 		const native = blocks.filter((b) => b.name === 'core/image');
