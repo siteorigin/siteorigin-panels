@@ -28,7 +28,7 @@ function clearSidebar() {
 	}
 }
 
-function installFixture(t) {
+export function installFixture(t, mode = 'classic') {
 	const site = classicSite(`
 		'dir' => WPMU_PLUGIN_DIR,
 		'option' => get_option( 'so_panels_test_sidebar', null ),
@@ -59,7 +59,7 @@ function installFixture(t) {
 			}
 		}
 	});
-	cli('option', 'add', option, 'classic');
+	cli('option', 'add', option, mode);
 	installed = true;
 }
 
@@ -129,7 +129,7 @@ async function classic(page, marker) {
 	await publicMarker(page, marker);
 }
 
-async function blockBoard(page, create) {
+export async function blockBoard(page, create) {
 	await open(page, 'widgets.php');
 	await page.waitForFunction(
 		(id) =>
@@ -217,15 +217,28 @@ async function blocks(page, marker) {
 	await publicMarker(page, marker);
 }
 
-async function openCustomizer(page, mode) {
-	await open(page, 'customize.php');
-	await page.waitForFunction((id) => wp.customize?.section?.(id)?.active.get(), section);
-	await page.evaluate((id) => wp.customize.section(id).expand(), section);
+export async function openCustomizer(page, mode, path = 'customize.php') {
+	await open(page, path);
+	await page.waitForFunction(
+		(id) =>
+			wp.customize?.section?.(id)?.active.get() &&
+			wp.customize.state('previewerAlive')?.get(),
+		section,
+	);
+	// Wait for core to finish mounting the parent panel before opening
+	// the sidebar. A first-time author can otherwise miss its change event.
+	await page.locator('#accordion-panel-widgets > .accordion-section-title').click();
+	await page.locator('#accordion-section-' + section + ' > .accordion-section-title').click();
 	const target = page.locator('#sub-accordion-section-' + section);
 	if (mode === 'classic') await target.locator('.widget-top').first().click();
 	const board = target.locator('.sop-builder').first();
+	if (mode === 'blocks') {
+		// Core replaces the sidebar editor with a welcome guide on the first visit.
+		const welcome = control(target, 'Got it');
+		await board.or(welcome).first().waitFor();
+		if (await welcome.isVisible()) await welcome.click();
+	}
 	await board.waitFor();
-	if (await control(page, 'Got it').isVisible()) await control(page, 'Got it').click();
 	if (await board.locator('.sop-preview-edit').count())
 		await board.locator('.sop-preview-edit').click();
 	return { target, board };

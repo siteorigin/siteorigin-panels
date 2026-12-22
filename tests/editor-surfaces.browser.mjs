@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { session, skip } from './browser/session.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
+import { checkCustomizer } from './browser/editor-customizer.mjs';
 import { checkSiteEditor, checkSiteOrder } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
@@ -201,6 +202,12 @@ if (process.env.WP_TEST_EDITOR_SIDEBARS === '1')
 		'Classic and block widgets, the Customizer and the frontend agree on a registered widget instance',
 		{ skip, timeout: 180000 },
 		checkSidebars,
+	);
+if (process.env.WP_TEST_EDITOR_CUSTOMIZER === '1')
+	test(
+		'The Customizer retains the changeset author’s permissions through shared previews and scheduled publication',
+		{ skip, timeout: 150000 },
+		checkCustomizer,
 	);
 if (process.env.WP_TEST_EDITOR_SIDEBARS === '1' && process.env.WP_TEST_LEGACY_BUNDLE === '1')
 	test(

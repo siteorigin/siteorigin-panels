@@ -29,7 +29,7 @@ Live Editor uses [an isolated preview document](../editor/preview-document.ts). 
 | --- | --- | --- |
 | `builder-widget-area` | [Sidebars](../tests/browser/editor-sidebar.mjs), [containers](../tests/containers.browser.mjs) | Add a Layout Builder widget, save its option, view the sidebar and reopen it. Separate browser fixtures check edge fills with JavaScript disabled. |
 | `layout-block-widgets-screen` | [Sidebar saves](../tests/browser/editor-sidebar.mjs) | Check the save shortcut and the temporarily disabled Update control during validation. Compare REST storage with the editor across a layout save, a widget change and an unrelated Paragraph edit. Check the published Button, Image Grid, Post Carousel and Slider with Widgets Bundle 2 active. |
-| `layout-block-customizer` | [Customizer](../tests/browser/editor-sidebar.mjs), [block writes](../tests/block-writes.php) | Mark an edit dirty, switch sections, check navigation warnings, preview and publish. PHP tests distinguish changeset authors and preserve bare ampersands. Scheduled publication under another user is outside the browser test. |
+| `layout-block-customizer` | [Customizer](../tests/browser/editor-sidebar.mjs), [changeset authors](../tests/browser/editor-customizer.mjs), [block writes](../tests/block-writes.php) | Mark an edit dirty, switch sections, check navigation warnings, preview and publish. Preserve bare ampersands. Compare a restricted author's preview with an anonymous link and an administrator review. Schedule the edit, verify the WordPress event and trigger the publication transition without waiting for cron. |
 | `layout-block-site-editor` | [Site Editor](../tests/browser/editor-site.mjs), [entity order](../tests/entity-order.php) | Edit templates, template parts, synced patterns and pages. Check which entity receives the edit and where the supplied order of historical keys comes from. |
 | `layout-slider-editor` | [Panes](../tests/browser/editor-panes.mjs), [older bundle fields](../tests/browser/editor-bundle.mjs) | Retain new frame defaults, explicit blank values and the correct nested layout after removing a sibling. |
 | `layout-slider-stretch` | [Panes](../tests/browser/editor-panes.mjs), [container measurements](../tests/containers.browser.mjs) | Check frame appearance and responsive container dimensions separately. This leaves combinations of theme offsets, frame padding and nested stretch modes for manual comparison. |
@@ -38,6 +38,8 @@ Live Editor uses [an isolated preview document](../editor/preview-document.ts). 
 | `settings-search` | [Preferences](../tests/preferences.browser.mjs) | Search, clear a query, show no results, save a change and check narrow screens. The current UI filters controls in place. |
 | `dialog-search-fields` | [Control measurements](../tests/browser/editor-controls.mjs) | Check 32-pixel search boxes in the widget picker and layout library. |
 | `dialog-selects` | [Control measurements](../tests/browser/editor-controls.mjs) | Check arrow clearance, multiple selections, RTL and a long background image size label on desktop and mobile. |
+
+The scheduling check uses Twenty Twenty-One. On Vantage 1.20.33, late Customizer registration through WP-CLI failed to load `SiteOrigin_Customize_Fonts_Control` even with all plugins skipped. The Vantage sidebar check covers interactive publishing only.
 
 ## Public page appearance
 

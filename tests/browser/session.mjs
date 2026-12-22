@@ -34,7 +34,11 @@ after(async () => {
 	await browser?.close();
 });
 
-export async function session(t, options = {}) {
+export async function session(
+	t,
+	options = {},
+	{ user, password } = { user: WP_USER, password: WP_PASSWORD },
+) {
 	const browser = await browserForFile();
 	const context = await browser.newContext({
 		viewport: { width: 1280, height: 900 },
@@ -50,7 +54,7 @@ export async function session(t, options = {}) {
 			: route.abort();
 	});
 	const page = await context.newPage();
-	page.on('pageerror', (error) => failures.push(error.message));
+	page.on('pageerror', (error) => failures.push(error.stack || error.message));
 	// WordPress schedules login autofocus 200ms after rendering the form.
 	// Let that settle before filling the fields on slower browser engines.
 	// Custom login screens can opt out of autofocus.
@@ -67,8 +71,8 @@ export async function session(t, options = {}) {
 			field.addEventListener('focus', done);
 		});
 	});
-	await page.locator('#user_login').fill(WP_USER);
-	await page.locator('#user_pass').fill(WP_PASSWORD);
+	await page.locator('#user_login').fill(user);
+	await page.locator('#user_pass').fill(password);
 	await Promise.all([
 		page.waitForURL(/\/wp-admin\//, { waitUntil: 'domcontentloaded' }),
 		page.locator('#wp-submit').evaluate((button) => button.form.requestSubmit(button)),
