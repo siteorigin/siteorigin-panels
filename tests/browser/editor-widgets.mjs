@@ -139,6 +139,88 @@ test(
 );
 
 test(
+	'Adjacent links in a Text widget keep separate destinations and attributes in both editors',
+	{ skip, timeout: 110000 },
+	async (t) => {
+		const page = await session(t);
+		const original =
+			'<a href="/first/trail" title="Long &amp; winding" target="_blank" rel="nofollow noopener">First<em>way</em></a>' +
+			'<a href="https://example.test/second" title="Book walk" rel="sponsored">Second</a> route.';
+		const destination = '/first/climb?type=hike&length=long';
+		const inspect = (html) =>
+			page.evaluate((source) => {
+				const template = document.createElement('template');
+				template.innerHTML = source;
+				return Array.from(template.content.querySelectorAll('a'), (a) => ({
+					body: a.innerHTML,
+					...Object.fromEntries(
+						Array.from(a.attributes, ({ name, value }) => [name, value]),
+					),
+				}));
+			}, html);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await control(board, 'One column').click();
+			await board.locator('.sop-add-widget').click();
+			const modal = dialog(page);
+			await modal.locator('[data-so-widget="WP_Widget_Text"]').click();
+			const text = textbox(page, 'Text');
+			await control(modal, 'HTML').click();
+			await text.fill(original);
+			const expected = await inspect(original);
+			expected[0].href = destination;
+			const edit = async (index, edge) => {
+				await text.evaluate(
+					(node, { index, edge }) => {
+						node.focus();
+						const anchor = node.querySelectorAll('a')[index];
+						const range = document.createRange();
+						range.selectNodeContents(anchor);
+						if (!edge) range.setStart(anchor.firstChild, 2);
+						range.collapse(edge !== 'end');
+						const selection = getSelection();
+						selection.removeAllRanges();
+						selection.addRange(range);
+					},
+					{ index, edge },
+				);
+				await page.keyboard.press('ControlOrMeta+k');
+				return textbox(page, 'Link URL');
+			};
+			await control(modal, 'Visual').click();
+			const unchanged = await edit(0, 'end');
+			assert.equal(await unchanged.inputValue(), '/first/trail');
+			await unchanged.press('Enter');
+			await control(modal, 'HTML').click();
+			assert.equal(await text.inputValue(), original);
+			await control(modal, 'Visual').click();
+			const first = await edit(0);
+			assert.equal(await first.inputValue(), '/first/trail');
+			await first.fill(destination);
+			await first.press('Enter');
+			const second = await edit(1, 'start');
+			assert.equal(await second.inputValue(), expected[1].href);
+			await second.press('Escape');
+			await control(modal, 'Unlink').click();
+			assert.equal(await text.locator('a').count(), 1);
+			assert.equal(await text.locator('a').getAttribute('href'), destination);
+			assert.equal(await text.textContent(), 'FirstwaySecond route.');
+			await text.press('ControlOrMeta+z');
+			await control(modal, 'HTML').click();
+			assert.deepEqual(await inspect(await text.inputValue()), expected);
+			await apply(page);
+			if (block) await gutenberg(page, await saveBlock(page));
+			else await saveClassic(page);
+			const stored = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			assert.deepEqual(await inspect(stored.widgets[0].text), expected);
+		}
+	},
+);
+
+test(
 	'The visual editor preserves fast typing, selected text and its own undo stack in classic mode',
 	{ skip, timeout: 50000 },
 	async (t) => {

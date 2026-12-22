@@ -4,7 +4,7 @@ import { composing } from './locale.ts';
 const { useEffect, useLayoutEffect, useMemo, useRef, useState } = wp.element;
 
 type Props = { value: string; change: (next: string) => void; label: string };
-type Selection = { start: number; end: number };
+type Selection = { start: number; end: number; linkAt?: number };
 type Mark = 'strong' | 'em' | 'code' | 's' | 'a';
 type Snapshot = Selection & { source: string };
 const commands = [
@@ -76,12 +76,19 @@ function selected(element: HTMLElement): Selection | undefined {
 	const range = selection.getRangeAt(0);
 	if (!element.contains(range.commonAncestorContainer)) return;
 	const record = wp.richText.create({ element, range });
-	return { start: record.start || 0, end: record.end || 0 };
+	const start = record.start || 0;
+	// The end of one link and the beginning of the next share a text
+	// offset. Remember which side the browser put the caret inside.
+	const node = range.startContainer;
+	const parent = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+	const linkAt =
+		range.collapsed && parent?.closest('a') ? start - (range.startOffset ? 1 : 0) : undefined;
+	return { start, end: record.end || 0, linkAt };
 }
 
 // WordPress indexes breaks as a character. Count text nodes and line breaks
 // when returning keyboard focus to a range after a toolbar action.
-function focus(element: HTMLElement, { start, end }: Selection) {
+function focus(element: HTMLElement, { start, end, linkAt }: Selection) {
 	const doc = element.ownerDocument;
 	const selection = doc.getSelection();
 	function point(position: number): [Node, number] {
@@ -93,7 +100,8 @@ function focus(element: HTMLElement, { start, end }: Selection) {
 			const node = walker.currentNode;
 			if (node.nodeType === Node.TEXT_NODE) {
 				const length = node.textContent?.length || 0;
-				if (position <= length) return [node, position];
+				if (position < length || (position === length && linkAt !== start))
+					return [node, position];
 				position -= length;
 			} else if (node.nodeName === 'BR') {
 				if (position <= 0 && node.parentNode)
@@ -139,10 +147,14 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 		}),
 		[],
 	);
+	function current(data: ReturnType<typeof record>, tag: Mark) {
+		const type = types[tag].type;
+		if (tag === 'a' && data.linkAt !== undefined)
+			return data.formats[data.linkAt]?.find((item: { type: string }) => item.type === type);
+		return rich.getActiveFormat(data, type);
+	}
 	function active(data = record()): Mark[] {
-		return (Object.keys(types) as Mark[]).filter((tag) =>
-			rich.getActiveFormat(data, types[tag].type),
-		);
+		return (Object.keys(types) as Mark[]).filter((tag) => current(data, tag));
 	}
 	function restore(where: Selection) {
 		const element = editor();
@@ -161,7 +173,11 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 		const span = selected(element);
 		if (!span) return;
 		const limit = rich.create({ html: formatted }).text.length;
-		last.current = { start: Math.min(span.start, limit), end: Math.min(span.end, limit) };
+		last.current = {
+			...span,
+			start: Math.min(span.start, limit),
+			end: Math.min(span.end, limit),
+		};
 	}
 	useEffect(() => {
 		function select() {
@@ -239,7 +255,7 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 		const base = record();
 		let addition = rich.create({ text });
 		for (const tag of typing.current || active(base)) {
-			const style = rich.getActiveFormat(base, types[tag].type) || types[tag];
+			const style = current(base, tag) || types[tag];
 			addition = rich.applyFormat(addition, style, 0, text.length);
 		}
 		const point = span.start + text.length;
@@ -247,15 +263,17 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 	}
 	function showLink() {
 		capture();
-		const style = rich.getActiveFormat(record(), types.a.type);
+		const style = current(record(), 'a');
 		editLink(style?.attributes?.url || style?.attributes?.href || '');
 	}
 	function commitLink(href: string) {
 		let data = record();
 		let { start, end } = last.current;
+		// Each anchor shares a single format object across its characters,
+		// including any nested emphasis. Adjacent links have their own.
+		const existing = current(data, 'a');
+		const match = (index: number) => existing && data.formats[index]?.includes(existing);
 		if (start === end) {
-			const match = (index: number) =>
-				data.formats[index]?.some((item: { type: string }) => item.type === types.a.type);
 			while (start > 0 && match(start - 1)) start--;
 			while (end < data.text.length && match(end)) end++;
 			if (start === end && href) {
@@ -263,9 +281,25 @@ function Visual({ value, change, label, wrapped }: Props & { wrapped: boolean })
 				end = start + href.length;
 			}
 		}
-		data = rich.removeFormat(data, types.a.type, start, end);
-		if (href) data = rich.applyFormat(data, format('a', href), start, end);
 		editLink(null);
+		let index = start;
+		while (index < end && match(index)) index++;
+		if (href && existing && index === end) {
+			// WordPress versions register different subsets of link attributes.
+			// Only change the URL and keep unregisteredAttributes and nesting.
+			const key = existing.type === 'core/link' ? 'url' : 'href';
+			if (existing.attributes?.[key] === href) return restore(last.current);
+			const updated = { ...existing, attributes: { ...existing.attributes, [key]: href } };
+			const formats = data.formats.slice();
+			for (let i = start; i < end; i++)
+				formats[i] = formats[i].map((item: unknown) =>
+					item === existing ? updated : item,
+				);
+			data = { ...data, formats };
+		} else {
+			data = rich.removeFormat(data, types.a.type, start, end);
+			if (href) data = rich.applyFormat(data, format('a', href), start, end);
+		}
 		set(data, { start, end });
 	}
 	function keys(event: React.KeyboardEvent) {

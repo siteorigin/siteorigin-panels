@@ -117,6 +117,8 @@ Earlier changes `ef0fa3bb`, `147a0004` and `f702de7d` established WordPress scri
 
 The [editor controls tests](../tests/browser/editor-controls.mjs) use Turkish names with dotted and dotless I in the classic and block editors. They send composition events to confirm that choosing a character cannot submit a partial widget title or dismiss the dialog. The [Arabic account test](../tests/browser/editor-rtl.mjs) checks the time format in History on an English public site.
 
+The [Text widget tests](../tests/browser/editor-widgets.mjs) save adjacent links in both editors. A caret at the shared boundary can belong to either link. Editing a URL keeps the other link, nested emphasis, title, target and relationship. WordPress versions differ in which attributes they register on a link, so the editor preserves both registered and unregistered attributes. The tests also unlink a single destination, undo and reopen the saved draft.
+
 ### Dialog focus
 
 In `35a2a80b`, Enter finished editing a label. The Escape handlers in `19075f0d` and `b1c59219` dismissed the frontmost dialog or live editor. [Nested keyboard tests](../tests/browser/editor-panes.mjs) check label focus, independent history and an extension that consumes Enter. React also bubbles events across portals. [The real Widgets Bundle picker](../tests/browser/editor-bundle-flush.mjs) must let the user search, dismiss or choose an icon without applying the unfinished Button widget.

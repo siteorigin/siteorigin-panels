@@ -24,6 +24,8 @@ If the editor cannot place a widget or read a layout, choose **Download original
 
 In a Text widget, **Visual** handles plain text, simple inline formatting and a single plain paragraph. Editing the words keeps the original paragraph tags. **HTML** shows the source and remains available for richer markup, including multiple paragraphs, styles and custom attributes.
 
+To change a link, put the cursor inside it and press **Ctrl+K** or **Command+K**. Editing the URL keeps its title, target and relationship attributes. **Unlink** keeps the words and removes the link under the cursor, even when another link touches it.
+
 Use **Duplicate widget** or **Duplicate row** to make a copy directly after the original. These buttons appear beside the item when there is enough space. The actions menu also offers **Duplicate** at any width. **Undo** removes the copy.
 
 WordPress can briefly disable **Save Draft** while it saves a new page title. If **Apply and save** reports that you need to use the page controls, your edits are still in Page Builder. Wait for **Save Draft** or **Update** to become available, then use it to finish saving.
