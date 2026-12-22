@@ -8,6 +8,8 @@ With quick add enabled, the **Add SiteOrigin Layout** button appears on an empty
 
 Where WordPress provides the command palette, press **Ctrl+K** or **⌘K** and type **SiteOrigin**. With a Layout block selected you can add a widget or row, switch between editing and preview, or open the Live Editor. The commands follow the selected block’s editing permissions. **Add SiteOrigin Layout** inserts a separate block and follows the quick add preference.
 
+In **List View**, a Layout uses its first row label. If no rows are labeled, it uses the first widget label. Where WordPress offers **Rename**, you can set a name for the block itself. That name takes precedence over labels inside the layout. Changing it leaves the rows and widgets untouched.
+
 When you open a block page in Classic, **Use existing content** can bring its blocks into a WordPress **Block** widget. Keep that widget for live content such as Latest Posts. A static copy cannot show new posts automatically. If the page already includes a SiteOrigin Layout, open it in the block editor or review the options in **Tools → Page Builder**. The import leaves the Layout and its surrounding blocks in place.
 
 If the HTML contains a saved Page Builder layout, **Use existing content** checks whether the entire page can be recovered. **Keep the original HTML together** is selected by default. To inspect the structure, expand the row and widget outline. Choose **Recover rows and widgets** and **Import layout** to edit the recovered rows. Review any warnings about static copies or missing widget settings. You can undo the import. Mixed pages stay together so that surrounding content is preserved.

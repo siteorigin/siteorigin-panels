@@ -2,6 +2,7 @@ import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.t
 import { entityOrders, orderForBlock } from './block-order.ts';
 import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
+import { layoutLabel } from './block-label.ts';
 import { inMode, layoutEditingMode, permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
@@ -86,6 +87,17 @@ function LayoutBlock({
 		className: 'siteorigin-panels-layout-block-container',
 		contentEditable: false,
 	});
+	// List View asks the block for a label. The canvas wrapper still uses
+	// only the generic title on several releases. Retain core's accessible
+	// name and include the identifying label for keyboard navigation.
+	const baseName = props['aria-label'];
+	const canvasName = wp.element.useMemo(() => {
+		const type = wp.blocks.getBlockType(blockName);
+		if (!type) return baseName;
+		const name = wp.blocks.__experimentalGetBlockLabel?.(type, attributes, 'accessibility');
+		if (!name || name === type.title || baseName?.endsWith(name)) return baseName;
+		return baseName ? baseName + ' · ' + name : name;
+	}, [attributes, baseName]);
 	const api = useRef<Commands | null>(null);
 	const owner = wp.element.useMemo(
 		() => editorView(clientId, api, supports, config.builderType),
@@ -251,7 +263,7 @@ function LayoutBlock({
 		controls.replaceBlocks(clientId, [asGroup(page, attributes, images, support)]);
 	}
 	return (
-		<div {...props} data-so-layout-owner={clientId}>
+		<div {...props} aria-label={canvasName} data-so-layout-owner={clientId}>
 			{stats && !passive && (
 				<>
 					{isSelected && wp.commands?.useCommand && (
@@ -451,10 +463,13 @@ export function legacyLayoutNotice() {
 
 export function registerBlock() {
 	if (!wp.blocks || !wp.blockEditor || wp.blocks.getBlockType(blockName)) return;
+	const title = wp.i18n.__('SiteOrigin Layout', 'siteorigin-panels');
 	wp.blocks.registerBlockType(blockName, {
 		apiVersion: 3,
 		usesContext: ['postId', 'postType'],
-		title: wp.i18n.__('SiteOrigin Layout', 'siteorigin-panels'),
+		title,
+		__experimentalLabel: (attributes: Attributes, info?: { context?: string }) =>
+			layoutLabel(attributes, info?.context || 'visual', title),
 		description: wp.i18n.__(
 			'Arrange rows, columns and widgets in a responsive layout.',
 			'siteorigin-panels',

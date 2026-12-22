@@ -365,3 +365,63 @@ test(
 		assert.deepEqual((await getBlocks(page))[1].innerBlocks, before.innerBlocks);
 	},
 );
+
+test(
+	'Gutenberg List View distinguishes an inner Layout and preserves an author’s block name',
+	{ skip, timeout: 57000 },
+	async (t) => {
+		const { page, canvas, prompt, action } = await start(t);
+		await prompt.waitFor();
+		const { ids, by, select } = await collection(page, canvas);
+		await select('middle');
+		const before = await getBlocks(page);
+		const overview = page
+			.getByRole('button', { name: /^(Document Overview|Open List View|List View)$/ })
+			.first();
+		if ((await overview.getAttribute('aria-pressed')) !== 'true') await overview.click();
+		const tree = page.getByRole('treegrid').first();
+		const row = (name) => tree.getByRole('row').filter({ hasText: name }).first();
+		const first = 'SiteOrigin Layout · Cliffs';
+		const middle = 'SiteOrigin Layout · Flood walls';
+		await row(middle).waitFor();
+		assert.match(await by('middle').getAttribute('aria-label'), /Flood walls/);
+		// WordPress 5.9 uses a button where recent versions use a link.
+		await row(first)
+			.getByRole('link', { name: first })
+			.or(row(first).getByRole('button', { name: first }))
+			.first()
+			.press('Enter');
+		await page.waitForFunction(
+			(id) => wp.data.select('core/block-editor').getSelectedBlockClientId() === id,
+			ids.first,
+		);
+		assert.match(await by('first').getAttribute('aria-label'), /Cliffs/);
+		assert.deepEqual(await getBlocks(page), before);
+		const metadata = await page.evaluate(
+			(name) => !!wp.blocks.getBlockType(name).attributes.metadata,
+			blockName,
+		);
+		if (!metadata) return;
+		await row(first).getByRole('button', { name: 'Options' }).first().click();
+		await page
+			.getByRole('menuitem', { name: /^Rename/ })
+			.first()
+			.click();
+		const field = page.getByRole('dialog', { name: 'Rename' }).getByRole('textbox');
+		await field.fill('Eastbound ferries');
+		await field.press('Enter');
+		const named = row('Eastbound ferries');
+		await named.waitFor();
+		assert.match(await by('first').getAttribute('aria-label'), /Eastbound ferries/);
+		const changed = await getBlocks(page);
+		assert.equal(changed[0].attributes.metadata.name, 'Eastbound ferries');
+		assert.deepEqual(changed[0].attributes.panelsData, before[0].attributes.panelsData);
+		assert.deepEqual(changed.slice(1), before.slice(1));
+		await action('Undo');
+		await row(first).waitFor();
+		assert.deepEqual(await getBlocks(page), before);
+		await action('Redo');
+		await named.waitFor();
+		assert.deepEqual(await getBlocks(page), changed);
+	},
+);
