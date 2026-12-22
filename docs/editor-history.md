@@ -123,6 +123,8 @@ Commits `e33166a2`, `b2c9eb89` and `ecdbcac3` adopted WordPress’s Text control
 
 The earlier save path in `eaab65c7` passed edited values through the widget’s own update method. Core will display an imported `visual: true, filter: false` pair without automatic paragraphs but forces them on at the next update, even for a title change. Page Builder still runs that sanitizer. For the exact core Text widget, it retains matching previously saved flag values before calling `widget_update_callback`. [Core widget checks](../tests/core-widgets.php) cover the rendered text, booleans, numeric strings, new or changed settings, subclass behavior and extension overrides.
 
+The [conversion checks](../tests/browser/editor-conversion.mjs) reopen Text widgets converted to native blocks with manual lines, automatic breaks, blank paragraphs and literal less-than signs. The HTML importer in WordPress 5.9 can omit a blank paragraph, and its Custom HTML parser can reject an unescaped comparison. The converter checks paragraph counts and escapes comparisons only in plain text.
+
 ### Dialog focus
 
 In `35a2a80b`, Enter finished editing a label. The Escape handlers in `19075f0d` and `b1c59219` dismissed the frontmost dialog or live editor. [Nested keyboard tests](../tests/browser/editor-panes.mjs) check label focus, independent history and an extension that consumes Enter. React also bubbles events across portals. [The real Widgets Bundle picker](../tests/browser/editor-bundle-flush.mjs) must let the user search, dismiss or choose an icon without applying the unfinished Button widget.

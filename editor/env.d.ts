@@ -28,6 +28,7 @@ declare global {
 		blockEditor: any;
 		components: any;
 		blocks: any;
+		autop: { autop: (content: string) => string };
 		blockSerializationDefaultParser?: { parse: (value: string) => any[] };
 		data: any;
 		richText: any;

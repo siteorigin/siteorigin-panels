@@ -32,6 +32,69 @@ async function review(board) {
 }
 const flatten = (blocks) => blocks.flatMap((b) => [b, ...flatten(b.innerBlocks)]);
 
+test(
+	'Converting Text widgets preserves manual lines, filtered paragraphs and literal comparisons',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const source = [
+			{ text: 'Cliff\nHill\n\nRiver', visual: true, filter: false },
+			{ text: 'Tide\nTable' },
+			{ text: 'Start <em>here</em>\nWalk north\n\nTurn left', filter: true },
+			{ text: 'Check 4 < 5 > 3', filter: true },
+			{ text: '<p>Keep this paragraph.</p>', visual: true, filter: false },
+			{ text: 'Keep <em class="place">these</em>\nlines', filter: true },
+			{ text: '<p>One</p><p></p><p>Two</p>' },
+		];
+		await insert(page, {
+			panelsData: layout(
+				source.map((item, id) => ({ ...item, panels_info: info(text, id) })),
+			),
+		});
+		await review(board);
+		await apply(page);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await page.waitForFunction(() =>
+			wp.data
+				.select('core/block-editor')
+				.getBlocks()
+				.some((block) => block.name === 'core/group'),
+		);
+		const blocks = flatten(await getBlocks(page));
+		assert.ok(
+			blocks.every((block) => block.isValid),
+			'Reopening left an invalid block',
+		);
+		const leaf = blocks.filter((block) => !block.innerBlocks.length);
+		assert.deepEqual(
+			leaf.slice(0, 7).map((block) => block.name),
+			[
+				'core/html',
+				'core/html',
+				'core/paragraph',
+				'core/paragraph',
+				'core/paragraph',
+				'core/paragraph',
+				blockName,
+			],
+		);
+		const kept = leaf[6].attributes.panelsData.widgets[0];
+		assert.equal(kept.text, source[5].text);
+		assert.equal(kept.filter, true);
+		const saved = (await post(page, id)).content.raw;
+		assert.ok(saved.includes(source[0].text));
+		assert.ok(saved.includes(source[1].text));
+		assert.match(saved, /<p>Start <em>here<\/em><br\s*\/?>\s*Walk north<\/p>/);
+		assert.match(saved, /<p>Turn left<\/p>/);
+		assert.match(saved, /<p>Check 4 &lt; 5 (?:&gt;|>) 3<\/p>/);
+		assert.match(saved, /<p>Keep this paragraph\.<\/p>/);
+		// Different versions can represent this as HTML or three paragraphs.
+		assert.match(saved, /<p>One<\/p>(?:\s|<!--.*?-->)*<p><\/p>(?:\s|<!--.*?-->)*<p>Two<\/p>/);
+	},
+);
+
 for (const classic of [true, false]) {
 	test(
 		'Native image conversion preserves the selected size, links and headings from a ' +

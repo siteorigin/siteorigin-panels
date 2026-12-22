@@ -21,11 +21,16 @@ import {
 // Newer Custom HTML blocks migrate attributes.content on mount. Supplying
 // that attribute makes every Undo trigger another migration and new edit.
 // Older versions still read the markup from their HTML or raw source.
-function htmlBlock(content: string): Block {
+function htmlBlocks(content: string): Block[] | null {
+	// Older core/html parsers mark a literal less-than sign in raw text
+	// invalid. Keep the widget if escaping it would change its source.
+	if (/<(?![a-z!/?])/i.test(content)) return null;
 	const schema = wp.blocks.getBlockType('core/html')?.attributes?.content;
-	return schema?.source
-		? make('core/html', { content })
-		: wp.blocks.createBlock('core/html', {}, [], [content]);
+	return [
+		schema?.source
+			? make('core/html', { content })
+			: wp.blocks.createBlock('core/html', {}, [], [content]),
+	];
 }
 
 function encoded(text: string) {
@@ -65,29 +70,49 @@ function registeredWidget(widget: Widget): Block[] {
 		}),
 	];
 }
-function textBlocks(content: string): Block[] {
+function textBlocks(content: string, automatic: boolean): Block[] | null {
 	if (!content) return [];
-	if (!/[<>]/.test(content))
+	if (!/<[a-z!/?]/i.test(content))
 		return content
+			.replace(/\r\n?/g, '\n')
 			.split(/\n\s*\n/)
 			.map((text) =>
 				make('core/paragraph', { content: encoded(text).replace(/\n/g, '<br>') }),
 			);
+	// Core's HTML importer treats raw newlines inside markup as spaces.
+	// Apply WordPress's own paragraph rules first if this widget uses them.
+	const reflow = automatic && /[\r\n]|<br\s*\/?>\s*<br\b/i.test(content);
 	// Only lift inline text and simple paragraphs. Custom markup, classes and
 	// data attributes need the original HTML to remain editable.
 	if (
 		!/<(?!\/?(?:p|em|strong|b|i|u|s|sub|sup|code|mark|br|a)(?:\s|\/?>))/i.test(content) &&
 		!/<p\s|(?:style|class|title|download|target|rel|id|(?:data|aria)-[\w-]+)\s*=/i.test(content)
 	) {
-		const source = /<p>/i.test(content) ? content : '<p>' + content + '</p>';
+		const source = reflow
+			? wp.autop.autop(content)
+			: /<p>/i.test(content)
+				? content
+				: '<p>' + content + '</p>';
 		const blocks = wp.blocks.rawHandler({ HTML: source }) as Block[];
 		if (
 			blocks.length &&
+			// Earlier HTML importers silently discarded empty paragraphs.
+			blocks.length === source.match(/<p>/gi)?.length &&
 			blocks.every((item) => item.name === 'core/paragraph' && item.attributes.content)
 		)
 			return blocks;
 	}
-	return [htmlBlock(content)];
+	// An HTML block would lose automatic breaks in richer source markup.
+	return reflow ? null : htmlBlocks(content);
+}
+
+function rawText(data: Data, body: string) {
+	if (bool(data.filter)) return false;
+	if ('filter' in data && !bool(data.visual)) return true;
+	// A visual editor flag alone does not enable paragraphs on the site.
+	// Keep existing paragraph markup editable, but don't split an unfiltered
+	// string at its literal newlines, including text from before the flag.
+	return ('filter' in data || /[\r\n]/.test(body)) && !/^\s*<p>[\s\S]*<\/p>\s*$/i.test(body);
 }
 
 // Only widgets whose data has a native mapping can be unwrapped.
@@ -252,11 +277,14 @@ export function convertWidget(
 			/<!--\s*\/?wp:|<(?:script|style|form|iframe|object|embed)\b|\[.+?\]/i.test(body)
 		)
 			return [];
+		const bundle = id === 'SiteOrigin_Widget_Editor_Widget';
 		const raw =
 			id === 'WP_Widget_Custom_HTML' ||
-			('autop' in data && !bool(data.autop)) ||
-			('filter' in data && !bool(data.filter) && !bool(data.visual));
-		return [...heading, ...(raw ? [htmlBlock(body)] : textBlocks(body))];
+			(bundle ? 'autop' in data && !bool(data.autop) : rawText(data, body));
+		const blocks = raw
+			? htmlBlocks(body)
+			: textBlocks(body, bool(bundle ? data.autop : data.filter));
+		return blocks ? [...heading, ...blocks] : [];
 	}
 	if (id === 'WP_Widget_Media_Image' || id === 'SiteOrigin_Widget_Image_Widget') {
 		const core = id === 'WP_Widget_Media_Image';
