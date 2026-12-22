@@ -69,6 +69,8 @@ Opening a Gutenberg preview uses the existing host width to decide whether all c
 
 Commits `4098e4eb`, `9750e0c4` and `16585b37` established keyboard access to column controls and the importance of keeping focus during a resize. In Gutenberg, the writing flow can move the caret to the next control during an arrow key event. The [keyboard checks](../tests/browser/editor-controls.mjs) move a row and a widget twice, check the active handle after each move, then resize a column and duplicate a widget in another row. Commands on that untouched row must use the latest version of the page.
 
+On a long page, the browser can retain keyboard focus while moving the control outside the viewport. After an arrow move, the editor scrolls the row heading or widget card to the nearest edge only if the handle still owns focus. The long-page check sends keys directly without locator scrolling and verifies visibility, hit testing and the focused item through both directions in Classic and Gutenberg.
+
 Commit `a2f34f43` made contextual actions participate in layout history. An extension can retain a built-in command while its own dialog is open. If a move or another edit changes the page in the meantime, the retained command must leave the new page alone. The keyboard check tries that delayed command after the moves.
 
 The editor reuses unchanged rows and measures natural heights before asking the browser to defer offscreen work. Rows remain in the document for search and keyboard navigation. Focus, drag targets and width changes need real geometry. Browsers without the required CSS support render every row normally.

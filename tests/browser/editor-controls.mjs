@@ -2160,6 +2160,82 @@ for (const isBlock of [false, true]) {
 }
 
 test(
+	'Repeated keyboard moves keep the row heading and widget card visible on a long page',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t, { viewport: { width: 1370, height: 728 } });
+		const grids = Array.from({ length: 6 }, (_, i) => ({ cells: 1, label: 'Stop ' + i }));
+		const data = {
+			grids,
+			grid_cells: grids.map((_, grid) => ({ grid, weight: 1 })),
+			widgets: grids.flatMap((_, grid) =>
+				Array.from({ length: grid ? 1 : 12 }, (_, i) => ({
+					title: 'Walk ' + grid + '-' + i,
+					text: 'On foot',
+					panels_info: {
+						class: 'WP_Widget_Text',
+						grid,
+						cell: 0,
+						widget_id: grid + '-' + i,
+					},
+				})),
+			),
+		};
+		async function move(handles, count) {
+			await handles.first().evaluate((node) => {
+				node.scrollIntoView({ block: 'center' });
+				node.focus({ preventScroll: true });
+			});
+			const label = await handles.first().getAttribute('aria-label');
+			for (let i = 1; i <= count * 2; i++) {
+				// A locator press can scroll a handle back into view by itself.
+				await page.keyboard.press(i <= count ? 'ArrowDown' : 'ArrowUp');
+				const index = i <= count ? i : count * 2 - i;
+				const observed = await handles.nth(index).evaluate(async (node) => {
+					const doc = node.ownerDocument;
+					const view = doc.defaultView;
+					await new Promise((done) =>
+						view.requestAnimationFrame(() => view.requestAnimationFrame(done)),
+					);
+					const item = node
+						.closest('.sop-card, .sop-row-heading')
+						.getBoundingClientRect();
+					const box = node.getBoundingClientRect();
+					const hit = doc.elementFromPoint(
+						box.left + box.width / 2,
+						box.top + box.height / 2,
+					);
+					return {
+						label: node.getAttribute('aria-label'),
+						focused: doc.activeElement === node,
+						visible:
+							node.contains(hit) &&
+							item.top >= -1 &&
+							item.bottom <= view.innerHeight + 1,
+					};
+				});
+				assert.deepEqual(
+					observed,
+					{ label, focused: true, visible: true },
+					label + ' at ' + index,
+				);
+			}
+		}
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) {
+				await insert(page, { panelsData: data });
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), data);
+			await move(board.locator('.so-row-move'), 4);
+			await move(board.locator('.sop-card .sop-handle'), 11);
+		}
+	},
+);
+
+test(
 	'Repeated Gutenberg keyboard moves retain the handle and commands on other rows use current data',
 	{ skip, timeout: 55000 },
 	async (t) => {

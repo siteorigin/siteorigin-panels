@@ -107,7 +107,17 @@ function moveKey(event: React.KeyboardEvent, move: (direction: number) => void) 
 	if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
 	event.preventDefault();
 	event.stopPropagation();
+	const handle = event.currentTarget;
 	move(event.key === 'ArrowUp' ? -1 : 1);
+	// The keyed control retains focus when React moves it, but browsers
+	// don't scroll for a control that was already focused. Follow it after
+	// layout in the owning canvas, only while it still has keyboard focus.
+	const doc = handle.ownerDocument;
+	doc.defaultView?.requestAnimationFrame(() => {
+		if (!handle.isConnected || doc.activeElement !== handle) return;
+		const item = handle.closest('.sop-card, .sop-row-heading') || handle;
+		item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+	});
 }
 
 /** An estimated height changes the scroll position when a distant row is
