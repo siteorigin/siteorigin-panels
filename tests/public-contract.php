@@ -83,7 +83,18 @@ foreach ( $api as $name => $contract ) {
 			}
 			$entry    = $expected[ $index ];
 			$optional = substr( $entry, -1 ) === '?';
-			$actual   = ( $param->hasType() ? (string) $param->getType() . ' ' : '' ) . ( $param->isPassedByReference() ? '&' : '' ) . $param->getName();
+			$type     = $param->getType();
+			$hint     = '';
+			if ( $type ) {
+				// Named types gained getName() in PHP 7.1. Keep nullable and
+				// compound signatures distinct from the original required type.
+				if ( method_exists( $type, 'getName' ) ) {
+					$hint = ( $type->allowsNull() ? '?' : '' ) . $type->getName();
+				} else {
+					$hint = (string) $type;
+				}
+			}
+			$actual = ( $hint === '' ? '' : $hint . ' ' ) . ( $param->isPassedByReference() ? '&' : '' ) . $param->getName();
 			$expect( rtrim( $entry, '?' ) === $actual, $label . ' ' . $entry );
 			$expect( $optional === $param->isOptional() || ( ! $override && ! $optional ), $label . ' ' . $entry . ' optional' );
 			if ( $optional ) {
