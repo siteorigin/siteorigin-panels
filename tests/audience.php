@@ -271,23 +271,65 @@ try {
 	$conditional = $create( serialize_block( $protected ) );
 	$plan        = Conversion::describe( $conditional );
 	$expect( isset( $plan['choices']['refresh'] ) && ! isset( $plan['choices']['builder'] ) && ! isset( $plan['choices']['portable'] ), 'Block-level conditions would be lost in conversion.' );
-	$id   = $create();
-	$rule = array(
-		'target' => 'content',
-		'action' => 'disable_logged_out',
-	);
-	update_post_meta( $id, 'siteorigin_premium_meta', array( 'toggle_visibility' => $rule ) );
-	$expect( Audience::document( $id ), 'The document rule was missed.' );
-	$result = Documents::write( $id, $basic, new Mirror( $basic ) );
-	$expect( $result === $id && get_post( $id )->post_content === '' && get_post_meta( $id, 'panels_data', true ) === $basic, 'Classic document rule altered the source or left a portable copy.' );
-	$expect( Seo::media( 'Previous value', $id ) === '' && Excerpts::forPost( '', get_post( $id ) ) === '', 'Document-level policy ignored by an indexer.' );
-	$analysis = Routes::analysis(
-		array(
-			'postId'  => $id,
-			'layouts' => array( $basic, $basic ),
-		)
-	);
-	$preview  = Routes::preview(
+	// A stored rule still controls shared copies across companion updates.
+		$sample = $create();
+	foreach ( array( 'page', 'content' ) as $target ) {
+		$show = array(
+			'target' => $target,
+			'status' => 'show',
+		);
+		foreach ( array(
+			array( 'advanced' => 'unknown' ),
+			array( 'advanced' => (object) array( 'key' => 4 ) ),
+			array( 'advanced' => array( 'user_roles' => 'author' ) ),
+			array( 'advanced' => array( 'user_roles' => array( 'roles' => array() ) ) ),
+			array( 'advanced' => array( 'scheduling' => 'pending' ) ),
+			array( 'advanced' => array( 'scheduling' => (object) array( 'key' => 2 ) ) ),
+			array( 'toggle_user_roles_data' => 'author' ),
+			array( 'toggle_user_roles_data' => array( 'roles' => 'author' ) ),
+			array( 'toggle_scheduling_data' => 'pending' ),
+			array( 'toggle_scheduling_data' => (object) array( 'field' => 'date' ) ),
+		) as $item ) {
+			$meta = array( 'toggle_visibility' => $show + $item );
+			update_post_meta( $sample, 'siteorigin_premium_meta', wp_slash( $meta ) );
+			$expect( Audience::document( $sample ), 'A stored restriction was treated as cleared.' );
+			$expect( serialize( get_post_meta( $sample, 'siteorigin_premium_meta', true ) ) === serialize( $meta ), 'Reading a saved rule modified it.' );
+		}
+		foreach ( array( null, false, '', array() ) as $empty ) {
+			foreach ( array( 'advanced', 'toggle_user_roles_data', 'toggle_scheduling_data' ) as $group ) {
+				update_post_meta( $sample, 'siteorigin_premium_meta', array( 'toggle_visibility' => $show + array( $group => $empty ) ) );
+				$expect( ! Audience::document( $sample ), 'An empty group hid an unrestricted document.' );
+			}
+		}
+	}
+		$unknown = array(
+			'target'   => 'page',
+			'action'   => 'show',
+			'advanced' => array( 'scheduling' => 'unreadable' ),
+		);
+		update_post_meta( $sample, 'siteorigin_premium_meta', array( 'toggle_visibility' => $unknown ) );
+		$written = Documents::write( $sample, $basic, new Mirror( $basic ) );
+		$expect( $written === $sample && get_post( $sample )->post_content === '' && get_post_meta( $sample, 'panels_data', true ) === $basic, 'An unreadable schedule exposed its content or lost the layout.' );
+		$unknown['target'] = 'none';
+		update_post_meta( $sample, 'siteorigin_premium_meta', array( 'toggle_visibility' => $unknown ) );
+		$expect( ! Audience::document( $sample ), 'An inactive rule hid public content.' );
+		$id   = $create();
+		$rule = array(
+			'target' => 'content',
+			'action' => 'disable_logged_out',
+		);
+		update_post_meta( $id, 'siteorigin_premium_meta', array( 'toggle_visibility' => $rule ) );
+		$expect( Audience::document( $id ), 'The document rule was missed.' );
+		$result = Documents::write( $id, $basic, new Mirror( $basic ) );
+		$expect( $result === $id && get_post( $id )->post_content === '' && get_post_meta( $id, 'panels_data', true ) === $basic, 'Classic document rule altered the source or left a portable copy.' );
+		$expect( Seo::media( 'Previous value', $id ) === '' && Excerpts::forPost( '', get_post( $id ) ) === '', 'Document-level policy ignored by an indexer.' );
+		$analysis = Routes::analysis(
+			array(
+				'postId'  => $id,
+				'layouts' => array( $basic, $basic ),
+			)
+		);
+	$preview      = Routes::preview(
 		array(
 			'postId'     => $id,
 			'panelsData' => $basic,

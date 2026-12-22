@@ -45,8 +45,9 @@ final class Audience {
 		if ( $id <= 0 ) {
 			return false;
 		}
-		if ( function_exists( 'siteorigin_premium_document_restricted' ) ) {
-			return (bool) siteorigin_premium_document_restricted( $id );
+		// An older companion may not recognize every stored representation.
+		if ( function_exists( 'siteorigin_premium_document_restricted' ) && siteorigin_premium_document_restricted( $id ) ) {
+			return true;
 		}
 		$meta = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
 		$rule = (array) ( $meta['toggle_visibility'] ?? array() );
@@ -56,17 +57,32 @@ final class Audience {
 		if ( 'show' !== ( $rule['status'] ?? $rule['action'] ?? 'disabled' ) ) {
 			return true;
 		}
+		// A partially imported group is not evidence that its author removed
+		// the restriction. Leave the metadata available for explicit repair.
+		if ( self::unreadableGroup( $rule['advanced'] ?? null ) ) {
+			return true;
+		}
 		$advanced = (array) ( $rule['advanced'] ?? array() );
+		if ( self::unreadableGroup( $advanced['scheduling'] ?? null ) ) {
+			return true;
+		}
 		$schedule = (array) ( $advanced['scheduling'] ?? array() );
 		if ( ! empty( $advanced['user_roles'] ) || ! empty( $schedule['toggle_date_from'] ) || ! empty( $schedule['toggle_date_to'] ) ) {
 			return true;
 		}
 		if ( ! isset( $rule['action'] ) || isset( $rule['status'] ) ) {
+			if ( self::unreadableGroup( $rule['toggle_user_roles_data'] ?? null ) || self::unreadableGroup( $rule['toggle_scheduling_data'] ?? null ) ) {
+				return true;
+			}
 			$roles = (array) ( $rule['toggle_user_roles_data'] ?? array() );
 			$dates = (array) ( $rule['toggle_scheduling_data'] ?? array() );
 			return ! empty( $roles['roles'] ) || ! empty( $dates['toggle_date_from'] ) || ! empty( $dates['toggle_date_to'] );
 		}
 		return false;
+	}
+
+	private static function unreadableGroup( $value ): bool {
+		return ! is_array( $value ) && ! empty( $value );
 	}
 
 	/** Does flattening a layout or compound widget discard a display condition? */
