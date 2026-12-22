@@ -1,6 +1,47 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { conditional, containsAudience, restrictedLayout } from '../editor/audience.ts';
+import {
+	conditional,
+	containsAudience,
+	losesRule,
+	restrictedLayout,
+	visibility,
+} from '../editor/audience.ts';
+
+test('An empty schedule group retains the flat dates, while an empty role group stays off', () => {
+	const date = '2099-05-28';
+	const expected = { toggle_scheduling: { toggle_date_to: date } };
+	for (const group of [[], {}, { enabled: null }, { state: true }]) {
+		for (const field of ['toggle_date_to', 'toggle_scheduling_toggle_date_to']) {
+			const rule = { toggle_scheduling: group, [field]: date };
+			assert.equal(conditional(rule), true);
+			assert.equal(visibility(rule).has('schedule'), true);
+			assert.equal(losesRule([rule], []), true);
+			assert.equal(losesRule([rule], [expected]), false);
+			assert.equal(losesRule([rule], [{ ...rule, [field]: '2099-05-29' }]), true);
+		}
+	}
+	for (const value of [false, { state: 'off' }, { enabled: 0, state: true }])
+		assert.equal(conditional({ toggle_scheduling: value, toggle_date_from: date }), false);
+	assert.equal(conditional({ ...expected, toggle_scheduling_toggle_date_to: '' }), false);
+	assert.equal(conditional({ toggle_user_role: [], toggle_user_role_roles: ['author'] }), false);
+	assert.equal(conditional({ toggle_scheduling: [], toggle_time_from: '12:40' }), false);
+});
+
+test('Moving between keyed role settings keeps nonstandard values distinct from a saved role list', () => {
+	const rules = (roles) => [{ toggle_user_role: { enabled: true, roles } }];
+	const formal = rules(['author', 'editor']);
+	assert.equal(losesRule(formal, rules({ editor: 'editor', author: 'author' })), false);
+	assert.equal(losesRule(formal, rules({ 2: 'editor', 13: 'author' })), false);
+	assert.equal(losesRule(formal, rules({ author: true, editor: 'editor' })), true);
+	assert.equal(losesRule(rules('editor'), rules(['editor'])), true);
+	for (const on of [true, 1, '1']) {
+		const before = rules({ subscriber: on, author: 0 });
+		assert.equal(losesRule(before, rules({ author: 0, subscriber: on })), false);
+		assert.equal(losesRule(before, rules({ subscriber: 0, author: on })), true);
+		assert.equal(losesRule(before, rules({ subscriber: on, editor: 0 })), true);
+	}
+});
 
 test('Visibility rules recognize the flat and compound role, schedule and account settings used by Premium', () => {
 	for (const settings of [

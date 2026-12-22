@@ -134,6 +134,16 @@ try {
 		array( 'toggle_scheduling_toggle_date_to' => '2025-11-02' ),
 		array( 'toggle_scheduling' => (object) $period ),
 		array(
+			'toggle_scheduling'                  => array(),
+			'toggle_scheduling_toggle_date_from' => '2099-01-01',
+		),
+		array( 'toggle_scheduling' => array() ) + $period,
+		array(
+			'toggle_scheduling' => array( 'state' => true ),
+			'toggle_date_to'    => '2008-01-15',
+		),
+		array( 'toggle_scheduling' => array( 'enabled' => null ) ) + $period,
+		array(
 			'toggle_user_role'       => 1,
 			'toggle_user_role_roles' => array( 'reader' ),
 		),
@@ -151,6 +161,22 @@ try {
 			'toggle_user_role_roles' => array( 'editor' ),
 		),
 		array( 'toggle_scheduling' => false ) + $period,
+		array(
+			'toggle_scheduling' => array(),
+			'toggle_time_from'  => '09:15',
+		),
+		array(
+			'toggle_scheduling'                => array( 'state' => 'off' ),
+			'toggle_scheduling_toggle_date_to' => '2008-01-15',
+		),
+		array(
+			'toggle_scheduling'                  => $period,
+			'toggle_scheduling_toggle_date_from' => '',
+		),
+		array(
+			'toggle_user_role'       => array(),
+			'toggle_user_role_roles' => array( 'editor' ),
+		),
 		array( 'toggle_scheduling' => array( 'enabled' => 'no' ) + $period ),
 		array(
 			'toggle_user_role' => array(
@@ -168,6 +194,23 @@ try {
 	$source = serialize( $doc );
 	$copy   = Portable::layout( $doc );
 	$assertCopy( $copy, 'Static copy' );
+	foreach ( array( 'toggle_date_from', 'toggle_scheduling_toggle_date_to' ) as $field ) {
+		$scheduled              = $basic;
+		$scheduled['widgets'][] = $widget(
+			'Reserved for the event',
+			0,
+			0,
+			array(
+				'toggle_scheduling' => array(),
+				$field              => '2099-01-01',
+			)
+		);
+		$expect( Audience::contains( $scheduled ), 'Conversion did not recognize a date next to an empty switch group.' );
+		$export = Portable::layout( $scheduled );
+		$expect( strpos( $export, 'Reserved' ) === false && strpos( $export, 'public footpath' ) !== false, 'A shareable copy retained a date-limited widget or lost its public neighbor.' );
+		$scheduled['widgets'][1]['panels_info']['style']['toggle_scheduling'] = array( 'enabled' => false );
+		$expect( strpos( Portable::layout( $scheduled ), 'Reserved' ) !== false, 'A disabled schedule hid a public widget.' );
+	}
 	$expect( serialize( $doc ) === $source && substr_count( $copy, 'The public footpath' ) === 2, 'Static copy mutated the source or skipped a nested neighbor.' );
 	$expect( strpos( $copy, 'Tides ' ) !== false && strpos( $copy, ' and waves' ) !== false, 'Text around a conditional shortcode was lost.' );
 	$editorCopy = Portable::widget( 'SiteOrigin_Widget_Editor_Widget', array( 'text' => 'West[toggle_visibility]Midpoint[/toggle_visibility]East' ) );

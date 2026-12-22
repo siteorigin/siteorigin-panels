@@ -21,8 +21,15 @@ function roleRule(settings: Data) {
 	);
 }
 
+function scheduling(toggle: unknown) {
+	if (toggle == null) return true;
+	if (typeof toggle !== 'object') return enabled(toggle);
+	const group = fields(toggle);
+	return enabled(group.enabled ?? group.state ?? true);
+}
+
 function dateRule(settings: Data) {
-	if (settings.toggle_scheduling != null && !active(settings.toggle_scheduling)) return false;
+	if (!scheduling(settings.toggle_scheduling)) return false;
 	const dates = fields(settings.toggle_scheduling);
 	return ['toggle_date_from', 'toggle_date_to'].some((key) =>
 		present(settings['toggle_scheduling_' + key] ?? dates[key] ?? settings[key]),
@@ -136,6 +143,25 @@ export function inheritedAudience(blocks: Blocks | undefined, clientId: string) 
 		?.some((id) => conditional(blocks.getBlockAttributes?.(id)?.siteoriginPremium));
 }
 
+/** Multi-select saved either a list of slugs or a slug-to-slug map. Other
+ * records must retain their keys and types when comparing two destinations. */
+function roleSelection(roles: unknown) {
+	if (!roles || typeof roles !== 'object') return ['stored', roles];
+	const entries = Object.entries(roles);
+	if (
+		entries.some(
+			([key, id]) => typeof id !== 'string' || (key !== id && !/^(?:0|[1-9]\d*)$/.test(key)),
+		)
+	)
+		return [
+			'stored',
+			Object.keys(roles)
+				.sort()
+				.map((key) => [key, (roles as Data)[key]]),
+		];
+	return ['slugs', [...new Set(Object.values(roles))].sort()];
+}
+
 /** Project only active audience rules. Color, spacing, animation and screen
  * choices may differ between two places with the same readership. */
 function rules(value: unknown): string[] {
@@ -148,14 +174,10 @@ function rules(value: unknown): string[] {
 	const group = fields(style.toggle_user_role);
 	const roles = group.roles ?? style.toggle_user_role_roles;
 	if (present(roles) && active(style.toggle_user_role)) {
-		const ids =
-			typeof roles === 'object' && roles
-				? Object.entries(roles).map(([key, id]) => (id === true ? key : String(id)))
-				: [String(roles)];
 		const mode = group.toggle_display ?? style.toggle_user_role_toggle_display ?? 'show';
-		result.push(JSON.stringify(['roles', mode, [...new Set(ids)].sort()]));
+		result.push(JSON.stringify(['roles', mode, roleSelection(roles)]));
 	}
-	if (style.toggle_scheduling == null || active(style.toggle_scheduling)) {
+	if (scheduling(style.toggle_scheduling)) {
 		const schedule = fields(style.toggle_scheduling);
 		const get = (key: string) =>
 			style['toggle_scheduling_' + key] ?? schedule[key] ?? style[key];

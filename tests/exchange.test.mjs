@@ -144,6 +144,9 @@ test('Detached copies compare only the rules carried by the selected content', (
 		toggle_user_role: true,
 		toggle_user_role_roles: { editor: 'editor', author: true },
 	};
+	// A boolean is not the slug that the released multi-select stored.
+	assert.equal(single.losesInheritedVisibility(), true);
+	widget.instance.siteoriginPremium.toggle_user_role_roles.author = 'author';
 	assert.equal(single.losesInheritedVisibility(), false);
 	scope = [{ toggle_scheduling_toggle_date_from: '2027-04-01' }];
 	assert.equal(single.losesInheritedVisibility(), true);

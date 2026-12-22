@@ -11,35 +11,34 @@ final class Audience {
 		return ! in_array( $value, array( false, 0, '0', 'false', 'off', 'no', '', null, array() ), true );
 	}
 
-	private static function active( $value ): bool {
-		$group = (array) $value;
-		return self::on( $group['enabled'] ?? $group['state'] ?? $value );
-	}
-
 	public static function conditional( $settings ): bool {
 		if ( ! $settings ) {
 			return false;
 		}
 		$style = (array) $settings;
-		foreach ( array( 'disable_logged_in', 'disable_logged_out', 'disable_widget', 'disable_row' ) as $key ) {
-			if ( self::on( $style[ $key ] ?? false ) ) {
-				return true;
-			}
-		}
-		$roles = (array) ( $style['toggle_user_role'] ?? array() );
-		if ( ( $roles['roles'] ?? $style['toggle_user_role_roles'] ?? false ) && self::active( $style['toggle_user_role'] ?? false ) ) {
+		if ( ( isset( $style['disable_logged_in'] ) && self::on( $style['disable_logged_in'] ) ) ||
+			( isset( $style['disable_logged_out'] ) && self::on( $style['disable_logged_out'] ) ) ||
+			( isset( $style['disable_widget'] ) && self::on( $style['disable_widget'] ) ) ||
+			( isset( $style['disable_row'] ) && self::on( $style['disable_row'] ) ) ) {
 			return true;
 		}
-		if ( isset( $style['toggle_scheduling'] ) && ! self::active( $style['toggle_scheduling'] ) ) {
-			return false;
-		}
-		$schedule = (array) ( $style['toggle_scheduling'] ?? array() );
-		foreach ( array( 'toggle_date_from', 'toggle_date_to' ) as $field ) {
-			if ( $style[ 'toggle_scheduling_' . $field ] ?? $schedule[ $field ] ?? $style[ $field ] ?? false ) {
+		if ( isset( $style['toggle_user_role'] ) ) {
+			$roles = (array) $style['toggle_user_role'];
+			if ( ( $roles['roles'] ?? $style['toggle_user_role_roles'] ?? false ) &&
+				self::on( $roles['enabled'] ?? $roles['state'] ?? $style['toggle_user_role'] ) ) {
 				return true;
 			}
 		}
-		return false;
+		// Older rows store dates outside the group. An empty schedule inherits
+		// those dates, unlike a role selector, which needs an active switch.
+		$toggle   = $style['toggle_scheduling'] ?? null;
+		$schedule = (array) $toggle;
+		$from     = $style['toggle_scheduling_toggle_date_from'] ?? $schedule['toggle_date_from'] ?? $style['toggle_date_from'] ?? false;
+		$to       = $style['toggle_scheduling_toggle_date_to'] ?? $schedule['toggle_date_to'] ?? $style['toggle_date_to'] ?? false;
+		if ( ! $from && ! $to ) {
+			return false;
+		}
+		return $toggle === null || self::on( $schedule['enabled'] ?? $schedule['state'] ?? ( is_array( $toggle ) ? true : $toggle ) );
 	}
 
 	public static function document( int $id ): bool {
