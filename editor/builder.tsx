@@ -377,6 +377,7 @@ function Editor({
 		() => extensionScope(owner ?? editorView('', commands, supports, builderType)),
 		[owner, commands, supports, builderType],
 	);
+	const previewWidth = useRef(0);
 	const [history, render] = useState<History | null>(() => input(value, layoutOrder));
 	const hasHiddenWidgets = useMemo(
 		() => locked || (!!history && current(history).rows.some(hiddenInRow)),
@@ -1176,6 +1177,7 @@ function Editor({
 	}
 	const canvas = (
 		<Canvas
+			previewWidth={previewWidth}
 			hasOtherLayouts={!!otherLayouts}
 			siblings={
 				!live && otherLayouts
@@ -1348,7 +1350,14 @@ function Editor({
 								</p>
 							)}
 							{edit && (
-								<Button icon="edit" className="sop-preview-edit" onClick={edit}>
+								<Button
+									icon="edit"
+									className="sop-preview-edit"
+									onClick={() => {
+										previewWidth.current = scope.root.current?.clientWidth ?? 0;
+										edit();
+									}}
+								>
 									{wp.i18n.__('Edit layout', 'siteorigin-panels')}
 								</Button>
 							)}

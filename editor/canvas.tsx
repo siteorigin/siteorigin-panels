@@ -79,6 +79,7 @@ function indicator(id: string, ...sources: unknown[]) {
 
 type Props = {
 	container: React.MutableRefObject<HTMLDivElement | null>;
+	previewWidth: React.MutableRefObject<number>;
 	supports: Supports;
 	hasOtherLayouts: boolean;
 	siblings?: SiblingDrag;
@@ -135,9 +136,23 @@ function useRowSizes(enabled: boolean) {
 	return observer;
 }
 
+// The divider should stay mounted while a drag changes the proportions.
+// Apply the minimum card width to the settled layout on every other pass.
+function wrapColumns(source: Row, width: number | undefined, resizing: boolean) {
+	const count = source.columns.length;
+	if (count < 2 || width === undefined) return false;
+	const available = width - 26 - 12 * (count - 1);
+	return (
+		width < 430 ||
+		available < 122 * count ||
+		(!resizing && weights(source).some((value) => value * available < 122))
+	);
+}
+
 export function Canvas(props: Props) {
 	const {
 		container,
+		previewWidth,
 		supports,
 		hasOtherLayouts,
 		page,
@@ -158,19 +173,37 @@ export function Canvas(props: Props) {
 	});
 	const [draft, setDraft] = useState<Row | null>(null);
 	const [description] = useState(() => 'sop-rules-' + ++boardSequence + '-');
-	const [width, updateWidth] = useState(0);
+	const [size, measure] = useState<{ width: number; revision: number }>();
 	const [resizing, keepDivider] = useState('');
 	const sizes = useRowSizes(page.rows.length >= 12);
 	const populated = page.rows.length > 0;
+	// Measuring a freshly mounted canvas should only render rows again if
+	// their columns need to wrap. Later resizes can also change card heights.
+	const wrapped = wp.element.useMemo(
+		() => page.rows.map((row) => wrapColumns(row, size?.width, resizing === row.key)),
+		[page.rows, size, resizing],
+	);
 	useLayoutEffect(() => {
+		// The inline preview and board share a host. Allow for the widest
+		// built-in board padding (16px) and border (1px) on both sides. If
+		// all columns fit, let the observer measure the grid without forcing
+		// layout of every new card. Resolve uncertain widths before paint.
+		const clearance = previewWidth.current - 34;
+		previewWidth.current = 0;
 		const grid = container.current;
 		if (!grid) return;
 		const host = grid.ownerDocument.defaultView || window;
-		const style = host.getComputedStyle(grid);
-		let measured = Math.floor(
-			grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-		);
-		updateWidth(measured);
+		let measured = 0;
+		if (
+			clearance <= 0 ||
+			commands.current.page.rows.some((row) => wrapColumns(row, clearance, false))
+		) {
+			const style = host.getComputedStyle(grid);
+			measured = Math.floor(
+				grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+			);
+			measure({ width: measured, revision: 0 });
+		}
 		let frame = 0;
 		const observer = new ResizeObserver(([entry]) => {
 			const next = Math.floor(entry.contentRect.width);
@@ -181,7 +214,10 @@ export function Canvas(props: Props) {
 			if (!frame)
 				frame = host.requestAnimationFrame(() => {
 					frame = 0;
-					updateWidth(measured);
+					measure((previous) => ({
+						width: measured,
+						revision: previous ? previous.revision + 1 : 0,
+					}));
 				});
 		});
 		observer.observe(grid);
@@ -189,7 +225,7 @@ export function Canvas(props: Props) {
 			observer.disconnect();
 			host.cancelAnimationFrame(frame);
 		};
-	}, [populated]);
+	}, [populated, previewWidth]);
 	if (!populated) {
 		if (!supports.addRow)
 			return (
@@ -265,7 +301,8 @@ export function Canvas(props: Props) {
 					host={commands}
 					hasOtherLayouts={hasOtherLayouts}
 					supports={supports}
-					width={width}
+					crowded={wrapped[ri]}
+					revision={sizes ? (size?.revision ?? 0) : 0}
 					description={description}
 					keepDivider={keepDivider}
 					setDraft={setDraft}
@@ -292,7 +329,8 @@ type RowProps = {
 	host: BoardCommands;
 	hasOtherLayouts: boolean;
 	supports: Supports;
-	width: number;
+	crowded: boolean;
+	revision: number;
 	description: string;
 	keepDivider: (key: string) => void;
 	setDraft: (row: Row | null) => void;
@@ -310,7 +348,8 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 	host,
 	hasOtherLayouts,
 	supports,
-	width,
+	crowded,
+	revision,
 	description,
 	keepDivider,
 	setDraft,
@@ -327,7 +366,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 			node.removeAttribute('data-so-sized');
 			node.style.removeProperty('--sop-row-height');
 		};
-	}, [sizes, row, source, width, resizing, supports, providers]);
+	}, [sizes, row, source, crowded, revision, resizing, supports, providers]);
 
 	function columnActions(addr: Address): MenuAction[] {
 		const column = row.columns[addr.column];
@@ -497,7 +536,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 					subject={target}
 					add={supports.addWidget ? (id) => host.current.addWidget(after, id) : undefined}
 					label={sprintf(wp.i18n.__('%s actions', 'siteorigin-panels'), title)}
-					actions={[
+					actions={() => [
 						{
 							label: wp.i18n.__('Edit widget', 'siteorigin-panels'),
 							hidden: locked,
@@ -570,16 +609,6 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 	const name = rowName(ri, row.fields.label);
 	const widths = weights(row);
 	const count = row.columns.length;
-	// A card and its actions need a usable minimum width. Keep all
-	// columns, but wrap the editor when the saved proportions would
-	// push controls outside the board. Use the settled weights while
-	// dragging so a divider cannot disappear mid-gesture.
-	const available = width - 26 - 12 * (count - 1);
-	const crowded =
-		count > 1 &&
-		(width < 430 ||
-			available < 122 * count ||
-			(!resizing && weights(source).some((value) => value * available < 122)));
 	const menu = () => host.current.editRow(ri);
 	const commands = rowCommands(row, supports);
 	const duplicateLabel = wp.i18n.__('Duplicate row', 'siteorigin-panels');
@@ -672,7 +701,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 					<Actions
 						subject={ri}
 						label={sprintf(wp.i18n.__('%s actions', 'siteorigin-panels'), name)}
-						actions={[
+						actions={() => [
 							{
 								label: wp.i18n.__('Move up', 'siteorigin-panels'),
 								hidden: !supports.moveRow,
@@ -824,7 +853,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 													name,
 													columnName(ci),
 												)}
-												actions={columnActions(addr)}
+												actions={() => columnActions(addr)}
 											/>
 										)}
 									</div>

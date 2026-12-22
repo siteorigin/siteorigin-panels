@@ -145,13 +145,15 @@ async function timeAction(page, source, action, title, position, run) {
 	return result;
 }
 
-export async function checkPace(page, block, id, source, ready) {
+export async function checkPace(page, block, id, source, ready, enter) {
 	if (!block) await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
 	const board = block ? await gutenberg(page, id) : classic(page);
 	const cards = board.locator('.sop-card-main');
 	await board.waitFor();
-	if (await board.locator('.sop-preview-edit').count())
-		await board.locator('.sop-preview-edit').click();
+	if (await board.locator('.sop-preview-edit').count()) {
+		if (enter) await enter(board, source);
+		else await board.locator('.sop-preview-edit').click();
+	}
 	await cards.nth(source.widgets.length - 1).waitFor({ state: 'attached' });
 	await page.waitForLoadState('load');
 	await page.evaluate(() => document.fonts.ready);
@@ -325,22 +327,91 @@ async function verifyGeometry(board) {
 	return result.height;
 }
 
+// Count actual calls through the WordPress translation API instead of
+// asserting a wall-clock budget on a busy test host.
+async function enterWideBoard(board, source) {
+	const page = board.page();
+	const edit = board.locator('.sop-preview-edit');
+	await edit.waitFor();
+	const before = await getBlocks(page);
+	await page.evaluate(() => {
+		const calls = (window.__entryLabels = { rows: 0, widgets: 0, closed: 0 });
+		wp.hooks.addFilter(
+			'i18n.gettext',
+			'siteorigin-tests/entry',
+			(translation, text, domain) => {
+				if (domain === 'siteorigin-panels') {
+					if (text === 'Duplicate row') calls.rows++;
+					if (text === 'Duplicate widget') calls.widgets++;
+					if (text === 'Delete widget') calls.closed++;
+				}
+				return translation;
+			},
+		);
+	});
+	let labels;
+	try {
+		// WebKit gives pointer focus to the Gutenberg block itself. With
+		// keyboard activation, focus should always move into the board.
+		await edit.press('Enter');
+		await board
+			.locator('.sop-card-main')
+			.nth(source.widgets.length - 1)
+			.waitFor({ state: 'attached' });
+		await page.waitForFunction(() => {
+			const doc =
+				document.querySelector('[name="editor-canvas"]')?.contentDocument || document;
+			return !!doc.activeElement?.closest('.sop-board .sop-toolbar');
+		});
+		await board.evaluate(async (node) => {
+			const host = node.ownerDocument.defaultView;
+			await new Promise((done) =>
+				host.requestAnimationFrame(() => host.requestAnimationFrame(done)),
+			);
+		});
+		labels = await page.evaluate(() => window.__entryLabels);
+	} finally {
+		await page.evaluate(() => {
+			wp.hooks.removeFilter('i18n.gettext', 'siteorigin-tests/entry');
+			delete window.__entryLabels;
+		});
+	}
+	assert.deepEqual(labels, {
+		rows: source.grids.length,
+		widgets: source.widgets.length,
+		closed: 0,
+	});
+	assert.equal(await board.locator('.sop-columns--wrapped').count(), 0);
+	assert.deepEqual(await getBlocks(page), before);
+	assert.equal(
+		await page.evaluate(() => wp.data.select('core/block-editor').getSelectedBlockClientId()),
+		before[1].clientId,
+	);
+}
+
 export async function checkScale(t, page, block) {
 	const source = walkingGuide();
 	const id = await seedGuide(page, block, source);
 	let board, original;
-	const times = await checkPace(page, block, id, source, async (current, initial) => {
-		board = current;
-		original = initial;
-		await verifyGeometry(board);
-		await page.evaluate(() => {
-			const counts = (window.__guideEvents = { rows: 0, widgets: 0, moves: 0 });
-			const events = window.SiteOriginPanels.events;
-			events.on('row_added', () => counts.rows++);
-			events.on('widget_added', () => counts.widgets++);
-			events.on('widget_sortable_move', () => counts.moves++);
-		});
-	});
+	const times = await checkPace(
+		page,
+		block,
+		id,
+		source,
+		async (current, initial) => {
+			board = current;
+			original = initial;
+			await verifyGeometry(board);
+			await page.evaluate(() => {
+				const counts = (window.__guideEvents = { rows: 0, widgets: 0, moves: 0 });
+				const events = window.SiteOriginPanels.events;
+				events.on('row_added', () => counts.rows++);
+				events.on('widget_added', () => counts.widgets++);
+				events.on('widget_sortable_move', () => counts.moves++);
+			});
+		},
+		block ? enterWideBoard : undefined,
+	);
 	for (const sample of times) {
 		if (['open', 'typing', 'next'].includes(sample.action))
 			assert.ok(sample.input, sample.action);

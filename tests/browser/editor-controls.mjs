@@ -1773,6 +1773,61 @@ test(
 );
 
 test(
+	'Gutenberg wraps narrow and unequal columns before the first board paint',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t, {
+			viewport: { width: 1440, height: 960 },
+			reducedMotion: 'reduce',
+		});
+		const board = await gutenberg(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.settings['layout-block-default-mode'] = 'preview';
+		});
+		const grid_cells = [0.5, 0.5, 0.02, 0.98].map((weight, i) => ({
+			grid: Math.floor(i / 2),
+			index: i % 2,
+			weight,
+		}));
+		const widgets = grid_cells.map(({ grid, index }, i) => ({
+			title: 'Walk ' + (i + 1),
+			text: 'Along the ridge.',
+			panels_info: { class: 'WP_Widget_Text', grid, cell: index },
+		}));
+		await insert(page, {
+			panelsData: { grids: [{ cells: 2 }, { cells: 2 }], grid_cells, widgets },
+		});
+		const edit = board.locator('.sop-preview-edit');
+		await edit.waitFor();
+		const before = await getBlocks(page);
+		await board.evaluate((node) => {
+			node.style.maxWidth = '390px';
+			const host = node.ownerDocument.defaultView;
+			node.firstWrapCount = new Promise((resolve) => {
+				const observer = new host.MutationObserver(() => {
+					if (node.querySelectorAll('.sop-columns').length !== 2) return;
+					observer.disconnect();
+					host.requestAnimationFrame(() => {
+						resolve(node.querySelectorAll('.sop-columns--wrapped').length);
+					});
+				});
+				observer.observe(node, { childList: true, subtree: true });
+			});
+		});
+		await edit.click();
+		await board.locator('.sop-card-main').last().waitFor();
+		await board.locator('[data-so-row-index="1"] .sop-columns--wrapped').waitFor();
+		assert.equal(await board.evaluate((node) => node.firstWrapCount), 2);
+		assert.equal(await board.getByRole('separator').count(), 0);
+		await board.evaluate((node) => node.style.removeProperty('max-width'));
+		await board.getByRole('separator').waitFor();
+		assert.equal(await board.locator('.sop-columns--wrapped').count(), 1);
+		assert.equal(await board.locator('.sop-card-main').count(), 4);
+		assert.deepEqual(await getBlocks(page), before);
+	},
+);
+
+test(
 	'Five-column rows wrap and return to their measured widths as the editor pane resizes',
 	{ skip, timeout: 45000 },
 	async (t) => {

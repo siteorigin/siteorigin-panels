@@ -40,7 +40,7 @@ type Point = { x: number; y: number; top?: number; align?: 'start' | 'end' };
 type Props = {
 	label: string;
 	subject?: Subject;
-	actions: MenuAction[];
+	actions: MenuAction[] | (() => MenuAction[]);
 	add?: (name?: string) => void;
 };
 
@@ -199,7 +199,9 @@ function choices(props: Props, scope: HTMLElement, owner: Owner): MenuAction[] {
 	const context = kind(subject);
 	const options = legacy().contextual;
 	const registered = { ...config.contextualActions?.[context], ...options?.actions?.[context] };
-	const standard = actions
+	// Large layouts can have hundreds of closed menus. Translate and build
+	// each list when the author opens it against the current document.
+	const standard = (typeof actions === 'function' ? actions() : actions)
 		.filter((item) => !item.hidden)
 		.map((item, i) => ({
 			...item,

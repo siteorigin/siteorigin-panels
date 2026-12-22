@@ -65,6 +65,8 @@ Run `WP_TEST_PATTERN_ANALYSIS=1 node --test tests/editor-integrations.browser.mj
 
 ### Long layouts
 
+Opening a Gutenberg preview uses the existing host width to decide whether all columns fit. On wide layouts, the first measurement can come from the resize observer. On narrow or uneven rows, the board measures immediately so the controls fit on the first paint. The [responsive checks](../tests/browser/editor-controls.mjs) open a 390-pixel board with equal and 2% / 98% rows and then widen the pane. Only the uneven row should still wrap. The [large layout checks](../tests/browser/editor-pace.mjs) use keyboard entry and count translated row and widget actions to detect a duplicate render or eager construction of hundreds of closed menus.
+
 Commits `4098e4eb`, `9750e0c4` and `16585b37` established keyboard access to column controls and the importance of keeping focus during a resize. In Gutenberg, the writing flow can move the caret to the next control during an arrow key event. The [keyboard checks](../tests/browser/editor-controls.mjs) move a row and a widget twice, check the active handle after each move, then resize a column and duplicate a widget in another row. Commands on that untouched row must use the latest version of the page.
 
 Commit `a2f34f43` made contextual actions participate in layout history. An extension can retain a built-in command while its own dialog is open. If a move or another edit changes the page in the meantime, the retained command must leave the new page alone. The keyboard check tries that delayed command after the moves.
