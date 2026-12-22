@@ -165,15 +165,21 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	}
 
 	public static function viewer_can_read( $post ) {
+		return self::readablePost( $post ) !== null;
+	}
+
+	/** Resolve one record for both the visibility decision and the loop. */
+	private static function readablePost( $post ) {
 		if ( ! $post instanceof WP_Post ) {
-			$id   = is_object( $post ) ? ( $post->ID ?? 0 ) : $post;
-			$post = is_numeric( $id ) && (int) $id > 0 ? get_post( (int) $id ) : null;
+			$id   = Layout::positiveInt( is_object( $post ) ? ( $post->ID ?? 0 ) : $post, true );
+			$post = $id ? get_post( $id ) : null;
 		}
 		if ( ! $post ) {
-			return false;
+			return null;
 		}
-		$status = get_post_status_object( get_post_status( $post ) );
-		return ( $status && $status->public ) || current_user_can( 'read_post', $post->ID );
+		$status  = get_post_status_object( get_post_status( $post ) );
+		$allowed = ( $status && $status->public ) || current_user_can( 'read_post', $post->ID );
+		return $allowed ? $post : null;
 	}
 
 	public static function is_rendering_loop() {
@@ -253,10 +259,7 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	private static function visible( WP_Query $query ) {
 		$rows = array();
 		foreach ( is_array( $query->posts ) ? $query->posts : array() as $candidate ) {
-			if ( ! self::viewer_can_read( $candidate ) ) {
-				continue;
-			}
-			$item = $candidate instanceof WP_Post ? $candidate : get_post( (int) ( $candidate->ID ?? $candidate ) );
+			$item = self::readablePost( $candidate );
 			if ( $item instanceof WP_Post ) {
 				$rows[] = $item;
 			}
