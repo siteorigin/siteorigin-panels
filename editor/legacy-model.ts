@@ -18,6 +18,8 @@ import {
 } from './layout.ts';
 import { validWidgetClass } from './widget-class.ts';
 
+export const standaloneForm = 'form.siteorigin-panels-builder-form';
+
 export const layoutPosition = Object.freeze({
 	BEFORE: 'before',
 	AFTER: 'after',

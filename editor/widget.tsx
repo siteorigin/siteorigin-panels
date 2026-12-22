@@ -25,6 +25,7 @@ import { usePostId } from './context.ts';
 import { editorFilter } from './hooks.ts';
 import { composing, editorLocale } from './locale.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
+import { standaloneForm } from './legacy-model.ts';
 import {
 	bool,
 	detached,
@@ -126,6 +127,7 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 	const [query, set] = useState('');
 	const [group, select] = useState('all');
 	const [recent] = useState(recentWidgets);
+	const [standalone] = useState(() => !!document.querySelector(standaloneForm));
 	const needle = searchWords(query);
 	const locale = editorLocale();
 	const { entries, categories } = useMemo(() => {
@@ -191,6 +193,28 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 				}}
 			>
 				<div className="sop-library__filter">
+					{/* Standalone form extensions select a group by clicking its
+					    original tab during open_dialog. Keep those programmatic
+					    targets off the keyboard and out of the visible group list. */}
+					{standalone && (
+						<span className="so-sidebar-tabs" hidden>
+							{categories
+								.filter(({ id }) => id.startsWith('tab:'))
+								.map((item) => (
+									<a
+										key={item.id}
+										href={'#' + item.id.slice(4)}
+										tabIndex={-1}
+										onClick={(event) => {
+											event.preventDefault();
+											select(item.id);
+										}}
+									>
+										{item.label}
+									</a>
+								))}
+						</span>
+					)}
 					<Search
 						placeholder={wp.i18n.__('Search widgets', 'siteorigin-panels')}
 						value={query}

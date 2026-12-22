@@ -567,6 +567,112 @@ test(
 );
 
 test(
+	'Standalone extensions keep typed forms, custom panes and invalid data separate',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		await page.evaluate(() => {
+			const form = document.createElement('form');
+			form.className = 'siteorigin-panels-builder-form';
+			form.id = 'test-standalone';
+			form.dataset.type = 'catalog_template';
+			form.dataset.builderSupports = '{"prebuilt":false}';
+			form.dataset.postId = '112';
+			form.innerHTML = `
+				<div class="siteorigin-panels-builder-container so-panels-loading"></div>
+				<section id="test-pane"><input type="hidden" class="panels-data" name="before" value="false"></section>
+				<input type="hidden" name="panels_data" value="[]">`;
+			document.body.append(form);
+			window.jQuery('#test-pane').soPanelsSetupBuilderWidget({
+				builderType: 'catalog_heading',
+				builderSupports: { addRow: false },
+			});
+		});
+		await page.waitForFunction(
+			() => !!window.soPanelsBuilderView && !!window.jQuery('#test-pane').data('builderView'),
+		);
+		assert.deepEqual(
+			await page.evaluate(() => {
+				const form = document.querySelector('#test-standalone');
+				const main = window.soPanelsBuilderView;
+				const pane = window.jQuery('#test-pane');
+				const child = pane.data('builderView');
+				const metadata = [
+					main.config.postId,
+					main.config.builderType,
+					main.supports('prebuilt'),
+					child.config.builderType,
+					child.supports('addRow'),
+				];
+				form.addEventListener('submit', (event) => event.preventDefault());
+				form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				pane.soPanelsSetupBuilderWidget({ builderType: 'catalog_footer' }, true);
+				return [
+					metadata,
+					child.el.isConnected,
+					JSON.parse(form.elements.panels_data.value),
+					form.elements.before.value,
+					form.querySelectorAll('[data-so-root]').length,
+				];
+			}),
+			[
+				[112, 'catalog_template', false, 'catalog_heading', false],
+				false,
+				{ grids: [], grid_cells: [], widgets: [] },
+				'false',
+				2,
+			],
+		);
+		await page.waitForFunction(
+			() =>
+				window.jQuery('#test-pane').data('builderView')?.config.builderType ===
+				'catalog_footer',
+		);
+		await page.evaluate(() => {
+			window
+				.jQuery('#test-pane')
+				.data('builderView')
+				.setData({
+					grids: [{ cells: 1, label: 'Saved aside' }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [],
+				});
+		});
+		await page.waitForFunction(() =>
+			document.querySelector('#test-pane input').value.includes('Saved aside'),
+		);
+		assert.deepEqual(
+			await page.evaluate(() => {
+				const form = document.querySelector('#test-standalone');
+				const host = form.querySelector('.siteorigin-panels-builder-container');
+				const before = form.elements.panels_data.value;
+				window.soPanelsBuilderView.remove();
+				form.elements.panels_data.value = '{"grids":';
+				const failed = window.SiteOriginPanels.mount(host);
+				form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				return [
+					JSON.parse(before),
+					failed.model.loadFailed,
+					form.elements.panels_data.value,
+					form.elements.panels_data.disabled,
+					new FormData(form).has('panels_data'),
+					JSON.parse(form.elements.before.value).grids[0].label,
+				];
+			}),
+			[
+				{ grids: [], grid_cells: [], widgets: [] },
+				true,
+				'{"grids":',
+				true,
+				false,
+				'Saved aside',
+			],
+		);
+	},
+);
+
+test(
 	'Extension layout positions insert before and after the current page in both editors',
 	{ skip, timeout: 75000 },
 	async (t) => {

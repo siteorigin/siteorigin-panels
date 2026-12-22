@@ -193,6 +193,12 @@ The document-level jQuery events `before_panels_setup` and `panels_setup` supply
 
 When the post editor and nested forms initialize together, the post receives the first `panels_setup` after jQuery’s ready handlers have registered. For a contextual action, use `details.getTransfer()` to read its selection. Older scripts can still serialize a menu model through `panels.helpers.serialize`, put a copy into a temporary `new panels.model.builder()` and read `getPanelsData()`. The temporary model supports that copy workflow independently of the live document and its undo history.
 
+### Earlier standalone forms
+
+Page Builder recognizes a `form.siteorigin-panels-builder-form` with a `.siteorigin-panels-builder-container` and its own hidden `input[name="panels_data"]` directly inside the form. It reads the form’s `data-type`, `data-post-id` and `data-builder-supports`. The extension retains its save controls, permissions and nonce checks. An invalid layout stays available to download and its input is excluded from submission. Retain the stored value when the input is absent.
+
+For additional panes, call `jQuery(element).soPanelsSetupBuilderWidget({ builderType, builderSupports })` on each container with a direct `input.panels-data`. A second argument of `true` rebuilds that pane using its current input. To launch it in a dialog, set `data-mode="dialog"` and include a button with class `siteorigin-panels-display-builder`. Each pane has its own layout and history.
+
 ### PHP widget forms
 
 Enqueue form scripts separately on `siteorigin_panel_enqueue_admin_scripts`. Scripts and inline event handlers in widget responses do not run. Initialize fields on `widgetMounted` or the local jQuery `panelsopen` event. Remove listeners and release editors on `widgetWillUnmount`, `panelsdone` or `panelsclose` while the element is still mounted. A teardown event can mean cancellation, so it should never save an instance.

@@ -1,5 +1,5 @@
 import { announce, reportExtensionError } from './hooks.ts';
-import { helpers, model as legacyModels } from './legacy-model.ts';
+import { helpers, model as legacyModels, standaloneForm } from './legacy-model.ts';
 import { subscriptions, hub, dialog, builderModel } from './extensions.ts';
 import { analysis, installAnalysis } from './seo.ts';
 import {
@@ -44,7 +44,9 @@ type Options = {
 	supports?: Partial<Supports>;
 };
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
-const primaryHost = '[data-so-builder][data-so-post], [data-so-builder][data-so-home]';
+const standaloneHost = standaloneForm + ' .siteorigin-panels-builder-container';
+const primaryHost =
+	'[data-so-builder][data-so-post], [data-so-builder][data-so-home],' + standaloneHost;
 const earlyForms = new Set<unknown>();
 
 function setupEvent(name: 'before_panels_setup' | 'panels_setup', controller: unknown) {
@@ -73,8 +75,22 @@ function notifySetup(controller: unknown) {
 }
 
 const bundleField = '.siteorigin-page-builder-field';
-const selector = '[data-so-builder],.siteorigin-page-builder-widget,' + bundleField;
+const customPane = '[data-so-widget-pane]';
+const selector = [
+	'[data-so-builder]',
+	'.siteorigin-page-builder-widget',
+	bundleField,
+	customPane,
+	standaloneHost,
+].join(',');
 function sourceField(node: Element) {
+	if (node.matches(standaloneHost)) {
+		// A standalone builder's hidden input is a sibling of the canvas.
+		// Ignore the nested builders and any unrelated fields in its form.
+		return node
+			.closest(standaloneForm)
+			?.querySelector<HTMLInputElement>(':scope > input[type="hidden"][name="panels_data"]');
+	}
 	return node.querySelector<HTMLTextAreaElement | HTMLInputElement>(
 		':scope > textarea,:scope > input.panels-data',
 	);
@@ -194,9 +210,15 @@ function initialize(container: HTMLElement, options: Options) {
 	const source = sourceField(container);
 	const isPost = container.hasAttribute('data-so-post');
 	const home = container.hasAttribute('data-so-home');
+	const standalone = container.matches(standaloneHost)
+		? container.closest<HTMLFormElement>(standaloneForm)
+		: null;
+	const primary = isPost || home || !!standalone;
+	const formId = Number(standalone?.dataset.postId);
 	const selected =
 		options.supports ??
 		container.getAttribute('data-builder-supports') ??
+		standalone?.getAttribute('data-builder-supports') ??
 		window.jQuery?.(container).data('builderSupports');
 	const supports =
 		isPost || home
@@ -207,11 +229,13 @@ function initialize(container: HTMLElement, options: Options) {
 	const initial =
 		options.value !== undefined ? detached(options.value) : source ? source.value : false;
 	const bundle = container.matches(bundleField);
-	const legacy = bundle || container.classList.contains('siteorigin-page-builder-widget');
+	const custom = container.matches(customPane);
+	const legacy =
+		bundle || custom || container.classList.contains('siteorigin-page-builder-widget');
 	const pane = container.hasAttribute('data-so-nested') || legacy;
 	const blank = pane && emptyPane(initial);
 	const loaded = loadState(blank ? false : initial);
-	if (loaded === 'locked' && source && isPost) source.disabled = true;
+	if (loaded === 'locked' && source && (isPost || standalone)) source.disabled = true;
 	const release = loaded === 'locked' && source && pane ? retainPane(source) : undefined;
 	const alias = source && !source.classList.contains('siteorigin-panels-data-field');
 	if (alias) source.classList.add('siteorigin-panels-data-field');
@@ -222,14 +246,23 @@ function initialize(container: HTMLElement, options: Options) {
 	const queue: ((api: Commands) => void)[] = [];
 	const element = document.createElement('div');
 	element.dataset.soRoot = '';
+	if (
+		custom &&
+		trigger &&
+		container.dataset.mode === 'dialog' &&
+		loaded !== 'locked' &&
+		supports.liveEditor
+	)
+		element.hidden = true;
 	// WordPress copies widget form HTML. Replace any copied rendering, retaining
 	// only the named textarea as the authoritative form value.
 	container.querySelectorAll(':scope > [data-so-root]').forEach((copy) => copy.remove());
 	container.append(element);
 	const parentForm = container.closest<HTMLFormElement>('form');
+	const trackForm = primary || (custom && parentForm?.matches(standaloneForm));
 	const unsaved =
-		parentForm && (isPost || home) && loaded !== 'locked'
-			? guardChanges(parentForm, initial)
+		parentForm && trackForm && loaded !== 'locked'
+			? guardChanges(parentForm, blank ? false : initial)
 			: undefined;
 	const events = subscriptions();
 	const content = isPost ? classicContent() : undefined;
@@ -277,11 +310,12 @@ function initialize(container: HTMLElement, options: Options) {
 		$el: window.jQuery?.(element),
 		config: {
 			editorType: isPost ? 'tinyMCE' : 'standalone',
-			postId: config.postId,
+			postId: Number.isSafeInteger(formId) && formId >= 0 ? formId : config.postId,
 			builderType:
 				isPost || home
 					? config.builderType
 					: options.builderType ||
+						standalone?.dataset.type ||
 						container.dataset.type ||
 						(pane && !bundle ? 'layout_widget' : 'standalone'),
 			supports,
@@ -308,6 +342,7 @@ function initialize(container: HTMLElement, options: Options) {
 		remove: () => {
 			content?.remove();
 			unsaved?.remove();
+			standalone?.removeEventListener('submit', submit);
 			release?.();
 			if (alias) source.classList.remove('siteorigin-panels-data-field');
 			if (source && window.jQuery?.(source).data('builder') === controller)
@@ -337,6 +372,14 @@ function initialize(container: HTMLElement, options: Options) {
 			return layout && Object.keys(layout.grids).length ? layout : '';
 		},
 	};
+	function submit() {
+		// PHP can encode an empty standalone template as []. On a real form
+		// submission the receiving plugin expects all three collections.
+		if (source && loaded === 'empty' && source.value === initial && !source.disabled)
+			source.value = JSON.stringify(bridge.getData());
+		model.refreshPanelsData();
+	}
+	standalone?.addEventListener('submit', submit);
 	function Host() {
 		const [value, update] = useState(blank ? false : initial);
 		const [active, activate] = useState(
@@ -379,7 +422,8 @@ function initialize(container: HTMLElement, options: Options) {
 			window.jQuery?.(container).data('builderView', controller);
 			if (source) window.jQuery?.(source).data('builder', controller);
 			if (legacy) window.jQuery?.(container).data('soPanelsBuilderWidgetInitialized', true);
-			if (isPost || home) window.soPanelsBuilderView = controller;
+			if (standalone) container.classList.remove('so-panels-loading');
+			if (primary) window.soPanelsBuilderView = controller;
 			const cancel = notifySetup(controller);
 			announce('mounted', container, controller);
 			events.trigger('builder_attached');
@@ -425,7 +469,7 @@ function initialize(container: HTMLElement, options: Options) {
 		return (
 			<Builder
 				kind={isPost ? 'classic' : home ? 'home' : 'field'}
-				layoutWidget={pane && !bundle && !isPost && !home}
+				layoutWidget={pane && !bundle && !custom && !primary}
 				layoutOrder={container.dataset.soOrder}
 				supports={supports}
 				commands={commands}
@@ -466,7 +510,7 @@ function initialize(container: HTMLElement, options: Options) {
 			/>
 		);
 	}
-	if (!legacy) setupEvent('before_panels_setup', controller);
+	if (!pane) setupEvent('before_panels_setup', controller);
 	if (root) root.render(<Host />);
 	else wp.element.render?.(<Host />, element);
 	return controller;
@@ -479,7 +523,7 @@ function mount(container: HTMLElement, options: Options = {}) {
 	mounted.set(container, handle);
 	return handle;
 }
-function discover(node: Element) {
+function discover(node: Element, options?: Options) {
 	if (!node.matches(selector)) return;
 	const field = sourceField(node);
 	if (
@@ -496,7 +540,7 @@ function discover(node: Element) {
 		)
 	)
 		return;
-	mount(node as HTMLElement);
+	mount(node as HTMLElement, options);
 }
 
 export const api = {
@@ -532,11 +576,15 @@ const extensions = (window.jQuery as { fn?: Record<string, unknown> } | undefine
 if (extensions && !extensions.soPanelsSetupBuilderWidget) {
 	extensions.soPanelsSetupBuilderWidget = function (
 		this: { each: (fn: (this: HTMLElement) => void) => unknown },
+		settings?: boolean | { builderType?: string; builderSupports?: Partial<Supports> },
 		force?: boolean,
 	) {
 		return this.each(function () {
-			if (force === true) mounted.get(this)?.remove();
-			discover(this);
+			if (!this.matches(selector) && this.querySelector(':scope > input.panels-data'))
+				this.dataset.soWidgetPane = '';
+			if (force === true || settings === true) mounted.get(this)?.remove();
+			const options = typeof settings === 'object' && settings ? settings : {};
+			discover(this, { builderType: options.builderType, supports: options.builderSupports });
 		});
 	};
 }
@@ -564,7 +612,7 @@ function watchFields(post: Element | null) {
 				if (item.nodeType !== 1) continue;
 				const node = item as Element;
 				discover(node);
-				node.querySelectorAll(selector).forEach(discover);
+				node.querySelectorAll(selector).forEach((child) => discover(child));
 			}
 			for (const item of mutation.removedNodes) {
 				if (item.nodeType !== 1 || item.isConnected) continue;
