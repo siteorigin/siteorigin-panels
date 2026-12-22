@@ -63,17 +63,18 @@ final class ReviewedContent {
 	/**
 	 * Core has no veto after wp_insert_post_data. If a pre_post_update
 	 * listener completed another edit, decline only the outer wpdb update.
-	 * wpdb returns false for a declined query. This lets core unwind normally
-	 * before transitions, term changes, revisions and save_post callbacks.
+	 * Core wpdb can stop before the transition hooks. Early SQLite drivers
+	 * still try to execute an empty query and need a valid zero-row result.
 	 */
 	private function decline( int $depth ): callable {
 		global $wpdb;
 		$start = "UPDATE `{$wpdb->posts}` SET ";
 		$end   = " WHERE `ID` = {$this->id}";
-		return static function ( $query ) use ( $start, $end, $depth ) {
+		$empty = $wpdb instanceof \WP_SQLite_DB ? 'SELECT 1 WHERE 0 = 1' : '';
+		return static function ( $query ) use ( $start, $end, $depth, $empty ) {
 			if ( count( $GLOBALS['wp_current_filter'] ) === $depth && is_string( $query ) &&
 				strpos( $query, $start ) === 0 && substr( $query, -strlen( $end ) ) === $end ) {
-				return '';
+				return $empty;
 			}
 			return $query;
 		};
@@ -201,7 +202,10 @@ final class ReviewedContent {
 			if ( ! $this->current( $this->id, $this->body ) ) {
 				$conflict = true;
 				$late     = array( self::fields( $this->id ), $columns );
-				$decline  = $this->decline( $depth );
+				if ( $this->context->onSite() ) {
+					call_user_func( $this->undo );
+				}
+				$decline = $this->decline( $depth );
 				add_filter( 'query', $decline, PHP_INT_MIN );
 			}
 		};
