@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T01:15:42+00:00\n"
+"POT-Creation-Date: 2026-12-22T01:27:49+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -16,7 +16,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: siteorigin-panels.php:3
-#: src/Abilities.php:25
+#: src/Abilities.php:26
 #: src/Dashboard.php:29
 msgid "Page Builder by SiteOrigin"
 msgstr ""
@@ -42,84 +42,92 @@ msgstr ""
 msgid "https://siteorigin.com/"
 msgstr ""
 
-#: src/Abilities.php:26
+#: src/Abilities.php:27
 msgid "Read and edit responsive page layouts."
 msgstr ""
 
-#: src/Abilities.php:40
+#: src/Abilities.php:41
 msgid "ID of the post or page containing the layout. You need permission to edit it."
 msgstr ""
 
 #. translators: 1: read ability, 2: row list, 3: cell list, 4: cell row index, 5: widget list, 6: widget row index, 7: widget cell index.
-#: src/Abilities.php:48
+#: src/Abilities.php:49
 #, php-format
 msgid "Use the complete layout from %1$s. Keep the %2$s, %3$s and %5$s lists. Each cell needs a numeric %4$s pointing to a row. Each widget needs numeric %6$s and %7$s values pointing to that row and a cell in it."
 msgstr ""
 
 #. translators: 1: read ability, 2: JSON null value.
-#: src/Abilities.php:63
+#: src/Abilities.php:64
 #, php-format
 msgid "Use the zero-based block index from %1$s to select a top-level Layout block. Use %2$s for a classic layout, including on a page with both kinds of layout. A single block without a classic layout needs no index."
 msgstr ""
 
-#: src/Abilities.php:110
+#: src/Abilities.php:111
 msgid "Get a layout"
 msgstr ""
 
-#: src/Abilities.php:110
+#: src/Abilities.php:111
 msgid "Update a layout"
 msgstr ""
 
-#: src/Abilities.php:112
+#: src/Abilities.php:113
 msgid "Read the post layout and each top-level SiteOrigin Layout Block in order."
 msgstr ""
 
-#: src/Abilities.php:113
+#: src/Abilities.php:114
 msgid "Replace one complete layout. Read it with layout-get first, keep each widget in a valid row and cell, and return the matching block index."
 msgstr ""
 
-#: src/Abilities.php:135
+#: src/Abilities.php:136
 msgid "You need editing access to this post."
 msgstr ""
 
-#: src/Abilities.php:169
+#: src/Abilities.php:170
 msgid "Provide a post and a layout object."
 msgstr ""
 
-#: src/Abilities.php:182
+#: src/Abilities.php:190
 msgid "Select an existing top-level layout."
 msgstr ""
 
-#: src/Abilities.php:237
+#: src/Abilities.php:253
 msgid "The submitted widgets could not be read. Your layout was kept."
 msgstr ""
 
-#: src/Abilities.php:250
+#: src/Abilities.php:266
 msgid "Choose an existing post."
 msgstr ""
 
-#: src/Abilities.php:254
+#: src/Abilities.php:270
 msgid "Recover the unreadable layout before updating it."
 msgstr ""
 
-#: src/Abilities.php:281
+#: src/Abilities.php:297
 msgid "Choose a valid block_index from layout-get."
 msgstr ""
 
-#: src/Abilities.php:312
+#: src/Abilities.php:328
 msgid "The selected layout is no longer present."
 msgstr ""
 
-#: src/Abilities.php:329
-msgid "This update would alter existing markup. Ask an administrator to save the layout."
-msgstr ""
-
-#: src/Abilities.php:338
+#: src/Abilities.php:342
 msgid "WordPress could not save the Layout block."
 msgstr ""
 
-#: src/Abilities.php:342
+#: src/Abilities.php:346
 msgid "The saved Layout block differs from your update. Reload the page before editing it again."
+msgstr ""
+
+#: src/AbilityBlock.php:12
+msgid "Check that the layout includes rows and cells and that each widget points to an existing cell."
+msgstr ""
+
+#: src/AbilityBlock.php:23
+msgid "WordPress save filters changed the layout repeatedly or removed the block. The post was left unchanged."
+msgstr ""
+
+#: src/AbilityBlock.php:53
+msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
 #: src/Admin.php:387
@@ -1115,8 +1123,8 @@ msgstr ""
 #: src/Historic.php:143
 #: src/legacy-widgets.php:54
 #: src/legacy-widgets.php:301
-#: src/StyleFields.php:115
-#: src/StyleFields.php:151
+#: src/StyleFields.php:116
+#: src/StyleFields.php:152
 #: assets/editor.js:1
 msgid "Default"
 msgstr ""
@@ -1858,7 +1866,7 @@ msgid "Widgets"
 msgstr ""
 
 #: src/Preferences.php:116
-#: src/StyleFields.php:54
+#: src/StyleFields.php:55
 #: assets/editor.js:1
 msgid "Layout"
 msgstr ""
@@ -2009,243 +2017,243 @@ msgstr ""
 msgid "A style extension returned an incomplete layout. The saved document was kept."
 msgstr ""
 
-#: src/StyleFields.php:55
-msgid "Design"
-msgstr ""
-
 #: src/StyleFields.php:56
-#: assets/editor.js:5
-msgid "Tablet"
+msgid "Design"
 msgstr ""
 
 #: src/StyleFields.php:57
 #: assets/editor.js:5
-msgid "Mobile"
+msgid "Tablet"
 msgstr ""
 
 #: src/StyleFields.php:58
-msgid "Attributes"
+#: assets/editor.js:5
+msgid "Mobile"
 msgstr ""
 
 #: src/StyleFields.php:59
+msgid "Attributes"
+msgstr ""
+
+#: src/StyleFields.php:60
 msgid "Theme"
 msgstr ""
 
-#: src/StyleFields.php:106
+#: src/StyleFields.php:107
 msgid "Top"
 msgstr ""
 
-#: src/StyleFields.php:107
-#: src/StyleFields.php:207
+#: src/StyleFields.php:108
+#: src/StyleFields.php:208
 msgid "Center"
 msgstr ""
 
-#: src/StyleFields.php:108
+#: src/StyleFields.php:109
 msgid "Bottom"
 msgstr ""
 
-#: src/StyleFields.php:109
+#: src/StyleFields.php:110
 msgid "Stretch"
-msgstr ""
-
-#: src/StyleFields.php:112
-#: src/StyleFields.php:157
-msgid "Column gap"
 msgstr ""
 
 #: src/StyleFields.php:113
 #: src/StyleFields.php:158
+msgid "Column gap"
+msgstr ""
+
+#: src/StyleFields.php:114
 #: src/StyleFields.php:159
+#: src/StyleFields.php:160
 msgid "Bottom margin"
 msgstr ""
 
-#: src/StyleFields.php:115
+#: src/StyleFields.php:116
 msgid "Column alignment"
 msgstr ""
 
-#: src/StyleFields.php:119
+#: src/StyleFields.php:120
 msgid "Row width"
 msgstr ""
 
-#: src/StyleFields.php:124
+#: src/StyleFields.php:125
 msgid "Standard"
 msgstr ""
 
-#: src/StyleFields.php:125
+#: src/StyleFields.php:126
 msgid "Full width background"
 msgstr ""
 
-#: src/StyleFields.php:126
+#: src/StyleFields.php:127
 msgid "Full width content"
 msgstr ""
 
-#: src/StyleFields.php:130
+#: src/StyleFields.php:131
 msgid "Full height"
 msgstr ""
 
-#: src/StyleFields.php:131
+#: src/StyleFields.php:132
 msgid "Column CSS class"
 msgstr ""
 
-#: src/StyleFields.php:134
+#: src/StyleFields.php:135
 msgid "Stack columns"
 msgstr ""
 
-#: src/StyleFields.php:139
+#: src/StyleFields.php:140
 msgid "Automatically"
 msgstr ""
 
-#: src/StyleFields.php:140
+#: src/StyleFields.php:141
 msgid "Keep columns side by side"
 msgstr ""
 
-#: src/StyleFields.php:146
+#: src/StyleFields.php:147
 msgid "Column order"
 msgstr ""
 
-#: src/StyleFields.php:152
+#: src/StyleFields.php:153
 msgid "Left first"
 msgstr ""
 
-#: src/StyleFields.php:153
+#: src/StyleFields.php:154
 msgid "Right first"
 msgstr ""
 
-#: src/StyleFields.php:163
+#: src/StyleFields.php:164
 msgid "Vertical alignment"
 msgstr ""
 
-#: src/StyleFields.php:163
+#: src/StyleFields.php:164
 #: assets/editor.js:3
 msgid "Auto"
 msgstr ""
 
-#: src/StyleFields.php:171
+#: src/StyleFields.php:172
 msgid "Padding"
 msgstr ""
 
-#: src/StyleFields.php:173
+#: src/StyleFields.php:174
 msgid "Margin"
 msgstr ""
 
-#: src/StyleFields.php:177
+#: src/StyleFields.php:178
 msgid "Background color"
 msgstr ""
 
-#: src/StyleFields.php:178
+#: src/StyleFields.php:179
 msgid "Text color"
 msgstr ""
 
-#: src/StyleFields.php:179
+#: src/StyleFields.php:180
 msgid "Link color"
 msgstr ""
 
-#: src/StyleFields.php:180
+#: src/StyleFields.php:181
 msgid "Link hover color"
 msgstr ""
 
-#: src/StyleFields.php:181
+#: src/StyleFields.php:182
 msgid "Border color"
 msgstr ""
 
-#: src/StyleFields.php:188
+#: src/StyleFields.php:189
 msgid "Heading Color"
 msgstr ""
 
-#: src/StyleFields.php:194
+#: src/StyleFields.php:195
 msgid "Background image"
 msgstr ""
 
-#: src/StyleFields.php:195
+#: src/StyleFields.php:196
 msgid "Image description"
 msgstr ""
 
-#: src/StyleFields.php:196
+#: src/StyleFields.php:197
 #: assets/editor.js:3
 msgid "Image size"
 msgstr ""
 
-#: src/StyleFields.php:199
+#: src/StyleFields.php:200
 msgid "Image position"
 msgstr ""
 
-#: src/StyleFields.php:204
+#: src/StyleFields.php:205
 msgid "Tile"
 msgstr ""
 
-#: src/StyleFields.php:205
+#: src/StyleFields.php:206
 msgid "Cover"
 msgstr ""
 
-#: src/StyleFields.php:206
+#: src/StyleFields.php:207
 msgid "Contain"
 msgstr ""
 
-#: src/StyleFields.php:208
+#: src/StyleFields.php:209
 msgid "Fixed"
 msgstr ""
 
-#: src/StyleFields.php:209
+#: src/StyleFields.php:210
 msgid "Parallax"
 msgstr ""
 
-#: src/StyleFields.php:215
+#: src/StyleFields.php:216
 msgid "Image opacity"
 msgstr ""
 
-#: src/StyleFields.php:224
+#: src/StyleFields.php:225
 msgid "Border width"
 msgstr ""
 
-#: src/StyleFields.php:225
+#: src/StyleFields.php:226
 msgid "Corner radius"
 msgstr ""
 
-#: src/StyleFields.php:227
+#: src/StyleFields.php:228
 msgid "Shadow"
 msgstr ""
 
-#: src/StyleFields.php:228
+#: src/StyleFields.php:229
 msgid "Hover shadow"
 msgstr ""
 
-#: src/StyleFields.php:239
+#: src/StyleFields.php:240
 msgid "Color"
 msgstr ""
 
-#: src/StyleFields.php:243
+#: src/StyleFields.php:244
 msgid "Inset"
 msgstr ""
 
-#: src/StyleFields.php:247
+#: src/StyleFields.php:248
 msgid "Horizontal offset"
 msgstr ""
 
-#: src/StyleFields.php:251
+#: src/StyleFields.php:252
 msgid "Vertical offset"
 msgstr ""
 
-#: src/StyleFields.php:255
+#: src/StyleFields.php:256
 msgid "Blur"
 msgstr ""
 
-#: src/StyleFields.php:259
+#: src/StyleFields.php:260
 msgid "Spread"
 msgstr ""
 
-#: src/StyleFields.php:265
+#: src/StyleFields.php:266
 msgid "HTML ID"
 msgstr ""
 
-#: src/StyleFields.php:266
+#: src/StyleFields.php:267
 msgid "CSS classes"
 msgstr ""
 
-#: src/StyleFields.php:267
+#: src/StyleFields.php:268
 msgid "CSS declarations"
 msgstr ""
 
-#: src/StyleFields.php:268
+#: src/StyleFields.php:269
 msgid "Mobile CSS"
 msgstr ""
 
@@ -2436,19 +2444,19 @@ msgstr ""
 msgid "Restore the plugin or theme that provides %s to edit this widget again."
 msgstr ""
 
-#: src/Widgets.php:247
+#: src/Widgets.php:261
 msgid "The widget declined the update."
 msgstr ""
 
-#: src/Widgets.php:250
+#: src/Widgets.php:264
 msgid "The widget did not return any settings."
 msgstr ""
 
-#: src/Widgets.php:331
+#: src/Widgets.php:345
 msgid "An imported WordPress widget contains an invalid field."
 msgstr ""
 
-#: src/Widgets.php:354
+#: src/Widgets.php:368
 msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
