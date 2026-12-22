@@ -97,3 +97,52 @@ export function discardCopied() {
 		/* A blocked tab store has no accessible item. */
 	}
 }
+
+/** Core's document clipboard handler treats an unselected button like a
+ * selection of the entire block. In WordPress 5.9 even a cancelled Cut
+ * removes it. Intercept bubbling only while a Layout control owns focus.
+ * Leave native text selections, the block wrapper and List View alone. */
+export function useBlockClipboard() {
+	const ref = wp.element.useRef<HTMLDivElement>(null);
+	wp.element.useLayoutEffect(() => {
+		const root = ref.current;
+		if (!root) return;
+		const body = root.ownerDocument.body;
+		const events = ['copy', 'cut', 'paste'] as const;
+		function control() {
+			const active = body.ownerDocument.activeElement;
+			if (
+				active?.matches(
+					'button.sop-btn, button.sop-card-main, .sop-divider, .sop-protected a',
+				) &&
+				active.closest(
+					'[data-so-layout-owner], [data-so-editor="field"], [data-so-dialog]',
+				) === root
+			)
+				return active;
+		}
+		function isolate(event: ClipboardEvent) {
+			const active = control();
+			if (!active) return release();
+			// Browsers can dispatch to the owning body instead of the
+			// button. Do not suppress another control's own event.
+			const target = event.target as Node | null;
+			if (active.contains(target) || target?.contains(active)) event.stopPropagation();
+		}
+		function watch() {
+			if (control()) for (const name of events) body.addEventListener(name, isolate);
+		}
+		function release() {
+			for (const name of events) body.removeEventListener(name, isolate);
+		}
+		root.addEventListener('focusin', watch);
+		root.addEventListener('focusout', release);
+		watch();
+		return () => {
+			release();
+			root.removeEventListener('focusin', watch);
+			root.removeEventListener('focusout', release);
+		};
+	}, []);
+	return ref;
+}

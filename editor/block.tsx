@@ -2,6 +2,7 @@ import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.t
 import { entityOrders, orderForBlock } from './block-order.ts';
 import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
+import { useBlockClipboard } from './clipboard.ts';
 import { layoutLabel } from './block-label.ts';
 import { inMode, layoutEditingMode, permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
@@ -83,7 +84,9 @@ function LayoutBlock({
 	}, [registry, toggleSelection]);
 	const { BlockControls, InspectorControls, useBlockProps } = wp.blockEditor;
 	const { Button, ToolbarButton, ToolbarGroup, PanelBody } = wp.components;
+	const clipboard = useBlockClipboard();
 	const props = useBlockProps({
+		ref: clipboard,
 		className: 'siteorigin-panels-layout-block-container',
 		contentEditable: false,
 	});

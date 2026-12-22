@@ -84,6 +84,8 @@ The **Recent** widget group remembers up to eight widget types on this browser f
 
 Use **Copy** on a widget, column or row and **Paste** in the destination editor. An in-tab copy can be used on another page of the same WordPress site for up to an hour, subject to browser storage availability. **Clear saved copy** clears that copy. It leaves the device clipboard and the previous version’s clipboard alone. You can review a Page Builder 2 copy when the browser still holds it. Reading the device clipboard requires an explicit click. If the browser denies access, paste the JSON into the text field and review it there.
 
+To copy or cut a whole block with a keyboard shortcut, focus the Layout block itself or select it in WordPress List View. Copy, Cut and Paste leave the block untouched while a Page Builder button has focus. Text fields keep their usual shortcuts.
+
 Page Builder accepts clipboard items up to 16 MiB, including the settings and information needed to paste them. If a copy is too large, the previous copy stays available. Try copying individual rows or widgets.
 
 Check who can see a copy before pasting it. A copied widget keeps its own visibility settings. Its parent row might have additional rules, such as limiting a walk to signed-in members. Page Builder’s **Copy** actions ask first if the item would lose a rule. **Cancel** leaves both the device clipboard and the copy in this tab unchanged. When using WordPress’s native block commands or exporting a file, check inherited rules separately.

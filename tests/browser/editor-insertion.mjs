@@ -4,6 +4,7 @@ import { session, skip } from './session.mjs';
 import {
 	apply,
 	blockName,
+	clipboardEvent,
 	control,
 	dialog,
 	getBlocks,
@@ -565,5 +566,145 @@ test(
 		assert.equal(restored.before, saved.before);
 		assert.equal(restored.after, second.after);
 		assert.equal(restored.dirty, false);
+	},
+);
+
+async function listTransfer(page, ids, before) {
+	// Older List Views predate both block names and the clipboard actions.
+	const named = await page.evaluate(() => !!wp.commands?.useCommand);
+	if (!named) return;
+	const overview = page
+		.getByRole('button', { name: /^(Document Overview|Open List View|List View)$/ })
+		.first();
+	if ((await overview.getAttribute('aria-pressed')) !== 'true') await overview.click();
+	const list = page.getByRole('treegrid').first();
+	const link = (name) => list.getByRole('link', { name }).first();
+	const first = link(/Cliffs/);
+	await first.click();
+	await first.press('Shift+ArrowDown');
+	await page.waitForFunction(
+		() => wp.data.select('core/block-editor').getSelectedBlockClientIds().length === 2,
+	);
+	assert.deepEqual(
+		await page.evaluate(() => wp.data.select('core/block-editor').getSelectedBlockClientIds()),
+		[ids.first, before[1].clientId],
+	);
+	const copied = await clipboardEvent(list.locator(':focus').first(), 'copy');
+	assert.ok(copied.prevented);
+	assert.match(copied.html, /SiteOrigin_Test_Offline_Forecast/);
+	assert.match(copied.html, /Low water/);
+	const group = link(/^Group/);
+	await group.click();
+	await group.focus();
+	const pasted = await clipboardEvent(group, 'paste', {
+		'text/html': copied.html,
+		'text/plain': copied.plain,
+	});
+	assert.ok(pasted.prevented);
+	await page.waitForFunction(
+		(id) => wp.data.select('core/block-editor').getBlockCount(id) === 3,
+		ids.group,
+	);
+	const result = await getBlocks(page);
+	assert.equal(result.length, before.length);
+	const [kept, layout, para] = result[2].innerBlocks;
+	assert.deepEqual(kept, before[2].innerBlocks[0]);
+	assert.notEqual(layout.clientId, ids.first);
+	assert.deepEqual(layout.attributes.panelsData, before[0].attributes.panelsData);
+	assert.equal(para.name, 'core/paragraph');
+	assert.deepEqual(para.attributes.content, before[1].attributes.content);
+	assert.deepEqual(result.slice(0, 2), before.slice(0, 2));
+	assert.deepEqual(result.slice(3), before.slice(3));
+	for (const [command, expected] of [
+		['z', before],
+		['Shift+z', result],
+	]) {
+		await group.press('ControlOrMeta+' + command);
+		await page.waitForFunction(
+			({ id, count }) => wp.data.select('core/block-editor').getBlockCount(id) === count,
+			{ id: ids.group, count: expected[2].innerBlocks.length },
+		);
+		assert.deepEqual(await getBlocks(page), expected);
+	}
+}
+
+test(
+	'Clipboard shortcuts on Layout controls do not copy, remove or replace the whole block',
+	{ skip, timeout: 54000 },
+	async (t) => {
+		const { page, canvas, prompt, action } = await start(t);
+		await prompt.waitFor();
+		const { ids, by, select } = await collection(page, canvas);
+		await select('first');
+		const root = by('first');
+		const previous = { 'text/plain': 'Earlier notes', 'text/html': '<p>Earlier notes</p>' };
+		const before = await getBlocks(page);
+		async function shortcuts(button, body = canvas.locator('body')) {
+			await button.focus();
+			assert.ok(await button.evaluate((node) => node.ownerDocument.activeElement === node));
+			for (const target of [button, body]) {
+				for (const type of ['copy', 'cut']) {
+					const result = await clipboardEvent(target, type, previous);
+					assert.equal(result.html, previous['text/html']);
+					assert.equal(result.plain, previous['text/plain']);
+					assert.deepEqual(await getBlocks(page), before);
+				}
+				await clipboardEvent(target, 'paste', { 'text/plain': 'Paragraph from clipboard' });
+				await clipboardEvent(target, 'paste', {
+					'text/html': '<!-- wp:paragraph --><p>New block</p><!-- /wp:paragraph -->',
+				});
+				assert.deepEqual(await getBlocks(page), before);
+				assert.ok(
+					await button.evaluate((node) => node === node.ownerDocument.activeElement),
+				);
+			}
+		}
+		const edit = root.locator('.sop-preview-edit');
+		if (await edit.count()) {
+			await shortcuts(edit);
+			await edit.click();
+		}
+		const missing = root.locator('.sop-card--unavailable .sop-card-main');
+		await shortcuts(missing);
+		await shortcuts(root.locator('.sop-toolbar button').first());
+		// WordPress can place its native block toolbar in the outer document.
+		// Its controls retain their own keyboard and clipboard handling.
+		const native = page
+			.locator('.block-editor-block-toolbar [aria-label="Add row"]:visible')
+			.first();
+		if (await native.isVisible()) await shortcuts(native, page.locator('body'));
+		// A real text selection still belongs to the browser. This event must
+		// be free to perform its default action.
+		await missing.focus();
+		const highlight = () =>
+			missing.evaluate((node) => {
+				// Native buttons can exclude their text from Selection.toString().
+				const selection = node.ownerDocument.getSelection();
+				return selection.rangeCount ? selection.getRangeAt(0).toString() : '';
+			});
+		await missing.evaluate((node) =>
+			node.ownerDocument.getSelection().selectAllChildren(node.querySelector('strong')),
+		);
+		const selected = await highlight();
+		assert.ok(selected.length > 0);
+		assert.equal((await clipboardEvent(missing, 'copy')).prevented, false);
+		assert.equal(await highlight(), selected);
+		await missing.evaluate((node) => node.ownerDocument.getSelection().removeAllRanges());
+		// Explicitly focus the WordPress block to restore native commands.
+		await select('first');
+		const copied = await clipboardEvent(root, 'copy');
+		assert.equal(copied.prevented, true);
+		assert.match(copied.html, /SiteOrigin_Test_Offline_Forecast/);
+		assert.deepEqual(await getBlocks(page), before);
+		const cut = await clipboardEvent(root, 'cut');
+		assert.equal(cut.html, copied.html);
+		await page.waitForFunction(
+			(id) => !wp.data.select('core/block-editor').getBlock(id),
+			ids.first,
+		);
+		assert.deepEqual(await getBlocks(page), before.slice(1));
+		await action('Undo');
+		assert.deepEqual(await getBlocks(page), before);
+		await listTransfer(page, ids, before);
 	},
 );
