@@ -93,6 +93,7 @@ class Blocks {
 		}
 		// Templates can come from a theme file. Their controllers do not run
 		// the ordinary post response filters, even for user overrides.
+		add_filter( 'rest_request_after_callbacks', array( self::class, 'templateResponse' ), 90, 3 );
 		register_rest_field(
 			array( 'wp_template', 'wp_template_part' ),
 			'siteoriginLayoutOrders',
@@ -106,6 +107,27 @@ class Blocks {
 				),
 			)
 		);
+	}
+
+	/** Core expands patterns and serializes the template after reading its post. */
+	public static function templateResponse( $response, $handler, $request ) {
+		$callback = $handler['callback'] ?? null;
+		if ( ! ( $request instanceof \WP_REST_Request ) || ! is_array( $callback ) || ! ( ( $callback[0] ?? null ) instanceof \WP_REST_Templates_Controller ) ||
+			! in_array( $callback[1] ?? null, array( 'get_item', 'get_items', 'create_item', 'update_item' ), true ) ||
+			! ( $response instanceof \WP_REST_Response ) || $response->get_status() >= 300 || ! is_array( $response->data ) ||
+			! preg_match( '#^/wp/v2/(templates|template-parts)(?:/|$)#', $request->get_route(), $route ) ||
+			! current_user_can( 'edit_theme_options' ) ) {
+			return $response;
+		}
+		$type = $route[1] === 'templates' ? 'wp_template' : 'wp_template_part';
+		if ( $callback[1] === 'get_items' ) {
+			foreach ( $response->data as $key => $item ) {
+				$response->data[ $key ] = BlockSpans::templateItem( $item, $type );
+			}
+		} else {
+			$response->data = BlockSpans::templateItem( $response->data, $type );
+		}
+		return $response;
 	}
 
 	public static function templateOrders( $object, $field, $request ): array {

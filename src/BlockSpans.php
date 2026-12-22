@@ -178,6 +178,9 @@ final class BlockSpans {
 
 	/** The core hooked-block pass on REST reads can also coerce objects to lists. */
 	public static function editResponse( $response, $post, $request ) {
+		if ( ! is_array( $response->data ?? null ) || ! is_array( $response->data['content'] ?? null ) ) {
+			return $response;
+		}
 		$body = $response->data['content']['raw'] ?? null;
 		if ( ! is_string( $body ) || ! ( $post instanceof \WP_Post ) || ! Sources::hasLayout( $body ) ) {
 			return $response;
@@ -189,9 +192,7 @@ final class BlockSpans {
 		if ( ( $context !== 'edit' && ! $pattern ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return $response;
 		}
-		if ( $context === 'edit' ) {
-			$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
-		}
+		$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
 		// A post, a reusable pattern and its host may all have a first Layout.
 		// Describe only the keys present in this editor response after filtering.
 		$orders = Editor::layoutOrders( $response->data['content']['raw'] );
@@ -199,6 +200,30 @@ final class BlockSpans {
 			$response->data['siteoriginLayoutOrders'] = $orders;
 		}
 		return $response;
+	}
+
+	/** Restore only the JSON types of surviving Layout blocks on saved templates. */
+	public static function templateItem( $item, string $type ) {
+		if ( ! is_array( $item ) || ! is_array( $item['content'] ?? null ) ) {
+			return $item;
+		}
+		$body = $item['content']['raw'] ?? null;
+		if ( ! is_string( $body ) || ! Sources::hasLayout( $body ) ) {
+			return $item;
+		}
+		$id = $item['wp_id'] ?? null;
+		// A request for just content.raw can omit wp_id. WordPress retains
+		// the theme-qualified entity ID, which also disambiguates child themes.
+		if ( $id === null && is_string( $item['id'] ?? null ) && strpos( $item['id'], '//' ) > 0 ) {
+			$template = get_block_template( $item['id'], $type );
+			$id       = $template->wp_id ?? null;
+		}
+		$id   = Layout::positiveInt( $id );
+		$post = $id ? get_post( $id ) : null;
+		if ( $post && $post->post_type === $type && current_user_can( 'edit_post', $id ) ) {
+			$item['content']['raw'] = self::restoreMaps( $post->post_content, $body );
+		}
+		return $item;
 	}
 
 	/** Reconcile core block hooks and KSES reserialization without undoing either. */
@@ -222,6 +247,9 @@ final class BlockSpans {
 			$prior = json_decode( $old, true, 512, JSON_BIGINT_AS_STRING );
 			$now   = json_decode( $json, true, 512, JSON_BIGINT_AS_STRING );
 			if ( ! isset( $prior['panelsData'] ) || $prior['panelsData'] !== ( $now['panelsData'] ?? null ) ) {
+				continue;
+			}
+			if ( isset( $prior['builder_id'], $now['builder_id'] ) && $prior['builder_id'] !== $now['builder_id'] ) {
 				continue;
 			}
 			// Keep new hook metadata, removals and translated values. Never replace
