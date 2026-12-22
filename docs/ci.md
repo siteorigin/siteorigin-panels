@@ -45,6 +45,18 @@ The runner records each release from its own `wp-includes/version.php` and rejec
 
 Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
 
+## Testing the WordPress MCP adapter
+
+Supply a trusted local release ZIP to test discovery and editing over HTTP. The reference checks used [WordPress MCP Adapter 0.6.1](https://github.com/WordPress/mcp-adapter/releases/tag/v0.6.1). Its published release archive has SHA-256 `1c3cd47c32e99b4e7d8690a44a7890256e92a8b96f61776cbe1894e5483cf676`. The adapter stays outside the Page Builder package.
+
+```sh
+npm run ci -- --fixtures=/path/to/fixtures --mcp=/path/to/mcp-adapter.zip
+```
+
+The last compatible profile on the default PHP binary runs the adapter checks after the other scripts. This requires PHP 7.4 or later and WordPress 6.9 or later. The Playwright HTTP client signs in to the temporary site and opens an MCP session using protocol `2025-11-25`. No browser installation, external provider or permanent credential is needed.
+
+The [transport test](../tools/ci/mcp.mjs) creates three draft pages and checks a Classic layout, a single Layout block and the second of two Layout blocks. The pre-write listener must see exactly what WordPress stores. The response must match the filtered WordPress read, which can include extra widget fields. A declined save must preserve the post, metadata and revisions without rendering the proposed widget. A logged-out session and subscriber calls also check permission enforcement. The adapter can log those expected denials.
+
 ## Browser checks
 
 Install the Playwright browser you want to test. Then append `--browser`, `--browser=webkit` or `--browser=firefox` to the WordPress command. The default is Chromium.

@@ -59,9 +59,9 @@ async function loopback() {
 	return '127.0.0.1:' + port;
 }
 
-async function browserTests(
+async function httpTests(
 	{ work, run, values, env },
-	{ site, origin, cli, extra, password, widgets },
+	{ site, origin, cli, extra, password, widgets, browser, mcp, wp },
 ) {
 	const log = openSync(join(dirname(site), 'http.log'), 'wx');
 	const php = spawn(
@@ -92,38 +92,48 @@ async function browserTests(
 			ready && php.exitCode === null,
 			'Unable to start the disposable WordPress server.',
 		);
-		run(
-			process.execPath,
-			[
-				'--test',
-				'--test-concurrency=1',
-				'tests/requests.browser.mjs',
-				'tests/copy-review.browser.mjs',
-				'tests/editor.browser.mjs',
-				'tests/post-list.browser.mjs',
-				'tests/preferences.browser.mjs',
-				'tests/css-preview.browser.mjs',
-				'tests/containers.browser.mjs',
-				'tests/embeds.browser.mjs',
-				'tests/grid.browser.mjs',
-				'tests/parallax.browser.mjs',
-				'tests/widget-sizing.browser.mjs',
-				...(widgets ? ['tests/portability.browser.mjs'] : []),
-			],
-			{
-				extra: {
-					...extra,
-					WP_BASE_URL: origin,
-					WP_USER: 'builder',
-					WP_PASSWORD: password,
-					WP_ALLOW_WRITES: '1',
-					WP_TOGGLE_PLUGINS: widgets ? '1' : '0',
-					WP_CLI_PATH: cli,
-					WP_ROOT: site,
-					WP_BROWSER: values.browser,
+		if (browser)
+			run(
+				process.execPath,
+				[
+					'--test',
+					'--test-concurrency=1',
+					'tests/requests.browser.mjs',
+					'tests/copy-review.browser.mjs',
+					'tests/editor.browser.mjs',
+					'tests/post-list.browser.mjs',
+					'tests/preferences.browser.mjs',
+					'tests/css-preview.browser.mjs',
+					'tests/containers.browser.mjs',
+					'tests/embeds.browser.mjs',
+					'tests/grid.browser.mjs',
+					'tests/parallax.browser.mjs',
+					'tests/widget-sizing.browser.mjs',
+					...(widgets ? ['tests/portability.browser.mjs'] : []),
+				],
+				{
+					extra: {
+						...extra,
+						WP_BASE_URL: origin,
+						WP_USER: 'builder',
+						WP_PASSWORD: password,
+						WP_ALLOW_WRITES: '1',
+						WP_TOGGLE_PLUGINS: widgets ? '1' : '0',
+						WP_CLI_PATH: cli,
+						WP_ROOT: site,
+						WP_BROWSER: values.browser,
+					},
 				},
-			},
-		);
+			);
+		if (mcp) {
+			const { checkAdapter } = await import('./ci/mcp.mjs');
+			const content = join(site, 'wp-content');
+			expand(values.mcp, join(content, 'plugins'), 'mcp-adapter');
+			copyFileSync(join(work, 'tools/ci/review.php'), join(content, 'mu-plugins/review.php'));
+			wp(['--context=cli', '--user=builder', 'plugin', 'activate', 'mcp-adapter']);
+			wp(['plugin', 'is-active', 'mcp-adapter']);
+			await checkAdapter({ origin, site, password, wp, work });
+		}
 	} finally {
 		php.kill();
 		await done;
@@ -131,7 +141,10 @@ async function browserTests(
 }
 
 export function logProblems(contents) {
-	const folders = Object.values(plugins).map((slug) => '/plugins/' + slug + '/');
+	const folders = [...Object.values(plugins), 'mcp-adapter'].map(
+		(slug) => '/plugins/' + slug + '/',
+	);
+	folders.push('/mu-plugins/review.php');
 	return contents.split(/\r?\n/).filter((line) => {
 		if (/(?:Fatal error|Parse error|Uncaught |WordPress database error)/i.test(line))
 			return true;
@@ -163,7 +176,7 @@ export function coreVersion(source, name) {
 	return version;
 }
 
-async function exercise(ctx, { binary, cli, core, driver, profile, browser, name }) {
+async function exercise(ctx, { binary, cli, core, driver, profile, browser, mcp, name }) {
 	const { work, values, temporary, zip, run } = ctx;
 	const folder = mkdtempSync(join(temporary, 'install-'));
 	try {
@@ -173,6 +186,13 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser, name
 			readFileSync(join(site, 'wp-includes/version.php'), 'utf8'),
 			name,
 		);
+		if (mcp) {
+			const [major, minor] = release.split('.').map((part) => Number.parseInt(part, 10));
+			assert.ok(
+				major > 6 || (major === 6 && minor >= 9),
+				'MCP requires WordPress 6.9 or later.',
+			);
+		}
 		console.log('Installed WordPress source ' + release + ' for ' + profile + '.');
 		const content = join(site, 'wp-content');
 		const extensions = join(content, 'plugins');
@@ -292,13 +312,18 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser, name
 				join(site, 'wp-includes/images/media/default.png'),
 				'--porcelain',
 			]);
-			await browserTests(ctx, {
+		}
+		if (browser || mcp) {
+			await httpTests(ctx, {
 				site,
 				origin,
 				cli,
 				extra,
 				password,
 				widgets: hosts.includes('widgets'),
+				browser,
+				mcp,
+				wp,
 			});
 			for (const host of hosts) wp(['plugin', 'is-active', plugins[host]]);
 			checkDebugLog(folder);
@@ -363,6 +388,19 @@ export async function verifyWordPress(ctx) {
 			.pop();
 		assert.ok(browser, 'Browser checks require wordpress.zip and the default php on PATH.');
 		browser.browser = true;
+	}
+	if (values.mcp) {
+		const mcp = tasks.findLast(
+			(job) =>
+				job.binary === 'php' &&
+				job.version >= 70400 &&
+				!['wp59', 'wp66'].includes(job.name),
+		);
+		assert.ok(
+			mcp,
+			'MCP requires a WordPress 6.9+ fixture and a default PHP binary at least 7.4.',
+		);
+		mcp.mcp = true;
 	}
 	for (const job of tasks) {
 		console.log(

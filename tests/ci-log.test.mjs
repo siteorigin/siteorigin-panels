@@ -17,11 +17,13 @@ test('Report the WordPress release inside each fixture and reject misplaced arch
 	assert.throws(() => coreVersion("$required_php_version = '7.4';", 'wp71'), /Missing WordPress/);
 });
 
-test('WordPress package checks report diagnostics in all three SiteOrigin plugins', () => {
+test('WordPress package checks report diagnostics in SiteOrigin plugins and MCP fixtures', () => {
 	const paths = [
 		'wp-content/plugins/siteorigin-panels/src/Layout.php',
 		'wp-content/plugins/so-widgets-bundle/src/Values.php',
 		'wp-content/plugins/siteorigin-premium/src/Value.php',
+		'wp-content/plugins/mcp-adapter/mcp-adapter.php',
+		'wp-content/mu-plugins/review.php',
 	];
 	for (const path of paths) {
 		for (const severity of ['Warning', 'Notice', 'Deprecated']) {

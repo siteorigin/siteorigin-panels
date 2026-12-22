@@ -25,6 +25,7 @@ const { values } = parseArgs({
 		fixtures: path,
 		widgets: path,
 		premium: path,
+		mcp: path,
 		panels: path,
 		php: { ...path, multiple: true },
 		profiles: path,
@@ -33,7 +34,9 @@ const { values } = parseArgs({
 	},
 });
 if (values.help) {
-	console.log('npm run ci [-- --fixtures=DIR --widgets=ZIP --premium=ZIP --panels=ZIP]');
+	console.log(
+		'npm run ci [-- --fixtures=DIR --widgets=ZIP --premium=ZIP --panels=ZIP --mcp=ZIP]',
+	);
 	console.log(
 		'  [--profiles=standalone,widgets,premium,both] [--php=BIN ...] [--browser=chromium|firefox|webkit]',
 	);
@@ -41,11 +44,12 @@ if (values.help) {
 }
 const root = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(root);
-for (const key of ['fixtures', 'widgets', 'premium', 'panels']) {
+for (const key of ['fixtures', 'widgets', 'premium', 'panels', 'mcp']) {
 	if (values[key] !== undefined) values[key] = realpathSync(values[key]);
 }
 assert.ok(
-	values.fixtures || !(values.widgets || values.premium || values.profiles || values.browser),
+	values.fixtures ||
+		!(values.widgets || values.premium || values.profiles || values.browser || values.mcp),
 	'Provide --fixtures=DIR for WordPress tests.',
 );
 if (values.browser)
