@@ -85,14 +85,32 @@ final class Excerpts {
 			if ( ! $parts ) {
 				return $text;
 			}
-			$plain = strip_shortcodes( implode( ' ', $parts ) );
-			$plain = preg_replace( '~</?(?:p|div|li|h[1-6]|br|section|article|blockquote|td|th)\b[^>]*>~i', ' ', $plain );
-			$limit = max( 0, (int) apply_filters( 'excerpt_length', 55 ) );
-			$tail  = apply_filters( 'excerpt_more', ' [&hellip;]' );
-			return wp_trim_words( str_replace( ']]>', ']]&gt;', $plain ), $limit, $tail );
+			return self::summary( strip_shortcodes( implode( ' ', $parts ) ) );
 		} finally {
 			unset( self::$reading[ $post->ID ] );
 		}
+	}
+
+	/** Prepare an independent post for the original visibility add-on.
+	 * WordPress runs wp_trim_excerpt and its third-party formatters once at 10. */
+	public static function native( \WP_Post $post ): string {
+		if ( isset( self::$reading[ $post->ID ] ) ) {
+			return '';
+		}
+		self::$reading[ $post->ID ] = true;
+		try {
+			$body = excerpt_remove_blocks( strip_shortcodes( get_the_content( '', false, $post ) ) );
+			return self::summary( function_exists( 'excerpt_remove_footnotes' ) ? excerpt_remove_footnotes( $body ) : $body );
+		} finally {
+			unset( self::$reading[ $post->ID ] );
+		}
+	}
+
+	private static function summary( string $html ): string {
+		$plain = preg_replace( '~</?(?:p|div|li|h[1-6]|br|section|article|blockquote|td|th)\b[^>]*>~i', ' ', $html );
+		$limit = max( 0, (int) apply_filters( 'excerpt_length', 55 ) );
+		$tail  = apply_filters( 'excerpt_more', ' [&hellip;]' );
+		return wp_trim_words( str_replace( ']]>', ']]&gt;', $plain ), $limit, $tail );
 	}
 
 	/** A classic builder stores the More marker inside a widget, out of core's reach. */

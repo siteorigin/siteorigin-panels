@@ -66,6 +66,23 @@ final class DocumentAccess {
 		return $text;
 	}
 
+	/** Core flattens Groups before rendering individual excerpt blocks. Remove
+	 * denied ranges from the read copy before flattening or choosing a page. */
+	public static function excerptPages( $pages, $post = null ) {
+		if ( ! $post instanceof \WP_Post || ! is_array( $pages ) || ! $pages ) {
+			return $pages;
+		}
+		$body = $post->post_content;
+		if ( count( $pages ) === 1 && false === strpos( $body, 'siteoriginPremium' ) && false === strpos( $body, '\u' ) &&
+			false === stripos( $body, '[toggle_visibility' ) ) {
+			return $pages;
+		}
+		if ( ! Sources::hasLayout( $body ) && ! metadata_exists( 'post', $post->ID, 'panels_data' ) && null === IndexPatterns::layouts( $body ) ) {
+			return $pages;
+		}
+		return Audience::pages( $pages );
+	}
+
 	/** The original visibility add-on looks up the current loop post even
 	 * when WordPress asked for a different post's automatic excerpt. */
 	private static function legacyExcerpt( $text, \WP_Post $post ) {
@@ -78,18 +95,11 @@ final class DocumentAccess {
 			return $text;
 		}
 		$active = $class::single();
-		if ( false === has_filter( 'the_content', array( $active, 'content_visibility' ) ) || ! isset( $active->premiumMeta ) ) {
+		if ( false === has_filter( 'the_content', array( $active, 'content_visibility' ) ) ) {
 			return $text;
 		}
-		$meta = $active->premiumMeta;
-		try {
-			$GLOBALS['post'] = $post;
-			$summary         = wp_trim_excerpt( '', $post );
-			return $summary === '' ? self::EMPTY_EXCERPT : $summary;
-		} finally {
-			$GLOBALS['post']     = $host;
-			$active->premiumMeta = $meta;
-		}
+		$summary = Excerpts::native( $post );
+		return $summary === '' ? self::EMPTY_EXCERPT : $summary;
 	}
 
 	public static function afterExcerpt( $text, $post = null ) {

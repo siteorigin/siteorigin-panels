@@ -72,6 +72,7 @@ class Plugin {
 		add_filter( 'get_the_excerpt', array( $this, 'generate_post_excerpt' ), 9, 2 );
 		add_filter( 'get_the_excerpt', array( DocumentAccess::class, 'fallbackExcerpt' ), 9, 2 );
 		add_filter( 'get_the_excerpt', array( DocumentAccess::class, 'afterExcerpt' ), 11, 2 );
+		add_filter( 'content_pagination', array( DocumentAccess::class, 'excerptPages' ), 10, 2 );
 		add_filter( 'body_class', array( $this, 'body_class' ) );
 		add_filter( 'siteorigin_panels_data', array( $this, 'process_panels_data' ), 5 );
 		add_filter( 'siteorigin_panels_widget_class', array( $this, 'fix_namespace_escaping' ), 5 );

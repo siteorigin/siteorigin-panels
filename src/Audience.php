@@ -173,11 +173,15 @@ final class Audience {
 
 	/** Remove whole conditional ranges, including nested and unclosed wrappers. */
 	public static function text( string $value ): string {
+		$depth = 0;
+		return self::outsideShortcodes( $value, $depth );
+	}
+
+	private static function outsideShortcodes( string $value, int &$depth ): string {
 		if ( stripos( $value, 'toggle_visibility' ) === false ||
 			! preg_match_all( '~(?<!\[)\[(/?)toggle_visibility(?=[\s/\]])[^\]]*\]~i', $value, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) ) {
-			return $value;
+			return $depth ? '' : $value;
 		}
-		$depth  = 0;
 		$cursor = 0;
 		$public = '';
 		foreach ( $matches as $match ) {
@@ -193,6 +197,51 @@ final class Audience {
 			$cursor = $offset + strlen( $tag );
 		}
 		return $depth ? $public : $public . substr( $value, $cursor );
+	}
+
+	/** Keep the same pagination and exact public bytes, including object-valued
+	 * attributes. A hidden range may open and close on different pages. */
+	public static function pages( array $pages ): array {
+		$depth      = 0;
+		$shortcodes = 0;
+		$strip      = ! shortcode_exists( 'toggle_visibility' ) || Seo::indexing() || doing_action( 'wpseo_head' );
+		foreach ( $pages as $key => $source ) {
+			if ( ! is_string( $source ) ) {
+				continue;
+			}
+			if ( $depth || false !== strpos( $source, 'siteoriginPremium' ) || false !== strpos( $source, '\u' ) ) {
+				$source = self::page( $source, $depth );
+			}
+			$pages[ $key ] = $strip ? self::outsideShortcodes( $source, $shortcodes ) : $source;
+		}
+		return $pages;
+	}
+
+	private static function page( string $source, int &$depth ): string {
+		$scan           = new \WP_Block_Parser();
+		$scan->document = $source;
+		$scan->offset   = 0;
+		$cursor         = 0;
+		$public         = '';
+		while ( $scan->offset < strlen( $source ) ) {
+			list( $kind, $name, $attrs, $start, $size ) = $scan->next_token();
+			if ( $size <= 0 || $start < $scan->offset ) {
+				break;
+			}
+			$scan->offset = $start + $size;
+			if ( $depth ) {
+				if ( 'block-opener' === $kind ) {
+					++$depth;
+				} elseif ( 'block-closer' === $kind && ! --$depth ) {
+					$cursor = $scan->offset;
+				}
+			} elseif ( 'block-closer' !== $kind && ! self::permitted( $name, $attrs['siteoriginPremium'] ?? null ) ) {
+				$public .= substr( $source, $cursor, $start - $cursor );
+				$depth   = (int) ( 'block-opener' === $kind );
+				$cursor  = $scan->offset;
+			}
+		}
+		return $depth ? $public : $public . substr( $source, $cursor );
 	}
 
 	/** Preserve dormant block settings on Group, Column and other ancestors. */
