@@ -185,4 +185,6 @@ try {
 }
 $reading = require __DIR__ . '/access/reading.php';
 $reading( $layout, $expect );
+$legacy = require __DIR__ . '/access/legacy.php';
+$legacy( $layout, $expect );
 WP_CLI::success( "$checks document access checks passed." );

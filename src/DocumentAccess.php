@@ -150,13 +150,77 @@ final class DocumentAccess {
 				! in_array( $rule['action'] ?? null, array( 'show', 'disabled', 'disable_logged_in', 'disable_logged_out' ), true ) ) {
 				return false;
 			}
-			$advanced = $rule['advanced'] ?? array();
-			if ( ! is_array( $advanced ) || ! is_array( $advanced['scheduling'] ?? array() ) || ! is_array( $advanced['user_roles'] ?? array() ) ) {
+			if ( ! self::recognized( $rule ) ) {
 				return false;
 			}
 			return false === $provider->maybe_hide_context( $rule['target'] );
 		} finally {
 			$GLOBALS['post'] = $previous;
 		}
+	}
+
+	/** An old provider can grant access only for rules it could represent.
+	 * Missing dates and partial imports must not turn into a public layout. */
+	private static function recognized( array $rule ): bool {
+		$advanced = $rule['advanced'] ?? array();
+		if ( ! is_array( $advanced ) ) {
+			return false;
+		}
+		$schedule = $advanced['scheduling'] ?? array();
+		if ( ! is_array( $schedule ) ) {
+			return false;
+		}
+		$login = in_array( $rule['action'], array( 'disable_logged_in', 'disable_logged_out' ), true );
+		$dates = array_filter( array( $schedule['toggle_date_from'] ?? '', $schedule['toggle_date_to'] ?? '' ) );
+		if ( count( $dates ) === 2 ) {
+			foreach ( $dates as $date ) {
+				if ( ! is_string( $date ) || strpos( $date, "\0" ) !== false ) {
+					return false;
+				}
+				$parsed = date_parse( $date );
+				// The original provider appends its own clock and time zone.
+				if ( $parsed['error_count'] || $parsed['warning_count'] || ! $parsed['year'] || ! $parsed['month'] || ! $parsed['day'] ||
+					false !== $parsed['hour'] || ! empty( $parsed['is_localtime'] ) || ! empty( $parsed['relative'] ) ) {
+					return false;
+				}
+			}
+			foreach ( array( 'toggle_time_from', 'toggle_time_to' ) as $key ) {
+				if ( ! empty( $schedule[ $key ] ) && ( ! is_string( $schedule[ $key ] ) || strpos( $schedule[ $key ], "\0" ) !== false || false === strtotime( $schedule[ $key ] ) ) ) {
+					return false;
+				}
+			}
+		} elseif ( $dates && ! $login ) {
+			return false;
+		}
+		if ( $login ) {
+			return true;
+		}
+		if ( $rule['action'] === 'show' && empty( $advanced['user_roles'] ) ) {
+			return count( $dates ) === 2;
+		}
+		return self::originalForm( $rule, $advanced );
+	}
+
+	/** Premium 1 saved a single role as a string or several as a flat list.
+	 * Its reader used a different format. Match the historical decision for
+	 * a complete original record, never a revised or ambiguous selection. */
+	private static function originalForm( array $rule, array $advanced ): bool {
+		$values = $advanced['user_roles'] ?? '';
+		if ( ! is_string( $values ) && ! is_array( $values ) && false !== $values ) {
+			return false;
+		}
+		if ( is_array( $values ) ) {
+			foreach ( $values as $index => $role ) {
+				if ( ! is_int( $index ) || ! is_string( $role ) || trim( $role ) === '' ) {
+					return false;
+				}
+			}
+		}
+		if ( array_key_exists( 'siteorigin_role_policy', $rule ) ) {
+			return $rule['siteorigin_role_policy'] === 'original';
+		}
+		$copied = $rule['content'] ?? null;
+		return array_key_exists( 'user_roles', $advanced ) && isset( $advanced['scheduling'] ) && array_key_exists( 'redirect', $rule ) &&
+			is_array( $copied ) && ! array_diff( array( 'content_type', 'message_tinymce', 'message_builder' ), array_keys( $copied ) );
 	}
 }
