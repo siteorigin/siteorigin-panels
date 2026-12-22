@@ -1,5 +1,6 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
 import { entityOrders, orderForBlock } from './block-order.ts';
+import { QuickAdd } from './block-insert.tsx';
 import { inMode, layoutEditingMode, permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
@@ -379,21 +380,6 @@ function LayoutBlock({ attributes, setAttributes, clientId, toggleSelection, con
 				</EditingContext.Provider>
 			</PostContext.Provider>
 		</div>
-	);
-}
-
-function QuickAdd() {
-	const Entry = wp.editor?.PluginMoreMenuItem || wp.editPost?.PluginMoreMenuItem;
-	if (!Entry || !wp.data.select('core/block-editor')) return null;
-	return (
-		<Entry
-			icon={<Icon name="logo" size={20} />}
-			onClick={() =>
-				wp.data.dispatch('core/block-editor').insertBlocks(wp.blocks.createBlock(blockName))
-			}
-		>
-			{wp.i18n.__('Add SiteOrigin Layout', 'siteorigin-panels')}
-		</Entry>
 	);
 }
 

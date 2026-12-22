@@ -4,6 +4,7 @@
  */
 import './browser/editor-roundtrip.mjs';
 import './browser/editor-conversion.mjs';
+import './browser/editor-insertion.mjs';
 import './browser/editor-authoring.mjs';
 import './browser/editor-drag.mjs';
 import './browser/editor-panes.mjs';

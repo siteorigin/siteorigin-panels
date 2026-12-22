@@ -4,6 +4,8 @@
 
 In the block editor, insert **SiteOrigin Layout**. Start with a column preset, choose a layout, or import a JSON export. In a classic page, open Page Builder. When the page already has classic content, review the import before saving. The classic import reads the original source unless the visual editor has unsaved changes.
 
+With quick add enabled, the **Add SiteOrigin Layout** button appears on an empty post or page. You can also use **Add SiteOrigin Layout** from WordPress’s **Options** menu, under **Panels** in recent versions. The menu follows the usual block insertion point. To insert inside a Group, select a block in that Group first. A locked Group can prevent insertion.
+
 When you open a block page in Classic, **Use existing content** can bring its blocks into a WordPress **Block** widget. Keep that widget for live content such as Latest Posts. A static copy cannot show new posts automatically. If the page already includes a SiteOrigin Layout, open it in the block editor or review the options in **Tools → Page Builder**. The import leaves the Layout and its surrounding blocks in place.
 
 If the HTML contains a saved Page Builder layout, **Use existing content** checks whether the entire page can be recovered. **Keep the original HTML together** is selected by default. To inspect the structure, expand the row and widget outline. Choose **Recover rows and widgets** and **Import layout** to edit the recovered rows. Review any warnings about static copies or missing widget settings. You can undo the import. Mixed pages stay together so that surrounding content is preserved.
