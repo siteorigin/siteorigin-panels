@@ -4,6 +4,7 @@ namespace SiteOrigin\Panels;
 /** Keep the existing option names, including read-through for pre-2.0 sites. */
 class Settings {
 	const OPTION     = 'siteorigin_panels_settings';
+	const BUNDLED    = 'siteorigin_panels_is_using_bundled';
 	const TITLE_HTML = '<h3 class="widget-title">{{title}}</h3>';
 	private $values;
 	public $fields         = array();
@@ -17,7 +18,7 @@ class Settings {
 		add_filter( 'siteorigin_panels_settings_fields', array( $this, 'settings_fields' ) );
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
-		foreach ( array( self::OPTION, 'siteorigin_panels_display', 'siteorigin_panels_post_types', 'siteorigin_panels_initial_version' ) as $key ) {
+		foreach ( array( self::OPTION, self::BUNDLED, 'siteorigin_panels_display', 'siteorigin_panels_post_types', 'siteorigin_panels_initial_version' ) as $key ) {
 			foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
 				add_action( $hook . $key, array( $this, 'clear_cache' ) );
 			}
@@ -122,15 +123,20 @@ class Settings {
 	/** Read the raw options together. Apply filters only when each value is used. */
 	public static function prime() {
 		if ( function_exists( 'wp_prime_option_caches' ) && ! wp_installing() && ! wp_suspend_cache_addition() ) {
-			wp_prime_option_caches(
-				array(
-					CssMode::MARKER,
-					CssMode::OPTION,
-					self::OPTION,
-					'siteorigin_panels_initial_version',
-					'siteorigin_panels_active_version',
-				)
+			$keys = array(
+				CssMode::MARKER,
+				CssMode::OPTION,
+				self::OPTION,
+				self::BUNDLED,
+				'siteorigin_panels_initial_version',
+				'siteorigin_panels_active_version',
 			);
+			// Premium checks its add-ons later on plugins_loaded, including
+			// sites that never saved a selection. Cache that lookup in this batch.
+			if ( defined( 'SITEORIGIN_PREMIUM_VERSION' ) ) {
+				$keys[] = 'siteorigin_premium_active';
+			}
+			wp_prime_option_caches( $keys );
 		}
 	}
 
@@ -185,7 +191,7 @@ class Settings {
 		$values['use-classic']      = is_string( $first ) && $first !== '' ? version_compare( $first, '3.0', '<' ) : $saved !== null;
 		$values['add-widget-class'] = apply_filters( 'siteorigin_panels_default_add_widget_class', true );
 		$values['affiliate-id']     = apply_filters( 'siteorigin_panels_affiliate_id', false );
-		$values['bundled-widgets']  = (bool) get_option( 'siteorigin_panels_is_using_bundled', false );
+		$values['bundled-widgets']  = (bool) get_option( self::BUNDLED, false );
 		if ( $saved ) {
 			$values['mobile-cell-margin']                 = $saved['margin-bottom'] ?? 30;
 			$values['live-editor-quick-link-close-after'] = false;

@@ -18,14 +18,32 @@ $expect   = static function ( $ok, $name ) use ( &$checks ) {
 $settings = Settings::single();
 $save     = get_option( Settings::OPTION, null );
 $first    = get_option( 'siteorigin_panels_initial_version', null );
+$legacy   = 'siteorigin_panels_is_using_bundled';
+$bundled  = get_option( $legacy, null );
 $theme    = get_theme_support( 'siteorigin-panels' );
 $owner    = get_current_user_id();
 $globals  = array( $_POST, $_GET, $GLOBALS['pagenow'] );
 try {
 	delete_option( Settings::OPTION );
 	add_theme_support( 'siteorigin-panels' );
+	delete_option( $legacy );
 	$settings->clear_cache();
 	$expect( is_array( $settings->get() ), 'Boolean theme support' );
+	$expect( $settings->get( 'bundled-widgets' ) === false, 'Do not enable old widgets on a fresh site.' );
+	add_option( $legacy, '1', '', false );
+	$expect( $settings->get( 'bundled-widgets' ) === true, 'Newly recorded legacy widget use must invalidate cached defaults.' );
+	if ( function_exists( 'wp_prime_option_caches' ) && ! wp_installing() && ! wp_suspend_cache_addition() ) {
+		wp_cache_delete( $legacy, 'options' );
+		Settings::prime();
+		$queries = $GLOBALS['wpdb']->num_queries;
+		$expect( get_option( $legacy ) === '1' && $GLOBALS['wpdb']->num_queries === $queries, 'Read the legacy widget preference with the other settings.' );
+	}
+	update_option( $legacy, '0' );
+	$expect( $settings->get( 'bundled-widgets' ) === false, 'A changed legacy widget preference took effect too late.' );
+	update_option( $legacy, '1' );
+	$expect( $settings->get( 'bundled-widgets' ) === true, 'The enabled legacy preference did not apply.' );
+	delete_option( $legacy );
+	$expect( $settings->get( 'bundled-widgets' ) === false, 'Deleted legacy preferences must stop affecting the same request.' );
 	add_theme_support( 'siteorigin-panels', null );
 	$settings->clear_cache();
 	$expect( $settings->get( 'margin-bottom' ) === 30, 'Theme support with a null argument' );
@@ -154,6 +172,7 @@ try {
 	foreach ( array(
 		Settings::OPTION                    => $save,
 		'siteorigin_panels_initial_version' => $first,
+		$legacy                             => $bundled,
 	) as $name => $value ) {
 		$value === null ? delete_option( $name ) : update_option( $name, $value );
 	}
