@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T04:40:45+00:00\n"
+"POT-Creation-Date: 2026-12-22T04:52:10+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -210,15 +210,15 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:300
+#: src/BlockSpans.php:298
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:314
+#: src/BlockSpans.php:312
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:325
+#: src/BlockSpans.php:323
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
@@ -1951,19 +1951,19 @@ msgstr ""
 msgid "The document changed after preparation. Undo other plugin conversions in reverse order and review any newer edits."
 msgstr ""
 
-#: src/Rollback.php:194
+#: src/Rollback.php:228
 msgid "This document changed. Review it again."
 msgstr ""
 
-#: src/Rollback.php:200
+#: src/Rollback.php:234
 msgid "The original could not be backed up. No block was changed."
 msgstr ""
 
-#: src/Rollback.php:206
+#: src/Rollback.php:240
 msgid "The database rejected the change or another writer saved first. Review the latest content."
 msgstr ""
 
-#: src/Rollback.php:209
+#: src/Rollback.php:243
 msgid "The original was restored but the downgrade snapshot could not be removed."
 msgstr ""
 
