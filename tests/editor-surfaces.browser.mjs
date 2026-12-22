@@ -15,6 +15,7 @@ import { checkClassicFlex } from './browser/editor-flex.mjs';
 import { checkHeadings } from './browser/editor-headings.mjs';
 import { checkSliders } from './browser/editor-slider.mjs';
 import { checkPaneInputs } from './browser/editor-pane-inputs.mjs';
+import { checkFooter } from './browser/editor-footer.mjs';
 import { checkIsolation } from './browser/editor-isolation.mjs';
 import { checkHidden } from './browser/editor-nested.mjs';
 import { checkOlderPremium, checkStyles } from './browser/editor-styles.mjs';
@@ -84,6 +85,14 @@ if (process.env.WP_TEST_EDITOR_PANE_INPUTS === '1')
 		{ skip, timeout: 180000 },
 		checkPaneInputs,
 	);
+
+if (process.env.WP_TEST_EDITOR_FOOTER === '1')
+	for (const location of ['header', 'footer', 'auto'])
+		test(
+			'Late footer layouts load their assets with CSS location ' + location,
+			{ skip, timeout: 120000 },
+			(t) => checkFooter(t, location),
+		);
 
 if (process.env.WP_TEST_EDITOR_ISOLATION === '1')
 	test(

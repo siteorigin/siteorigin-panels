@@ -57,9 +57,14 @@ trait LayoutStyles {
 		}
 		$id = $this->canonicalize_layout_id( $post_id );
 		if ( ! isset( $this->inline_css[ $id ] ) && ( $this->printed[ $id ] ?? null ) === $css ) {
-			return false;
+			// A head pass can print the rules before a late widget or block
+			// first asks for the measurement script. Schedule just its assets.
+			if ( ! did_action( 'wp_footer' ) || ! self::lateAssetsPending() ) {
+				return false;
+			}
+		} else {
+			$this->inline_css[ $id ] = $css;
 		}
-		$this->inline_css[ $id ] = $css;
 		if ( doing_action( 'wp_footer' ) ) {
 			$priority = $GLOBALS['wp_filter']['wp_footer']->current_priority();
 			if ( $priority === PHP_INT_MAX ) {
@@ -69,6 +74,14 @@ trait LayoutStyles {
 			return false;
 		}
 		return did_action( 'wp_footer' ) > 0;
+	}
+
+	private static function lateAssetsPending(): bool {
+		$handle = 'siteorigin-panels-front';
+		return did_action( 'wp_print_footer_scripts' ) && (
+			( ! wp_style_is( $handle, 'done' ) && wp_style_is( $handle, 'enqueued' ) ) ||
+			( ! wp_script_is( $handle, 'done' ) && wp_script_is( $handle, 'enqueued' ) )
+		);
 	}
 
 	/** Raw CSS is useful in editor frames and AJAX responses. Reading it leaves the queue intact. */
@@ -92,14 +105,10 @@ trait LayoutStyles {
 		$batch            = $layout === null ? $this->inline_css : array_intersect_key( $this->inline_css, array( $layout => true ) );
 		$this->inline_css = array_diff_key( $this->inline_css, $batch );
 		$css              = $this->rawCss( $batch );
-		if ( $css === '' ) {
+		if ( $css === '' && ( $location !== 'footer' || ! self::lateAssetsPending() ) ) {
 			return '';
 		}
-		$number                      = ( $this->sequence[ $location ] ?? 0 ) + 1;
-		$this->sequence[ $location ] = $number;
-		$id                          = 'siteorigin-panels-layouts-' . $location . ( $number > 1 ? '-' . $number : '' );
-		$markup                      = '<style media="all" id="' . esc_attr( $id ) . '">' . $css . '</style>';
-		$assets                      = '';
+		$assets = '';
 		if ( $location === 'footer' && did_action( 'wp_print_footer_scripts' ) ) {
 			// A returned string can be discarded. Only a real print can consume a global asset.
 			$assets = Html::capture(
@@ -122,6 +131,13 @@ trait LayoutStyles {
 				}
 			);
 		}
+		if ( $css === '' ) {
+			return $assets;
+		}
+		$number                      = ( $this->sequence[ $location ] ?? 0 ) + 1;
+		$this->sequence[ $location ] = $number;
+		$id                          = 'siteorigin-panels-layouts-' . $location . ( $number > 1 ? '-' . $number : '' );
+		$markup                      = '<style media="all" id="' . esc_attr( $id ) . '">' . $css . '</style>';
 		if ( ! $capture ) {
 			$this->printed = $batch + $this->printed;
 		}

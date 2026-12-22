@@ -2,6 +2,7 @@
 /** Run the real WordPress footer hook with independent style and script queues. */
 use SiteOrigin\Panels\Html;
 use SiteOrigin\Panels\Renderer;
+use SiteOrigin\Panels\Styles;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'This test requires a local site and an administrator.' );
@@ -104,6 +105,56 @@ try {
 	$expect( count( $ids[1] ) === 5 && count( array_unique( $ids[1] ) ) === 5, 'Style IDs must stay unique.' );
 	$expect( ! $renderer->pending_css(), 'Unused CSS remained after the footer.' );
 	$expect( strpos( $renderer->render( 'after', true, $doc ), '/* Layout after */' ) !== false, 'Layout after the hook did not return CSS.' );
+
+	// A template can preload style rules in the head but wait until a late
+	// widget area to render the markup that first enqueues the stretch script.
+	foreach ( array( 20, 100, PHP_INT_MAX ) as $priority ) {
+		$GLOBALS['wp_filter']['wp_footer'] = new WP_Hook();
+		$GLOBALS['wp_actions']             = $actions;
+		$GLOBALS['wp_styles']              = clone $styles;
+		$GLOBALS['wp_scripts']             = clone $scripts;
+		$late                              = new Renderer();
+		Styles::register_scripts();
+		$late->queueStyles( 'seaside', $doc );
+		$head = Html::capture(
+			static function () use ( $late, $priority ) {
+				// One theme preloads just the rules. Another also loads the sheet.
+				if ( 100 !== $priority ) {
+					$late->enqueueAssets();
+					wp_print_styles( 'siteorigin-panels-front' );
+				}
+				$late->print_inline_css();
+			}
+		);
+		$expect( 1 === substr_count( $head, '/* Layout seaside */' ) && ! wp_script_is( 'siteorigin-panels-front', 'enqueued' ), 'The header should only prepare layout styles.' );
+		add_action( 'wp_footer', array( $late, 'print_inline_css' ), 19 );
+		add_action(
+			'wp_footer',
+			static function () {
+				$GLOBALS['wp_actions']['wp_print_footer_scripts'] = 1;
+			},
+			20
+		);
+		add_action(
+			'wp_footer',
+			static function () use ( $late, $doc, $priority ) {
+				if ( PHP_INT_MAX === $priority ) {
+					// A discarded string cannot consume the script for the next render.
+					$late->render( 'seaside', true, $doc );
+				}
+				echo $late->render( 'seaside', true, $doc );
+			},
+			$priority
+		);
+		$footer = Html::capture(
+			static function () {
+				do_action( 'wp_footer' );
+			}
+		);
+		$expect( 1 === substr_count( $footer, 'id="pl-seaside"' ) && false === strpos( $footer, 'siteorigin-panels-layouts-footer' ), "Unchanged head styles printed again at $priority." );
+		$expect( 1 === substr_count( $footer, '/assets/front.js' ), "A preloaded layout lost its stretch script at $priority." );
+		$expect( 1 === substr_count( $head . $footer, 'siteorigin-panels-front-css' ), "A preloaded layout lost or repeated its stylesheet at $priority." );
+	}
 	WP_CLI::success( "$checks late stylesheet checks passed." );
 } finally {
 	$GLOBALS['wp_filter']['wp_footer'] = $hook;
