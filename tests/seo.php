@@ -200,6 +200,8 @@ try {
 		$service = new SEOPress\Services\ContentAnalysis\GetContent();
 		$expect( ! empty( $service->getMatches( $words, array( 'sugarbirds' ) ) ), 'SEOPress did not find the text-only keyword.' );
 	}
+	$sharing = require __DIR__ . '/access/sharing.php';
+	$sharing( $doc, $make, $expect );
 	$expect( $before === Documents::read( $classic ), 'Indexing touched the saved document.' );
 	WP_CLI::success( "$checks SEO and analysis checks passed. Active integrations " . ( implode( ', ', array_keys( array_filter( $provider ) ) ) ?: 'none' ) . '.' );
 } finally {

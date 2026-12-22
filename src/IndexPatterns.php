@@ -12,8 +12,24 @@ final class IndexPatterns {
 	private $remaining = self::MAX_BYTES;
 	private $visits    = 0;
 	private $found     = false;
+	private $identify  = false;
 	private $inspect   = false;
 	private $withheld  = false;
+
+	/** A hidden Group can contain the only reference to a Layout. Inspect
+	 * published patterns for ownership without returning any of their text. */
+	public static function hasLayout( string $body ): bool {
+		if ( Sources::hasLayout( $body ) ) {
+			return true;
+		}
+		if ( ! preg_match( '~<!--\s+wp:(?:core/)?block\s~', $body ) ) {
+			return false;
+		}
+		$reader           = new self();
+		$reader->identify = true;
+		$reader->read( $body, array(), 0 );
+		return $reader->found;
+	}
 
 	/** A social preview is shared. Do not let it run an automatic excerpt
 	 * through a visitor-specific block or a protected pattern reference. */
@@ -43,6 +59,9 @@ final class IndexPatterns {
 			return array();
 		}
 		$this->found = $this->found || Sources::hasLayout( $source );
+		if ( $this->identify && $this->found ) {
+			return array();
+		}
 		return $this->expand( parse_blocks( $source ), $path, $depth );
 	}
 
@@ -60,6 +79,9 @@ final class IndexPatterns {
 
 	private function expand( array $blocks, array $path, int $depth ): array {
 		foreach ( $blocks as $index => $block ) {
+			if ( $this->identify && $this->found ) {
+				break;
+			}
 			$name       = $block['blockName'] ?? null;
 			$restricted = Audience::blockRestricted( $block['attrs'] ?? null );
 			if ( $this->inspect && ( $this->withheld || $depth >= Layout::MAX_DEPTH || $restricted || Audience::contains( $block['attrs'] ?? array() ) ) ) {
@@ -67,7 +89,7 @@ final class IndexPatterns {
 				break;
 			}
 			// A group rule covers every descendant, including native text and media.
-			if ( $depth >= Layout::MAX_DEPTH || $restricted ) {
+			if ( $depth >= Layout::MAX_DEPTH || ( ! $this->identify && $restricted ) ) {
 				$blocks[ $index ] = self::slot();
 			} elseif ( $name === 'core/block' ) {
 				$blocks[ $index ] = $this->reference( (array) ( $block['attrs'] ?? array() ), $path, $depth );
@@ -86,7 +108,7 @@ final class IndexPatterns {
 		}
 		$pattern = get_post( $id );
 		if ( ! $pattern || $pattern->post_type !== 'wp_block' || $pattern->post_status !== 'publish' ||
-			$pattern->post_password !== '' || Audience::document( $id ) ) {
+			$pattern->post_password !== '' || ( ! $this->identify && Audience::document( $id ) ) ) {
 			$this->withheld = true;
 			return self::slot();
 		}

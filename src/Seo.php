@@ -10,11 +10,13 @@ final class Seo {
 	}
 
 	public static function register() {
+		add_filter( 'siteorigin_premium_shared_source_restricted', array( SharedDescriptions::class, 'restricted' ), 10, 3 );
 		$providers = Compatibility::seo();
 		if ( ! in_array( true, $providers, true ) && ! function_exists( 'yoast_wpseo_video_seo_init' ) ) {
 			return;
 		}
 		require_once __DIR__ . '/seo-compat.php';
+		add_action( 'template_redirect', array( SharedDescriptions::class, 'singular' ), 3 );
 		if ( $providers['yoast'] ) {
 			add_filter( 'wpseo_sitemap_content_before_parse_html_images', array( ImageSitemaps::class, 'withoutMirrors' ) );
 			add_filter( 'wpseo_sitemap_urlimages', 'siteorigin_yoast_sitemap_images_compat', 10, 2 );
