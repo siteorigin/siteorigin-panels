@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T05:01:08+00:00\n"
+"POT-Creation-Date: 2026-12-22T05:12:21+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -202,7 +202,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:401
+#: src/Blocks.php:404
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -433,78 +433,78 @@ msgid "This source is private. A conversion draft is unpublished. Choose Private
 msgstr ""
 
 #. translators: %s is the original post title.
-#: src/Conversion.php:224
+#: src/Conversion.php:219
 #, php-format
 msgid "%s (conversion draft)"
 msgstr ""
 
-#: src/Conversion.php:252
-#: src/Conversion.php:477
+#: src/Conversion.php:247
+#: src/Conversion.php:472
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:255
-#: src/Conversion.php:480
+#: src/Conversion.php:250
+#: src/Conversion.php:475
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
-#: src/Conversion.php:286
+#: src/Conversion.php:281
 msgid "The draft could not retain the original page visibility rules."
 msgstr ""
 
-#: src/Conversion.php:329
+#: src/Conversion.php:324
 msgid "One of the nested layouts needs to be recovered."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:333
+#: src/Conversion.php:328
 #, php-format
 msgid "The widget %s is unavailable. Its settings will be kept in layout formats."
 msgstr ""
 
-#: src/Conversion.php:335
+#: src/Conversion.php:330
 msgid "A SiteOrigin shortcode contains widget settings. The readable copy omits those settings. Keep the layout to preserve the live widget."
 msgstr ""
 
 #. translators: %s is a WordPress widget class name.
-#: src/Conversion.php:340
+#: src/Conversion.php:335
 #, php-format
 msgid "The widget %s has no static content. Its live output requires the widget plugin."
 msgstr ""
 
-#: src/Conversion.php:363
+#: src/Conversion.php:358
 msgid "The page has changed since you reviewed it. Review the latest version first."
 msgstr ""
 
-#: src/Conversion.php:366
+#: src/Conversion.php:361
 msgid "This conversion is unavailable for the selected page."
 msgstr ""
 
-#: src/Conversion.php:369
+#: src/Conversion.php:364
 msgid "This action requires a separate draft for review."
 msgstr ""
 
-#: src/Conversion.php:372
+#: src/Conversion.php:367
 msgid "Another user is editing this page."
 msgstr ""
 
-#: src/Conversion.php:375
+#: src/Conversion.php:370
 msgid "Restore must be applied to the original page."
 msgstr ""
 
-#: src/Conversion.php:378
+#: src/Conversion.php:373
 msgid "This document has widgets without a static equivalent. Keep them in a layout instead."
 msgstr ""
 
-#: src/Conversion.php:383
+#: src/Conversion.php:378
 msgid "You cannot create a draft of this post type."
 msgstr ""
 
-#: src/Conversion.php:425
+#: src/Conversion.php:420
 msgid "There is no readable static content to save."
 msgstr ""
 
-#: src/Conversion.php:473
+#: src/Conversion.php:468
 msgid "Another save operation changed the conversion draft. The draft was discarded and the source page was kept."
 msgstr ""
 
@@ -766,7 +766,7 @@ msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
 #: src/Documents.php:120
-#: src/ReviewedContent.php:48
+#: src/ReviewedContent.php:61
 msgid "You cannot change this document."
 msgstr ""
 
@@ -1915,7 +1915,7 @@ msgstr ""
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/ReviewedContent.php:233
+#: src/ReviewedContent.php:260
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
@@ -2497,6 +2497,110 @@ msgstr ""
 msgid "Empty layout"
 msgstr ""
 
+#: assets/editor.js:1
+msgid "Save all changes to this page when you apply."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Save all changes now"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Dismiss"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Loading…"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "An extension could not load its controls. Your layout is unchanged."
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:2
+#: assets/editor.js:4
+#: assets/editor.js:6
+msgid "Cancel"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:6
+msgid "Duplicate widget"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:6
+msgid "Duplicate row"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Create a copy with these settings. The original stays unchanged."
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:6
+msgid "Delete widget"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:6
+msgid "Delete row"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Delete this widget?"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Delete this row and all its widgets?"
+msgstr ""
+
+#: assets/editor.js:1
+#: assets/editor.js:6
+msgid "Delete"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Any changes in this dialog will be discarded."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Change who can see this content?"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Copy anyway"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Move anyway"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "This copy leaves out visibility rules inherited from its parents. Pasting it elsewhere could make this content visible to more people."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "The destination does not have the same visibility rules. More people may be able to see this content after you save."
+msgstr ""
+
+#. translators: %d: Row number, starting at 1.
+#: assets/editor.js:1
+#, js-format
+msgid "Row %d"
+msgstr ""
+
+#. translators: %d: Column number within the row, starting at 1.
+#: assets/editor.js:1
+#, js-format
+msgid "Column %d"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Add SiteOrigin Layout"
+msgstr ""
+
 #: assets/editor.js:2
 #: assets/editor.js:6
 msgid "Edit widget"
@@ -2504,105 +2608,6 @@ msgstr ""
 
 #: assets/editor.js:2
 msgid "This layout could not be read."
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Save all changes to this page when you apply."
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Save all changes now"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Dismiss"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Loading…"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "An extension could not load its controls. Your layout is unchanged."
-msgstr ""
-
-#: assets/editor.js:2
-#: assets/editor.js:4
-#: assets/editor.js:6
-msgid "Cancel"
-msgstr ""
-
-#: assets/editor.js:2
-#: assets/editor.js:6
-msgid "Duplicate widget"
-msgstr ""
-
-#: assets/editor.js:2
-#: assets/editor.js:6
-msgid "Duplicate row"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Create a copy with these settings. The original stays unchanged."
-msgstr ""
-
-#: assets/editor.js:2
-#: assets/editor.js:6
-msgid "Delete widget"
-msgstr ""
-
-#: assets/editor.js:2
-#: assets/editor.js:6
-msgid "Delete row"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Delete this widget?"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Delete this row and all its widgets?"
-msgstr ""
-
-#: assets/editor.js:2
-#: assets/editor.js:6
-msgid "Delete"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Any changes in this dialog will be discarded."
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Change who can see this content?"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Copy anyway"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "Move anyway"
-msgstr ""
-
-#: assets/editor.js:2
-msgid "This copy leaves out visibility rules inherited from its parents. Pasting it elsewhere could make this content visible to more people."
-msgstr ""
-
-#: assets/editor.js:2
-msgid "The destination does not have the same visibility rules. More people may be able to see this content after you save."
-msgstr ""
-
-#. translators: %d: Row number, starting at 1.
-#: assets/editor.js:2
-#, js-format
-msgid "Row %d"
-msgstr ""
-
-#. translators: %d: Column number within the row, starting at 1.
-#: assets/editor.js:2
-#, js-format
-msgid "Column %d"
 msgstr ""
 
 #: assets/editor.js:2
@@ -4303,10 +4308,6 @@ msgstr ""
 
 #: assets/editor.js:6
 msgid "Open live editor"
-msgstr ""
-
-#: assets/editor.js:6
-msgid "Add SiteOrigin Layout"
 msgstr ""
 
 #: assets/editor.js:6
