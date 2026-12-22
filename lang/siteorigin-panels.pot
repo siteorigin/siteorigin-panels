@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T02:50:12+00:00\n"
+"POT-Creation-Date: 2026-12-22T03:43:58+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -196,10 +196,6 @@ msgstr ""
 
 #: src/BlockCopies.php:85
 msgid "A user who can save the original widget markup must restore this layout."
-msgstr ""
-
-#: src/BlockCopies.php:164
-msgid "A save filter would have changed the page content. Check the blocks in the editor before refreshing."
 msgstr ""
 
 #: src/BlockInputs.php:12
@@ -491,17 +487,21 @@ msgid "%s (conversion draft)"
 msgstr ""
 
 #: src/Conversion.php:329
-#: src/Conversion.php:387
+#: src/Conversion.php:396
 msgid "WordPress could not keep the draft status and page protection. The copy was discarded."
 msgstr ""
 
 #: src/Conversion.php:333
-#: src/Conversion.php:390
+#: src/Conversion.php:399
 msgid "The draft could not keep the original language in a separate translation group. The copy was discarded."
 msgstr ""
 
 #: src/Conversion.php:350
 msgid "The draft could not retain the original page visibility rules."
+msgstr ""
+
+#: src/Conversion.php:392
+msgid "Another save operation changed the conversion draft. The draft was discarded and the source page was kept."
 msgstr ""
 
 #. translators: %d is the number of separate Widgets Bundle blocks in this document.
@@ -773,35 +773,35 @@ msgstr ""
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:169
+#: src/Documents.php:178
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/Documents.php:174
+#: src/Documents.php:183
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:204
+#: src/Documents.php:217
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:233
+#: src/Documents.php:241
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:237
+#: src/Documents.php:245
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:245
+#: src/Documents.php:253
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:254
+#: src/Documents.php:262
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:261
+#: src/Documents.php:269
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -1907,6 +1907,10 @@ msgstr ""
 #: src/Preferences.php:239
 #: assets/editor.js:6
 msgid "Save changes"
+msgstr ""
+
+#: src/ReviewedContent.php:48
+msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
 #: src/Revisions.php:86
