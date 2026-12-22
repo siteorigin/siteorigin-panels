@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T03:43:58+00:00\n"
+"POT-Creation-Date: 2026-12-22T03:52:09+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -202,7 +202,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:409
+#: src/Blocks.php:401
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -762,6 +762,7 @@ msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
 #: src/Documents.php:119
+#: src/ReviewedContent.php:51
 msgid "You cannot change this document."
 msgstr ""
 
@@ -769,39 +770,36 @@ msgstr ""
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:159
+#: src/Documents.php:164
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:178
-msgid "The page changed during conversion. Review the latest version first."
-msgstr ""
-
-#: src/Documents.php:183
+#: src/Documents.php:203
+#: src/Documents.php:206
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:217
+#: src/Documents.php:233
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:241
+#: src/Documents.php:262
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:245
+#: src/Documents.php:266
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:253
+#: src/Documents.php:274
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:262
+#: src/Documents.php:283
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:269
+#: src/Documents.php:290
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -1531,7 +1529,7 @@ msgstr ""
 msgid "Could not update the readable copy of this layout."
 msgstr ""
 
-#: src/Mirror.php:38
+#: src/Mirror.php:41
 msgid "WordPress could not update the readable copy."
 msgstr ""
 
@@ -1909,7 +1907,11 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: src/ReviewedContent.php:48
+#: src/ReviewedContent.php:30
+msgid "The page changed during conversion. Review the latest version first."
+msgstr ""
+
+#: src/ReviewedContent.php:117
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
