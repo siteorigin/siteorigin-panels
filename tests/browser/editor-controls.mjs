@@ -506,6 +506,160 @@ test(
 );
 
 test(
+	'Classic setup notifies ready listeners about the post before nested forms',
+	{ skip, timeout: 40000 },
+	async (t) => {
+		const page = await session(t);
+		await page.addInitScript(() => {
+			document.addEventListener('DOMContentLoaded', () => {
+				if (!document.querySelector('[data-so-post]')) return;
+				const nested = document.createElement('div');
+				nested.id = 'sample-layout';
+				nested.dataset.soBuilder = '';
+				nested.dataset.soNested = '';
+				const field = document.createElement('textarea');
+				field.hidden = true;
+				field.disabled = true;
+				field.name = 'test[layout]';
+				field.value = 'false';
+				nested.append(field);
+				document.body.prepend(nested);
+				const trace = (window.setupTrace = { events: [], errors: [] });
+				window.jQuery(($) => {
+					wp.hooks.addAction(
+						'siteorigin.panels.extensionError',
+						'siteorigin-tests/setup',
+						(error, name) => {
+							if (error.message === 'Example listener') trace.errors.push(name);
+						},
+					);
+					$(document).one('before_panels_setup', (_, view) => {
+						trace.events.push(['before', !!view.el.closest('[data-so-post]')]);
+						throw Error('Example listener');
+					});
+					$(document).one('panels_setup', (_, view, api) => {
+						trace.events.push([
+							'first',
+							view === window.soPanelsBuilderView,
+							api === window.SiteOriginPanels,
+							view.currentData,
+						]);
+						throw Error('Example listener');
+					});
+					$(document).on('panels_setup', (_, view) => {
+						if (view.el.closest('#sample-layout')) trace.events.push(['nested']);
+					});
+				});
+			});
+		});
+		const board = await draft(page);
+		await page.waitForFunction(() =>
+			window.setupTrace?.events.some(([type]) => type === 'nested'),
+		);
+		assert.deepEqual(await page.evaluate(() => window.setupTrace), {
+			events: [['before', true], ['first', true, true, ''], ['nested']],
+			errors: ['before_panels_setup', 'panels_setup'],
+		});
+		await control(board, 'One column').click();
+		assert.equal((await layout(page)).grids.length, 1);
+		assert.equal(await page.locator('#sample-layout textarea').isDisabled(), true);
+	},
+);
+
+test(
+	'Extension layout positions insert before and after the current page in both editors',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t);
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			if (block) await insert(page);
+			await page.evaluate(() => {
+				window.siteoriginPanels.events.once('row_added', (_, owner) => {
+					window.targetBuilder = owner;
+				});
+			});
+			await control(board, 'One column').click();
+			await page.waitForFunction(() => !!window.targetBuilder);
+			const load = async (title, position) => {
+				await page.evaluate(
+					({ title, position }) => {
+						const model = window.targetBuilder.model;
+						const value = {
+							grids: [{ label: title, cells: 1 }],
+							grid_cells: [{ grid: 0, weight: 1 }],
+							widgets: [
+								{
+									title,
+									text: 'Walk to ' + title,
+									panels_info: {
+										id: 0,
+										grid: 0,
+										cell: 0,
+										class: 'WP_Widget_Text',
+										widget_id: 'trail',
+										labels: { fr: {}, en: { 0: title }, ar: [] },
+									},
+								},
+							],
+						};
+						model.loadPanelsData(value, position);
+						value.widgets[0].title = 'Modified input';
+					},
+					{ title, position },
+				);
+				await board
+					.locator('.sop-card-main')
+					.getByText(title, { exact: true })
+					.first()
+					.waitFor();
+			};
+			const check = async (expected) => {
+				const data = block
+					? (await getBlocks(page))[0].attributes.panelsData
+					: await layout(page);
+				assert.deepEqual(
+					data.grids.map((row) => row.label),
+					expected,
+				);
+				assert.deepEqual(
+					data.widgets.map((widget) => widget.title),
+					expected,
+				);
+				assert.deepEqual(
+					data.widgets.map((widget) => Number(widget.panels_info.grid)),
+					expected.map((_, i) => i),
+				);
+				assert.equal(
+					new Set(data.widgets.map((widget) => widget.panels_info.widget_id)).size,
+					expected.length,
+				);
+				const middle = data.widgets.find((item) => item.title === 'Middle');
+				assert.equal(middle.panels_info.widget_id, 'trail');
+				assert.deepEqual(middle.panels_info.labels, {
+					fr: {},
+					en: { 0: 'Middle' },
+					ar: [],
+				});
+				assert.deepEqual(
+					await page.evaluate(() => window.targetBuilder.model.getPanelsData()),
+					data,
+				);
+			};
+			await load('Middle', 'replace');
+			await load('North', 'before');
+			await check(['North', 'Middle']);
+			await load('South', 'after');
+			await check(['North', 'Middle', 'South']);
+			await control(board, 'Undo').click();
+			await check(['North', 'Middle']);
+			await control(board, 'Undo').click();
+			await check(['Middle']);
+		}
+	},
+);
+
+test(
 	'Builder and dialog events notify the correct host, expose the live card and isolate old handles',
 	{ skip, timeout: 85000 },
 	async (t) => {

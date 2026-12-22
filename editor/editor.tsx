@@ -1,4 +1,5 @@
-import { announce } from './hooks.ts';
+import { announce, reportExtensionError } from './hooks.ts';
+import { helpers, model as legacyModels } from './legacy-model.ts';
 import { subscriptions, hub, dialog, builderModel } from './extensions.ts';
 import { analysis, installAnalysis } from './seo.ts';
 import {
@@ -26,6 +27,7 @@ import {
 	write,
 	type Layout,
 	type Page,
+	type Side,
 } from './layout.ts';
 import { BlockAdvice, ExistingContent, existingTarget } from './reconstruct.tsx';
 import { classicPage, decodeTransfer, exportStem } from './transfer.ts';
@@ -42,6 +44,34 @@ type Options = {
 	supports?: Partial<Supports>;
 };
 const mounted = new WeakMap<HTMLElement, ReturnType<typeof initialize>>();
+const primaryHost = '[data-so-builder][data-so-post], [data-so-builder][data-so-home]';
+const earlyForms = new Set<unknown>();
+
+function setupEvent(name: 'before_panels_setup' | 'panels_setup', controller: unknown) {
+	try {
+		const args = name === 'panels_setup' ? [controller, api] : [controller];
+		window.jQuery?.(document).trigger(name, args);
+	} catch (error) {
+		reportExtensionError(error, name);
+	}
+}
+
+function notifySetup(controller: unknown) {
+	// Widgets Bundle can explicitly mount its fields before the ready callback
+	// that mounts the post. Let one-time listeners see the post first.
+	if (!window.soPanelsBuilderView && document.querySelector(primaryHost)) {
+		earlyForms.add(controller);
+		return () => {
+			earlyForms.delete(controller);
+		};
+	}
+	setupEvent('panels_setup', controller);
+	for (const form of earlyForms) {
+		earlyForms.delete(form);
+		setupEvent('panels_setup', form);
+	}
+}
+
 const bundleField = '.siteorigin-page-builder-field';
 const selector = '[data-so-builder],.siteorigin-page-builder-widget,' + bundleField;
 function sourceField(node: Element) {
@@ -264,9 +294,9 @@ function initialize(container: HTMLElement, options: Options) {
 					detached(
 						write(readStored(blank ? false : initial, container.dataset.soOrder)),
 					)),
-		setData: (value: unknown) => {
+		setData: (value: unknown, position?: Side) => {
 			const input = commands.current ? value : detached(value);
-			run((api) => api.setData(input));
+			run((api) => api.setData(input, position));
 		},
 		displayAddRowDialog: () => run((api) => api.addRow()),
 		displayAddWidgetDialog: () => run((api) => api.addWidget()),
@@ -298,7 +328,15 @@ function initialize(container: HTMLElement, options: Options) {
 		},
 	};
 	const model = builderModel(events, bridge.getData, bridge.setData, loaded === 'locked');
-	const controller = { ...bridge, model };
+	const controller = {
+		...bridge,
+		model,
+		get currentData() {
+			if (model.loadFailed) return undefined;
+			const layout = bridge.getData();
+			return layout && Object.keys(layout.grids).length ? layout : '';
+		},
+	};
 	function Host() {
 		const [value, update] = useState(blank ? false : initial);
 		const [active, activate] = useState(
@@ -342,9 +380,10 @@ function initialize(container: HTMLElement, options: Options) {
 			if (source) window.jQuery?.(source).data('builder', controller);
 			if (legacy) window.jQuery?.(container).data('soPanelsBuilderWidgetInitialized', true);
 			if (isPost || home) window.soPanelsBuilderView = controller;
-			window.jQuery?.(document).trigger('panels_setup', [controller, api]);
+			const cancel = notifySetup(controller);
 			announce('mounted', container, controller);
 			events.trigger('builder_attached');
+			return cancel;
 		}, []);
 		if (!active)
 			return (
@@ -427,7 +466,7 @@ function initialize(container: HTMLElement, options: Options) {
 			/>
 		);
 	}
-	window.jQuery?.(document).trigger('before_panels_setup', [controller]);
+	if (!legacy) setupEvent('before_panels_setup', controller);
 	if (root) root.render(<Host />);
 	else wp.element.render?.(<Host />, element);
 	return controller;
@@ -463,6 +502,8 @@ function discover(node: Element) {
 export const api = {
 	analysis,
 	Builder,
+	helpers,
+	model: legacyModels,
 	LayoutField,
 	mount,
 	events: hub,
@@ -505,7 +546,18 @@ wp.domReady(() => {
 		installAnalysis();
 		legacyLayoutNotice();
 	}
-	document.querySelectorAll(selector).forEach(discover);
+	// Classic extensions register one-time setup listeners in jQuery's ready
+	// callbacks. Queue discovery behind them, with the post before its forms.
+	const post = document.querySelector(primaryHost);
+	if (post && window.jQuery) window.jQuery(() => watchFields(post));
+	else watchFields(post);
+});
+
+function watchFields(post: Element | null) {
+	if (post?.isConnected) discover(post);
+	document.querySelectorAll(selector).forEach((node) => {
+		if (node !== post) discover(node);
+	});
 	const observe = new MutationObserver((changes) => {
 		for (const mutation of changes) {
 			for (const item of mutation.addedNodes) {
@@ -526,4 +578,4 @@ wp.domReady(() => {
 	});
 	observe.observe(document.body, { childList: true, subtree: true });
 	announce('ready', api);
-});
+}

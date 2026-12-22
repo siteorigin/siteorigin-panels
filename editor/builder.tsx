@@ -72,6 +72,7 @@ import {
 	type Layout,
 	type Page,
 	type Row,
+	type Side,
 	type Target,
 	type Widget,
 } from './layout.ts';
@@ -86,6 +87,7 @@ import { copy } from './clipboard.ts';
 import { download, downloadSource } from './transfer.ts';
 import { Busy, Button, Confirm, ConfirmAudience, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, MenuProvider, type MenuAction } from './menu.tsx';
+import { placeLayout } from './legacy-model.ts';
 import { rememberWidget, WidgetDialog, WidgetLibrary } from './widget.tsx';
 import type { ValidationHost } from './validation.ts';
 
@@ -108,7 +110,7 @@ type Modal =
 
 export type Commands = {
 	getData: () => Layout;
-	setData: (value: unknown) => void;
+	setData: (value: unknown, position?: Side) => void;
 	restore: (value: Layout, order?: LayoutOrder) => boolean;
 	addRow: () => void;
 	addWidget: () => void;
@@ -638,10 +640,10 @@ function Editor({
 				const data = documentData(current(hostState.current || history));
 				return detached(preserved ? preserved.restore(data) : data);
 			},
-			setData: (data) => {
+			setData: (data, position) => {
 				let next: Page;
 				try {
-					next = replacement(current(history), detached(data));
+					next = placeLayout(current(history), data, position);
 				} catch (reason) {
 					scope.emit('load_panels_data_failed', reason);
 					reject(true);

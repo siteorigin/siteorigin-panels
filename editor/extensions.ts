@@ -1,7 +1,8 @@
 import type { Commands } from './builder.tsx';
 import { eventHub, type EventHub } from './events.ts';
 import { reportExtensionError as report } from './hooks.ts';
-import { detached, record, type Data, type Page, type Target } from './layout.ts';
+import { detached, record, type Data, type Page, type Side, type Target } from './layout.ts';
+import { concatPanelsData, isValidLayoutPosition, layoutPosition } from './legacy-model.ts';
 import { permissions, supportsFeature, type Feature, type Supports } from './supports.ts';
 
 export const subscriptions = () => eventHub(report);
@@ -12,13 +13,13 @@ export type Controller = EventHub & {
 	el?: HTMLElement;
 	$el?: unknown;
 	getData: () => unknown;
-	setData: (layout: unknown) => void;
+	setData: (layout: unknown, position?: Side) => void;
 };
 
 export function builderModel(
 	events: EventHub,
 	getData: () => unknown,
-	setData: (value: unknown) => void,
+	setData: (value: unknown, position?: Side) => void,
 	locked = false,
 ) {
 	let failed = locked;
@@ -38,6 +39,9 @@ export function builderModel(
 		},
 		getPanelsData: snapshot,
 		loadPanelsData: setData,
+		concatPanelsData,
+		isValidLayoutPosition,
+		layoutPosition,
 		get: (key: string) =>
 			key === 'data' ? snapshot() : key === 'loadFailed' ? failed : undefined,
 		set(key: string | Data, value?: unknown) {
@@ -60,7 +64,7 @@ export function editorView(
 ) {
 	const events = subscriptions();
 	const getData = () => api.current?.getData();
-	const setData = (value: unknown) => api.current?.setData(value);
+	const setData = (value: unknown, position?: Side) => api.current?.setData(value, position);
 	return {
 		...events,
 		clientId,

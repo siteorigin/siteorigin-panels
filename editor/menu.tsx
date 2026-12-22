@@ -5,7 +5,6 @@ import {
 	columnAt,
 	columnEdit,
 	detached,
-	replacement,
 	record,
 	rowEdit,
 	widgetAt,
@@ -14,10 +13,12 @@ import {
 	type Address,
 	type Data,
 	type Page,
+	type Side,
 	type Target,
 } from './layout.ts';
 import { Button, Confirm, Tool, type Mark } from './ui.tsx';
 import { encode } from './transfer.ts';
+import { bindSelection, placeLayout } from './legacy-model.ts';
 import { announce, editorFilter, reportExtensionError } from './hooks.ts';
 
 const { useEffect, useLayoutEffect, useRef, useState } = wp.element;
@@ -118,7 +119,7 @@ function details(
 ) {
 	const context = kind(subject);
 	const getData = () => detached(write(page));
-	const setData = (next: unknown) => apply(replacement(page, detached(next)), label);
+	const setData = (next: unknown, side?: Side) => apply(placeLayout(page, next, side), label);
 	const builder = {
 		getData,
 		setData,
@@ -179,6 +180,8 @@ function details(
 			? { ...subject, fields: detached(columnAt(page, subject).fields) }
 			: undefined;
 	const view = { el: element, $el: window.jQuery?.(element), model, cell, builder };
+	const getTransfer = transferFor(page, subject);
+	bindSelection(model, getTransfer);
 	return {
 		context,
 		action,
@@ -187,7 +190,7 @@ function details(
 		cell,
 		builder,
 		subject,
-		getTransfer: transferFor(page, subject),
+		getTransfer,
 	};
 }
 function choices(props: Props, scope: HTMLElement, owner: Owner): MenuAction[] {
