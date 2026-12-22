@@ -185,6 +185,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 60b00eae | A client needs to find both layout operations over the WordPress MCP adapter and receive a useful error when the review hook declines a write. A declined widget must not render. | `npm run ci` with `--mcp` runs `tools/ci/mcp.mjs` against real sessions on an isolated installation. |
 | 0a33f612, f30ca575, Premium 99cf845f, f052626b | A saved role selector uses role slugs, including for a single choice. A custom checkbox map can represent different readers. A date can live outside the schedule group and still apply when the switch is empty. | `tests/audience.php`, `tests/audience.test.mjs` and `tests/exchange.test.mjs` check copies, movement warnings and the two distinct defaults. |
 | Widgets Bundle 3f403050 | A theme can run shortcodes twice and generate a layout copy inside a shortcode. WordPress restores decimal bracket entities after callbacks. Keep examples literal through HTML filtering and both passes. | `tests/portable-media.php` checks the output of the Text and Editor widgets, captions and an active neighboring shortcode. |
+| 7871706c, 9d070049 | A published page may include legacy private widget settings. Public readers get the rendered text. Editing permission is required to read the source through Page Builder. | `tests/layout-requests.php` checks saved Contact settings, public page and list views, embed responses, the editor, layout API and direct ability calls. |
 
 ## Reviewing changes
 

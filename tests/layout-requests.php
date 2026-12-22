@@ -3,6 +3,7 @@
 use SiteOrigin\Panels\Abilities;
 use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Layouts;
+use SiteOrigin\Panels\Portable;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local administrator test account.' );
@@ -172,4 +173,85 @@ try {
 }
 $removed = $service->read_layouts( $id );
 $expect( is_wp_error( $removed ) && $removed->get_error_data()['status'] === 404, 'A removed post cannot look like an empty layout.' );
+
+// An old Contact widget may have saved private settings alongside its public
+// fields. Exercise both storage formats with and without its provider installed.
+$markers          = array( 'demo-layout-only-two', 'demo-layout-only-three' );
+$doc['widgets'][] = array(
+	'panels_info' => array(
+		'grid'  => 0,
+		'cell'  => 0,
+		'class' => 'SiteOrigin_Widgets_ContactForm_Widget',
+	),
+	'title'       => 'Tide enquiries',
+	'fields'      => array(
+		array(
+			'type'  => 'name',
+			'label' => 'Name',
+		),
+	),
+	'spam'        => array(
+		'recaptcha' => array(
+			'use_captcha'   => 'v2',
+			'site_key'      => 'demo-layout-public',
+			'secret_key'    => $markers[0],
+			'secret_key_v3' => $markers[1],
+		),
+	),
+);
+$request          = static function ( $path, $context, $include = null ) {
+	$read = new WP_REST_Request( 'GET', $path );
+	$read->set_param( 'context', $context );
+	if ( $include ) {
+		$read->set_param( 'include', array( $include ) );
+	}
+	return rest_do_request( $read );
+};
+foreach ( array( 'meta', 'block' ) as $kind ) {
+	$portable = Portable::layout( $doc );
+	$body     = $kind === 'block' ? serialize_block( Blocks::block( $doc ) ) : $portable;
+	$page     = wp_insert_post(
+		wp_slash(
+			array(
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_title'   => 'Tide calendar',
+				'post_content' => $body,
+			)
+		),
+		true
+	);
+	$expect( $page && ! is_wp_error( $page ), 'Publish the layout fixture.' );
+	try {
+		if ( $kind === 'meta' ) {
+			update_post_meta( $page, 'panels_data', wp_slash( $doc ) );
+		}
+		$path = '/wp/v2/pages/' . $page;
+		$api  = '/siteorigin-panels/v1/layouts/' . $page;
+		$edit = $request( $api, 'view' );
+		$expect( $edit->get_status() === 200 && $edit->get_data()['source'] === $kind, 'An authorized editor needs the saved layout.' );
+		$text = wp_json_encode( $edit->get_data() );
+		foreach ( $markers as $marker ) {
+			$expect( strpos( $text, $marker ) !== false && strpos( $portable, $marker ) === false, 'Only the editor can see private Contact settings.' );
+		}
+		wp_set_current_user( 0 );
+		$expect( $request( $api, 'view' )->get_status() === 401 && $request( $path, 'edit' )->get_status() >= 400, 'Publishing a page does not grant editing access.' );
+		$expect( is_wp_error( $ability->layout_get( array( 'post_id' => $page ) ) ), 'Public pages still require permission to read widget settings.' );
+		foreach ( array( 'view', 'embed' ) as $context ) {
+			foreach ( array( $request( $path, $context ), $request( '/wp/v2/pages', $context, $page ) ) as $visible ) {
+				$json = wp_json_encode( $visible->get_data() );
+				$expect( $visible->get_status() === 200 && false !== strpos( $json, 'Tide calendar' ), 'A visitor can read the published page.' );
+				foreach ( $markers as $marker ) {
+					$expect( false === strpos( $json, $marker ), "A private field reached the $kind page in $context context." );
+				}
+				if ( $context === 'view' ) {
+					$expect( false !== strpos( $json, 'Sea forecast' ), 'Require actual page content in the public response.' );
+				}
+			}
+		}
+	} finally {
+		wp_set_current_user( $owner );
+		wp_delete_post( $page, true );
+	}
+}
 WP_CLI::success( "$checks layout request checks passed." );
