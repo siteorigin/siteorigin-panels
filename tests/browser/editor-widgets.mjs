@@ -95,6 +95,83 @@ test(
 );
 
 test(
+	'Widget cards respect hidden captions, decode descriptions once and retain quoted labels',
+	{ skip, timeout: 85000 },
+	async (t) => {
+		const page = await session(t);
+		const rowLabel = 'Sam’s "Routes" & café';
+		const widgetLabel = 'Walk "A" & tide';
+		const source = {
+			grids: [{ cells: 1, label: rowLabel }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Private nested title',
+					panels_data: { grids: [], grid_cells: [], widgets: [] },
+				},
+				{ text: '<p>Wind &amp; rain&nbsp;today &amp;amp;</p>' },
+				{ text: '<p>See &lt;em&gt;letters&lt;/em&gt; here</p>' },
+				{ text: '' },
+			].map((item, id) => ({
+				...item,
+				panels_info: {
+					class: id === 0 ? 'SiteOrigin_Panels_Widgets_Layout' : 'WP_Widget_Text',
+					grid: 0,
+					cell: 0,
+					id,
+					...(id === 1 ? { label: widgetLabel } : {}),
+				},
+			})),
+		};
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			await page.evaluate(() => {
+				const widgets = window.SiteOriginPanelsConfig.widgets;
+				widgets.SiteOrigin_Panels_Widgets_Layout.description =
+					'Arrange <em>rows</em> &amp; columns';
+				widgets.WP_Widget_Text.description = 'Words &amp; links';
+			});
+			if (block) {
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const cards = board.locator('.sop-card-main');
+			await cards.nth(3).waitFor();
+			const inspect = async () => {
+				assert.deepEqual(await cards.locator('small').allTextContents(), [
+					'Arrange rows & columns',
+					'Wind & rain\u00a0today &amp;',
+					'See <em>letters</em> here',
+					'Words & links',
+				]);
+				assert.equal(await cards.locator('small *').count(), 0);
+				assert.doesNotMatch(await cards.first().textContent(), /Private nested title/);
+			};
+			await inspect();
+			await board.locator('.sop-row-label').click();
+			assert.equal(await textbox(page, 'Row label').inputValue(), rowLabel);
+			await textbox(page, 'Row label').fill(rowLabel + ' 2');
+			await apply(page);
+			await cards.nth(1).click();
+			assert.equal(await textbox(page, 'Widget label').inputValue(), widgetLabel);
+			await textbox(page, 'Widget label').fill(widgetLabel + ' 2');
+			await apply(page);
+			await inspect();
+			if (block) await gutenberg(page, await saveBlock(page));
+			else await saveClassic(page);
+			const data = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			assert.equal(data.grids[0].label, rowLabel + ' 2');
+			assert.equal(data.widgets[1].panels_info.label, widgetLabel + ' 2');
+			assert.equal(data.widgets[1].text, source.widgets[1].text);
+		}
+	},
+);
+
+test(
 	'Visual formatting, keyboard commands and links round-trip in a draft without normalizing complex HTML',
 	{ skip, timeout: 85000 },
 	async (t) => {

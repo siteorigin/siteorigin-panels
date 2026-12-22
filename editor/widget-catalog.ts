@@ -115,10 +115,14 @@ export function searchWords(text: string) {
 }
 
 export function plainLabel(input: unknown) {
-	return string(input)
-		.replace(/<[^>]*>/g, ' ')
-		.replace(/\s+/g, ' ')
-		.trim();
+	return (
+		string(input)
+			// Leave arithmetic alone and skip greater-than signs in quoted
+			// attributes. Card text never needs to become a live DOM subtree.
+			.replace(/<\/?[a-z!?](?:[^<>"']|"[^"]*"|'[^']*')*>/gi, ' ')
+			.replace(/\s+/g, ' ')
+			.trim()
+	);
 }
 
 /** Card subtitles summarize explicitly chosen fields. Never search opaque
@@ -142,7 +146,15 @@ export function caption(data: Record<string, unknown>, spec?: WidgetDefinition) 
 						: undefined;
 			}
 			const text = plainLabel(string(current).replace(/<!--[\s\S]*?-->/g, ' '));
-			if (text) return text.slice(0, 160);
+			if (!text) continue;
+			if (text.length <= 160) return text;
+			// Descriptions are decoded once at display time. Stop at a whole
+			// character or entity, including when the last symbol is an emoji.
+			return (
+				text.match(
+					/^(?:&(?:#\d{1,8}|#x[\da-f]{1,8}|[a-z][a-z\d]{1,31});|.){1,160}/iu,
+				)?.[0] || ''
+			);
 		}
 		return '';
 	}

@@ -1,5 +1,5 @@
 import { fields, string, type Data, type Layout, type Widget } from './layout.ts';
-import { available, caption } from './widget-catalog.ts';
+import { available, caption, plainLabel } from './widget-catalog.ts';
 import { colorKey, type CountLimits } from './presets.ts';
 import type { Supports } from './supports.ts';
 import { classKey, className, registeredWidget } from './widget-class.ts';
@@ -300,8 +300,12 @@ export function label(id: string, card?: string) {
 export function widgetTitle(widget: Widget) {
 	return string(widget.info.label).trim() || label(widget.info.class, widget.key);
 }
-export function widgetSubtitle(widget: Widget) {
-	return display(caption(widget.instance, widgetDefinition(widget.info.class)));
+export function widgetSubtitle(widget: Widget, fallback?: 'description') {
+	const spec = widgetDefinition(widget.info.class);
+	const text = caption(widget.instance, spec);
+	// A widget can suppress instance captions, including titles inside
+	// repeaters. On its card use the registered description in that case.
+	return display(text || (fallback === 'description' ? plainLabel(spec?.description) : ''));
 }
 export function rowColorKey(id: unknown) {
 	return colorKey(id, config.rowColors, legacy().row_color);

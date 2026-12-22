@@ -130,3 +130,16 @@ test('Widget subtitles respect a chosen field, optional nested lookups and expli
 	assert.equal(caption({ title: '<!--empty-->', headline: { text: 'Coast' } }), 'Coast');
 	assert.equal(caption({ title: '', content: '<p>Walk <i>together</i></p>' }), 'Walk together');
 });
+
+test('Widget summaries keep comparisons, quoted attributes and complete characters separate', () => {
+	assert.equal(caption({ text: '1 < 2 and 8 > 6' }), '1 < 2 and 8 > 6');
+	assert.equal(
+		caption({ text: '<p>Before <a title="High > Low" href="/trail">crossing</a></p>' }),
+		'Before crossing',
+	);
+	assert.equal(caption({ text: "<i title='A > B'>Café</i><br>Stop" }), 'Café Stop');
+	const lead = 'o'.repeat(159);
+	for (const last of ['📍', '&amp;', '&#8211;', '&#x1F4CD;'])
+		assert.equal(caption({ title: lead + last + ' extra words' }), lead + last);
+	assert.equal(caption({ title: '&' + 'z'.repeat(1000) + ';' }).length, 160);
+});

@@ -452,10 +452,11 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 		const col = row.columns[target.column];
 		const widget = col.widgets[target.position];
 		const title = widgetTitle(widget);
-		const subtitle = widgetSubtitle(widget);
 		const name = className(widget.info.class);
 		const missing = widgetUnavailable(widget);
-		const detail = missing ? wp.i18n.__('Widget unavailable', 'siteorigin-panels') : subtitle;
+		const detail = missing
+			? wp.i18n.__('Widget unavailable', 'siteorigin-panels')
+			: widgetSubtitle(widget, 'description');
 		const locked = !editable(widget, supports);
 		const notice = indicator(
 			description + widget.key,

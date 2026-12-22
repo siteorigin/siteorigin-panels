@@ -117,6 +117,8 @@ The [style control tests](../tests/browser/editor-styles.mjs) round-trip a real 
 
 ### Editing language and text input
 
+The widget card displays the registered description when a widget suppresses its own caption or has no suitable field. Its private settings stay out of the caption. The [card checks](../tests/browser/editor-widgets.mjs) revisit `204f90a0`, `a54364cf`, `9a9ded52` and `ce8df402` by saving quoted row and widget labels in both editors. They verify that text entities decode once for display and remain unchanged in the saved text. [Summary tests](../tests/widget-catalog.test.mjs) also check comparisons, greater-than signs inside quoted attributes and complete characters at the length limit.
+
 Earlier changes `ef0fa3bb`, `147a0004` and `f702de7d` established WordPress script translations and localized editor settings. The editor also reads the administration document’s language when matching text, sorting widget names and formatting times. The public page and its preview can use a separate language.
 
 The [editor controls tests](../tests/browser/editor-controls.mjs) use Turkish names with dotted and dotless I in the classic and block editors. They send composition events to confirm that choosing a character cannot submit a partial widget title or dismiss the dialog. The [Arabic account test](../tests/browser/editor-rtl.mjs) checks the time format in History on an English public site.
