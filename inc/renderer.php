@@ -220,8 +220,11 @@ class SiteOrigin_Panels_Renderer {
 
 			// The CSS can only be output in the header if the page is powered by the Classic Editor.
 			// $post_id won't be a number if the current page is powered by the Block Editor.
+			// CSS queued after the head prints, such as an archive's layouts, prints in the footer.
+			// The head print empties the queue, so the footer prints only what the head missed.
 			if ( ! $css_output_set && $output_css == 'header' && is_numeric( $post_id ) ) {
 				add_action( 'wp_head', array( $this, 'print_inline_css' ), 12 );
+				add_action( 'wp_footer', array( $this, 'print_inline_css' ) );
 				$css_output_set = true;
 			}
 
