@@ -2,6 +2,16 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
+
+// Return rather than exit, so a page that includes this template keeps rendering.
+if (
+	empty( $_REQUEST['_panelsnonce'] ) ||
+	! is_string( $_REQUEST['_panelsnonce'] ) ||
+	! wp_verify_nonce( $_REQUEST['_panelsnonce'], 'live-editor-preview' )
+) {
+	return;
+}
+
 wp_enqueue_style(
 	'siteorigin-preview-style',
 	esc_url( siteorigin_panels_url( 'css/live-editor-preview' . SITEORIGIN_PANELS_CSS_SUFFIX . '.css' ) ),
