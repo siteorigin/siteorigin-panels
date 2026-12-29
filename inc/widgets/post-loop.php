@@ -623,7 +623,33 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 	}
 
 	/**
+	 * Check if a template is in the list the widget offers. A template that can't be checked because a
+	 * filter callback failed isn't registered.
+	 *
+	 * @param string $template_name Normalized template name, without a leading slash.
+	 *
+	 * @return bool
+	 */
+	private static function is_registered_template( $template_name ) {
+		try {
+			$templates = ( new self() )->get_loop_templates();
+		} catch ( Throwable $e ) {
+			return false;
+		}
+
+		foreach ( $templates as $template ) {
+			if ( ltrim( trim( wp_normalize_path( $template ) ), '/' ) === $template_name ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Find the location of a given template. Either in the theme or in the plugin directory.
+	 *
+	 * A plugin's template is only loaded if it's registered.
 	 *
 	 * @param bool $load
 	 * @param bool $require_once
@@ -647,7 +673,8 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 			if (
 				! $located &&
 				strpos( $plugin_template, $plugins_dir ) === 0 &&
-				file_exists( $plugin_template )
+				file_exists( $plugin_template ) &&
+				( ! $load || self::is_registered_template( $template_name ) )
 			) {
 				// Template added by a plugin
 				$located = $plugin_template;
