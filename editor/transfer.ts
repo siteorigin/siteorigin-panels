@@ -13,6 +13,7 @@ import {
 	type Data,
 	type Page,
 	type Row,
+	type Target,
 	type Widget,
 } from './layout.ts';
 import { classKey } from './widget-class.ts';
@@ -20,6 +21,27 @@ import { classKey } from './widget-class.ts';
 export type CopyKind = 'layout' | 'row' | 'column' | 'widget';
 export type Transfer = { kind: CopyKind; page: Page };
 export const MAX_BYTES = 16 * 1024 * 1024;
+
+/** A saved row can have no columns. Its menu still makes a valid anchor for
+ * rows and columns. A widget needs the toolbar's usable column or a new row. */
+export function pasteDestination(
+	page: Page,
+	kind: CopyKind,
+	fallback: Target,
+	focused?: Target,
+): Target {
+	const point = focused ?? fallback;
+	const last = page.rows.length;
+	if (kind === 'row')
+		return { row: focused ? Math.min(last, focused.row + 1) : last, column: 0, position: 0 };
+	if (kind === 'column') {
+		const row = Math.min(last, point.row);
+		const count = page.rows[row]?.columns.length || 0;
+		return { row, column: Math.min(count, point.column + 1), position: 0 };
+	}
+	if (kind === 'widget' && !page.rows[point.row]?.columns[point.column]) return fallback;
+	return point;
+}
 
 function fromWidget(widget: Widget) {
 	return widgetInsert(

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classicPage, encode, unpack, exportStem } from '../editor/transfer.ts';
+import { classicPage, encode, unpack, exportStem, pasteDestination } from '../editor/transfer.ts';
 import {
 	write,
 	read,
@@ -8,12 +8,25 @@ import {
 	cloneColumn,
 	widgetAt,
 	widgetInsert,
+	widgetDestination,
 	newRow,
 	rowInsert,
 	emptyPage,
 } from '../editor/layout.ts';
 
 const first = { row: 0, column: 0, position: 0 };
+test('Paste below a columnless row retains the row anchor and offers a usable widget destination', () => {
+	const bare = read({ grids: [{ cells: 0 }], grid_cells: [], widgets: [] });
+	const next = { row: 1, column: 0, position: 0 };
+	assert.deepEqual(pasteDestination(bare, 'widget', widgetDestination(bare), first), next);
+	const mixed = rowInsert(bare, 1, newRow([1, 1]));
+	const active = widgetDestination(mixed, { row: 1, column: 1 });
+	assert.deepEqual(pasteDestination(mixed, 'widget', active, first), active);
+	assert.deepEqual(pasteDestination(mixed, 'widget', active, next), next);
+	assert.deepEqual(pasteDestination(mixed, 'column', active, first), first);
+	assert.deepEqual(pasteDestination(mixed, 'row', active, first), next);
+});
+
 test('Layout filenames retain readable titles and zero-based block positions', () => {
 	assert.equal(exportStem('The coastal path', 7), 'the-coastal-path');
 	assert.equal(exportStem('Cafe\u0301 & Path / 海岸', 7, [0, 3]), 'café-path-海岸-0-3');

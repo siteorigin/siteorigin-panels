@@ -22,7 +22,7 @@ import {
 import { Placement } from './placement.tsx';
 import { Preview } from './preview.tsx';
 import { clipboardLimit, copied, discardCopied, previousCopy } from './clipboard.ts';
-import { MAX_BYTES, unpack, type Transfer } from './transfer.ts';
+import { MAX_BYTES, pasteDestination, unpack, type Transfer } from './transfer.ts';
 import {
 	Busy,
 	Button,
@@ -153,19 +153,18 @@ export function LayoutLibrary({
 		try {
 			const item = unpack(detached(value));
 			if (!item.page.rows.length) throw Error();
-			const point = focused || defaultTarget;
-			const last = page.rows.length;
-			if (item.kind === 'row')
-				destination({
-					row: focused ? Math.min(last, focused.row + 1) : last,
-					column: 0,
-					position: 0,
-				});
-			else if (item.kind === 'column') {
-				const row = Math.min(last, point.row);
-				const count = page.rows[row]?.columns.length || 0;
-				destination({ row, column: Math.min(count, point.column + 1), position: 0 });
-			} else destination(point);
+			const point = pasteDestination(page, item.kind, defaultTarget, focused);
+			if (item.kind === 'widget' && point.row === page.rows.length && !allowNewRow) {
+				choose(null);
+				fail(
+					wp.i18n.__(
+						'This change is restricted by the layout template.',
+						'siteorigin-panels',
+					),
+				);
+				return;
+			}
+			destination(point);
 			choose(item);
 			fail('');
 		} catch (reason) {

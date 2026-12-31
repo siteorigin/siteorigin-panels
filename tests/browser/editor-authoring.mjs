@@ -627,6 +627,67 @@ test(
 );
 
 test(
+	'Paste below a columnless row offers a usable destination in Classic and a nested Layout Builder',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await isolatedClipboard(page);
+		const bare = { cells: 0, label: 'Empty' };
+		const original = {
+			grids: [{ cells: 1, label: 'Coast' }, bare],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					title: 'Bay',
+					text: 'Path',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				},
+				{
+					panels_info: { class: 'SiteOrigin_Panels_Widgets_Layout', grid: 0, cell: 0 },
+					panels_data: { grids: [bare], grid_cells: [], widgets: [] },
+				},
+			],
+		};
+		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), original);
+		await menu(board, 'Text actions', 'Copy');
+		const modal = dialog(page);
+		async function review(root, expected) {
+			await menu(root, 'Empty actions', 'Paste below');
+			await control(modal, 'Use the last item copied in this editor').click();
+			const selected = modal
+				.getByRole('combobox', { name: 'Destination' })
+				.locator('option:checked');
+			assert.equal(await selected.textContent(), expected);
+		}
+		await review(board, 'Coast · Column 1');
+		await control(modal, 'Cancel').click();
+		assert.deepEqual(await layout(page), original);
+		await review(board, 'Coast · Column 1');
+		await apply(page);
+		assert.equal((await layout(page)).widgets[2].panels_info.grid, 0);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), original);
+		await board.locator('.sop-card-main').last().click();
+		const child = modal.locator('[data-so-editor="field"]').first();
+		await review(child, 'New row at the end');
+		await apply(page);
+		await child.locator('.sop-card-main').waitFor();
+		assert.deepEqual(await layout(page), original);
+		await control(child, 'Undo').click();
+		assert.equal(await child.locator('.sop-row-label').count(), 1);
+		await control(child, 'Redo').click();
+		await apply(page);
+		const nested = (await layout(page)).widgets[1].panels_data;
+		assert.deepEqual(nested.grids[0], bare);
+		assert.equal(nested.widgets[0].title, 'Bay');
+		assert.equal(nested.widgets[0].panels_info.grid, 1);
+		await control(board, 'Undo').click();
+		assert.deepEqual(await layout(page), original);
+	},
+);
+
+test(
 	'Same-tab clipboard crosses from classic to Gutenberg and restores a Page Builder 2 row only after review',
 	{ skip, timeout: 75000 },
 	async (t) => {
