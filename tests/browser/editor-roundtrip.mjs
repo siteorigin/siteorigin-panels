@@ -330,6 +330,79 @@ test(
 );
 
 test(
+	'Gutenberg reopens a saved Hero button paragraph alongside a valid copy and a self-closing Layout',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const result = await page.evaluate(
+			({ name, title }) => {
+				const { createBlock, parse, serialize } = wp.blocks;
+				const panelsData = {
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [
+						{
+							title: 'Walks',
+							text: 'The beach at low tide.',
+							panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+						},
+					],
+				};
+				const buttons =
+					'<div class="sow-hero-buttons"><div class="ow-button-base"><a href="/quay/">Cove &amp; Quay</a></div></div>';
+				const authored = '<p style="text-align: center">' + buttons + '</p>';
+				// Both fragments look identical after the browser closes an invalid
+				// paragraph. The explicitly saved empty paragraphs must stay outside.
+				const sibling = '<p style="text-align: center"></p>' + buttons + '<p></p>';
+				const raw = '<div class="so-content">' + authored + sibling + authored + '</div>';
+				const preview = '<p>Earlier preview</p>';
+				const source = serialize([
+					createBlock(name, { panelsData, soFallback: raw }),
+					createBlock(name, { panelsData, contentPreview: preview }),
+				]);
+				const blocks = parse(source);
+				const reopened = parse(serialize(blocks));
+				wp.data.dispatch('core/editor').editPost({ title });
+				wp.data.dispatch('core/block-editor').insertBlocks(blocks);
+				return {
+					valid: [...blocks, ...reopened].map((entry) => entry.isValid),
+					consistent: reopened[0].attributes.soFallback === raw,
+					selfClosing:
+						source.endsWith('/-->') &&
+						!reopened[1].attributes.soFallback &&
+						reopened[1].attributes.contentPreview === preview,
+				};
+			},
+			{ name: blockName, title },
+		);
+		assert.deepEqual(result.valid, [true, true, true, true]);
+		assert.ok(result.consistent && result.selfClosing);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('Summer walks');
+		await apply(page);
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		await board.waitFor();
+		const saved = await getBlocks(page);
+		assert.deepEqual(
+			saved.map((entry) => entry.isValid),
+			[true, true],
+		);
+		assert.deepEqual(
+			saved.map((entry) => entry.attributes.panelsData.widgets[0].title),
+			['Summer walks', 'Walks'],
+		);
+		const raw = (await post(page, id)).content.raw;
+		assert.match(raw, /The beach at low tide/);
+		assert.doesNotMatch(raw, /sow-hero-buttons|Earlier preview/);
+	},
+);
+
+test(
 	'WordPress serializes mixed native blocks with their text and custom HTML intact',
 	{ skip, timeout: 65000 },
 	async (t) => {

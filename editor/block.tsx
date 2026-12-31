@@ -4,6 +4,7 @@ import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
+import { legacyButtonParagraphs } from './block-fallback.ts';
 import { codeEdits, copyOrder, menuAttributes, menuSource } from './copy-order.ts';
 import { layoutLabel } from './block-label.ts';
 import { inMode, layoutEditingMode, permissions } from './supports.ts';
@@ -481,8 +482,11 @@ export function registerBlock() {
 	wp.hooks.addFilter(
 		'blocks.getBlockAttributes',
 		'siteorigin-panels/layout-order',
-		(attrs: Data, type: { name: string }) =>
-			type?.name === blockName ? menuAttributes(attrs, menuSource(config), codeEdits) : attrs,
+		(attrs: Data, type: { name: string }, source?: string) => {
+			if (type?.name !== blockName) return attrs;
+			const current = menuAttributes(attrs, menuSource(config), codeEdits);
+			return legacyButtonParagraphs(current, source);
+		},
 	);
 	const title = wp.i18n.__('SiteOrigin Layout', 'siteorigin-panels');
 	wp.blocks.registerBlockType(blockName, {
