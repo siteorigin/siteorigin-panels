@@ -74,12 +74,58 @@ export function hasVersionConflict(select: (key: string) => any, id: number) {
 	);
 }
 
+/** The editor notice lives above the canvas. Remember where the author was
+ * editing, but only move focus if they choose the recovery action. */
+function recoveryActions(id: number) {
+	function panels() {
+		const canvas =
+			document.querySelector<HTMLIFrameElement>('iframe[name="editor-canvas"]')
+				?.contentDocument ?? document;
+		return Array.from(
+			canvas.querySelectorAll<HTMLElement>('[data-so-recovery-post="' + id + '"]'),
+		);
+	}
+	const layouts = panels();
+	if (!layouts.length) return [];
+	const focused = layouts.find((block) => block.contains(block.ownerDocument.activeElement));
+	const preferred =
+		focused?.dataset.soLayoutOwner ??
+		wp.data.select('core/block-editor')?.getSelectedBlockClientId?.();
+	return [
+		{
+			label: wp.i18n.__('Go to layout download', 'siteorigin-panels'),
+			onClick() {
+				if (Number(wp.data.select('core/editor')?.getCurrentPostId?.()) !== id) return;
+				const active = panels();
+				const selected = active.find((block) => block.dataset.soLayoutOwner === preferred);
+				for (const block of [selected, ...active]) {
+					const action = block?.querySelector<HTMLButtonElement>(
+						'.sop-lock-recovery button',
+					);
+					if (!action?.getClientRects().length) continue;
+					action.focus({ preventScroll: true });
+					action.scrollIntoView({
+						block: 'center',
+						inline: 'nearest',
+						behavior: 'instant',
+					});
+					break;
+				}
+			},
+		},
+	];
+}
+
 // Gutenberg can replace the server response with a generic retry notice.
 // Retrying from the same tab will keep failing until the base is current.
 export function versionNotice(id: number, conflict: boolean) {
 	if (Number(wp.data.select('core/editor')?.getCurrentPostId?.()) !== id) return;
 	const notices = wp.data.dispatch('core/notices');
-	if (conflict) notices?.createErrorNotice?.(versionMessage(), { id: warning(id) });
+	if (conflict)
+		notices?.createErrorNotice?.(versionMessage(), {
+			id: warning(id),
+			actions: recoveryActions(id),
+		});
 	else notices?.removeNotice?.(warning(id));
 }
 

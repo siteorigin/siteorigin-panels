@@ -48,7 +48,7 @@ export function ownsMovementKey(event: React.KeyboardEvent | KeyboardEvent, allo
 }
 
 export const layoutControls =
-	'button.sop-btn, button.sop-card-main, button.sop-choice, .sop-divider, .sop-protected a, .sop-media-selection [role="group"]';
+	'button.sop-btn, button.sop-card-main, button.sop-choice, .sop-divider, .sop-protected a, .sop-lock-recovery button, .sop-media-selection [role="group"]';
 
 /** WebKit uses an unhandled Backspace on a button for browser Back. Leave
  * text and link editing, WordPress's block wrapper and modified keys alone. */

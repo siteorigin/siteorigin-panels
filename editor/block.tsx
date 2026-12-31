@@ -246,6 +246,8 @@ function LayoutView({
 	);
 	const actions = registry.dispatch('core/editor');
 	const canSave = !!editorId && editorId === postId && !!actions?.savePost;
+	const recoverable =
+		config.postRoute && config.postId === postId && canSave && !passive && !!stats;
 	function copyAudience() {
 		const blocks = registry.select('core/block-editor');
 		const scope = audienceScope(blocks, clientId);
@@ -403,7 +405,12 @@ function LayoutView({
 		controls.replaceBlocks(clientId, [asGroup(page, attributes, images, support)]);
 	}
 	return (
-		<div {...props} aria-label={canvasName} data-so-layout-owner={clientId}>
+		<div
+			{...props}
+			aria-label={canvasName}
+			data-so-layout-owner={clientId}
+			data-so-recovery-post={recoverable ? postId : undefined}
+		>
 			{stats && !passive && (
 				<>
 					{isSelected && wp.commands?.useCommand && (
@@ -526,14 +533,6 @@ function LayoutView({
 				</>
 			)}
 			<PostContext.Provider value={postId}>
-				{config.postRoute && config.postId === postId && canSave && !passive && (
-					<ConflictedLayout
-						postId={postId}
-						source={() => api.current?.getData()}
-						order={layoutOrder}
-						audience={copyAudience}
-					/>
-				)}
 				{lateEdit === postId && (
 					<LockedBlockBackup
 						postId={postId}
@@ -546,6 +545,18 @@ function LayoutView({
 				<EditingContext.Provider value={mode}>
 					<Builder
 						key={mode}
+						recovery={
+							recoverable && (
+								<ConflictedLayout
+									postId={postId}
+									clientId={clientId}
+									caption={canvasName}
+									source={() => api.current?.getData()}
+									order={layoutOrder}
+									audience={copyAudience}
+								/>
+							)
+						}
 						value={data}
 						onChange={update}
 						commands={api}

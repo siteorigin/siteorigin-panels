@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { cli, localSite } from './editor-cli.mjs';
 import {
+	clipboardEvent,
 	control,
 	dialog,
+	getBlocks,
 	textbox,
 	apply,
 	post,
@@ -288,6 +290,88 @@ export async function checkScheduledSave(t, status) {
 	assert.equal(intact.status, status);
 	assert.equal(intact.date_gmt, saved.date_gmt);
 	assert.equal(intact.content.raw, saved.content.raw);
+}
+
+// Keyboard recovery starts in WordPress's own conflict notice. The first
+// Layout on the page is untouched. Keep focus and the file with the second.
+export async function checkConflictKeys(t) {
+	localSite('');
+	const page = await session(t, {
+		viewport: { width: 1400, height: 800 },
+		reducedMotion: 'reduce',
+	});
+	const source = walkingGuide(3);
+	source.grids[0].label = 'Foreland';
+	const id = await seedGuide(page, true, source);
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	await gutenberg(page, id);
+	const canvas = (await page.locator('iframe[name="editor-canvas"]').count())
+		? page.frameLocator('iframe[name="editor-canvas"]').first()
+		: page;
+	const current = canvas.locator('[data-so-layout-owner]').last();
+	const board = current.locator('[data-so-editor="block"]').first();
+	await boardMode(board);
+
+	// A separate API write is independent of the editor, even at the same URL.
+	const raw = (await post(page, id)).content.raw.replace('An introduction.', 'New directions.');
+	await page.evaluate(
+		({ id, content }) =>
+			wp.apiFetch({ path: '/wp/v2/pages/' + id, method: 'PUT', data: { id, content } }),
+		{ id, content: raw },
+	);
+	const saved = (await post(page, id)).content.raw;
+	assert.match(saved, /New directions/);
+	const card = board.locator('.sop-card-main').first();
+	await card.press('Enter');
+	const local = 'Last departure';
+	await textbox(page, 'Title').fill(local);
+	await saveNow(page).check();
+	await apply(page);
+	await card.filter({ hasText: local }).waitFor();
+
+	const action = control(page, 'Go to layout download');
+	await action.waitFor();
+	await action.press('Enter');
+	const download = control(board, 'Download edited layout');
+	await focused(download);
+	const view = await download.evaluate((element) => {
+		const label = element.ownerDocument.getElementById(
+			element.getAttribute('aria-describedby'),
+		);
+		const rect = element.getBoundingClientRect();
+		return {
+			description: label?.textContent,
+			visible: rect.top >= 0 && rect.bottom <= element.ownerDocument.defaultView.innerHeight,
+		};
+	});
+	assert.ok(view.visible);
+	assert.ok(view.description);
+	assert.doesNotMatch(view.description, /Foreland/);
+	const before = await getBlocks(page);
+	for (const type of ['copy', 'cut', 'paste']) {
+		const slot = await clipboardEvent(download, type, { 'text/plain': 'Local note' });
+		assert.equal(slot.plain, 'Local note');
+		assert.equal(slot.html, '');
+	}
+	for (const key of ['Backspace', 'Delete', 'ControlOrMeta+Shift+d']) {
+		await page.keyboard.press(key);
+		await focused(download);
+	}
+	assert.deepEqual(await getBlocks(page), before);
+
+	// Live Editor traps keyboard focus. Its collapsed and expanded panes
+	// must each offer the local download without leaving the dialog.
+	await control(board, 'Live editor').press('Enter');
+	const live = dialog(page);
+	await control(live, 'Download edited layout').waitFor();
+	await control(live, 'Toggle editing panel').press('Enter');
+	const json = await backup(page, live, walkingGuide(2).widgets.length, local);
+	assert.equal(JSON.parse(json.toString('utf8')).widgets[0].title, local);
+	await control(live, 'Close').last().press('Enter');
+	await download.waitFor();
+	assert.deepEqual(await getBlocks(page), before);
+	assert.equal((await post(page, id)).content.raw, saved);
 }
 
 export async function checkTwoTabs(t) {

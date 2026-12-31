@@ -46,12 +46,18 @@ export function useLayoutDownload({ source, order, audience }: Backup, filename:
 	};
 }
 
-export function EditedLayout(backup: Backup) {
+export function EditedLayout({ describedBy, ...backup }: Backup & { describedBy?: string }) {
 	const download = useLayoutDownload(backup, 'siteorigin-edited-layout');
 	// WebKit can skip ordinary buttons when tabbing from the lock message.
 	// Keep this action in the normal sequential order on those setups.
 	return (
-		<button type="button" tabIndex={0} className="button button-secondary" onClick={download}>
+		<button
+			type="button"
+			tabIndex={0}
+			aria-describedby={describedBy}
+			className="button button-secondary"
+			onClick={download}
+		>
 			{wp.i18n.__('Download edited layout', 'siteorigin-panels')}
 		</button>
 	);
@@ -127,16 +133,27 @@ export function LockedBlockBackup({
 	return locked ? <LockBackup {...backup} /> : null;
 }
 
-/** A version conflict does not have WordPress's takeover modal. Keep
- * the local recovery action with its own Layout, beside core's notice. */
-export function ConflictedLayout({ postId, ...backup }: Backup & { postId: number }) {
+/** Show the action within the same layout, including either Live Editor
+ * view. Reuse the author's label to distinguish more than one download. */
+export function ConflictedLayout({
+	postId,
+	clientId,
+	caption,
+	...backup
+}: Backup & { postId: number; clientId: string; caption?: string }) {
 	const conflict = wp.data.useSelect(
 		(select: (key: string) => any) => hasVersionConflict(select, postId),
 		[postId],
 	);
+	const label = caption ? 'sop-recovery-' + clientId : undefined;
 	return conflict ? (
 		<div className="sop-lock-recovery">
-			<EditedLayout {...backup} />
+			{label && (
+				<span className="sop-sr-only" id={label}>
+					{caption}
+				</span>
+			)}
+			<EditedLayout {...backup} describedBy={label} />
 		</div>
 	) : null;
 }

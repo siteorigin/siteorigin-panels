@@ -15,6 +15,7 @@ import {
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
 import {
+	checkConflictKeys,
 	checkPostLock,
 	checkClassicLock,
 	checkScheduledSave,
@@ -186,6 +187,11 @@ if (process.env.WP_TEST_EDITOR_LOCK === '1') {
 			{ skip, timeout: 120000 },
 			(t) => checkFirstGuard(t, insecure),
 		);
+	test(
+		'Keyboard recovery finds the correct Layout without losing it to a clipboard or editing shortcut',
+		{ skip, timeout: 90000 },
+		checkConflictKeys,
+	);
 	test(
 		'Two tabs editing one Gutenberg draft preserve the latest write and recover the other Layout',
 		{ skip, timeout: 120000 },
