@@ -7,6 +7,7 @@ import {
 	apply,
 	blockName,
 	classic,
+	clipboardEvent,
 	control,
 	dialog,
 	draft,
@@ -191,6 +192,17 @@ function seed(t, block, mode = 'keyed') {
 		};
 		$use_blocks = ${block ? 'true' : 'false'};
 		$content = $use_blocks ? $block(array('panelsData'=>$doc)) . "\\n\\n" . $block(array('builder_id'=>'ridge-map','panelsData'=>$named)) : '';
+		if ($use_blocks && ${mode === 'menu' ? 'true' : 'false'}) {
+			$hidden = $named;
+			$hidden['widgets']['east'] = $make('Sheltered cove','hill');
+			$content = implode("\\n\\n", array(
+				$block(array('panelsData'=>$doc)),
+				'<!-- wp:paragraph --><p>Walk beside the sea</p><!-- /wp:paragraph -->',
+				$block(array('panelsData'=>$hidden,'metadata'=>array('blockVisibility'=>false))),
+				$block(array('builder_id'=>'ridge-map','panelsData'=>$named)),
+			));
+		}
+		if ($use_blocks && ${mode === 'empty' ? 'true' : 'false'}) $content = '';
 		$id = wp_insert_post(wp_slash(array(
 			'post_type'=>'page','post_status'=>'draft','post_title'=>'Historic waypoints ${marker}','post_content'=>$content,
 		)));
@@ -605,6 +617,199 @@ export async function checkDuplicateOrder(t) {
 		await checkCards(inner, index === 0 ? nested : ['Island lantern', ...nested.slice(1)]);
 		await control(dialog(page), 'Cancel').click();
 	}
+}
+
+// Core writes serialized blocks straight to the clipboard in its options
+// menu. Capture only this isolated browser context's write. Older WordPress
+// uses an off-screen text area and execCommand instead of the async API.
+async function captureMenuWrites(page) {
+	await page.addInitScript(() => {
+		window.copiedMenu = [];
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: { writeText: async (text) => window.copiedMenu.push(text) },
+		});
+		const exec = document.execCommand;
+		document.execCommand = function (command, ...args) {
+			if (command.toLowerCase() === 'copy') {
+				window.copiedMenu.push(document.activeElement.value);
+				return true;
+			}
+			return exec.call(this, command, ...args);
+		};
+	});
+}
+
+export async function checkMenuOrder(t) {
+	localSite('');
+	const page = await session(t, { reducedMotion: 'reduce' });
+	const id = seed(t, true, 'menu');
+	const destination = seed(t, true, 'empty');
+	const before = inspect(id, true);
+	await captureMenuWrites(page);
+	const canvas = async (browser) =>
+		(await browser.locator('iframe[name="editor-canvas"]').count())
+			? browser.frameLocator('iframe[name="editor-canvas"]')
+			: browser;
+	const clean = async () => {
+		const board = await gutenberg(page, id);
+		await board.waitFor();
+		const editor = await page.evaluate(() => {
+			const store = wp.data.select('core/editor');
+			return [store.isEditedPostDirty(), store.hasEditorUndo()];
+		});
+		assert.deepEqual(editor, [false, false]);
+		const blocks = await getBlocks(page);
+		assert.deepEqual(
+			blocks.map((block) => block.name),
+			[blockName, 'core/paragraph', blockName, blockName],
+		);
+		for (const [i, block] of blocks.filter((item) => item.name === blockName).entries()) {
+			assert.ok(block.isValid);
+			assert.deepEqual(block.attributes.panelsData, before[i].doc);
+			assert.deepEqual(block.attributes.soLayoutOrder, before[i].order);
+		}
+		return blocks;
+	};
+	const original = await clean();
+	const embedded = await page.evaluate(() => {
+		const [layout] = wp.data.select('core/block-editor').getBlocks();
+		const block = window.SiteOriginPanels.fromBlocks([layout]);
+		return block.attributes.panelsData.widgets[0].panels_data;
+	});
+	assert.deepEqual(
+		embedded.widgets.map((item) => item.title || item.panels_info.label),
+		names,
+	);
+	assert.deepEqual(
+		embedded.widgets[2].panels_data.widgets.map((item) => item.title),
+		nested,
+	);
+	assert.deepEqual(await getBlocks(page), original);
+	const neighbour = 'Walk above the dunes';
+	await page.evaluate(
+		({ clientId, content }) => {
+			wp.data.dispatch('core/block-editor').updateBlockAttributes(clientId, { content });
+		},
+		{ clientId: original[1].clientId, content: neighbour },
+	);
+	await saveBlock(page);
+	assert.deepEqual(inspect(id, true), before);
+	const checkSource = () => {
+		const content = cli('post', 'get', String(id), '--field=post_content');
+		assert.ok(!content.includes('soLayoutOrder'));
+		assert.ok(content.includes(neighbour));
+	};
+	checkSource();
+	const blocks = await clean();
+	const writer = await canvas(page);
+	const select = async () => {
+		const ids = blocks.map((block) => block.clientId);
+		await page.evaluate((id) => wp.data.dispatch('core/block-editor').selectBlock(id), ids[0]);
+		await writer.locator('[data-so-layout-owner]').first().focus();
+		await page.evaluate(async (ids) => {
+			wp.data.dispatch('core/block-editor').multiSelect(ids[0], ids[3]);
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+		}, ids);
+		assert.deepEqual(
+			await page.evaluate(() =>
+				wp.data.select('core/block-editor').getSelectedBlockClientIds(),
+			),
+			ids,
+		);
+		const toolbar = page.locator('.block-editor-block-toolbar:visible').first();
+		await toolbar
+			.getByRole('button', { name: /^(More options|Options)$/ })
+			.first()
+			.click();
+		const popup = page
+			.getByRole('menu')
+			.filter({ has: page.getByRole('menuitem', { name: /^Copy(?! styles)/ }) })
+			.first();
+		await popup.waitFor();
+		return popup;
+	};
+	const popup = await select();
+	const cut = popup.getByRole('menuitem', { name: /^Cut/ });
+	const supportsCut = (await cut.count()) > 0;
+	await popup
+		.getByRole('menuitem', { name: /^Copy(?! styles)/ })
+		.first()
+		.click();
+	await page.waitForFunction(() => window.copiedMenu.length === 1);
+	const copied = await page.evaluate(() => window.copiedMenu[0]);
+	assert.ok(copied.includes('soLayoutOrder') && copied.includes(neighbour));
+	assert.deepEqual(await getBlocks(page), blocks);
+	if (supportsCut) {
+		await select();
+		await cut.click();
+		await page.waitForFunction(
+			() =>
+				window.copiedMenu.length === 2 &&
+				wp.data.select('core/block-editor').getBlockCount() < 2,
+		);
+		assert.equal(await page.evaluate(() => window.copiedMenu[1]), copied);
+		await control(page, 'Undo').first().click();
+		await page.waitForFunction(() => wp.data.select('core/block-editor').getBlockCount() === 4);
+		assert.deepEqual(await getBlocks(page), blocks);
+	}
+	checkSource();
+
+	const target = await session(t, { reducedMotion: 'reduce' });
+	await gutenberg(target, destination);
+	const key = await target.evaluate(() => {
+		const paragraph = wp.blocks.createBlock('core/paragraph');
+		wp.data.dispatch('core/block-editor').insertBlocks([paragraph]);
+		return paragraph.clientId;
+	});
+	const field = (await canvas(target)).locator('[data-block="' + key + '"]');
+	await field.focus();
+	assert.ok((await clipboardEvent(field, 'paste', { 'text/plain': copied })).prevented);
+	const verify = async () => {
+		await target.waitForFunction(
+			() => wp.data.select('core/block-editor').getBlockCount() === 4,
+		);
+		const pasted = await getBlocks(target);
+		assert.deepEqual(
+			pasted.map((block) => block.name),
+			blocks.map((block) => block.name),
+		);
+		const [first, text, hidden, last] = pasted.map((block) => block.attributes);
+		assert.equal(text.content, neighbour);
+		for (const attrs of [first, hidden, last]) {
+			assert.equal(attrs.soLayoutOrder, undefined);
+			for (const part of ['grids', 'grid_cells', 'widgets'])
+				assert.ok(Array.isArray(attrs.panelsData[part]));
+		}
+		assert.deepEqual(
+			first.panelsData.widgets.map((item) => item.title || item.panels_info.label),
+			names,
+		);
+		assert.deepEqual(
+			first.panelsData.widgets[2].panels_data.widgets.map((item) => item.title),
+			nested,
+		);
+		assert.equal(hidden.metadata.blockVisibility, false);
+		assert.equal(hidden.panelsData.widgets[0].title, 'Sheltered cove');
+		assert.equal(last.builder_id, 'ridge-map');
+		assert.equal(last.panelsData.widgets[0].title, 'East ridge');
+	};
+	await verify();
+	await saveBlock(target);
+	await gutenberg(target, destination);
+	await verify();
+	const inactive = cli(
+		'eval',
+		`
+		$raw = get_post_field('post_content',${destination},'raw');
+		if (strpos($raw, 'soLayoutOrder') !== false) throw new RuntimeException('Copy marker in post');
+		echo do_blocks($raw);
+	`,
+		'--skip-plugins',
+	);
+	assert.match(inactive, /Rising tide[\s\S]*Bright morning[\s\S]*Lighthouse[\s\S]*East ridge/);
+	assert.ok(!inactive.includes('Sheltered cove'));
+	assert.ok(inactive.includes(neighbour));
 }
 
 function attachCloneMaps(id) {

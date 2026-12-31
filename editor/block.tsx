@@ -4,6 +4,7 @@ import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
+import { copyOrder, menuAttributes, menuSource } from './copy-order.ts';
 import { layoutLabel } from './block-label.ts';
 import { inMode, layoutEditingMode, permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
@@ -133,7 +134,12 @@ function LayoutBlock({
 		if (!merged) controls.__unstableMarkLastChangeAsPersistent?.();
 		// Save the new structure synchronously. Previews are read-only and
 		// cannot race a post save, autosave, site edit or external undo.
-		setAttributes({ panelsData: layout, contentPreview: undefined, soFallback: undefined });
+		setAttributes({
+			panelsData: layout,
+			soLayoutOrder: copyOrder(layout, layoutOrder),
+			contentPreview: undefined,
+			soFallback: undefined,
+		});
 	}
 	const orders = wp.data.useSelect(
 		(select: (store: string) => any) => entityOrders(select('core/editor'), config),
@@ -472,6 +478,12 @@ export function legacyLayoutNotice() {
 
 export function registerBlock() {
 	if (!wp.blocks || !wp.blockEditor || wp.blocks.getBlockType(blockName)) return;
+	wp.hooks.addFilter(
+		'blocks.getBlockAttributes',
+		'siteorigin-panels/layout-order',
+		(attrs: Data, type: { name: string }) =>
+			type?.name === blockName ? menuAttributes(attrs, menuSource(config)) : attrs,
+	);
 	const title = wp.i18n.__('SiteOrigin Layout', 'siteorigin-panels');
 	wp.blocks.registerBlockType(blockName, {
 		apiVersion: 3,
@@ -492,6 +504,7 @@ export function registerBlock() {
 		],
 		attributes: {
 			panelsData: { type: ['object', 'string'] },
+			soLayoutOrder: { type: 'object' },
 			builder_id: { type: 'string' },
 			siteoriginPremium: { type: 'object' },
 			contentPreview: { type: 'string' },

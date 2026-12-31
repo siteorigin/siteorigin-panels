@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderedCopy } from '../editor/block-copy.ts';
+import { copyOrder, menuAttributes } from '../editor/copy-order.ts';
 import { markers } from '../editor/audience.ts';
 
 const name = 'siteorigin-panels/layout-block';
@@ -102,6 +103,8 @@ test('Mismatched, incomplete, unrelated and corrupt clipboard ranges keep their 
 		[single, []],
 		[single, [{ attributes: classic }]],
 		[single, [hint, hint]],
+		[single, [{ ...hint, order: { ...order, widgets: ['8', '8'] } }]],
+		[single, [{ ...hint, order: { grids: order.grids } }]],
 		[single + single, [hint]],
 		[single.replace('North', 'West'), [hint]],
 		[single.replace('pier', 'flood'), [hint]],
@@ -110,4 +113,135 @@ test('Mismatched, incomplete, unrelated and corrupt clipboard ranges keep their 
 	]) {
 		assert.equal(orderedCopy(raw, selection), raw);
 	}
+});
+
+test('Block menu markup carries the exact original assignment and imports independent lists', () => {
+	const saved = { ...classic, metadata: { ...classic.metadata, blockVisibility: false } };
+	const original = structuredClone(saved);
+	const source = {
+		content: { raw: paragraph + marker(saved) },
+		siteoriginLayoutOrders: [{ builderId: 'pier', order }],
+	};
+	const prepared = menuAttributes(saved, source);
+	assert.deepEqual(prepared, { ...original, soLayoutOrder: order });
+	assert.notEqual(prepared.soLayoutOrder, order);
+	assert.deepEqual(menuAttributes(prepared, source), prepared);
+	assert.deepEqual(menuAttributes(saved), original);
+	assert.deepEqual(
+		menuAttributes({ ...saved, builder_id: 'a' }, source).soLayoutOrder,
+		undefined,
+	);
+	const pasted = menuAttributes(prepared, { content: paragraph });
+	assert.deepEqual(pasted.metadata, original.metadata);
+	assert.deepEqual(pasted.panelsData.extension, original.panelsData.extension);
+	assert.equal(pasted.soLayoutOrder, undefined);
+	assert.equal(pasted.panelsData.widgets[0].text, text);
+	assert.equal(pasted.panelsData.widgets[1].title, 'North');
+	assert.ok(!('panels_info' in pasted.panelsData.widgets[0]));
+	assert.deepEqual(menuAttributes(pasted, source), pasted);
+	assert.deepEqual(saved, original);
+	const keyboard = orderedCopy(marker(prepared), [{ attributes: prepared, order }]);
+	assert.deepEqual(layouts(keyboard), [pasted]);
+});
+
+test('Repeated maps need the same order or a distinct saved record to identify the menu source', () => {
+	const other = { ...order, widgets: ['8', 'pier'] };
+	const repeated = (entry, attrs = classic) => ({
+		content: marker(classic) + paragraph + marker(attrs),
+		siteoriginLayoutOrders: [
+			{ builderId: 'pier', order },
+			{ builderId: 'pier', order: entry },
+		],
+	});
+	assert.equal(menuAttributes(classic, repeated(other)), classic);
+	const changed = structuredClone(classic);
+	changed.panelsData.extension.label = 'Different light';
+	assert.deepEqual(menuAttributes(changed, repeated(other, changed)).soLayoutOrder, other);
+	assert.equal(menuAttributes(changed, repeated(order)), changed);
+	assert.deepEqual(menuAttributes(classic, repeated(order)).soLayoutOrder, order);
+	const incoming = menuAttributes({ ...classic, soLayoutOrder: other }, repeated(order));
+	assert.equal(incoming.panelsData.widgets[0].title, 'North');
+	for (const content of ['', '<!-- wp:' + name + ' {broken} /-->', marker(classic)])
+		assert.equal(menuAttributes(classic, { ...repeated(order), content }), classic);
+});
+
+test('Only complete unique key lists on all three collections can order imported settings', () => {
+	const layout = document();
+	assert.deepEqual(copyOrder(layout, order), order);
+	for (const broken of [
+		null,
+		{},
+		{ ...order, arbitrary: [] },
+		{ ...order, grids: ['coast'] },
+		{ ...order, grids: ['coast', 'coast'] },
+		{ ...order, widgets: ['pier', 8] },
+		{ ...order, widgets: [, '8'] },
+		{ ...order, widgets: ['pier', 'other'] },
+		{ ...order, grid_cells: undefined },
+		{ ...order, grid_cells: ['bay', '0', 'nope'] },
+		{ ...order, nested: { pier: order } },
+		Object.assign(Object.create({ widgets: order.widgets }), order),
+		{ ...order, ...JSON.parse('{"__proto__":{"bad":"unknown"}}') },
+	]) {
+		assert.equal(copyOrder(layout, broken), undefined);
+		assert.deepEqual(menuAttributes({ ...classic, soLayoutOrder: broken }), classic);
+	}
+	assert.equal(
+		copyOrder({ ...layout, widgets: Object.create(layout.widgets) }, order),
+		undefined,
+	);
+	for (const id of ['__proto__', 'constructor', 'prototype']) {
+		const widgets = { [id]: layout.widgets.pier, 8: layout.widgets[8] };
+		assert.equal(
+			copyOrder({ ...layout, widgets }, { ...order, widgets: [id, '8'] }),
+			undefined,
+		);
+	}
+	assert.equal(
+		copyOrder({ ...layout, widgets: Object.values(layout.widgets) }, order),
+		undefined,
+	);
+	assert.equal(
+		copyOrder({ ...layout, widgets: { pier: layout.widgets.pier } }, order),
+		undefined,
+	);
+	assert.equal(
+		copyOrder({ ...layout, widgets: { ...layout.widgets, extra: {} } }, order),
+		undefined,
+	);
+});
+
+test('Nested block menus validate hidden widgets and JSON encodings before importing a map', () => {
+	const child = JSON.stringify(JSON.stringify(document()));
+	const data = {
+		grids: [{ cells: 1 }],
+		grid_cells: [{ grid: 0, weight: 1 }],
+		widgets: [
+			{
+				info: { class: 'siteorigin_panels_widgets_layout', grid: 0, cell: 0 },
+				panels_data: child,
+			},
+		],
+	};
+	const attrs = { panelsData: JSON.stringify(data), metadata: { blockVisibility: false } };
+	const hint = { nested: { 0: order } };
+	const result = menuAttributes({ ...attrs, soLayoutOrder: hint });
+	const widget = JSON.parse(result.panelsData).widgets[0];
+	assert.deepEqual(widget.info, data.widgets[0].info);
+	assert.ok(!('panels_info' in widget));
+	assert.equal(JSON.parse(JSON.parse(widget.panels_data)).widgets[0].text, text);
+	assert.deepEqual(result.metadata, attrs.metadata);
+	for (const nested of [
+		{},
+		{ 1: order },
+		{ 0: order, 1: order },
+		{ 0: { ...order, grids: ['7'] } },
+		{ 0: { ...order, widgets: ['pier', 'pier'] } },
+		Object.create({ 0: order }),
+	])
+		assert.deepEqual(menuAttributes({ ...attrs, soLayoutOrder: { nested } }), attrs);
+	const invalid = { ...data, widgets: [{ ...data.widgets[0], panels_data: 'corrupt' }] };
+	assert.equal(copyOrder(invalid, hint), undefined);
+	const detached = { ...data, widgets: [{ ...data.widgets[0], panels_data: { widgets: [] } }] };
+	assert.equal(copyOrder(detached, hint), undefined);
 });

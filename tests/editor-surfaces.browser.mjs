@@ -31,6 +31,7 @@ import {
 	checkDelayedOrder,
 	checkDuplicateOrder,
 	checkInterruptedOrder,
+	checkMenuOrder,
 	checkNumberedRows,
 	checkPendingOrder,
 	checkStoredOrder,
@@ -186,6 +187,11 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 		'Gutenberg duplicates a historic block and keeps deep changes separate across saves',
 		{ skip, timeout: 120000 },
 		checkDuplicateOrder,
+	);
+	test(
+		'Native block menu Copy preserves legacy and hidden layouts across posts and a neighbour edit',
+		{ skip, timeout: 120000 },
+		checkMenuOrder,
 	);
 	test(
 		'The library clones a complete stored map with nested content while refusing a partial upload',

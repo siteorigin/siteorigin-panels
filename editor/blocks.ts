@@ -7,6 +7,7 @@ import { alignment, inheritedAlignment, nativeStyles, portableStyle } from './bl
 import { layoutEditingMode, permissions } from './supports.ts';
 import { blockName, layoutClass, config } from './config.ts';
 import { entityOrders, orderForRecord } from './block-order.ts';
+import { copyOrder } from './copy-order.ts';
 import {
 	createWidget,
 	encodedLike,
@@ -35,6 +36,7 @@ export function canMakeGroup(page: Page, attributes: Data) {
 		only(
 			attributes,
 			'panelsData',
+			'soLayoutOrder',
 			'builder_id',
 			'contentPreview',
 			'soFallback',
@@ -222,10 +224,11 @@ function fromBlock(block: Block): Widget {
 	if (
 		block.name === blockName &&
 		attrs.panelsData &&
-		only(attrs, 'panelsData', 'contentPreview', 'soFallback')
+		only(attrs, 'panelsData', 'soLayoutOrder', 'contentPreview', 'soFallback')
 	) {
 		try {
-			const page = readStored(attrs.panelsData);
+			const order = copyOrder(attrs.panelsData, attrs.soLayoutOrder);
+			const page = readStored(attrs.panelsData, order);
 			// A non-native widget isolated during conversion still belongs to
 			// its original column. Avoid adding an unnecessary nested editor.
 			const row = page.rows[0];
@@ -241,7 +244,7 @@ function fromBlock(block: Block): Widget {
 				!hasLayoutSettings(page)
 			)
 				return column.widgets[0];
-			const child = page.original && asChild(page.original);
+			const child = page.original && asChild(order ? portable(page) : page.original);
 			return createWidget(layoutClass, {
 				panels_data:
 					child && child !== page.original
@@ -393,7 +396,7 @@ export const transforms = {
 							-1,
 							attributes.builder_id,
 							attributes.panelsData,
-						),
+						) ?? copyOrder(attributes.panelsData, attributes.soLayoutOrder),
 					),
 					attributes,
 				),

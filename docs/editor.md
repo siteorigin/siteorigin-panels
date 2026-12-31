@@ -86,7 +86,7 @@ Use **Copy** on a widget, column or row and **Paste** in the destination editor.
 
 For WordPress shortcuts that copy, cut, move, duplicate or remove a whole block, focus the Layout block itself or select it in List View. While a Page Builder button has focus, these commands and Paste leave the surrounding blocks untouched. Enter still activates the button. Text fields keep their usual shortcuts.
 
-When moving a very old page between posts, use **Copy layout** inside Page Builder or the keyboard Copy or Cut shortcut on the WordPress block. These paths preserve the order of widgets stored under mixed names and numbers. The shortcuts also work when List View has focus on a hidden Layout or Group. WordPress’s separate **Copy** command in the block options menu can write directly to the system clipboard and skip this order correction.
+WordPress’s **Copy** and **Cut** commands preserve the order of older widgets stored under mixed names and numbers. The keyboard shortcuts also work when List View has focus on a hidden Layout or Group. If two old Layouts share the same settings and ID but display their widgets in different orders, use **Copy layout** or the block’s keyboard shortcut. The WordPress options menu can’t tell those two copies apart.
 
 Page Builder accepts clipboard items up to 16 MiB, including the settings and information needed to paste them. If a copy is too large, the previous copy stays available. Try copying individual rows or widgets.
 

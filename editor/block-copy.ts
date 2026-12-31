@@ -1,6 +1,7 @@
 import { markers } from './audience.ts';
 import { entityOrders, orderForBlock } from './block-order.ts';
 import type { LayoutOrder } from './collections.ts';
+import { copyOrder } from './copy-order.ts';
 import { encodedLike, portable, readStored, type Data } from './layout.ts';
 
 type Block = {
@@ -46,8 +47,11 @@ export function orderedCopy(markup: string, selected: Selection) {
 			)
 				return markup;
 			if (!item.order) continue;
-			const page = readStored(attrs.panelsData, item.order, false);
+			const hint = copyOrder(attrs.panelsData, item.order);
+			if (!hint) return markup;
+			const page = readStored(attrs.panelsData, hint, false);
 			const value = encodedLike(attrs.panelsData, portable(page));
+			delete attrs.soLayoutOrder;
 			const at = markup.indexOf(part.header, part.start);
 			result.push(markup.slice(cursor, at), comment({ ...attrs, panelsData: value }));
 			cursor = at + part.header.length;

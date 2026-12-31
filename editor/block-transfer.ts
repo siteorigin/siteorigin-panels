@@ -116,7 +116,12 @@ function fingerprint(blocks: Selectors, id: string) {
 	]);
 }
 function attributes(page: Page) {
-	return { panelsData: detached(write(page)), soFallback: undefined, contentPreview: undefined };
+	return {
+		panelsData: detached(write(page)),
+		soLayoutOrder: undefined,
+		soFallback: undefined,
+		contentPreview: undefined,
+	};
 }
 
 /** Capture the displayed choices once, then recheck identity, permissions and
