@@ -1347,6 +1347,12 @@ function Editor({
 	async function saveHost(store = save) {
 		if (!store || liveLock.current) return;
 		liveLock.current = true;
+		if (kind === 'block' && store === save) {
+			// A previous success does not confirm this request. A repeated
+			// failure should also re-enter the alert region after a retry.
+			say('');
+			fail('');
+		}
 		busy(true);
 		try {
 			// Let WordPress finish propagating the newly applied attributes.

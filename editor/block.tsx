@@ -4,7 +4,7 @@ import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
-import { needsSaveReview } from './block-save.ts';
+import { needsSaveReview, postSaveResult } from './block-save.ts';
 import { LockedBlockBackup, postLockMessage } from './recovery-download.tsx';
 import { legacyButtonParagraphs } from './block-fallback.ts';
 import { codeEdits, copyOrder, menuAttributes, menuSource } from './copy-order.ts';
@@ -168,10 +168,11 @@ function LayoutBlock({
 	const editor = registry.select('core/editor');
 	const current = editor?.getCurrentPostId?.();
 	const editorId = postNumber(current);
+	const editorType = editor?.getCurrentPostType?.();
 	const postId = layoutPostId(
 		registry.select('core/block-editor'),
 		clientId,
-		editor?.getCurrentPostType?.(),
+		editorType,
 		current,
 		context?.postId,
 	);
@@ -242,28 +243,33 @@ function LayoutBlock({
 		const status = editor?.getEditedPostAttribute?.('status');
 		const publicTransition =
 			post?.status !== status && ['publish', 'future', 'private'].includes(status);
-		const samePage =
-			postNumber(editor?.getCurrentPostId?.()) === postId && !!blocks.getBlock(clientId);
 		// Core releases the temporary widget-validation lock independently
 		// of another author's edit lock. An accepted widget may arrive
 		// after Heartbeat has saved its last server revision.
-		if (samePage && editor?.isPostLocked?.()) {
-			if (editor.isEditedPostDirty?.()) setLateEdit(postId);
-			throw new Error(postLockMessage());
+		function checkOwner(unavailable = false) {
+			const samePage =
+				postNumber(editor?.getCurrentPostId?.()) === postId &&
+				editor?.getCurrentPostType?.() === editorType &&
+				!!blocks.getBlock(clientId);
+			if (samePage && editor?.isPostLocked?.()) {
+				if (editor.isEditedPostDirty?.()) setLateEdit(postId);
+				throw new Error(postLockMessage());
+			}
+			if (!samePage || unavailable) {
+				throw new Error(
+					wp.i18n.__(
+						'Use WordPress’s page controls to finish saving this post.',
+						'siteorigin-panels',
+					),
+				);
+			}
 		}
-		if (
+		checkOwner(
 			publicTransition ||
-			!samePage ||
-			editor?.isPostSavingLocked?.() ||
-			editor?.isSavingPost?.()
-		) {
-			throw new Error(
-				wp.i18n.__(
-					'Use WordPress’s page controls to finish saving this post.',
-					'siteorigin-panels',
-				),
-			);
-		}
+				editor?.isPostSavingLocked?.() ||
+				editor?.isEditedPostSaveable?.() === false ||
+				editor?.isSavingPost?.(),
+		);
 		if (needsSaveReview(editor, registry.select('core'), blocks)) {
 			throw new Error(
 				wp.i18n.__(
@@ -273,10 +279,19 @@ function LayoutBlock({
 			);
 		}
 		await registry.dispatch('core/editor').savePost();
-		if (editor?.didPostSaveRequestSucceed?.() === false)
+		checkOwner();
+		const result = postSaveResult(editor, registry.select('core/notices')?.getNotices?.());
+		if (result === 'failed')
 			throw new Error(
 				wp.i18n.__(
 					'WordPress could not save this post. Review the page notices and try again.',
+					'siteorigin-panels',
+				),
+			);
+		if (result === 'pending' || needsSaveReview(editor, registry.select('core'), blocks))
+			throw new Error(
+				wp.i18n.__(
+					'This post still has unsaved changes. Review your edits and save again.',
 					'siteorigin-panels',
 				),
 			);

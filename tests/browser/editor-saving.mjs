@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { reauthenticate, refreshEditor, session, skip } from './session.mjs';
 import { composingInput, keepControl } from './editor-ime.mjs';
+import { walkingGuide } from './editor-pace.mjs';
 import {
 	control,
 	dialog,
@@ -232,6 +233,156 @@ test(
 		await board.locator('.sop-card-main').first().click();
 		assert.equal(await saveMode(page).isChecked(), false);
 		assert.equal(await textbox(page, 'Title').inputValue(), 'Evening light');
+	},
+);
+
+test(
+	'Gutenberg keeps rejected saves and edits made during a slow Live Editor save pending',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		await insert(page, { panelsData: walkingGuide(2) });
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').press('Enter');
+		const card = board.locator('.sop-card-main').first();
+		const success = (root) => root.getByText('Changes saved.', { exact: true });
+		const dirty = () => page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty());
+		const edit = async (title, save) => {
+			await card.click();
+			await textbox(page, 'Title').fill(title);
+			await saveMode(page).setChecked(save);
+			await apply(page);
+			await card.filter({ hasText: title }).waitFor();
+		};
+		const failure = async (root) => {
+			await root
+				.getByRole('alert')
+				.filter({ hasText: /WordPress could not save this post/ })
+				.waitFor();
+			assert.equal(await success(root).count(), 0);
+			assert.equal(await dirty(), true);
+		};
+		// This hook does not exist in older versions of WordPress. Observe
+		// the first real save rather than relying on a version comparison.
+		await page.evaluate(() => {
+			window.sopWorkflowAttempts = 0;
+			wp.hooks.addFilter(
+				'editor.preSavePost',
+				'siteorigin-panels/test-workflow',
+				async (edits, options) => {
+					if (
+						!options?.isAutosave &&
+						!options?.isPreview &&
+						++window.sopWorkflowAttempts === 2
+					)
+						throw new Error('Another review is required.');
+					return edits;
+				},
+			);
+		});
+		await Promise.all([success(board).waitFor(), edit('First version', true)]);
+		const id = await page.evaluate(() => wp.data.select('core/editor').getCurrentPostId());
+		const savedWidgets = async () =>
+			page.evaluate(
+				(content) =>
+					wp.blocks
+						.parse(content)
+						.find((block) => block.name === 'siteorigin-panels/layout-block').attributes
+						.panelsData.widgets,
+				(await post(page, id)).content.raw,
+			);
+		assert.equal((await savedWidgets())[0].title, 'First version');
+		if (await page.evaluate(() => window.sopWorkflowAttempts === 1)) {
+			// A veto leaves the entity store reporting the previous request's
+			// success. This attempt still failed, and the edit must remain.
+			await edit('Pending review', true);
+			await failure(board);
+			assert.equal(await page.evaluate(() => window.sopWorkflowAttempts), 2);
+			assert.equal((await savedWidgets())[0].title, 'First version');
+			assert.match(await card.innerText(), /Pending review/);
+			t.diagnostic(
+				'Confirmed a rejected editor.preSavePost after an earlier successful save.',
+			);
+		}
+		await page.evaluate(() =>
+			wp.hooks.removeFilter('editor.preSavePost', 'siteorigin-panels/test-workflow'),
+		);
+
+		const endpoint = (url) =>
+			(url.searchParams.get('rest_route') || url.pathname)
+				.replace(/\/$/, '')
+				.endsWith('/wp/v2/pages/' + id);
+		const received = Promise.withResolvers();
+		const release = Promise.withResolvers();
+		let attempts = 0;
+		await page.route(endpoint, async (route) => {
+			if (!['POST', 'PUT', 'PATCH'].includes(route.request().method()))
+				return route.fallback();
+			attempts++;
+			if (attempts === 1)
+				return route.fulfill({
+					status: 503,
+					json: { code: 'unavailable', message: 'Retry later.', data: { status: 503 } },
+				});
+			if (attempts === 2) {
+				try {
+					const response = await route.fetch();
+					received.resolve(response.ok());
+					await release.promise;
+					return route.fulfill({ response });
+				} catch (error) {
+					received.reject(error);
+					return route.abort();
+				}
+			}
+			return route.fallback();
+		});
+		await edit('Walk before sunset', false);
+		await control(board, 'Live editor').click();
+		const live = dialog(page);
+		const save = control(live, 'Save changes');
+		await save.click();
+		await failure(live);
+		assert.equal(attempts, 1);
+		assert.equal((await savedWidgets())[0].title, 'First version');
+		const cards = live.locator('.sop-card');
+		try {
+			const [ok] = await Promise.all([received.promise, save.click()]);
+			assert.equal(ok, true);
+			assert.equal(await success(live).count(), 0);
+			assert.equal(await live.getByText(/WordPress could not save this post/).count(), 0);
+			await menu(cards.first(), 'Text actions', 'Duplicate');
+			await cards.nth(8).waitFor();
+		} finally {
+			release.resolve();
+		}
+		await live
+			.getByRole('alert')
+			.filter({ hasText: /still has unsaved changes/ })
+			.waitFor();
+		assert.equal(await success(live).count(), 0);
+		assert.equal(await dirty(), true);
+		assert.equal(await cards.count(), 9);
+		const earlier = await savedWidgets();
+		assert.equal(earlier.length, 8);
+		assert.equal(earlier[0].title, 'Walk before sunset');
+		assert.equal(attempts, 2);
+		await Promise.all([success(live).waitFor(), save.click()]);
+		assert.equal(attempts, 3);
+		assert.equal(await dirty(), false);
+		assert.equal((await savedWidgets()).length, 9);
+		await control(live, 'Close').last().click();
+		await gutenberg(page, id);
+		await board.waitFor();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').press('Enter');
+		await board.locator('.sop-card-main').nth(8).waitFor();
+		assert.equal(
+			await board.locator('.sop-card-main').filter({ hasText: 'Walk before sunset' }).count(),
+			2,
+		);
 	},
 );
 

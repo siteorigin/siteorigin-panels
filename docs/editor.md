@@ -18,6 +18,8 @@ If the HTML contains a saved Page Builder layout, **Use existing content** check
 
 Select a widget to edit its content and styles. **Apply changes** updates the layout. A surrounding dialog can still be canceled, including a parent widget that contains a nested layout. Save the page, template, template part or widget area through its WordPress controls. The optional **Save all changes now** control uses the active editor's save path. Use WordPress’s Publish control when the page is ready for publication.
 
+In the block editor, wait for **Changes saved** before closing the page after an inline save. If WordPress reports a problem, keep the tab open and review the page notices. If you edited the page while WordPress was saving, review the remaining changes and save again.
+
 If a card says **Widget unavailable**, open it to see which widget is missing. The saved settings stay in the layout. Restore its plugin or theme in another tab and choose **Retry** to reopen the form. If the widget needs additional editor scripts, save your other changes before reloading the page.
 
 Turning off **Offer the original Page Builder widgets** hides those choices from the picker. You can still edit instances already on the page.

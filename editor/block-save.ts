@@ -19,10 +19,31 @@ type Blocks = {
 	getBlockName?: (id: string) => string;
 	getBlockAttributes?: (id: string) => { ref?: unknown } | undefined;
 };
+type SavedPost = {
+	didPostSaveRequestSucceed?: () => boolean;
+	isEditedPostDirty?: () => boolean;
+	isSavingPost?: () => boolean;
+};
+type Notice = { id?: string; status?: string };
+
+/** The entity selector describes the most recent REST request. It can
+ * still describe a previous success when a pre-save filter rejects this
+ * attempt. WordPress reports that failure on its manual save notice. */
+export function postSaveResult(editor: SavedPost, notices: Notice[] = []) {
+	const succeeded = editor.didPostSaveRequestSucceed?.();
+	const manual =
+		notices.find((notice) => notice.id === 'editor-save') ??
+		notices.find((notice) => notice.id === 'SAVE_POST_NOTICE_ID');
+	if (succeeded === false || manual?.status === 'error') return 'failed';
+	// A request can succeed while the author has already moved on to a
+	// newer edit. Leave the new changes in core's history for the next save.
+	if (editor.isSavingPost?.() || editor.isEditedPostDirty?.() !== false) return 'pending';
+	return succeeded || manual?.status === 'success' ? 'saved' : 'pending';
+}
 
 /** savePost commits one document. When WordPress would offer a review
  * of several documents, keep all edits local until the author chooses.
- * Check this once on Save, not on every block edit or selection change. */
+ * Check at the start and end of a Save to catch edits during a slow request. */
 export function needsSaveReview(editor: Owner, core: Entities, blocks: Blocks) {
 	const type = editor.getCurrentPostType?.();
 	const id = editor.getCurrentPostId?.();
