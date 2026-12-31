@@ -86,7 +86,7 @@ final class ImportBatch {
 		$body = get_post_field( 'post_content', $id, 'raw' );
 		$this->patterns->inserted( $id, MediaCache::id( $old ), $fields, $item, $body );
 		$this->posts[ $id ] = array();
-		if ( is_string( $body ) && ( Sources::hasLayout( $body ) || false !== strpos( $body, 'wp:sowb/' ) ) ) {
+		if ( is_string( $body ) && ( $this->patterns->tracks( $id ) || Sources::hasLayout( $body ) || false !== strpos( $body, 'wp:sowb/' ) ) ) {
 			$this->posts[ $id ]['body']      = $body;
 			$this->posts[ $id ]['seen']      = count( $this->added );
 			$this->posts[ $id ]['rewritten'] = ImportLinks::rewritten( $item['post_content'] ?? null, $fields['post_content'] ?? null );
@@ -158,14 +158,19 @@ final class ImportBatch {
 					continue;
 				}
 			}
-			if ( ! $used || ! $this->current() || ! current_user_can( 'edit_post', $id ) || metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
+			$pattern = $this->urls && $this->patterns->tracks( $id );
+			if ( ( ! $used && ! $pattern ) || ! $this->current() || ! current_user_can( 'edit_post', $id ) || metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
 				continue;
+			}
+			if ( $pattern ) {
+				wp_cache_delete( $id, 'posts' );
 			}
 			$this->posts[ $id ]['used']    = $used;
 			$this->posts[ $id ]['related'] = $related;
 			$required                     += $used + $related;
 			if ( $this->urls && isset( $record['body'] ) && $record['body'] !== get_post_field( 'post_content', $id, 'raw' ) ) {
 				// Check adjacent native images too. The importer rewrites their addresses in SQL.
+				$this->posts[ $id ]['backfill'] = $pattern;
 				foreach ( $this->urls as $old => $links ) {
 					if ( isset( $required[ $old ] ) || ! $this->files[ $old ] ) {
 						continue;
@@ -249,6 +254,10 @@ final class ImportBatch {
 		}
 		if ( $ids || $kept ) {
 			foreach ( $this->posts as $id => $record ) {
+				// A native image may have changed on a page with only a pattern reference.
+				if ( ! empty( $record['backfill'] ) && $this->current() && ImportLinks::matches( get_post_field( 'post_content', $id, 'raw' ), $record, $urls ) ) {
+					$this->patterns->updated( $id, $record['body'], $id );
+				}
 				if ( empty( $record['used'] ) ) {
 					continue;
 				}

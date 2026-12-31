@@ -55,6 +55,10 @@ final class ImportedPatterns {
 		$this->records[ $id ] = compact( 'source', 'type', 'author', 'digest', 'refs', 'owned' );
 	}
 
+	public function tracks( int $id ): bool {
+		return isset( $this->records[ $id ] );
+	}
+
 	/** The metadata pass also sees reused destinations. A second match is ambiguous. */
 	public function record( int $id, int $source, array $item ) {
 		if ( $this->review && 'wp_block' === ( $item['post_type'] ?? null ) && is_string( $item['post_content'] ?? null ) ) {
@@ -80,7 +84,7 @@ final class ImportedPatterns {
 		}
 	}
 
-	/** A reviewed media update can move the byte offsets without changing any references. */
+	/** A verified URL substitution or widget save can move the reference offsets. */
 	public function updated( int $id, string $before, $result ) {
 		if ( ! isset( $this->records[ $id ] ) ) {
 			return;

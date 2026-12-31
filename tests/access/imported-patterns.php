@@ -143,6 +143,52 @@ return static function ( callable $expect, callable $block ) {
 			$expect( ! metadata_exists( 'post', $host, 'panels_data' ), 'A pattern reference activated Classic editing.' );
 		}
 
+		// A page can have a native image before its only pattern, with no widget of its own.
+		ImportedMedia::register();
+		$remote = 'https://example.invalid/files/walk.png';
+		$near   = static function ( $url ) {
+			return get_comment_delimited_block_content( 'core/image', array(), '<figure class="wp-block-image"><img src="' . $url . '" alt=""></figure>' );
+		};
+		$host   = $put( $near( $remote ) . $ref( $local ), 'page', $localPage );
+		$other  = $put( $near( $remote ) . $ref( $local ), 'page', $group );
+		$leaf   = $put( $near( $remote ) . $layout, 'wp_block', $local );
+		$photo  = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'image/png',
+				'post_title'     => wp_generate_uuid4(),
+				'post_status'    => 'inherit',
+				'guid'           => home_url( '/walk-3.png' ),
+			)
+		);
+		$expect( $photo && ! is_wp_error( $photo ), 'Create the migrated photo.' );
+		$created[] = $photo;
+		apply_filters(
+			'wp_import_post_meta',
+			array(),
+			$photo,
+			array(
+				'post_type'      => 'attachment',
+				'post_id'        => $plain,
+				'attachment_url' => $remote,
+			)
+		);
+		$destination = get_post_field( 'guid', $photo, 'raw' );
+		foreach ( array( $host, $other, $leaf ) as $imported ) {
+			$prefix = $imported === $other ? 'New introduction ' : '';
+			wp_update_post(
+				wp_slash(
+					array(
+						'ID'           => $imported,
+						'post_content' => $prefix . str_replace( $remote, $destination, $body( $imported ) ),
+					)
+				)
+			);
+		}
+		do_action( 'import_end' );
+		$expect( $body( $host ) === $near( $destination ) . $ref( $leaf ), 'A verified URL replacement should not block the pattern move.' );
+		$expect( $body( $other ) === 'New introduction ' . $near( $destination ) . $ref( $local ), 'A verified photo does not authorize a separate edit.' );
+		$expect( 0 === strpos( $body( $leaf ), $near( $destination ) ), 'Keep the rewritten native image in the pattern.' );
+
 		foreach ( array( 'draft', 'password', 'unsynced', 'ambiguous', 'reused', 'replaced', 'other-edit', 'renumbered', 'late', 'cycle', 'missing' ) as $case ) {
 			ImportedMedia::register();
 			$host = $put( $ref( $local ), 'page', $localPage );
