@@ -99,6 +99,7 @@ import { ExistingContent } from './reconstruct.tsx';
 import { attachmentIds, loadAttachments, type Attachments } from './block-media.ts';
 import { clipboardLimit, copy } from './clipboard.ts';
 import { download, downloadSource } from './transfer.ts';
+import { DownloadBackup, useDownloadNotice } from './layout-download.tsx';
 import { Busy, Button, Confirm, ConfirmAudience, Dialog, Icon, Message, Tool } from './ui.tsx';
 import { Actions, MenuProvider, type MenuAction } from './menu.tsx';
 import { placeLayout } from './legacy-model.ts';
@@ -179,6 +180,7 @@ type ProtectedLayout = { value: unknown; kind: Host['kind'] };
 function InvalidLayout({ value, kind }: ProtectedLayout) {
 	const original = downloadable(value);
 	const review = useReviewUrl();
+	const file = useDownloadNotice();
 	return (
 		<div
 			className="sop sop-protected so-panels-load-failed-notice"
@@ -198,7 +200,9 @@ function InvalidLayout({ value, kind }: ProtectedLayout) {
 					{original && (
 						<Button
 							icon="download"
-							onClick={() => downloadSource(original, 'siteorigin-original')}
+							onClick={() =>
+								file.check(downloadSource(original, 'siteorigin-original'))
+							}
 						>
 							{wp.i18n.__('Download original data', 'siteorigin-panels')}
 						</Button>
@@ -210,6 +214,7 @@ function InvalidLayout({ value, kind }: ProtectedLayout) {
 					)}
 				</div>
 			</Message>
+			{file.notice}
 		</div>
 	);
 }
@@ -419,6 +424,7 @@ function Editor({
 	const [dimensions, measure] = useState('');
 	const [info, say] = useState('');
 	const [error, fail] = useState('');
+	const file = useDownloadNotice();
 	const [rejected, reject] = useState(false);
 	const [saving, busy] = useState(false);
 	// Save Now is local to this editor session. It is never inherited by
@@ -1096,9 +1102,7 @@ function Editor({
 										'siteorigin-panels',
 									)}
 						</p>
-						<Button icon="download" tone="plain" onClick={() => download(page)}>
-							{wp.i18n.__('Download a backup', 'siteorigin-panels')}
-						</Button>
+						<DownloadBackup page={page} />
 					</Confirm>
 				);
 			case 'core':
@@ -1126,7 +1130,7 @@ function Editor({
 			label: wp.i18n.__('Export layout', 'siteorigin-panels'),
 			hidden: !layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels')),
 			icon: 'download',
-			run: () => download(page, exportName?.()),
+			run: () => file.check(download(page, exportName?.())),
 			disabled: !page.rows.length,
 		},
 		{
@@ -1306,6 +1310,7 @@ function Editor({
 	const notifications = (
 		<>
 			{recovery}
+			{file.notice}
 			{hasHiddenWidgets && <HiddenWidgets locked={locked} />}
 			{rejected && (
 				<div className="so-panels-load-failed-notice">
@@ -1583,9 +1588,7 @@ function ConvertBlocks({
 					)}
 				</Message>
 			)}
-			<Button icon="download" tone="plain" onClick={() => download(page)}>
-				{wp.i18n.__('Download a backup', 'siteorigin-panels')}
-			</Button>
+			<DownloadBackup page={page} />
 		</Confirm>
 	);
 }

@@ -4,6 +4,7 @@ import type { LayoutOrder } from './collections.ts';
 import { postNumber, useAudience } from './context.ts';
 import { recoveryLayout, type Layout } from './layout.ts';
 import { downloadSource } from './transfer.ts';
+import { useDownloadNotice } from './layout-download.tsx';
 
 export function postLockMessage() {
 	return wp.i18n.__(
@@ -22,7 +23,8 @@ type Backup = {
  * As with Copy layout, inherited page or parent rules aren't in the file. */
 export function useLayoutDownload({ source, order, audience }: Backup, filename: string) {
 	const rules = useAudience(audience);
-	return function download() {
+	const file = useDownloadNotice();
+	function download() {
 		const value = source();
 		if (!value) return;
 		if (
@@ -42,24 +44,28 @@ export function useLayoutDownload({ source, order, audience }: Backup, filename:
 			// Keep the raw data even when a structural change made the
 			// original key order obsolete, or an old copy is unreadable.
 		}
-		downloadSource(JSON.stringify(data, null, 2), filename);
-	};
+		file.check(downloadSource(data, filename));
+	}
+	return { download, notice: file.notice };
 }
 
 export function EditedLayout({ describedBy, ...backup }: Backup & { describedBy?: string }) {
-	const download = useLayoutDownload(backup, 'siteorigin-edited-layout');
+	const { download, notice } = useLayoutDownload(backup, 'siteorigin-edited-layout');
 	// WebKit can skip ordinary buttons when tabbing from the lock message.
 	// Keep this action in the normal sequential order on those setups.
 	return (
-		<button
-			type="button"
-			tabIndex={0}
-			aria-describedby={describedBy}
-			className="button button-secondary"
-			onClick={download}
-		>
-			{wp.i18n.__('Download edited layout', 'siteorigin-panels')}
-		</button>
+		<>
+			<button
+				type="button"
+				tabIndex={0}
+				aria-describedby={describedBy}
+				className="button button-secondary"
+				onClick={download}
+			>
+				{wp.i18n.__('Download edited layout', 'siteorigin-panels')}
+			</button>
+			{notice}
+		</>
 	);
 }
 

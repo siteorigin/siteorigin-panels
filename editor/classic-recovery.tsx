@@ -334,7 +334,7 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 					>
 						{wp.i18n.__('Restore layout', 'siteorigin-panels')}
 					</Button>
-					<Button disabled={deleting} onClick={downloadCopy}>
+					<Button disabled={deleting} onClick={downloadCopy.download}>
 						{wp.i18n.__('Download copy', 'siteorigin-panels')}
 					</Button>
 					{edited && download}
@@ -343,6 +343,7 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 					</Button>
 				</div>
 			</Message>
+			{downloadCopy.notice}
 			{confirm === 'restore' && (
 				<Confirm
 					title={wp.i18n.__('Replace the current layout?', 'siteorigin-panels')}

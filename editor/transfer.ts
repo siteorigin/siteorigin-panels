@@ -11,6 +11,7 @@ import {
 	write,
 	type Column,
 	type Data,
+	type Layout,
 	type Page,
 	type Row,
 	type Target,
@@ -170,16 +171,25 @@ export function exportStem(title: string, postId: number, path: number[] = []) {
 	const base = /^(con|prn|aux|nul|com\d|lpt\d)$/.test(name) ? 'layout-' + name : name;
 	return [base || 'siteorigin-layout', indices].filter(Boolean).join('-');
 }
+/** Keep ordinary exports readable. A larger file can still fit the importer
+ * without indentation. Leave original, possibly malformed, text untouched. */
+export function layoutFile(source: Layout | string): Blob {
+	const json = (text: string) => new Blob([text], { type: 'application/json;charset=utf-8' });
+	if (typeof source === 'string') return json(source);
+	const readable = json(JSON.stringify(source, null, 2));
+	return readable.size <= MAX_BYTES ? readable : json(JSON.stringify(source));
+}
+
 export function download(page: Page, stem?: string) {
-	const text = JSON.stringify(portable(page), null, 2);
-	if (stem) downloadFile(text, stem);
-	else downloadSource(text, 'siteorigin-layout');
+	const layout = portable(page);
+	return stem ? downloadFile(layout, stem) : downloadSource(layout, 'siteorigin-layout');
 }
-export function downloadSource(text: string, filename: string) {
-	downloadFile(text, filename + '-' + new Date().toISOString().slice(0, 10));
+export function downloadSource(source: Layout | string, filename: string) {
+	return downloadFile(source, filename + '-' + new Date().toISOString().slice(0, 10));
 }
-function downloadFile(text: string, filename: string) {
-	const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+function downloadFile(source: Layout | string, filename: string) {
+	const file = layoutFile(source);
+	const url = URL.createObjectURL(file);
 	const link = document.createElement('a');
 	link.href = url;
 	link.download = filename + '.json';
@@ -187,6 +197,7 @@ function downloadFile(text: string, filename: string) {
 	link.click();
 	link.remove();
 	window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+	return file.size;
 }
 export function classicPage(content: string, widgetClass = 'WP_Widget_Text'): Page {
 	const key = classKey(widgetClass);

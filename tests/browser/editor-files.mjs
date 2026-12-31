@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { session, skip } from './session.mjs';
 import {
 	apply,
@@ -72,6 +73,44 @@ async function chooseFile(page, modal, source) {
 	]);
 	await picker.setFiles(payload(source));
 }
+
+test(
+	'An oversized export keeps the entire layout and explains the import limit',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		await draft(page);
+		const limit = 16 * 1024 * 1024;
+		// A standalone field keeps the large payload out of post autosaves
+		// and the network. Only the download gets the full layout.
+		await page.evaluate((limit) => {
+			const root = document.createElement('div');
+			root.id = 'export-sample';
+			document.getElementById('wpbody-content').append(root);
+			window.SiteOriginPanels.mount(root, {
+				value: {
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [],
+					notes: 'x'.repeat(limit) + 'End',
+				},
+			});
+		}, limit);
+		const board = page.locator('#export-sample');
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			menu(board, 'More layout actions', 'Export layout'),
+		]);
+		const warning = board.getByText(/file exceeds the 16 MiB import limit/);
+		await warning.waitFor();
+		const data = JSON.parse(await readFile(await download.path(), 'utf8'));
+		assert.equal(data.notes.length, limit + 3);
+		assert.ok(data.notes.endsWith('End'));
+		await control(board, 'Dismiss').click();
+		await warning.waitFor({ state: 'hidden' });
+		assert.ok(await control(board, 'Undo').isDisabled());
+	},
+);
 
 for (const block of [false, true])
 	test(

@@ -20,6 +20,7 @@ import {
 	type Target,
 } from './layout.ts';
 import { Placement } from './placement.tsx';
+import { useDownloadNotice } from './layout-download.tsx';
 import { Preview } from './preview.tsx';
 import { clipboardLimit, copied, discardCopied, previousCopy } from './clipboard.ts';
 import { MAX_BYTES, pasteDestination, unpack, type Transfer } from './transfer.ts';
@@ -100,7 +101,7 @@ function summary(page: Page) {
 
 type LibraryInput = {
 	page: Page;
-	exportLayout: () => void;
+	exportLayout: () => number;
 	close: () => void;
 	receive: (item: Transfer, side: Side, to: Target) => void;
 	defaultTarget: Target;
@@ -147,6 +148,7 @@ export function LayoutLibrary({
 	const [confirmed, confirm] = useState(false);
 	const pendingLoad = useRef<AbortController | null>(null);
 	const file = useRef<HTMLInputElement>(null);
+	const exported = useDownloadNotice();
 	useEffect(() => () => pendingLoad.current?.abort(), []);
 	function pick(value: unknown) {
 		confirm(false);
@@ -202,7 +204,7 @@ export function LayoutLibrary({
 	async function loadFile(value?: File) {
 		if (!value) return;
 		if (value.size > MAX_BYTES) {
-			fail(wp.i18n.__('Choose a JSON file smaller than 16 MB.', 'siteorigin-panels'));
+			fail(wp.i18n.__('Choose a JSON file up to 16 MiB.', 'siteorigin-panels'));
 			return;
 		}
 		await load((signal) => reviewFile(value, postId, signal));
@@ -225,7 +227,7 @@ export function LayoutLibrary({
 						icon="download"
 						tone="plain"
 						disabled={!page.rows.length}
-						onClick={exportLayout}
+						onClick={() => exported.check(exportLayout())}
 					>
 						{wp.i18n.__('Export layout', 'siteorigin-panels')}
 					</Button>
@@ -277,6 +279,7 @@ export function LayoutLibrary({
 				/>
 			</div>
 			<div className="sop-inset sop-stack" {...focus.body}>
+				{exported.notice}
 				{error && (
 					<Message error onClose={() => fail('')}>
 						{error}

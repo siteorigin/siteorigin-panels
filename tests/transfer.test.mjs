@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classicPage, encode, unpack, exportStem, pasteDestination } from '../editor/transfer.ts';
+import {
+	classicPage,
+	encode,
+	unpack,
+	exportStem,
+	layoutFile,
+	MAX_BYTES,
+	pasteDestination,
+} from '../editor/transfer.ts';
 import {
 	write,
 	read,
@@ -59,6 +67,25 @@ const page = widgetInsert(
 	first,
 	createWidget('WP_Widget_Text', { text: 'Ordinary text', repeat: [{ opaque: 'stored' }] }),
 );
+test('Layout exports and recovery files keep their contents at the 16 MiB import boundary', async () => {
+	const data = { ...write(page), notes: '' };
+	assert.equal(await layoutFile(data).text(), JSON.stringify(data, null, 2));
+	const original = '  {"grids":\n ';
+	assert.equal(await layoutFile(original).text(), original);
+
+	// Count UTF-8 bytes. The compact document exactly fits while indentation
+	// would take it over the file limit.
+	const space = MAX_BYTES - Buffer.byteLength(JSON.stringify(data));
+	data.notes = '潮'.repeat(Math.floor(space / 3)) + 'x'.repeat(space % 3);
+	const file = layoutFile(data);
+	assert.equal(file.size, MAX_BYTES);
+	assert.equal(await file.text(), JSON.stringify(data));
+	data.notes += '!';
+	const oversized = layoutFile(data);
+	assert.equal(oversized.size, MAX_BYTES + 1);
+	assert.equal(await oversized.text(), JSON.stringify(data));
+});
+
 test('widget, column, row and layout clipboard keep exactly one compatible payload', () => {
 	for (const [kind, raw] of [
 		['widget', widgetAt(page, first)],
