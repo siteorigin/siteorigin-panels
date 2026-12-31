@@ -84,6 +84,7 @@ export function Starters({
 						key={name}
 						type="button"
 						className="sop-starter"
+						data-so-choice={'starter:' + name}
 						onClick={() => onSelect(write({ ...page, rows: page.rows.map(cloneRow) }))}
 					>
 						<Diagram page={page} />

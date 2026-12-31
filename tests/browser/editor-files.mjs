@@ -7,6 +7,7 @@ import {
 	control,
 	dialog,
 	draft,
+	focused,
 	form,
 	getBlocks,
 	gutenberg,
@@ -56,12 +57,21 @@ function earlierFile() {
 	return JSON.stringify(value);
 }
 
+const payload = (source) => ({
+	name: 'route.json',
+	mimeType: 'application/json',
+	buffer: Buffer.from(source),
+});
 const selectFile = (modal, source) =>
-	modal.locator('input[type=file]').setInputFiles({
-		name: 'route.json',
-		mimeType: 'application/json',
-		buffer: Buffer.from(source),
-	});
+	modal.locator('input[type=file]').setInputFiles(payload(source));
+
+async function chooseFile(page, modal, source) {
+	const [picker] = await Promise.all([
+		page.waitForEvent('filechooser'),
+		control(modal, 'Choose file').press('Enter'),
+	]);
+	await picker.setFiles(payload(source));
+}
 
 for (const block of [false, true])
 	test(
@@ -88,8 +98,18 @@ for (const block of [false, true])
 			await menu(board, 'More layout actions', 'Layouts and import');
 			await control(modal, 'Import file').click();
 			const source = earlierFile();
-			await selectFile(modal, source);
+			await chooseFile(page, modal, source);
 			await modal.getByText('1 row · 2 widgets', { exact: true }).waitFor();
+			const back = control(modal, 'Choose another');
+			await focused(back);
+			assert.equal(
+				await back.evaluate(
+					(node) =>
+						node.ownerDocument.getElementById(node.getAttribute('aria-describedby'))
+							?.textContent,
+				),
+				'1 row · 2 widgets',
+			);
 			await modal
 				.frameLocator('iframe.sop-frame')
 				.getByText('Phare', { exact: true })
@@ -181,8 +201,9 @@ test(
 			.filter({ hasText: /not a complete Page Builder layout/ })
 			.waitFor();
 		assert.deepEqual(await page.evaluate(() => window.reviewCalls), []);
-		await selectFile(modal, earlierFile());
+		await chooseFile(page, modal, earlierFile());
 		await modal.getByText(/403.*Imports declined/).waitFor();
+		await focused(control(modal, 'Choose file'));
 		assert.equal(await control(modal, 'Insert').count(), 0);
 		assert.deepEqual(await layout(page), original);
 		await selectFile(modal, earlierFile());

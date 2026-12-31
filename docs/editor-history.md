@@ -198,6 +198,8 @@ The original editor work in `230e36ac`, `70a3aa18`, `07d58041`, `ac811cbc` and `
 
 The [keyboard checks](../tests/browser/editor-controls.mjs) use the search box, results, title field, history and live editor in both post editors. A separate delayed WordPress form test confirms that a late response cannot take focus back after the author has moved to another control.
 
+Changes `6d264a1b`, `734c4bcb`, `9b1992ae` and `b9df7b48` introduced keyboard access to layouts, directory search and fixes for later pages. The [library checks](../tests/browser/editor-authoring.mjs) verify that modified, repeated and composing Return keys do not submit a directory query. They trace focus through opt-in, filtering, paging, a failed request and a reordered result list. Review identifies the selected item by source and ID. A late response respects a newer keyboard destination. The [file checks](../tests/browser/editor-files.mjs) use the keyboard to choose a local file, verify that the review control describes the layout, and check focus after a refused import.
+
 ### WordPress media widgets
 
 `e33166a2` and `f64cc7fb` added support for WordPress media widgets and repaired a wrapper that changed between releases. [Media controls](../editor/media-widget.tsx) now read the registered widgets’ field defaults, choices and limits. A Gallery’s saved link choice is `link_type`. Its shortcode uses `link` later, during rendering. A Video defaults to metadata preloading and an Audio widget defaults to none. The editor offers autoplay only when the registered widget supports that option.

@@ -51,6 +51,7 @@ Choose **Move row to…**, **Move column…** or **Move to…** on a widget to s
 | Focus | Keyboard action |
 | --- | --- |
 | Add widget | Type to filter widgets. Down moves to the first result. Use the arrow keys to browse the grid, Home or End to jump to either end, or Up from the first row to return to Search. Enter opens the focused widget or a single result from Search. |
+| Layout library | Press Enter to search a directory or review a focused layout. **Choose another** returns to that layout if it’s still listed. On the last page, focus returns to **Previous**. |
 | Row and widget dialogs | A new row opens on the column count. Text opens on its title. Escape returns to the launcher unless there are edits to review. |
 | Command palette | Open it from the block editor. A Page Builder dialog keeps its own shortcuts until you finish or cancel. In visual text, Ctrl or Command with K edits a link. |
 | History | The current entry receives focus. Use Tab to explore other snapshots. At either end of the toolbar history, focus moves from the disabled command to its available counterpart. |
@@ -76,7 +77,7 @@ In Live Editor, press Enter or Space on a widget in the preview to edit it. Appl
 
 **Export layout** saves the layout as JSON. The import dialog accepts local JSON files up to 16 MiB and has a clipboard field. Choosing a layout file sends it to your WordPress site for validation by the installed widget providers. Check the preview and insertion position before applying. Cancelling the review leaves the page unchanged.
 
-A copy can contain widget settings and private content. Treat it as site data. Browsing an online layout directory requires a separate choice by the current user.
+A copy can contain widget settings and private content. Treat it as site data. Browsing an online layout directory requires a separate choice by the current user. **Disable online layouts** stops browsing immediately. If WordPress can’t save that preference, retry the command. The editor waits for you to request more results.
 
 Some online directories provide categories and niches. Choose a category and check any niches you need. The list shows layouts on the current page that match all your choices. These filters work locally. **Choose another** retains them while you review a layout. A new search or page starts with all its results visible.
 

@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { session, skip } from './session.mjs';
+import { keepControl } from './editor-ime.mjs';
 import './editor-locked.mjs';
 import './editor-files.mjs';
 import {
 	blockName,
 	control,
 	dialog,
+	focused,
 	textbox,
 	apply,
 	form,
@@ -243,6 +245,84 @@ const catalogRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)library\b/i;
 const catalogSource = (page) => dialog(page).getByRole('combobox', { name: 'Browse layouts' });
 
 test(
+	'Layout reviews restore the chosen item after a retry and respect a newer keyboard destination',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t, { reducedMotion: 'reduce' });
+		const board = await gutenberg(page);
+		await insert(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.layoutSources = {
+				sample: { title: 'Sample catalog', external: false },
+			};
+		});
+		const source = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [],
+		};
+		let count = 0;
+		let resume;
+		const pause = new Promise((resolve) => (resume = resolve));
+		await page.route(catalogRequest, async (route) => {
+			const url = new URL(route.request().url());
+			if ((url.searchParams.get('rest_route') || url.pathname).endsWith('/item')) {
+				await pause;
+				return route.fulfill({ json: { panelsData: source } });
+			}
+			count++;
+			if (count === 1)
+				return route.fulfill({ status: 503, json: { message: 'Try again later' } });
+			const items = [
+				{ id: 'first', title: 'River' },
+				{ id: 'trail [海]', title: 'Garden' },
+			];
+			// The list can change order while its preview is open.
+			if (count > 2) items.reverse();
+			return route.fulfill({ json: { items, max_num_pages: 1 } });
+		});
+		const original = await getBlocks(page);
+		await menu(board, 'More layout actions', 'Layouts and import');
+		const modal = dialog(page);
+		const back = control(modal, 'Choose another');
+		await catalogSource(page).selectOption('sample');
+		await control(modal, 'Retry').press('Enter');
+		const choice = (title) =>
+			modal.locator('.sop-catalog-item button').filter({ hasText: title });
+		await focused(choice('River'));
+		const cancel = control(modal, 'Cancel');
+		try {
+			await choice('Garden').press('Enter');
+			await focused(modal.locator('.sop-busy'));
+			await cancel.focus();
+		} finally {
+			resume();
+		}
+		await back.waitFor();
+		await focused(cancel);
+		await back.press('Enter');
+		await focused(choice('Garden'));
+
+		await catalogSource(page).selectOption('');
+		const starter = modal.locator('.sop-starter').nth(1);
+		await starter.press('Enter');
+		await focused(back);
+		await page.keyboard.press('Enter');
+		await focused(starter);
+		await control(modal, 'Clipboard').press('Enter');
+		await modal.locator('textarea.sop-code').fill(JSON.stringify(source));
+		const review = control(modal, 'Review before inserting');
+		await review.press('Enter');
+		await focused(back);
+		await page.keyboard.press('Enter');
+		await focused(review);
+		await cancel.press('Enter');
+		await modal.waitFor({ state: 'hidden' });
+		assert.deepEqual(await getBlocks(page), original);
+	},
+);
+
+test(
 	'Online layout browsing requires opt-in, keeps every item on later pages and respects opt-out',
 	{ skip, timeout: 70000 },
 	async (t) => {
@@ -255,6 +335,9 @@ test(
 			};
 		});
 		const requests = [];
+		let resume;
+		const pause = new Promise((resolve) => (resume = resolve));
+		let disabling = 0;
 		const source = {
 			grids: [{ cells: 1 }],
 			grid_cells: [{ grid: 0, weight: 1 }],
@@ -273,6 +356,13 @@ test(
 			if (path.endsWith('/directory')) {
 				const { enabled } = request.postDataJSON();
 				requests.push(['consent', enabled]);
+				if (!enabled && ++disabling === 1) {
+					await pause;
+					return route.fulfill({
+						status: 503,
+						json: { message: 'Unable to update this preference.' },
+					});
+				}
 				return route.fulfill({ json: { enabled } });
 			}
 			const params = uri.searchParams;
@@ -311,8 +401,10 @@ test(
 		const modal = dialog(page);
 		await control(modal, 'Enable and browse').waitFor();
 		assert.deepEqual(requests, []);
-		await control(modal, 'Enable and browse').click();
+		await control(modal, 'Enable and browse').press('Enter');
 		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
+		const query = modal.getByRole('searchbox', { name: 'Search layouts' });
+		await focused(query);
 		const category = modal.getByRole('combobox', { name: 'Category', exact: true });
 		const hike = modal.getByRole('checkbox', { name: 'Hiking' });
 		const cafe = modal.getByRole('checkbox', { name: 'Café & market' });
@@ -325,38 +417,78 @@ test(
 		await modal.getByText('1 layout on this page', { exact: true }).waitFor();
 		await category.selectOption('so-local');
 		assert.deepEqual(await results(), ['Sample 1 · 3']);
-		await control(modal, 'Clear filters').click();
+		await control(modal, 'Clear filters').press('Enter');
+		await focused(category);
 		assert.equal((await results()).length, 4);
 		await hike.check();
 		assert.deepEqual(requests, [
 			['consent', true],
 			['list', 1, ''],
 		]);
-		await control(modal, 'Next').click();
+		const next = control(modal, 'Next');
+		await next.press('Enter');
 		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		await focused(next);
 		assert.equal(await modal.locator('.sop-catalog-item').count(), 4);
 		assert.equal(await hike.isChecked(), false);
 		await cafe.check();
-		await modal.getByText('Sample 2 · 3', { exact: true }).click();
-		await control(modal, 'Choose another').click();
+		const chosen = modal
+			.locator('.sop-catalog-item button')
+			.filter({ hasText: 'Sample 2 · 3' });
+		await chosen.press('Enter');
+		await focused(control(modal, 'Choose another'));
+		await page.keyboard.press('Enter');
 		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		await focused(chosen);
 		assert.equal(await cafe.isChecked(), true);
 		assert.deepEqual(await results(), ['Sample 2 · 0', 'Sample 2 · 1', 'Sample 2 · 3']);
 		assert.deepEqual(requests.slice(-2), [
 			['item', 'sample-2-3'],
 			['list', 2, ''],
 		]);
-		const query = modal.getByRole('searchbox', { name: 'Search layouts' });
 		await query.fill('sun & sea');
+		await keepControl(query, [
+			{ key: 'Enter', ctrlKey: true, altKey: true },
+			{ key: 'Enter', shiftKey: true },
+			{ key: 'Enter', metaKey: true },
+			{ key: 'Enter', repeat: true },
+			{ key: 'Enter', handled: true },
+			{ key: 'Enter', keyCode: 229 },
+			{ key: 'Enter', isComposing: true },
+		]);
 		assert.deepEqual(requests.at(-1), ['list', 2, '']);
 		await query.press('Enter');
 		await modal.getByText('Sample 1 · 3', { exact: true }).waitFor();
 		assert.equal(await cafe.isChecked(), false);
 		assert.equal((await results()).length, 4);
 		assert.deepEqual(requests.at(-1), ['list', 1, 'sun & sea']);
-		await control(modal, 'Disable online layouts').click();
+		await next.press('Enter');
+		await modal.getByText('Sample 2 · 3', { exact: true }).waitFor();
+		await focused(next);
+		await page.keyboard.press('Enter');
+		await modal.getByText('Sample 3 · 3', { exact: true }).waitFor();
+		await focused(control(modal, 'Previous'));
+		const disable = control(modal, 'Disable online layouts');
+		const before = requests.length;
+		try {
+			await disable.press('Enter');
+			await focused(modal.locator('.sop-busy'));
+			assert.equal(await query.count(), 0);
+			assert.equal(await control(modal, 'Previous').count(), 0);
+			assert.equal(await modal.locator('.sop-catalog-item').count(), 0);
+		} finally {
+			resume();
+		}
+		await modal.getByText(/Unable to update this preference/).waitFor();
+		await focused(disable);
+		assert.equal(await modal.locator('.sop-catalog-item').count(), 0);
+		await page.keyboard.press('Enter');
 		await control(modal, 'Enable and browse').waitFor();
-		assert.deepEqual(requests.at(-1), ['consent', false]);
+		await focused(control(modal, 'Enable and browse'));
+		assert.deepEqual(requests.slice(before), [
+			['consent', false],
+			['consent', false],
+		]);
 		assert.equal(await modal.locator('.sop-catalog-item').count(), 0);
 		await control(modal, 'Import file').click();
 		await modal.locator('input[type="file"]').waitFor({ state: 'attached' });
@@ -415,6 +547,7 @@ test(
 					},
 					readText: async () => {
 						window.deviceReads++;
+						await new Promise((done) => (window.endClipboardRead = done));
 						throw Error('Permission denied for this test');
 					},
 				},
@@ -463,11 +596,23 @@ test(
 		const current = control(modal, 'Use the last item copied in this editor');
 		const previous = control(modal, 'Review the Page Builder 2 clipboard');
 		await current.waitFor();
+		const paste = modal.getByRole('textbox', {
+			name: 'Paste a copied row, column, widget or layout',
+		});
+		await focused(paste);
 		assert.equal(await page.evaluate(() => window.deviceReads), 0);
-		await control(modal, 'Read device clipboard').click();
+		const device = control(modal, 'Read device clipboard');
+		await device.press('Enter');
+		await focused(modal.locator('.sop-busy'));
+		await page.evaluate(() => window.endClipboardRead());
 		await modal.getByText(/Clipboard access is unavailable/).waitFor();
+		await focused(device);
 		assert.equal(await page.evaluate(() => window.deviceReads), 1);
-		await current.click();
+		await current.press('Enter');
+		await focused(control(modal, 'Choose another'));
+		await page.keyboard.press('Enter');
+		await focused(current);
+		await page.keyboard.press('Enter');
 		const data = async () => (await getBlocks(page))[0].attributes.panelsData;
 		assert.equal((await data()).widgets.length, 0);
 		await apply(page);
@@ -479,8 +624,9 @@ test(
 		await modal.getByText('Widget pasted', { exact: true }).waitFor();
 		await control(modal, 'Close').last().click();
 		await menu(board, 'More layout actions', 'Paste');
-		await control(modal, 'Clear saved copy').click();
+		await control(modal, 'Clear saved copy').press('Enter');
 		assert.equal(await current.count(), 0);
+		await focused(paste);
 		await previous.click();
 		await control(modal, 'Cancel').click();
 		assert.equal((await data()).grids.length, 1);

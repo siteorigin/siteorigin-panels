@@ -237,8 +237,10 @@ export function useDialogFocus(
 		let selector: string;
 		switch (type) {
 			case 'widgets':
-			case 'prebuilt':
 				selector = '.sop-search input';
+				break;
+			case 'prebuilt':
+				selector = '.sop-search input, textarea[data-so-paste]';
 				break;
 			case 'history':
 				selector = '.sop-history__list [aria-pressed="true"]';

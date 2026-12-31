@@ -3,6 +3,7 @@ import { AudienceContext, usePostId } from './context.ts';
 import { copySource } from './exchange.ts';
 import { editorLocale } from './locale.ts';
 import { Catalog, localView } from './catalog.tsx';
+import { useLibraryFocus } from './library-focus.ts';
 import { current, type History } from './history.ts';
 import {
 	decode,
@@ -108,6 +109,8 @@ type LibraryInput = {
 	paste?: boolean;
 };
 type Section = 'layouts' | 'file' | 'clipboard';
+let reviewNumber = 0;
+
 export function LayoutLibrary({
 	page,
 	exportLayout,
@@ -120,6 +123,8 @@ export function LayoutLibrary({
 }: LibraryInput) {
 	const postId = usePostId();
 	const [view, changeView] = useState(localView);
+	const focus = useLibraryFocus();
+	const [summaryId] = useState(() => 'sop-layout-review-' + ++reviewNumber);
 	const fileLabel = layoutTab('import', wp.i18n.__('Import file', 'siteorigin-panels'));
 	const occupied = page.rows.length > 0 || hasLayoutSettings(page);
 	const [section, setSection] = useState<Section>(paste ? 'clipboard' : 'layouts');
@@ -272,7 +277,7 @@ export function LayoutLibrary({
 					}}
 				/>
 			</div>
-			<div className="sop-inset sop-stack">
+			<div className="sop-inset sop-stack" {...focus.body}>
 				{error && (
 					<Message error onClose={() => fail('')}>
 						{error}
@@ -283,10 +288,16 @@ export function LayoutLibrary({
 				) : selected ? (
 					<>
 						<div className="sop-section-head">
-							<Button icon="left" tone="plain" onClick={clear}>
+							<Button
+								icon="left"
+								tone="plain"
+								aria-describedby={summaryId}
+								data-so-browse="return"
+								onClick={clear}
+							>
 								{wp.i18n.__('Choose another', 'siteorigin-panels')}
 							</Button>
-							<strong>
+							<strong id={summaryId}>
 								{selected.kind === 'widget'
 									? label(
 											widgetAt(selected.page, {
@@ -371,7 +382,13 @@ export function LayoutLibrary({
 				) : section === 'layouts' ? (
 					<>
 						<LibraryActions page={page} pick={pick} />
-						<Catalog view={view} change={changeView} load={load} pick={pick} />
+						<Catalog
+							view={view}
+							change={changeView}
+							load={load}
+							pick={pick}
+							restore={focus.restore}
+						/>
 					</>
 				) : section === 'file' ? (
 					<div
@@ -396,7 +413,7 @@ export function LayoutLibrary({
 						<h2 className="sop-heading">
 							{wp.i18n.__('Drop a Page Builder JSON file here', 'siteorigin-panels')}
 						</h2>
-						<Button onClick={() => file.current?.click()}>
+						<Button data-so-choice="file" onClick={() => file.current?.click()}>
 							{wp.i18n.__('Choose file', 'siteorigin-panels')}
 						</Button>
 						<input
@@ -415,7 +432,11 @@ export function LayoutLibrary({
 						<div className="sop-actions">
 							{saved && (
 								<>
-									<Button icon="paste" onClick={() => pick(saved)}>
+									<Button
+										icon="paste"
+										data-so-choice="saved"
+										onClick={() => pick(saved)}
+									>
 										{wp.i18n.__(
 											'Use the last item copied in this editor',
 											'siteorigin-panels',
@@ -423,6 +444,7 @@ export function LayoutLibrary({
 									</Button>
 									<Button
 										tone="plain"
+										data-so-browse="forget"
 										onClick={() => {
 											discardCopied();
 											savedCopy('');
@@ -433,7 +455,11 @@ export function LayoutLibrary({
 								</>
 							)}
 							{old && old !== saved && (
-								<Button icon="history" onClick={() => pick(old)}>
+								<Button
+									icon="history"
+									data-so-choice="legacy"
+									onClick={() => pick(old)}
+								>
 									{wp.i18n.__(
 										'Review the Page Builder 2 clipboard',
 										'siteorigin-panels',
@@ -443,6 +469,7 @@ export function LayoutLibrary({
 							{typeof navigator.clipboard?.readText === 'function' && (
 								<Button
 									icon="paste"
+									data-so-choice="device"
 									onClick={() =>
 										load(async () => {
 											try {
@@ -470,6 +497,7 @@ export function LayoutLibrary({
 								)}
 							</span>
 							<textarea
+								data-so-paste=""
 								rows={7}
 								value={text}
 								onChange={(e) => change(e.target.value)}
@@ -478,7 +506,11 @@ export function LayoutLibrary({
 							/>
 						</label>
 						<div className="sop-actions">
-							<Button disabled={!text.trim()} onClick={() => pick(text)}>
+							<Button
+								data-so-choice="pasted"
+								disabled={!text.trim()}
+								onClick={() => pick(text)}
+							>
 								{wp.i18n.__('Review before inserting', 'siteorigin-panels')}
 							</Button>
 						</div>

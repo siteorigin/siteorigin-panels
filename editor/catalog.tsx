@@ -1,12 +1,13 @@
 import { config, display, endpoint, failure, layoutTab, post } from './config.ts';
 import { usePostId } from './context.ts';
-import { composing, searchCase } from './locale.ts';
+import { ownsMovementKey } from './focus.ts';
+import { searchCase } from './locale.ts';
 import { record, string } from './layout.ts';
 import { Starters } from './patterns.tsx';
 import { Busy, Button, Icon, Message, Search } from './ui.tsx';
 
 const { sprintf } = wp.i18n;
-const { useEffect, useState, useRef } = wp.element;
+const { useEffect, useLayoutEffect, useState, useRef } = wp.element;
 
 type Criteria = { category: string; niches: string[] };
 export type CatalogView = {
@@ -22,6 +23,7 @@ type Input = {
 	change: (view: CatalogView) => void;
 	load: (request: () => Promise<unknown>) => void;
 	pick: (value: unknown) => void;
+	restore: () => void;
 };
 type Item = {
 	id: string | number;
@@ -138,7 +140,12 @@ function DirectoryFilters({
 						count,
 					)}
 				</span>
-				<Button tone="plain" disabled={!active} onClick={() => change()}>
+				<Button
+					tone="plain"
+					data-so-browse="reset"
+					disabled={!active}
+					onClick={() => change()}
+				>
 					{wp.i18n.__('Clear filters', 'siteorigin-panels')}
 				</Button>
 			</div>
@@ -157,13 +164,14 @@ function resource(value: unknown, external: boolean) {
 	}
 }
 
-function Entries({ view, change, load }: Omit<Input, 'pick'>) {
+function Entries({ view, change, load, restore }: Omit<Input, 'pick'>) {
 	const postId = usePostId();
 	const [entries, receive] = useState<Results | null>(null);
 	const [error, fail] = useState('');
 	const [attempt, refresh] = useState(0);
 	const { source, page, query } = view;
 	const external = !!config.layoutSources?.[source]?.external;
+	useLayoutEffect(restore);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -201,7 +209,7 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 		return (
 			<Message error>
 				{error}{' '}
-				<Button onClick={() => refresh((value) => value + 1)}>
+				<Button data-so-browse="retry" onClick={() => refresh((value) => value + 1)}>
 					{wp.i18n.__('Retry', 'siteorigin-panels')}
 				</Button>
 			</Message>
@@ -224,6 +232,7 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 				<div className="sop-catalog-pager">
 					<Button
 						icon="left"
+						data-so-browse="previous"
 						disabled={page <= 1}
 						onClick={() => change({ ...view, page: page - 1, criteria: undefined })}
 					>
@@ -238,6 +247,7 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 					</span>
 					<Button
 						icon="right"
+						data-so-browse="next"
 						disabled={page >= total}
 						onClick={() => change({ ...view, page: page + 1, criteria: undefined })}
 					>
@@ -264,6 +274,7 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 						<div key={item.id} className="sop-catalog-item">
 							<button
 								className="sop-choice"
+								data-so-choice={'item:' + item.id}
 								type="button"
 								onClick={() =>
 									load(
@@ -318,7 +329,7 @@ function Entries({ view, change, load }: Omit<Input, 'pick'>) {
 	);
 }
 
-export function Catalog({ view, change, load, pick }: Input) {
+export function Catalog({ view, change, load, pick, restore }: Input) {
 	const postId = usePostId();
 	const sources = Object.entries(config.layoutSources || {});
 	const source = config.layoutSources?.[view.source];
@@ -328,10 +339,15 @@ export function Catalog({ view, change, load, pick }: Input) {
 	const [error, fail] = useState('');
 	const [draft, setDraft] = useState(view.query);
 	const request = useRef<AbortController | null>(null);
+	useLayoutEffect(restore);
 	useEffect(() => () => request.current?.abort(), []);
 	const consent = async (value: boolean) => {
+		if (waiting) return;
 		const controller = new AbortController();
 		request.current = controller;
+		// Stop browsing as soon as the author opts out. Leave a failed
+		// preference change available to retry without reloading results.
+		if (!value) change({ ...view, requested: false, criteria: undefined });
 		fail('');
 		setWaiting(true);
 		try {
@@ -393,11 +409,16 @@ export function Catalog({ view, change, load, pick }: Input) {
 						</select>
 					</label>
 				)}
-				{(!external || enabled) && (
+				{(!external || (enabled && !waiting)) && (
 					<div
 						className="sop-catalog-search"
 						onKeyDown={(event) => {
-							if (event.key === 'Enter' && !composing(event.nativeEvent)) {
+							if (
+								event.key === 'Enter' &&
+								!event.repeat &&
+								ownsMovementKey(event) &&
+								(event.target as Element).matches('input[type="search"]')
+							) {
 								event.preventDefault();
 								event.stopPropagation();
 								if (source) search();
@@ -442,6 +463,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 					</p>
 					<Button
 						tone={enabled ? 'plain' : 'primary'}
+						data-so-browse={enabled ? 'disable' : 'enable'}
 						onClick={() => consent(!enabled)}
 						disabled={waiting}
 					>
@@ -451,13 +473,16 @@ export function Catalog({ view, change, load, pick }: Input) {
 					</Button>
 				</div>
 			)}
-			{source ? (
+			{waiting ? (
+				<Busy />
+			) : source ? (
 				(!external || (enabled && view.requested)) && (
 					<Entries
 						key={JSON.stringify([view.source, view.page, view.query])}
 						view={view}
 						change={change}
 						load={load}
+						restore={restore}
 					/>
 				)
 			) : (
@@ -469,6 +494,7 @@ export function Catalog({ view, change, load, pick }: Input) {
 						<button
 							key={slug}
 							className="sop-choice"
+							data-so-choice={'saved:' + slug}
 							type="button"
 							onClick={() =>
 								load(
