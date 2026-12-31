@@ -186,7 +186,8 @@ final class ReviewedContent {
 		$check = function ( $empty, $post ) use ( $marker, &$changed, &$conflict ) {
 			if ( ( $post['_so_panels_review'] ?? null ) === $marker ) {
 				$conflict = ! $this->current( (int) ( $post['ID'] ?? 0 ), $this->body );
-				$changed  = wp_unslash( $post['post_content'] ?? '' ) !== $this->body;
+				$filtered = wp_unslash( $post['post_content'] ?? '' );
+				$changed  = $filtered !== $this->body && ( ! $this->import || ! is_string( $filtered ) || ! $this->import->matchesEscaped( $filtered ) );
 				return $empty || $conflict || $changed;
 			}
 			return $empty;

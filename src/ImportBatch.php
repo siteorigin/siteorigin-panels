@@ -119,14 +119,19 @@ final class ImportBatch {
 				continue;
 			}
 			$used    = array();
+			$related = array();
 			$seen    = count( $this->added );
-			$collect = function ( $source, $displayed = true ) use ( &$used, &$seen, $probes ) {
-				// Only Widgets Bundle's own link controls report "post: N" selectors.
+			$collect = function ( $source, $displayed = true ) use ( &$used, &$related, &$seen, $probes ) {
+				// Only recognized link and post selection controls report "post: N".
 				$link   = isset( $probes[ $source ] );
 				$target = $link ? $this->links->target( $source ) : ( $this->files[ $source ] ?? 0 );
 				$same   = $source === ( $link ? 'post: ' . $target : $target );
 				if ( $target && ( ! $same || ( $displayed && ( $this->added[ $target ] ?? 0 ) > $seen ) ) ) {
 					$used[ $source ] = $target;
+				} elseif ( $target && $link && ! $displayed ) {
+					// A list can contain a mix of moved and retained posts. Confirm
+					// the entire list without refreshing an unchanged block copy.
+					$related[ $source ] = $target;
 				}
 				return false;
 			};
@@ -148,8 +153,9 @@ final class ImportBatch {
 			if ( ! $used || ! $this->current() || ! current_user_can( 'edit_post', $id ) || metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
 				continue;
 			}
-			$this->posts[ $id ]['used'] = $used;
-			$required                  += $used;
+			$this->posts[ $id ]['used']    = $used;
+			$this->posts[ $id ]['related'] = $related;
+			$required                     += $used + $related;
 			if ( $this->urls && isset( $record['body'] ) && $record['body'] !== get_post_field( 'post_content', $id, 'raw' ) ) {
 				// Check adjacent native images too. The importer rewrites their addresses in SQL.
 				foreach ( $this->urls as $old => $links ) {
@@ -229,6 +235,7 @@ final class ImportBatch {
 				$late   = array_intersect_key( $record['used'], $kept );
 				$mapped = array_intersect_key( $record['used'], $ids );
 				if ( ( $mapped || $late ) && $this->current() && current_user_can( 'edit_post', $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
+					$mapped += array_intersect_key( $record['related'], $kept );
 					$this->apply( $id, $record, $mapped, $urls, $late );
 				}
 			}

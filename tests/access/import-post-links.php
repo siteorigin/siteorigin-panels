@@ -1,7 +1,9 @@
 <?php
 /** Exercise Select Content links using the WordPress Importer on a disposable site. */
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\LoopQuery;
 use SiteOrigin\Widgets\ImportedLinks;
+use SiteOrigin\Widgets\ImportedQuery;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'local' !== wp_get_environment_type() || ! current_user_can( 'manage_options' ) ||
 	! current_user_can( 'import' ) || ! defined( 'WP_HTTP_BLOCK_EXTERNAL' ) || ! WP_HTTP_BLOCK_EXTERNAL ||
@@ -53,14 +55,30 @@ foreach ( array( false, true ) as $later ) {
 	$slug = 'so-coast-' . wp_generate_uuid4();
 	$file = wp_tempnam( $slug . '.xml' );
 	$expect( $file, 'Reserve the XML file.' );
-	$import   = new WP_Import();
-	$local    = array();
-	$remember = static function ( $id, $post, $update ) use ( &$local, $slug ) {
+	$import    = new WP_Import();
+	$local     = array();
+	$remember  = static function ( $id, $post, $update ) use ( &$local, $slug ) {
 		if ( ! $update && 0 === strpos( $post->post_title, $slug ) && 'revision' !== $post->post_type ) {
 			$local[ $post->post_title ] = $id;
 		}
 	};
+	$attempted = array();
+	$intervene = static function ( $content ) use ( &$attempted, $slug ) {
+		if ( doing_action( 'import_end' ) ) {
+			foreach ( array(
+				'sibling' => 'Note post: ',
+				'field'   => 'Walk ',
+			) as $case => $search ) {
+				if ( false !== strpos( $content, $slug . '-' . $case ) ) {
+					$attempted[ $case ] = true;
+					return str_replace( $search, 'Other text ', $content );
+				}
+			}
+		}
+		return $content;
+	};
 	add_action( 'wp_insert_post', $remember, 5, 3 );
+	add_filter( 'content_save_pre', $intervene, 99 );
 	try {
 		$old = wp_insert_post(
 			array(
@@ -86,7 +104,7 @@ foreach ( array( false, true ) as $later ) {
 		// An independent Layout must refresh even when none of its IDs change.
 		$unchanged = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $layout( array( $buttons( $same ) ) ) ), '' );
 		// Standalone copies run through a separate save filter on the same post.
-		$standalone   = get_comment_delimited_block_content(
+		$standalone = get_comment_delimited_block_content(
 			'sowb/widget-block',
 			array(
 				'widgetClass' => 'SiteOrigin_Widget_Button_Widget',
@@ -98,12 +116,63 @@ foreach ( array( false, true ) as $later ) {
 			),
 			''
 		);
-		$classic      = '<wp:postmeta><wp:meta_key>panels_data</wp:meta_key><wp:meta_value><![CDATA[' .
+		$classic    = '<wp:postmeta><wp:meta_key>panels_data</wp:meta_key><wp:meta_value><![CDATA[' .
 			serialize( $data ) . ']]></wp:meta_value></wp:postmeta>';
-		$documents    = array(
+		$documents  = array(
 			'block'   => array( $same + 10, 'page', 'draft', $paragraph . $block . $unchanged . $standalone, '' ),
 			'classic' => array( $same + 20, 'page', 'draft', $paragraph, $classic ),
 		);
+		if ( is_callable( array( ImportedQuery::class, 'rewrite' ) ) ) {
+			$loop                     = array(
+				'panels_info' => array(
+					'class' => 'SiteOrigin_Panels_Widgets_PostLoop',
+					'grid'  => 0,
+					'cell'  => 0,
+				),
+				'title'       => 'Walk ' . $old,
+			);
+			$manual                   = array(
+				'post_type' => array( 'post', 'page' ),
+				'orderby'   => 'post__in',
+				'post__in'  => array( (string) $same, $old ),
+			);
+			$partial                  = 'post__in=' . $old . '%2C' . ( $same + 5000 );
+			$prefix                   = 'post_type=post%2Cpage&orderby=post__in&post__in=';
+			$selections               = $layout(
+				array(
+					$loop + array( 'posts' => $manual ),
+					$loop + array( 'posts' => $prefix . $old . '%2C' . $same ),
+					$loop + array(
+						'posts'      => $manual,
+						'additional' => 'post__not_in=' . $old,
+					),
+					$loop + array( 'posts' => $partial ),
+					$loop + array(
+						'posts'      => $manual,
+						'additional' => 'post__not_in=' . ( $same + 5000 ),
+					),
+				)
+			);
+			$documents['loops']       = array(
+				$same + 30,
+				'page',
+				'draft',
+				$paragraph,
+				'<wp:postmeta><wp:meta_key>panels_data</wp:meta_key><wp:meta_value><![CDATA[' .
+				serialize( $selections ) . ']]></wp:meta_value></wp:postmeta>',
+			);
+			$documents['loops-block'] = array(
+				$same + 40,
+				'page',
+				'draft',
+				$paragraph . get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $selections ), '' ),
+				'',
+			);
+			foreach ( array( 'sibling', 'field' ) as $index => $case ) {
+				$control            = str_replace( 'Note post: ', $slug . '-' . $case . ' Note post: ', $documents['loops-block'][3] );
+				$documents[ $case ] = array( $same + 50 + $index, 'page', 'draft', $control, '' );
+			}
+		}
 		$destinations = array(
 			'coast' => array( $old, 'page', 'publish', 'New page', '' ),
 			'walk'  => array( $same, 'post', 'publish', 'New article', '' ),
@@ -125,7 +194,7 @@ foreach ( array( false, true ) as $later ) {
 				'<content:encoded><![CDATA[' . $text . ']]></content:encoded><excerpt:encoded></excerpt:encoded>' . $meta . '</item>';
 		}
 		$xml .= '</channel></rss>';
-		$expect( file_put_contents( $file, $xml ) === strlen( $xml ), 'Write all four XML records.' );
+		$expect( file_put_contents( $file, $xml ) === strlen( $xml ), 'Write the complete XML file.' );
 		$attachment = wp_insert_attachment( array( 'post_title' => $slug . '-file' ), false, 0, true );
 		$expect( ! is_wp_error( $attachment ) && $attachment, 'Create the temporary import record.' );
 		$import->id = $attachment;
@@ -159,7 +228,35 @@ foreach ( array( false, true ) as $later ) {
 		$expected[] = $expected[1];
 		$expected[] = $expected[0];
 		$expect( $expected === $hrefs( do_blocks( $body ) ), 'Resolve the links in both live Layouts and the Button.' );
+		if ( isset( $documents['loops'] ) ) {
+			$raw = get_post_field( 'post_content', $local[ $slug . '-loops-block' ], 'raw' );
+			$expect( 0 === strpos( $raw, $paragraph ), 'Keep prose before the imported Post Loop.' );
+			$loops = parse_blocks( $raw )[1]['attrs']['panelsData'];
+			$moved = (int) $map[ $old ];
+			foreach ( array( 'sibling', 'field' ) as $case ) {
+				$control = get_post_field( 'post_content', $local[ $slug . '-' . $case ], 'raw' );
+				$first   = parse_blocks( $control )[1]['attrs']['panelsData']['widgets'][0];
+				$expect( ! empty( $attempted[ $case ] ), 'Exercise the intervening ' . $case . ' change.' );
+				$expect( false !== strpos( $control, 'Note post: ' . $old ) && 'Walk ' . $old === $first['title'], 'Decline a save that changes the ' . $case . '.' );
+				$expect( $manual === $first['posts'], 'Leave an interrupted import on its original selection.' );
+			}
+			foreach ( array( get_post_meta( $local[ $slug . '-loops' ], 'panels_data', true ), $loops ) as $stored ) {
+				$list = $stored['widgets'];
+				$expect( array( (string) $same, $moved ) === $list[0]['posts']['post__in'], 'Retain list order and scalar types when one post moves.' );
+				$expect( 'Walk ' . $old === $list[0]['title'], 'Keep numbers in Post Loop titles.' );
+				$expect( $moved . ',' . $same === LoopQuery::selector( $list[1] )['post__in'], 'Update a URL-encoded selection.' );
+				$expect( 'post__not_in=' . $moved === $list[2]['additional'], 'Update exclusions alongside the selection.' );
+				$expect( $partial === $list[3]['posts'], 'Keep an incompletely mapped list together.' );
+				$expect( $manual === $list[4]['posts'], 'An unresolved exclusion also prevents rewriting the inclusion list.' );
+				foreach ( array( array( $same, $moved ), array( $moved, $same ), array( $same ) ) as $index => $ids ) {
+					$pagination = false;
+					$query      = LoopQuery::run( LoopQuery::args( $list[ $index ], $pagination, false ) );
+					$expect( $ids === wp_list_pluck( $query->posts, 'ID' ), 'Query only the selected imported articles in order.' );
+				}
+			}
+		}
 	} finally {
+		remove_filter( 'content_save_pre', $intervene, 99 );
 		remove_action( 'wp_insert_post', $remember, 5 );
 		remove_filter( 'import_post_meta_key', array( $import, 'is_valid_meta_key' ) );
 		remove_filter( 'http_request_timeout', array( $import, 'bump_request_timeout' ) );

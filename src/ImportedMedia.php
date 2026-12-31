@@ -2,6 +2,7 @@
 namespace SiteOrigin\Panels;
 
 use SiteOrigin\Widgets\ImportedMedia as BundleMedia;
+use SiteOrigin\Widgets\ImportedQuery;
 
 /** Map attachment selectors once. A destination ID may also be another source ID. */
 final class ImportedMedia {
@@ -101,6 +102,11 @@ final class ImportedMedia {
 			return $widget;
 		}
 		switch ( $class ) {
+			case 'SiteOrigin_Panels_Widgets_PostLoop':
+				if ( is_callable( array( ImportedQuery::class, 'rewrite' ) ) ) {
+					return ImportedQuery::rewrite( $widget, $ids, $observe, true );
+				}
+				break;
 			case 'WP_Widget_Media_Image':
 			case 'WP_Widget_Media_Audio':
 			case 'WP_Widget_Media_Video':

@@ -103,6 +103,8 @@ wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true);' eval-file tests/acc
 wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true); define("DISALLOW_UNFILTERED_HTML",true);' eval-file tests/access/import-post-links.php
 ```
 
+With the matching Widgets Bundle 2 importer, these tests also run Post Loop queries on the imported documents. Compare the actual ordered results for an array, a URL query and an exclusion in additional arguments. A missing post must leave the whole selection intact. Two simulated save filters change a nearby paragraph or a widget title. The import should reject those changes even on a site where WordPress escapes the query separators.
+
 ## Checking public metadata
 
 Run this check separately with Yoast SEO, Rank Math, SEOPress or All in One SEO. Use a disposable local site with both WordPress URLs set to the same `http://127.0.0.1` address including the port, pretty permalinks enabled, outbound HTTP blocked, and a separate web server running. Leave automatic descriptions and social cards enabled. The script publishes five temporary pages and removes them after the checks.
