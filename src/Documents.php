@@ -174,7 +174,12 @@ final class Documents {
 		if ( $layout !== null && ! Layout::validate( Layout::decode( $layout ), true ) ) {
 			return new \WP_Error( 'so_write_invalid', __( 'Check the layout before saving.', 'siteorigin-panels' ) );
 		}
-		if ( ! $context->current() || ( $draft && ! $draft->matches( $id ) ) ) {
+		$import = $body instanceof ImportUpdate ? $body : null;
+		$source = $import ?? $draft;
+		if ( $import ) {
+			$body = $import->content();
+		}
+		if ( ! $context->current() || ( $source && ! $source->matches( $id ) ) ) {
 			return ReviewedContent::conflict();
 		}
 		$before  = self::read( $id );
@@ -207,7 +212,8 @@ final class Documents {
 			$maps = ! $metaChanged ? $prior :
 				ClassicMaps::capture( $layout, ClassicMaps::source( $before['layout'], $prior ) );
 		}
-		$bodyChanged = $body !== null && $body !== $before['content'];
+		// A newly available attachment can change a widget copy without changing its settings.
+		$bodyChanged = $body !== null && ( $import || $body !== $before['content'] );
 		if ( ! $metaChanged && ! $bodyChanged && $prior === $maps ) {
 			return $id;
 		}
@@ -271,7 +277,7 @@ final class Documents {
 					return $lock;
 				}
 			}
-			if ( ! $context->current() || ( $draft && ! $draft->matches( $id ) ) ||
+			if ( ! $context->current() || ( $source && ! $source->matches( $id ) ) ||
 				( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) ) {
 				return ReviewedContent::conflict();
 			}
@@ -303,12 +309,12 @@ final class Documents {
 				return new \WP_Error( 'so_write_failed', __( 'WordPress could not save the layout.', 'siteorigin-panels' ) );
 			}
 			$staged = true;
-			if ( ! $context->current() || ( $draft && ! $draft->matches( $id ) ) ||
+			if ( ! $context->current() || ( $source && ! $source->matches( $id ) ) || ( $import && ! $bodyChanged && ! $import->readable() ) ||
 				( $snapshot && ( ! self::matches( $id, $backup, $target ) || get_post_field( 'post_content', $id, 'raw' ) !== $before['content'] ) ) ) {
 				return ReviewedContent::conflict();
 			}
 			if ( $bodyChanged ) {
-				$review = $snapshot || $copies || $prepared || $draft ? new ReviewedContent( $id, $before['content'], $body, $undo ) : null;
+				$review = $snapshot || $copies || $prepared || $source ? new ReviewedContent( $id, $before['content'], $body, $undo, $import ) : null;
 				$result = Admin::single()->with_save_guard(
 					static function () use ( $id, $body, $prepared, $mirror, $copies, $restoring, $review ) {
 						if ( $restoring && $prepared ) {

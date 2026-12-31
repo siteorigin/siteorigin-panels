@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T13:20:53+00:00\n"
+"POT-Creation-Date: 2026-12-31T13:49:28+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -778,7 +778,7 @@ msgid "The revision has an incomplete Page Builder layout. WordPress restored th
 msgstr ""
 
 #: src/Documents.php:172
-#: src/ReviewedContent.php:61
+#: src/ReviewedContent.php:63
 msgid "You cannot change this document."
 msgstr ""
 
@@ -786,36 +786,36 @@ msgstr ""
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:264
+#: src/Documents.php:270
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:296
-#: src/Documents.php:303
+#: src/Documents.php:302
+#: src/Documents.php:309
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:330
+#: src/Documents.php:336
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:360
+#: src/Documents.php:366
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:367
+#: src/Documents.php:373
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:375
+#: src/Documents.php:381
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:384
+#: src/Documents.php:390
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:396
+#: src/Documents.php:402
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -1937,11 +1937,11 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: src/ReviewedContent.php:28
+#: src/ReviewedContent.php:30
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/ReviewedContent.php:264
+#: src/ReviewedContent.php:271
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 

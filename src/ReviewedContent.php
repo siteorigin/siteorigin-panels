@@ -13,9 +13,11 @@ final class ReviewedContent {
 	private $post;
 	private $version;
 	private $undo;
+	private $import;
 
-	public function __construct( int $id, string $original, string $body, callable $undo ) {
+	public function __construct( int $id, string $original, string $body, callable $undo, $import = null ) {
 		$this->context  = new EditContext();
+		$this->import   = $import;
 		$this->id       = $id;
 		$this->original = $original;
 		$this->post     = self::fields( $id );
@@ -49,7 +51,7 @@ final class ReviewedContent {
 
 	public function current( int $id, string $body ): bool {
 		return $this->context->current() && $id === $this->id && $body === $this->body &&
-			current_user_can( 'edit_post', $id ) &&
+			current_user_can( 'edit_post', $id ) && ( ! $this->import || $this->import->matches( $id ) ) &&
 			( $this->post['post_content'] ?? null ) === $this->original &&
 			self::fields( $id ) === $this->post &&
 			Documents::reviewVersion( $id ) === $this->version && $this->context->current();
@@ -199,7 +201,12 @@ final class ReviewedContent {
 			}
 			$id       = (int) ( $post['ID'] ?? 0 );
 			$conflict = ! $this->current( $id, $this->body );
-			$changed  = wp_unslash( $data['post_content'] ?? '' ) !== $this->body ||
+			if ( ! $conflict && $this->import && is_string( $data['post_content'] ?? null ) ) {
+				// An import runs the normal block save filters to generate the public
+				// copy. Use that result when identifying our own write for rollback.
+				$this->body = wp_unslash( $data['post_content'] );
+			}
+			$changed = wp_unslash( $data['post_content'] ?? '' ) !== $this->body ||
 				self::identity( $data, true ) !== self::identity( $this->post );
 			if ( $conflict || $changed ) {
 				$live = self::fields( $id );
@@ -225,7 +232,7 @@ final class ReviewedContent {
 				wp_cache_delete( $this->id, 'posts' );
 			}
 			if ( ! $changed && ! $conflict ) {
-				$conflict = ! $this->current( $this->id, $this->body );
+				$conflict = ( $this->import && ! $this->import->readable() ) || ! $this->current( $this->id, $this->body );
 			}
 			if ( $changed || $conflict ) {
 				$late = array( self::fields( $this->id ), $columns );

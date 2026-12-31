@@ -185,6 +185,60 @@ return static function ( callable $expect, callable $insert, callable $block, ar
 		$expect( $new === $hiddenLayout['widgets'][0]['attachment_id'], 'A restricted layout must still have the right image if later revealed.' );
 		$expect( (string) $new === $hiddenLayout['grids'][0]['style']['background_image_attachment'], 'Keep restricted backgrounds editable.' );
 		$expect( false === strpos( $filtered, '<img ' ), 'An ID change must leave a hidden gallery private.' );
+		// A second author or a provider can finish a save while core is
+		// updating the original. Only our own provisional changes may unwind.
+		foreach ( array( 'body', 'title', 'attachment', 'classic' ) as $case ) {
+			ImportedMedia::register();
+			$target = $insert( 'classic' === $case ? 'Independent copy' : $content );
+			$classic( $target, $layout );
+			$initial = get_post_field( 'post_content', $target, 'raw' );
+			$match( $old, $new );
+			$acted         = false;
+			$intervene     = static function ( $id ) use ( $target, $case, &$acted ) {
+				if ( (int) $id !== $target || $acted ) {
+					return;
+				}
+				$acted = true;
+				if ( 'body' === $case || 'title' === $case ) {
+					$field = 'body' === $case ? 'post_content' : 'post_title';
+					wp_update_post(
+						array(
+							'ID'   => $target,
+							$field => 'A later edit',
+						)
+					);
+				}
+			};
+			$classicChange = static function ( $meta, $id, $key ) use ( $target, $case, &$acted ) {
+				if ( 'classic' === $case && (int) $id === $target && 'panels_data' === $key ) {
+					$acted = true;
+				}
+			};
+			$access        = static function ( $caps, $cap, $user, $args ) use ( &$acted, $case, $new ) {
+				if ( $acted && in_array( $case, array( 'attachment', 'classic' ), true ) && 'read_post' === $cap && (int) ( $args[0] ?? 0 ) === $new ) {
+					return array( 'do_not_allow' );
+				}
+				return $caps;
+			};
+			add_action( 'pre_post_update', $intervene );
+			add_action( 'updated_post_meta', $classicChange, 10, 3 );
+			add_filter( 'map_meta_cap', $access, 99, 4 );
+			try {
+				do_action( 'import_end' );
+			} finally {
+				remove_filter( 'map_meta_cap', $access, 99 );
+				remove_action( 'updated_post_meta', $classicChange );
+				remove_action( 'pre_post_update', $intervene );
+			}
+			wp_cache_delete( $target, 'posts' );
+			wp_cache_delete( $target, 'post_meta' );
+			$expect( $acted, 'Exercise a late change to ' . $case . '.' );
+			$expect( get_post_field( 'post_content', $target, 'raw' ) === ( 'body' === $case ? 'A later edit' : $initial ), 'Keep the later body or leave the original copy alone for ' . $case . '.' );
+			$expect( $read( $target ) === (string) $old, 'Unwind only the staged metadata for ' . $case . '.' );
+			if ( 'title' === $case ) {
+				$expect( 'A later edit' === get_post_field( 'post_title', $target, 'raw' ), 'Keep the title set by the newer save.' );
+			}
+		}
 		// Reserve and release a local ID. The importer is free to use it again
 		// after the post with the reference has already been processed.
 		$free = $makeFile( 'reserved-bay' );

@@ -169,8 +169,8 @@ final class ImportBatch {
 		$urls = array();
 		$kept = array();
 		foreach ( $required as $old => $id ) {
-			$file = get_post( $id );
-			if ( ! $file || 'attachment' !== $file->post_type || in_array( $file->post_status, array( 'trash', 'auto-draft' ), true ) || ! current_user_can( 'read_post', $id ) ) {
+			$file = ImportUpdate::attachment( $id );
+			if ( ! $file ) {
 				continue;
 			}
 			if ( $id !== $old ) {
@@ -195,19 +195,16 @@ final class ImportBatch {
 				if ( empty( $record['used'] ) ) {
 					continue;
 				}
-				$seen   = $record['seen'] ?? count( $this->added );
-				$later  = $kept && $seen < count( $this->added ) ? static function ( $source, $displayed = true ) use ( $kept, $seen ) {
-					return $displayed && ( $kept[ $source ] ?? 0 ) > $seen;
-				} : null;
+				$late   = array_intersect_key( $record['used'], $kept );
 				$mapped = array_intersect_key( $record['used'], $ids );
-				if ( ( $mapped || $later ) && $this->current() && current_user_can( 'edit_post', $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
-					$this->apply( $id, $record, $mapped, $urls, $later );
+				if ( ( $mapped || $late ) && $this->current() && current_user_can( 'edit_post', $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
+					$this->apply( $id, $record, $mapped, $urls, $late );
 				}
 			}
 		}
 	}
 
-	private function apply( int $id, array $record, array $ids, array $urls, $later ) {
+	private function apply( int $id, array $record, array $ids, array $urls, array $late ) {
 		$post = get_post( $id );
 		if ( ! $post || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
 			return;
@@ -227,6 +224,9 @@ final class ImportBatch {
 			if ( $record['body'] !== $body && strtr( $record['body'], $urls ) !== $body ) {
 				return;
 			}
+			$later = $late ? static function ( $source, $displayed = true ) use ( $late ) {
+				return $displayed && isset( $late[ $source ] );
+			} : null;
 			try {
 				$body = ImportedMedia::blocks( $body, $ids, $later, $refresh );
 			} catch ( \InvalidArgumentException $error ) {
@@ -237,16 +237,7 @@ final class ImportBatch {
 			! $this->current() || ! LayoutValues::sameStored( $before, Documents::read( $id ) ) ) {
 			return;
 		}
-		$changed = $body !== $before['content'];
-		$result  = Documents::write( $id, '' === $layout ? null : $layout, $changed ? $body : null );
-		if ( $refresh && ! $changed && ! is_wp_error( $result ) && $this->current() && current_user_can( 'edit_post', $id ) &&
-			$body === get_post_field( 'post_content', $id, 'raw' ) && ! EditContext::lockError( $id ) ) {
-			// A standalone widget may need a new copy without changing its settings.
-			Admin::single()->with_save_guard(
-				static function () use ( $id, $body ) {
-					return ReviewedContent::update( $id, $body );
-				}
-			);
-		}
+		$update = new ImportUpdate( $post, $refresh || $body !== $before['content'] ? $body : null, $ids + $late );
+		Documents::write( $id, '' === $layout ? null : $layout, $update );
 	}
 }
