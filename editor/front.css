@@ -303,10 +303,10 @@
 	pointer-events: none;
 }
 .panel-layout .panel-row-style.siteorigin-panels-stretch[data-stretch-type] {
-	/* Older themes stretch these rows with a large fixed margin and padding. */
+	/* Only replace the theme's horizontal stretch. Vantage also spaces rows vertically. */
 	margin-left: var(--so-offset-left, 0);
 	margin-right: var(--so-offset-right, 0);
-	padding: 0;
+	padding-inline: 0;
 }
 :where(.panel-layout) .siteorigin-panels-stretch[data-stretch-type='full'][data-so-measured] {
 	padding-left: calc(0px - var(--so-offset-left, 0px)) !important;

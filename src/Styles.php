@@ -89,9 +89,13 @@ class Styles {
 		if ( $clean === '' ) {
 			return;
 		}
-		$box             = explode( ' ', $clean );
-		$zero            = preg_match( '/[a-z%]+$/i', $box[0], $unit ) ? '0' . $unit[0] : '0';
-		$style[ $field ] = implode( ' ', array( $box[0], $zero, $box[2] ?? $box[0], $zero ) );
+		$box  = explode( ' ', $clean );
+		$zero = preg_match( '/[a-z%]+$/i', $box[0], $unit ) ? '0' . $unit[0] : '0';
+		// Before the two stretched modes merged, one or two lengths became
+		// three CSS values ending in zero. Decimal and variable units made an
+		// invalid shorthand, so retain their normal vertical spacing instead.
+		$bottom          = $box[2] ?? ( preg_match( '/^\d+[a-z%]*$/iD', $box[0] ) ? $zero : $box[0] );
+		$style[ $field ] = implode( ' ', array( $box[0], $zero, $bottom, $zero ) );
 	}
 
 	public static function length( $value, $fallback = '' ): string {

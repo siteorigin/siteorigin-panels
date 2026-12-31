@@ -147,8 +147,20 @@ try {
 		};
 		add_filter( 'siteorigin_css_mode', $classic );
 		try {
-			$painted = $render->render( 27, false, $paint );
-			$fills   = $render->generate_css( 27, $paint );
+			$coast                      = $doc;
+			$coast['grids'][1]['style'] = array(
+				'row_stretch' => 'full-stretched',
+				'padding'     => '18px',
+			);
+			$coast['grids'][2]['style'] = array(
+				'row_stretch'    => 'full',
+				'padding'        => '9px 13px 15px 23px',
+				'mobile_padding' => '3px 7px 5px',
+			);
+			$spacing                    = $render->render( 29, false, $coast );
+			$rules                      = $render->generate_css( 29, $coast );
+			$painted                    = $render->render( 27, false, $paint );
+			$fills                      = $render->generate_css( 27, $paint );
 			$render->enter_widget_area();
 			try {
 				$widget = $render->render( 28, false, $paint );
@@ -168,6 +180,8 @@ try {
 				'painted'  => $painted,
 				'widget'   => $widget,
 				'fills'    => $fills,
+				'spacing'  => $spacing,
+				'rules'    => $rules,
 			)
 		);
 	} else {

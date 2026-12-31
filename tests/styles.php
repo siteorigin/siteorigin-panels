@@ -120,6 +120,20 @@ $expect( $saved['grids'][0]['label'] === 'Trail' && $saved['widgets'][0]['panels
 $padded                = $legacy;
 $padded['row_stretch'] = 'full-stretched-padded';
 $expect( $fields->style_migration( $padded, 0, 'row', array() )['padding'] === $padded['padding'], 'Padded stretch keeps both sides' );
+$short    = array(
+	'row_stretch'    => 'full-stretched',
+	'padding'        => '18px',
+	'tablet_padding' => '2em 15px',
+	'mobile_padding' => '4% 5% 7%',
+);
+$expected = array(
+	'row_stretch'    => 'full-width-stretch',
+	'padding'        => '18px 0px 0px 0px',
+	'tablet_padding' => '2em 0em 0em 0em',
+	'mobile_padding' => '4% 0% 7% 0%',
+);
+$expect( $fields->style_migration( $short, 0, 'row', array() ) === $expected, 'Unpadded rows used no bottom space until a third value was set.' );
+$expect( $fields->style_migration( $expected, 0, 'row', array() ) === $expected, 'Saving a second time changed migrated stretch padding.' );
 $expect( Styles::general_style_css( array(), $styles )['padding'] === $styles['padding'], 'Migrated measurements reach the style compiler' );
 $expect( $fields->remove_invalid_styles( 'unrelated' ) === 'unrelated', 'Unrelated values are left alone' );
 

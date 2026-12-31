@@ -35,6 +35,54 @@ test(
 		const browser = await engine.launch();
 		t.after(() => browser.close());
 		await t.test(
+			'Full rows keep the theme’s vertical padding until the author sets it',
+			async () => {
+				for (const enabled of [false, true]) {
+					const page = await browser.newPage({ javaScriptEnabled: enabled });
+					await page.route('**/*', (route) => route.abort());
+					await page.setContent(
+						'<!doctype html><style>body{margin:0 42px}.coast .panel-row-style.siteorigin-panels-stretch{margin-inline:-640px;padding:33px 640px 17px}' +
+							readFileSync(relative('../assets/front.css'), 'utf8') +
+							fixture.rules +
+							'</style><body class="coast"><main>' +
+							fixture.spacing +
+							'</main></body>',
+					);
+					if (enabled) await page.addScriptTag({ path: relative('../assets/front.js') });
+					for (const width of [1280, 390]) {
+						await page.setViewportSize({ width, height: 950 });
+						if (enabled)
+							await page.waitForFunction(() =>
+								document.querySelector('[data-so-measured]'),
+							);
+						const info = await page.evaluate(() => ({
+							overflow: document.documentElement.scrollWidth - innerWidth,
+							spaces: Array.from(
+								document.querySelectorAll('.siteorigin-panels-stretch'),
+								(row) => {
+									const style = getComputedStyle(row);
+									return [style.paddingTop, style.paddingBottom];
+								},
+							),
+						}));
+						assert.deepEqual(
+							info,
+							{
+								overflow: 0,
+								spaces: [
+									['33px', '17px'],
+									['18px', '0px'],
+									width === 1280 ? ['9px', '15px'] : ['3px', '5px'],
+								],
+							},
+							'width ' + width + ' scripting ' + enabled,
+						);
+					}
+					await page.close();
+				}
+			},
+		);
+		await t.test(
 			'Classic fills reach both edges with scripting off and no horizontal scroll',
 			async () => {
 				const page = await browser.newPage({ javaScriptEnabled: false });

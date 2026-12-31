@@ -220,6 +220,7 @@ This record links older commits on the develop branch to observable behavior in 
 | be5c777f, ae83ef1c | Some widget providers load their form controls only during sidebar setup. Call it once after Page Builder enqueues scripts. WordPress owns that action for Widgets and the Customizer. Current tests check that the enqueued control runs in Classic and Gutenberg. | [Admin asset hooks](../tests/admin-assets.php), [extension browser tests](../tests/requests.browser.mjs) |
 | Premium 70c0994b, 116ac4b9, 51803b58 | An older Premium metabox rebuilds its document from the installed controls. A Classic revision can replay the same form against the parent after its first save. Retain dormant extension settings while letting the active form clear controls and retire obsolete visibility rules. | `tests/fixtures/legacy-premium.php` with both Widgets Bundle generations |
 | 74b67c84, 205380a4 | The widget margin filter lets WooCommerce templates leave spacing to a theme. Disabled gaps omit both Classic stylesheet and inline declarations. Modern must also cancel the default gap in its base CSS. | `tests/renderer-modes.php`, `tests/grid.browser.mjs` |
+| 57471234, ea130004, 07927ccf | Vantage supplies vertical padding for ordinary full-width rows. The pre-measurement fallback replaces only the horizontal offsets. A compact integer padding on the older unpadded stretch mode ended with zero bottom space unless the author specified a third value. | `tests/containers.browser.mjs`, `tests/styles.php` |
 
 ## Reviewing changes
 
