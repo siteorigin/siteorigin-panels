@@ -365,7 +365,7 @@ final class Widgets {
 	 * can change an extension's numeric style from 0.0 in PHP to 0 in JSON. */
 	private static function sameInstance( array $input, array $stored ): bool {
 		$key = isset( $input['panels_info'] ) ? 'panels_info' : 'info';
-		if ( ! empty( $input[ $key ]['raw'] ) || ! is_array( $stored[ $key ] ?? null ) ) {
+		if ( ! is_array( $stored[ $key ] ?? null ) ) {
 			return false;
 		}
 		$after  = $input[ $key ];
@@ -403,7 +403,8 @@ final class Widgets {
 			// An old page can repeat one widget_id across several instances.
 			// Keep only an identical instance at its original storage key.
 			// Never pass an ambiguous baseline to a provider's update method.
-			if ( ! $prior && ! $limit && ! $orderSource && is_array( $before[ $i ] ?? null ) && self::sameInstance( $widget, $before[ $i ] ) ) {
+			$slot = ! $prior && ! $orderSource && is_array( $before[ $i ] ?? null ) ? $before[ $i ] : null;
+			if ( $slot && ! $limit && empty( $meta['raw'] ) && self::sameInstance( $widget, $slot ) ) {
 				continue;
 			}
 			$values = self::values( $widget );
@@ -440,7 +441,14 @@ final class Widgets {
 			$meta['class'] = $class;
 			unset( $meta['raw'] );
 			// Editing the surrounding layout must not publish previously dormant children.
-			$placement            = $depth && ( NestedPlacement::hidden( $widget ) || NestedPlacement::hidden( $prior ) ) ? 'info' : 'panels_info';
+			$hidden = $depth && ( NestedPlacement::hidden( $widget ) || NestedPlacement::hidden( $prior ) );
+			if ( $depth && ! $hidden && $slot && NestedPlacement::hidden( $slot ) ) {
+				// A provider may have renamed a dormant child's metadata to
+				// panels_info. Compare only to retain visibility, after update.
+				$normalized = array( 'panels_info' => $slot['info'] ) + self::values( $slot );
+				$hidden     = self::sameInstance( $widget, $normalized );
+			}
+			$placement            = $hidden ? 'info' : 'panels_info';
 			$values[ $placement ] = $limit ? self::clean( $meta ) : $meta;
 			// Preserve the original order of surviving options. An order change
 			// alone can mark an imported block dirty every time it is opened.

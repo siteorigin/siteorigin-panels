@@ -148,6 +148,18 @@ foreach ( array( false, true ) as $restrict ) {
 	$expect( NestedPlacement::hidden( $items[0] ) && ! NestedPlacement::hidden( $items[1] ), 'A shared ID changed nested visibility.' );
 	$expect( $items[0]['info']['style']['padding'] === '3px' && empty( $items[1]['panels_info']['style']['background'] ), 'A nested style skipped validation.' );
 	$expect( strpos( $render( $doc ), 'Harbour archive' ) === false && strpos( $render( $doc ), 'Coastal walk' ) !== false, 'A repeated widget ID exposed the wrong child.' );
+	$normalized                              = $modified;
+	$normalized['widgets'][0]['panels_info'] = $normalized['widgets'][0]['info'];
+	unset( $normalized['widgets'][0]['info'] );
+	$normalized['widgets'][1]['text'] = 'Visible headland';
+	$doc                              = Widgets::prepare( $row( $wrap( $normalized, 'tide' ) ), $row( $wrap( $repeated, 'tide' ) ), $restrict );
+	$expect( NestedPlacement::available( $doc ), 'Converting old metadata reactivated a child sharing a sibling’s ID.' );
+	foreach ( array( $render( $doc ), Portable::layout( $doc ) ) as $html ) {
+		$expect( strpos( $html, 'Harbour archive' ) === false && strpos( $html, 'Visible headland' ) !== false, 'A normalized duplicate displayed hidden content or lost a visible edit.' );
+	}
+	$normalized['widgets'][0] = $repeated['widgets'][1];
+	$doc                      = Widgets::prepare( $row( $wrap( $normalized, 'tide' ) ), $row( $wrap( $repeated, 'tide' ) ), $restrict );
+	$expect( ! NestedPlacement::available( $doc ) && strpos( $render( $doc ), 'Coastal walk' ) !== false, 'A new instance inherited visibility from an unrelated occupant.' );
 }
 
 $ids         = array();
