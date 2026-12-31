@@ -42,6 +42,23 @@ test(
 		for (const name of ['menu-icon', 'notices']) {
 			await page.addStyleTag({ url: resource('css/' + name + '.css') });
 		}
+		// The Installer and Premium used different menu parents for the same SVG.
+		const iconWidths = await page.evaluate(() => {
+			const item = document.createElement('li');
+			const icon = document.createElement('div');
+			icon.className = 'wp-menu-image svg';
+			item.append(icon);
+			document.getElementById('adminmenu').append(item);
+			const width = () => getComputedStyle(icon).backgroundSize.split(' ')[0];
+			item.id = 'toplevel_page_admin-page-siteorigin-installer';
+			const installer = width();
+			item.removeAttribute('id');
+			item.className = 'toplevel_page_siteorigin';
+			const premium = width();
+			item.remove();
+			return [installer, premium];
+		});
+		assert.deepEqual(iconWidths, ['26px', '26px']);
 		const replies = [
 			{ status: 403, body: '-1' },
 			{ body: '0' },
