@@ -1,7 +1,9 @@
 <?php
 namespace SiteOrigin\Panels;
 
-/** The importer can encounter a photograph before or after the post that uses it. */
+use SiteOrigin\Widgets\ImportedLinks;
+
+/** The importer can encounter a photo or linked page before or after the layout that uses it. */
 final class ImportBatch {
 	private static $active;
 	private $site;
@@ -11,6 +13,7 @@ final class ImportBatch {
 	private $posts = array();
 	private $files = array();
 	private $urls  = array();
+	private $links;
 
 	public static function begin() {
 		if ( self::$active ) {
@@ -24,6 +27,9 @@ final class ImportBatch {
 	private function __construct() {
 		$this->site = get_current_blog_id();
 		$this->user = get_current_user_id();
+		if ( class_exists( ImportedLinks::class ) ) {
+			$this->links = new ImportedLinks();
+		}
 		add_action( 'wp_insert_post', array( $this, 'created' ), 10, 3 );
 		add_action( 'add_attachment', array( $this, 'added' ) );
 		add_action( 'wp_import_insert_post', array( $this, 'inserted' ), 10, 4 );
@@ -49,6 +55,9 @@ final class ImportBatch {
 	public function created( $id, $post, $update ) {
 		if ( ! $update && $this->current() && $post instanceof \WP_Post && ! in_array( $post->post_type, array( 'attachment', 'revision' ), true ) ) {
 			$this->new[ $id ] = true;
+			if ( $this->links ) {
+				$this->links->created( $post );
+			}
 		}
 	}
 
@@ -66,6 +75,10 @@ final class ImportBatch {
 			return;
 		}
 		unset( $this->new[ $id ] );
+		if ( $this->links && is_array( $fields ) && is_array( $item ) &&
+			$this->links->inserted( $id, MediaCache::id( $old ), $fields, $item ) ) {
+			$this->added[ $id ] = count( $this->added ) + 1;
+		}
 		$body               = get_post_field( 'post_content', $id, 'raw' );
 		$this->posts[ $id ] = array();
 		if ( is_string( $body ) && ( Sources::hasLayout( $body ) || false !== strpos( $body, 'wp:sowb/' ) ) ) {
@@ -81,10 +94,13 @@ final class ImportBatch {
 		}
 	}
 
-	/** Both newly inserted and reused attachments arrive here with their real IDs. */
+	/** New and reused posts both reach this filter with their actual destination IDs. */
 	public function attachment( $meta, $id, $item ) {
 		$from = MediaCache::id( $item['post_id'] ?? null );
 		$to   = MediaCache::id( $id );
+		if ( $from && $to && $this->links && is_array( $item ) && $this->current() ) {
+			$this->links->record( $to, $item );
+		}
 		if ( $from && $to && 'attachment' === ( $item['post_type'] ?? null ) && $this->current() ) {
 			$previous             = $this->files[ $from ] ?? $to;
 			$this->files[ $from ] = $previous === $to ? $to : 0;
@@ -95,8 +111,8 @@ final class ImportBatch {
 		return $meta;
 	}
 
-	/** Collect selectors before loading attachments. Most files on a site do not belong to a layout. */
-	private function required(): array {
+	/** Collect actual selectors before loading their targets. Never scan the author's text for IDs. */
+	private function required( array $probes ): array {
 		$required = array();
 		foreach ( $this->posts as $id => $record ) {
 			if ( ! $record || ! $this->current() ) {
@@ -104,9 +120,12 @@ final class ImportBatch {
 			}
 			$used    = array();
 			$seen    = count( $this->added );
-			$collect = function ( $source, $displayed = true ) use ( &$used, &$seen ) {
-				$target = $this->files[ $source ] ?? 0;
-				if ( $target && ( $target !== $source || ( $displayed && ( $this->added[ $target ] ?? 0 ) > $seen ) ) ) {
+			$collect = function ( $source, $displayed = true ) use ( &$used, &$seen, $probes ) {
+				// Only Widgets Bundle's own link controls report "post: N" selectors.
+				$link   = isset( $probes[ $source ] );
+				$target = $link ? $this->links->target( $source ) : ( $this->files[ $source ] ?? 0 );
+				$same   = $source === ( $link ? 'post: ' . $target : $target );
+				if ( $target && ( ! $same || ( $displayed && ( $this->added[ $target ] ?? 0 ) > $seen ) ) ) {
 					$used[ $source ] = $target;
 				}
 				return false;
@@ -116,12 +135,12 @@ final class ImportBatch {
 				if ( hash( 'sha256', serialize( $layout ) ) !== $record['classic'] ) {
 					continue;
 				}
-				ImportedMedia::stored( $layout, array(), $collect );
+				ImportedMedia::stored( $layout, $probes, $collect );
 			}
 			if ( isset( $record['body'] ) ) {
 				$seen = $record['seen'];
 				try {
-					ImportedMedia::blocks( $record['body'], array(), $collect );
+					ImportedMedia::blocks( $record['body'], $probes, $collect );
 				} catch ( \InvalidArgumentException $error ) {
 					continue;
 				}
@@ -148,10 +167,14 @@ final class ImportBatch {
 
 	public function finish() {
 		$this->detach();
-		if ( ! $this->current() || ! current_user_can( 'import' ) || ! $this->files || ! $this->posts ) {
+		if ( ! $this->current() || ! current_user_can( 'import' ) || ! $this->posts ) {
 			return;
 		}
-		$required = $this->required();
+		$probes = $this->links ? $this->links->probes() : array();
+		if ( ! $this->files && ! $probes ) {
+			return;
+		}
+		$required = $this->required( $probes );
 		if ( ! $this->current() || ! $required ) {
 			return;
 		}
@@ -167,6 +190,16 @@ final class ImportBatch {
 		$urls = array();
 		$kept = array();
 		foreach ( $required as $old => $id ) {
+			if ( isset( $probes[ $old ] ) ) {
+				if ( $this->current() && $this->links->valid( $old, $id ) ) {
+					if ( $old === 'post: ' . $id ) {
+						$kept[ $old ] = $id;
+					} else {
+						$ids[ $old ] = $id;
+					}
+				}
+				continue;
+			}
 			$file = ImportUpdate::attachment( $id );
 			if ( ! $file ) {
 				continue;
@@ -226,7 +259,7 @@ final class ImportBatch {
 				return $displayed && isset( $late[ $source ] );
 			} : null;
 			try {
-				$body = ImportedMedia::blocks( $body, $ids, $later, $refresh );
+				$body = ImportedMedia::blocks( $body, $ids + $late, $later, $refresh );
 			} catch ( \InvalidArgumentException $error ) {
 				return;
 			}
@@ -235,7 +268,7 @@ final class ImportBatch {
 			! $this->current() || ! LayoutValues::sameStored( $before, Documents::read( $id ) ) ) {
 			return;
 		}
-		$update = new ImportUpdate( $post, $refresh || $body !== $before['content'] ? $body : null, $ids + $late );
+		$update = new ImportUpdate( $post, $refresh || $body !== $before['content'] ? $body : null, $ids + $late, $this->links );
 		Documents::write( $id, '' === $layout ? null : $layout, $update );
 	}
 }

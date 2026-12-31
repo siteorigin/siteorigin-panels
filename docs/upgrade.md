@@ -148,6 +148,10 @@ When moving these posts with a custom migration tool, include both fields. An ol
 
 ### Moving a site with a WordPress XML export
 
+Install Widgets Bundle 2 before importing if a Button or another built-in widget uses **Select Content**. Include the linked pages and posts in the same XML file. When WordPress assigns a new number to a newly imported public post or page, the widget can follow it. This works in Classic layouts, nested Layout Builders, Layout blocks and standalone widget blocks. The title, button label and any numbers typed into paragraphs stay as written.
+
+Check the actual destination of each link on staging. An existing page, a custom post type, a restricted destination or an ambiguous match can keep its original number. Another page on this site may already use that number. Use **Select Content** again to choose the right destination. Check synced patterns separately in the block editor, including any copies that reference an existing pattern.
+
 Include the attachments in the same XML import and select **Download and import file attachments**. WordPress may give each photo a different number on the destination site. Page Builder uses the numbers WordPress actually assigns when it imports or recognizes the files. This covers row, cell and widget backgrounds, core media and gallery widgets, nested Layout Builders and Image widgets. Install Widgets Bundle 2 before importing to include its other supported media fields and standalone widget blocks.
 
 Check the imported pages on staging before publishing. A missing file, a skipped download or an import split across several XML files can leave a reference without a matching attachment. Page Builder leaves that number alone. If the destination already uses the number, select the correct file in the media library. Do the same for custom widget fields. The importer pass skips previously existing pages, layouts that need repair and content changed in the meantime. Importing the XML again will not repair an existing page.

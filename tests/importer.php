@@ -205,4 +205,8 @@ try {
 }
 $media = require __DIR__ . '/access/imported-media.php';
 $media( $expect, $insert, $block, $ids, $before, $after );
+if ( class_exists( \SiteOrigin\Widgets\ImportedLinks::class ) ) {
+	$links = require __DIR__ . '/access/imported-links.php';
+	$links( $expect, $insert, $block, $ids, $before, $after );
+}
 WP_CLI::success( "$checks WordPress import checks passed." );

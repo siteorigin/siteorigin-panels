@@ -1,18 +1,20 @@
 <?php
 namespace SiteOrigin\Panels;
 
-/** A single post whose media selectors WordPress can resolve at the end of an import. */
+/** A single post whose selectors WordPress can resolve at the end of an import. */
 final class ImportUpdate {
 	private $context;
 	private $original;
 	private $body;
-	private $files;
+	private $targets;
+	private $links;
 
-	public function __construct( \WP_Post $post, $body, array $files ) {
+	public function __construct( \WP_Post $post, $body, array $files, $links = null ) {
 		$this->context  = new EditContext();
 		$this->original = get_object_vars( $post );
 		$this->body     = $body;
-		$this->files    = array_unique( $files );
+		$this->targets  = $files;
+		$this->links    = $links;
 	}
 
 	/** A null body leaves a Classic page's independently authored copy intact. */
@@ -37,8 +39,12 @@ final class ImportUpdate {
 
 	/** Run after save filters, while we can still decline the outer write. */
 	public function readable(): bool {
-		foreach ( $this->files as $id ) {
-			if ( ! $this->context->current() || ! self::attachment( $id ) ) {
+		foreach ( $this->targets as $key => $id ) {
+			if ( ! $this->context->current() ) {
+				return false;
+			}
+			$readable = is_string( $key ) ? $this->links && $this->links->valid( $key, $id ) : self::attachment( $id );
+			if ( ! $readable ) {
 				return false;
 			}
 		}

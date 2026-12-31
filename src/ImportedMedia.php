@@ -134,13 +134,13 @@ final class ImportedMedia {
 				if ( isset( $block['attrs']['panelsData'] ) ) {
 					$late                                    = false;
 					$observe                                 = $isLate ? static function ( $source, $displayed = true ) use ( $isLate, $visible, &$late ) {
-						// Hidden controls still need new IDs, but only visible photos need a new copy.
+						// Hidden controls need new IDs too. Only visible fields need to refresh a late copy.
 						$late = $late || $isLate( $source, $visible && $displayed );
 					} : null;
 					$blocks[ $index ]['attrs']['panelsData'] = self::stored( $block['attrs']['panelsData'], $ids, $observe );
 					if ( $late ) {
 						// Invalidate only this block's generated copy. The normal save
-						// runs after all media exists and still enforces parent visibility.
+						// runs after all targets exist and still enforces parent visibility.
 						unset( $blocks[ $index ]['attrs']['contentPreview'] );
 					}
 				}

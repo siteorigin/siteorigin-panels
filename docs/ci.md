@@ -96,6 +96,13 @@ wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true); define("DISALLOW_UNF
 
 The test streams a bundled WordPress image from disk. It imports a native Image and a Layout from a site in a subdirectory, with the rewrite option on and off. A local attachment already occupies the source number. A second draft changes during import and must keep that edit. Three more pages compare public, restricted and scheduled copies before and after the photo arrives. The second run checks the same pages with WordPress HTML filtering enabled. The native block must keep one image, its address and its alternative text even if the filter changes the order of the attributes. The test removes its own documents and files.
 
+With Widgets Bundle 2 and its Button widget active, run the following two imports with and without Premium. They cover a Classic page and a draft containing two Layouts, a nested Layout Builder, adjacent text and a standalone Button. One destination has to move and the other keeps its number. Verify the selected values, saved copies and live URLs for both arrival orders. The regular `tests/importer.php` suite also covers an intervening edit, a duplicate match and a change to the destination’s visibility while saving.
+
+```sh
+wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true);' eval-file tests/access/import-post-links.php
+wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true); define("DISALLOW_UNFILTERED_HTML",true);' eval-file tests/access/import-post-links.php
+```
+
 ## Checking public metadata
 
 Run this check separately with Yoast SEO, Rank Math, SEOPress or All in One SEO. Use a disposable local site with both WordPress URLs set to the same `http://127.0.0.1` address including the port, pretty permalinks enabled, outbound HTTP blocked, and a separate web server running. Leave automatic descriptions and social cards enabled. The script publishes five temporary pages and removes them after the checks.
