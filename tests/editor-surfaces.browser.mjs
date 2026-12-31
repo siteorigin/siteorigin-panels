@@ -13,6 +13,7 @@ import {
 	checkPatternCopy,
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
+import { checkPostLock } from './browser/editor-takeover.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
@@ -120,6 +121,19 @@ if (process.env.WP_TEST_EDITOR_ISOLATION === '1')
 		{ skip, timeout: 90000 },
 		checkIsolation,
 	);
+
+if (process.env.WP_TEST_EDITOR_LOCK === '1') {
+	test(
+		'Gutenberg keeps the native revision and recovers a late layout after another editor takes over',
+		{ skip, timeout: 120000 },
+		checkPostLock,
+	);
+	test(
+		'Gutenberg lets the original author take over a shared draft without losing a late layout',
+		{ skip, timeout: 120000 },
+		(t) => checkPostLock(t, true),
+	);
+}
 
 if (process.env.WP_TEST_EDITOR_ROLES === '1')
 	for (const role of ['author', 'contributor', 'custom'])

@@ -5,6 +5,7 @@ import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
 import { needsSaveReview } from './block-save.ts';
+import { LockedBlockBackup } from './recovery-download.tsx';
 import { legacyButtonParagraphs } from './block-fallback.ts';
 import { codeEdits, copyOrder, menuAttributes, menuSource } from './copy-order.ts';
 import { layoutLabel } from './block-label.ts';
@@ -106,6 +107,7 @@ function LayoutBlock({
 		return baseName ? baseName + ' · ' + name : name;
 	}, [attributes, baseName]);
 	const api = useRef<Commands | null>(null);
+	const [lateEdit, setLateEdit] = useState<number>();
 	const owner = wp.element.useMemo(
 		() => editorView(clientId, api, supports, config.builderType),
 		[clientId, supports, config.builderType],
@@ -131,6 +133,7 @@ function LayoutBlock({
 		// A modal can finish validating after a host changed its edit lock.
 		if (passive || layoutEditingMode(registry.select('core/block-editor'), clientId) !== mode)
 			return;
+		if (canSave && editor?.isPostLocked?.()) setLateEdit(postId);
 		// Gutenberg groups consecutive changes to the same attribute as
 		// continuous typing. Only repeated steps in one resize should merge.
 		if (!merged) controls.__unstableMarkLastChangeAsPersistent?.();
@@ -239,10 +242,23 @@ function LayoutBlock({
 		const status = editor?.getEditedPostAttribute?.('status');
 		const publicTransition =
 			post?.status !== status && ['publish', 'future', 'private'].includes(status);
+		const samePage =
+			postNumber(editor?.getCurrentPostId?.()) === postId && !!blocks.getBlock(clientId);
+		// Core releases the temporary widget-validation lock independently
+		// of another author's edit lock. An accepted widget may arrive
+		// after Heartbeat has saved its last server revision.
+		if (samePage && editor?.isPostLocked?.()) {
+			if (editor.isEditedPostDirty?.()) setLateEdit(postId);
+			throw new Error(
+				wp.i18n.__(
+					'Someone else is editing this post. Your changes are still in this editor.',
+					'siteorigin-panels',
+				),
+			);
+		}
 		if (
 			publicTransition ||
-			!blocks.getBlock(clientId) ||
-			postNumber(editor?.getCurrentPostId?.()) !== postId ||
+			!samePage ||
 			editor?.isPostSavingLocked?.() ||
 			editor?.isSavingPost?.()
 		) {
@@ -428,6 +444,15 @@ function LayoutBlock({
 				</>
 			)}
 			<PostContext.Provider value={postId}>
+				{lateEdit === postId && (
+					<LockedBlockBackup
+						postId={postId}
+						clear={() => setLateEdit(undefined)}
+						source={() => api.current?.getData()}
+						order={layoutOrder}
+						audience={copyAudience}
+					/>
+				)}
 				<EditingContext.Provider value={mode}>
 					<Builder
 						key={mode}

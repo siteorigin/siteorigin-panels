@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { cli, localSite } from './editor-cli.mjs';
+import { control, dialog, textbox, apply, post, gutenberg, menu } from './editor-page.mjs';
+import { seedGuide, walkingGuide } from './editor-pace.mjs';
+import { session } from './session.mjs';
+
+/** Use real user IDs and take over the disposable draft through core's
+ * own lock API. A single-user Classic install decides at page load
+ * whether to include the Heartbeat lock controls. */
+function competingEditor(t) {
+	localSite('');
+	const login = 'second-' + randomUUID();
+	const user = Number(
+		cli(
+			'eval',
+			`
+		$uid = wp_insert_user( [
+			'user_login' => '${login}',
+			'user_email' => '${login}@example.invalid',
+			'user_pass' => wp_generate_password( 36 ),
+			'role' => 'editor',
+		] );
+		if ( is_wp_error( $uid ) ) throw new Exception( 'Editor fixture could not be created' );
+		if ( function_exists( 'wp_update_user_counts' ) ) wp_update_user_counts();
+		echo $uid;`,
+		),
+	);
+	assert.ok(Number.isSafeInteger(user) && user > 0);
+	let pageId;
+	t.after(() =>
+		cli(
+			'eval',
+			`
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		$user = get_userdata( ${user} );
+		if ( $user && $user->user_login === '${login}' ) {
+			$id = ${pageId || 0};
+			if ( $id && (int) wp_check_post_lock( $id ) === (int) $user->ID ) delete_post_meta( $id, '_edit_lock' );
+			wp_delete_user( $user->ID, get_current_user_id() );
+			if ( function_exists( 'wp_update_user_counts' ) ) wp_update_user_counts();
+		}`,
+		),
+	);
+	return {
+		// In older core an author's autosave always updates their own draft
+		// in place. The author taking back a shared draft tests actual
+		// revision creation across all supported WordPress versions.
+		assign(id) {
+			assert.ok(Number.isSafeInteger(id) && id > 0);
+			assert.equal(
+				cli('eval', `echo wp_update_post( [ 'ID' => ${id}, 'post_author' => ${user} ] );`),
+				String(id),
+			);
+		},
+		take(id) {
+			assert.ok(Number.isSafeInteger(id) && id > 0);
+			pageId = id;
+			assert.equal(
+				cli(
+					'eval',
+					`
+			require_once ABSPATH . 'wp-admin/includes/post.php';
+			wp_set_current_user( ${user} );
+			echo wp_set_post_lock( ${id} )[1];`,
+				),
+				String(user),
+			);
+		},
+	};
+}
+
+const late = 'After the editor took over';
+const saveNow = (page) => dialog(page).getByRole('checkbox', { name: 'Save all changes now' });
+
+async function delayValidation(page, board, lock) {
+	await board.locator('.sop-add-widget').first().click();
+	await dialog(page).locator('[data-so-widget="WP_Widget_Categories"]').click();
+	await textbox(page, 'Title:').fill(late);
+	await saveNow(page).check();
+	const path = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)widget\b/i;
+	let release;
+	const held = new Promise((resolve) => (release = resolve));
+	await page.route(
+		path,
+		async (route) => {
+			const response = await route.fetch();
+			await held;
+			await route.fulfill({ response });
+		},
+		{ times: 1 },
+	);
+	try {
+		await Promise.all([page.waitForRequest(path), apply(page)]);
+		await control(dialog(page), 'Stop waiting').waitFor();
+		await lock();
+	} finally {
+		release();
+	}
+}
+
+async function backup(page, modal, count) {
+	const button = control(modal, 'Download edited layout');
+	await button.waitFor();
+	await page.evaluate(() =>
+		wp.hooks.addFilter(
+			'siteorigin.panels.documentVisibilityRules',
+			'siteorigin-panels/test-locked',
+			() => [{ disable_logged_out: true }],
+		),
+	);
+	let downloaded = false;
+	const track = () => {
+		downloaded = true;
+	};
+	page.on('download', track);
+	async function confirm(accept) {
+		const answer = page.waitForEvent('dialog').then(async (question) => {
+			assert.match(question.message(), /visibility rules/);
+			if (accept) await question.accept();
+			else await question.dismiss();
+		});
+		await Promise.all([button.press('Enter'), answer]);
+	}
+	await confirm(false);
+	assert.equal(downloaded, false);
+	page.off('download', track);
+	const [file] = await Promise.all([page.waitForEvent('download'), confirm(true)]);
+	const buffer = await readFile(await file.path());
+	const source = JSON.parse(buffer.toString('utf8'));
+	assert.equal(source.widgets.length, count + 1);
+	assert.ok(source.widgets.some((widget) => widget.title === late));
+	assert.deepEqual(source.widgets[0].languages, { fr: {}, en: { 0: 'Trail 1' }, ar: [] });
+	return buffer;
+}
+
+async function restoreFile(page, board, buffer) {
+	await menu(board, 'More layout actions', 'Layouts and import');
+	const modal = dialog(page);
+	await control(modal, 'Import file').click();
+	await modal
+		.locator('input[type="file"]')
+		.setInputFiles({ name: 'recovered.json', mimeType: 'application/json', buffer });
+	await control(modal, 'Replace').click();
+	await modal.getByRole('checkbox', { name: /Replace the current layout/ }).check();
+	await control(modal, 'Replace layout').click();
+	await board.locator('.sop-card-main').filter({ hasText: late }).waitFor();
+}
+
+async function boardMode(board) {
+	await board.waitFor();
+	if (await board.locator('.sop-preview-edit').count())
+		await board.locator('.sop-preview-edit').press('Enter');
+}
+
+export async function checkPostLock(t, shared = false) {
+	const author = competingEditor(t);
+	const page = await session(t, {
+		viewport: shared ? { width: 680, height: 900 } : { width: 1440, height: 1000 },
+	});
+	const data = walkingGuide(18);
+	const id = await seedGuide(page, true, data);
+	if (shared) author.assign(id);
+	const board = await gutenberg(page, id);
+	await boardMode(board);
+	const before = (await post(page, id)).content.raw;
+	// Heartbeat should capture earlier edits in the normal WordPress
+	// autosave, never in the parent post or a Classic layout draft.
+	await page.evaluate(() =>
+		wp.data.dispatch('core/editor').editPost({ title: 'Revision before takeover' }),
+	);
+	const writes = [];
+	page.on('request', (request) => {
+		const url = decodeURIComponent(request.url());
+		if (
+			['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method()) &&
+			(url.includes('/wp/v2/pages/' + id) || url.includes('/siteorigin-panels/v3/autosave'))
+		)
+			writes.push(url.includes('/autosaves') ? 'revision' : 'parent');
+	});
+	await delayValidation(page, board, async () => {
+		author.take(id);
+		await page.evaluate(() => wp.heartbeat.connectNow());
+		await page.waitForFunction(() => {
+			const editor = wp.data.select('core/editor');
+			return editor.isPostLocked() && editor.isPostLockTakeover() && !editor.isSavingPost();
+		});
+	});
+	const actions = page.locator('.editor-post-locked-modal__buttons');
+	const modal = actions.locator('..');
+	const file = await backup(page, modal, data.widgets.length);
+	assert.equal(
+		await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+		true,
+	);
+	assert.deepEqual(writes, ['revision']);
+	assert.equal((await post(page, id)).content.raw, before);
+	assert.equal((await post(page, id)).title.raw, 'Coastal guide');
+	assert.equal(
+		cli('eval', `echo wp_get_post_autosave( ${id}, get_current_user_id() )->post_title;`),
+		'Revision before takeover',
+	);
+
+	// Reopening a locked page is different to losing the lock on an open
+	// page. Only the first case offers the native Take over action.
+	await gutenberg(page, id);
+	const take = actions.getByRole('link', { name: /take over/i });
+	await take.waitFor();
+	assert.equal(await page.locator('.sop-lock-recovery').count(), 0);
+	assert.equal((await post(page, id)).content.raw, before);
+	await Promise.all([
+		page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame()),
+		take.click(),
+	]);
+	await page.waitForFunction(
+		() => window.wp?.data?.select('core/editor')?.isPostLocked?.() === false,
+	);
+	await boardMode(board);
+	assert.deepEqual(writes, ['revision']);
+	await restoreFile(page, board, file);
+	await board.locator('.sop-card-main').first().click();
+	await textbox(page, 'Title').fill('Back in the editor');
+	await saveNow(page).check();
+	await control(dialog(page), 'Apply and save').click();
+	await page.waitForFunction(() => {
+		const editor = wp.data.select('core/editor');
+		return (
+			!editor.isSavingPost() &&
+			editor.didPostSaveRequestSucceed() &&
+			editor.getCurrentPost().content.includes('Back in the editor')
+		);
+	});
+	const result = await post(page, id);
+	assert.equal(result.status, 'draft');
+	assert.match(result.content.raw, /After the editor took over/);
+	assert.match(result.content.raw, /Also nearby/);
+	assert.match(result.content.raw, /Back in the editor/);
+}
