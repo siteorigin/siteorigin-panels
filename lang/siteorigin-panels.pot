@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T09:48:48+00:00\n"
+"POT-Creation-Date: 2026-12-31T09:53:42+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1568,7 +1568,7 @@ msgstr ""
 msgid "Some widgets only retain rendered HTML. Check those items before publishing."
 msgstr ""
 
-#: src/MissingWidget.php:321
+#: src/MissingWidget.php:364
 msgid "The contact form is currently unavailable."
 msgstr ""
 
@@ -1621,10 +1621,10 @@ msgid "A widget no longer has a readable copy. Check its plugin before removing 
 msgstr ""
 
 #: src/PortableBlocks.php:24
-msgid "Some blocks or widget shortcodes need a plugin to display their content. Keep the layout or use the block editor to preserve them."
+msgid "Some blocks, article lists or widget shortcodes need their original settings. Keep the layout or use a Layout block to preserve the live content."
 msgstr ""
 
-#: src/PortableBlocks.php:99
+#: src/PortableBlocks.php:107
 msgid "View all posts"
 msgstr ""
 

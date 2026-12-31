@@ -21,13 +21,21 @@ final class PortableBlocks {
 	);
 
 	public static function notice(): string {
-		return __( 'Some blocks or widget shortcodes need a plugin to display their content. Keep the layout or use the block editor to preserve them.', 'siteorigin-panels' );
+		return __( 'Some blocks, article lists or widget shortcodes need their original settings. Keep the layout or use a Layout block to preserve the live content.', 'siteorigin-panels' );
+	}
+
+	/** A list may still have a static heading when its live query is unavailable. */
+	public static function liveWidget( string $class, array $widget ): bool {
+		$name = Widgets::displayClass( $class );
+		return isset( MissingWidget::LISTINGS[ $name ] ) ||
+			in_array( $name, array( 'SiteOrigin_Panels_Widgets_PostLoop', 'WP_Widget_Recent_Posts' ), true ) ||
+			( $name === 'WP_Widget_Block' && self::live( $widget['content'] ?? null ) );
 	}
 
 	public static function contains( array $doc, int $depth = 0 ): bool {
 		foreach ( $doc['widgets'] ?? array() as $widget ) {
 			$class = Layout::widgetClass( Layout::info( $widget )['class'] ?? '' );
-			if ( WidgetShortcode::embedded( $widget ) || ( Widgets::displayClass( $class ) === 'WP_Widget_Block' && self::live( $widget['content'] ?? null ) ) ) {
+			if ( WidgetShortcode::embedded( $widget ) || self::liveWidget( $class, $widget ) ) {
 				return true;
 			}
 			if ( Layout::isBuilderWidget( $class ) && $depth < Layout::MAX_DEPTH ) {
@@ -84,12 +92,12 @@ final class PortableBlocks {
 
 	/** A link remains current when articles are edited, hidden or removed.
 	 * Never point a filtered list at a different collection of posts. */
-	private static function posts( array $attrs ): string {
+	public static function posts( array $attrs = array() ): string {
 		if ( ! empty( $attrs['categories'] ) || ! empty( $attrs['selectedAuthor'] ) || ! empty( $attrs['metadata']['bindings'] ) ) {
 			return '';
 		}
 		if ( get_option( 'show_on_front' ) === 'page' ) {
-			$id   = (int) get_option( 'page_for_posts' );
+			$id   = Layout::positiveInt( get_option( 'page_for_posts' ) );
 			$page = $id > 0 ? get_post( $id ) : null;
 			if ( ! $page || $page->post_type !== 'page' || $page->post_status !== 'publish' || $page->post_password !== '' || Audience::document( $id ) ) {
 				return '';

@@ -6,6 +6,12 @@ namespace SiteOrigin\Panels;
  * widget provider is inactive. Never expose arbitrary settings or form data.
  */
 final class MissingWidget {
+	const LISTINGS = array(
+		'SiteOrigin_Widget_Blog_Widget'         => 'posts',
+		'SiteOrigin_Widget_Recent_Posts_Widget' => 'recent_query',
+		'SiteOrigin_Widget_PostCarousel_Widget' => 'posts',
+	);
+
 	/** There is no PHP declaration to consult after a provider is switched off.
 	 * Match only the widget types with a known public representation. */
 	public static function displayClass( string $class ): string {
@@ -34,6 +40,7 @@ final class MissingWidget {
 		if ( ! $known ) {
 			foreach ( array_merge(
 				array_keys( Historic::WIDGETS ),
+				array_keys( self::LISTINGS ),
 				Widgets::CALENDARS,
 				array(
 					'AMP_Widget_Text',
@@ -211,7 +218,43 @@ final class MissingWidget {
 		return $layout && $depth < Layout::MAX_DEPTH ? Portable::layout( $layout, $depth + 1 ) : '';
 	}
 
+	/** Recover only an ordinary posts index. Never try to replay an absent
+	 * provider's query, template, or filters against the current visitor. */
+	private static function indexLink( string $class, array $data ): string {
+		$filtered = $class === 'SiteOrigin_Widget_Blog_Widget' && ( has_filter( 'siteorigin_widgets_blog_query' ) || ( $data['template'] ?? '' ) === 'portfolio' );
+		if ( $filtered || has_filter( 'siteorigin_widgets_posts_selector_query' ) ) {
+			return '';
+		}
+		$query = $data[ self::LISTINGS[ $class ] ] ?? array();
+		if ( is_string( $query ) ) {
+			$query = wp_parse_args( ltrim( $query, " \t\r\n?" ) );
+		}
+		if ( ! is_array( $query ) ) {
+			return '';
+		}
+		if ( ( $query['date_type'] ?? '' ) === 'specific' ) {
+			$dates = $query['date_query'] ?? array();
+			$dates = is_string( $dates ) ? json_decode( $dates, true, 8 ) : $dates;
+			if ( is_array( $dates ) && count( $dates ) === 2 && ( $dates['after'] ?? null ) === '' && ( $dates['before'] ?? null ) === '' ) {
+				unset( $query['date_type'], $query['date_query'], $query['date_query_relative'] );
+			}
+		}
+		foreach ( $query as $key => $value ) {
+			if ( $key === 'post_type' && ( $value === 'post' || $value === array( 'post' ) ) ) {
+				continue;
+			}
+			if ( ! is_scalar( $value ) || ! in_array( $key, array( 'posts_per_page', 'orderby', 'order' ), true ) ) {
+				return '';
+			}
+		}
+		return PortableBlocks::posts();
+	}
+
 	public static function body( string $class, array $data, int $depth, string $heading = '' ): string {
+		if ( isset( self::LISTINGS[ $class ] ) ) {
+			// A running provider may deliberately withhold its entire copy.
+			return function_exists( 'siteorigin_widgets_render_fallback' ) ? '' : $heading . self::indexLink( $class, $data );
+		}
 		$body = '';
 		switch ( $class ) {
 			case 'SiteOrigin_Widget_Headline_Widget':

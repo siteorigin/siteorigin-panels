@@ -60,7 +60,9 @@ For a page with a warning about hidden widgets, open **Tools → Page Builder**,
 
 Choose **Use existing content** to keep an ordinary Gutenberg document in a WordPress Block widget. Dynamic blocks such as Latest Posts still load their results when a visitor opens the page. If the page already contains a SiteOrigin Layout block, edit it in Gutenberg. For a single Layout block, the conversion tools can create a separate Classic draft.
 
-The readable HTML copy keeps saved text and media. Page Builder never saves the result of a live query into that copy. For an unfiltered Latest Posts block the copy links to the public posts archive when available. A filtered list or an unavailable archive has no substitute link. Keep the layout to preserve live results. HTML-only conversion stops when it detects these blocks, even if a neighboring paragraph has static content.
+The readable HTML copy keeps saved text and media. For an unfiltered Latest Posts block it links to the public posts archive when available. Blog, Recent Posts and Post Carousel widgets keep their authored headings and can link to the same archive. A filtered list or an unavailable archive has no substitute link. New copies omit individual article titles and links because an article may be unpublished later.
+
+Keep the layout to preserve live results. You can still refresh the readable copy or create an editable Layout block. Page Builder stops HTML-only conversion when it detects these live lists, even if a neighboring paragraph has static content. Activation leaves older copies alone. Review them before disabling plugins, especially if you have made any articles private.
 
 A plugin block may save a placeholder or child blocks alongside its settings. You can still create an editable draft when the plugin is unavailable. Page Builder prevents HTML-only conversion if it cannot verify the block or if the block needs a live provider. The readable copy keeps the saved markup. Reactivate the provider to restore its live output.
 

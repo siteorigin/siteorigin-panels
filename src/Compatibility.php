@@ -96,6 +96,16 @@ class Compatibility {
 		wp_enqueue_script( 'so-panels-seo-compat' );
 	}
 
+	/** Bundle 1.x migrates the date setting before adding its section defaults.
+	 * Give the provider a complete input without changing the saved widget. */
+	public static function recentSettings( \WP_Widget $widget, $values ) {
+		if ( $values && is_array( $values ) && get_class( $widget ) === 'SiteOrigin_Widget_Recent_Posts_Widget' &&
+			defined( 'SOW_BUNDLE_VERSION' ) && version_compare( SOW_BUNDLE_VERSION, '2.0.0-dev', '<' ) ) {
+			$values += array( 'recent_settings' => array() );
+		}
+		return $values;
+	}
+
 	/** Only the Gravity Forms widget should suppress the older embedded script printer. */
 	public static function display( \WP_Widget $widget, array $args, array $values ) {
 		if ( $widget instanceof \WP_Widget_Block ) {
@@ -124,7 +134,7 @@ class Compatibility {
 			return;
 		}
 		if ( $widget->id_base !== 'gform_widget' || empty( $values['disable_scripts'] ) ) {
-			$widget->widget( $args, $values );
+			$widget->widget( $args, self::recentSettings( $widget, $values ) );
 			return;
 		}
 		$disable = static function () {

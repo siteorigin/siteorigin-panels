@@ -8,6 +8,7 @@ use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\Portable;
 use SiteOrigin\Panels\PortableBlocks;
 use SiteOrigin\Panels\Sources;
+use SiteOrigin\Panels\Widgets;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Run on a disposable WordPress installation as an administrator.' );
@@ -169,7 +170,90 @@ try {
 	) as $block ) {
 		$expect( PortableBlocks::live( $paragraph . $block ), 'A live or unavailable block was considered static.' );
 	}
-	$home     = esc_url( get_post_type_archive_link( 'post' ) );
+	$home = esc_url( get_post_type_archive_link( 'post' ) );
+	// A public heading or link cannot stand in for a live article selection
+	// if the editor is about to replace the only editable copy.
+	$listings = array(
+		'SiteOrigin_Widget_Blog_Widget'         => 'posts',
+		'SiteOrigin_Widget_Recent_Posts_Widget' => 'recent_query',
+		'SiteOrigin_Widget_PostCarousel_Widget' => 'posts',
+	);
+	$articles = array(
+		'grids'      => array( array( 'cells' => 1 ) ),
+		'grid_cells' => array(
+			array(
+				'grid'   => 0,
+				'weight' => 1,
+			),
+		),
+		'widgets'    => array(),
+	);
+	foreach ( $listings as $kind => $key ) {
+		$settingsForList       = array(
+			'title' => 'Coastal paths',
+			$key    => 'post_type=post&posts_per_page=3',
+		);
+		$articles['widgets'][] = $settingsForList + array(
+			'panels_info' => array(
+				'class'     => $kind,
+				'grid'      => 0,
+				'cell'      => 0,
+				'widget_id' => wp_generate_uuid4(),
+			),
+		);
+	}
+	$journal = $create( '' );
+	Admin::single()->save( $journal, $articles );
+	$original = Documents::read( $journal );
+	$review   = Conversion::describe( $journal );
+	$expect( $review['incomplete'] && isset( $review['choices']['refresh'] ), 'A live list must allow a saved-copy refresh while requiring its editable settings.' );
+	$expect( is_wp_error( Conversion::run( $journal, 'portable', true ) ) && Documents::read( $journal ) === $original, 'An HTML conversion discarded live article widgets.' );
+	try {
+		Admin::single()->save( $journal, $original['layout'], 'classic' );
+		$expect( false, 'Classic editing discarded a live article collection.' );
+	} catch ( InvalidArgumentException $error ) {
+		$expect( $error->getMessage() === PortableBlocks::notice() && Documents::read( $journal ) === $original, 'The protected article widgets changed in Classic.' );
+	}
+	$edition = Conversion::run( $journal, 'block' );
+	$expect( ! is_wp_error( $edition ) && $edition && $edition !== $journal, 'An editable Layout block must still be available for live lists.' );
+	$pages[] = $edition;
+	$next    = Conversion::describe( $edition );
+	$expect( count( $next['layout']['widgets'] ) === count( $listings ) && $next['incomplete'] && Documents::read( $journal ) === $original, 'The draft must retain all the article widgets and the HTML-only warning.' );
+	foreach ( array( 'WP_Widget_Recent_Posts', 'SiteOrigin_Panels_Widgets_PostLoop' ) as $provider ) {
+		$expect( PortableBlocks::liveWidget( $provider, array() ), 'HTML cannot replace a live query from ' . $provider );
+	}
+	$recent = Widgets::registered( 'SiteOrigin_Widget_Recent_Posts_Widget' );
+	if ( $recent && defined( 'SOW_BUNDLE_VERSION' ) ) {
+		$minimal  = array( 'title' => 'Island paths' );
+		$modern   = version_compare( SOW_BUNDLE_VERSION, '2.0.0-dev', '>=' );
+		$expected = $modern ? $minimal : $minimal + array( 'recent_settings' => array() );
+		$expect( Compatibility::recentSettings( $recent, $minimal ) === $expected && ! isset( $minimal['recent_settings'] ), 'Only the 1.x provider needs the absent migration section.' );
+		$dated = $minimal + array( 'recent_settings' => array( 'date_format' => 'Y-m-d' ) );
+		$expect( Compatibility::recentSettings( $recent, $dated ) === $dated, 'The original provider must receive its date settings unchanged.' );
+	}
+	foreach ( $listings as $kind => $key ) {
+		$values = array(
+			'title' => 'Coastal paths',
+			$key    => 'post_type=post&posts_per_page=3',
+		);
+		$copy   = Portable::widget( $kind, $values );
+		// Bundle 1.x and Premium 1.x install Blog portfolio filters. An
+		// extension-controlled collection has no known static destination.
+		$filtered = has_filter( 'siteorigin_widgets_posts_selector_query' ) || ( $kind === 'SiteOrigin_Widget_Blog_Widget' && has_filter( 'siteorigin_widgets_blog_query' ) );
+		$expect( 1 === substr_count( $copy, 'Coastal paths' ) && ( $filtered ? 0 : 1 ) === substr_count( $copy, 'href="' . $home . '"' ), 'Offer the public index only for an unrestricted ' . $kind );
+		$values[ $key ] .= '&date_type=specific&date_query={"before":"","after":""}&date_query_relative={"from":{"value":0,"unit":"days"}}';
+		$expect( $copy === Portable::widget( $kind, $values ), 'Cleared dates must not change a default listing.' );
+		$values[ $key ] = 'post_type=post&cat=7';
+		$expect( 'Coastal paths' === wp_strip_all_tags( Portable::widget( $kind, $values ) ), 'A category selection must not point at the general archive.' );
+		foreach ( array( 'sowb/widget-block', 'sowb/' . str_replace( '_', '-', strtolower( $kind ) ) ) as $name ) {
+			$attrs = array(
+				'widgetClass' => $kind,
+				'widgetData'  => $values,
+			);
+			$copy  = $html( get_comment_delimited_block_content( $name, $attrs, '' ) );
+			$expect( 'Coastal paths' === wp_strip_all_tags( $copy ), 'Restore the authored heading of a self-closing article list.' );
+		}
+	}
 	$readable = $html( $body );
 	$expect( strpos( $readable, 'href="' . $home . '"' ) !== false && false === strpos( $readable, '<!--' ), 'The static copy must use only an archive link.' );
 	$expect( false !== strpos( $readable, 'Sea mist' ) && strpos( $readable, 'Sea mist' ) < strpos( $readable, '<a ' ) && strpos( $readable, '<a ' ) < strpos( $readable, 'Sunset' ), 'The archive link moved outside its original location.' );

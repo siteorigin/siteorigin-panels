@@ -135,7 +135,7 @@ final class Widgets {
 									$extra['builderSupports'] = $widget->layout_form( $values, $extensionsOnly );
 									$status                   = null;
 								} else {
-									$status = $extensionsOnly ? null : $widget->form( $values );
+									$status = $extensionsOnly ? null : $widget->form( Compatibility::recentSettings( $widget, $values ) );
 								}
 								Compatibility::extendForm( $widget, $status, $values );
 							}
@@ -239,7 +239,7 @@ final class Widgets {
 			static function () use ( $widget, $input, $previous, $options, $translations ) {
 				$updated = $widget instanceof \WP_Widget_Black_Studio_TinyMCE
 					? WidgetControls::blackStudioUpdate( $widget, $input, $previous )
-					: $widget->update( $input, $previous );
+					: $widget->update( Compatibility::recentSettings( $widget, $input ), $previous );
 				if ( is_array( $updated ) ) {
 					// Text starts with the old instance, while other widgets build a
 					// fresh one. Give both the current option set before providers
