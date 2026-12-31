@@ -1621,6 +1621,17 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	min-width: 0;
 	min-height: 0;
 }
+/* When the editing panel is closed its notices move above the preview.
+   Reserve their height, including when a recovery action wraps on a phone. */
+.sop .sop-live--full .sop-live-preview {
+	display: flex;
+	flex-direction: column;
+	overflow: auto;
+}
+.sop .sop-live--full .sop-preview--live {
+	flex: 1 0 3rem;
+	height: auto;
+}
 .sop .sop-live-preview .sop-busy {
 	margin: auto;
 }

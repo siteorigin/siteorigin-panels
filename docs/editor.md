@@ -129,6 +129,10 @@ When a post includes a Layout inside a synced pattern, Page Builder’s editor a
 
 The classic post editor saves a private recovery copy after applied changes. It waits for five quiet seconds and schedules a save at least every 30 seconds during continuous editing. A copy can expire after 24 hours or earlier if the host clears temporary data. The editor offers restore, download and discard controls, and warns about a newer saved page. It never silently restores or publishes a copy. Gutenberg, the Customizer, sidebars and nested fields use their host’s save mechanisms. If the layout cannot be read safely, download the original data before trying to repair it.
 
+If you lose your connection, keep the tab open. Cancel the offline save warning and choose **Download edited layout** to keep a file with the applied changes on this device. The warning also appears in Live Editor. If your WordPress site remains reachable over a local network, you can try saving anyway.
+
+When the browser reconnects, Page Builder checks the private recovery copy before resuming interrupted saves. Choose **Check again** if the warning remains. If another version is present, **Download copy** saves the server version and **Download edited layout** saves the current layout. Keep both files before deciding which to use. Open **Layouts** in a separate draft to import a file and review any inherited visibility settings before publishing.
+
 If WordPress asks you to sign in again, use the same account that opened the page. If someone else signs in to the same browser, keep this tab open and sign back in to the original account in a separate tab. The Classic editor pauses layout saves and recovery writes when WordPress reports the account change. Wait for the warning to clear, then save the page.
 
 If another editor has moved rows since your session closed, choose **Download copy** before restoring. The file keeps the order of the rows and nested widgets from your session and can be imported into a separate draft. Restoring replaces the open layout. Use **Undo** to return to the newer layout before saving.

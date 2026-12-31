@@ -17,6 +17,12 @@ type Storage = {
 	setToken: (token: string) => void;
 };
 type Pause = 'account' | 'submission';
+type Failure = 'connection' | 'request';
+
+function failure(error: unknown): Failure {
+	const code = (error as { code?: string })?.code;
+	return code === 'offline_error' || code === 'fetch_error' ? 'connection' : 'request';
+}
 
 // Only an applied layout change enters this queue. An unresolved copy blocks
 // writes so a late GET or a second tab can never silently overwrite it.
@@ -34,7 +40,8 @@ export class Recovery {
 	private timer?: ReturnType<typeof setTimeout>;
 	private first = 0;
 	private last = 0;
-	private failed = false;
+	private failed?: Failure;
+	private onlineRead = false;
 
 	constructor(storage: Storage, original: Layout) {
 		this.storage = storage;
@@ -44,6 +51,23 @@ export class Recovery {
 	stop() {
 		this.stopped = true;
 		clearTimeout(this.timer);
+	}
+
+	changed(layout: Layout) {
+		return JSON.stringify(layout) !== this.original;
+	}
+
+	/** An online notification can only initiate a read. A distinct token,
+	 * a changed page or a rejected request still needs an author's choice. */
+	async reconnect() {
+		if (this.stopped) return;
+		if (this.paused || this.busy) {
+			// The online event can beat the rejected fetch, or a late form
+			// cancellation. Recheck the result once that operation settles.
+			this.onlineRead = true;
+			return;
+		}
+		if (this.pending && this.failed === 'connection') await this.load();
 	}
 
 	private get paused() {
@@ -62,24 +86,31 @@ export class Recovery {
 	async load() {
 		if (this.busy || this.stopped || this.paused) return;
 		this.busy = true;
-		this.failed = false;
+		this.onlineRead = false;
+		this.failed = undefined;
 		try {
 			const copy = await this.storage.load();
 			if (this.stopped) return;
 			this.ready = true;
 			this.offer = copy;
 			if (!copy && this.token) this.confirm('');
-			if (copy && !copy.stale && JSON.stringify(copy.panelsData) === this.original) {
-				// A normal post save may have finished before an in-flight
-				// recovery request. No user choice is necessary for identical data.
+			if (
+				copy &&
+				!copy.stale &&
+				(copy.token === this.token || !this.changed(copy.panelsData))
+			) {
+				// A disconnected editor can still own its previous recovery
+				// point. Keep newer edits queued when a fresh read confirms
+				// that exact token. A post save that caught up with a queued
+				// write likewise needs no choice if the data is identical.
 				this.confirm(copy.token);
 			}
 			this.busy = false;
 			if (this.offer) this.showOffer();
 			else this.storage.update({ kind: 'idle' });
-		} catch {
+		} catch (error) {
 			this.ready = false;
-			this.failed = true;
+			this.failed = failure(error);
 			if (!this.stopped && this.pending)
 				this.storage.update({ kind: 'error', conflict: false });
 		} finally {
@@ -97,8 +128,8 @@ export class Recovery {
 		this.pending = layout;
 		if (this.offer) this.showOffer();
 		else if (this.failed && !this.ready) void this.load();
-		else if (!this.failed) {
-			this.storage.update({ kind: 'idle' });
+		else {
+			if (!this.failed) this.storage.update({ kind: 'idle' });
 			this.schedule();
 		}
 	}
@@ -141,7 +172,7 @@ export class Recovery {
 			this.storage.update({ kind: 'idle' });
 		} catch (error) {
 			if (this.stopped) return;
-			if (conflict(error)) this.error(true);
+			if (conflict(error)) this.error(error);
 			else {
 				this.busy = false;
 				this.showOffer(true);
@@ -171,24 +202,20 @@ export class Recovery {
 
 	private schedule() {
 		clearTimeout(this.timer);
-		if (
-			this.paused ||
-			!this.pending ||
-			!this.ready ||
-			this.busy ||
-			this.stopped ||
-			this.failed ||
-			this.offer
-		)
-			return;
+		if (this.paused || this.busy || this.stopped) return;
+		if (this.onlineRead) {
+			this.onlineRead = false;
+			void this.reconnect();
+		}
+		if (!this.pending || !this.ready || this.busy || this.failed || this.offer) return;
 		const due = this.immediate ? 0 : Math.min(this.first + 30000, this.last + 5000);
 		this.timer = setTimeout(() => void this.flush(), Math.max(0, due - Date.now()));
 	}
 
-	private error(isConflict: boolean) {
-		this.failed = true;
+	private error(error: unknown) {
+		this.failed = failure(error);
 		this.offer = null;
-		this.storage.update({ kind: 'error', conflict: isConflict });
+		this.storage.update({ kind: 'error', conflict: conflict(error) });
 	}
 
 	private async flush() {
@@ -198,7 +225,7 @@ export class Recovery {
 		this.immediate = false;
 		this.busy = true;
 		try {
-			if (JSON.stringify(layout) === this.original) {
+			if (!this.changed(layout)) {
 				// Undo to the saved version must not offer the undone work on reload.
 				if (this.token) await this.storage.remove(this.token);
 				if (this.stopped) return;
@@ -216,7 +243,7 @@ export class Recovery {
 			// Do not retry automatically. A disconnected request may already
 			// have been written under a new token. Check the server copy first.
 			this.pending ||= layout;
-			this.error(conflict(error));
+			this.error(error);
 		} finally {
 			this.busy = false;
 			this.schedule();

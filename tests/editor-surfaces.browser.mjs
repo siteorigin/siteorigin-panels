@@ -14,6 +14,7 @@ import {
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
 import { checkPostLock, checkClassicLock } from './browser/editor-takeover.mjs';
+import { checkOffline, checkInterruptedReply } from './browser/editor-network.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
@@ -122,6 +123,18 @@ if (process.env.WP_TEST_EDITOR_ISOLATION === '1')
 		checkIsolation,
 	);
 
+if (process.env.WP_TEST_EDITOR_NETWORK === '1') {
+	test(
+		'Classic connection loss protects mobile edits and reloads a newer local draft after reconnecting',
+		{ skip, timeout: 120000 },
+		checkOffline,
+	);
+	test(
+		'Classic connection loss after the server saves keeps both the private and local layouts recoverable',
+		{ skip, timeout: 120000 },
+		checkInterruptedReply,
+	);
+}
 if (process.env.WP_TEST_EDITOR_LOCK === '1') {
 	test(
 		'Classic keeps recovery private when another editor takes over during Apply and save',

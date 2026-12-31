@@ -1,16 +1,60 @@
 import { accountId, config, endpoint } from './config.ts';
 import { editorLocale } from './locale.ts';
-import { readStored, recoveryLayout, write, type Layout } from './layout.ts';
+import { readStored, write, type Layout } from './layout.ts';
 import type { LayoutOrder } from './collections.ts';
-import { postLockDialog } from './session.ts';
+import { postLockDialog, submitsPost } from './session.ts';
+import { EditedLayout, useLayoutDownload } from './recovery-download.tsx';
 import type { Commands } from './builder.tsx';
 import { Recovery, type Receipt, type Copy, type RecoveryView } from './recovery.ts';
-import { downloadSource } from './transfer.ts';
 import { staysOpen } from './unsaved.ts';
 import { Button, Confirm, Icon, Message } from './ui.tsx';
 
 const { useEffect, useRef, useState } = wp.element;
 const { sprintf } = wp.i18n;
+
+/** The browser can replace the whole editor with its connection error
+ * page. A local WordPress site might still work, so allow an explicit try. */
+function warnOffline(form: HTMLFormElement, changed: () => boolean, stay: () => void) {
+	let approved: HTMLElement | null = null;
+	function check(event: Event) {
+		if (event.defaultPrevented || navigator.onLine !== false || !submitsPost(event, form))
+			return;
+		const submitter =
+			event.type === 'submit'
+				? (event as SubmitEvent).submitter
+				: (event.target as Element).closest<HTMLElement>('button,input,#post-preview');
+		if (submitter?.id === 'post-preview' || staysOpen(form, { submitter }) || !changed())
+			return;
+		if (event.type === 'submit' && approved && (!submitter || approved === submitter)) {
+			approved = null;
+			return;
+		}
+		if (
+			window.confirm(
+				wp.i18n.__(
+					'Your browser appears to be offline. A failed save could lose your layout edits. Cancel to download the edited layout, or continue to try saving now.',
+					'siteorigin-panels',
+				),
+			)
+		) {
+			// Confirm once per click even when it also submits the form.
+			if (event.type === 'click') {
+				approved = submitter;
+				window.setTimeout(() => (approved = null), 0);
+			}
+			return;
+		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		stay();
+	}
+	form.addEventListener('click', check, true);
+	form.addEventListener('submit', check, true);
+	return () => {
+		form.removeEventListener('click', check, true);
+		form.removeEventListener('submit', check, true);
+	};
+}
 
 function tokenField(container: HTMLElement, token: string) {
 	let input = container.querySelector<HTMLInputElement>(
@@ -40,6 +84,8 @@ export function useRecovery(
 ) {
 	const [view, update] = useState<RecoveryView>({ kind: 'idle' });
 	const [late, offer] = useState(false);
+	const [offline, disconnected] = useState(false);
+	const actions = useRef<HTMLDivElement>(null);
 	const latest = useRef<Layout | undefined>(undefined);
 	const order = useRef<LayoutOrder | undefined>(undefined);
 	const session = useRef<Recovery | null>(null);
@@ -117,12 +163,27 @@ export function useRecovery(
 		const leave = (event: PageTransitionEvent) => {
 			if (!event.persisted) stop();
 		};
+		const edited = () => !!latest.current && worker.changed(latest.current);
+		const disconnect = () => disconnected(edited());
+		const reconnect = () => {
+			disconnected(false);
+			void worker.reconnect();
+		};
+		const unguard = warnOffline(form, edited, () => {
+			disconnected(true);
+			window.requestAnimationFrame(() => actions.current?.querySelector('button')?.focus());
+		});
 		form.addEventListener('submit', submit);
+		window.addEventListener('offline', disconnect);
+		window.addEventListener('online', reconnect);
 		window.addEventListener('pagehide', leave);
 		window.addEventListener('pageshow', resume);
 		return () => {
 			stop();
+			unguard();
 			form.removeEventListener('submit', submit);
+			window.removeEventListener('offline', disconnect);
+			window.removeEventListener('online', reconnect);
 			window.removeEventListener('pagehide', leave);
 			window.removeEventListener('pageshow', resume);
 			tokenField(container, '');
@@ -137,6 +198,8 @@ export function useRecovery(
 	return {
 		view,
 		late,
+		offline,
+		actions,
 		source: () => latest.current,
 		order: order.current,
 		change: (value: Layout) => {
@@ -144,6 +207,7 @@ export function useRecovery(
 			if (!worker) return;
 			latest.current = value;
 			worker.change(value);
+			if (navigator.onLine === false) disconnected(worker.changed(value));
 			if ((taken || postLockDialog(container)) && worker.expedite()) offer(true);
 		},
 		use: (copy: Copy, restore: Commands['restore']) =>
@@ -151,16 +215,6 @@ export function useRecovery(
 		discard: (copy: Copy) => session.current?.discard(copy),
 		retry: () => session.current?.load(),
 	};
-}
-
-function downloadCopy(copy: Copy) {
-	let data = copy.panelsData;
-	try {
-		data = recoveryLayout(data, copy.order);
-	} catch {
-		// An unreadable recovery point is still worth retaining verbatim.
-	}
-	downloadSource(JSON.stringify(data, null, 2), 'siteorigin-recovery');
 }
 
 function when(seconds: number) {
@@ -184,6 +238,11 @@ type NoticeProps = {
 
 export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 	const { view } = worker;
+	const serverCopy = view.kind === 'offer' ? view.copy : undefined;
+	const downloadCopy = useLayoutDownload(
+		{ source: () => serverCopy?.panelsData, order: serverCopy?.order },
+		'siteorigin-recovery',
+	);
 	const [confirm, ask] = useState<'restore' | 'discard' | null>(null);
 	const [visible, show] = useState(true);
 	useEffect(() => {
@@ -192,6 +251,38 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 		const timer = window.setTimeout(() => show(false), 3500);
 		return () => window.clearTimeout(timer);
 	}, [view]);
+	const download = worker.source() ? (
+		<EditedLayout source={worker.source} order={worker.order} />
+	) : null;
+	if (worker.offline || view.kind === 'error')
+		return (
+			<div className="sop-recovery" ref={worker.actions}>
+				<Message error>
+					{worker.offline
+						? wp.i18n.__(
+								'Your browser appears to be offline. Download the edited layout before leaving this page.',
+								'siteorigin-panels',
+							)
+						: view.kind === 'error' && view.conflict
+							? wp.i18n.__(
+									'The page or its recovery copy changed elsewhere. Download your layout before reloading this page.',
+									'siteorigin-panels',
+								)
+							: wp.i18n.__(
+									'Page Builder could not save a recovery copy. Check the connection and try again.',
+									'siteorigin-panels',
+								)}
+					<div className="sop-actions">
+						{download}
+						{view.kind === 'error' && (
+							<Button tone="plain" onClick={worker.retry}>
+								{wp.i18n.__('Check again', 'siteorigin-panels')}
+							</Button>
+						)}
+					</div>
+				</Message>
+			</div>
+		);
 	if (view.kind === 'idle') return null;
 	if (view.kind === 'saved')
 		return visible ? (
@@ -203,23 +294,6 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 				)}
 			</div>
 		) : null;
-	if (view.kind === 'error')
-		return (
-			<Message error>
-				{view.conflict
-					? wp.i18n.__(
-							'The page or its recovery copy changed elsewhere. Download your layout before reloading this page.',
-							'siteorigin-panels',
-						)
-					: wp.i18n.__(
-							'Page Builder could not save a recovery copy. Save this page to keep your work.',
-							'siteorigin-panels',
-						)}{' '}
-				<Button tone="plain" onClick={worker.retry}>
-					{wp.i18n.__('Check again', 'siteorigin-panels')}
-				</Button>
-			</Message>
-		);
 	const { copy, edited, deleting, failed } = view;
 	const warning = copy.stale || edited || starting;
 	return (
@@ -260,9 +334,10 @@ export function RecoveryNotice({ worker, starting, restore }: NoticeProps) {
 					>
 						{wp.i18n.__('Restore layout', 'siteorigin-panels')}
 					</Button>
-					<Button disabled={deleting} onClick={() => downloadCopy(copy)}>
+					<Button disabled={deleting} onClick={downloadCopy}>
 						{wp.i18n.__('Download copy', 'siteorigin-panels')}
 					</Button>
+					{edited && download}
 					<Button tone="plain" disabled={deleting} onClick={() => ask('discard')}>
 						{wp.i18n.__('Discard copy', 'siteorigin-panels')}
 					</Button>

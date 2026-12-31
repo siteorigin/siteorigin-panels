@@ -256,3 +256,152 @@ test('Conflict detection preserves a newer draft and waits for a deliberate retr
 	await client.load();
 	assert.deepEqual(view(), { kind: 'error', conflict: false });
 });
+
+test('Checking the same recovery point after reconnecting saves newer local edits without a restore', async (t) => {
+	const { client, tick, calls, view, store, token } = fixture(t);
+	await client.load();
+	client.change(first);
+	await tick(5000);
+	const saved = { ...previous, token: token() };
+	const write = store.save;
+	store.save = async () => {
+		throw Error('offline');
+	};
+	client.change(second);
+	await tick(5000);
+	assert.deepEqual(view(), { kind: 'error', conflict: false });
+	const last = { ...second, title: 'After the connection dropped' };
+	client.change(last);
+	await tick(5000);
+	assert.equal(calls.length, 1);
+	store.load = async () => saved;
+	store.save = write;
+	await client.load();
+	await tick(1);
+	assert.deepEqual(calls[1], ['save', last, saved.token]);
+	assert.equal(view().kind, 'saved');
+	assert.equal(token(), 'copy-2');
+});
+
+test('A stale copy or another tab’s token always requires a recovery choice', async (t) => {
+	const { client, tick, calls, view, store, token } = fixture(t);
+	await client.load();
+	client.change(first);
+	await tick(5000);
+	const saved = { ...previous, token: token() };
+	store.save = async () => {
+		throw Error('offline');
+	};
+	client.change(second);
+	await tick(5000);
+	for (const copy of [{ ...saved, stale: true }, previous]) {
+		store.load = async () => copy;
+		await client.load();
+		await tick(40000);
+		assert.equal(calls.length, 1);
+		assert.equal(view().kind, 'offer');
+		assert.equal(view().edited, true);
+		assert.equal(view().copy, copy);
+	}
+});
+
+test('Reconnect reads first and never writes through a changed token or an HTTP error', async (t) => {
+	const { client, tick, calls, view, store } = fixture(t);
+	await client.load();
+	let reads = 0;
+	store.load = async () => {
+		reads++;
+		return previous;
+	};
+	store.save = async () => {
+		throw { code: 'fetch_error' };
+	};
+	client.change(second);
+	await tick(5000);
+	client.pause(true);
+	await client.reconnect();
+	assert.equal(reads, 0);
+	client.pause(false);
+	await client.reconnect();
+	await tick(20000);
+	assert.equal(reads, 1);
+	assert.equal(view().kind, 'offer');
+	assert.equal(view().edited, true);
+	assert.equal(calls.length, 0);
+	store.save = async () => {
+		throw conflict;
+	};
+	await client.discard(previous);
+	await tick(1);
+	assert.deepEqual(view(), { kind: 'error', conflict: true });
+	await client.reconnect();
+	assert.equal(reads, 1);
+	assert.deepEqual(calls, [['remove', previous.token]]);
+});
+
+test('A fresh online read reuses a confirmed token after an offline failure', async (t) => {
+	const { client, calls, tick, view, store } = fixture(t);
+	await client.load();
+	client.change(first);
+	await tick(5000);
+	const write = store.save;
+	store.save = async () => {
+		throw { code: 'offline_error' };
+	};
+	client.change(second);
+	await tick(5000);
+	store.load = async () => ({ ...previous, token: 'copy-1' });
+	store.save = write;
+	await client.reconnect();
+	await tick(1);
+	assert.deepEqual(calls[1], ['save', second, 'copy-1']);
+	assert.equal(view().kind, 'saved');
+});
+
+test('A reconnection during a cancelled form submission waits for both pauses to clear', async (t) => {
+	const { client, calls, tick, view, store } = fixture(t);
+	await client.load();
+	const write = store.save;
+	let reads = 0;
+	store.save = async () => {
+		throw { code: 'fetch_error' };
+	};
+	client.change(first);
+	await tick(5000);
+	assert.equal(view().kind, 'error');
+	store.load = async () => {
+		reads++;
+		return null;
+	};
+	store.save = write;
+	client.pause(true, 'submission');
+	client.pause(true);
+	await client.reconnect();
+	client.pause(false, 'submission');
+	await tick(1);
+	assert.equal(reads, 0);
+	client.pause(false);
+	await tick(1);
+	assert.equal(reads, 1);
+	await tick(1);
+	assert.deepEqual(calls, [['save', first, '']]);
+});
+
+test('A failed in-flight write can report a network error just after the connection returns', async (t) => {
+	const { client, calls, tick, view, store } = fixture(t);
+	const pending = Promise.withResolvers();
+	const write = store.save;
+	await client.load();
+	store.save = () => pending.promise;
+	client.change(second);
+	await tick(5000);
+	await client.reconnect();
+	assert.equal(calls.length, 0);
+	store.save = write;
+	pending.reject({ code: 'offline_error' });
+	await tick(1);
+	await tick(1);
+	await tick(1);
+	assert.deepEqual(calls, [['save', second, '']]);
+	assert.equal(view().kind, 'saved');
+});

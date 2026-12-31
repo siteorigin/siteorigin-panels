@@ -19,9 +19,9 @@ type Backup = {
 
 /** A recovery file stays local and is never put on either clipboard.
  * As with Copy layout, inherited page or parent rules aren't in the file. */
-export function EditedLayout({ source, order, audience }: Backup) {
+export function useLayoutDownload({ source, order, audience }: Backup, filename: string) {
 	const rules = useAudience(audience);
-	function download() {
+	return function download() {
 		const value = source();
 		if (!value) return;
 		if (
@@ -38,11 +38,15 @@ export function EditedLayout({ source, order, audience }: Backup) {
 		try {
 			data = recoveryLayout(value, order);
 		} catch {
-			// A structural change can make the original key order obsolete.
-			// Retain the exact data that is still open in the editor.
+			// Keep the raw data even when a structural change made the
+			// original key order obsolete, or an old copy is unreadable.
 		}
-		downloadSource(JSON.stringify(data, null, 2), 'siteorigin-edited-layout');
-	}
+		downloadSource(JSON.stringify(data, null, 2), filename);
+	};
+}
+
+export function EditedLayout(backup: Backup) {
+	const download = useLayoutDownload(backup, 'siteorigin-edited-layout');
 	// WebKit can skip ordinary buttons when tabbing from the lock message.
 	// Keep this action in the normal sequential order on those setups.
 	return (

@@ -19,7 +19,7 @@ export function useDialogChanges(changed: boolean) {
 
 /** A preview posts the form into a different window. The source document
  * still owns unsaved changes and its private recovery point. */
-export function staysOpen(form: HTMLFormElement, event: SubmitEvent) {
+export function staysOpen(form: HTMLFormElement, event: Pick<SubmitEvent, 'submitter'>) {
 	const target = event.submitter?.getAttribute('formtarget') ?? form.target;
 	return (
 		(!!target && target !== '_self') ||

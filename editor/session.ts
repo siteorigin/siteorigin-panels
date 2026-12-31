@@ -28,7 +28,7 @@ export function followFormRefresh() {
 	});
 }
 
-function submitsPost(event: Event, form: HTMLFormElement) {
+export function submitsPost(event: Event, form: HTMLFormElement) {
 	if (event.type === 'submit') return event.target === form;
 	if (!(event.target instanceof Element)) return false;
 	const button = event.target.closest('input,button,#post-preview');
