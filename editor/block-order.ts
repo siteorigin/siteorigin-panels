@@ -113,8 +113,10 @@ function matches(data: Data, order: LayoutOrder) {
 }
 
 // Gutenberg can duplicate an anonymous block by sharing the immutable data
-// object with the original until the first edit. Retain that exact match.
-const known = new WeakMap<LayoutOrders, WeakMap<Data, LayoutOrder>>();
+// object with the original until the first edit. Retain that match within
+// the same builder. Two named blocks can also share one settings object.
+type OrdersByBuilder = Map<string, LayoutOrder>;
+const known = new WeakMap<LayoutOrders, WeakMap<Data, OrdersByBuilder>>();
 
 /** The host supplies the PHP key order. A stable ID or the occurrence in
  * the original post resolves most records. After a move or duplicate, a
@@ -132,8 +134,10 @@ export function orderForRecord(
 	} catch {
 		return;
 	}
-	const cache = known.get(entries) || new WeakMap<Data, LayoutOrder>();
-	if (record(data) && cache.has(data)) return cache.get(data);
+	const cache = known.get(entries) || new WeakMap<Data, OrdersByBuilder>();
+	const key = typeof builder === 'string' ? builder : '';
+	const previous = record(data) ? cache.get(data) : undefined;
+	if (previous?.has(key)) return previous.get(key);
 	const choices = entries.filter(
 		(entry) =>
 			entry &&
@@ -151,7 +155,7 @@ export function orderForRecord(
 					? choices[0]
 					: undefined;
 	if (choice && record(data)) {
-		cache.set(data, choice.order);
+		cache.set(data, (previous ?? new Map()).set(key, choice.order));
 		known.set(entries, cache);
 	}
 	return choice?.order;

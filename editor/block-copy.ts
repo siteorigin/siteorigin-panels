@@ -1,4 +1,5 @@
 import { markers } from './audience.ts';
+import { entityOrders, orderForBlock } from './block-order.ts';
 import type { LayoutOrder } from './collections.ts';
 import { encodedLike, portable, readStored, type Data } from './layout.ts';
 
@@ -8,7 +9,7 @@ type Block = {
 	attributes: Data;
 	innerBlocks: Block[];
 };
-type Blocks = {
+type Blocks = Parameters<typeof orderForBlock>[1] & {
 	getSelectedBlockClientIds: () => string[];
 	getBlocksByClientId: (ids: string[]) => Block[];
 };
@@ -62,19 +63,29 @@ export function orderedCopy(markup: string, selected: Selection) {
 
 function watch(doc: Document, blocks: Blocks) {
 	const orders = new Map<string, LayoutOrder>();
+	const source = {
+		orders,
+		listOrder: undefined as ((id: string) => LayoutOrder | undefined) | undefined,
+		close() {
+			doc.removeEventListener('copy', prepare, true);
+			doc.removeEventListener('cut', prepare, true);
+		},
+	};
 	function prepare(event: ClipboardEvent) {
 		const data = event.clipboardData;
 		const view = doc.defaultView;
 		if (!view || !data || event.defaultPrevented) return;
-		const row = doc.activeElement?.closest<HTMLElement>('[role="row"][data-block]')?.dataset
-			.block;
+		const focused = doc.activeElement?.closest<HTMLElement>('[role="row"][data-block]');
+		const row = focused?.dataset.block;
+		if (!orders.size && !row) return;
 		const ids = blocks.getSelectedBlockClientIds();
 		const selection: Selection = [];
 		function collect(block: Block) {
 			if (!block) return;
-			if (block.name === name)
-				selection.push({ attributes: block.attributes, order: orders.get(block.clientId) });
-			else block.innerBlocks?.forEach(collect);
+			if (block.name === name) {
+				const order = orders.get(block.clientId) ?? source.listOrder?.(block.clientId);
+				selection.push({ attributes: block.attributes, order });
+			} else block.innerBlocks?.forEach(collect);
 		}
 		// The currently focused List View row can be outside the selection.
 		blocks.getBlocksByClientId(row && !ids.includes(row) ? [row] : ids).forEach(collect);
@@ -98,19 +109,37 @@ function watch(doc: Document, blocks: Blocks) {
 	}
 	doc.addEventListener('copy', prepare, true);
 	doc.addEventListener('cut', prepare, true);
-	return {
-		orders,
-		close() {
-			doc.removeEventListener('copy', prepare, true);
-			doc.removeEventListener('cut', prepare, true);
-		},
-	};
+	return source;
 }
 
 const active = new WeakMap<Document, WeakMap<Blocks, ReturnType<typeof watch>>>();
 
-/** Install one observer per writing surface, only while the editor contains
- * a Layout that relies on a server-supplied collection order. */
+function surface(doc: Document, blocks: Blocks) {
+	let scopes = active.get(doc);
+	if (!scopes) active.set(doc, (scopes = new WeakMap()));
+	let item = scopes.get(blocks);
+	if (!item) scopes.set(blocks, (item = watch(doc, blocks)));
+	return item;
+}
+
+/** Focus in List View can move without selecting the row. Hidden blocks
+ * then have no mounted editor. Resolve this copy from the current entity,
+ * even when all Layouts in the page are hidden. */
+export function installListCopy(initial: Parameters<typeof entityOrders>[1]) {
+	if (!document.body.classList.contains('block-editor-page')) return;
+	const blocks: Blocks = wp.data.select('core/block-editor');
+	if (!blocks?.getSelectedBlockClientIds || !blocks.getBlocksByClientId) return;
+	surface(document, blocks).listOrder = (id) =>
+		orderForBlock(
+			entityOrders(wp.data.select('core/editor'), initial),
+			blocks,
+			id,
+			undefined,
+			wp.data.select('core'),
+		);
+}
+
+/** Register active Layouts in their writing canvas and the host document. */
 export function useOrderedCopy(
 	root: React.RefObject<HTMLElement | null>,
 	id: string,
@@ -122,16 +151,13 @@ export function useOrderedCopy(
 		if (!order || !canvas) return;
 		const blocks: Blocks = registry.select('core/block-editor');
 		const release = Array.from(new Set([canvas, document]), (doc) => {
-			let scopes = active.get(doc);
-			if (!scopes) active.set(doc, (scopes = new WeakMap()));
-			let item = scopes.get(blocks);
-			if (!item) scopes.set(blocks, (item = watch(doc, blocks)));
+			const item = surface(doc, blocks);
 			item.orders.set(id, order);
 			return () => {
 				item.orders.delete(id);
-				if (item.orders.size) return;
+				if (item.orders.size || item.listOrder) return;
 				item.close();
-				scopes.delete(blocks);
+				active.get(doc)?.delete(blocks);
 			};
 		});
 		return () => release.forEach((fn) => fn());

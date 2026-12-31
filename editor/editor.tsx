@@ -11,6 +11,7 @@ import {
 	type Supports,
 } from './supports.ts';
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
+import { installListCopy } from './block-copy.ts';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config, inEditorCanvas } from './config.ts';
@@ -636,6 +637,7 @@ if (!inEditorCanvas) registerBlock();
 wp.domReady(() => {
 	if (!inEditorCanvas) {
 		installAnalysis();
+		installListCopy(config);
 		legacyLayoutNotice();
 	}
 	// Classic extensions register one-time setup listeners in jQuery's ready

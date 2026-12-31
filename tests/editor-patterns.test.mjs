@@ -163,6 +163,23 @@ test('Gutenberg editing modes inherit edit locks without elevating pane permissi
 });
 
 const layoutName = 'siteorigin-panels/layout-block';
+test('Independent Layout IDs can share one settings object without sharing its occurrence order', () => {
+	const data = { widgets: { coast: {}, 0: {}, 7: {} } };
+	const entries = [
+		{ builderId: 'pier', order: { widgets: ['coast', '7', '0'] } },
+		{ builderId: 'ridge', order: { widgets: ['7', 'coast', '0'] } },
+	];
+	const blocks = {
+		getClientIdsWithDescendants: () => ['ridge', 'pier', 'another'],
+		getBlockName: () => layoutName,
+		getBlock: (builder_id) => ({ attributes: { builder_id, panelsData: data } }),
+	};
+	assert.equal(orderForBlock(entries, blocks, 'pier'), entries[0].order);
+	assert.equal(orderForBlock(entries, blocks, 'ridge'), entries[1].order);
+	assert.equal(orderForBlock(entries, blocks, 'another'), undefined);
+	assert.equal(orderForBlock(entries, blocks, 'pier'), entries[0].order);
+});
+
 test('Layout order belongs only to the currently edited entity and skips controlled descendants', () => {
 	const initial = { postId: 42, layoutOrders: [{ order: { widgets: ['coast', '7', '0'] } }] };
 	const page = { getCurrentPostId: () => 42 };

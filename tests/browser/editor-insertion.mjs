@@ -1017,6 +1017,51 @@ test(
 			const entry = await clipboardEvent(group, 'copy');
 			verify((await parse(entry.html))[0].innerBlocks[0], 1);
 			assert.deepEqual(await getBlocks(page), previous);
+
+			const hidesBlocks = await page.evaluate(
+				() =>
+					wp.data
+						.select('core/keyboard-shortcuts')
+						?.getAllShortcutKeyCombinations?.(
+							'core/block-editor/toggle-block-visibility',
+						)?.length,
+			);
+			if (hidesBlocks) {
+				// Keyboard focus in List View can refer to a different row than
+				// the one selected. Both hidden editors are unmounted here.
+				const kept = previous[3].clientId;
+				await page.evaluate(
+					({ first, last, kept }) => {
+						const edit = wp.data.dispatch('core/block-editor');
+						edit.selectBlock(kept);
+						edit.updateBlockAttributes([first, last], {
+							metadata: { blockVisibility: false },
+						});
+					},
+					{ ...ids, kept },
+				);
+				await root.waitFor({ state: 'detached' });
+				await owner(ids.child).waitFor({ state: 'detached' });
+				const hidden = await getBlocks(page);
+				const list = page.getByRole('treegrid').first();
+				for (const [i, id] of [ids.first, ids.last].entries()) {
+					const link = list
+						.locator('[role="row"][data-block="' + id + '"]')
+						.getByRole('link')
+						.first();
+					await link.focus();
+					const [block] = await parse((await clipboardEvent(link, 'copy')).html);
+					assert.equal(block.attributes.metadata.blockVisibility, false);
+					verify(i ? block.innerBlocks[0] : block, i);
+					assert.equal(
+						await page.evaluate(() =>
+							wp.data.select('core/block-editor').getSelectedBlockClientId(),
+						),
+						kept,
+					);
+				}
+				assert.deepEqual(await getBlocks(page), hidden);
+			}
 		}
 		// The destination has no source record or ordering hints of its own.
 		const other = await start(t);
