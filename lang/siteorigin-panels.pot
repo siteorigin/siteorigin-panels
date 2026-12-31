@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T10:29:01+00:00\n"
+"POT-Creation-Date: 2026-12-31T10:51:54+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -134,24 +134,25 @@ msgstr ""
 msgid "This update would alter existing markup. Ask an administrator to save the layout."
 msgstr ""
 
-#: src/Admin.php:411
+#: src/Admin.php:397
+#: src/Admin.php:528
 msgid "This layout changed in another editor. The newer layout was kept."
 msgstr ""
 
-#: src/Admin.php:438
+#: src/Admin.php:475
 #: src/Blocks.php:15
 msgid "You cannot edit this post."
 msgstr ""
 
-#: src/Admin.php:442
+#: src/Admin.php:483
 msgid "This page is edited with blocks. Recover its older layout as a draft from Page Builder tools."
 msgstr ""
 
-#: src/Admin.php:445
+#: src/Admin.php:486
 msgid "The saved layout was kept because the submitted layout was incomplete."
 msgstr ""
 
-#: src/Admin.php:475
+#: src/Admin.php:518
 msgid "Keep this layout in Page Builder or in a Layout block to preserve its visibility rules."
 msgstr ""
 
@@ -202,7 +203,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/Blocks.php:414
+#: src/Blocks.php:415
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -489,6 +490,7 @@ msgid "This action requires a separate draft for review."
 msgstr ""
 
 #: src/Conversion.php:360
+#: src/EditContext.php:24
 msgid "Another user is editing this page."
 msgstr ""
 
@@ -784,36 +786,36 @@ msgstr ""
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:251
+#: src/Documents.php:261
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:277
-#: src/Documents.php:284
+#: src/Documents.php:293
+#: src/Documents.php:300
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:311
+#: src/Documents.php:327
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:341
+#: src/Documents.php:357
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:348
+#: src/Documents.php:364
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:356
+#: src/Documents.php:372
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:365
+#: src/Documents.php:381
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:377
+#: src/Documents.php:393
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -1156,7 +1158,7 @@ msgid "Watch video"
 msgstr ""
 
 #: src/Home.php:27
-#: src/Home.php:200
+#: src/Home.php:205
 msgid "Home Page Builder"
 msgstr ""
 
@@ -1172,35 +1174,35 @@ msgstr ""
 msgid "The home page changed while you were editing. Reload and try again."
 msgstr ""
 
-#: src/Home.php:117
+#: src/Home.php:122
 msgid "The home page layout is incomplete. No changes were saved."
 msgstr ""
 
-#: src/Home.php:125
+#: src/Home.php:130
 msgid "Home"
 msgstr ""
 
-#: src/Home.php:202
+#: src/Home.php:207
 msgid "This layout needs to be recovered before it can be edited."
 msgstr ""
 
-#: src/Home.php:206
+#: src/Home.php:211
 msgid "Home page saved."
 msgstr ""
 
-#: src/Home.php:212
+#: src/Home.php:217
 msgid "Publish this page as the site home page"
 msgstr ""
 
-#: src/Home.php:214
+#: src/Home.php:219
 msgid "Edit page details"
 msgstr ""
 
-#: src/Home.php:216
+#: src/Home.php:221
 msgid "Disabling this home page saves it as a draft and restores the previous front page when available."
 msgstr ""
 
-#: src/Home.php:218
+#: src/Home.php:223
 msgid "Save home page"
 msgstr ""
 
@@ -2643,6 +2645,18 @@ msgstr ""
 
 #: assets/editor.js:1
 msgid "Page Builder accepts clipboard items up to 16 MiB."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "This file leaves out visibility rules inherited from the page or parent blocks. Importing it elsewhere could make the content visible to more people. Download the edited layout?"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Download edited layout"
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Your latest layout edits may be missing from the saved revision. Before leaving, download the layout. You can import it from Layouts when you resume editing."
 msgstr ""
 
 #: assets/editor.js:2
@@ -4368,6 +4382,10 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Use WordPress’s Update button to finish saving widgets."
+msgstr ""
+
+#: assets/editor.js:8
+msgid "Someone else is editing this post. Your changes are still in this editor."
 msgstr ""
 
 #: assets/editor.js:8
