@@ -28,6 +28,7 @@ import {
 } from './browser/editor-missing.mjs';
 import {
 	checkClonedOrder,
+	checkCodeOrder,
 	checkDelayedOrder,
 	checkDuplicateOrder,
 	checkInterruptedOrder,
@@ -192,6 +193,11 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 		'Native block menu Copy preserves legacy and hidden layouts across posts and a neighbour edit',
 		{ skip, timeout: 120000 },
 		checkMenuOrder,
+	);
+	test(
+		'Gutenberg Code and visual edits preserve historic maps after an unsaved widget change',
+		{ skip, timeout: 90000 },
+		checkCodeOrder,
 	);
 	test(
 		'The library clones a complete stored map with nested content while refusing a partial upload',

@@ -94,38 +94,78 @@ export function menuSource(initial: {
 	if (type) return wp.data.select('core')?.getRawEntityRecord?.('postType', type, initial.postId);
 }
 
-const sources = new WeakMap<Source, Map<string, LayoutOrder | null>>();
+/** During a Code editor change core parses the current text before
+ * returning to visual mode. The saved post still has the previous values. */
+export function codeEdits(): Source | undefined {
+	const editor = wp.data.select('core/editor');
+	const mode = editor?.getEditorMode?.() ?? wp.data.select('core/edit-post')?.getEditorMode?.();
+	if (mode !== 'text') return;
+	const changes = editor?.getPostEdits?.();
+	if (typeof changes?.content === 'string') return changes;
+}
+
+const sources = new WeakMap<
+	Source,
+	{
+		entries: LayoutOrders;
+		verified: LayoutOrders;
+		known: Map<string, LayoutOrder | null>;
+	}
+>();
 const signature = (attrs: Data) => JSON.stringify([attrs.builder_id, attrs.panelsData]);
 
 /** The parser does not know the client ID or occurrence number yet. Match
  * a saved source by its full settings. Never guess between two identical
  * settings objects with conflicting original orders. */
 function index(source: Source, entries: LayoutOrders) {
+	const previousIndex = sources.get(source);
+	if (previousIndex?.entries === entries) return previousIndex;
 	const text = typeof source.content === 'string' ? source.content : source.content?.raw;
 	const known = new Map<string, LayoutOrder | null>();
-	if (!text) return known;
+	const verified: LayoutOrders = entries.map(() => null);
+	const result = { entries, known, verified };
+	if (!text) return result;
 	let position = 0;
 	for (const part of markers(text)) {
 		if (part.name !== 'siteorigin-panels/layout-block' || part.closing) continue;
 		const entry = entries[position++];
 		if (!entry) continue;
-		const attrs = JSON.parse(part.header);
-		if (!record(attrs) || attrs.builder_id !== entry.builderId) continue;
+		let attrs: unknown;
+		try {
+			attrs = JSON.parse(part.header);
+		} catch {
+			// Unfinished code in one block cannot establish an assignment.
+			continue;
+		}
+		if (
+			!record(attrs) ||
+			attrs.builder_id !== entry.builderId ||
+			!copyOrder(attrs.panelsData, entry.order)
+		)
+			continue;
+		verified[position - 1] = entry;
 		const key = signature(attrs);
 		const previous = known.get(key);
 		const conflict =
 			previous !== undefined && JSON.stringify(previous) !== JSON.stringify(entry.order);
 		known.set(key, conflict ? null : entry.order);
 	}
-	if (position !== entries.length) known.clear();
-	sources.set(source, known);
-	return known;
+	if (position !== entries.length) {
+		known.clear();
+		verified.fill(null);
+	}
+	sources.set(source, result);
+	return result;
 }
 
 /** Core's block options menu serializes attributes directly, bypassing
  * clipboard events. Carry only the original key order with that markup.
  * The saved source keeps its maps. A new editor needs independent lists. */
-export function menuAttributes(attributes: Data, source?: Source) {
+export function menuAttributes(
+	attributes: Data,
+	source?: Source,
+	edits?: () => Source | undefined,
+) {
 	const entries = source?.siteoriginLayoutOrders;
 	const carried = owns(attributes, 'soLayoutOrder') && attributes.soLayoutOrder !== undefined;
 	if (!carried && !entries?.length) return attributes;
@@ -134,8 +174,17 @@ export function menuAttributes(attributes: Data, source?: Source) {
 		const data = attributes.panelsData;
 		const hint = carried && copyOrder(data, soLayoutOrder);
 		if (source && entries?.length) {
-			const known = sources.get(source) ?? index(source, entries);
-			const match = copyOrder(data, known.get(signature(attributes)));
+			const { known, verified } = index(source, entries);
+			const key = signature(attributes);
+			let order = known.get(key);
+			// A changed title no longer matches the saved settings. Keep the
+			// map only if core is parsing that exact edit, in the same slot
+			// with a complete key assignment verified against the saved post.
+			if (order === undefined && hint && known.size) {
+				const draft = edits?.();
+				if (draft) order = index(draft, verified).known.get(key);
+			}
+			const match = copyOrder(data, order);
 			if (match && (!hint || JSON.stringify(hint) === JSON.stringify(match)))
 				return { ...original, soLayoutOrder: match };
 		}

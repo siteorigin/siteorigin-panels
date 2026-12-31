@@ -165,6 +165,40 @@ test('Repeated maps need the same order or a distinct saved record to identify t
 		assert.equal(menuAttributes(classic, { ...repeated(order), content }), classic);
 });
 
+test('Code editor reparsing keeps an edited map only in its current verified document', () => {
+	const source = {
+		content: marker(classic) + paragraph,
+		siteoriginLayoutOrders: [{ builderId: 'pier', order }],
+	};
+	const attrs = { ...structuredClone(classic), soLayoutOrder: order };
+	attrs.panelsData.widgets.pier.text += ' Evening';
+	const draft = { content: marker(attrs) + paragraph.replace('Ship', 'Mast') };
+	const incoming = (raw, saved = source, value = attrs) =>
+		menuAttributes(value, saved, () => raw);
+	assert.deepEqual(incoming(draft), attrs);
+	assert.deepEqual(incoming(draft).panelsData.extension, document().extension);
+	const ordinary = menuAttributes(attrs, source);
+	assert.ok(Array.isArray(ordinary.panelsData.widgets));
+	for (const raw of [
+		undefined,
+		{ content: source.content },
+		{ content: marker(classic) + marker(attrs) },
+		{ content: marker({ ...attrs, builder_id: 'Elsewhere' }) },
+		{ content: '<!-- wp:' + name + ' {broken} /-->' },
+	])
+		assert.deepEqual(incoming(raw), ordinary);
+	assert.deepEqual(incoming(draft, { ...source, content: '' }), ordinary);
+	assert.deepEqual(
+		incoming(draft, { ...source, content: marker({ ...classic, builder_id: 'other' }) }),
+		ordinary,
+	);
+	const other = { ...attrs, soLayoutOrder: { ...order, widgets: ['8', 'pier'] } };
+	assert.deepEqual(incoming({ content: marker(other) }, source, other), menuAttributes(other));
+	const stale = structuredClone(classic);
+	delete stale.panelsData.widgets.pier;
+	assert.deepEqual(incoming(draft, { ...source, content: marker(stale) }), ordinary);
+});
+
 test('Only complete unique key lists on all three collections can order imported settings', () => {
 	const layout = document();
 	assert.deepEqual(copyOrder(layout, order), order);

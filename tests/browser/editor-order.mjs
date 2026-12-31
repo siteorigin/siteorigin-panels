@@ -839,6 +839,76 @@ function checkCloneMaps(doc) {
 	assert.deepEqual(doc.widgets[2].panels_data.widgets[0].languages, maps);
 }
 
+export async function checkCodeOrder(t) {
+	localSite('');
+	const page = await session(t, { reducedMotion: 'reduce' });
+	const id = seed(t, true, 'menu');
+	const before = inspect(id, true);
+	const board = await gutenberg(page, id);
+	await board.waitFor();
+	const edit = board.locator('.sop-preview-edit');
+	if (await edit.count()) await edit.click();
+	await checkCards(board, names);
+	await board.locator('.sop-card-main').nth(1).click();
+	const title = 'Late morning';
+	await textbox(page, 'Title').fill(title);
+	await apply(page);
+	const first = (await getBlocks(page))[0].attributes;
+	assert.equal(first.panelsData.widgets[0].title, title);
+
+	const mode = (name) =>
+		page.evaluate((name) => {
+			const editor = wp.data.dispatch('core/editor');
+			(editor.switchEditorMode
+				? editor
+				: wp.data.dispatch('core/edit-post')
+			).switchEditorMode(name);
+		}, name);
+	const code = page.locator('textarea.editor-post-text-editor');
+	await mode('text');
+	try {
+		const value = await code.inputValue();
+		assert.ok(value.includes('Walk beside the sea') && value.includes(title));
+		await code.fill(value.replace('Walk beside the sea', 'On the pier'));
+		await control(page, 'Exit code editor').click();
+	} finally {
+		if (await code.isVisible()) await mode('visual');
+	}
+	await page.waitForFunction(() => {
+		const blocks = wp.data.select('core/block-editor').getBlocks();
+		return blocks.length === 4 && wp.blocks.serialize(blocks[1]).includes('On the pier');
+	});
+	const parsed = await getBlocks(page);
+	assert.deepEqual(parsed[0].attributes.panelsData, first.panelsData);
+	assert.deepEqual(parsed[0].attributes.soLayoutOrder, first.soLayoutOrder);
+	// Updating a different block makes core serialize the parsed document
+	// instead of reusing the raw string from the code editor.
+	await page.evaluate((id) => {
+		wp.data
+			.dispatch('core/block-editor')
+			.updateBlockAttributes(id, { content: 'On the sunny pier' });
+	}, parsed[1].clientId);
+	await saveBlock(page);
+	const saved = inspect(id, true);
+	assert.deepEqual(
+		saved.map(({ order }) => order),
+		before.map(({ order }) => order),
+	);
+	assert.equal(saved[0].doc.widgets[0].title, title);
+	assert.deepEqual(saved.slice(1), before.slice(1));
+	const raw = cli('post', 'get', String(id), '--field=post_content');
+	assert.ok(raw.includes('On the sunny pier') && !raw.includes('soLayoutOrder'));
+	await gutenberg(page, id);
+	await board.waitFor();
+	const [restored] = await getBlocks(page);
+	assert.deepEqual(restored.attributes.panelsData, saved[0].doc);
+	assert.deepEqual(restored.attributes.soLayoutOrder, before[0].order);
+	assert.equal(
+		await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+		false,
+	);
+}
+
 export async function checkClonedOrder(t) {
 	localSite('');
 	const page = await session(t);
