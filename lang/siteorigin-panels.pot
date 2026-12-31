@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T15:48:34+00:00\n"
+"POT-Creation-Date: 2026-12-31T16:22:08+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -203,11 +203,11 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/BlockSave.php:65
+#: src/BlockSave.php:74
 msgid "The saved Layout is missing its settings."
 msgstr ""
 
-#: src/BlockSave.php:123
+#: src/BlockSave.php:132
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -785,7 +785,7 @@ msgid "The revision has an incomplete Page Builder layout. WordPress restored th
 msgstr ""
 
 #: src/Documents.php:172
-#: src/ReviewedContent.php:63
+#: src/ReviewedContent.php:65
 msgid "You cannot change this document."
 msgstr ""
 
@@ -1948,11 +1948,11 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
-#: src/ReviewedContent.php:30
+#: src/ReviewedContent.php:32
 msgid "The page changed during conversion. Review the latest version first."
 msgstr ""
 
-#: src/ReviewedContent.php:272
+#: src/ReviewedContent.php:279
 msgid "A save filter would have changed the reviewed content. Check the page and its save filters before trying again."
 msgstr ""
 
