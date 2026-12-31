@@ -111,8 +111,15 @@ final class Seo {
 		if ( Audience::document( $post->ID ) ) {
 			return '';
 		}
-		$bindings                   = array( 'post', 'SITEORIGIN_PANELS_PREVIEW_RENDER', 'siteorigin_widgets_inline_styles' );
-		$state                      = array_intersect_key( $GLOBALS, array_flip( $bindings ) );
+		$bindings = array( 'post', 'SITEORIGIN_PANELS_PREVIEW_RENDER', 'siteorigin_widgets_inline_styles' );
+		// A plugin using global $post holds a reference. Copy each value
+		// separately so assigning the scan target cannot rewrite the snapshot.
+		$state = array();
+		foreach ( $bindings as $name ) {
+			if ( array_key_exists( $name, $GLOBALS ) ) {
+				$state[ $name ] = $GLOBALS[ $name ];
+			}
+		}
 		$styles                     = Plugin::renderer()->inline_css;
 		$styleQueue                 = wp_styles()->queue;
 		$scriptQueue                = wp_scripts()->queue;

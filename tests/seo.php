@@ -121,6 +121,8 @@ try {
 	$expect( get_the_ID() === $plain && $GLOBALS['SITEORIGIN_PANELS_PREVIEW_RENDER'] === 'prior', 'An indexing pass changed another post’s context.' );
 	$expect( $beforeStyles === wp_styles()->queue && $beforeScripts === wp_scripts()->queue, 'Indexing added page assets to the global queue.' );
 	remove_filter( 'siteorigin_panels_output_widget', $counter );
+	$context = require __DIR__ . '/access/index-context.php';
+	$context( $expect, get_post( $classic ), get_post( $nested ) );
 	$images = Seo::images( array(), $classic );
 	$expect( count( $images ) === 1 && $images[0]['src'] === home_url( '/coast.png' ), 'Repeated image URLs were indexed twice.' );
 	$expect( Seo::images( $images, $classic ) === $images, 'An existing sitemap image was duplicated.' );
