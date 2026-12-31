@@ -234,7 +234,7 @@ class Plugin {
 
 	public function generate_post_css() {
 		$post = get_queried_object();
-		if ( ! $post instanceof \WP_Post || ! DocumentAccess::visible( $post ) ) {
+		if ( ! $post instanceof \WP_Post || Shop::skipsDescription( (int) $post->ID ) || ! DocumentAccess::visible( $post ) ) {
 			return;
 		}
 		$layout = PostPreview::layout( $post->ID );

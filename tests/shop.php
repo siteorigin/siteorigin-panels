@@ -131,6 +131,8 @@ try {
 		remove_action( 'woocommerce_archive_description', $inside, 12 );
 	}
 	$expect( strpos( Renderer::single()->pending_css(), '.shop-page > .inside{width:auto;' ) !== false, 'Store lost its full-width style.' );
+	$styles = require __DIR__ . '/shop/styles.php';
+	$styles( $shop, $query, $body, $expect );
 	$query->set( 'paged', 1 );
 	$expect( strpos( $body(), 'The coastal market' ) !== false, 'Explicit first page lost the layout.' );
 	$query->set( 'paged', 2 );

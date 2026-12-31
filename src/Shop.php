@@ -57,7 +57,19 @@ class Shop {
 		if ( ! class_exists( 'WooCommerce' ) || ! doing_action( 'woocommerce_archive_description' ) ) {
 			return false;
 		}
-		return is_post_type_archive( 'product' ) && ! is_search() && absint( get_query_var( 'paged' ) ) <= 1;
+		return is_post_type_archive( 'product' ) && self::firstPage();
+	}
+
+	private static function firstPage(): bool {
+		return ! is_search() && absint( get_query_var( 'paged' ) ) <= 1;
+	}
+
+	/** WooCommerce 11 can report a shop page even when it will not print
+	 * its description. Only skip speculative styles for that exact page.
+	 * Themes rendering an explicit layout still enqueue its styles normally. */
+	public static function skipsDescription( int $id ): bool {
+		return class_exists( 'WooCommerce', false ) && did_action( 'init' ) && is_post_type_archive( 'product' ) &&
+			! self::firstPage() && $id > 0 && $id === self::archiveId();
 	}
 
 	public static function should_use_shop_page_id() {

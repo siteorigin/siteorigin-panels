@@ -214,6 +214,7 @@ This record links older commits on the develop branch to observable behavior in 
 | `9f40e942`, `a9319254`, `50598a79` | WordPress can select the introduction or a single page before a shortcode runs. A visibility rule can span those cuts. Keep the public ends, remove private labels from shared output and let the existing provider authorize each part. | tests/access/pagination.php and tests/access/shortcodes.php cover manual summaries, REST, mixed Groups, Read More and pagination with old and current providers. |
 | `9f40e942`, `96b858b5` | Layout excerpts use text from the first two rows and honor More inside a text widget. Find the cut before dropping conditional text. Preserve both sides for a full post and let a theme replace the public link. | `tests/excerpts.php` |
 | Premium `f252098a`, `a235841c`, `0355a307` | Login and role checks depend on exact attribute values. In mixed upgrades, match the original access decisions when a theme escapes a label or a typographic filter changes the quotation marks. Respect independent shortcode providers. | `tests/access/labels.php` |
+| `4a83cf28`, `468badd9`, `6bb842b9` | WooCommerce 11 can set the shop page as the queried object on an archive. Keep its first description styled once, skip unused rules on searches and later pages, and flush layouts discovered after the head in the footer. | `tests/shop/styles.php`, `tests/layout-hooks.php` |
 
 ## Reviewing changes
 

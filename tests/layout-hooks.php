@@ -122,7 +122,7 @@ Settings::single()->clear_cache();
 // Keep real plugin callbacks, excluding the theme and unrelated outputs
 // such as canonical URLs and analytics on this command-line request.
 $hooks = array();
-foreach ( array( 'wp_enqueue_scripts', 'wp_head' ) as $action ) {
+foreach ( array( 'wp_enqueue_scripts', 'wp_head', 'wp_footer' ) as $action ) {
 	$hooks[ $action ]                = $GLOBALS['wp_filter'][ $action ];
 	$GLOBALS['wp_filter'][ $action ] = new WP_Hook();
 }
@@ -165,6 +165,32 @@ try {
 	Settings::single()->clear_cache();
 	Html::capture( 'wp_head' );
 	$expect( ! $visited, 'The footer setting still generated styles in the header.' );
+	// A theme may discover an archive layout inside wp_head, after its
+	// stylesheet callback, or while rendering the archive description.
+	$mode = 'header';
+	Settings::single()->clear_cache();
+	$restore( 'wp_footer', array( Plugin::renderer(), 'print_inline_css' ) );
+	foreach ( array(
+		87  => 'early',
+		102 => 'after',
+	) as $priority => $when ) {
+		add_action(
+			'wp_head',
+			static function () use ( $when, $doc ) {
+				siteorigin_panels_render( $when, true, $doc );
+			},
+			$priority
+		);
+	}
+	$html = Html::capture( 'wp_head' );
+	siteorigin_panels_render( 'archive', true, $doc );
+	$footer = Html::capture( 'wp_footer' );
+	$expect( 1 === substr_count( $html, '/* Layout early */' ) && false === strpos( $footer, '/* Layout early */' ), 'Head discovery must print only once.' );
+	foreach ( array( 'after', 'archive' ) as $late ) {
+		$marker = '/* Layout ' . $late . ' */';
+		$expect( false === strpos( $html, $marker ) && 1 === substr_count( $footer, $marker ), 'Preserve styles queued after the header print pass for ' . $late );
+	}
+	$expect( '' === Plugin::renderer()->pending_css(), 'The final stylesheet pass drains the queue.' );
 } finally {
 	foreach ( $hooks as $action => $hook ) {
 		$GLOBALS['wp_filter'][ $action ] = $hook;
