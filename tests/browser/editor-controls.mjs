@@ -1456,8 +1456,15 @@ for (const mode of ['Classic', 'Gutenberg']) {
 			await escape(launch('Add row'));
 			await launch('Add widget').press('Space');
 			await focused(popup.getByRole('searchbox', { name: 'Search widgets' }));
-			await page.keyboard.insertText('WP_Widget_Text');
+			await page.keyboard.insertText('WP_Widget_Text!');
+			await page.keyboard.press('Backspace');
+			assert.equal(
+				await popup.getByRole('searchbox', { name: 'Search widgets' }).inputValue(),
+				'WP_Widget_Text',
+			);
 			await page.keyboard.press('ArrowDown');
+			await focused(popup.locator('[data-so-widget="WP_Widget_Text"]'));
+			await page.keyboard.press('Backspace');
 			await focused(popup.locator('[data-so-widget="WP_Widget_Text"]'));
 			await page.keyboard.press('Enter');
 			await focused(textbox(page, 'Title'));
@@ -1467,6 +1474,8 @@ for (const mode of ['Classic', 'Gutenberg']) {
 			await card.waitFor();
 			assert.ok((await card.textContent()).includes('Mountain route'));
 			await focused(launch('Add widget'));
+			await card.press('Backspace');
+			await focused(card);
 			await card.press('Enter');
 			await focused(textbox(page, 'Title'));
 			await escape(card);

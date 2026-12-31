@@ -781,7 +781,7 @@ test(
 					{ id: ids.first, key, code },
 				);
 				assert.equal(result.several, true);
-				if (result.active) assert.equal(result.handled, false, key);
+				if (result.active) assert.equal(result.handled, key === 'Backspace', key);
 				assert.deepEqual(await getBlocks(page), original, key);
 			}
 		}

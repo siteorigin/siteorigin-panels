@@ -46,6 +46,22 @@ export function ownsMovementKey(event: React.KeyboardEvent, allowShift = false) 
 	);
 }
 
+export const layoutControls =
+	'button.sop-btn, button.sop-card-main, button.sop-choice, .sop-divider, .sop-protected a';
+
+/** WebKit uses an unhandled Backspace on a button for browser Back. Leave
+ * text and link editing, WordPress's block wrapper and modified keys alone. */
+export function guardBackspace(event: React.KeyboardEvent) {
+	if (
+		event.key === 'Backspace' &&
+		ownsMovementKey(event) &&
+		(event.target as Element).matches?.(layoutControls)
+	) {
+		event.preventDefault();
+		event.stopPropagation();
+	}
+}
+
 export function historyShortcut(event: React.KeyboardEvent) {
 	if (!(event.metaKey || event.ctrlKey) || event.altKey) return false;
 	const key = event.key.toLowerCase();

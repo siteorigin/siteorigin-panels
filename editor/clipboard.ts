@@ -1,5 +1,5 @@
 import { accountId as user, storageKey } from './config.ts';
-import { matchesShortcut } from './focus.ts';
+import { layoutControls, matchesShortcut } from './focus.ts';
 import { LayoutError } from './layout.ts';
 import { encode, MAX_BYTES, unpack } from './transfer.ts';
 
@@ -125,9 +125,7 @@ export function useBlockControls() {
 		function control() {
 			const active = body.ownerDocument.activeElement;
 			if (
-				active?.matches(
-					'button.sop-btn, button.sop-card-main, .sop-divider, .sop-protected a',
-				) &&
+				active?.matches(layoutControls) &&
 				active.closest(
 					'[data-so-layout-owner], [data-so-editor="field"], [data-so-dialog]',
 				) === root

@@ -1,7 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keepDialog } from '../editor/focus.ts';
+import { guardBackspace, keepDialog } from '../editor/focus.ts';
 import { announce, editorFilter } from '../editor/hooks.ts';
+
+test('Only an unmodified Backspace on a Layout button suppresses browser navigation', () => {
+	function key(extra = {}, button = true) {
+		const result = [];
+		guardBackspace({
+			key: 'Backspace',
+			target: { matches: () => button },
+			nativeEvent: {},
+			preventDefault: () => result.push('prevent'),
+			stopPropagation: () => result.push('stop'),
+			...extra,
+		});
+		return result;
+	}
+	assert.deepEqual(key(), ['prevent', 'stop']);
+	assert.deepEqual(key({}, false), []);
+	assert.deepEqual(key({ key: 'Enter' }), []);
+	assert.deepEqual(key({ nativeEvent: { isComposing: true } }), []);
+	for (const name of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'defaultPrevented'])
+		assert.deepEqual(key({ [name]: true }), []);
+});
 
 test('Dialogs follow the registered palette keys after local shortcuts and composition', (t) => {
 	const previous = globalThis.wp;

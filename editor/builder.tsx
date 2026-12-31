@@ -1,7 +1,7 @@
 import { announce } from './hooks.ts';
 import { editorView, extensionScope, ExtensionContext, type Controller } from './extensions.ts';
 import { useViewEvents } from './view-events.ts';
-import { historyFocus, ownsShortcut, useBoardFocus } from './focus.ts';
+import { guardBackspace, historyFocus, ownsShortcut, useBoardFocus } from './focus.ts';
 import type { LayoutOrder } from './collections.ts';
 import {
 	permissions,
@@ -176,7 +176,10 @@ function InvalidLayout({ value, kind }: ProtectedLayout) {
 	const original = downloadable(value);
 	const review = useReviewUrl();
 	return (
-		<div className="sop sop-protected so-panels-load-failed-notice">
+		<div
+			className="sop sop-protected so-panels-load-failed-notice"
+			onKeyDownCapture={guardBackspace}
+		>
 			<Message error>
 				<strong>
 					{wp.i18n.__('This layout could not be opened safely.', 'siteorigin-panels')}
@@ -1366,6 +1369,7 @@ function Editor({
 				className={'sop sop-builder sop-host--' + kind + (preview ? ' is-preview' : '')}
 				data-so-editor={kind}
 				onFocusCapture={rememberFocus}
+				onKeyDownCapture={guardBackspace}
 				onKeyDown={(event) => {
 					if (
 						modal ||
