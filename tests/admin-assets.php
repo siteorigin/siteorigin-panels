@@ -7,35 +7,37 @@ use SiteOrigin\Panels\WidgetControls;
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local administrator on a disposable site.' );
 }
-$checks     = 0;
-$expect     = static function ( $ok, $message ) use ( &$checks ) {
+$checks        = 0;
+$expect        = static function ( $ok, $message ) use ( &$checks ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( $message );
 	}
 	++$checks;
 };
-$initial    = get_current_screen();
-$admin      = SiteOrigin_Panels_Admin::single();
-$dashboard  = SiteOrigin_Panels_Admin_Dashboard::single();
-$settings   = Settings::single();
-$active     = static function () {
+$initial       = get_current_screen();
+$original_post = $GLOBALS['post'] ?? null;
+$screen_page   = 0;
+$admin         = SiteOrigin_Panels_Admin::single();
+$dashboard     = SiteOrigin_Panels_Admin_Dashboard::single();
+$settings      = Settings::single();
+$active        = static function () {
 	return array(
 		'post-types'         => array( 'page' ),
 		'use-classic'        => false,
 		'admin-widget-count' => true,
 	);
 };
-$shows      = 0;
-$dropdown   = static function ( $enabled ) use ( &$shows ) {
+$shows         = 0;
+$dropdown      = static function ( $enabled ) use ( &$shows ) {
 	++$shows;
 	return $enabled;
 };
-$script     = array( $admin, 'enqueue_admin_scripts' );
-$style      = array( $admin, 'enqueue_admin_styles' );
-$cssCalls   = did_action( 'siteorigin_panel_enqueue_admin_styles' );
-$jsCalls    = did_action( 'siteorigin_panel_enqueue_admin_scripts' );
-$setupCalls = did_action( 'sidebar_admin_setup' );
-$queued     = static function () {
+$script        = array( $admin, 'enqueue_admin_scripts' );
+$style         = array( $admin, 'enqueue_admin_styles' );
+$cssCalls      = did_action( 'siteorigin_panel_enqueue_admin_styles' );
+$jsCalls       = did_action( 'siteorigin_panel_enqueue_admin_scripts' );
+$setupCalls    = did_action( 'sidebar_admin_setup' );
+$queued        = static function () {
 	return in_array( Editor::SCRIPT, wp_scripts()->queue, true );
 };
 // Core prints its own scripts during these same actions.
@@ -82,6 +84,17 @@ try {
 	$expect( $shows === 1 && wp_scripts()->get_data( $handle, 'data' ) === $localized, 'The print action duplicated the post dropdown.' );
 	remove_filter( 'so_panels_show_add_new_dropdown_for_type', $dropdown );
 
+	// On post.php WordPress supplies a real post. Other print callbacks
+	// (including All in One SEO) read its ID, author and post type.
+	$screen_page = wp_insert_post(
+		array(
+			'post_type'   => 'page',
+			'post_status' => 'draft',
+			'post_title'  => 'Editor asset fixture',
+		)
+	);
+	$expect( $screen_page > 0, 'A page is required to exercise the post editor screen.' );
+	$GLOBALS['post'] = get_post( $screen_page );
 	set_current_screen( 'page' );
 	get_current_screen()->is_block_editor( false );
 	add_filter( 'siteorigin_panels_is_admin_page', '__return_false' );
@@ -119,4 +132,8 @@ try {
 	add_action( 'admin_print_scripts-post.php', $script );
 	$settings->clear_cache();
 	$GLOBALS['current_screen'] = $initial;
+	$GLOBALS['post']           = $original_post;
+	if ( $screen_page ) {
+		wp_delete_post( $screen_page, true );
+	}
 }
