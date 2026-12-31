@@ -512,7 +512,7 @@ class Admin {
 		if ( $intent === 'block' ) {
 			$block                        = Blocks::block( $data, array(), Audience::document( $id ), Unwind::imagePost( $id ) );
 			$block['attrs']['panelsData'] = ClassicMaps::apply( $data, $maps );
-			$content                      = serialize_block( $block );
+			$content                      = ThemeGalleries::protect( serialize_block( $block ) );
 		} elseif ( $intent === 'classic' ) {
 			if ( Audience::document( $id ) || Audience::contains( $data ) ) {
 				throw new \InvalidArgumentException( __( 'Keep this layout in Page Builder or in a Layout block to preserve its visibility rules.', 'siteorigin-panels' ) );

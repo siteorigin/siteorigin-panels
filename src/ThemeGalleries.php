@@ -63,23 +63,42 @@ final class ThemeGalleries {
 			return $pages;
 		}
 		foreach ( $pages as $index => $page ) {
-			if ( ! is_string( $page ) || false === strpos( $page, 'gallery' ) ) {
-				continue;
-			}
-			$output = '';
-			$offset = 0;
-			foreach ( BlockSpans::attributes( $page ) as $range ) {
-				list( $start, $json ) = $range;
-				$masked               = preg_replace( '~\[(?=/?gallery(?![\w-]))~', '\u005b', $json );
-				if ( $json !== $masked && is_string( $masked ) ) {
-					$output .= substr( $page, $offset, $start - $offset ) . $masked;
-					$offset  = $start + strlen( $json );
-				}
-			}
-			if ( $offset ) {
-				$pages[ $index ] = $output . substr( $page, $offset );
+			if ( is_string( $page ) ) {
+				$pages[ $index ] = self::protect( $page );
 			}
 		}
 		return $pages;
+	}
+
+	/**
+	 * JSON escapes survive plugin deactivation. Preserve an unchanged historical
+	 * block on a sibling edit, even on a site that has never refreshed its copies.
+	 */
+	public static function protect( string $body, string $prior = '' ): string {
+		if ( $body === $prior || ( false === strpos( $body, '[gallery' ) && false === strpos( $body, '[/gallery' ) ) || ! Sources::hasLayout( $body ) ) {
+			return $body;
+		}
+		$kept = array();
+		if ( false !== strpos( $prior, 'gallery' ) ) {
+			foreach ( BlockSpans::attributes( $prior ) as $range ) {
+				$json          = $range[1];
+				$kept[ $json ] = ( $kept[ $json ] ?? 0 ) + 1;
+			}
+		}
+		$output = '';
+		$offset = 0;
+		foreach ( BlockSpans::attributes( $body ) as $range ) {
+			list( $start, $json ) = $range;
+			if ( ! empty( $kept[ $json ] ) ) {
+				--$kept[ $json ];
+				continue;
+			}
+			$masked = preg_replace( '~\[(?=/?gallery(?![\w-]))~', '\u005b', $json );
+			if ( $json !== $masked && is_string( $masked ) ) {
+				$output .= substr( $body, $offset, $start - $offset ) . $masked;
+				$offset  = $start + strlen( $json );
+			}
+		}
+		return $offset ? $output . substr( $body, $offset ) : $body;
 	}
 }

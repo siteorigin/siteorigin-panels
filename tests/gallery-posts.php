@@ -1,5 +1,7 @@
 <?php
 /** The theme may promote a native gallery, including one following a Layout. */
+use SiteOrigin\Panels\BlockCopies;
+use SiteOrigin\Panels\Blocks;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\ThemeGalleries;
 
@@ -110,6 +112,23 @@ try {
 	$theme               = 'siteorigin-corp';
 	$post->post_password = wp_generate_password();
 	$expect( array() === ThemeGalleries::native( array( 'native' ), $post ), 'A password-protected post leaves the public gallery list empty.' );
+	$example = $group . $legacy . $native;
+	$encoded = ThemeGalleries::protect( $example );
+	$expect( 1 === substr_count( $encoded, '[gallery' ) && false !== strpos( $encoded, $native ), 'Only the standalone shortcode remains visible to a theme after deactivation.' );
+	$expect( parse_blocks( $encoded ) === parse_blocks( $example ) && ThemeGalleries::protect( $encoded ) === $encoded, 'JSON strings and nested objects round trip exactly.' );
+	$neighbor = '<!-- wp:paragraph --><p>New text</p><!-- /wp:paragraph -->';
+	$expect( ThemeGalleries::protect( $neighbor . $example, $example ) === $neighbor . $example, 'An unchanged historical block can keep its original bytes.' );
+	$duplicate = ThemeGalleries::protect( $quote . $quote . $native, $quote );
+	$expect( $duplicate === $quote . ThemeGalleries::protect( $quote ) . $native, 'A copy of a legacy block is a fresh write.' );
+	$literal = $layout( '[gallery-list] [gallery_2020] [notgallery]' );
+	$expect( $literal === ThemeGalleries::protect( $literal ), 'Leave unrelated shortcode names alone.' );
+	$prepared = Blocks::sanitizeContent( $example );
+	$expect( 1 === substr_count( $prepared, '[gallery' ) && false !== strpos( $prepared, $native ), 'The normalized copy leaves the native gallery in place.' );
+	$read = parse_blocks( $prepared )[0]['innerBlocks'][0];
+	$expect( '' === $read['innerHTML'] && 'At sea [gallery ids="2,3"]' === $read['attrs']['panelsData']['widgets'][0]['text'], 'Keep a hidden widget editable without a public copy.' );
+	$copies = new BlockCopies( $example, false, false, null, $id );
+	$expect( 1 === substr_count( $copies->html(), '[gallery' ) && false !== strpos( $copies->html(), $native ), 'Explicit refresh also protects settings of a hidden Layout.' );
+	$expect( $copies->html() === ( new BlockCopies( $copies->html(), false, false, null, $id ) )->html(), 'Refreshing twice produces the same result.' );
 } finally {
 	remove_filter( 'get_the_terms', $terms, 10 );
 	remove_filter( 'template', $template, 99 );

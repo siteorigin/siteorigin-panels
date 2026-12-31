@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T11:44:43+00:00\n"
+"POT-Creation-Date: 2026-12-31T12:04:32+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -178,24 +178,24 @@ msgstr ""
 msgid "No complete SiteOrigin Layout block was found."
 msgstr ""
 
-#: src/BlockCopies.php:53
+#: src/BlockCopies.php:56
 #: src/Rollback.php:11
 msgid "This document has too many nested groups to verify."
 msgstr ""
 
-#: src/BlockCopies.php:68
+#: src/BlockCopies.php:71
 msgid "Check incomplete or nested Layout blocks in the editor before refreshing."
 msgstr ""
 
-#: src/BlockCopies.php:84
+#: src/BlockCopies.php:87
 msgid "A Layout block has other HTML. Review it in the editor before replacing the saved copy."
 msgstr ""
 
-#: src/BlockCopies.php:87
+#: src/BlockCopies.php:90
 msgid "A user who can save the original widget markup must refresh this layout."
 msgstr ""
 
-#: src/BlockCopies.php:94
+#: src/BlockCopies.php:97
 msgid "A user who can save the original widget markup must restore this layout."
 msgstr ""
 
@@ -203,7 +203,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/BlockSave.php:108
+#: src/BlockSave.php:115
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -211,15 +211,15 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:321
+#: src/BlockSpans.php:322
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:335
+#: src/BlockSpans.php:336
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:346
+#: src/BlockSpans.php:347
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
@@ -2455,7 +2455,7 @@ msgstr ""
 msgid "Apply conversion"
 msgstr ""
 
-#: src/Unwind.php:37
+#: src/Unwind.php:46
 msgid "Open link"
 msgstr ""
 

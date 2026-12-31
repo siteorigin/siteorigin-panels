@@ -173,7 +173,7 @@ final class BlockSpans {
 				$block['attrs'] = self::containers( $block['attrs'], $input );
 			}
 		}
-		return serialize_block( $block );
+		return ThemeGalleries::protect( serialize_block( $block ) );
 	}
 
 	/** The core hooked-block pass on REST reads can also coerce objects to lists. */

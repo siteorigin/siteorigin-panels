@@ -30,6 +30,9 @@ final class BlockCopies {
 			$after = $this->links->apply( $after );
 		}
 		$this->body = BlockSpans::rewrite( $content, $before, $after );
+		if ( ! $this->recover && ! $placements ) {
+			$this->body = ThemeGalleries::protect( $this->body );
+		}
 	}
 
 	public function html(): string {

@@ -443,7 +443,7 @@ final class Conversion {
 		} elseif ( $format === 'block' ) {
 			$block                        = Blocks::block( $prepared, $plan['attrs'], $restricted, Unwind::imagePost( $target ) );
 			$block['attrs']['panelsData'] = ClassicMaps::apply( $prepared, ClassicMaps::capture( $prepared, $source ) );
-			$body                         = serialize_block( $block );
+			$body                         = ThemeGalleries::protect( serialize_block( $block ) );
 		} else {
 			$body = $portable;
 		}

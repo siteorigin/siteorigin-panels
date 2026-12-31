@@ -38,7 +38,7 @@ final class BlockSave {
 		$input          = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
 		$this->repair   = $repair;
 		$this->history  = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
-		return $this->rewrite( $content, $blocks, $input, $conditional );
+		return ThemeGalleries::protect( $this->rewrite( $content, $blocks, $input, $conditional ), $before );
 	}
 
 	private function rewrite( string $content, array $blocks, array $input, bool $conditional ): string {
