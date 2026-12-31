@@ -41,6 +41,68 @@ final class PortableMedia {
 		return ! $parent || ( is_post_publicly_viewable( $parent ) && $parent->post_password === '' && ! Audience::document( $parent->ID ) );
 	}
 
+	/**
+	 * A Text widget can contain the classic editor's gallery on its own line.
+	 * Build a static selection without calling a shortcode handler, resolving
+	 * a query against the current post, or interpreting examples inside code.
+	 */
+	public static function textGalleries( string $html ): string {
+		global $shortcode_tags, $wp_filter;
+		$handler = $shortcode_tags['gallery'] ?? '';
+		if ( false === strpos( $html, '[gallery' ) || ! in_array( $handler, array( 'gallery_shortcode', 'em_event_gallery_override' ), true ) ) {
+			return $html;
+		}
+		if ( has_filter( 'post_gallery' ) ) {
+			// Vantage delegates ordinary galleries to core. An extension may
+			// instead own the selection or require a separate visibility check.
+			$handlers = $wp_filter['post_gallery']->callbacks ?? array();
+			if ( 'vantage' !== get_template() || array( 10 ) !== array_keys( $handlers ) || array( 'vantage_gallery' ) !== array_keys( $handlers[10] ) ) {
+				return $html;
+			}
+		}
+		$tokens    = wp_html_split( $html );
+		$literal   = 0;
+		$paragraph = false;
+		foreach ( $tokens as $key => $piece ) {
+			if ( preg_match( '~^<(/?)(?:a|code|pre|kbd|samp|script|style|textarea|template|button|label|select|span|h[1-6])(?:\s|>)~i', $piece, $tag ) ) {
+				$literal = max( 0, $literal + ( $tag[1] ? -1 : 1 ) );
+				continue;
+			}
+			if ( $literal ) {
+				continue;
+			}
+			if ( preg_match( '~^<(/?)p(?:\s|>)~i', $piece, $tag ) ) {
+				$paragraph = ! $tag[1];
+				continue;
+			}
+			if ( ! preg_match( '~^\s*\[gallery\s+([^\[\]]+?)\s*/?\]\s*$~D', $piece, $tag ) ) {
+				continue;
+			}
+			// Replace the simple paragraph produced by wpautop. Keep styled or
+			// mixed paragraphs intact instead of nesting a gallery in a paragraph.
+			if ( $paragraph && ( '<p>' !== ( $tokens[ $key - 1 ] ?? '' ) || '</p>' !== ( $tokens[ $key + 1 ] ?? '' ) ) ) {
+				continue;
+			}
+			$args = shortcode_parse_atts( $tag[1] );
+			// Events Manager delegates explicit IDs to WordPress. A gallery
+			// without IDs may instead refer to a recurring event's parent.
+			if ( 'em_event_gallery_override' === $handler && empty( $args['ids'] ) ) {
+				continue;
+			}
+			$ids = $args['ids'] ?? $args['include'] ?? '';
+			if ( ! is_array( $args ) || isset( $args['type'] ) || ! is_string( $ids ) || ! preg_match( '/^\s*\d+(?:[\s,]+\d+)*\s*\z/', $ids ) ) {
+				continue;
+			}
+			$args['link_type'] = in_array( $args['link'] ?? '', array( 'none', 'file' ), true ) ? $args['link'] : 'post';
+			$tokens[ $key ]    = self::gallery( $ids, $args );
+			if ( $paragraph ) {
+				$tokens[ $key - 1 ] = '';
+				$tokens[ $key + 1 ] = '';
+			}
+		}
+		return implode( '', $tokens );
+	}
+
 	private static function gallery( $ids, array $data ): string {
 		if ( is_string( $ids ) ) {
 			$ids = preg_split( '/[\s,]+/', $ids );

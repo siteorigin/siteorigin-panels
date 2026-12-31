@@ -388,6 +388,56 @@ try {
 	$expect( false !== strpos( $view, 'href="' . esc_url( wp_get_attachment_url( $one ) ) . '"' ) && substr_count( $view, 'max-width:100%' ) === 2, 'Use linked, responsive gallery images.' );
 	$gallery['ids'] = "$two, $one";
 	$expect( false !== strpos( Portable::widget( 'WP_Widget_Media_Gallery', $gallery ), 'Alt lagoon' ), 'Read comma-separated gallery selections.' );
+	$inlineGallery = '[gallery ids="' . $two . ', ' . $one . '" columns="2" link="file"]';
+	$textGallery   = static function ( $body, $auto = true ) {
+		return Portable::widget(
+			'WP_Widget_Text',
+			array(
+				'text'   => $body,
+				'filter' => $auto,
+			)
+		);
+	};
+	foreach ( array( $inlineGallery, '<p>Cliffs</p>' . $inlineGallery . '<p>Headland</p>', "Cliffs\n\n" . $inlineGallery . "\n\nHeadland" ) as $body ) {
+		$copy = $textGallery( $body );
+		$expect( 2 === substr_count( $copy, '<img ' ) && false === strpos( $copy, 'gallery ids=' ), 'An explicit gallery in text becomes accessible images.' );
+		$expect( false !== strpos( $copy, 'Alt lagoon' ) && strpos( $copy, 'Alt lagoon' ) < strpos( $copy, 'Alt beach' ), 'Keep the original selection order.' );
+		$expect( false === strpos( $copy, '<p><div' ) && false !== strpos( $copy, 'href="' . esc_url( wp_get_attachment_url( $one ) ) . '"' ), 'Keep file links and avoid block-level content inside a paragraph.' );
+		if ( $body !== $inlineGallery ) {
+			$expect( false !== strpos( $copy, 'Cliffs' ) && false !== strpos( $copy, 'Headland' ), 'Preserve text on both sides.' );
+		}
+	}
+	$plainGallery = $textGallery( '[gallery ids=' . $one . ' link=none /]', false );
+	$expect( 1 === substr_count( $plainGallery, '<img ' ) && false === strpos( $plainGallery, '<a ' ), 'Unquoted IDs and link=none also work.' );
+	foreach ( array(
+		'[' . $inlineGallery . ']',
+		'<pre><code>' . $inlineGallery . '</code></pre>',
+		'<a href="/example/">' . $inlineGallery . '</a>',
+		'<p class="quote">' . $inlineGallery . '</p>',
+		'<p>Example ' . $inlineGallery . '</p>',
+		'[gallery id="' . $one . '"]',
+		'[gallery ids="oops,' . $one . '"]',
+		'[gallery ids=' . $one . ' type=slider]',
+		'[gallery]',
+	) as $literal ) {
+		$expect( PortableMedia::textGalleries( $literal ) === $literal && false === strpos( $textGallery( $literal, false ), '<img ' ), 'Leave examples and query-driven galleries inert.' );
+	}
+	$external = static function () {
+		throw new RuntimeException( 'A static copy must never invoke a gallery override.' );
+	};
+	add_filter( 'post_gallery', $external, 98 );
+	try {
+		$expect( PortableMedia::textGalleries( $inlineGallery ) === $inlineGallery, 'Leave provider-managed galleries to their plugin.' );
+	} finally {
+		remove_filter( 'post_gallery', $external, 98 );
+	}
+	$gallery_handler = $GLOBALS['shortcode_tags']['gallery'];
+	try {
+		add_shortcode( 'gallery', $external );
+		$expect( PortableMedia::textGalleries( $inlineGallery ) === $inlineGallery, 'A custom gallery handler can choose its own images.' );
+	} finally {
+		add_shortcode( 'gallery', $gallery_handler );
+	}
 	$originalGallery = array( 'ids' => "$two,$one" );
 	$originalClass   = 'SiteOrigin_Panels_Widgets_Gallery';
 	$photoClass      = 'SiteOrigin_Widget_Image_Widget';
@@ -492,6 +542,8 @@ try {
 	);
 	$view = Portable::widget( 'WP_Widget_Media_Gallery', $gallery );
 	$expect( false === strpos( $view, 'lagoon' ) && false !== strpos( $view, 'Alt beach' ), 'Skip a restricted image without losing a public neighbor.' );
+	$textView = $textGallery( $inlineGallery );
+	$expect( false === strpos( $textView, 'lagoon' ) && false !== strpos( $textView, 'Alt beach' ) && 1 === substr_count( $textView, '<img ' ), 'Apply gallery visibility rules to a selection inside a Text widget.' );
 	$stream = $player(
 		array(
 			'external_video'       => '/films/tide.mp4',

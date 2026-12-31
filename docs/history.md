@@ -239,6 +239,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 97a5051d, 05559477, e44a94f7, f2957dd3 | The Gutenberg revision screen can restore a whole older body through an ordinary post update. An exact revision of the same post supplies its own named and numbered order. Preserve nested order and rerun widget updates without inheriting prior values. | `tests/revision-order.php`, `tests/revisions.php`, `tests/block-writes.php` |
 | 51dc9df6, dee8f825, e32b5e93 | Corp, North, Unwind and Vantage inspect Gallery posts before block rendering. Let templates promote a native shortcode while a Layout owns the shortcodes in its widget settings. Keep the original gallery indices for independently filtered Bundle blocks. | `tests/gallery-posts.php`, `tests/portable-media.php` |
 | eebd0b1c, f0260537 | WordPress 6.0 block style handlers can return null after another callback skipped a broken block. Repeat the guard after styles and detach both callbacks when the Block widget ends. Keep valid siblings and explicit replacement HTML. | `tests/portable-blocks.php` |
+| 51dc9df6, e32b5e93, ac952a54 | When the plugin is off, an ordinary Text gallery with explicit IDs should retain readable pictures in order. Preserve attachment restrictions and user links. Vantage leaves non-slider selections to core and Events Manager delegates explicit IDs. Keep unknown providers and code examples inert. | `tests/portable-media.php`, `tests/gallery-posts.php` |
 
 ## Reviewing changes
 

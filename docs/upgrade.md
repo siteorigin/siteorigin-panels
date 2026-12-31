@@ -68,6 +68,14 @@ When you save a changed Layout or refresh its readable copy, Page Builder adds â
 
 On staging, check posts that mix Layouts with standalone Widgets Bundle blocks. Refresh the relevant copies in both plugins. Try each plugin alone and both together, then check the page with both off. Follow each picture link and check the first picture after every page break.
 
+### Prepare Gallery posts before deactivating a plugin
+
+Some Gallery templates look for a gallery shortcode in the raw post, before WordPress renders the blocks. With older saved content the template can mistake a widget setting for a featured gallery, even if its Group is hidden.
+
+On staging, refresh existing Layout copies in Page Builder and review standalone widget copies in Widgets Bundle before deactivating either plugin. On a page using both, note the order in which you ran the two tools. To undo, restore the most recent change first. Check the public page while signed out in each plugin combination, including posts with a hidden Group and a separate native gallery.
+
+New saves and explicit refreshes protect gallery settings inside the block comment. The editor still reads the original shortcode. Text widgets with an ordinary gallery on its own line can keep public images selected by ID. Galleries that depend on a custom handler, a query or a slider need their provider. Check captions and file links in the refreshed copy. No existing posts are scanned and rewritten on upgrade.
+
 ### Check a conversion draft
 
 Page Builder keeps the original page in place when you request a separate draft. The copy starts as a draft owned by the current editor. It retains the original password. If you intend to publish a copy of a private page, choose **Private** in WordPress before publishing.

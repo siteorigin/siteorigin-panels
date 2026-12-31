@@ -282,7 +282,8 @@ final class Portable {
 				case 'SiteOrigin_Widget_Editor_Widget':
 				case 'AMP_Widget_Text':
 				case 'WP_Widget_Text':
-					$output = $title . ( ! empty( $data['autop'] ) || ! empty( $data['filter'] ) ? wpautop( $text( 'text' ) ) : $text( 'text' ) );
+					$body   = ! empty( $data['autop'] ) || ! empty( $data['filter'] ) ? wpautop( $text( 'text' ) ) : $text( 'text' );
+					$output = $title . PortableMedia::textGalleries( $body );
 					break;
 				default:
 					$output = MissingWidget::body( $class, $data, $depth, $title );
