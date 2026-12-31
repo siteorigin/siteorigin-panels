@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T10:57:53+00:00\n"
+"POT-Creation-Date: 2026-12-31T11:15:32+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -4436,10 +4436,12 @@ msgstr ""
 msgid "SiteOrigin kept this reference to protect its content. Review the original layout and its visibility settings before detaching."
 msgstr ""
 
-#. translators: %s: Local time when the recovery copy was saved.
 #: assets/editor.js:8
-#, js-format
-msgid "Recovery copy saved at %s"
+msgid "Your browser appears to be offline. A failed save could lose your layout edits. Cancel to download the edited layout, or continue to try saving now."
+msgstr ""
+
+#: assets/editor.js:8
+msgid "Your browser appears to be offline. Download the edited layout before leaving this page."
 msgstr ""
 
 #: assets/editor.js:8
@@ -4447,11 +4449,17 @@ msgid "The page or its recovery copy changed elsewhere. Download your layout bef
 msgstr ""
 
 #: assets/editor.js:8
-msgid "Page Builder could not save a recovery copy. Save this page to keep your work."
+msgid "Page Builder could not save a recovery copy. Check the connection and try again."
 msgstr ""
 
 #: assets/editor.js:8
 msgid "Check again"
+msgstr ""
+
+#. translators: %s: Local time when the recovery copy was saved.
+#: assets/editor.js:8
+#, js-format
+msgid "Recovery copy saved at %s"
 msgstr ""
 
 #. translators: %s: Local date and time of the recovery copy.
