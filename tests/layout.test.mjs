@@ -304,6 +304,7 @@ test('history can restore the exact first state, undo restore, and discard a bra
 	const previous = replay.current(history);
 	history = replay.restore(history, 0, 'Restore');
 	assert.equal(replay.current(history), original);
+	assert.equal(replay.restore(history, 0, 'Restore again'), history);
 	assert.equal(replay.current(replay.jump(history, history.cursor - 1)), previous);
 	history = replay.commit(replay.jump(history, 0), graph.rowDelete(original, 1), 'Remove');
 	assert.equal(history.entries.length, 2);

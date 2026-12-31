@@ -322,6 +322,16 @@ test(
 		await apply(page);
 		assert.deepEqual(await layout(page), initial);
 		assert.deepEqual(await snapshot(), initial);
+		// Original and the new Restore entry refer to the same snapshot.
+		await control(board, 'History').click();
+		await dialog(page).getByText('Original', { exact: true }).click();
+		assert.ok(await control(dialog(page), 'Restore').isDisabled());
+		await control(dialog(page), 'Close').last().click();
+		assert.deepEqual(await page.evaluate(() => window.builderChanges), [1, 0]);
+		await control(board, 'Undo').click();
+		assert.equal((await snapshot()).widgets[0].panels_info.cell, 1);
+		await control(board, 'Redo').click();
+		assert.deepEqual(await snapshot(), initial);
 		await page.evaluate(() => {
 			const view = window.soPanelsBuilderView;
 			const updated = view.getData();

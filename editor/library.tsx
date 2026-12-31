@@ -545,7 +545,7 @@ export function HistoryDialog({
 					<Button
 						tone="primary"
 						icon="history"
-						disabled={index === history.cursor}
+						disabled={selected.page === current(history)}
 						onClick={() => restore(index)}
 					>
 						{wp.i18n.__('Restore', 'siteorigin-panels')}
