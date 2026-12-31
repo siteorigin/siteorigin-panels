@@ -342,9 +342,7 @@ class Blocks {
 			return $content;
 		}
 		if ( Sources::hasLayout( $content ) && Sources::blocks( $content ) ) {
-			$blocks = parse_blocks( $content );
-			$next   = self::map( $blocks, new BlockHistory( $blocks, $blocks, ! $restricted ), false, array(), null, false, (bool) $restricted );
-			return BlockSpans::rewrite( $content, $blocks, $next );
+			return BlockSave::visibility( $content, (bool) $restricted );
 		}
 		if ( ! siteorigin_panels_setting( 'copy-content' ) || ( $content !== '' && ! preg_match( '/^\s*<div\b[^>]*\bclass\s*=\s*["\'][^"\']*\b(?:so-content|panel-layout)\b/i', $content ) ) ) {
 			return $content;
@@ -354,85 +352,8 @@ class Blocks {
 	}
 
 	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null, bool $conditional = false, $import = null ): string {
-		$previous = $before && Sources::hasLayout( $before ) ? parse_blocks( $before ) : array();
-		$blocks   = parse_blocks( $content );
-		$input    = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
-		$history  = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
-		$next     = self::map( $blocks, $history, $repair, $input, $report, false, $conditional, $import );
-		return BlockSpans::rewrite( $content, $blocks, $next );
-	}
-
-	private static function map( array $blocks, $history = null, bool $repair = false, array $submitted = array(), $report = null, bool $untrusted = false, bool $hidden = false, $import = null ): array {
-		foreach ( $blocks as $index => $node ) {
-			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
-				list( $old, $priorHidden, $orderSource ) = $history ? $history->next() : array( array(), false, null );
-				// Discard editor transport data before comparing unchanged blocks.
-				unset( $node['attrs']['soLayoutOrder'], $blocks[ $index ]['attrs']['soLayoutOrder'] );
-				if ( $report ) {
-					$report->next();
-				}
-				$attrs = (array) $node['attrs'];
-				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() ) {
-					continue;
-				}
-				if ( $node === $old && $hidden === $priorHidden ) {
-					continue;
-				}
-				$prior = ( $old['blockName'] ?? '' ) === self::BLOCK_NAME ? Layout::decode( $old['attrs']['panelsData'] ?? null ) : null;
-				if ( $node === $old && ! $untrusted ) {
-					// Parent-only change. Refresh the mirror without migrating the
-					// stored layout or calling any widget's update method.
-					if ( Layout::validate( $prior, true ) ) {
-						$blocks[ $index ]                        = self::block( $prior, $attrs, $hidden );
-						$blocks[ $index ]['attrs']['panelsData'] = $attrs['panelsData'];
-					}
-					continue;
-				}
-				try {
-					$blocks[ $index ] = self::prepareLayout( $attrs, $prior, $orderSource, $repair, $submitted[ $index ] ?? array(), $report, $untrusted, $hidden, $import );
-				} catch ( \InvalidArgumentException $error ) {
-					if ( ! $import ) {
-						throw $error;
-					}
-					$blocks[ $index ] = $import->retain( $error->getMessage() );
-				}
-			} elseif ( ! empty( $node['innerBlocks'] ) ) {
-				$nextHidden                      = $hidden || Audience::blockRestricted( $node['attrs'] ?? null );
-				$blocks[ $index ]['innerBlocks'] = self::map( $node['innerBlocks'], $history, $repair, $submitted[ $index ]['innerBlocks'] ?? array(), $report, $untrusted, $nextHidden, $import );
-			}
-		}
-		return $blocks;
-	}
-
-	private static function prepareLayout( array $attrs, $prior, $orderSource, bool $repair, array $submitted, $report, bool $untrusted, bool $hidden, $import ): array {
-		$decoded = Layout::decode( $attrs['panelsData'] );
-		if ( $import ) {
-			// Preserve all original keys. Every widget must still run its own update.
-			$orderSource = $decoded;
-		}
-		$input = Layout::forWrite( $decoded, $prior ?? $orderSource );
-		if ( ! $input ) {
-			throw new \InvalidArgumentException( __( 'The SiteOrigin layout has missing rows or columns. Please restore the previous version.', 'siteorigin-panels' ) );
-		}
-		if ( $repair ) {
-			$input = BlockInputs::repair( $input, Layout::decode( $submitted['attrs']['panelsData'] ?? null ) );
-		}
-		unset( $input['sanitize_signature'] );
-		if ( $prior === $input && ! $untrusted ) {
-			return self::block( $input, $attrs, $hidden );
-		}
-		$filtered = apply_filters( 'siteorigin_panels_ai_block_layout_pre_save', $input );
-		if ( ! is_array( $filtered ) ) {
-			// No layout supplied. Keep the author's input and the original
-			// trust level, including for callers that require filtering.
-			$filtered = $input;
-		}
-		$limit = $untrusted || $filtered !== $input;
-		if ( $report ) {
-			$report->start( $filtered );
-		}
-		$next = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $report, $orderSource );
-		return self::block( StyleFields::forSave( $next, $limit, $report ), $attrs, $hidden );
+		$save = new BlockSave( $report, $import );
+		return $save->content( $content, $before, $repair, $original, $conditional );
 	}
 
 	public function customizer_widget_block_setting_args( $args, $id ) {
@@ -477,11 +398,11 @@ class Blocks {
 	}
 
 	public function sanitize_blocks( $block ) {
-		return self::map( array( $block ) )[0];
+		return BlockSave::single( $block, false );
 	}
 
 	public function sanitize_block_untrusted( $block ) {
-		return self::map( array( $block ), null, false, array(), null, true )[0];
+		return BlockSave::single( $block, true );
 	}
 
 	public static function prepareAbility( array $next, array $old, $post, int $index, array &$kept, array $objects = array() ): array {
