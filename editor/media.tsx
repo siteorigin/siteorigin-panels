@@ -1,3 +1,4 @@
+import { attachmentId } from './media-ids.ts';
 import { styleImage } from './style-image.ts';
 import { Button, Tool, Message } from './ui.tsx';
 const { useEffect, useRef, useState } = wp.element;
@@ -120,7 +121,7 @@ export function ImageField({
 					pick={([file]) => {
 						// Selection owns only the ID. The fallback is a separate
 						// author-supplied URL, never a copy of a library URL.
-						const next = styleImage(file.id, '').attachment;
+						const next = attachmentId(file.id);
 						if (next && next !== attachment) select(next);
 					}}
 				/>

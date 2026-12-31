@@ -1,6 +1,7 @@
 import { config } from './config.ts';
 import { Check, Line, Select } from './core-inputs.tsx';
 import { string, type Data } from './layout.ts';
+import { attachmentId, galleryIds } from './media-ids.ts';
 import { Picker, type Attachment, type Kind } from './media.tsx';
 import { MediaSelection } from './media-selection.tsx';
 import { Button } from './ui.tsx';
@@ -82,10 +83,7 @@ export function MediaWidget({ widgetClass, value, onChange }: Props) {
 		);
 	}
 	if (gallery) {
-		const selected = current('ids', []);
-		const ids = (Array.isArray(selected) ? selected : string(selected).split(','))
-			.map(Number)
-			.filter((id) => Number.isSafeInteger(id) && id > 0);
+		const ids = galleryIds(current('ids', []));
 		const change = (next: number[]) => {
 			if (!next.length) picker.current?.querySelector('button')?.focus();
 			if (next.length !== ids.length || next.some((id, i) => id !== ids[i]))
@@ -133,8 +131,8 @@ export function MediaWidget({ widgetClass, value, onChange }: Props) {
 			</>
 		);
 	}
-	const id = Number(current('attachment_id'));
-	const attached = Number.isSafeInteger(id) && id > 0;
+	const id = attachmentId(current('attachment_id'));
+	const attached = !!id;
 	const url = string(current('url'));
 	const external = !!url && !attached;
 	function pick([file]: Attachment[]) {

@@ -209,6 +209,14 @@ test(
 				text: '<h4>High tide</h4>',
 				panels_info: info(text, 3, { heading_color: '#134567' }),
 			},
+			// Malformed values must neither trigger a lookup of an unrelated
+			// attachment nor silently turn into an external-only image.
+			...[true, [98993], '98994e0', 'not-an-id'].map((attachment_id, i) => ({
+				attachment_id,
+				size: 'full',
+				url: '/legacy-image.png',
+				panels_info: info(image, i + 4),
+			})),
 		];
 		await insert(page, { panelsData: layout(widgets) });
 		const requested = [];

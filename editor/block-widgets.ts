@@ -1,5 +1,6 @@
 import { hex, portableStyle, widgetHeading } from './block-styles.ts';
 import { imageSource, type Attachments } from './block-media.ts';
+import { attachmentId } from './media-ids.ts';
 import { make, only, type Block } from './block-data.ts';
 import { widgetBlocks } from './block-source.ts';
 import { editorFilter } from './hooks.ts';
@@ -413,10 +414,11 @@ function nativeImage(data: Data, core: boolean, attachments?: Attachments) {
 	// A Bundle image uses its attachment first and its external URL only
 	// when the attachment is unavailable. Preserve both choices together.
 	if (!core && (bool(data.image) || string(data.caption))) return;
-	const attached = core && Number(data.attachment_id) > 0;
-	const source = attached ? imageSource(data, attachments) : undefined;
-	if (attached && !source) return;
-	if (core && !attached && (Number(data.width) > 0 || Number(data.height) > 0)) return;
+	const image = core ? attachmentId(data.attachment_id) : 0;
+	if (core && !image && bool(data.attachment_id)) return;
+	const source = image ? imageSource(data, attachments) : undefined;
+	if (image && !source) return;
+	if (core && !image && (Number(data.width) > 0 || Number(data.height) > 0)) return;
 	const url = safeLink(source?.url ?? (core ? data.url : data.image_fallback));
 	const title = string(core ? data.image_title : data.title);
 	const caption = string(data.caption);
@@ -440,8 +442,7 @@ function nativeImage(data: Data, core: boolean, attachments?: Attachments) {
 		if (!['left', 'right', 'center'].includes(string(data.align))) return;
 		attrs.align = data.align;
 	}
-	const image = Number(core ? data.attachment_id : data.image);
-	if (Number.isSafeInteger(image) && image > 0) attrs.id = image;
+	if (image) attrs.id = image;
 	const mode = core ? string(data.link_type) : '';
 	if (!['', 'none', 'file', 'custom'].includes(mode)) return;
 	const destination =

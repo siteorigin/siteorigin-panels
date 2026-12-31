@@ -1805,6 +1805,83 @@ for (const mode of ['Classic', 'Gutenberg'])
 		},
 	);
 
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode + ' reopens a gallery after WordPress filters duplicate attachments',
+		{ skip, timeout: 65000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			let board = block ? await gutenberg(page) : await draft(page);
+			const files = await page.evaluate(() =>
+				wp.apiFetch({ path: '/wp/v2/media?media_type=image&per_page=1' }),
+			);
+			const first = files[0]?.id ?? 990017;
+			const second = first + 990018;
+			const source = {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						ids: [first, first, second],
+						title: 'Tide pools',
+						panels_info: { class: 'WP_Widget_Media_Gallery', grid: 0, cell: 0, id: 0 },
+					},
+				],
+			};
+			if (block) await insert(page, { panelsData: source });
+			else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const read = async () =>
+				(block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page))
+					.widgets[0];
+			async function save() {
+				if (block) board = await gutenberg(page, await saveBlock(page));
+				else await saveClassic(page);
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			}
+			await save();
+			const original = await read();
+			// Core removes the duplicate but keeps its neighbors at 0 and 2.
+			assert.deepEqual(original.ids, { 0: first, 2: second });
+			const card = board.locator('.sop-card-main');
+			const modal = dialog(page);
+			const gallery = modal.locator('.sop-media-selection [role=group]');
+			await card.click();
+			await gallery.last().waitFor();
+			assert.deepEqual(
+				await gallery.evaluateAll((nodes) =>
+					nodes.map((node) => node.getAttribute('aria-label')),
+				),
+				['Attachment ' + first, 'Attachment ' + second],
+			);
+			if (files.length) {
+				await control(modal, 'Select images').click();
+				const media = page.locator('.media-modal').last();
+				await media.waitFor();
+				const library = media.getByRole('tab', { name: 'Media Library' });
+				if (await library.isVisible()) await library.click();
+				await media
+					.locator('.attachment.selected[data-id="' + first + '"]')
+					.first()
+					.waitFor();
+				await control(media, 'Use selection').click();
+				await media.waitFor({ state: 'hidden' });
+			}
+			await apply(page);
+			assert.deepEqual((await read()).ids, original.ids);
+			await card.click();
+			await control(gallery.last(), 'Move up').press('Enter');
+			await apply(page);
+			assert.deepEqual((await read()).ids, [second, first]);
+			await save();
+			const saved = await read();
+			assert.equal(saved.title, original.title);
+			assert.deepEqual(saved.ids, [second, first]);
+		},
+	);
+
 test(
 	'A paged gallery keeps missing IDs, custom sizes and keyboard focus while reordering',
 	{ skip, timeout: 60000 },

@@ -1,4 +1,5 @@
 import { string } from './layout.ts';
+import { attachmentId } from './media-ids.ts';
 
 // Prebuilt styles can carry a URL#widthxheight instead of an attachment
 // number. Show the two saved sources independently without fetching either.
@@ -19,8 +20,7 @@ function markedUrl(source: string) {
 
 export function styleImage(id: unknown, url: unknown) {
 	const source = string(id);
-	const number = /^\d+$/.test(source) ? Number(source) : 0;
-	const attachment = Number.isSafeInteger(number) ? number : 0;
+	const attachment = attachmentId(source);
 	const external = attachment ? '' : markedUrl(source);
 	const fallback = url === 'false' || url === '0' || url === 0 ? '' : string(url);
 	return { attachment, external, fallback, present: !!(attachment || external || fallback) };

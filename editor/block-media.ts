@@ -1,4 +1,5 @@
 import { className, layoutClass } from './config.ts';
+import { attachmentId } from './media-ids.ts';
 import { hiddenInRow } from './nested.ts';
 import { fields, readStored, string, targets, widgetAt, type Data, type Page } from './layout.ts';
 
@@ -16,9 +17,8 @@ export function attachmentIds(page: Page) {
 			const widget = widgetAt(page, target);
 			const name = className(widget.info.class);
 			if (name === 'WP_Widget_Media_Image') {
-				const id = Number(widget.instance.attachment_id);
-				if (Number.isSafeInteger(id) && id > 0 && widget.instance.size !== 'custom')
-					ids.add(id);
+				const id = attachmentId(widget.instance.attachment_id);
+				if (id && widget.instance.size !== 'custom') ids.add(id);
 			} else if (name === layoutClass && depth < 10) {
 				try {
 					visit(readStored(widget.instance.panels_data, widget.nestedOrder), depth + 1);
@@ -49,7 +49,7 @@ export async function loadAttachments(ids: number[], signal: AbortSignal): Promi
 				signal,
 			});
 			for (const item of records) {
-				const id = Number(item.id);
+				const id = attachmentId(item.id);
 				if (batch.includes(id) && string(item.source_url)) images.set(id, item);
 			}
 		} catch {
@@ -62,8 +62,8 @@ export async function loadAttachments(ids: number[], signal: AbortSignal): Promi
 }
 
 export function imageSource(data: Data, attachments?: Attachments) {
-	const id = Number(data.attachment_id);
-	if (!Number.isSafeInteger(id) || id < 1) return;
+	const id = attachmentId(data.attachment_id);
+	if (!id) return;
 	const image = attachments?.get(id);
 	if (!image) return;
 	const size = string(data.size || 'medium');
