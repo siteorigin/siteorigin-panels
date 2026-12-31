@@ -53,18 +53,20 @@ function Markup({ value, change, label }: TextInput) {
 				<Button onClick={() => insert('<ul>\n<li>', '</li>\n</ul>')}>
 					{wp.i18n.__('List', 'siteorigin-panels')}
 				</Button>
-				<Picker
-					label={wp.i18n.__('Add media', 'siteorigin-panels')}
-					pick={([image]) =>
-						insert(
-							'<img src="' +
-								encode(image.url) +
-								'" alt="' +
-								encode(image.alt || '') +
-								'" />',
-						)
-					}
-				/>
+				{config.canUpload !== false && (
+					<Picker
+						label={wp.i18n.__('Add media', 'siteorigin-panels')}
+						pick={([image]) =>
+							insert(
+								'<img src="' +
+									encode(image.url) +
+									'" alt="' +
+									encode(image.alt || '') +
+									'" />',
+							)
+						}
+					/>
+				)}
 			</div>
 			<textarea
 				ref={input}

@@ -248,7 +248,12 @@ final class Editor {
 		self::$configured = true;
 		global $post;
 		$id = $post instanceof \WP_Post ? $post->ID : 0;
-		wp_enqueue_media();
+		// Core requires upload_files even to query the media picker. Keep
+		// URL and existing media settings usable for more limited roles.
+		$media = current_user_can( 'upload_files' );
+		if ( $media ) {
+			wp_enqueue_media();
+		}
 		if ( wp_script_is( 'sowb-editor', 'registered' ) ) {
 			wp_enqueue_script( 'sowb-editor' );
 		}
@@ -289,6 +294,7 @@ final class Editor {
 			'documentVersion'       => $id && current_user_can( 'edit_post', $id ) ? Drafts::version( (int) $id ) : '',
 			'seo'                   => Compatibility::seo(),
 			'widgets'               => self::widgets(),
+			'canUpload'             => $media,
 			'mediaWidgets'          => (object) EditorDefaults::mediaWidgets(),
 			'postLoop'              => LoopQuery::presets(),
 			'styles'                => $styles,

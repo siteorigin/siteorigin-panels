@@ -80,6 +80,7 @@ export type LegacyOptions = {
 };
 export type Config = {
 	toolsUrl?: string;
+	canUpload?: boolean;
 	styleFormTypes?: string[];
 	styleOverrides?: Record<string, Partial<Record<Scope, Record<string, StyleField>>>>;
 	mediaWidgets?: Record<

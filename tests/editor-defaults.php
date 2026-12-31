@@ -104,6 +104,7 @@ try {
 	$endpoint = $settings['widgetExtensionAjax'] ?? ( $settings['widgetFormAjax'] ?? array() );
 	$expect( ( $endpoint['url'] ?? '' ) === admin_url( 'admin-ajax.php' ) && wp_verify_nonce( $endpoint['nonce'] ?? '', 'siteorigin-widget-input' ), 'Additional native fields have no checked admin endpoint.' );
 	$media = (array) $settings['mediaWidgets'];
+	$expect( $settings['canUpload'] === current_user_can( 'upload_files' ), 'Only accounts with media permission can open the library.' );
 	$expect( count( $media ) === 4 && ! isset( $media['WP_Widget_Text'] ), 'Only core media controls should receive media defaults.' );
 	$expect( $media['WP_Widget_Media_Gallery']['link_type']['default'] === 'file' && in_array( 'coastal-panorama', $media['WP_Widget_Media_Gallery']['size']['enum'], true ), 'A gallery lost its filtered link target or thumbnail size.' );
 	$expect( ! isset( $media['WP_Widget_Media_Gallery']['note'] ) && $media['WP_Widget_Media_Gallery']['ids'] === array( 'default' => array() ), 'Unexpected schema information reached the editor.' );

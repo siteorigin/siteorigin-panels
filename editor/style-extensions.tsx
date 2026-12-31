@@ -6,7 +6,7 @@ import { mountForm } from './form-markup.ts';
 import { reportExtensionError } from './hooks.ts';
 import { detached, record, string, type Data } from './layout.ts';
 import { Button, Busy, Message, Tool } from './ui.tsx';
-import { Picker } from './media.tsx';
+import { focusMedia, Picker } from './media.tsx';
 
 const { useContext, useEffect, useLayoutEffect, useRef, useState } = wp.element;
 
@@ -320,6 +320,7 @@ export function MediaValues({
  * still useful if that attachment is removed on this site. */
 export function VideoStyle({ name, label, style, onChange }: Field) {
 	const actions = useRef<HTMLDivElement>(null);
+	const address = useRef<HTMLInputElement>(null);
 	const raw = string(style[name]);
 	const linked = Number(raw);
 	const id = Number.isSafeInteger(linked) && linked > 0 ? linked : 0;
@@ -339,6 +340,7 @@ export function VideoStyle({ name, label, style, onChange }: Field) {
 			<MediaValues name={name} id={id} url={url} video />
 			<div className="sop-actions" ref={actions}>
 				<Picker
+					showAttachment
 					kind="video"
 					ids={[id]}
 					label={
@@ -353,9 +355,7 @@ export function VideoStyle({ name, label, style, onChange }: Field) {
 						icon="remove"
 						label={wp.i18n.__('Remove selected video', 'siteorigin-panels')}
 						onClick={() => {
-							actions.current
-								?.querySelector('button')
-								?.focus({ preventScroll: true });
+							focusMedia(actions.current, address.current);
 							choose(0, url);
 						}}
 					/>
@@ -364,6 +364,7 @@ export function VideoStyle({ name, label, style, onChange }: Field) {
 			<label className="sop-url">
 				<span>{wp.i18n.__('External video URL', 'siteorigin-panels')}</span>
 				<input
+					ref={address}
 					type="url"
 					placeholder="https://"
 					value={url}

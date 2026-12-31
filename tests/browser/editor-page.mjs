@@ -139,13 +139,13 @@ async function dismissNotices(page) {
 		.first();
 	if (await close.isVisible()) await close.click();
 }
-export async function gutenberg(page, postId, language) {
+export async function gutenberg(page, postId, language, type = 'page') {
 	const locale = language ? '&new_lang=' + encodeURIComponent(language) : '';
 	await open(
 		page,
 		postId
 			? 'post.php?post=' + postId + '&action=edit'
-			: 'post-new.php?post_type=page&block-editor=1' + locale,
+			: 'post-new.php?post_type=' + encodeURIComponent(type) + '&block-editor=1' + locale,
 	);
 	return blockCanvas(page);
 }
@@ -180,8 +180,14 @@ async function blockCanvas(page) {
 }
 export const getBlocks = (page) =>
 	page.evaluate(() => wp.data.select('core/block-editor').getBlocks());
-export const post = async (page, id) =>
-	page.evaluate((id) => wp.apiFetch({ path: '/wp/v2/pages/' + id + '?context=edit' }), id);
+export const post = async (page, id, collection = 'pages') =>
+	page.evaluate(
+		({ id, collection }) =>
+			wp.apiFetch({
+				path: '/wp/v2/' + encodeURIComponent(collection) + '/' + id + '?context=edit',
+			}),
+		{ id, collection },
+	);
 /** Send the platform event through the active WordPress editor without
  * reading or replacing the device clipboard. Use the control's own realm
  * because the post canvas can be in an iframe. */
@@ -220,14 +226,14 @@ export async function insert(page, attributes = {}) {
 		{ name: blockName, attributes, title },
 	);
 }
-export async function saveBlock(page) {
+export async function saveBlock(page, collection = 'pages') {
 	const postId = await page.evaluate(async () => {
 		const editor = wp.data.select('core/editor');
 		await wp.data.dispatch('core/editor').savePost();
 		if (!editor.didPostSaveRequestSucceed()) throw Error('WordPress failed to save this page.');
 		return editor.getCurrentPostId();
 	});
-	assert.equal((await post(page, postId)).status, 'draft');
+	assert.equal((await post(page, postId, collection)).status, 'draft');
 	return postId;
 }
 

@@ -2,7 +2,7 @@ import { config } from './config.ts';
 import { Check, Line, Select } from './core-inputs.tsx';
 import { string, type Data } from './layout.ts';
 import { attachmentId, galleryIds } from './media-ids.ts';
-import { Picker, type Attachment, type Kind } from './media.tsx';
+import { focusMedia, Picker, type Attachment, type Kind } from './media.tsx';
 import { MediaSelection } from './media-selection.tsx';
 import { Button } from './ui.tsx';
 
@@ -31,6 +31,7 @@ function counts(first = 1, last = 9) {
 }
 
 export function MediaWidget({ widgetClass, value, onChange }: Props) {
+	const address = wp.element.useRef<HTMLInputElement>(null);
 	const schema = config.mediaWidgets?.[widgetClass];
 	const picker = wp.element.useRef<HTMLDivElement>(null);
 	const current = (key: string, fallback: unknown = '') =>
@@ -85,7 +86,7 @@ export function MediaWidget({ widgetClass, value, onChange }: Props) {
 	if (gallery) {
 		const ids = galleryIds(current('ids', []));
 		const change = (next: number[]) => {
-			if (!next.length) picker.current?.querySelector('button')?.focus();
+			if (!next.length) focusMedia(picker.current);
 			if (next.length !== ids.length || next.some((id, i) => id !== ids[i]))
 				patch({ ids: next });
 		};
@@ -278,7 +279,7 @@ export function MediaWidget({ widgetClass, value, onChange }: Props) {
 				{attached && (
 					<Button
 						onClick={() => {
-							picker.current?.querySelector('button')?.focus();
+							focusMedia(picker.current, address.current);
 							patch({ attachment_id: 0, url: '' });
 						}}
 					>
@@ -288,6 +289,7 @@ export function MediaWidget({ widgetClass, value, onChange }: Props) {
 			</div>
 			{attached && kind === 'image' && <MediaSelection ids={[id]} />}
 			<Line
+				inputRef={address}
 				label={wp.i18n.__('Media URL', 'siteorigin-panels')}
 				value={url}
 				change={(url) => patch({ url, attachment_id: 0 })}

@@ -1,3 +1,4 @@
+import { config } from './config.ts';
 import { attachmentId } from './media-ids.ts';
 import { styleImage } from './style-image.ts';
 import { Button, Tool, Message } from './ui.tsx';
@@ -20,8 +21,27 @@ type PickerInput = {
 	pick: (files: Attachment[]) => void;
 	label: string;
 	ids?: number[];
+	showAttachment?: boolean;
 };
-export function Picker({ kind = 'image', multiple = false, pick, label, ids = [] }: PickerInput) {
+
+/** Removal unmounts its own button. Return focus to the action that can
+ * supply a replacement, or to the gallery's access note. */
+export function focusMedia(actions: HTMLElement | null, url?: HTMLInputElement | null) {
+	const target =
+		config.canUpload === false && url
+			? url
+			: actions?.querySelector<HTMLElement>('[data-so-media-picker]');
+	target?.focus({ preventScroll: true });
+}
+
+export function Picker({
+	kind = 'image',
+	multiple = false,
+	pick,
+	label,
+	ids = [],
+	showAttachment = false,
+}: PickerInput) {
 	const frame = useRef<any>(null);
 	const [error, setError] = useState(false);
 	useEffect(
@@ -32,8 +52,24 @@ export function Picker({ kind = 'image', multiple = false, pick, label, ids = []
 		},
 		[],
 	);
+	if (config.canUpload === false)
+		return (
+			<>
+				{showAttachment && ids[0] > 0 && (
+					<span>
+						{wp.i18n.sprintf(wp.i18n.__('Attachment %d', 'siteorigin-panels'), ids[0])}
+					</span>
+				)}
+				<span data-so-media-picker tabIndex={-1}>
+					{wp.i18n.__(
+						'Your account cannot choose files from the Media Library.',
+						'siteorigin-panels',
+					)}
+				</span>
+			</>
+		);
 	function open() {
-		if (!wp.media) {
+		if (typeof wp.media !== 'function') {
 			setError(true);
 			return;
 		}
@@ -64,7 +100,7 @@ export function Picker({ kind = 'image', multiple = false, pick, label, ids = []
 	}
 	return (
 		<>
-			<Button icon="image" onClick={open}>
+			<Button data-so-media-picker icon="image" onClick={open}>
 				{label}
 			</Button>
 			{error && (
@@ -91,10 +127,11 @@ export function ImageField({
 	const { attachment, external, fallback, present } = styleImage(id, url);
 	const primary = !!(attachment || external || (id && id !== '0' && id !== 'false'));
 	const actions = useRef<HTMLDivElement>(null);
+	const address = useRef<HTMLInputElement>(null);
 	const [preview, setPreview] = useState('');
 	useEffect(() => {
 		setPreview('');
-		if (!attachment || !wp.media?.attachment) return;
+		if (!attachment || config.canUpload === false || !wp.media?.attachment) return;
 		let active = true;
 		const model = wp.media.attachment(attachment);
 		function ready() {
@@ -112,6 +149,7 @@ export function ImageField({
 			{preview && <img src={preview} alt="" />}
 			<div className="sop-actions" ref={actions}>
 				<Picker
+					showAttachment
 					label={
 						present
 							? wp.i18n.__('Replace image', 'siteorigin-panels')
@@ -134,9 +172,7 @@ export function ImageField({
 								: wp.i18n.__('Remove image', 'siteorigin-panels')
 						}
 						onClick={() => {
-							actions.current
-								?.querySelector('button')
-								?.focus({ preventScroll: true });
+							focusMedia(actions.current, address.current);
 							if (primary) select('');
 							else setUrl('');
 						}}
@@ -156,6 +192,7 @@ export function ImageField({
 						: wp.i18n.__('Image URL', 'siteorigin-panels')}
 				</span>
 				<input
+					ref={address}
 					type="url"
 					placeholder="https://"
 					value={fallback}

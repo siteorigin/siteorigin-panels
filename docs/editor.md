@@ -67,6 +67,8 @@ The layout history stores up to 80 snapshots, including the original. Restoring 
 
 In Gutenberg, each widget change you apply in a Layout block gets its own WordPress Undo step. Moving to the next widget applies the current edit. If you cancel the second widget, the first change stays in place. A quick series of arrow keys on one column divider counts as one resize.
 
+WordPress limits the Media Library to accounts that can upload files. If you lack that permission, use the URL field in an Image, Audio or Video widget. You can still edit captions, alternative text and background fallbacks. Editing another field leaves the selected attachment in place.
+
 ## Preview, conversion and recovery
 
 Live Editor has Desktop, Tablet and Mobile views. **Fit preview to window** scales the selected viewport to the available space. Switch it off to inspect the page at actual size. In a Gutenberg block, the canvas controls responsive breakpoints and the theme controls the content width. A narrow column on a desktop page can still show two widgets side by side.

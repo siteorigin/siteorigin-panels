@@ -11,6 +11,7 @@ import { checkSiteEditor, checkSiteOrder, checkThemeFiles } from './browser/edit
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
+import { checkRole } from './browser/editor-roles.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
 import { checkHeadings } from './browser/editor-headings.mjs';
 import { checkSliders } from './browser/editor-slider.mjs';
@@ -102,6 +103,14 @@ if (process.env.WP_TEST_EDITOR_ISOLATION === '1')
 		{ skip, timeout: 90000 },
 		checkIsolation,
 	);
+
+if (process.env.WP_TEST_EDITOR_ROLES === '1')
+	for (const role of ['author', 'contributor', 'custom'])
+		test(
+			'Classic and Gutenberg respect ' + role + ' capabilities when editing posts and media',
+			{ skip, timeout: 120000 },
+			(t) => checkRole(t, role),
+		);
 
 if (process.env.WP_TEST_EDITOR_CATALOG === '1') {
 	test(

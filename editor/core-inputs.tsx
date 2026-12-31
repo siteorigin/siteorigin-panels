@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { bool } from './layout.ts';
 
 export type TextInput = {
@@ -7,11 +7,22 @@ export type TextInput = {
 	change: (value: string) => void;
 	type?: string;
 };
-export function Line({ label, value, change, type = 'text' }: TextInput) {
+export function Line({
+	label,
+	value,
+	change,
+	type = 'text',
+	inputRef,
+}: TextInput & { inputRef?: Ref<HTMLInputElement> }) {
 	return (
 		<label className="sop-field">
 			<span>{label}</span>
-			<input value={value} type={type} onChange={(e) => change(e.target.value)} />
+			<input
+				ref={inputRef}
+				value={value}
+				type={type}
+				onChange={(e) => change(e.target.value)}
+			/>
 		</label>
 	);
 }
