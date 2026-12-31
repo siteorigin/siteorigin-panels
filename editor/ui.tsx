@@ -1,3 +1,4 @@
+import { blockName } from './config.ts';
 import { useDialogEvents, type DialogKind, type DialogView } from './extensions.ts';
 import { historyShortcut, keepDialog, useDialogFocus } from './focus.ts';
 import { composing } from './locale.ts';
@@ -143,6 +144,24 @@ function DialogBody({
 	);
 }
 
+/** Core can decide to offer a starting pattern on an empty page, then mount
+ * its modal after a layout has been inserted. A new WordPress modal asks its
+ * siblings to close without a user event. Let core dismiss the obsolete
+ * chooser and return focus, without discarding the open widget or changing
+ * the user's preference for future pages. */
+function closeLatePatterns(dialog: HTMLElement | null) {
+	if (!dialog?.closest('.sop-screen-overlay[aria-hidden="true"]')) return false;
+	const chooser = dialog.ownerDocument.querySelector(
+		'.components-modal__screen-overlay:not([aria-hidden="true"]) .editor-start-page-options__modal',
+	);
+	if (!chooser || !wp.data.select('core/block-editor')?.getBlocksByName?.(blockName)?.length)
+		return false;
+	const buttons = chooser.querySelectorAll<HTMLButtonElement>('.components-modal__header button');
+	if (buttons.length !== 1 || buttons[0].disabled) return false;
+	buttons[0].click();
+	return true;
+}
+
 export function Dialog({
 	type,
 	ready = true,
@@ -176,7 +195,10 @@ export function Dialog({
 			className={'sop-modal sop-modal--' + size + ' ' + classname}
 			title={title}
 			shouldCloseOnClickOutside={false}
-			onRequestClose={dismiss}
+			onRequestClose={(event?: unknown) => {
+				if (event === undefined && closeLatePatterns(body.current)) return;
+				dismiss();
+			}}
 			onKeyDown={keepDialog}
 		>
 			<DialogBody type={type} title={title} close={dismiss} view={view}>
