@@ -121,9 +121,12 @@ try {
 		$expect( false !== strpos( parse_blocks( $inside )[0]['innerBlocks'][0]['attrs']['panelsData']['widgets'][0]['content'], $path ), 'The editor keeps the original hidden selection.' );
 		$plan = Conversion::describe( $id );
 		$expect( ! is_wp_error( $plan ) && isset( $plan['choices']['refresh'] ), 'A saved post can be reviewed.' );
-		$version  = Documents::reviewVersion( $id );
-		$template = 'siteorigin-north';
-		$expect( false !== strpos( UnwindLinks::serialize( Blocks::block( $doc ), $id ), $path ), 'North leaves normal links alone.' );
+		$version = Documents::reviewVersion( $id );
+		foreach ( array( 'siteorigin-north', 'siteorigin-corp', 'vantage' ) as $template ) {
+			$check( UnwindLinks::serialize( Blocks::block( $doc ), $id ), $template );
+		}
+		$template = 'twentytwentyfive';
+		$expect( false !== strpos( UnwindLinks::serialize( Blocks::block( $doc ), $id ), $path ), 'Other themes leave normal links alone.' );
 		$expect( $version !== Documents::reviewVersion( $id ), 'Template changes can alter the reviewed copy.' );
 		$rejected = Conversion::run( $id, 'refresh', true, $plan['token'] );
 		$expect( is_wp_error( $rejected ) && 'so_conversion_stale' === $rejected->get_error_code(), 'Ask for a fresh review after changing templates.' );

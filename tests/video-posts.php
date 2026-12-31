@@ -96,9 +96,20 @@ try {
 	}
 	$format = 'image';
 	$expect( $pages( $body ) === $body, 'The Image format is independent.' );
-	$format   = 'video';
-	$template = 'siteorigin-corp';
-	$expect( $pages( $body ) === $body, 'Corp scans standalone lines only.' );
+	$format = 'video';
+	$embed  = get_comment_delimited_block_content( 'core/embed', array( 'url' => $url ), '<div class="wp-block-embed__wrapper">' . "\n" . $url . "\n</div>" );
+	foreach ( array( 'siteorigin-unwind', 'siteorigin-north', 'siteorigin-corp', 'vantage' ) as $template ) {
+		foreach ( array( $body . $embed, $embed . $body ) as $order ) {
+			$shown = $pages( $order );
+			$expect( false !== strpos( $shown, $embed ), "$template keeps the native selection." );
+			$expect( false !== strpos( do_blocks( str_replace( $url, '', $shown ) ), 'href="' . $url . '"' ), "$template may strip the native URL without removing a matching link." );
+		}
+	}
+	$template = 'twentytwentyfive';
+	$expect( $pages( $body ) === $body, 'A different theme leaves source links alone.' );
+	$template = 'vantage';
+	$vantage  = require __DIR__ . '/access/vantage.php';
+	$vantage( $id, $body, $expect );
 	$template = 'siteorigin-unwind';
 	$classic  = Portable::layout( $doc );
 	$expect( $pages( $classic ) === $classic, 'A matching HTML wrapper on its own is ordinary content.' );

@@ -76,13 +76,15 @@ On staging, refresh existing Layout copies in Page Builder and review standalone
 
 New saves and explicit refreshes protect gallery settings inside the block comment. The editor still reads the original shortcode. Text widgets with an ordinary gallery on its own line can keep public images selected by ID. Galleries that depend on a custom handler, a query or a slider need their provider. Check captions and file links in the refreshed copy. No existing posts are scanned and rewritten on upgrade.
 
-### Prepare Unwind Video posts before deactivating a plugin
+### Prepare Video posts in Corp, North, Unwind and Vantage
 
-Unwind checks the unrendered post for a featured video. An address in an older Layout or widget can take the place of a native video, even when its Group is hidden. The theme may also remove a link from a button or picture.
+These themes look for a featured video before rendering the blocks. In Unwind, an address in an older Layout or widget can take the place of a native video, even when its Group is hidden. In all four themes, promoting a video can remove a matching address from a button or picture.
 
 On staging, refresh the Layout copies in Page Builder and review any standalone widget copies in Widgets Bundle. If you need to undo both, reverse the most recent change first. Check the page signed out with both plugins off. Check the linked pictures and buttons, the player, and any native video alongside a hidden section. A first-row player can move into the article while the plugins are off.
 
 New copies and explicit refreshes use equivalent URL encodings that the browser and editor understand. Widget settings keep the original address. An upgrade, a change of theme or format alone, or editing a neighboring paragraph leaves earlier copies alone. If the theme or format changes after your review, repeat the review before applying it.
+
+On Vantage, check posts with a player inside a Layout and no standalone video URL. If the template finds no embeddable URL it can omit the whole article, including ordinary paragraphs. When Page Builder is active, it restores the main article for posts containing a Layout block. Before switching the plugins off, test the **Standard** post format on staging for any affected posts.
 
 ### Check a conversion draft
 

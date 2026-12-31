@@ -1,29 +1,43 @@
 <?php
 namespace SiteOrigin\Panels;
 
-/** Keep Unwind's featured video selection separate from the URLs in Layout settings. */
+/** Keep a theme's featured video selection separate from the URLs in Layout settings. */
 final class ThemeVideo {
 	public static function register() {
-		if ( self::supported() ) {
-			add_filter( 'content_pagination', array( self::class, 'pages' ), 22, 2 );
+		$name   = get_template();
+		$prefix = str_replace( '-', '_', $name );
+		if ( ! Unwind::theme() || ! function_exists( $prefix . '_get_video' ) || ! function_exists( $prefix . '_filter_video' ) ) {
+			return;
+		}
+		add_filter( 'content_pagination', array( self::class, 'pages' ), 22, 2 );
+		if ( 'siteorigin-unwind' === $name ) {
 			add_filter( 'siteorigin_widgets_instance_sow-video', array( self::class, 'lead' ), PHP_INT_MAX );
+		} elseif ( 'vantage' === $name ) {
+			add_filter( 'the_content', array( self::class, 'vantage' ), PHP_INT_MIN );
 		}
 	}
 
-	private static function supported(): bool {
-		return 'siteorigin-unwind' === get_template() && function_exists( 'siteorigin_unwind_get_video' ) &&
-			function_exists( 'siteorigin_unwind_filter_video' );
+	/** Vantage passes null when there is no standalone embed. Only recover
+	 * that main-loop article. An intentionally empty string stays empty. */
+	public static function vantage( $body ) {
+		$post = $GLOBALS['post'] ?? null;
+		if ( null !== $body || ! self::applies( $post ) || 'vantage' !== get_template() ||
+			! is_singular( 'post' ) || ! is_main_query() || ! in_the_loop() || get_queried_object_id() !== $post->ID ||
+			! DocumentAccess::visible( $post ) || ! IndexPatterns::hasLayout( $post->post_content ) ) {
+			return $body;
+		}
+		return get_the_content();
 	}
 
 	private static function applies( $post ): bool {
 		return $post instanceof \WP_Post && 'post' === $post->post_type && ! is_admin() && ! is_feed() &&
 			! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) && ! doing_filter( 'get_the_excerpt' ) &&
-			'siteorigin-unwind' === get_template() && 'video' === get_post_format( $post );
+			Unwind::theme() && 'video' === get_post_format( $post );
 	}
 
 	/**
 	 * The theme inspects the unrendered page and removes every occurrence of
-	 * the first URL. Protect the JSON and readable copy independently. Leave
+	 * a selected URL. Protect the JSON and readable copy independently. Leave
 	 * native markup, including a matching address, for the theme to process.
 	 */
 	public static function pages( $pages, $post ) {

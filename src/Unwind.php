@@ -24,7 +24,7 @@ final class Unwind {
 			return '';
 		}
 		$format = $format ?? ( $id ? get_post_format( $id ) : '' );
-		return 'image' === $format || ( 'video' === $format && 'siteorigin-unwind' === get_template() ) ? $format : '';
+		return in_array( $format, array( 'image', 'video' ), true ) ? $format : '';
 	}
 
 	public static function copy( string $html, string $format ): string {
