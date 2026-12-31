@@ -36,7 +36,8 @@ register_activation_hook( __FILE__, array( 'SiteOrigin_Panels', 'activate' ) );
 if ( ! class_exists( SiteOrigin\Shared\SidebarRecovery::class, false ) ) {
 	require_once __DIR__ . '/src/SidebarRecovery.php';
 }
-SiteOrigin\Shared\SidebarRecovery::register( __FILE__, 'panels' );
+require_once __DIR__ . '/src/SidebarProviders.php';
+SiteOrigin\Panels\SidebarProviders::register();
 
 if ( is_admin() && ! class_exists( 'SiteOrigin_Installer' ) ) {
 	require_once __DIR__ . '/src/Installer/Loader.php';
