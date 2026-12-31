@@ -108,6 +108,13 @@ try {
 	$report = Seo::analysis( 'Original', get_post( $nested ) );
 	$expect( strpos( $report, 'Sea birds' ) !== false && strpos( $report, 'Cliff walk' ) !== false && ! $calls, 'Nested Gutenberg analysis lost a sibling or ran a widget.' );
 	$expect( strpos( $report, 'so-content' ) === false && strpos( $report, 'alt="Fynbos"' ) !== false, 'Analysis should omit grid wrappers but keep image descriptions.' );
+	$stored = get_post_field( 'post_content', $classic, 'raw' );
+	$expect( false !== strpos( Seo::yoastContent( $stored, get_post( $classic ) ), 'alt="Fynbos"' ) && ! $calls, 'Content image discovery should use the public copy without running live widgets.' );
+	$expect( Seo::yoastContent( 'Password page', $locked ) === 'Password page', 'The public image scan must leave a password page alone.' );
+	$expect( Seo::yoastContent( $stored ) === $stored && Seo::yoastContent( 'Plugin replacement', $classic ) === 'Plugin replacement', 'Image lookup requires the exact post and its saved content.' );
+	$draft = $make( 'Draft guide', array( 'post_status' => 'draft' ) );
+	update_post_meta( $draft, 'panels_data', wp_slash( $doc ) );
+	$expect( 'Draft guide' === Seo::yoastContent( 'Draft guide', $draft ), 'An editor session must not expand a draft into shared metadata.' );
 	$beforeStyles  = wp_styles()->queue;
 	$beforeScripts = wp_scripts()->queue;
 	$expect( strpos( Seo::media( '', $classic ), 'Choose the northern path' ) !== false && $calls === 2, 'Media indexing did not render exactly the saved widgets.' );
@@ -146,6 +153,8 @@ try {
 		$expect( get_post_field( 'post_content', $mixed, 'raw' ) === $stored, 'Building the sitemap wrote to the mixed page.' );
 	}
 	if ( $provider['yoast'] ) {
+		$firstImage = require __DIR__ . '/access/yoast-content.php';
+		$firstImage( $expect, $make, $doc, $classic );
 		$source     = static function ( $url, $post ) use ( $classic ) {
 			return $post->ID === $classic ? home_url( '/coast-large.png' ) : $url;
 		};

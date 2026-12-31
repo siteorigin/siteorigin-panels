@@ -18,6 +18,7 @@ final class Seo {
 		require_once __DIR__ . '/seo-compat.php';
 		add_action( 'template_redirect', array( SharedDescriptions::class, 'singular' ), 3 );
 		if ( $providers['yoast'] ) {
+			add_filter( 'wpseo_pre_analysis_post_content', array( self::class, 'yoastContent' ), 15, 2 );
 			add_filter( 'wpseo_sitemap_content_before_parse_html_images', array( ImageSitemaps::class, 'withoutMirrors' ) );
 			add_filter( 'wpseo_sitemap_urlimages', 'siteorigin_yoast_sitemap_images_compat', 10, 2 );
 			if ( is_callable( array( 'WPSEO_Options', 'get' ) ) && \WPSEO_Options::get( 'opengraph' ) ) {
@@ -162,6 +163,19 @@ final class Seo {
 	public static function media( $content, $post, array &$excluded = array() ) {
 		$excluded = array();
 		return self::document( self::post( $post ), false, $excluded ) ?? $content;
+	}
+
+	/**
+	 * Yoast reads images from raw HTML before it chooses a default photo.
+	 * Use the saved public layout without running live widgets. Leave sibling
+	 * block comments in place for Widgets Bundle's own pass at priority 20.
+	 */
+	public static function yoastContent( $content, $context = null ) {
+		$post = self::post( $context->ID ?? $context );
+		if ( ! is_string( $content ) || ! self::readable( $post, false ) || $post->post_content !== $content ) {
+			return $content;
+		}
+		return self::document( $post, true ) ?? $content;
 	}
 
 	public static function analysis( $content, $context = null ) {
