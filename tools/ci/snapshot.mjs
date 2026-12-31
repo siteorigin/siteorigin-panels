@@ -19,7 +19,10 @@ export function checkSnapshot(wp, work) {
 	const capture = () => {
 		const output = run('eval-file', join(work, 'tools/upgrade-snapshot.php'), id, id);
 		assert.ok(!output.includes(title));
-		assert.doesNotMatch(output, /winter-harbour|15,16|winter_sidebar|post: |"ref"|\b758619\b/);
+		assert.doesNotMatch(
+			output,
+			/winter-harbour|15,16|winter_sidebar|post: |post__|"ref"|\b758619\b/,
+		);
 		const result = JSON.parse(output);
 		assert.deepEqual(Object.keys(result.posts), [id]);
 		for (const [name, value] of Object.entries(result.posts[id])) {
@@ -51,8 +54,12 @@ export function checkSnapshot(wp, work) {
 	assert.deepEqual(initial, changed);
 	run('post', 'meta', 'add', id, 'panels_data', 'winter-harbour-300x250.png');
 	assert.notEqual(changed.posts[id].layout, capture().posts[id].layout);
-	const controls = { url: 'post: 758619', text: 'Winter' };
-	for (const source of [controls, JSON.stringify(controls)]) {
+	const controls = { url: 'post: 758619', text: 'Winter', posts: { post__in: [758619] } };
+	for (const source of [
+		controls,
+		JSON.stringify(controls),
+		{ ...controls, posts: 'post_type=page&amp;post__not_in%5B0%5D=758619' },
+	]) {
 		run(
 			'post',
 			'meta',
@@ -65,6 +72,7 @@ export function checkSnapshot(wp, work) {
 		assert.deepEqual(capture().posts[id].review_on_import, [
 			'gallery',
 			'post_link',
+			'post_selection',
 			'resized_file',
 			'synced_pattern',
 		]);

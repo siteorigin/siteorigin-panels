@@ -159,6 +159,11 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 			if ( preg_match( '/"post: [1-9][0-9]*[\\\\]*"/', (string) $text ) ) {
 				$hints['post_link'] = true;
 			}
+			// A form query can contain URL delimiters, escaped separators or
+			// bracketed ID lists. Record the field name without reading the IDs.
+			if ( preg_match( '/\bpost__(?:not_)?in\b/', (string) $text ) ) {
+				$hints['post_selection'] = true;
+			}
 			if ( preg_match( '~<!--\s+wp:(?:core/)?block\s~', (string) $text ) ) {
 				$hints['synced_pattern'] = true;
 			}

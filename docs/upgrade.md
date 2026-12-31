@@ -53,6 +53,7 @@ Use `review_on_import` to plan a site move. Check these items against the source
 | --- | --- |
 | `gallery` | Open the gallery and compare the order and identity of its photos. |
 | `post_link` | Follow links created with **Select Content** and check the destination, even if the number stayed the same. |
+| `post_selection` | Compare manually selected and excluded posts, including the order shown by Post Loop and companion widgets. |
 | `resized_file` | Open the linked image. An existing file with the same name can change the final address. |
 | `synced_pattern` | Open each referenced pattern and check its content. An existing pattern on the destination can have the same ID. |
 
@@ -156,6 +157,10 @@ Classic keeps the same PHP arrays in `panels_data`. When an imported extension u
 When moving these posts with a custom migration tool, include both fields. An older plugin or a direct database edit may change the array without updating its type information. Page Builder ignores any record that no longer matches the layout. If a previous editor already turned an object into a list before the upgrade, the original JSON export is the best source of that distinction.
 
 ### Moving a site with a WordPress XML export
+
+Install Widgets Bundle 2 before importing pages with manual Post Loop selections. Include **every selected and excluded post** in the same file. Page Builder can then update matching public post and page numbers together, even when some keep their original number. The order stays the same. Test the result in both the editor and the published view.
+
+If a selection is incomplete or ambiguous, the whole list can retain its old numbers. Check included and excluded posts together on staging. Re-select them if the destination already had a page with that number, or if a query also uses a parent or a specific page ID. Check taxonomy and author filters separately.
 
 Install Widgets Bundle 2 before importing if a Button or another built-in widget uses **Select Content**. Include the linked pages and posts in the same XML file. When WordPress assigns a new number to a newly imported public post or page, the widget can follow it. This works in Classic layouts, nested Layout Builders, Layout blocks and standalone widget blocks. The title, button label and any numbers typed into paragraphs stay as written.
 
