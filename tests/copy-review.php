@@ -7,6 +7,7 @@ use SiteOrigin\Panels\CopyTable;
 use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\Portable;
 use SiteOrigin\Panels\Rollback;
 use SiteOrigin\Panels\Tools;
 use SiteOrigin\Widgets\SavedCopies;
@@ -113,15 +114,23 @@ try {
 	$unrelated['widgets'][0]['panels_data'] = 'belongs to the extension';
 	$unrelatedId                            = $build( $node['innerHTML'], $unrelated );
 
-	$changed = $build( str_replace( $node['innerHTML'], '<div class="so-content"><p>Different text.</p></div>', $saved ) );
-	$empty   = $build( '', Layout::emptyLayout() );
-	$pattern = $build( $old, null, 'wp_block' );
-	$paired  = $build( $button . $group );
-	$escaped = $build( $old . '<pre>&lt;!-- wp:sowb/button /--&gt;</pre>' );
-	$archive = $build( $button, $doc );
-	$clean   = $build( $native );
-	$skip    = $build( $old );
-	$blocked = $build( $saved );
+	$changed      = $build( str_replace( $node['innerHTML'], '<div class="so-content"><p>Different text.</p></div>', $saved ) );
+	$empty        = $build( '', Layout::emptyLayout() );
+	$pattern      = $build( $old, null, 'wp_block' );
+	$paired       = $build( $button . $group );
+	$escaped      = $build( $old . '<pre>&lt;!-- wp:sowb/button /--&gt;</pre>' );
+	$archive      = $build( $button, $doc );
+	$clean        = $build( $native );
+	$skip         = $build( $old );
+	$blocked      = $build( $saved );
+	$placeholders = array();
+	foreach ( array( '<p>&nbsp;<br></p>', '<p>&#160;&#x200B;</p>', "<div>\u{FEFF}\u{202f}</div>", '<!-- <img src="/pending.jpg"> -->' ) as $markup ) {
+		$placeholders[] = $build( '<div class="so-content">' . $markup . '</div>', $doc );
+	}
+	$readable = array();
+	foreach ( array( '<p>0</p>', '<p>&lt;img&gt;</p>', '<p>عربي</p>', '<img src="/coast.jpg">', '<hr>' ) as $markup ) {
+		$readable[] = $build( '<div class="so-content">' . $markup . '</div>', $doc );
+	}
 	wp_trash_post( $skip );
 	$deny = static function ( $caps, $cap, $user, $args ) use ( $blocked ) {
 		if ( $cap === 'edit_post' && (int) ( $args[0] ?? 0 ) === $blocked ) {
@@ -216,6 +225,34 @@ try {
 		remove_filter( 'siteorigin_panels_portable_widget', $extension, 10 );
 	}
 	$expect( false !== strpos( $both['innerHTML'], 'Open until 6' ), 'The initial provider supplied static HTML.' );
+	$placeholder = static function ( $html, $class ) {
+		return $class === 'Example_Opening_Hours' ? '<p>&nbsp;<br></p>' : $html;
+	};
+	add_filter( 'siteorigin_panels_portable_widget', $placeholder, 10, 2 );
+	try {
+		foreach ( array( $build( $both['innerHTML'], $pair ), $build( serialize_block( $both ) ), $build( $native . $saved . serialize_block( $deep ) ) ) as $id ) {
+			$unchanged = Documents::read( $id );
+			$refresh   = Conversion::run( $id, 'refresh', true );
+			$expect( is_wp_error( $refresh ) && Documents::read( $id ) === $unchanged, 'A blank placeholder must not replace a readable widget beside its neighbor.' );
+		}
+	} finally {
+		remove_filter( 'siteorigin_panels_portable_widget', $placeholder, 10 );
+	}
+	foreach ( $placeholders as $id ) {
+		$expect( $rows[ $id ]['status'] === 'missing' && 1 === $rows[ $id ]['missing'], 'Formatting characters and commented-out media are not a readable copy.' );
+	}
+	foreach ( $readable as $id ) {
+		$expect( $rows[ $id ]['status'] === 'present', 'Do not discard visible text, character references or media-only content.' );
+	}
+	$expect( Portable::refreshNotice( $both['innerHTML'], str_replace( 'Open until 6', 'Open until 5', $both['innerHTML'] ) ) === '', 'Updating an existing readable fragment should be allowed.' );
+	$section    = '<div class="so-content-item" style="padding:1em">';
+	$prior_copy = '<div class="so-content">' . $section . 'Hours</div>' . $section . '&nbsp;</div></div>';
+	$swapped    = '<div class="so-content">' . $section . '&nbsp;</div>' . $section . 'News</div></div>';
+	$expect( Portable::refreshNotice( $prior_copy, $swapped ) !== '', 'A newly readable section cannot mask a blank replacement in the same layout.' );
+	$expect( Portable::refreshNotice( $prior_copy, str_replace( 'Hours', 'Events</div>' . $section . 'Hours', $prior_copy ) ) === '', 'A newly available widget can precede a readable neighbor.' );
+	foreach ( array( '<span title="<img>"></span>', '<script>var markup = "<img>";</script>', '<style>/* <hr> */</style>', '<img-placeholder></img-placeholder>' ) as $fragment ) {
+		$expect( ! Portable::hasContent( $fragment ), 'Inactive markup is not a media item.' );
+	}
 	$partial = array(
 		$build( $both['innerHTML'], $pair ),
 		$build( serialize_block( $both ) ),

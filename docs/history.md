@@ -222,6 +222,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 74b67c84, 205380a4 | The widget margin filter lets WooCommerce templates leave spacing to a theme. Disabled gaps omit both Classic stylesheet and inline declarations. Modern must also cancel the default gap in its base CSS. | `tests/renderer-modes.php`, `tests/grid.browser.mjs` |
 | 57471234, ea130004, 07927ccf | Vantage supplies vertical padding for ordinary full-width rows. The pre-measurement fallback replaces only the horizontal offsets. A compact integer padding on the older unpadded stretch mode ended with zero bottom space unless the author specified a third value. | `tests/containers.browser.mjs`, `tests/styles.php` |
 | cb523f7c, Premium 2aa4bfb9 and 414d5ac0 | Premium 1.74 sent `editor_attached` and a numeric source ID. Resolve that request only on the authenticated AJAX action. Apply the same post type, edit rights and widget cleanup as the library picker. | `tests/library.php` |
+| 2d6a12ca, 0209cc58, b58483c6 | A widget provider can return formatting or a nonbreaking space even when its text has disappeared. Check the readable content in each saved section during a refresh, including a nested layout surrounded by other blocks. | `tests/copy-review.php` |
 
 ## Reviewing changes
 

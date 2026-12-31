@@ -94,7 +94,7 @@ If an imported Layout block is incomplete, Page Builder keeps the document as a 
 
 Open **Tools → Page Builder → Check saved copies** as a site administrator. Each batch reads up to 20 candidate posts. The list includes individually editable patterns and templates. It skips revisions, trash, attachments, automatic drafts and posts you cannot edit. It does not inspect widget areas or follow references to a pattern, a query result or another page. Check those separately.
 
-The report checks stored HTML without calling widgets or shortcodes. A copy can be stale even when HTML is present. A page with only a preview in the block attributes can be empty once Page Builder is off.
+The report checks stored HTML without calling widgets or shortcodes. It treats blank spacing, line breaks and commented-out images as missing. Pages containing only an image or playable media can still have a readable copy. A copy can be stale even when HTML is present. A page with only a preview in the block attributes can be empty once Page Builder is off.
 
 Check the captions and links in the WordPress Image and Gallery widgets. A refreshed copy keeps selected, public images in their saved order, including galleries set to shuffle. Attachments on private, password-protected or restricted posts can be left out. Direct audio and video files use browser controls. A hosted video such as Vimeo becomes a link. Check playback in a browser that supports the file format.
 
@@ -153,7 +153,7 @@ Some exports lose the keys that connect columns to rows. **Reconnect columns in 
 
 On a mixed page, choose **Refresh the portable copies** to try a separate draft. Check the draft with the plugins off. Page Builder skips the entire refresh if it finds an incomplete layout, handwritten HTML inside a Layout block or a save filter that would rewrite the document. An empty copy can be intentional inside a Group with visibility rules.
 
-A refresh also checks for missing widget output in copies previously saved by Page Builder 3. If the new copy contains fewer widget sections, check that the original widget plugins are active and try again. This check cannot tell whether the text inside each section is complete. Visibility rules take priority and can intentionally remove content. Check the result while signed out before disabling a plugin.
+A refresh also checks for missing widget output in copies previously saved by Page Builder 3. It stops when a widget section disappears or its visible content is replaced by blank spacing. If that happens, check that the original widget plugins are active and try again. This check cannot tell whether the text inside each section is complete. Visibility rules take priority and can intentionally remove content. Check the result while signed out before disabling a plugin.
 
 Use the block editor to convert individual Layout blocks. A Gutenberg Group transform may simplify styles and interactive widgets, so review the result before publishing.
 

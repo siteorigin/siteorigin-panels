@@ -162,7 +162,7 @@ final class CopyReview {
 			++$flags['conditional'];
 		} elseif ( ! $layout['widgets'] && $html === '' ) {
 			++$flags['empty'];
-		} elseif ( $html === '' || ( trim( wp_strip_all_tags( $html ) ) === '' && ! preg_match( '/<(?:img|video|audio|svg|picture|hr)\b/i', $html ) ) ) {
+		} elseif ( ! Portable::hasContent( $html ) ) {
 			++$flags['missing'];
 		} elseif ( ! $matches || ! Portable::recognizes( $html ) ) {
 			++$flags['other'];

@@ -10,10 +10,40 @@ final class Portable {
 		return strpos( $html, '<div class="so-content">' ) === 0 && substr( $html, -6 ) === '</div>';
 	}
 
+	/** Inspect stored HTML without running the content filters or shortcodes. */
+	public static function hasContent( string $html ): bool {
+		// Strip markup first so escaped text such as &lt;img&gt; stays visible.
+		$text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8' );
+		if ( preg_match( '/[^\s\p{Z}\p{Cf}]/u', $text ) ) {
+			return true;
+		}
+		// An image in an HTML comment or another tag's attributes is not media.
+		$html = preg_replace( '@<(script|style)\b[^>]*>.*?</\1\s*>@is', '', $html );
+		return (bool) preg_match( '/<(?:img|video|audio|svg|picture|hr)(?:\s|\/?>)/i', strip_tags( (string) $html, '<img><video><audio><svg><picture><hr>' ) );
+	}
+
+	private static function readableItems( string $html ): array {
+		// Keep the opening tag with its own section, including any inline style.
+		$parts = preg_split( '/(?=<div class="so-content-item")/', $html );
+		return array_filter( $parts, array( self::class, 'hasContent' ) );
+	}
+
 	/** A refresh can update HTML but cannot represent an intentional widget removal. */
 	public static function refreshNotice( string $before, string $after ): string {
-		$item = '<div class="so-content-item"';
-		if ( self::recognizes( trim( $before ) ) && ( $after === '' || substr_count( $after, $item ) < substr_count( $before, $item ) ) ) {
+		if ( $before === $after || ! self::recognizes( trim( $before ) ) ) {
+			return '';
+		}
+		$item  = '<div class="so-content-item"';
+		$delta = substr_count( $after, $item ) - substr_count( $before, $item );
+		$lost  = $after === '' || $delta < 0;
+		if ( ! $lost ) {
+			$old = self::readableItems( $before );
+			$new = self::readableItems( $after );
+			// Inserting new sections can shift positions. When the structure is
+			// unchanged, a newly populated neighbor cannot replace a missing one.
+			$lost = $delta ? count( $new ) < count( $old ) : (bool) array_diff_key( $old, $new );
+		}
+		if ( $lost ) {
 			return __( 'A widget no longer has a readable copy. Check its plugin before removing the existing HTML.', 'siteorigin-panels' );
 		}
 		return '';

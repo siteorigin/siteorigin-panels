@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T07:52:05+00:00\n"
+"POT-Creation-Date: 2026-12-31T07:58:22+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -893,24 +893,24 @@ msgstr ""
 msgid "desaturated-yellow"
 msgstr ""
 
-#: src/EditorRequests.php:30
+#: src/EditorRequests.php:59
 msgid "Open this page again before saving the layout."
 msgstr ""
 
-#: src/EditorRequests.php:35
+#: src/EditorRequests.php:64
 msgid "Another editor changed the page. Review it before saving."
 msgstr ""
 
-#: src/EditorRequests.php:64
+#: src/EditorRequests.php:93
 msgid "You cannot edit this content."
 msgstr ""
 
-#: src/EditorRequests.php:91
+#: src/EditorRequests.php:120
 msgid "Choose a widget and check its settings."
 msgstr ""
 
-#: src/EditorRequests.php:151
-#: src/EditorRequests.php:175
+#: src/EditorRequests.php:180
+#: src/EditorRequests.php:204
 msgid "Choose a valid layout to preview."
 msgstr ""
 
@@ -1606,7 +1606,7 @@ msgstr ""
 msgid "Review widget positions"
 msgstr ""
 
-#: src/Portable.php:17
+#: src/Portable.php:47
 msgid "A widget no longer has a readable copy. Check its plugin before removing the existing HTML."
 msgstr ""
 
