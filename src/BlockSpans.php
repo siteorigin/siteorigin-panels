@@ -347,4 +347,35 @@ final class BlockSpans {
 		}
 		return $text . substr( $body, $cursor );
 	}
+
+	/** Visit only complete saved Layout copies containing an image. Preserve
+	 * surrounding blocks and the exact JSON, including object keys and escapes. */
+	public static function previewImages( string $body, callable $change ): string {
+		$open   = null;
+		$cursor = 0;
+		$result = '';
+		foreach ( self::delimiters( $body ) as $token ) {
+			list( $type, $at, $length ) = $token;
+			if ( ( $open !== null ) !== ( $type === 'closer' ) ) {
+				return $body;
+			}
+			if ( 'opener' === $type ) {
+				$open  = $at;
+				$start = $at + $length;
+			} elseif ( 'closer' === $type ) {
+				$html = substr( $body, $start, $at - $start );
+				if ( false !== stripos( $html, '<img' ) && Portable::recognizes( $html ) ) {
+					$block = parse_blocks( substr( $body, $open, $at + $length - $open ) )[0] ?? array();
+					$attrs = $block['attrs'] ?? array();
+					if ( empty( $block['innerBlocks'] ) && $html === ( $attrs['contentPreview'] ?? null ) &&
+						Layout::complete( Layout::decode( $attrs['panelsData'] ?? null ) ) ) {
+						$result .= substr( $body, $cursor, $start - $cursor ) . $change( $html );
+						$cursor  = $at;
+					}
+				}
+				$open = null;
+			}
+		}
+		return $cursor && null === $open ? $result . substr( $body, $cursor ) : $body;
+	}
 }

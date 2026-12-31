@@ -1,0 +1,70 @@
+<?php
+namespace SiteOrigin\Panels;
+
+/** Unwind's Image format looks at the first raw image before the renderer runs. */
+final class Unwind {
+	private static $images = array();
+
+	public static function pages( $pages, $post ) {
+		if ( ! is_array( $pages ) || ! $post instanceof \WP_Post || 'post' !== $post->post_type ||
+			is_admin() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ||
+			doing_filter( 'get_the_excerpt' ) || false === stripos( $post->post_content, '<img' ) ||
+			'siteorigin-unwind' !== get_template() || 'image' !== get_post_format( $post ) ) {
+			return $pages;
+		}
+
+		// Classic replaces the entire generated copy. Leave imported HTML,
+		// an archived layout or a disabled renderer entirely to the theme.
+		$key = get_current_blog_id() . ':' . $post->ID;
+		if ( 1 === count( $pages ) && reset( $pages ) === $post->post_content && Portable::recognizes( $post->post_content ) &&
+			false !== has_filter( 'the_content', array( Plugin::single(), 'generate_post_content' ) ) &&
+			Layout::complete( Layout::decode( Sources::classic( $post->ID ) ) ) ) {
+			$pages[ key( $pages ) ] = self::defer( $post->post_content, $key );
+			return $pages;
+		}
+
+		if ( ! Sources::hasLayout( $post ) || false === has_filter( 'the_content', 'do_blocks' ) ) {
+			return $pages;
+		}
+		$type = \WP_Block_Type_Registry::get_instance()->get_registered( Editor::BLOCK );
+		if ( ! $type || array( Blocks::single(), 'render_layout_block' ) !== $type->render_callback ) {
+			return $pages;
+		}
+		foreach ( $pages as $index => $page ) {
+			if ( is_string( $page ) && false !== stripos( $page, '<img' ) ) {
+				$pages[ $index ] = BlockSpans::previewImages(
+					$page,
+					static function ( $preview ) use ( $key ) {
+						return self::defer( $preview, $key );
+					}
+				);
+			}
+		}
+		return $pages;
+	}
+
+	/** The theme can keep the next native image. Return our original tags
+	 * before the content filters, even if an extension vetoes rendering. */
+	private static function defer( string $html, string $key ): string {
+		return preg_replace_callback(
+			'/<img\b[^>]*>/i',
+			static function ( $match ) use ( $key ) {
+				if ( ! isset( self::$images[ $key ][ $match[0] ] ) ) {
+					self::$images[ $key ][ $match[0] ] = '<!--sop-unwind-' . wp_generate_uuid4() . '-->';
+				}
+				return self::$images[ $key ][ $match[0] ];
+			},
+			$html
+		);
+	}
+
+	public static function restore( $content ) {
+		if ( is_string( $content ) && false !== strpos( $content, '<!--sop-unwind-' ) ) {
+			$key = get_current_blog_id() . ':' . get_the_ID();
+			if ( isset( self::$images[ $key ] ) ) {
+				return strtr( $content, array_flip( self::$images[ $key ] ) );
+			}
+		}
+		return $content;
+	}
+}
