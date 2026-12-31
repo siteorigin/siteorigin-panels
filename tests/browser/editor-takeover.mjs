@@ -2,9 +2,22 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { cli, localSite } from './editor-cli.mjs';
-import { control, dialog, textbox, apply, post, gutenberg, menu } from './editor-page.mjs';
+import {
+	control,
+	dialog,
+	textbox,
+	apply,
+	post,
+	gutenberg,
+	menu,
+	classic,
+	focused,
+	layout,
+	open,
+	saveClassic,
+} from './editor-page.mjs';
 import { seedGuide, walkingGuide } from './editor-pace.mjs';
-import { session } from './session.mjs';
+import { session, url } from './session.mjs';
 
 /** Use real user IDs and take over the disposable draft through core's
  * own lock API. A single-user Classic install decides at page load
@@ -44,6 +57,10 @@ function competingEditor(t) {
 		),
 	);
 	return {
+		holds(id) {
+			assert.equal(pageId, id);
+			return cli('eval', `echo (int) wp_check_post_lock( ${id} );`) === String(user);
+		},
 		// In older core an author's autosave always updates their own draft
 		// in place. The author taking back a shared draft tests actual
 		// revision creation across all supported WordPress versions.
@@ -202,8 +219,7 @@ export async function checkPostLock(t, shared = false) {
 		'Revision before takeover',
 	);
 
-	// Reopening a locked page is different to losing the lock on an open
-	// page. Only the first case offers the native Take over action.
+	// Reopening a locked page offers the native Take over action.
 	await gutenberg(page, id);
 	const take = actions.getByRole('link', { name: /take over/i });
 	await take.waitFor();
@@ -236,4 +252,97 @@ export async function checkPostLock(t, shared = false) {
 	assert.match(result.content.raw, /After the editor took over/);
 	assert.match(result.content.raw, /Also nearby/);
 	assert.match(result.content.raw, /Back in the editor/);
+}
+
+export async function checkClassicLock(t) {
+	const author = competingEditor(t);
+	const page = await session(t, { viewport: { width: 374, height: 740 } });
+	const data = walkingGuide(18);
+	const id = await seedGuide(page, false, data);
+	const board = classic(page);
+	await board.waitFor();
+	const before = (await post(page, id)).content.raw;
+	const modal = page.locator('#post-lock-dialog .notification-dialog');
+	const token = page.locator('[name="so_panels_autosave_token"]');
+	const draft = () =>
+		page.evaluate(
+			async (id) =>
+				(await wp.apiFetch({ path: '/siteorigin-panels/v3/autosave?postId=' + id })).draft,
+			id,
+		);
+	await page.locator('#title').fill('Local page title');
+	const posts = [];
+	page.on('request', (request) => {
+		if (request.method() !== 'POST') return;
+		const url = decodeURIComponent(request.url());
+		if (url.includes('/siteorigin-panels/v3/autosave')) posts.push('private');
+		if (url.includes('/wp-admin/post.php')) posts.push('parent');
+	});
+	await delayValidation(page, board, async () => {
+		author.take(id);
+		await page.evaluate(() => wp.heartbeat.connectNow());
+		await page.locator('#post-lock-dialog.saved').waitFor({ state: 'attached' });
+	});
+	const button = control(modal, 'Download edited layout');
+	await button.waitFor();
+	await modal.locator('.wp-tab-first').focus();
+	await page.keyboard.press('Tab');
+	await focused(button);
+	assert.ok(
+		await button.evaluate((node) => {
+			const rect = node.getBoundingClientRect();
+			return rect.left >= 0 && rect.right <= window.innerWidth;
+		}),
+		'The recovery action stays inside a narrow screen',
+	);
+	const file = await backup(page, modal, data.widgets.length);
+	await token.waitFor({ state: 'attached' });
+	const saved = await draft();
+	assert.equal(saved.token, await token.inputValue());
+	assert.deepEqual(saved.panelsData, await layout(page));
+	assert.deepEqual(saved.panelsData, JSON.parse(file.toString('utf8')));
+	assert.deepEqual(posts, ['private']);
+	assert.equal((await post(page, id)).content.raw, before);
+	assert.equal((await post(page, id)).title.raw, 'Builder browser test');
+
+	// A form already submitted by the browser can reach the server after
+	// takeover. Send the actual post form with its own session and nonces.
+	const form = await page
+		.locator('form#post')
+		.evaluate((node) =>
+			Object.fromEntries(
+				[...new FormData(node)].filter(([, value]) => typeof value === 'string'),
+			),
+		);
+	assert.equal(form.action, 'editpost');
+	assert.equal(form.post_ID, String(id));
+	assert.equal(form.post_title, 'Local page title');
+	assert.ok(form._wpnonce && form._sopanels_nonce && form.so_panels_document_version);
+	assert.ok(form.panels_data.includes('After the editor took over'));
+	assert.ok(author.holds(id));
+	const delayed = await page.request.post(url('wp-admin/post.php'), { form, maxRedirects: 0 });
+	assert.equal(delayed.status(), 409);
+	assert.ok(author.holds(id));
+	assert.equal((await post(page, id)).title.raw, 'Builder browser test');
+	assert.equal((await post(page, id)).content.raw, before);
+	assert.equal((await draft()).token, saved.token);
+	// Reopening a locked draft offers WordPress's own Take over link.
+	// Only after the author takes control do they restore and commit it.
+	await open(page, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+	const take = modal.getByRole('link', { name: /take over/i });
+	await take.waitFor();
+	assert.equal(await modal.locator('.sop-lock-recovery').count(), 0);
+	await Promise.all([
+		page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame()),
+		take.click(),
+	]);
+	await board.waitFor();
+	await control(board, 'Restore layout').click();
+	await board.locator('.sop-card-main').filter({ hasText: late }).waitFor();
+	assert.deepEqual(posts, ['private']);
+	assert.equal(await saveClassic(page), id);
+	await board.waitFor();
+	assert.equal(await draft(), null);
+	assert.equal((await post(page, id)).status, 'draft');
+	assert.ok((await layout(page)).widgets.some((widget) => widget.title === late));
 }

@@ -1,6 +1,8 @@
 import { accountId, config, endpoint } from './config.ts';
 import { editorLocale } from './locale.ts';
 import { readStored, recoveryLayout, write, type Layout } from './layout.ts';
+import type { LayoutOrder } from './collections.ts';
+import { postLockDialog } from './session.ts';
 import type { Commands } from './builder.tsx';
 import { Recovery, type Receipt, type Copy, type RecoveryView } from './recovery.ts';
 import { downloadSource } from './transfer.ts';
@@ -34,8 +36,12 @@ export function useRecovery(
 	enabled: boolean,
 	original: unknown,
 	paused: boolean,
+	taken: boolean,
 ) {
 	const [view, update] = useState<RecoveryView>({ kind: 'idle' });
+	const [late, offer] = useState(false);
+	const latest = useRef<Layout | undefined>(undefined);
+	const order = useRef<LayoutOrder | undefined>(undefined);
 	const session = useRef<Recovery | null>(null);
 	useEffect(() => {
 		const form = container.closest('form');
@@ -69,6 +75,8 @@ export function useRecovery(
 				request = undefined;
 			}
 		}
+		const saved = readStored(original, container.dataset.soOrder);
+		order.current = saved.order;
 		const worker = new Recovery(
 			{
 				load: () => send<Copy | null>('GET'),
@@ -83,7 +91,7 @@ export function useRecovery(
 				update,
 				setToken: (token) => tokenField(container, token),
 			},
-			write(readStored(original, container.dataset.soOrder)),
+			write(saved),
 		);
 		session.current = worker;
 		void worker.load();
@@ -106,9 +114,22 @@ export function useRecovery(
 		};
 	}, []);
 	useEffect(() => session.current?.pause(paused), [paused]);
+	useEffect(() => {
+		if (!taken) offer(false);
+		else if (session.current?.expedite()) offer(true);
+	}, [taken]);
 	return {
 		view,
-		change: (value: Layout) => session.current?.change(value),
+		late,
+		source: () => latest.current,
+		order: order.current,
+		change: (value: Layout) => {
+			const worker = session.current;
+			if (!worker) return;
+			latest.current = value;
+			worker.change(value);
+			if ((taken || postLockDialog(container)) && worker.expedite()) offer(true);
+		},
 		use: (copy: Copy, restore: Commands['restore']) =>
 			session.current?.accept(copy, (data) => restore(data, copy.order)),
 		discard: (copy: Copy) => session.current?.discard(copy),

@@ -40,6 +40,15 @@ function submitsPost(event: Event, form: HTMLFormElement) {
 	);
 }
 
+/** Classic keeps the hidden class when jQuery shows a takeover notice.
+ * An already locked post opens with the same dialog visible from PHP. */
+export function postLockDialog(host: Element) {
+	const dialog = host.ownerDocument.getElementById('post-lock-dialog');
+	if (!dialog || dialog.hidden || (dialog.classList.contains('hidden') && !dialog.style.display))
+		return null;
+	return getComputedStyle(dialog).display === 'none' ? null : dialog;
+}
+
 /**
  * Core renews its own form token when another author signs in. If that
  * happens without a corresponding layout token, a successful post submission
@@ -51,6 +60,7 @@ export function usePostSession(
 	source: HTMLTextAreaElement | HTMLInputElement | null | undefined,
 ) {
 	const [blocked, report] = wp.element.useState(false);
+	const [taken, takeover] = wp.element.useState(false);
 	const warning = wp.element.useRef<HTMLDivElement>(null);
 	wp.element.useLayoutEffect(() => {
 		if (!form || !source || source.name !== 'panels_data') return;
@@ -90,6 +100,8 @@ export function usePostSession(
 		wp.hooks.addAction('heartbeat.tick', name, (packet: Record<string, unknown>) => {
 			if (!requested || !current()) return;
 			requested = false;
+			const lock = packet?.['wp-refresh-post-lock'];
+			if (record(lock) && (lock.lock_error || lock.new_lock)) takeover(!!lock.lock_error);
 			const refresh = packet?.[key];
 			if (!record(refresh)) return;
 			const next = refresh.replace;
@@ -104,9 +116,15 @@ export function usePostSession(
 			report(unavailable);
 		});
 		const protect = (event: Event) => {
-			if (!unavailable || source.disabled || !current() || !submitsPost(event, form)) return;
+			if (source.disabled || !current() || !submitsPost(event, form)) return;
+			const lock = postLockDialog(form);
+			if (!unavailable && !lock) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
+			if (lock) {
+				lock.querySelector<HTMLElement>('.wp-tab-first')?.focus();
+				return;
+			}
 			if (
 				document.activeElement instanceof HTMLElement &&
 				document.activeElement !== warning.current
@@ -123,5 +141,5 @@ export function usePostSession(
 			form.removeEventListener('submit', protect, true);
 		};
 	}, [form, source]);
-	return { blocked, warning };
+	return { blocked, warning, taken };
 }

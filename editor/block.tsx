@@ -5,7 +5,7 @@ import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
 import { needsSaveReview } from './block-save.ts';
-import { LockedBlockBackup } from './recovery-download.tsx';
+import { LockedBlockBackup, postLockMessage } from './recovery-download.tsx';
 import { legacyButtonParagraphs } from './block-fallback.ts';
 import { codeEdits, copyOrder, menuAttributes, menuSource } from './copy-order.ts';
 import { layoutLabel } from './block-label.ts';
@@ -249,12 +249,7 @@ function LayoutBlock({
 		// after Heartbeat has saved its last server revision.
 		if (samePage && editor?.isPostLocked?.()) {
 			if (editor.isEditedPostDirty?.()) setLateEdit(postId);
-			throw new Error(
-				wp.i18n.__(
-					'Someone else is editing this post. Your changes are still in this editor.',
-					'siteorigin-panels',
-				),
-			);
+			throw new Error(postLockMessage());
 		}
 		if (
 			publicTransition ||

@@ -29,6 +29,7 @@ export class Recovery {
 	private ready = false;
 	private offer: Copy | null = null;
 	private pending: Layout | null = null;
+	private immediate = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	private first = 0;
 	private last = 0;
@@ -94,6 +95,15 @@ export class Recovery {
 		}
 	}
 
+	/** Heartbeat may tell the author to exit immediately. Shorten the
+	 * debounce only. The per-user token and every pause still apply. */
+	expedite() {
+		if (this.stopped || !this.pending) return false;
+		this.immediate = true;
+		this.schedule();
+		return true;
+	}
+
 	accept(copy: Copy, apply: (layout: Layout) => boolean): boolean {
 		if (
 			this.stopped ||
@@ -106,6 +116,7 @@ export class Recovery {
 		// Applying a copy creates a normal, undoable editor change. It is
 		// already persisted, so there is no reason to post the same data again.
 		this.pending = null;
+		this.immediate = false;
 		this.confirm(copy.token);
 		this.storage.update({ kind: 'saved', modified: copy.modified });
 		return true;
@@ -162,7 +173,7 @@ export class Recovery {
 			this.offer
 		)
 			return;
-		const due = Math.min(this.first + 30000, this.last + 5000);
+		const due = this.immediate ? 0 : Math.min(this.first + 30000, this.last + 5000);
 		this.timer = setTimeout(() => void this.flush(), Math.max(0, due - Date.now()));
 	}
 
@@ -176,6 +187,7 @@ export class Recovery {
 		const layout = this.pending;
 		if (!layout || this.stopped || this.paused || this.busy || this.offer) return;
 		this.pending = null;
+		this.immediate = false;
 		this.busy = true;
 		try {
 			if (JSON.stringify(layout) === this.original) {

@@ -16,8 +16,9 @@ import { installDetach } from './block-detach.ts';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config, inEditorCanvas } from './config.ts';
-import { followFormRefresh, usePostSession } from './session.ts';
+import { followFormRefresh, postLockDialog, usePostSession } from './session.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
+import { LockBackup, postLockMessage } from './recovery-download.tsx';
 import { guardChanges } from './unsaved.ts';
 import { retainPane } from './controls.ts';
 import { fieldPortal } from './field-portals.tsx';
@@ -181,6 +182,7 @@ function saveForm(form: HTMLFormElement, home: boolean, quickLink: boolean) {
 		form.requestSubmit();
 		return;
 	}
+	if (postLockDialog(form)) throw Error(postLockMessage());
 	// Never substitute Publish for a disabled Save Draft. Only Update is safe
 	// when a post is already published, scheduled or private.
 	const original = form.querySelector<HTMLInputElement>('#original_post_status')?.value;
@@ -438,6 +440,7 @@ function initialize(container: HTMLElement, options: Options) {
 			isPost && loaded !== 'locked' && !home && !pane,
 			initial,
 			session.blocked,
+			session.taken,
 		);
 		const notice = session.blocked ? (
 			source &&
@@ -451,6 +454,8 @@ function initialize(container: HTMLElement, options: Options) {
 					</Message>
 				</div>
 			)
+		) : recovery.late ? (
+			<LockBackup classic source={recovery.source} order={recovery.order} />
 		) : isPost ? (
 			<RecoveryNotice
 				worker={recovery}

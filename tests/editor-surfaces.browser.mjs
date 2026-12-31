@@ -13,7 +13,7 @@ import {
 	checkPatternCopy,
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
-import { checkPostLock } from './browser/editor-takeover.mjs';
+import { checkPostLock, checkClassicLock } from './browser/editor-takeover.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
@@ -123,6 +123,11 @@ if (process.env.WP_TEST_EDITOR_ISOLATION === '1')
 	);
 
 if (process.env.WP_TEST_EDITOR_LOCK === '1') {
+	test(
+		'Classic keeps recovery private when another editor takes over during Apply and save',
+		{ skip, timeout: 120000 },
+		checkClassicLock,
+	);
 	test(
 		'Gutenberg keeps the native revision and recovers a late layout after another editor takes over',
 		{ skip, timeout: 120000 },

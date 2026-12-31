@@ -262,6 +262,21 @@
 .sop .sop-recovery .sop-actions {
 	margin-block-start: 8px;
 }
+.sop-lock-recovery .button {
+	max-inline-size: 100%;
+	block-size: auto;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+/* Core centers its 450px Classic lock dialog with a negative margin.
+   Keep both the recovery file and Take over reachable on phones. */
+@media (max-width: 482px) {
+	#post-lock-dialog .notification-dialog {
+		inset-inline: 0;
+		margin-inline: auto;
+		width: calc(100% - 32px);
+	}
+}
 .sop .sop-message--error {
 	background: #fcf1ee;
 	color: #8e2929;

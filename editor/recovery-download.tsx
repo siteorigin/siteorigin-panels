@@ -4,6 +4,13 @@ import { postNumber, useAudience } from './context.ts';
 import { recoveryLayout, type Layout } from './layout.ts';
 import { downloadSource } from './transfer.ts';
 
+export function postLockMessage() {
+	return wp.i18n.__(
+		'Someone else is editing this post. Your changes are still in this editor.',
+		'siteorigin-panels',
+	);
+}
+
 type Backup = {
 	source: () => Layout | null | undefined;
 	order?: LayoutOrder;
@@ -36,8 +43,10 @@ export function EditedLayout({ source, order, audience }: Backup) {
 		}
 		downloadSource(JSON.stringify(data, null, 2), 'siteorigin-edited-layout');
 	}
+	// WebKit can skip ordinary buttons when tabbing from the lock message.
+	// Keep this action in the normal sequential order on those setups.
 	return (
-		<button type="button" className="button button-secondary" onClick={download}>
+		<button type="button" tabIndex={0} className="button button-secondary" onClick={download}>
 			{wp.i18n.__('Download edited layout', 'siteorigin-panels')}
 		</button>
 	);

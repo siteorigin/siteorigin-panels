@@ -89,6 +89,34 @@ test('A temporary account switch pauses queued writes and preserves the latest c
 	assert.equal(token(), '');
 });
 
+test('Losing the edit lock advances only pending writes, without skipping the recovery token check', async (t) => {
+	const lookup = Promise.withResolvers();
+	const { client, calls, tick, token } = fixture(t, { load: () => lookup.promise });
+	const checking = client.load();
+	assert.equal(client.expedite(), false);
+	client.change(first);
+	assert.equal(client.expedite(), true);
+	await tick(5);
+	assert.deepEqual(calls, []);
+	lookup.resolve(null);
+	await checking;
+	await tick(1);
+	assert.deepEqual(calls, [['save', first, '']]);
+	const prior = token();
+	client.pause(true);
+	client.change(second);
+	assert.equal(client.expedite(), true);
+	await tick(10000);
+	assert.equal(calls.length, 1);
+	client.pause(false);
+	await tick(1);
+	assert.deepEqual(calls[1], ['save', second, prior]);
+	assert.equal(client.expedite(), false);
+	client.change(first);
+	await tick(4500);
+	assert.equal(calls.length, 2);
+});
+
 test('A paused tab cannot restore or discard an unresolved offer', async (t) => {
 	const { client, calls, tick, view } = fixture(t, { load: async () => previous });
 	await client.load();
