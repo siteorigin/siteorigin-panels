@@ -18,6 +18,70 @@ final class VisibilityShortcodes {
 		$this->live = $live;
 	}
 
+	/** Decode only a quote at the edge. Never decode a role name or body. */
+	private static function delimiters( string $value ): string {
+		$mark = '(?:&[a-zA-Z0-9#]{2,12};|[“”‘’])';
+		return (string) preg_replace_callback(
+			'~^' . $mark . '|' . $mark . '$~uD',
+			static function ( $match ) {
+				$quote = html_entity_decode( $match[0], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				if ( in_array( $quote, array( '"', '“', '”' ), true ) ) {
+					return '"';
+				}
+				return in_array( $quote, array( "'", '‘', '’' ), true ) ? "'" : $match[0];
+			},
+			$value
+		);
+	}
+
+	/**
+	 * Core escapes widget titles before expanding their shortcodes. Premium 1
+	 * compares the login state literally, so a quoted "in" can pass as an
+	 * unknown value. Only repair the original handler on a builder document.
+	 */
+	public static function legacyAttributes( $values, $defaults, $raw ) {
+		$owner = $GLOBALS['shortcode_tags']['toggle_visibility'] ?? null;
+		if ( ! is_array( $values ) || ! is_array( $raw ) || ! is_array( $owner ) || 'shortcode' !== ( $owner[1] ?? null ) ||
+			! ( ( $owner[0] ?? null ) instanceof \SiteOrigin_Premium_Plugin_Toggle_Visibility ) ) {
+			return $values;
+		}
+		$verified = false;
+		foreach ( array( 'logged', 'display', 'roles' ) as $key ) {
+			$value = $raw[ $key ] ?? null;
+			if ( ! is_string( $value ) || $value !== ( $values[ $key ] ?? null ) || '' === $value ) {
+				continue;
+			}
+			$value = self::delimiters( $value );
+			$quote = $value[0] ?? '';
+			if ( '"' !== $quote && "'" !== $quote ) {
+				continue;
+			}
+			if ( ! $verified && ! isset( $GLOBALS['siteorigin_panels_current_post'] ) && ! Sources::owns( $GLOBALS['post'] ?? null ) ) {
+				return $values;
+			}
+			$verified = true;
+			$value    = substr( $value, 1 );
+			if ( 'roles' === $key && substr( $value, -1 ) !== $quote ) {
+				// shortcode_parse_atts splits an escaped, space-separated list
+				// into the named first role and adjacent positional arguments.
+				$start = array_search( $key, array_keys( $raw ), true );
+				foreach ( array_slice( $raw, $start + 1, null, true ) as $name => $part ) {
+					if ( ! is_int( $name ) || ! is_string( $part ) || ',' !== substr( $value, -1 ) ) {
+						break;
+					}
+					$value .= ' ' . self::delimiters( $part );
+					if ( substr( $value, -1 ) === $quote ) {
+						break;
+					}
+				}
+			}
+			if ( substr( $value, -1 ) === $quote ) {
+				$values[ $key ] = substr( $value, 0, -1 );
+			}
+		}
+		return $values;
+	}
+
 	/** An unrelated plugin may have registered a tag with the same name. */
 	private static function independent(): bool {
 		$owner = $GLOBALS['shortcode_tags']['toggle_visibility'] ?? null;
