@@ -8,7 +8,17 @@ import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { cli, localSite } from './editor-cli.mjs';
 import { session } from './session.mjs';
-import { apply, blockName, control, dialog, gutenberg, open, textbox } from './editor-page.mjs';
+import {
+	apply,
+	blockName,
+	control,
+	dialog,
+	getBlocks,
+	gutenberg,
+	open,
+	saveBlock,
+	textbox,
+} from './editor-page.mjs';
 
 const collection = {
 	wp_template: '/wp/v2/templates',
@@ -184,6 +194,11 @@ async function change(page, record, index, previous, next, mode = 'board') {
 	}
 	await apply(page);
 	// No layout response, timer or reopened dialog between Apply and Save.
+	await saveSite(page, record);
+	await assertSaved(page, record, next);
+}
+
+async function saveSite(page, record) {
 	await page.keyboard.press(command);
 	await page.waitForFunction(({ type, id }) => {
 		const editor = wp.data.select('core/editor');
@@ -194,7 +209,6 @@ async function change(page, record, index, previous, next, mode = 'board') {
 			!entities.hasEditsForEntityRecord('postType', type, id)
 		);
 	}, record);
-	await assertSaved(page, record, next);
 }
 
 async function editOriginal(page, template, record, wrapper) {
@@ -456,6 +470,188 @@ export async function checkSiteEditor(t) {
 			previews.every(([, id]) => [0, entry.id, pattern.id].includes(id)),
 			'Never send a template slug as a post ID',
 		);
+	} finally {
+		await fixture.remove();
+	}
+}
+
+/** Exercise the pattern thumbnail and its keyboard activation, not just
+ * the block pattern catalog returned by WordPress. */
+export async function checkPatternInserter(t) {
+	assert.ok(localSite('').theme, 'Use a disposable local block theme site');
+	const page = await session(t, { reducedMotion: 'reduce' });
+	await gutenberg(page);
+	const fixture = editorRecords(page);
+	try {
+		const record = await fixture.add('page', 'Coastal journal', [
+			['core/paragraph', { content: 'Read the tide tables.' }],
+		]);
+		const board = await gutenberg(page, record.id);
+		await control(page, 'Block Inserter').first().click();
+		await page.getByRole('tab', { name: 'Patterns', exact: true }).click();
+		await page.getByRole('tab', { name: 'SiteOrigin', exact: true }).click();
+		const thumbnail = page.getByRole('option', { name: 'Editorial feature', exact: true });
+		const frame = thumbnail.frameLocator('iframe').first();
+		await frame
+			.frameLocator('iframe.sop-frame')
+			.getByText('A quieter coast', { exact: true })
+			.waitFor();
+		assert.equal(await frame.locator('.sop-preview-edit').count(), 0);
+		assert.equal((await getBlocks(page)).length, 1, 'The thumbnail changed the document');
+		await thumbnail.press('Enter');
+		await board.waitFor();
+		const close = control(page, 'Close Block Inserter');
+		if (await close.isVisible()) await close.click();
+		if (await board.locator('.sop-preview-edit').count())
+			await board.locator('.sop-preview-edit').click();
+		await board.locator('.sop-card-main').first().click();
+		await textbox(page, 'Title').fill('At the harbour');
+		await apply(page);
+		assert.equal(await saveBlock(page), record.id);
+		await gutenberg(page, record.id);
+		await board.waitFor();
+		const entries = await getBlocks(page);
+		assert.deepEqual(
+			entries.map((block) => block.name),
+			['core/paragraph', blockName],
+		);
+		assert.ok(entries.every((block) => block.isValid));
+		assert.match(entries[0].originalContent, /Read the tide tables/);
+		const attrs = entries[1].attributes;
+		assert.equal(attrs.metadata.patternName, 'siteorigin-panels/feature');
+		assert.equal(attrs.panelsData.widgets[0].title, 'At the harbour');
+		assert.match(attrs.soFallback, /At the harbour/);
+		assert.match(attrs.soFallback, /A quieter coast/);
+	} finally {
+		await fixture.remove();
+	}
+}
+
+/** The page is published briefly on loopback only. The three hidden
+ * branches must not remove the page content or overwrite shared records. */
+export async function checkSiteVisibility(t) {
+	const site = localSite('');
+	assert.ok(site.theme, 'Use a disposable local block theme site');
+	const page = await session(t, { reducedMotion: 'reduce' });
+	await gutenberg(page);
+	await page.addLocatorHandler(
+		page.locator('.components-modal__screen-overlay .components-guide:visible').first(),
+		() => page.keyboard.press('Escape'),
+	);
+	const fixture = editorRecords(page);
+	const read = (record) =>
+		page.evaluate((path) => wp.apiFetch({ path: path + '?context=edit' }), record.path);
+	try {
+		const part = await fixture.add('wp_template_part', 'Bay header', [layout('Coastal map')], {
+			area: 'header',
+		});
+		const pattern = await fixture.add('wp_block', 'Shared journey', [layout('Last crossing')]);
+		const [name, attrs] = layout('Station entrance');
+		const extra = { notes: {}, flags: { 0: 'West' }, links: [] };
+		const imported = await page.evaluate(
+			async (source) => {
+				const result = await wp.apiFetch({
+					path: '/siteorigin-panels/v3/library/import',
+					method: 'POST',
+					data: { postId: wp.data.select('core/editor').getCurrentPostId(), source },
+				});
+				return result.panelsData;
+			},
+			JSON.stringify({ ...attrs.panelsData, extra }),
+		);
+		assert.deepEqual(imported.extra, extra);
+		const template = await fixture.add('wp_template', 'Bay directions', [
+			['core/template-part', { slug: part.slug, theme: part.theme, area: 'header' }],
+			[name, { ...attrs, panelsData: imported }],
+			['core/post-content', {}],
+			['core/group', {}, [['core/block', { ref: pattern.id }]]],
+		]);
+		const entry = await fixture.add('page', 'Bay route', [layout('Day tickets')], {
+			template: template.slug,
+			status: 'publish',
+		});
+		const original = [];
+		for (const record of [entry, part, pattern]) original.push(await read(record));
+		const { link } = original[0];
+		assert.equal(new URL(link).origin, new URL(site.url).origin);
+		async function publicView(visible) {
+			const response = await fetch(link, { redirect: 'error' });
+			assert.equal(response.status, 200);
+			const html = await response.text();
+			assert.ok(html.includes('Day tickets'));
+			for (const marker of ['Coastal map', 'Station entrance', 'Last crossing'])
+				assert.equal(html.includes(marker), visible, marker);
+		}
+		const names = ['core/template-part', blockName, 'core/group'];
+		async function state(hidden) {
+			await page.waitForFunction(
+				({ names, hidden }) => {
+					const entries = wp.data
+						.select('core/block-editor')
+						.getBlocks()
+						.filter((block) => names.includes(block.name));
+					return (
+						entries.length === names.length &&
+						entries.every(
+							(block) =>
+								(block.attributes.metadata?.blockVisibility === false) === hidden,
+						)
+					);
+				},
+				{ names, hidden },
+			);
+		}
+		async function toggle(hidden) {
+			await state(!hidden);
+			await page.evaluate(
+				({ names, hidden }) => {
+					const store = 'core/block-editor';
+					const entries = wp.data
+						.select(store)
+						.getBlocks()
+						.filter((block) => names.includes(block.name));
+					wp.data.dispatch(store).updateBlockAttributes(
+						entries.map((block) => block.clientId),
+						Object.fromEntries(
+							entries.map(({ clientId, attributes }) => [
+								clientId,
+								{
+									metadata: {
+										...attributes.metadata,
+										blockVisibility: hidden ? false : undefined,
+									},
+								},
+							]),
+						),
+						{ uniqueByBlock: true },
+					);
+				},
+				{ names, hidden },
+			);
+			await state(hidden);
+			await control(page, 'Undo').first().click();
+			await state(!hidden);
+			await control(page, 'Redo').first().click();
+			await state(hidden);
+			await saveSite(page, template);
+			await editSite(page, template);
+			await state(hidden);
+			const saved = await getBlocks(page);
+			assert.ok(saved.every((block) => block.isValid));
+			const direct = saved.find((block) => block.name === name).attributes;
+			assert.equal(direct.panelsData.widgets[0].title, 'Station entrance');
+			assert.deepEqual(direct.panelsData.extra, extra);
+			assert.equal(!!direct.soFallback, !hidden);
+			if (hidden) assert.ok(!direct.contentPreview);
+			else assert.match(direct.soFallback, /Station entrance/);
+			await publicView(!hidden);
+		}
+		await editSite(page, template);
+		await publicView(true);
+		await toggle(true);
+		await toggle(false);
+		for (const [i, record] of [entry, part, pattern].entries())
+			assert.equal((await read(record)).content.raw, original[i].content.raw);
 	} finally {
 		await fixture.remove();
 	}

@@ -7,7 +7,13 @@ import { session, skip } from './browser/session.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
-import { checkSiteEditor, checkSiteOrder, checkThemeFiles } from './browser/editor-site.mjs';
+import {
+	checkPatternInserter,
+	checkSiteEditor,
+	checkSiteOrder,
+	checkSiteVisibility,
+	checkThemeFiles,
+} from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
 import { checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
@@ -235,6 +241,19 @@ if (process.env.WP_TEST_SITE_EDITOR === '1')
 		{ skip, timeout: 180000 },
 		checkSiteEditor,
 	);
+
+if (process.env.WP_TEST_SITE_FLOWS === '1') {
+	test(
+		'Gutenberg pattern inserter previews a layout without editing and accepts the keyboard selection',
+		{ skip, timeout: 90000 },
+		checkPatternInserter,
+	);
+	test(
+		'Site Editor visibility changes survive Undo, Redo and reopen without editing shared records',
+		{ skip, timeout: 125000 },
+		checkSiteVisibility,
+	);
+}
 
 if (process.env.WP_TEST_SITE_FILES === '1')
 	test(
