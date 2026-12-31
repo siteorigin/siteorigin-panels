@@ -2,6 +2,7 @@
 /** Confirm ID collisions on a fresh import without changing existing synced patterns. */
 use SiteOrigin\Panels\ImportedMedia;
 use SiteOrigin\Panels\PatternReferences;
+use SiteOrigin\Panels\PatternReview;
 
 return static function ( callable $expect, callable $block ) {
 	$created = array();
@@ -65,6 +66,32 @@ return static function ( callable $expect, callable $block ) {
 		)
 	);
 	try {
+		// Pattern 72 moved to a number that is also the source of an unrelated design.
+		$checklist = new PatternReview();
+		$checklist->pattern( 71, 94, $ref( 72 ) );
+		$checklist->pattern( 72, 73, $layout );
+		$checklist->pattern( 73, 95, '<p>Native only</p>' );
+		$checklist->pattern( 74, 74, $layout );
+		$checklist->pattern( 75, 96, $ref( 76 ) );
+		$checklist->pattern( 76, 97, $ref( 75 ) );
+		$uses = array(
+			80 => array( 'refs' => array( 71, 71, 72 ) ),
+			81 => array( 'refs' => array( 73, 74, 75, 76, 77 ) ),
+			82 => array( 'refs' => array( 72 ) ),
+		);
+		$expect( array( 80, 82 ) === $checklist->pending( $uses ), 'Flag a host once, including a chain to a moved SiteOrigin pattern.' );
+		$checklist->applied( 80, array( 71 => 94 ) );
+		$checklist->applied( 82, array( 72 => 73 ) );
+		$expect( array( 80 ) === $checklist->pending( $uses ), 'Keep the incomplete host on the checklist.' );
+		$checklist->applied(
+			80,
+			array(
+				71 => 94,
+				72 => 73,
+			)
+		);
+		$expect( array() === $checklist->pending( $uses ), 'Skip native and unchanged numbers and completed hosts.' );
+		$expect( ! PatternReview::screen(), 'The importer notice is never shown in a CLI job.' );
 		$observed  = array();
 		$listeners = array();
 		foreach ( array( 5, 20, 21, 30 ) as $priority ) {

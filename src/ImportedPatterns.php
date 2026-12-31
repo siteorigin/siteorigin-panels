@@ -7,6 +7,7 @@ namespace SiteOrigin\Panels;
  */
 final class ImportedPatterns {
 	private $context;
+	private $review;
 	private $created  = array();
 	private $records  = array();
 	private $targets  = array();
@@ -16,6 +17,9 @@ final class ImportedPatterns {
 
 	public function __construct() {
 		$this->context = new EditContext();
+		if ( PatternReview::screen() ) {
+			$this->review = new PatternReview();
+		}
 	}
 
 	public function created( \WP_Post $post ) {
@@ -53,6 +57,9 @@ final class ImportedPatterns {
 
 	/** The metadata pass also sees reused destinations. A second match is ambiguous. */
 	public function record( int $id, int $source, array $item ) {
+		if ( $this->review && 'wp_block' === ( $item['post_type'] ?? null ) && is_string( $item['post_content'] ?? null ) ) {
+			$this->review->pattern( $source, $id, $item['post_content'] );
+		}
 		$record = $this->records[ $id ] ?? null;
 		if ( isset( $this->seen[ $source ] ) || ! $record || $record['source'] !== $source || $record['type'] !== ( $item['post_type'] ?? null ) ) {
 			$this->seen[ $source ] = 0;
@@ -120,13 +127,15 @@ final class ImportedPatterns {
 	}
 
 	public function finish() {
-		if ( ! $this->targets ) {
-			return;
-		}
-		foreach ( $this->records as $id => $record ) {
-			if ( $record['refs'] && $this->context->current() ) {
-				$this->resolve( $id );
+		if ( $this->targets ) {
+			foreach ( $this->records as $id => $record ) {
+				if ( $record['refs'] && $this->context->current() ) {
+					$this->resolve( $id );
+				}
 			}
+		}
+		if ( $this->review ) {
+			$this->review->display( $this->records, $this->context );
 		}
 	}
 
@@ -174,6 +183,9 @@ final class ImportedPatterns {
 					return false;
 				}
 				$this->records[ $id ]['digest'] = hash( 'sha256', $next );
+				if ( $this->review && $this->current( $id ) ) {
+					$this->review->applied( $id, $mapped );
+				}
 			}
 			$this->resolved[ $id ] = 'wp_block' === $record['type'] && ( $used || $record['owned'] ) && $this->current( $id );
 			return $this->resolved[ $id ];

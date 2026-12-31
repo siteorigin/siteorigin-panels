@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T17:15:09+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:24:54+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1596,6 +1596,14 @@ msgstr ""
 
 #: src/NestedPlacement.php:87
 msgid "This nested layout is unreadable. No recovery draft was created."
+msgstr ""
+
+#: src/PatternReview.php:77
+msgid "Check synced patterns before publishing. Some imported references still use the original site’s numbers and may show a different design here."
+msgstr ""
+
+#: src/PatternReview.php:87
+msgid "More items need review. Check the other imported pages and patterns too."
 msgstr ""
 
 #: src/Patterns.php:11
