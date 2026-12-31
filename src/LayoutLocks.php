@@ -11,6 +11,7 @@ final class LayoutLocks extends \WP_REST_Controller {
 	private $filter;
 	private $stale = false;
 	private $saved;
+	private $base;
 
 	const HEADER = 'X-SiteOrigin-Layout-Base';
 
@@ -35,8 +36,16 @@ final class LayoutLocks extends \WP_REST_Controller {
 		if ( ! $post ) {
 			return $response;
 		}
-		if ( null !== $version && strpos( $version, $id . ':' . get_current_user_id() . ':' ) !== 0 ) {
+		$prefix = $id . ':' . get_current_user_id() . ':';
+		if ( null !== $version && strpos( $version, $prefix ) !== 0 ) {
 			return self::changed();
+		}
+		$native = null;
+		if ( $version === $prefix . 'native:raw' ) {
+			// Older HTTP sites lack Web Crypto. Compare the same exact bytes
+			// from this authenticated JSON body and keep them out of the post.
+			$native = $request->get_json_params()['siteoriginNativeBase'] ?? null;
+			unset( $request['siteoriginNativeBase'] );
 		}
 		// For a published post or another author's draft the autosave is
 		// a private revision. It never advances the active page's version.
@@ -60,12 +69,24 @@ final class LayoutLocks extends \WP_REST_Controller {
 		if ( ! $lock ) {
 			// WordPress treats two tabs using the same account as one editor.
 			// Only the active Gutenberg post editor sends this optional hint.
-			if ( ! self::matches( $id, $request ) ) {
+			if ( strpos( $version, $prefix . 'native:' ) === 0 ) {
+				// The tab saved ordinary WordPress content before inserting its
+				// first Layout. Plain saves deliberately issue no Layout token.
+				$prior   = $post->post_content;
+				$matches = $version === $prefix . 'native:raw' ? $native === $prior :
+					$version === $prefix . 'native:' . hash( 'sha256', $prior );
+				if ( ! current_user_can( 'edit_post', $id ) || ! $matches || ! is_string( $body ) ||
+					! Sources::hasLayout( $body ) || Sources::hasLayout( $prior ) ) {
+					return self::changed();
+				}
+				$version = $prefix . Drafts::version( $id );
+			} elseif ( ! self::matches( $id, $version ) ) {
 				return self::changed();
 			}
 			$watch          = new self();
 			$watch->request = $request;
 			$watch->id      = $id;
+			$watch->base    = $version;
 			$watch->filter  = 'rest_pre_insert_' . $post->post_type;
 			add_filter( $watch->filter, array( $watch, 'tag' ), 1, 2 );
 			add_filter( 'wp_insert_post_empty_content', array( $watch, 'recheck' ), PHP_INT_MAX, 2 );
@@ -104,9 +125,9 @@ final class LayoutLocks extends \WP_REST_Controller {
 		return rest_ensure_response( $controller->prepare_item_for_response( $saved, $request ) );
 	}
 
-	private static function matches( $id, $request ): bool {
+	private static function matches( $id, $version ): bool {
 		return current_user_can( 'edit_post', $id ) &&
-			$request->get_header( self::HEADER ) === $id . ':' . get_current_user_id() . ':' . Drafts::version( $id );
+			$version === $id . ':' . get_current_user_id() . ':' . Drafts::version( $id );
 	}
 
 	private static function changed(): \WP_Error {
@@ -136,7 +157,7 @@ final class LayoutLocks extends \WP_REST_Controller {
 		}
 		wp_cache_delete( $this->id, 'posts' );
 		wp_cache_delete( $this->id, 'post_meta' );
-		if ( ! self::matches( $this->id, $this->request ) || EditContext::lockError( $this->id ) ) {
+		if ( ! self::matches( $this->id, $this->base ) || EditContext::lockError( $this->id ) ) {
 			$this->stale = true;
 			return true;
 		}

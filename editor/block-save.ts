@@ -30,10 +30,10 @@ type Write = {
 	path?: string;
 	url?: string;
 	method?: string;
-	data?: { id?: number | string; content?: unknown };
+	data?: { id?: number | string; content?: unknown; siteoriginNativeBase?: string };
 	headers?: Record<string, string>;
 };
-type Result = { id?: number; siteoriginDocumentVersion?: string };
+type Result = { id?: number; content?: { raw?: string }; siteoriginDocumentVersion?: string };
 export type VersionGuard = (
 	request: Write,
 	next: (request: Write) => Promise<Result>,
@@ -73,9 +73,27 @@ export function versionNotice(id: number, conflict: boolean) {
 	else notices?.removeNotice?.(warning(id));
 }
 
+const hasLayout = /<!--\s+wp:siteorigin-panels\/layout-block\s/;
+
+/** Only the first insertion following a plain native save needs this
+ * comparison. Web Crypto is not available on many old HTTP sites. */
+async function nativeVersion(raw: string) {
+	try {
+		if (globalThis.crypto?.subtle) {
+			const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+			return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join(
+				'',
+			);
+		}
+	} catch {
+		// Use the same exact comparison if the browser denies digest access.
+	}
+	return 'raw';
+}
+
 /** WordPress locks are per user. Two tabs belonging to that user may
  * update the same draft, including via the author's autosave endpoint.
- * The server only provides this route on a saved Layout's post screen. */
+ * The server only provides this route on a saved post's own screen. */
 export function guardPostVersion(
 	id: number,
 	path: string,
@@ -83,9 +101,13 @@ export function guardPostVersion(
 	initial: string,
 	saving: () => boolean,
 	notify?: (id: number, conflict: boolean) => void,
+	firstLayout = false,
 ): VersionGuard {
 	const version = /^[a-f0-9]{64}$/;
-	let current = initial;
+	let current: { version: string; first: boolean; raw?: string } = {
+		version: initial,
+		first: firstLayout,
+	};
 	let conflicted = false;
 	return (request, next) => {
 		if (
@@ -94,37 +116,65 @@ export function guardPostVersion(
 			!['PUT', 'POST', 'PATCH'].includes(request.method ?? '') ||
 			typeof request.data?.content !== 'string' ||
 			(request.data.id !== undefined && Number(request.data.id) !== id) ||
-			!version.test(current) ||
+			!version.test(current.version) ||
 			!saving()
 		)
 			return next(request);
 		const base = current;
-		const headers = {
-			...request.headers,
-			'X-SiteOrigin-Layout-Base': [id, user, base].join(':'),
+		if (base.first && !conflicted && !hasLayout.test(request.data.content)) {
+			// Leave native updates completely unmarked. A genuine update to
+			// this post can change the body against which a first insertion
+			// must be checked. Private autosave revisions have another ID.
+			return next(request).then((response) => {
+				const raw = response?.content?.raw;
+				if (
+					current === base &&
+					response?.id === id &&
+					typeof raw === 'string' &&
+					!hasLayout.test(raw)
+				)
+					current = { ...base, raw };
+				return response;
+			});
+		}
+		const write = (token: string) => {
+			const headers = {
+				...request.headers,
+				'X-SiteOrigin-Layout-Base': [id, user, token].join(':'),
+			};
+			const data =
+				token === 'native:raw'
+					? { ...request.data, siteoriginNativeBase: base.raw }
+					: request.data;
+			return next({ ...request, headers, data }).then(
+				(response) => {
+					// A revision has its own ID. A rejected or late save must never
+					// advance our base to a version this tab has not written.
+					if (
+						response?.id !== id ||
+						!version.test(response.siteoriginDocumentVersion ?? '')
+					)
+						return response;
+					const { siteoriginDocumentVersion, ...post } = response;
+					if (current === base && siteoriginDocumentVersion) {
+						current = { version: siteoriginDocumentVersion, first: false };
+						if (conflicted) notify?.(id, false);
+						conflicted = false;
+					}
+					return post;
+				},
+				(error) => {
+					if (current === base && error?.code === 'so_layout_changed') {
+						conflicted = true;
+						notify?.(id, true);
+					}
+					throw error;
+				},
+			);
 		};
-		return next({ ...request, headers }).then(
-			(response) => {
-				// A revision has its own ID. A rejected or late save must never
-				// advance our base to a version this tab has not written.
-				if (response?.id !== id || !version.test(response.siteoriginDocumentVersion ?? ''))
-					return response;
-				const { siteoriginDocumentVersion, ...post } = response;
-				if (current === base && siteoriginDocumentVersion) {
-					current = siteoriginDocumentVersion;
-					if (conflicted) notify?.(id, false);
-					conflicted = false;
-				}
-				return post;
-			},
-			(error) => {
-				if (current === base && error?.code === 'so_layout_changed') {
-					conflicted = true;
-					notify?.(id, true);
-				}
-				throw error;
-			},
-		);
+		return base.raw === undefined
+			? write(base.version)
+			: nativeVersion(base.raw).then((key) => write('native:' + key));
 	};
 }
 

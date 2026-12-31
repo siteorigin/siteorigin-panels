@@ -79,7 +79,7 @@ function unchanged(before, after) {
 }
 
 /** First save on a page with a native paragraph before and after the new Layout. */
-export async function nativePage(t, page) {
+async function nativePage(t, page) {
 	localSite('');
 	await gutenberg(page);
 	await page.evaluate(() => {
@@ -100,6 +100,104 @@ export async function nativePage(t, page) {
 	await page.waitForFunction(() => wp.data.select('core/block-editor').getBlocks().length === 3);
 	await clean(page);
 	return { id, board };
+}
+
+/** The first tab stays open throughout. Its prior native save or autosave
+ * changed the body since load. A newly opened tab then saves a different
+ * widget, with no competing-user lock to warn the first tab. */
+export async function checkFirstGuard(t, insecure = false) {
+	const page = await session(t);
+	const writes = [];
+	page.on('request', (request) => {
+		const url = new URL(request.url());
+		const path = url.searchParams.get('rest_route') ?? url.pathname;
+		if (
+			/\/wp\/v2\/pages\/\d+(?:\/autosaves)?$/.test(path) &&
+			['PUT', 'POST', 'PATCH'].includes(request.method())
+		)
+			writes.push({
+				header: request.headers()['x-siteorigin-layout-base'],
+				prior: request.postDataJSON().siteoriginNativeBase,
+			});
+	});
+	const { id, board } = await nativePage(t, page);
+	const path = '/wp/v2/pages/' + id;
+	await page.evaluate(() => {
+		const first = wp.data.select('core/block-editor').getBlocks()[0];
+		wp.data.dispatch('core/block-editor').updateBlockAttributes(first.clientId, {
+			content: 'Morning crossing. 午前の散歩 — keep this paragraph.',
+		});
+	});
+	if (insecure) await saveBlock(page);
+	else await page.evaluate(() => wp.data.dispatch('core/editor').autosave());
+	const previous = await page.evaluate(
+		async (path) => (await wp.apiFetch({ path: path + '?context=edit' })).content.raw,
+		path,
+	);
+	assert.match(previous, /午前の散歩/);
+	assert.ok(writes.length >= 2 && writes.every((entry) => !entry.header && !entry.prior));
+	const original = await read(page, path);
+	await insertWalk(page, board);
+	if (insecure)
+		await page.evaluate(() => {
+			Object.defineProperty(window.crypto, 'subtle', {
+				value: undefined,
+				configurable: true,
+			});
+		});
+	try {
+		await saveBlock(page);
+	} finally {
+		if (insecure) await page.evaluate(() => delete window.crypto.subtle);
+	}
+	const write = writes.at(-1);
+	assert.match(write.header, insecure ? /:native:raw$/ : /:native:[a-f0-9]{64}$/);
+	assert.equal(write.prior, insecure ? previous : undefined);
+	const first = await read(page, path);
+	assert.deepEqual([first[0], ...first.slice(-2)], original);
+	await clean(page);
+
+	// Resume in the very same tab, without loading a newly issued editor
+	// configuration. The current post must now use its full version.
+	await editWalk(page, board, 'Ridge and beacon');
+	await saveBlock(page);
+	assert.match(writes.at(-1).header, /^\d+:\d+:[a-f0-9]{64}$/);
+	assert.equal(writes.at(-1).prior, undefined);
+	await clean(page);
+	const second = await page.context().newPage();
+	const other = await gutenberg(second, id);
+	await other.waitFor();
+	await editWalk(second, other, 'Return by ferry');
+	await saveBlock(second);
+	const winner = await read(second, path);
+	assert.equal(winner[1].attrs.panelsData.widgets[6].title, 'Return by ferry');
+	unchanged(first[1], winner[1]);
+	assert.deepEqual([winner[0], ...winner.slice(-2)], original);
+	await page.bringToFront();
+	const widget = board.locator('.sop-card-main').nth(5);
+	await widget.click();
+	await textbox(page, 'Title').fill('Head south');
+	await dialog(page).getByRole('checkbox', { name: 'Save all changes now' }).check();
+	const blocked = page.waitForResponse(
+		(response) =>
+			response.status() === 409 && !!response.request().headers()['x-siteorigin-layout-base'],
+	);
+	await apply(page);
+	assert.equal((await (await blocked).json()).code, 'so_layout_changed');
+	await board
+		.getByRole('alert')
+		.filter({ hasText: /Download your edited layouts/ })
+		.waitFor();
+	await widget.filter({ hasText: 'Head south' }).waitFor();
+	await board
+		.locator('xpath=ancestor::*[@data-block][1]')
+		.getByRole('button', { name: 'Download edited layout' })
+		.waitFor();
+	assert.equal(
+		await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+		true,
+	);
+	assert.deepEqual(await read(page, path), winner);
 }
 
 export async function checkFirstDuplicate(t) {

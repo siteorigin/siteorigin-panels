@@ -315,6 +315,63 @@ try {
 	$conflict( $submit( $content( 'Outdated reply' ), $prefix . $issued ) );
 	$direct = $submit( $content( 'Existing integration' ) );
 	$expect( $direct->get_status() === 200 && ! isset( $direct->get_data()['siteoriginDocumentVersion'] ), 'An unmarked REST client changed behavior.' );
+
+	// When an ordinary page gets its first Layout, its last native save
+	// may have changed the initial version. Compare the exact saved body,
+	// including Unicode and line endings, even on sites without Web Crypto.
+	$key       = static function ( $prior ) use ( $prefix ) {
+		return $prefix . 'native:' . hash( 'sha256', $prior );
+	};
+	$rawInsert = static function ( $prior, $query = false ) use ( $prefix, $page, $content ) {
+		$write = new WP_REST_Request( 'PUT', '/wp/v2/pages/' . $page );
+		$write->set_header( 'X-SiteOrigin-Layout-Base', $prefix . 'native:raw' );
+		$write->set_header( 'Content-Type', 'application/json' );
+		$params = array( 'content' => $content( 'Northern view' ) );
+		if ( $query ) {
+			$write->set_query_params( array( 'siteoriginNativeBase' => $prior ) );
+		} else {
+			$params['siteoriginNativeBase'] = $prior;
+		}
+		$write->set_body( wp_json_encode( $params ) );
+		return rest_do_request( $write );
+	};
+	$existing  = get_post_field( 'post_content', $page, 'raw' );
+	$conflict( $submit( $content( 'Existing post' ), $key( $existing ) ) );
+	$conflict( $rawInsert( $existing ) );
+	$native = "<!-- wp:paragraph -->\r\n<p>Décembre 午前の散歩</p>\r\n<!-- /wp:paragraph -->";
+	$plain  = $submit( $native );
+	$expect( $plain->get_status() === 200 && ! isset( $plain->get_data()['siteoriginDocumentVersion'] ), 'Saving a native page unexpectedly issued a token.' );
+	$exact = $plain->get_data()['content']['raw'];
+	$expect( $exact === get_post_field( 'post_content', $page, 'raw' ), 'The saved native response differs from its stored body.' );
+	$conflict( $submit( '<p>Native write</p>', $key( $exact ) ) );
+	$conflict( $submit( $content( 'Wrong source' ), $key( $exact . ' ' ) ) );
+	$conflict( $rawInsert( $exact . ' ' ) );
+	$conflict( $rawInsert( $exact, true ) );
+	$conflict( $rawInsert( array( $exact ) ) );
+	$expect( $exact === get_post_field( 'post_content', $page, 'raw' ), 'A refused first Layout changed native content.' );
+	$filtered = false;
+	$inspect  = static function ( $prepared, $request ) use ( &$filtered ) {
+		$filtered = ! isset( $request['siteoriginNativeBase'] );
+		return $prepared;
+	};
+	add_filter( 'rest_pre_insert_page', $inspect, 15, 2 );
+	$afterRaw = $latest( $rawInsert( $exact ) );
+	remove_filter( 'rest_pre_insert_page', $inspect, 15 );
+	$expect( $filtered, 'Prior native content was forwarded to other post fields.' );
+	$conflict( $rawInsert( $exact ) );
+	$latest( $submit( $native, $afterRaw ) );
+	$fromNative = static function ( $prepared ) use ( &$fromNative, $submit ) {
+		remove_filter( 'rest_pre_insert_page', $fromNative, 17 );
+		$submit( '<p>Newer native correction</p>' );
+		return $prepared;
+	};
+	add_filter( 'rest_pre_insert_page', $fromNative, 17 );
+	$conflict( $submit( $content( 'First insertion' ), $key( $exact ) ) );
+	$corrected = get_post_field( 'post_content', $page, 'raw' );
+	$expect( false !== strpos( $corrected, 'Newer native correction' ), 'A competing native save during widget validation was lost.' );
+	$firstSave = $latest( $submit( $content( 'First insertion' ), $key( $corrected ), '/autosaves' ) );
+	$conflict( $submit( $content( 'Late first insertion' ), $key( $corrected ) ) );
+	$latest( $submit( $content( 'Ordinary follow-up' ), $firstSave ) );
 	wp_update_post(
 		array(
 			'ID'          => $page,

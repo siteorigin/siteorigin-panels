@@ -101,6 +101,7 @@ export type Config = {
 	seo?: { yoast?: boolean; rankMath?: boolean; aioseo?: boolean; seopress?: boolean };
 	documentVersion?: string;
 	postRoute?: string;
+	firstLayout?: boolean;
 	layoutSources?: Record<string, { title: string; external: boolean }>;
 	layoutTabs?: { prebuilt?: string; import?: string };
 	columnCount?: CountLimits;

@@ -685,6 +685,7 @@ wp.domReady(() => {
 						);
 					},
 					versionNotice,
+					config.firstLayout,
 				),
 			);
 		followFormRefresh();

@@ -20,7 +20,11 @@ import {
 	checkBrowserBackup,
 } from './browser/editor-network.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
-import { checkFirstDuplicate, checkFirstSite } from './browser/editor-first-layout.mjs';
+import {
+	checkFirstDuplicate,
+	checkFirstGuard,
+	checkFirstSite,
+} from './browser/editor-first-layout.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
 import {
@@ -147,6 +151,13 @@ if (process.env.WP_TEST_EDITOR_NETWORK === '1') {
 	);
 }
 if (process.env.WP_TEST_EDITOR_LOCK === '1') {
+	for (const insecure of [false, true])
+		test(
+			'A first Layout guards subsequent edits after a native ' +
+				(insecure ? 'save without Web Crypto' : 'autosave'),
+			{ skip, timeout: 120000 },
+			(t) => checkFirstGuard(t, insecure),
+		);
 	test(
 		'Two tabs editing one Gutenberg draft preserve the latest write and recover the other Layout',
 		{ skip, timeout: 120000 },

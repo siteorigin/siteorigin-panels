@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
 	guardPostVersion,
@@ -79,6 +80,124 @@ test('An owner autosave advances the page base, an older response cannot rewind 
 	await earlier;
 	await guard({ ...request, data: { content: '' } }, async (next) => {
 		assert.deepEqual(next.headers, { 'X-SiteOrigin-Layout-Base': '5:3:' + '2'.repeat(64) });
+		return { id: 5 };
+	});
+});
+
+test('A native page waits for an actual Layout before marking writes and remains guarded after removal', async () => {
+	const path = '/wp/v2/pages/5';
+	let saving = true;
+	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), () => saving, undefined, true);
+	const request = { path, method: 'PUT', data: { content: '<p>North</p>' } };
+	const body =
+		'<!-- wp:group -->\n<!--\nwp:siteorigin-panels/layout-block /-->\n<!-- /wp:group -->';
+	const withLayout = { ...request, data: { content: body } };
+	for (const content of [
+		'',
+		'<!-- wp:paragraph --><p>wp:siteorigin-panels/layout-block</p><!-- /wp:paragraph -->',
+		'<!-- wp:siteorigin-panels/layout-block-new /-->',
+		'<!-- wp:block {"ref":34} /-->',
+	]) {
+		const plain = { ...request, data: { content } };
+		await guard(plain, async (sent) => {
+			assert.equal(sent, plain);
+			return { id: 87, content: { raw: content } };
+		});
+	}
+	saving = false;
+	await guard(withLayout, async (sent) => {
+		assert.equal(sent, withLayout);
+		return { id: 5, content: { raw: body } };
+	});
+	saving = true;
+	const key = 'X-SiteOrigin-Layout-Base';
+	for (const answer of [
+		{ id: 5 },
+		{ id: 42, siteoriginDocumentVersion: '3'.repeat(64) },
+		{ id: 5, siteoriginDocumentVersion: 'invalid' },
+		{ id: 5, siteoriginDocumentVersion: '2'.repeat(64) },
+	])
+		await guard(withLayout, async (sent) => {
+			assert.equal(sent.headers[key], '5:7:' + '1'.repeat(64));
+			return answer;
+		});
+	await guard(request, async (sent) => {
+		assert.equal(sent.headers[key], '5:7:' + '2'.repeat(64));
+		return { id: 5 };
+	});
+});
+
+test('First insertion compares the server-confirmed native body and ignores a failed or late native edit', async () => {
+	const path = '/wp/v2/pages/5';
+	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), () => true, undefined, true);
+	const plain = { path, method: 'PUT', data: { content: '<p>Before normalisation</p>' } };
+	const submitted = '<!-- wp:siteorigin-panels/layout-block /-->';
+	const withLayout = { ...plain, data: { content: submitted } };
+	let finish;
+	const late = guard(plain, () => new Promise((done) => (finish = done)));
+	const raw = '<p>Décembre ☃</p>\r\n<p>Après-midi</p>';
+	const saved = { id: 5, content: { raw } };
+	const response = await guard(
+		{ ...plain, path: path + '/autosaves', method: 'POST' },
+		async (sent) => {
+			assert.equal(sent.headers, undefined);
+			return saved;
+		},
+	);
+	assert.equal(response, saved);
+	finish({ id: 5, content: { raw: 'Earlier response' } });
+	await late;
+	await assert.rejects(
+		guard(plain, async () => {
+			throw Error('No connection');
+		}),
+		/No connection/,
+	);
+	const expected = '5:7:native:' + createHash('sha256').update(raw).digest('hex');
+	const result = await guard(withLayout, async (sent) => {
+		assert.equal(sent.headers['X-SiteOrigin-Layout-Base'], expected);
+		assert.equal(sent.data, withLayout.data);
+		return { id: 5, siteoriginDocumentVersion: '2'.repeat(64) };
+	});
+	assert.deepEqual(result, { id: 5 });
+	await guard(plain, async (sent) => {
+		assert.equal(sent.headers['X-SiteOrigin-Layout-Base'], '5:7:' + '2'.repeat(64));
+		return { id: 5 };
+	});
+});
+
+test('Browser denial of digest access uses exact JSON only on the matching first insertion', async (t) => {
+	t.mock.method(crypto.subtle, 'digest', async () => {
+		throw Error('Unavailable');
+	});
+	const path = '/wp/v2/pages/5';
+	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), () => true, undefined, true);
+	const raw = '<p>Earlier text</p>';
+	const plain = { path, method: 'PUT', data: { content: raw } };
+	await guard(plain, async (sent) => {
+		assert.equal(sent, plain);
+		return { id: 5, content: { raw } };
+	});
+	const data = { content: '<!-- wp:siteorigin-panels/layout-block /-->' };
+	const withLayout = { ...plain, data };
+	for (const other of [
+		{ ...withLayout, path: path + '/revisions' },
+		{ ...withLayout, url: 'https://example.invalid/' },
+	]) {
+		await guard(other, async (sent) => {
+			assert.equal(sent, other);
+			return { id: 5 };
+		});
+	}
+	await guard(withLayout, async (sent) => {
+		assert.equal(sent.headers['X-SiteOrigin-Layout-Base'], '5:7:native:raw');
+		assert.deepEqual(sent.data, { ...data, siteoriginNativeBase: raw });
+		return { id: 5, siteoriginDocumentVersion: '2'.repeat(64) };
+	});
+	assert.equal(data.siteoriginNativeBase, undefined);
+	await guard(withLayout, async (sent) => {
+		assert.equal(sent.headers['X-SiteOrigin-Layout-Base'], '5:7:' + '2'.repeat(64));
+		assert.equal(sent.data, data);
 		return { id: 5 };
 	});
 });
