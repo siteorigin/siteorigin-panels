@@ -106,6 +106,11 @@ class Home {
 			Admin::notice( __( 'The home page changed while you were editing. Reload and try again.', 'siteorigin-panels' ) );
 			return;
 		}
+		$lock = $id ? EditContext::lockError( $id ) : null;
+		if ( $lock ) {
+			Admin::notice( $lock->get_error_message() );
+			return;
+		}
 		$doc = null;
 		if ( isset( $_POST['panels_data'] ) ) {
 			$doc = Layout::forWrite( Layout::decode( wp_unslash( $_POST['panels_data'] ) ), $this->source( $id ) );

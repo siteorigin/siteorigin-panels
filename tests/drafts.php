@@ -1,5 +1,6 @@
 <?php
 /** Recovery points must survive a competing save without ever publishing a draft. */
+use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Drafts;
 use SiteOrigin\Panels\Documents;
 use SiteOrigin\Panels\Routes;
@@ -120,6 +121,42 @@ try {
 	$expect( $request( 'DELETE', array( 'token' => $first['token'] ) )->get_status() === 409, 'An older tab cleared a newer copy.' );
 	$expect( $request()->get_data()['draft']['token'] === $second['token'], 'Draft after lunch disappeared.' );
 	$expect( ! $updates && $original === Documents::read( $id ) && get_post_status( $id ) === 'draft', 'Recovery updated a widget or changed the underlying post.' );
+	// A Heartbeat takeover can happen before the old editor gets its next tick.
+	$locked = time() . ':' . $other;
+	update_post_meta( $id, '_edit_lock', $locked );
+	$_POST = array(
+		'post_ID'                    => (string) $id,
+		'action'                     => 'editpost',
+		'_sopanels_nonce'            => wp_create_nonce( 'so-panels-' . $id ),
+		'so_panels_document_version' => $base,
+		'so_panels_autosave_token'   => $second['token'],
+		'panels_data'                => wp_slash( wp_json_encode( $doc ) ),
+	);
+	$expect( (int) wp_check_post_lock( $id ) === $other, 'The second user did not take the post lock.' );
+	Admin::single()->save_post( $id );
+	$expect( ! $updates && Documents::read( $id ) === $original, 'A locked Classic save ran widget updates or wrote the page.' );
+	$expect( $request()->get_data()['draft']['token'] === $second['token'], 'A locked save removed the recovery point.' );
+	$expect( is_wp_error( Admin::single()->save( $id, $doc ) ), 'An explicit save ignored a competing post lock.' );
+	$_POST['panels_data'] = 'false';
+	Admin::single()->save_post( $id );
+	$expect( $request()->get_data()['draft']['token'] === $second['token'], 'A locked revert removed the recovery point.' );
+	$expect( get_post_meta( $id, '_edit_lock', true ) === $locked && Documents::read( $id ) === $original, 'A rejected update changed the post or its lock.' );
+	$_POST['panels_data'] = wp_slash( wp_json_encode( $doc ) );
+	delete_post_meta( $id, '_edit_lock' );
+	$takeover = static function ( $data ) use ( $id, $locked ) {
+		update_post_meta( $id, '_edit_lock', $locked );
+		return $data;
+	};
+	add_filter( 'siteorigin_panels_data_pre_save', $takeover );
+	try {
+		Admin::single()->save_post( $id );
+	} finally {
+		remove_filter( 'siteorigin_panels_data_pre_save', $takeover );
+	}
+	$expect( get_post_meta( $id, '_edit_lock', true ) === $locked, 'The late takeover did not run.' );
+	$expect( $original === Documents::read( $id ) && $request()->get_data()['draft']['token'] === $second['token'], 'A takeover during validation still saved the page.' );
+	delete_post_meta( $id, '_edit_lock' );
+	$_POST = array();
 	wp_update_post(
 		array(
 			'ID'           => $id,
@@ -143,6 +180,7 @@ try {
 	$expect( get_post_field( 'post_content', $id, 'raw' ) === 'Edited in another tab' && ! get_post_meta( $id, 'panels_data', true ), 'An outdated form changed the page.' );
 	$expect( get_transient( $note ) && $request()->get_data()['draft']['stale'], 'A conflict failed to retain the recovery copy or explain the refusal.' );
 	$_POST['so_panels_document_version'] = Drafts::version( $id );
+	update_post_meta( $id, '_edit_lock', time() . ':' . $admin );
 	wp_update_post(
 		array(
 			'ID'           => $id,
@@ -154,6 +192,26 @@ try {
 	wp_set_current_user( $other );
 	$expect( $request()->get_data()['draft']['token'] === $theirs['token'], 'Successful save cleared another editor’s copy.' );
 	$expect( $request( 'DELETE', array( 'token' => $theirs['token'] ) )->get_data() === array( 'draft' => null ), 'Discard failed.' );
+	wp_set_current_user( $admin );
+	$_POST        = array();
+	$before_title = get_post_field( 'post_title', $id, 'raw' );
+	$before_rest  = Documents::read( $id );
+	update_post_meta( $id, '_edit_lock', $locked );
+	$save_title = static function ( $path, $title ) use ( $id ) {
+		$edit = new WP_REST_Request( 'POST', '/wp/v2/pages/' . $id . $path );
+		$edit->set_param( 'title', $title );
+		return rest_do_request( $edit );
+	};
+	$refused    = $save_title( '', 'Late title from the previous editor' );
+	$expect( 409 === $refused->get_status() && 'so_write_locked' === $refused->get_data()['code'], 'The REST endpoint ignored a lock on an existing layout.' );
+	$autosave = $save_title( '/autosaves', 'Recover this edit privately' );
+	$revision = wp_get_post_autosave( $id, $admin );
+	$expect( $autosave->get_status() < 300 && $revision && 'Recover this edit privately' === $revision->post_title, 'The author did not get a private autosave revision.' );
+	$expect( get_post_field( 'post_title', $id, 'raw' ) === $before_title && Documents::read( $id ) === $before_rest, 'An autosave overwrote the locked parent.' );
+	$expect( get_post_meta( $id, '_edit_lock', true ) === $locked, 'A late REST save took the lock back.' );
+	update_post_meta( $id, '_edit_lock', '1:' . $other );
+	$unlocked = $save_title( '', 'Ready to edit again' );
+	$expect( $unlocked->get_status() < 300 && 'Ready to edit again' === get_post_field( 'post_title', $id, 'raw' ), 'An expired lock prevented normal editing.' );
 	WP_CLI::success( "$checks classic draft checks passed." );
 } finally {
 	$_POST = $form;

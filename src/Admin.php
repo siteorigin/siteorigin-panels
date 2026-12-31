@@ -28,6 +28,7 @@ class Admin {
 		$this->registerPostList();
 		add_action( 'add_meta_boxes', array( $this, 'add_meta_boxes' ), 10, 2 );
 		add_action( 'rest_api_init', array( Routes::class, 'register' ) );
+		add_action( 'check_admin_referer', array( $this, 'checkClassicSave' ), 10, 2 );
 		// Indexing callbacks at 11 must see the saved layout and its public copy.
 		add_action( 'save_post', array( $this, 'save_post' ) );
 		add_action( 'after_switch_theme', array( $this, 'update_home_on_theme_change' ) );
@@ -373,17 +374,51 @@ class Admin {
 	}
 
 	public static function submitted( int $id ): bool {
+		return self::editorForm( $id ) && ! Sources::secondary( $id );
+	}
+
+	private static function editorForm( int $id ): bool {
 		if ( self::$lock || ! $id || ! isset( $_POST['panels_data'] ) || ! is_string( $_POST['_sopanels_nonce'] ?? null ) ||
 			( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $id ) ||
 			wp_is_post_autosave( $id ) || ! current_user_can( 'edit_post', $id ) ) {
 			return false;
 		}
-		if ( Sources::secondary( $id ) ) {
-			return false;
-		}
 		$nonce = wp_unslash( $_POST['_sopanels_nonce'] );
 		return wp_verify_nonce( $nonce, 'so-panels-' . $id ) ||
 			( (string) $id === ( $_POST['post_ID'] ?? null ) && wp_verify_nonce( $nonce, 'save' ) );
+	}
+
+	private static function formConflict( int $id ): string {
+		$lock = EditContext::lockError( $id );
+		if ( $lock ) {
+			return $lock->get_error_message();
+		}
+		if ( isset( $_POST['so_panels_document_version'] ) && $_POST['so_panels_document_version'] !== Drafts::version( $id ) ) {
+			return __( 'This layout changed in another editor. The newer layout was kept.', 'siteorigin-panels' );
+		}
+		return '';
+	}
+
+	/** Stop before core updates the title, applies metadata and takes the lock back. */
+	public function checkClassicSave( $action, $valid ) {
+		if ( ! $valid || ( $_POST['action'] ?? null ) !== 'editpost' || ! isset( $_POST['panels_data'] ) ) {
+			return;
+		}
+		$id = Layout::positiveInt( $_POST['post_ID'] ?? null );
+		if ( ! $id || $action !== 'update-post_' . $id || PostPreview::requested( $id ) || ! self::editorForm( $id ) ) {
+			return;
+		}
+		$reason = self::formConflict( $id );
+		if ( $reason ) {
+			wp_die(
+				esc_html( $reason ),
+				'',
+				array(
+					'response'  => 409,
+					'back_link' => true,
+				)
+			);
+		}
 	}
 
 	/** The classic editor also submits a hidden, possibly stale, content field. */
@@ -407,22 +442,24 @@ class Admin {
 		$raw    = wp_unslash( $_POST['panels_data'] );
 		$intent = is_string( $_POST['so_panels_intent'] ?? null ) ? sanitize_key( wp_unslash( $_POST['so_panels_intent'] ) ) : '';
 		try {
-			if ( isset( $_POST['so_panels_document_version'] ) && $_POST['so_panels_document_version'] !== Drafts::version( $post_id ) ) {
-				self::notice( __( 'This layout changed in another editor. The newer layout was kept.', 'siteorigin-panels' ) );
+			$reason = self::formConflict( $post_id );
+			if ( $reason ) {
+				self::notice( $reason );
 				return;
 			}
 			if ( trim( $raw ) === 'false' ) {
 				$result = Documents::write( $post_id, null, $this->reverted[ $post_id ] ?? null, true );
-				if ( is_wp_error( $result ) ) {
-					self::notice( $result->get_error_message() );
-				}
 			} else {
 				$result = $this->save( $post_id, json_decode( $raw, true, 256, JSON_BIGINT_AS_STRING ), $intent, $raw );
 			}
-			if ( ! is_wp_error( $result ) && ! empty( $_POST['so_panels_autosave_token'] ) ) {
+			if ( is_wp_error( $result ) ) {
+				self::notice( $result->get_error_message() );
+				return;
+			}
+			if ( ! empty( $_POST['so_panels_autosave_token'] ) ) {
 				Drafts::clear( $post_id, $_POST['so_panels_autosave_token'] );
 			}
-			if ( ! is_wp_error( $result ) && ( $_POST['so_live_editor'] ?? '' ) === '1' && siteorigin_panels_setting( 'live-editor-quick-link-close-after' ) ) {
+			if ( ( $_POST['so_live_editor'] ?? '' ) === '1' && siteorigin_panels_setting( 'live-editor-quick-link-close-after' ) ) {
 				$this->returnFromEditor( $post_id );
 			}
 		} catch ( \InvalidArgumentException $error ) {
@@ -437,6 +474,10 @@ class Admin {
 		if ( ! $post || ! current_user_can( 'edit_post', $id ) ) {
 			return new \WP_Error( 'cannot_edit', __( 'You cannot edit this post.', 'siteorigin-panels' ) );
 		}
+		$lock = EditContext::lockError( $post->ID );
+		if ( $lock ) {
+			return $lock;
+		}
 		$stored = get_post_meta( $id, 'panels_data', true );
 		if ( Sources::secondary( $post, $stored ) ) {
 			return new \WP_Error( 'so_block_document', __( 'This page is edited with blocks. Recover its older layout as a draft from Page Builder tools.', 'siteorigin-panels' ) );
@@ -444,6 +485,8 @@ class Admin {
 		if ( ! Layout::forWrite( $input, $stored ) ) {
 			throw new \InvalidArgumentException( __( 'The saved layout was kept because the submitted layout was incomplete.', 'siteorigin-panels' ) );
 		}
+		$context   = new EditContext();
+		$version   = Documents::reviewVersion( $id );
 		$prepared  = Widgets::prepare( $input, $stored );
 		$filtered  = apply_filters( 'siteorigin_panels_ai_layout_pre_save', $prepared, $post, $id );
 		$generated = $filtered !== $prepared;
@@ -480,6 +523,9 @@ class Admin {
 			$content = Portable::layout( $data );
 		} elseif ( siteorigin_panels_setting( 'copy-content' ) ) {
 			$content = new Mirror( $data );
+		}
+		if ( ! $context->current() || $version !== Documents::reviewVersion( $id ) ) {
+			return new \WP_Error( 'so_write_stale', __( 'This layout changed in another editor. The newer layout was kept.', 'siteorigin-panels' ) );
 		}
 		$saved = Documents::write( $id, $convert ? null : $data, $content, $convert || ( ! $stored && $post->post_content !== '' ), $intent === 'block', false, $maps );
 		if ( is_wp_error( $saved ) ) {

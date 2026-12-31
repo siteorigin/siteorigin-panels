@@ -2,6 +2,16 @@
 
 Work on a copy of the site with local mail delivery and scheduled integrations disabled. Keep a tested database backup, uploads, the active theme and the exact previous plugin packages together. On multisite, run checks separately for each site using `--url`. Use an administrator account in place of `operator` below.
 
+## Editing with another author
+
+WordPress lets one editor take over an open page. When that happens, leave the new editor’s changes in place and agree on who should continue before taking control back. Reopen the latest page before applying a recovered copy.
+
+If takeover happens during Gutenberg widget validation, the WordPress revision can predate the final widget changes. Download the edited layout from the takeover dialog before leaving. Review it in a separate draft. Check its visibility rules before importing it elsewhere.
+
+Classic and Live Editor submissions check the active WordPress lock and the saved layout version. A late save can return a conflict even when the browser still shows an editable form. Recovery copies stay with the user who made them. Expired locks allow editing again.
+
+On WordPress 5.9 and 6.0, the original author’s REST autosave could replace a draft after a takeover. For a locked Page Builder document, Page Builder asks the WordPress autosave controller to create the author’s revision instead. Later core releases handle this in [the autosave controller](https://core.trac.wordpress.org/changeset/54130).
+
 ## Rehearse an upgrade
 
 1. Before switching plugins, save screenshots and a list of representative page IDs. Include classic layouts, Gutenberg pages, mixed pages, nested builders, translated pages and saved patterns. Check mobile, desktop and any theme breakpoints.

@@ -186,6 +186,16 @@ final class Documents {
 		if ( ! $context->current() || ( $version && $version !== self::reviewVersion( $id ) ) ) {
 			return ReviewedContent::conflict();
 		}
+		// Rendering a saved copy can run arbitrary widget filters while a second
+		// editor takes ownership. Refresh this post's cached metadata before writing.
+		wp_cache_delete( $id, 'post_meta' );
+		$lock = EditContext::lockError( $id );
+		if ( $lock ) {
+			return $lock;
+		}
+		if ( ! $context->current() || ! LayoutValues::sameStored( self::read( $id ), $before ) ) {
+			return ReviewedContent::conflict();
+		}
 		$prior       = $before['maps'] ?? array();
 		$metaChanged = ! LayoutValues::sameStored( $before['layout'], $layout ?? '' );
 		if ( $layout === null ) {
@@ -252,6 +262,12 @@ final class Documents {
 				}
 			}
 			$context->revision( $id );
+			if ( $context->current() ) {
+				$lock = EditContext::lockError( $id );
+				if ( $lock ) {
+					return $lock;
+				}
+			}
 			if ( ! $context->current() || ( $draft && ! $draft->matches( $id ) ) ||
 				( $snapshot && ( ! LayoutValues::sameStored( self::read( $id ), $before ) || ! self::matches( $id, $backup, $target ) || ! LayoutValues::sameStored( get_post_meta( $id, self::BACKUP, true ), $backup ) ) ) ) {
 				return ReviewedContent::conflict();

@@ -84,6 +84,7 @@ class Blocks {
 
 	public static function rest() {
 		self::single()->registerWrites();
+		add_filter( 'rest_dispatch_request', array( LayoutLocks::class, 'dispatch' ), 10, 4 );
 		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
 			add_filter( 'rest_prepare_' . $type, array( BlockSpans::class, 'editResponse' ), 90, 3 );
 			add_filter( 'rest_prepare_' . $type, array( SharedDescriptions::class, 'response' ), PHP_INT_MAX, 3 );

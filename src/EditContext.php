@@ -15,6 +15,17 @@ final class EditContext {
 		$this->path = self::path();
 	}
 
+	/** Honor WordPress's edit window, including expiry and the current user's own lock. */
+	public static function lockError( int $id ) {
+		if ( ! function_exists( 'wp_check_post_lock' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/post.php';
+		}
+		if ( wp_check_post_lock( $id ) ) {
+			return new \WP_Error( 'so_write_locked', __( 'Another user is editing this page.', 'siteorigin-panels' ) );
+		}
+		return null;
+	}
+
 	private static function path(): array {
 		$path   = $GLOBALS['_wp_switched_stack'] ?? array();
 		$path[] = get_current_blog_id();
