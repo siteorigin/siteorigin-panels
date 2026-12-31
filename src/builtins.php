@@ -12,6 +12,7 @@ use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\LoopTemplates;
 use SiteOrigin\Panels\LoopQuery;
 use SiteOrigin\Panels\NestedPlacement;
+use SiteOrigin\Panels\PostPreview;
 use SiteOrigin\Panels\StyleFields;
 use SiteOrigin\Panels\Widgets;
 
@@ -106,19 +107,24 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 
 	public function default_content( $type ) {
 		$post = get_post();
-		if ( ! $post || ! SiteOrigin_Panels_Widgets_PostLoop::viewer_can_read( $post ) ) {
+		if ( ! is_string( $type ) || ! $post || ! SiteOrigin_Panels_Widgets_PostLoop::viewer_can_read( $post ) ) {
 			return '';
 		}
 		switch ( $type ) {
 			case 'title':
-				return '<h1 class="entry-title">' . esc_html( get_the_title( $post ) ) . '</h1>';
+				// The current post can hold a translated title with inline emphasis.
+				return sprintf( '<h1 class="entry-title">%s</h1>', wp_kses_post( $post->post_title ) );
 			case 'featured':
 				return has_post_thumbnail( $post ) ? '<div class="featured-image">' . get_the_post_thumbnail( $post ) . '</div>' : '';
 			case 'post_content':
 				if ( ! self::$active && ! in_the_loop() ) {
 					self::$active = true;
 					try {
-						return '<div class="entry-content">' . apply_filters( 'the_content', $post->post_content ) . '</div>';
+						// A theme may disable normal content replacement here. Keep the
+						// active layout independent of the older copy in post_content.
+						$layout = PostPreview::layout( $post->ID );
+						$body   = $layout ? siteorigin_panels_render( $post->ID, true, $layout ) : wp_kses_post( apply_filters( 'the_content', $post->post_content ) );
+						return '<div class="entry-content">' . $body . '</div>';
 					} finally {
 						self::$active = false;
 					}
@@ -128,11 +134,20 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 	}
 
 	public function form( $instance ) {
-		echo '<p><label>', esc_html__( 'Display', 'siteorigin-panels' ), '<select class="widefat" name="', esc_attr( $this->get_field_name( 'type' ) ), '">';
-		foreach ( $this->choices() as $key => $name ) {
-			printf( '<option value="%s" %s>%s</option>', esc_attr( $key ), selected( $instance['type'] ?? '', $key, false ), esc_html( $name ) );
+		$choices = $this->choices();
+		$type    = $instance['type'] ?? '';
+		$type    = is_string( $type ) || is_int( $type ) ? (string) $type : '';
+		if ( $type !== '' && ! isset( $choices[ $type ] ) ) {
+			/* translators: %s: saved display option from an unavailable widget extension. */
+			$choices[ $type ] = sprintf( __( 'Unavailable (%s)', 'siteorigin-panels' ), $type );
 		}
-		echo '</select></label></p>';
+		echo '<div class="siteorigin-widget-content"><p><label>', esc_html__( 'Display', 'siteorigin-panels' ), '<select class="widefat siteorigin-widget-field" id="', esc_attr( $this->get_field_id( 'type' ) ), '" name="', esc_attr( $this->get_field_name( 'type' ) ), '">';
+		foreach ( $choices as $key => $name ) {
+			if ( is_scalar( $name ) ) {
+				printf( '<option value="%s"%s>%s</option>', esc_attr( $key ), selected( $type, $key, false ), esc_html( $name ) );
+			}
+		}
+		echo '</select></label></p></div>';
 	}
 
 	public function widget( $args, $instance ) {
@@ -141,8 +156,18 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 	}
 
 	public function update( $new, $old ) {
-		$type = sanitize_key( $new['type'] ?? '' );
-		return array( 'type' => isset( $this->choices()[ $type ] ) ? $type : '' );
+		$previous = is_array( $old ) ? $old : array();
+		if ( ! is_array( $new ) ) {
+			return $previous;
+		}
+		// These are extension-defined option keys, not WordPress slugs. Never
+		// turn an unknown value into a built-in action by normalizing it.
+		$selection = $new['type'] ?? null;
+		if ( ( is_string( $selection ) || is_int( $selection ) ) && isset( $this->choices()[ $selection ] ) ) {
+			$previous['type'] = (string) $selection;
+		}
+		unset( $new['type'] );
+		return array_replace( $previous, Widgets::clean( $new ) ) + array( 'type' => '' );
 	}
 }
 

@@ -223,6 +223,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 57471234, ea130004, 07927ccf | Vantage supplies vertical padding for ordinary full-width rows. The pre-measurement fallback replaces only the horizontal offsets. A compact integer padding on the older unpadded stretch mode ended with zero bottom space unless the author specified a third value. | `tests/containers.browser.mjs`, `tests/styles.php` |
 | cb523f7c, Premium 2aa4bfb9 and 414d5ac0 | Premium 1.74 sent `editor_attached` and a numeric source ID. Resolve that request only on the authenticated AJAX action. Apply the same post type, edit rights and widget cleanup as the library picker. | `tests/library.php` |
 | 2d6a12ca, 0209cc58, b58483c6 | A widget provider can return formatting or a nonbreaking space even when its text has disappeared. Check the readable content in each saved section during a refresh, including a nested layout surrounded by other blocks. | `tests/copy-review.php` |
+| ff1ddfa7, 018b9776, 218384a9, 327a2e1c | Post Content takes the current translated title with safe formatting. Its content mode renders an active layout directly so theme content filters cannot substitute an old copy. Keep the unused `content` option dormant, preserve extension fields and match registered option keys exactly. | `tests/post-content.php`, `tests/document-access.php` |
 
 ## Reviewing changes
 
