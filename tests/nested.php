@@ -50,6 +50,46 @@ $empty   = Layout::emptyLayout();
 $created = Widgets::prepare( $document( '""' ) );
 $expect( $created['widgets'][0]['panels_data'] === $empty, 'Nested form did not start empty.' );
 $expect( Widgets::prepare( $created, $created ) === $created, 'Second save changed the empty pane.' );
+// A new block submitted twice without reloading has not seen its generated
+// nested ID. A later duplicate may occur before or after the original.
+$unsaved = $document( $empty );
+unset( $unsaved['widgets'][0]['builder_id'] );
+$first = Widgets::prepare( $unsaved );
+$id    = $first['widgets'][0]['builder_id'];
+$expect( is_string( $id ) && $id !== '' && Layout::identifier( $id ) === $id, 'No valid nested ID on first save.' );
+$expect( Widgets::prepare( $unsaved, $first ) === $first, 'A subsequent save rotated the original ID.' );
+$blank                             = $unsaved;
+$blank['widgets'][0]['builder_id'] = '';
+$expect( Widgets::prepare( $blank, $first )['widgets'][0]['builder_id'] !== $id, 'Explicitly resetting the ID reused the prior value.' );
+$moved                          = $unsaved;
+$moved['widgets']               = array( 103 => $unsaved['widgets'][0] );
+$moved['widgets'][103]['title'] = 'Coast path';
+$prior                          = $first;
+$prior['widgets']               = array( 103 => $first['widgets'][0] );
+$sparse                         = Widgets::prepare( $moved, $prior );
+$expect( $sparse['widgets'][103]['builder_id'] === $id, 'An edit to a sparse layout lost the original ID.' );
+$expect( Widgets::prepare( $unsaved, $sparse ) === $first, 'Moving a sparse widget into a list rotated its ID.' );
+foreach ( array( false, true ) as $reverse ) {
+	$original          = $reverse ? 1 : 0;
+	$copy              = 1 - $original;
+	$pair              = $unsaved;
+	$pair['widgets'][] = $unsaved['widgets'][0];
+	$pair['widgets'][ $copy ]['panels_info']['widget_id'] = 'sand';
+	$added = Widgets::prepare( $pair, $sparse );
+	$expect( $added['widgets'][ $original ]['builder_id'] === $id && $added['widgets'][ $copy ]['builder_id'] !== $id, 'A new copy and the original shared an ID.' );
+	$expect( Widgets::prepare( $pair, $added ) === $added, 'A subsequent copy edit changed either generated ID.' );
+	// Some older clipboard implementations duplicate the widget_id too.
+	$pair['widgets'][ $copy ]['panels_info']['widget_id'] = 'bay';
+	$clones = Widgets::prepare( $pair, $sparse );
+	$expect( $clones['widgets'][ $original ]['builder_id'] !== $clones['widgets'][ $copy ]['builder_id'], 'Repeated widget IDs allocated the same builder ID.' );
+	$pair['widgets'][ $copy ]['builder_id'] = $id;
+	$explicit                               = Widgets::prepare( $pair, $sparse );
+	$expect( $explicit['widgets'][ $copy ]['builder_id'] === $id && $explicit['widgets'][ $original ]['builder_id'] !== $id, 'A generated ID collided with an explicit ID.' );
+}
+$untrusted                             = $first;
+$untrusted['widgets'][0]['builder_id'] = 'invalid id';
+$expect( Widgets::prepare( $unsaved, $untrusted )['widgets'][0]['builder_id'] !== 'invalid id', 'An invalid historical ID was reused.' );
+$expect( Widgets::prepare( $unsaved, null, false, 0, array(), null, $first )['widgets'][0]['builder_id'] !== $id, 'A new block borrowed an ID from its order source.' );
 $loaded = $document( wp_json_encode( $created ) );
 $reject( '""', $loaded );
 $expect( Widgets::prepare( $document( $empty ), $loaded )['widgets'][0]['panels_data'] === $empty, 'An explicit clear must still work.' );

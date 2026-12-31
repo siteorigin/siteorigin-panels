@@ -374,6 +374,32 @@ final class Widgets {
 		return $after === $before && $input === $stored;
 	}
 
+	/**
+	 * Gutenberg can keep sending the attributes of a newly inserted block
+	 * until reload. Reuse the ID assigned on its first save if the same
+	 * widget is still present. A copy must not take an explicit ID that
+	 * occurs later in the document, or claim the same ID a second time.
+	 */
+	private static function nestedId( array $widgets, array $saved, &$taken ): string {
+		if ( null === $taken ) {
+			$taken = array();
+			foreach ( $widgets as $widget ) {
+				$key = Layout::identifier( $widget['builder_id'] ?? '' );
+				if ( $key !== '' ) {
+					$taken[ $key ] = true;
+				}
+			}
+		}
+		$id = $saved['builder_id'] ?? '';
+		if ( ! is_string( $id ) || ! $id || $id !== Layout::identifier( $id ) || isset( $taken[ $id ] ) ) {
+			do {
+				$id = wp_unique_id( 'layout-' ) . '-' . wp_rand();
+			} while ( isset( $taken[ $id ] ) );
+		}
+		$taken[ $id ] = true;
+		return $id;
+	}
+
 	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array(), $report = null, $orderSource = null ): array {
 		$old = Layout::decode( $old );
 		$doc = Layout::forWrite( $data, $old ?? $orderSource );
@@ -383,6 +409,7 @@ final class Widgets {
 		$limit   = $restrict || ! current_user_can( 'unfiltered_html' );
 		$before  = (array) ( $old['widgets'] ?? array() );
 		$history = new WidgetHistory( $before );
+		$taken   = null;
 		$copies  = $orderSource ? new WidgetHistory( (array) ( $orderSource['widgets'] ?? array() ) ) : null;
 		if ( $limit ) {
 			// Layout and style fields also belong to extensions.
@@ -424,7 +451,8 @@ final class Widgets {
 					&& $values['panels_data'] === $original && ! Layout::validate( $nested, true );
 				unset( $values['panels_data'] );
 				if ( empty( $values['builder_id'] ) || ! is_string( $values['builder_id'] ) ) {
-					$values['builder_id'] = wp_unique_id( 'layout-' ) . '-' . wp_rand();
+					$previous             = array_key_exists( 'builder_id', $values ) ? array() : $saved;
+					$values['builder_id'] = self::nestedId( $doc['widgets'], $previous, $taken );
 				}
 				if ( $limit ) {
 					$values = self::clean( $values );

@@ -20,6 +20,7 @@ import {
 	checkBrowserBackup,
 } from './browser/editor-network.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
+import { checkFirstDuplicate, checkFirstSite } from './browser/editor-first-layout.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
 import {
@@ -217,6 +218,11 @@ if (process.env.WP_TEST_CLASSIC_FLEX === '1')
 
 if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 	test(
+		'A first Layout on a native page isolates duplicated nested widgets through conversion and reopen',
+		{ skip, timeout: 90000 },
+		checkFirstDuplicate,
+	);
+	test(
 		'Gutenberg adopts late key order from the entity store without editing a block',
 		{ skip, timeout: 90000 },
 		checkDelayedOrder,
@@ -306,6 +312,11 @@ if (process.env.WP_TEST_SITE_EDITOR === '1')
 	);
 
 if (process.env.WP_TEST_SITE_FLOWS === '1') {
+	test(
+		'A first Layout inserted in a template part or synced pattern leaves its template and host intact',
+		{ skip, timeout: 120000 },
+		checkFirstSite,
+	);
 	test(
 		'Gutenberg pattern inserter previews a layout without editing and accepts the keyboard selection',
 		{ skip, timeout: 90000 },
