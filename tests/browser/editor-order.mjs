@@ -290,10 +290,20 @@ export async function checkRevisionOrder(t) {
 	const slider = page.getByRole('slider', { name: 'Revision' });
 	await slider.waitFor();
 	const changes = control(page, 'Show changes');
-	async function checkPreview() {
-		const preview = board.frameLocator('iframe.sop-frame').locator('body');
-		await preview.getByText('High ground', { exact: true }).waitFor();
-		const content = await preview.innerText();
+	async function checkPreview(removed) {
+		await page.waitForFunction((removed) => {
+			const blocks = wp.data.select('core/block-editor').getBlocks();
+			const first = blocks[0]?.attributes.__revisionDiffStatus;
+			return removed ? first?.status === 'removed' : blocks.length === 4 && !first;
+		}, removed);
+		// Core can replace the canvas between the comparison and the
+		// selected revision. Match and read the populated document in one
+		// operation instead of reading the next frame's blank body.
+		const content = await board
+			.frameLocator('iframe.sop-frame[aria-busy="false"]')
+			.locator('main[data-so-preview]')
+			.filter({ hasText: 'High ground' })
+			.innerText();
 		const order = [names[0], names[1], ...nested, names[3]];
 		let previous = -1;
 		for (const name of order) {
@@ -310,14 +320,10 @@ export async function checkRevisionOrder(t) {
 	// The newest revision has only a paragraph. Its comparison still
 	// displays the previous revision's removed layouts in the old order.
 	if ((await changes.getAttribute('aria-pressed')) !== 'true') await changes.click();
-	await checkPreview();
+	await checkPreview(true);
 	await slider.press('Home');
 	await changes.click();
-	await page.waitForFunction(() => {
-		const blocks = wp.data.select('core/block-editor').getBlocks();
-		return blocks.length === 4 && !blocks[0].attributes.__revisionDiffStatus;
-	});
-	await checkPreview();
+	await checkPreview(false);
 	assert.equal((await post(page, id)).content.raw, paragraph);
 	await control(page, 'Restore').click();
 	const undo = control(page.locator('.components-snackbar'), 'Undo');
