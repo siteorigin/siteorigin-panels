@@ -209,6 +209,20 @@ export async function checkDetachedOrder(t, part) {
 			blocks[2].attributes.panelsData.widgets.map((widget) => widget.title),
 			bay,
 		);
+		if (part) {
+			// The remaining reference still owns its publication state. A
+			// draft customization must not replace it in the saved template.
+			await page.evaluate((id) => {
+				wp.data.dispatch('core').editEntityRecord('postType', 'wp_template_part', id, {
+					status: 'draft',
+				});
+			}, shared.id);
+			await detach(page, 0, reference[0], true);
+			await verify();
+			assert.deepEqual(await names(page), copied);
+			assert.equal((await read(page, shared)).status, 'publish');
+			assert.equal((await read(page, host)).content.raw, saved.content.raw);
+		}
 		assert.equal((await read(page, shared)).content.raw, original);
 	} finally {
 		await fixture.remove();
