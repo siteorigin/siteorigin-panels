@@ -124,6 +124,12 @@ final class SidebarNetwork {
 			if ( ( $switch && ! switch_to_blog( $site ) ) || $expected !== SidebarRecovery::context() ) {
 				return false;
 			}
+			if ( ! NetworkSites::ready() ) {
+				return $expected === SidebarRecovery::context();
+			}
+			if ( $expected !== SidebarRecovery::context() ) {
+				return false;
+			}
 			$local = get_option( 'active_plugins', array() );
 			if ( $expected !== SidebarRecovery::context() ) {
 				return false;

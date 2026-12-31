@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T17:24:54+00:00\n"
+"POT-Creation-Date: 2026-12-31T18:37:34+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -657,26 +657,26 @@ msgstr ""
 msgid "Open editor"
 msgstr ""
 
-#: src/CssMode.php:91
+#: src/CssMode.php:94
 msgid "Classic"
 msgstr ""
 
-#: src/CssMode.php:91
+#: src/CssMode.php:94
 #: src/Preferences.php:89
 msgid "Modern"
 msgstr ""
 
 #. translators: %s is the name of the default style, Classic or Modern.
-#: src/CssMode.php:97
+#: src/CssMode.php:100
 #, php-format
 msgid "Automatic (%s)"
 msgstr ""
 
-#: src/CssMode.php:103
+#: src/CssMode.php:106
 msgid "SiteOrigin styles"
 msgstr ""
 
-#: src/CssMode.php:109
+#: src/CssMode.php:112
 msgid "Classic keeps the layout and widget styles used before the upgrade. Modern uses CSS Grid. You can switch back here at any time without changing your pages."
 msgstr ""
 

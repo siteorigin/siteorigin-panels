@@ -10,6 +10,9 @@ final class CssMode {
 
 	/** Inspect the version before the upgrade callback records the new one. */
 	public static function discover() {
+		if ( is_multisite() && 'switch_blog' === current_action() && ! \SiteOrigin\Shared\NetworkSites::ready() ) {
+			return;
+		}
 		if ( get_option( self::MARKER ) ) {
 			return;
 		}

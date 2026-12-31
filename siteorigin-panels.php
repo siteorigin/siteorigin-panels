@@ -24,6 +24,11 @@ foreach ( array( 'SITEORIGIN_PANELS_JS_SUFFIX', 'SITEORIGIN_PANELS_CSS_SUFFIX' )
 	}
 }
 
+if ( is_multisite() && ! class_exists( SiteOrigin\Shared\NetworkSites::class, false ) ) {
+	require_once __DIR__ . '/src/NetworkSites.php';
+	SiteOrigin\Shared\NetworkSites::listen();
+}
+
 require_once __DIR__ . '/src/Lifecycle.php';
 require_once __DIR__ . '/src/Plugin.php';
 spl_autoload_register( array( SiteOrigin\Panels\Plugin::class, 'autoloader' ) );
