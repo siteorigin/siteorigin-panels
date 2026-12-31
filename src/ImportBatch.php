@@ -94,16 +94,82 @@ final class ImportBatch {
 		return $meta;
 	}
 
+	/** Collect selectors before loading attachments. Most files on a site do not belong to a layout. */
+	private function required(): array {
+		$required = array();
+		foreach ( $this->posts as $id => $record ) {
+			if ( ! $record || ! $this->current() ) {
+				continue;
+			}
+			$used    = array();
+			$seen    = count( $this->added );
+			$collect = function ( $source, $displayed = true ) use ( &$used, &$seen ) {
+				$target = $this->files[ $source ] ?? 0;
+				if ( $target && ( $target !== $source || ( $displayed && ( $this->added[ $target ] ?? 0 ) > $seen ) ) ) {
+					$used[ $source ] = $target;
+				}
+				return false;
+			};
+			if ( isset( $record['classic'] ) ) {
+				$layout = get_post_meta( $id, 'panels_data', true );
+				if ( hash( 'sha256', serialize( $layout ) ) !== $record['classic'] ) {
+					continue;
+				}
+				ImportedMedia::stored( $layout, array(), $collect );
+			}
+			if ( isset( $record['body'] ) ) {
+				$seen = $record['seen'];
+				try {
+					ImportedMedia::blocks( $record['body'], array(), $collect );
+				} catch ( \InvalidArgumentException $error ) {
+					continue;
+				}
+			}
+			if ( ! $used || ! $this->current() || ! current_user_can( 'edit_post', $id ) || metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
+				continue;
+			}
+			$this->posts[ $id ]['used'] = $used;
+			$required                  += $used;
+			if ( $this->urls && isset( $record['body'] ) && $record['body'] !== get_post_field( 'post_content', $id, 'raw' ) ) {
+				// Check adjacent native images too. The importer rewrites their addresses in SQL.
+				foreach ( $this->urls as $old => $links ) {
+					if ( isset( $required[ $old ] ) || ! $this->files[ $old ] ) {
+						continue;
+					}
+					foreach ( $links as $link ) {
+						if ( is_string( $link ) && $link && false !== strpos( $record['body'], preg_replace( '~\.[a-z0-9]+$~iD', '', $link ) ) ) {
+							$required[ $old ] = $this->files[ $old ];
+							break;
+						}
+					}
+				}
+			}
+		}
+		return $required;
+	}
+
 	public function finish() {
 		$this->detach();
-		if ( ! $this->current() || ! current_user_can( 'import' ) || ! array_filter( $this->posts ) ) {
+		if ( ! $this->current() || ! current_user_can( 'import' ) || ! $this->files || ! $this->posts ) {
 			return;
+		}
+		$required = $this->required();
+		if ( ! $this->current() || ! $required ) {
+			return;
+		}
+		if ( count( $required ) > 1 && ! wp_suspend_cache_addition() ) {
+			foreach ( array_chunk( array_unique( $required ), 100 ) as $batch ) {
+				_prime_post_caches( $batch, false, false );
+				if ( ! $this->current() ) {
+					return;
+				}
+			}
 		}
 		$ids  = array();
 		$urls = array();
 		$kept = array();
-		foreach ( $this->files as $old => $id ) {
-			$file = $id ? get_post( $id ) : null;
+		foreach ( $required as $old => $id ) {
+			$file = get_post( $id );
 			if ( ! $file || 'attachment' !== $file->post_type || in_array( $file->post_status, array( 'trash', 'auto-draft' ), true ) || ! current_user_can( 'read_post', $id ) ) {
 				continue;
 			}
@@ -126,12 +192,16 @@ final class ImportBatch {
 		}
 		if ( $ids || $kept ) {
 			foreach ( $this->posts as $id => $record ) {
-				$seen  = $record['seen'] ?? count( $this->added );
-				$later = $kept && $seen < count( $this->added ) ? static function ( $source ) use ( $kept, $seen ) {
-					return ( $kept[ $source ] ?? 0 ) > $seen;
+				if ( empty( $record['used'] ) ) {
+					continue;
+				}
+				$seen   = $record['seen'] ?? count( $this->added );
+				$later  = $kept && $seen < count( $this->added ) ? static function ( $source, $displayed = true ) use ( $kept, $seen ) {
+					return $displayed && ( $kept[ $source ] ?? 0 ) > $seen;
 				} : null;
-				if ( $record && ( $ids || $later ) && $this->current() && current_user_can( 'edit_post', $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
-					$this->apply( $id, $record, $ids, $urls, $later );
+				$mapped = array_intersect_key( $record['used'], $ids );
+				if ( ( $mapped || $later ) && $this->current() && current_user_can( 'edit_post', $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
+					$this->apply( $id, $record, $mapped, $urls, $later );
 				}
 			}
 		}

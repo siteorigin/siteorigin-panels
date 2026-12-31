@@ -159,7 +159,11 @@ return static function ( callable $expect, callable $insert, callable $block, ar
 		);
 		$new = $makeFile( 'second-bay' );
 		$match( $old, $new );
+		$spare = $makeFile( 'unrelated-bay' );
+		$match( $spare + 900000, $spare );
+		wp_cache_delete( $spare, 'posts' );
 		do_action( 'import_end' );
+		$expect( false === wp_cache_get( $spare, 'posts' ), 'Do not load unrelated files while mapping these pages.' );
 		$expect( (string) $old === $read( $already ), 'Never update a page reused by the importer.' );
 		$expect( (string) $new === $read( $plain ), 'An attachment imported later updates its Classic reference.' );
 		$expect( 'Manual copy' === get_post_field( 'post_content', $plain, 'raw' ), 'An attachment change leaves an independent copy intact.' );
@@ -170,6 +174,17 @@ return static function ( callable $expect, callable $insert, callable $block, ar
 		$expect( 0 === strpos( $saved, $before ) && substr( $saved, -strlen( $after ) ) === $after, 'Do not reserialize surrounding paragraphs.' );
 		$expect( $before . $after === get_post_field( 'post_content', $updated, 'raw' ), 'Honor a later block edit.' );
 		$expect( 'private' === get_post_status( $gutenberg ), 'Keep the original audience.' );
+		$hiddenSource               = $layout;
+		$hiddenSource['widgets'][0] = $widget( 'WP_Widget_Media_Image', array( 'attachment_id' => $old ) );
+		ImportedMedia::register();
+		$hiddenBlock = $insert( get_comment_delimited_block_content( 'core/group', array( 'metadata' => array( 'blockVisibility' => false ) ), $block( $hiddenSource ) ) );
+		$match( $old, $new );
+		do_action( 'import_end' );
+		$filtered     = get_post_field( 'post_content', $hiddenBlock, 'raw' );
+		$hiddenLayout = parse_blocks( $filtered )[0]['innerBlocks'][0]['attrs']['panelsData'];
+		$expect( $new === $hiddenLayout['widgets'][0]['attachment_id'], 'A restricted layout must still have the right image if later revealed.' );
+		$expect( (string) $new === $hiddenLayout['grids'][0]['style']['background_image_attachment'], 'Keep restricted backgrounds editable.' );
+		$expect( false === strpos( $filtered, '<img ' ), 'An ID change must leave a hidden gallery private.' );
 		// Reserve and release a local ID. The importer is free to use it again
 		// after the post with the reference has already been processed.
 		$free = $makeFile( 'reserved-bay' );

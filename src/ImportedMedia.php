@@ -11,10 +11,10 @@ final class ImportedMedia {
 		ImportBatch::begin();
 	}
 
-	private static function selection( $value, array $ids, $observe = null ) {
+	private static function selection( $value, array $ids, $observe, bool $displayed = true ) {
 		$source = MediaCache::id( $value );
 		if ( $source && $observe ) {
-			$observe( $source );
+			$observe( $source, $displayed );
 		}
 		$target = $source ? MediaCache::id( $ids[ $source ] ?? null ) : 0;
 		if ( ! $target || $target === $source ) {
@@ -24,9 +24,9 @@ final class ImportedMedia {
 	}
 
 	/** The portable copy never embeds background images. Only the selector can change. */
-	private static function style( array $item, array $ids ): array {
+	private static function style( array $item, array $ids, $observe ): array {
 		if ( is_array( $item['style'] ?? null ) && isset( $item['style']['background_image_attachment'] ) ) {
-			$item['style']['background_image_attachment'] = self::selection( $item['style']['background_image_attachment'], $ids );
+			$item['style']['background_image_attachment'] = self::selection( $item['style']['background_image_attachment'], $ids, $observe, false );
 		}
 		return $item;
 	}
@@ -70,7 +70,7 @@ final class ImportedMedia {
 			foreach ( array( 'grids', 'grid_cells' ) as $field ) {
 				foreach ( $layout[ $field ] as $index => $item ) {
 					if ( is_array( $item ) ) {
-						$layout[ $field ][ $index ] = self::style( $item, $ids );
+						$layout[ $field ][ $index ] = self::style( $item, $ids, $observe );
 					}
 				}
 			}
@@ -92,7 +92,7 @@ final class ImportedMedia {
 		if ( ! is_array( $widget[ $key ] ?? null ) ) {
 			return $widget;
 		}
-		$widget[ $key ] = self::style( $widget[ $key ], $ids );
+		$widget[ $key ] = self::style( $widget[ $key ], $ids, $observe );
 		$class          = Layout::widgetClass( $widget[ $key ]['class'] ?? null );
 		if ( Layout::isBuilderWidget( $class ) ) {
 			if ( isset( $widget['panels_data'] ) ) {
@@ -127,14 +127,15 @@ final class ImportedMedia {
 		return $widget;
 	}
 
-	private static function visit( array $blocks, array $ids, $isLate ): array {
+	private static function visit( array $blocks, array $ids, $isLate, bool $parentVisible = true ): array {
 		foreach ( $blocks as $index => $block ) {
-			$visible = $isLate && ! Audience::blockRestricted( $block['attrs'] ?? null ) ? $isLate : null;
+			$visible = $parentVisible && $isLate && ! Audience::blockRestricted( $block['attrs'] ?? null );
 			if ( Editor::BLOCK === ( $block['blockName'] ?? null ) ) {
 				if ( isset( $block['attrs']['panelsData'] ) ) {
 					$late                                    = false;
-					$observe                                 = $visible ? static function ( $source ) use ( $visible, &$late ) {
-						$late = $late || $visible( $source );
+					$observe                                 = $isLate ? static function ( $source, $displayed = true ) use ( $isLate, $visible, &$late ) {
+						// Hidden controls still need new IDs, but only visible photos need a new copy.
+						$late = $late || $isLate( $source, $visible && $displayed );
 					} : null;
 					$blocks[ $index ]['attrs']['panelsData'] = self::stored( $block['attrs']['panelsData'], $ids, $observe );
 					if ( $late ) {
@@ -144,7 +145,7 @@ final class ImportedMedia {
 					}
 				}
 			} elseif ( ! empty( $block['innerBlocks'] ) ) {
-				$blocks[ $index ]['innerBlocks'] = self::visit( $block['innerBlocks'], $ids, $visible );
+				$blocks[ $index ]['innerBlocks'] = self::visit( $block['innerBlocks'], $ids, $isLate, $visible );
 			}
 		}
 		return $blocks;
