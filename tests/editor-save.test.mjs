@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import {
 	guardPostVersion,
@@ -95,7 +95,7 @@ test('An editor entity save advances only the active post and exact content unde
 	const path = '/wp/v2/pages/5';
 	const body = '<!-- wp:siteorigin-panels/layout-block {"panelsData":{}} /-->';
 	const record = { content: body };
-	const current = (pending) => typeof pending === 'string' && pending === record.content;
+	const current = (field, pending) => field === 'content' && pending === record.content;
 	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), current);
 	const request = { path, method: 'PUT', data: { id: 5, content: body } };
 	for (const input of [
@@ -132,7 +132,8 @@ test('Only an active Layout entity save can advance the version from visibility 
 	};
 	const request = { path, method: 'PUT', data: { id: 5, siteorigin_premium_meta: meta } };
 	let saving = false;
-	const editing = (record) => saving && record === meta;
+	const editing = (field, record) =>
+		saving && field === 'siteorigin_premium_meta' && record === meta;
 	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), editing);
 	const native = guardPostVersion(5, path, 7, '1'.repeat(64), editing, undefined, true);
 	const unchanged = async (check, input) => {
@@ -165,6 +166,39 @@ test('Only an active Layout entity save can advance the version from visibility 
 			return { id: 5, siteoriginDocumentVersion: String(i + 2).repeat(64), ...data };
 		});
 		assert.deepEqual(reply, data);
+	}
+});
+
+test('A direct password edit advances only the Layout tab that submitted it', async () => {
+	const path = '/wp/v2/pages/5';
+	const field = 'X-SiteOrigin-Layout-Base';
+	let pending = randomUUID();
+	const editing = (name, value) => name === 'password' && value === pending;
+	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), editing);
+	const native = guardPostVersion(5, path, 7, '1'.repeat(64), editing, undefined, true);
+	const request = { path, method: 'PUT', data: { id: 5, password: pending } };
+	for (const [check, input] of [
+		[native, request],
+		[guard, { ...request, path: path + '/autosaves' }],
+		[guard, { ...request, data: { id: 5, password: randomUUID() } }],
+		[guard, { ...request, data: { id: 5, content: pending } }],
+		[guard, { ...request, data: Object.create(request.data) }],
+		[guard, { ...request, data: { password: pending } }],
+	]) {
+		await check(input, async (actual) => {
+			assert.ok(actual === input);
+			return { id: 5 };
+		});
+	}
+	for (const [i, password] of [pending, randomUUID(), ''].entries()) {
+		pending = password;
+		const data = { id: 5, password, excerpt: 'Harbour guide' };
+		const result = await guard({ ...request, data }, async (actual) => {
+			assert.ok(actual.data === data);
+			assert.ok(actual.headers[field] === '5:7:' + String(i + 1).repeat(64));
+			return { id: 5, siteoriginDocumentVersion: String(i + 2).repeat(64) };
+		});
+		assert.deepEqual(result, { id: 5 });
 	}
 });
 

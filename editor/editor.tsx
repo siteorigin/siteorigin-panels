@@ -675,7 +675,7 @@ wp.domReady(() => {
 					postRoute,
 					user,
 					documentVersion,
-					(field) => {
+					(field, value) => {
 						const editor = wp.data.select('core/editor');
 						// Leave real-time collaboration and other entities to core.
 						if (
@@ -691,9 +691,7 @@ wp.domReady(() => {
 						const key = ['postType', editor.getCurrentPostType(), postId] as const;
 						if (!core?.isSavingEntityRecord?.(...key)) return false;
 						const edited = core.getEntityRecordEdits?.(...key);
-						return typeof field === 'string'
-							? edited?.content === field
-							: edited?.siteorigin_premium_meta === field;
+						return edited?.[field] === value;
 					},
 					versionNotice,
 					config.firstLayout,

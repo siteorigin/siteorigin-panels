@@ -45,7 +45,11 @@ import {
 	checkThemeFiles,
 } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
-import { checkDocumentVisibility, checkPremium } from './browser/editor-premium.mjs';
+import {
+	checkAccessChange,
+	checkDocumentVisibility,
+	checkPremium,
+} from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkRole } from './browser/editor-roles.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
@@ -159,6 +163,11 @@ if (process.env.WP_TEST_EDITOR_NETWORK === '1') {
 	);
 }
 if (process.env.WP_TEST_EDITOR_LOCK === '1') {
+	test(
+		'Two Layout tabs respect password-only edits even when the body stays the same',
+		{ skip, timeout: 120000 },
+		(t) => checkAccessChange(t, true),
+	);
 	for (const status of ['pending', 'future'])
 		test(
 			'Gutenberg preserves ' +
@@ -335,12 +344,18 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 	);
 }
 
-if (process.env.WP_TEST_EDITOR_VISIBILITY === '1')
+if (process.env.WP_TEST_EDITOR_VISIBILITY === '1') {
+	test(
+		'Two Layout tabs respect audience-only edits even with the same empty portable copy',
+		{ skip, timeout: 120000 },
+		checkAccessChange,
+	);
 	test(
 		'Gutenberg keeps editing a Layout after a document-only visibility save and refuses stale edits',
 		{ skip, timeout: 120000 },
 		checkDocumentVisibility,
 	);
+}
 
 if (process.env.WP_TEST_EDITOR_PREMIUM === '1')
 	test(

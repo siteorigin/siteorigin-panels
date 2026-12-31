@@ -233,7 +233,9 @@ try {
 	$prefix   = $page . ':' . $admin . ':';
 	$submit   = static function ( $body, $header = null, $tail = '' ) use ( $page ) {
 		$write = new WP_REST_Request( $tail ? 'POST' : 'PUT', '/wp/v2/pages/' . $page . $tail );
-		$write->set_param( 'content', $body );
+		foreach ( is_array( $body ) ? $body : array( 'content' => $body ) as $field => $value ) {
+			$write->set_param( $field, $value );
+		}
 		if ( null !== $header ) {
 			$write->set_header( 'X-SiteOrigin-Layout-Base', $header );
 		}
@@ -268,6 +270,41 @@ try {
 	$conflict( $submit( $content( 'Shelter' ), $base, '/autosaves' ) );
 	$conflict( $submit( $content( 'Shelter' ), $base ) );
 	$expect( false !== strpos( get_post_field( 'post_content', $page, 'raw' ), 'Lighthouse' ), 'A later request overwrote the first tab.' );
+
+	// Two passwords or two restricted audiences can have identical saved
+	// HTML. A late clear must not win just because no text changed.
+	$secret   = wp_generate_password( 16, false );
+	$previous = $latest( $submit( array( 'password' => wp_generate_password( 16, false ) ), $first ) );
+	$changed  = $latest( $submit( array( 'password' => $secret ), $previous ) );
+	$expect( $previous !== $changed, 'Replacing a password did not advance the document.' );
+	$conflict( $submit( array( 'password' => '' ), $previous ) );
+	$expect( get_post_field( 'post_password', $page, 'raw' ) === $secret, 'Another tab cleared the current password.' );
+	$first = $latest( $submit( array( 'password' => '' ), $changed ) );
+	$expect( '' === get_post_field( 'post_password', $page, 'raw' ), 'The current tab could not remove its password.' );
+
+	$meta = array( 'toggle_visibility' => array( 'target' => 'none' ) );
+	update_post_meta( $page, 'siteorigin_premium_meta', $meta );
+	$expect( $first === $prefix . Drafts::version( $page ), 'A disabled audience invalidated an ordinary save.' );
+	$meta['toggle_visibility'] = array(
+		'target' => 'content',
+		'action' => 'disable_logged_out',
+	);
+	update_post_meta( $page, 'siteorigin_premium_meta', $meta );
+	$previous                            = $prefix . Drafts::version( $page );
+	$before                              = Documents::read( $page );
+	$meta['toggle_visibility']['action'] = 'disable_logged_in';
+	update_post_meta( $page, 'siteorigin_premium_meta', $meta );
+	$changed = $prefix . Drafts::version( $page );
+	$expect( $previous !== $changed && Documents::read( $page ) === $before, 'The version missed an audience-only edit.' );
+	$meta['custom_body_class'] = array( 'body_classes' => 'coastal' );
+	update_post_meta( $page, 'siteorigin_premium_meta', $meta );
+	$expect( $changed === $prefix . Drafts::version( $page ), 'Unrelated metadata invalidated the active editor.' );
+	$conflict( $submit( $content( 'Unrelated edit' ), $previous ) );
+	$conflict( $submit( $content( 'Late parent autosave' ), $previous, '/autosaves' ) );
+	$expect( Documents::read( $page ) === $before, 'A stale tab replaced a protected layout.' );
+	delete_post_meta( $page, 'siteorigin_premium_meta' );
+	$first = $prefix . Drafts::version( $page );
+
 	$next = $latest( $submit( $content( 'Sea cave' ), $first, '/autosaves' ) );
 	$expect( $next !== $first, 'The author autosave advanced no version.' );
 	$refuse = static function () {

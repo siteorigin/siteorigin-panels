@@ -19,6 +19,68 @@ const plugin = 'siteorigin-premium';
 const file = plugin + '/siteorigin-premium.php';
 const options = { animation_type: 'pulse', animation_hide: false, disable_mobile: true };
 
+/** The two tabs can share both post content and signed-in user, yet
+ * disagree about who can read it. Test real entity-only writes. */
+export async function checkAccessChange(t, password = false) {
+	const page = await session(t);
+	const id = await seedGuide(page, true, walkingGuide(2));
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	const board = await gutenberg(page, id);
+	await board.waitFor();
+	const values = [randomUUID(), randomUUID(), ''];
+	const fields = (index) =>
+		password
+			? { password: values[index] }
+			: {
+					siteorigin_premium_meta: {
+						toggle_visibility: {
+							target: index === 2 ? 'none' : 'content',
+							action: index === 1 ? 'disable_logged_in' : 'disable_logged_out',
+						},
+					},
+				};
+	const save = async (tab, index, stale = false) => {
+		const error = await tab.evaluate(
+			async ({ id, edits }) => {
+				const key = ['postType', 'page', id];
+				wp.data.dispatch('core/editor').editPost(edits);
+				await wp.data.dispatch('core').saveEditedEntityRecord(...key);
+				return wp.data.select('core').getLastEntitySaveError(...key)?.code;
+			},
+			{ id, edits: fields(index) },
+		);
+		assert.equal(error, stale ? 'so_layout_changed' : undefined);
+		const saved = await post(tab, id);
+		const expected = fields(stale ? 1 : index);
+		// Report only whether the author-selected protection survived.
+		const matches = password
+			? saved.password === expected.password
+			: ['target', 'action'].every(
+					(key) =>
+						saved.siteorigin_premium_meta?.toggle_visibility?.[key] ===
+						expected.siteorigin_premium_meta.toggle_visibility[key],
+				);
+		assert.ok(matches, 'The saved document has the wrong access setting.');
+		return saved.content.raw;
+	};
+	await save(page, 0);
+	await save(page, 2);
+	const initial = await save(page, 0);
+	const other = await page.context().newPage();
+	await (await gutenberg(other, id)).waitFor();
+	const changed = await save(other, 1);
+	assert.ok(initial === changed, 'The second restriction changed the underlying Layout.');
+	await page.bringToFront();
+	assert.ok((await save(page, 2, true)) === changed, 'A stale clear changed the page.');
+	await board
+		.locator('xpath=ancestor::*[@data-block][1]')
+		.getByRole('button', { name: 'Download edited layout' })
+		.waitFor();
+	await other.bringToFront();
+	await save(other, 2);
+}
+
 /** The entity editor may save only the changed fields. A document rule
  * still changes the HTML kept with each Layout for use without plugins. */
 export async function checkDocumentVisibility(t) {

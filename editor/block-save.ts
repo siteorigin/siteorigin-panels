@@ -30,6 +30,7 @@ type Publication = {
 	isEditedPostBeingScheduled?: () => boolean;
 };
 type Notice = { id?: string; status?: string };
+type Edit = 'content' | 'password' | 'siteorigin_premium_meta';
 
 type Write = {
 	path?: string;
@@ -38,6 +39,7 @@ type Write = {
 	data?: {
 		id?: number | string;
 		content?: unknown;
+		password?: unknown;
 		siteorigin_premium_meta?: object;
 		siteoriginNativeBase?: string;
 	};
@@ -155,7 +157,7 @@ export function guardPostVersion(
 	path: string,
 	user: number,
 	initial: string,
-	saving: (field?: string | object) => boolean,
+	saving: (name?: Edit, value?: string | object) => boolean,
 	notify?: (id: number, conflict: boolean) => void,
 	firstLayout = false,
 ): VersionGuard {
@@ -182,19 +184,22 @@ export function guardPostVersion(
 			// WordPress's keyboard-accessible Open save panel commits
 			// entities directly, without invoking the toolbar's savePost.
 			if (request.path !== path || data.id === undefined) return next(request);
-			const body = typeof content === 'string' && saving(content);
-			// Core can save just the entity's edited fields. Changing the
-			// document audience also rewrites the Layout's stored HTML.
-			const meta = data.siteorigin_premium_meta;
-			if (
-				!body &&
-				(base.first ||
-					(content !== undefined && typeof content !== 'string') ||
-					!meta ||
-					!Object.prototype.hasOwnProperty.call(meta, 'toggle_visibility') ||
-					!saving(meta))
-			)
-				return next(request);
+			if (typeof content !== 'string' || !saving('content', content)) {
+				// Core may save the post password or audience on its own,
+				// without sending the body. Both affect a Layout's version.
+				if (base.first || (content !== undefined && typeof content !== 'string'))
+					return next(request);
+				const meta = data.siteorigin_premium_meta;
+				const audience =
+					meta &&
+					Object.prototype.hasOwnProperty.call(meta, 'toggle_visibility') &&
+					saving('siteorigin_premium_meta', meta);
+				const password =
+					typeof data.password === 'string' &&
+					Object.prototype.hasOwnProperty.call(data, 'password') &&
+					saving('password', data.password);
+				if (!audience && !password) return next(request);
+			}
 		}
 		if (base.first && !conflicted && typeof content === 'string' && !hasLayout.test(content)) {
 			// Leave native updates completely unmarked. A genuine update to
