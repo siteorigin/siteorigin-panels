@@ -33,8 +33,8 @@ Use trusted, unconfigured WordPress archives and the SQLite Database Integration
 | `wp-cli.phar` | WP-CLI with its i18n commands |
 | `wordpress.zip` | Current WordPress with bundled default themes |
 | `sqlite.zip` | Current SQLite Database Integration with its db.copy drop-in |
-| `wp66.zip`, `wp69.zip`, `wp70.zip`, `wp71.zip` | Optional WordPress 6.6, 6.9, 7.0 and 7.1 installations |
-| `wp59.zip`, `sqlite2.zip` | Optional WordPress 5.9 and the 2.1.16 test drop-in for the older Page Builder profile |
+| `wp66.zip` through `wp69.zip`, `wp70.zip`, `wp71.zip` | Optional WordPress 6.6 through 7.1 installations |
+| `wp59.zip`, `wp60.zip` through `wp65.zip`, `sqlite2.zip` | Optional WordPress 5.9 through 6.5 installations with the 2.1.16 SQLite drop-in |
 | `wp-cli-legacy.phar` | Compatible WP-CLI for PHP below 7.2.24. An absolute path in `WP_CLI_LEGACY_PHAR` also works. |
 
 ```sh
@@ -45,7 +45,7 @@ npm run ci -- --fixtures=/path/to/fixtures \
   --premium=/path/to/siteorigin-premium.2.0.0.zip
 ```
 
-The optional `--panels` argument requires a byte-for-byte match with the fresh build. Omit either companion ZIP to test without it. With both companions available the runner checks standalone, Widgets Bundle, Premium and all three together. Use `--profiles=standalone,both` to select a subset. A 5.9 fixture runs Page Builder alone. The PHP matrix accepts repeated `--php=/absolute/path/to/php` arguments. Build tooling and code formatting always use the default PHP.
+The optional `--panels` argument requires a byte-for-byte match with the fresh build. Omit either companion ZIP to test without it. With both companions available the runner checks standalone, Widgets Bundle, Premium and all three together. Use `--profiles=standalone,both` to select a subset. On WordPress 5.9 through 6.5 only standalone and Premium apply because Widgets Bundle 2 requires WordPress 6.6. The PHP matrix accepts repeated `--php=/absolute/path/to/php` arguments. Build tooling and code formatting always use the default PHP.
 
 Each installation gets a private folder, its own SQLite database and local administrator, random authentication material, blocked outgoing WordPress HTTP requests, suppressed mail and disabled scheduled jobs. The older profiles disallow file modifications. Tests load the packaged plugin, with a separate sample extension for template and preset overrides. The temporary tree is removed on normal completion and on failed checks.
 

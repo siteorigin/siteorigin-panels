@@ -3,7 +3,21 @@ import { test } from 'node:test';
 import { coreVersion, logProblems } from '../tools/wordpress-ci.mjs';
 
 test('Report the WordPress release inside each fixture and reject misplaced archives', () => {
-	for (const version of ['5.9', '6.6.2', '6.9', '7.0.1', '7.1']) {
+	for (const version of [
+		'5.9',
+		'6.0',
+		'6.1.1',
+		'6.2',
+		'6.3',
+		'6.4.3',
+		'6.5',
+		'6.6.2',
+		'6.7.2',
+		'6.8',
+		'6.9',
+		'7.0.1',
+		'7.1',
+	]) {
 		const name = 'wp' + version.split('.').slice(0, 2).join('');
 		const source = "<?php\n$wp_version = '" + version + "';\n";
 		assert.equal(coreVersion(source, name), version);

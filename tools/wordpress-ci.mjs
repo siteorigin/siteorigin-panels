@@ -390,7 +390,15 @@ export async function verifyWordPress(ctx) {
 		const start = tasks.length;
 		for (const [name, driver, minimum] of [
 			['wp59', 'sqlite2', 70000],
+			['wp60', 'sqlite2', 70000],
+			['wp61', 'sqlite2', 70000],
+			['wp62', 'sqlite2', 70000],
+			['wp63', 'sqlite2', 70000],
+			['wp64', 'sqlite2', 70000],
+			['wp65', 'sqlite2', 70000],
 			['wp66', 'sqlite', 70224],
+			['wp67', 'sqlite', 70224],
+			['wp68', 'sqlite', 70224],
 			['wp69', 'sqlite', 70224],
 			['wp70', 'sqlite', 70400],
 			['wp71', 'sqlite', 70400],
@@ -398,7 +406,9 @@ export async function verifyWordPress(ctx) {
 		]) {
 			if (!existsSync(fixture(name)) || version < minimum) continue;
 			for (const profile of requested) {
-				if (name === 'wp59' && profile !== 'standalone') continue;
+				// Widgets Bundle 2 requires WordPress 6.6. Premium also runs on older cores.
+				if (/^wp(?:59|6[0-5])$/.test(name) && profiles[profile].includes('widgets'))
+					continue;
 				assert.ok(existsSync(fixture(driver)), 'Missing ' + fixture(driver));
 				tasks.push({
 					binary,
@@ -438,7 +448,7 @@ export async function verifyWordPress(ctx) {
 			(job) =>
 				job.binary === 'php' &&
 				job.version >= 70400 &&
-				!['wp59', 'wp66'].includes(job.name),
+				['wp69', 'wp70', 'wp71', 'wordpress'].includes(job.name),
 		);
 		assert.ok(
 			mcp,
