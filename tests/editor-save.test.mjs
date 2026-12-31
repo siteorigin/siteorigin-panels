@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { needsSaveReview, postSaveResult } from '../editor/block-save.ts';
+import {
+	guardPostVersion,
+	hasVersionConflict,
+	needsSaveReview,
+	postSaveResult,
+} from '../editor/block-save.ts';
 
 const page = {
 	getCurrentPostType: () => 'page',
@@ -9,6 +14,129 @@ const page = {
 const current = { kind: 'postType', name: 'page', key: '5' };
 const part = { kind: 'postType', name: 'wp_template_part', key: 'theme//shore' };
 const variable = { kind: 'root', name: 'site' };
+
+test('A post version is scoped to this editor, content, route, account and save attempt', async () => {
+	const path = '/wp/v2/day-trips/5';
+	let active = true;
+	const guard = guardPostVersion(5, path, 3, '1'.repeat(64), () => active);
+	const request = { path, method: 'PUT', data: { content: 'A revised route.' } };
+	const pass = async (options) => {
+		await guard(options, async (next) => {
+			assert.equal(next, options);
+			return {};
+		});
+	};
+	for (const changes of [
+		{ url: 'https://example.com/wp-json' + path },
+		{ path: path + '0' },
+		{ path: '/wp/v2/block-renderer' },
+		{ path: '/siteorigin-panels/v3/preview' },
+		{ path: path + '/revisions' },
+		{ method: 'GET' },
+		{ data: { title: 'New title' } },
+		{ data: { id: 6, content: 'Other page' } },
+	])
+		await pass({ ...request, ...changes });
+	active = false;
+	await pass(request);
+	active = true;
+	const expected = { 'X-SiteOrigin-Layout-Base': '5:3:' + '1'.repeat(64) };
+	const headers = { 'X-Request': 'current' };
+	await guard({ ...request, headers }, async (next) => {
+		assert.deepEqual(next.headers, { ...expected, ...headers });
+		return { id: 5 };
+	});
+	assert.deepEqual(headers, { 'X-Request': 'current' });
+	await guard({ ...request, method: 'POST', path: path + '/autosaves' }, async (next) => {
+		assert.deepEqual(next.headers, expected);
+		return { id: 8, siteoriginDocumentVersion: '2'.repeat(64) };
+	});
+	await assert.rejects(
+		guard(request, async (next) => {
+			assert.deepEqual(next.headers, expected);
+			throw new Error('Save conflict');
+		}),
+		/Save conflict/,
+	);
+	await guard(request, async (next) => {
+		assert.deepEqual(next.headers, expected);
+		return { id: 5, siteoriginDocumentVersion: 'missing' };
+	});
+});
+
+test('An owner autosave advances the page base, an older response cannot rewind it', async () => {
+	const path = '/wp/v2/pages/5';
+	const guard = guardPostVersion(5, path, 3, '1'.repeat(64), () => true);
+	const request = { path, method: 'PUT', data: { id: 5, content: 'One' } };
+	let complete;
+	const earlier = guard(request, () => new Promise((done) => (complete = done)));
+	const current = await guard(
+		{ ...request, method: 'POST', path: path + '/autosaves' },
+		async () => ({ id: 5, title: 'Two', siteoriginDocumentVersion: '2'.repeat(64) }),
+	);
+	assert.deepEqual(current, { id: 5, title: 'Two' });
+	complete({ id: 5, siteoriginDocumentVersion: '3'.repeat(64) });
+	await earlier;
+	await guard({ ...request, data: { content: '' } }, async (next) => {
+		assert.deepEqual(next.headers, { 'X-SiteOrigin-Layout-Base': '5:3:' + '2'.repeat(64) });
+		return { id: 5 };
+	});
+});
+
+test('Retrying a conflict preserves the original base and only a confirmed write clears the warning', async () => {
+	const path = '/wp/v2/pages/5';
+	const notices = [];
+	const guard = guardPostVersion(
+		5,
+		path,
+		3,
+		'1'.repeat(64),
+		() => true,
+		(...args) => notices.push(args),
+	);
+	const request = { path, method: 'PUT', data: { id: 5, content: 'Current page' } };
+	const conflict = { code: 'so_layout_changed', data: { status: 409 } };
+	for (let i = 0; i < 2; i++) {
+		await assert.rejects(
+			guard(request, async (attempt) => {
+				assert.equal(attempt.headers['X-SiteOrigin-Layout-Base'], '5:3:' + '1'.repeat(64));
+				throw conflict;
+			}),
+			(error) => error === conflict,
+		);
+	}
+	await guard(request, async () => ({ id: 6, siteoriginDocumentVersion: '2'.repeat(64) }));
+	assert.deepEqual(notices, [
+		[5, true],
+		[5, true],
+	]);
+	await guard(request, async () => ({ id: 5, siteoriginDocumentVersion: '3'.repeat(64) }));
+	assert.deepEqual(notices.at(-1), [5, false]);
+});
+
+test('The recovery action belongs to the conflicted post, even while core clears the previous error for a retry', () => {
+	let code = 'so_layout_changed';
+	let notice;
+	const select = (name) =>
+		({
+			'core/editor': page,
+			core: {
+				getLastEntitySaveError: (...args) => {
+					assert.deepEqual(args, ['postType', 'page', 5]);
+					return { code };
+				},
+			},
+			'core/notices': { getNotices: () => [{ id: notice }] },
+		})[name];
+	assert.equal(hasVersionConflict(select, 5), true);
+	assert.equal(hasVersionConflict(select, 6), false);
+	code = 'fetch_error';
+	assert.equal(hasVersionConflict(select, 5), false);
+	notice = 'siteorigin-layout-version-6';
+	assert.equal(hasVersionConflict(select, 5), false);
+	notice = 'siteorigin-layout-version-5';
+	assert.equal(hasVersionConflict(select, 5), true);
+});
 
 test('A manual save rejection overrides a previous successful entity request', () => {
 	const editor = { didPostSaveRequestSucceed: () => true, isEditedPostDirty: () => false };

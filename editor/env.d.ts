@@ -19,12 +19,14 @@ declare global {
 			_n: (singular: string, plural: string, count: number, domain?: string) => string;
 			sprintf: (format: string, ...args: unknown[]) => string;
 		};
-		apiFetch: <T>(options: {
+		apiFetch: (<T>(options: {
 			path: string;
 			method?: string;
 			data?: unknown;
 			signal?: AbortSignal;
-		}) => Promise<T>;
+		}) => Promise<T>) & {
+			use?: (handler: import('./block-save.ts').VersionGuard) => void;
+		};
 		blockEditor: any;
 		components: any;
 		dom?: {

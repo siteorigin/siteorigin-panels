@@ -100,6 +100,7 @@ export type Config = {
 	widgetExtensionAjax?: { url: string; nonce: string };
 	seo?: { yoast?: boolean; rankMath?: boolean; aioseo?: boolean; seopress?: boolean };
 	documentVersion?: string;
+	postRoute?: string;
 	layoutSources?: Record<string, { title: string; external: boolean }>;
 	layoutTabs?: { prebuilt?: string; import?: string };
 	columnCount?: CountLimits;

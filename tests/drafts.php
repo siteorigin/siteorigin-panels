@@ -212,11 +212,126 @@ try {
 	update_post_meta( $id, '_edit_lock', '1:' . $other );
 	$unlocked = $save_title( '', 'Ready to edit again' );
 	$expect( $unlocked->get_status() < 300 && 'Ready to edit again' === get_post_field( 'post_title', $id, 'raw' ), 'An expired lock prevented normal editing.' );
+
+	// Core allows two tabs signed in as one author to write the same
+	// draft. That includes an autosave to the parent post itself.
+	$content = static function ( $text ) use ( $doc ) {
+		$doc['widgets'][0]['text'] = $text;
+		return '<!-- wp:siteorigin-panels/layout-block ' . serialize_block_attributes( array( 'panelsData' => $doc ) ) . ' /-->';
+	};
+	$page    = wp_insert_post(
+		array(
+			'post_author'  => $admin,
+			'post_title'   => 'Coastal guide',
+			'post_type'    => 'page',
+			'post_status'  => 'draft',
+			'post_content' => wp_slash( $content( 'Kelp forest' ) ),
+		),
+		true
+	);
+	$expect( ! is_wp_error( $page ), 'Could not create the block draft.' );
+	$prefix   = $page . ':' . $admin . ':';
+	$submit   = static function ( $body, $header = null, $tail = '' ) use ( $page ) {
+		$write = new WP_REST_Request( $tail ? 'POST' : 'PUT', '/wp/v2/pages/' . $page . $tail );
+		$write->set_param( 'content', $body );
+		if ( null !== $header ) {
+			$write->set_header( 'X-SiteOrigin-Layout-Base', $header );
+		}
+		return rest_do_request( $write );
+	};
+	$latest   = static function ( $response ) use ( $page, $prefix, $expect ) {
+		$issued = $response->get_data()['siteoriginDocumentVersion'] ?? null;
+		$expect( $response->get_status() < 300 && Drafts::version( $page ) === $issued, 'A write did not acknowledge the actual saved Layout.' );
+		return $prefix . $issued;
+	};
+	$conflict = static function ( $response ) use ( $expect ) {
+		$expect(
+			409 === $response->get_status() && 'so_layout_changed' === ( $response->get_data()['code'] ?? null ) &&
+			! isset( $response->get_data()['siteoriginDocumentVersion'] ),
+			'A stale editor should see a conflict without another version to retry.'
+		);
+	};
+	$base     = $prefix . Drafts::version( $page );
+	$conflict( $submit( $content( 'Different page' ), $id . ':' . $admin . ':' . Drafts::version( $page ) ) );
+	wp_set_current_user( $other );
+	$conflict( $submit( $content( 'Different user' ), $base ) );
+	wp_set_current_user( 0 );
+	$expect( $submit( $content( 'Logged out' ), $base )->get_status() === 401, 'Post permission checks no longer ran first.' );
+	wp_set_current_user( $admin );
+	$first = $latest( $submit( $content( 'Lighthouse' ), $base ) );
+	$expect( $base !== $first, 'The first editor did not change the version.' );
+	$expect(
+		false === strpos( get_post_field( 'post_content', $page, 'raw' ), '_so_layout_request' ) && ! metadata_exists( 'post', $page, '_so_layout_request' ),
+		'A transient write hint leaked into a post.'
+	);
+	$conflict( $submit( $content( 'Shelter' ), $base ) );
+	$conflict( $submit( $content( 'Shelter' ), $base, '/autosaves' ) );
+	$conflict( $submit( $content( 'Shelter' ), $base ) );
+	$expect( false !== strpos( get_post_field( 'post_content', $page, 'raw' ), 'Lighthouse' ), 'A later request overwrote the first tab.' );
+	$next = $latest( $submit( $content( 'Sea cave' ), $first, '/autosaves' ) );
+	$expect( $next !== $first, 'The author autosave advanced no version.' );
+	$refuse = static function () {
+		return new WP_Error( 'needs_review', 'Review this change.', array( 'status' => 422 ) );
+	};
+	add_filter( 'rest_pre_insert_page', $refuse, 15 );
+	$veto = $submit( $content( 'Late veto' ), $next );
+	remove_filter( 'rest_pre_insert_page', $refuse, 15 );
+	$expect( 422 === $veto->get_status() && ! isset( $veto->get_data()['siteoriginDocumentVersion'] ), 'A veto appeared to advance the version.' );
+	add_filter( 'wp_insert_post_empty_content', '__return_true', 98 );
+	$empty = $submit( $content( 'Host refused' ), $next );
+	remove_filter( 'wp_insert_post_empty_content', '__return_true', 98 );
+	$expect( 'empty_content' === ( $empty->get_data()['code'] ?? '' ) && ! isset( $empty->get_data()['siteoriginDocumentVersion'] ), 'Another callback’s veto was mislabeled as a version conflict.' );
+
+	// Finish another real edit inside a delayed validation callback.
+	$racing = static function ( $prepared ) use ( &$racing, &$winner, $submit, $content, $next ) {
+		remove_filter( 'rest_pre_insert_page', $racing, 17 );
+		$winner = $submit( $content( 'Storm petrels' ), $next );
+		return $prepared;
+	};
+	add_filter( 'rest_pre_insert_page', $racing, 17 );
+	$conflict( $submit( $content( 'Delayed route' ), $next ) );
+	$expect( false !== strpos( get_post_field( 'post_content', $page, 'raw' ), 'Storm petrels' ), 'A slow validation ignored another completed write.' );
+	$next  = $latest( $winner );
+	$plain = $latest( $submit( '<p>Layout removed</p>', $next ) );
+	$conflict( $submit( '<p>Stale copy</p>', $next ) );
+	$next = $latest( $submit( $content( 'Layout restored' ), $plain ) );
+
+	// Another request can complete after our write, but before the browser
+	// receives its response. Never issue a version for that later edit.
+	$after = static function ( $response ) use ( $page, $content, &$issued ) {
+		$issued = Drafts::version( $page );
+		wp_update_post(
+			array(
+				'ID'           => $page,
+				'post_content' => wp_slash( $content( 'Changed after this write' ) ),
+			)
+		);
+		return $response;
+	};
+	add_filter( 'rest_request_after_callbacks', $after, 5 );
+	$early = $submit( $content( 'Returned edit' ), $next );
+	remove_filter( 'rest_request_after_callbacks', $after, 5 );
+	$expect( $early->get_status() === 200 && $early->get_data()['siteoriginDocumentVersion'] === $issued && $issued !== Drafts::version( $page ), 'The response exposed a version for a later edit.' );
+	$conflict( $submit( $content( 'Outdated reply' ), $prefix . $issued ) );
+	$direct = $submit( $content( 'Existing integration' ) );
+	$expect( $direct->get_status() === 200 && ! isset( $direct->get_data()['siteoriginDocumentVersion'] ), 'An unmarked REST client changed behavior.' );
+	wp_update_post(
+		array(
+			'ID'          => $page,
+			'post_status' => 'publish',
+		)
+	);
+	$prior   = Documents::read( $page );
+	$preview = $submit( $content( 'Private draft' ), $base, '/autosaves' );
+	$expect( $preview->get_status() < 300 && ! isset( $preview->get_data()['siteoriginDocumentVersion'] ) && Documents::read( $page ) === $prior, 'A revision should not advance or replace a published page.' );
 	WP_CLI::success( "$checks classic draft checks passed." );
 } finally {
 	$_POST = $form;
 	remove_filter( 'widget_update_callback', $callback );
 	wp_set_current_user( $admin );
+	if ( isset( $page ) && is_int( $page ) && $page > 0 ) {
+		wp_delete_post( $page, true );
+	}
 	wp_delete_post( $id, true );
 	if ( ! is_wp_error( $other ) ) {
 		require_once ABSPATH . 'wp-admin/includes/user.php';

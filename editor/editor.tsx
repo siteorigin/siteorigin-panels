@@ -12,6 +12,7 @@ import {
 } from './supports.ts';
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { installListCopy } from './block-copy.ts';
+import { guardPostVersion, versionNotice } from './block-save.ts';
 import { installDetach } from './block-detach.ts';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
@@ -631,6 +632,7 @@ export const api = {
 };
 declare global {
 	interface Window {
+		__experimentalEnableRealTimeCollaboration?: boolean;
 		SiteOriginPanels: typeof api;
 		siteoriginPanels?: typeof api;
 		panels?: typeof api;
@@ -658,6 +660,33 @@ if (extensions && !extensions.soPanelsSetupBuilderWidget) {
 if (!inEditorCanvas) registerBlock();
 wp.domReady(() => {
 	if (!inEditorCanvas) {
+		const { postId, postRoute, documentVersion } = config;
+		const user = Number(config.legacyOptions?.user);
+		if (
+			postId &&
+			postRoute?.startsWith('/') &&
+			documentVersion &&
+			Number.isSafeInteger(user) &&
+			user > 0
+		)
+			wp.apiFetch.use?.(
+				guardPostVersion(
+					postId,
+					postRoute,
+					user,
+					documentVersion,
+					() => {
+						const editor = wp.data.select('core/editor');
+						// Leave real-time collaboration and other entities to core.
+						return (
+							!window.__experimentalEnableRealTimeCollaboration &&
+							postId === Number(editor?.getCurrentPostId?.()) &&
+							(editor?.isSavingPost?.() || editor?.isAutosavingPost?.())
+						);
+					},
+					versionNotice,
+				),
+			);
 		followFormRefresh();
 		installAnalysis();
 		installListCopy(config);

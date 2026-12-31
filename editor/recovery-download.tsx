@@ -1,4 +1,5 @@
 import { losesRule } from './audience.ts';
+import { hasVersionConflict } from './block-save.ts';
 import type { LayoutOrder } from './collections.ts';
 import { postNumber, useAudience } from './context.ts';
 import { recoveryLayout, type Layout } from './layout.ts';
@@ -124,4 +125,18 @@ export function LockedBlockBackup({
 		if (!locked) clear();
 	}, [locked]);
 	return locked ? <LockBackup {...backup} /> : null;
+}
+
+/** A version conflict does not have WordPress's takeover modal. Keep
+ * the local recovery action with its own Layout, beside core's notice. */
+export function ConflictedLayout({ postId, ...backup }: Backup & { postId: number }) {
+	const conflict = wp.data.useSelect(
+		(select: (key: string) => any) => hasVersionConflict(select, postId),
+		[postId],
+	);
+	return conflict ? (
+		<div className="sop-lock-recovery">
+			<EditedLayout {...backup} />
+		</div>
+	) : null;
 }

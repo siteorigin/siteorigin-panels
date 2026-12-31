@@ -14,6 +14,7 @@ import {
 	focused,
 	layout,
 	open,
+	saveBlock,
 	saveClassic,
 } from './editor-page.mjs';
 import { seedGuide, walkingGuide } from './editor-pace.mjs';
@@ -117,7 +118,7 @@ async function delayValidation(page, board, lock) {
 	}
 }
 
-async function backup(page, modal, count) {
+async function backup(page, modal, count, expected = late) {
 	const button = control(modal, 'Download edited layout');
 	await button.waitFor();
 	await page.evaluate(() =>
@@ -146,29 +147,153 @@ async function backup(page, modal, count) {
 	const [file] = await Promise.all([page.waitForEvent('download'), confirm(true)]);
 	const buffer = await readFile(await file.path());
 	const source = JSON.parse(buffer.toString('utf8'));
-	assert.equal(source.widgets.length, count + 1);
-	assert.ok(source.widgets.some((widget) => widget.title === late));
+	assert.equal(source.widgets.length, count);
+	assert.ok(source.widgets.some((widget) => widget.title === expected));
 	assert.deepEqual(source.widgets[0].languages, { fr: {}, en: { 0: 'Trail 1' }, ar: [] });
 	return buffer;
 }
 
-async function restoreFile(page, board, buffer) {
+async function restoreFile(page, board, buffer, appended) {
 	await menu(board, 'More layout actions', 'Layouts and import');
 	const modal = dialog(page);
 	await control(modal, 'Import file').click();
 	await modal
 		.locator('input[type="file"]')
 		.setInputFiles({ name: 'recovered.json', mimeType: 'application/json', buffer });
-	await control(modal, 'Replace').click();
-	await modal.getByRole('checkbox', { name: /Replace the current layout/ }).check();
-	await control(modal, 'Replace layout').click();
-	await board.locator('.sop-card-main').filter({ hasText: late }).waitFor();
+	if (appended) {
+		await control(modal, 'Insert after').click();
+		await control(modal, 'Insert').click();
+	} else {
+		await control(modal, 'Replace').click();
+		await modal.getByRole('checkbox', { name: /Replace the current layout/ }).check();
+		await control(modal, 'Replace layout').click();
+	}
+	await board
+		.locator('.sop-card-main')
+		.filter({ hasText: appended || late })
+		.waitFor();
 }
 
 async function boardMode(board) {
 	await board.waitFor();
 	if (await board.locator('.sop-preview-edit').count())
 		await board.locator('.sop-preview-edit').press('Enter');
+}
+
+export async function checkTwoTabs(t) {
+	localSite('');
+	const first = await session(t);
+	const source = walkingGuide(18);
+	const id = await seedGuide(first, true, source);
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	const second = await first.context().newPage();
+	const problems = [];
+	second.on('pageerror', (error) => problems.push(error.message));
+	await second.setViewportSize({ width: 390, height: 844 });
+	const a = await gutenberg(first, id);
+	await boardMode(a);
+	const b = await gutenberg(second, id);
+	await boardMode(b);
+	const write = async (page, autosave, run) => {
+		const path = '/wp/v2/pages/' + id + (autosave ? '/autosaves' : '');
+		const [response] = await Promise.all([
+			page.waitForResponse((result) => {
+				const route = new URL(result.url());
+				return (
+					['PUT', 'POST', 'PATCH'].includes(result.request().method()) &&
+					(route.searchParams.get('rest_route') || route.pathname).endsWith(path)
+				);
+			}),
+			run(),
+		]);
+		const data = await response.json();
+		if (page === first) {
+			assert.equal(response.ok(), true);
+			assert.equal(data.id, id);
+			assert.match(data.siteoriginDocumentVersion, /^[a-f0-9]{64}$/);
+		} else {
+			assert.equal(response.status(), 409);
+			assert.equal(data.code, 'so_layout_changed');
+			assert.equal(data.siteoriginDocumentVersion, undefined);
+		}
+	};
+	const edit = async (page, board, index, title, commit) => {
+		await page.bringToFront();
+		const widget = board.locator('.sop-card-main').nth(index);
+		await widget.click();
+		await textbox(page, 'Title').fill(title);
+		await saveNow(page).setChecked(commit);
+		if (commit) await write(page, false, () => apply(page));
+		else await apply(page);
+		await widget.filter({ hasText: title }).waitFor();
+	};
+	const autosave = (page) =>
+		write(page, true, () => page.evaluate(() => wp.data.dispatch('core/editor').autosave()));
+
+	// The author's autosave updates the draft itself. A legitimate
+	// follow-up write in that tab must use the new version.
+	await edit(first, a, 0, 'Old lighthouse', false);
+	await autosave(first);
+	await edit(first, a, 2, 'Survey station', true);
+	await a.getByText('Changes saved.', { exact: true }).waitFor();
+	const original = (await post(first, id)).content.raw;
+	assert.match(original, /Old lighthouse/);
+	assert.match(original, /Survey station/);
+
+	// The second tab has no competing user lock. Its next edit is to a
+	// different widget, but a full post save would discard both changes.
+	const local = 'Island shelter';
+	await edit(second, b, 1, local, true);
+	const conflict = /Download your edited layouts/;
+	await b.getByRole('alert').filter({ hasText: conflict }).waitFor();
+	assert.equal(await b.getByText('Changes saved.', { exact: true }).count(), 0);
+	await autosave(second);
+	await write(second, false, () =>
+		second.evaluate(() => wp.data.dispatch('core/editor').savePost()),
+	);
+	await second.waitForFunction(() => {
+		const editor = wp.data.select('core/editor');
+		return (
+			!editor.isSavingPost() &&
+			editor.isEditedPostDirty() &&
+			!editor.didPostSaveRequestSucceed() &&
+			!editor.isPostLocked?.()
+		);
+	});
+	assert.ok(
+		await second.evaluate(() =>
+			wp.data
+				.select('core/notices')
+				.getNotices()
+				.some(({ id }) => String(id).startsWith('siteorigin-layout-version-')),
+		),
+	);
+	assert.equal((await post(first, id)).content.raw, original);
+	const wrapper = b.locator('xpath=ancestor::*[@data-block][1]');
+	const file = await backup(second, wrapper, source.widgets.length, local);
+	const recovered = JSON.parse(file.toString('utf8'));
+	assert.equal(recovered.widgets[0].title, 'Walk 1');
+	assert.equal(recovered.widgets[1].title, local);
+	assert.equal((await post(first, id)).content.raw, original);
+
+	// Append to the current copy only after an explicit file selection.
+	await first.bringToFront();
+	await restoreFile(first, a, file, local);
+	await write(first, false, () => saveBlock(first));
+	await gutenberg(first, id);
+	await boardMode(a);
+	const titles = await first.evaluate(() =>
+		wp.data
+			.select('core/block-editor')
+			.getBlocks()[1]
+			.attributes.panelsData.widgets.map((item) => item.title),
+	);
+	assert.equal(titles.length, source.widgets.length * 2);
+	assert.equal(titles[0], 'Old lighthouse');
+	assert.equal(titles[2], 'Survey station');
+	assert.equal(titles[source.widgets.length + 1], local);
+	assert.deepEqual(problems, []);
 }
 
 export async function checkPostLock(t, shared = false) {
@@ -206,7 +331,7 @@ export async function checkPostLock(t, shared = false) {
 	});
 	const actions = page.locator('.editor-post-locked-modal__buttons');
 	const modal = actions.locator('..');
-	const file = await backup(page, modal, data.widgets.length);
+	const file = await backup(page, modal, data.widgets.length + 1);
 	assert.equal(
 		await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
 		true,
@@ -295,7 +420,7 @@ export async function checkClassicLock(t) {
 		}),
 		'The recovery action stays inside a narrow screen',
 	);
-	const file = await backup(page, modal, data.widgets.length);
+	const file = await backup(page, modal, data.widgets.length + 1);
 	await token.waitFor({ state: 'attached' });
 	const saved = await draft();
 	assert.equal(saved.token, await token.inputValue());

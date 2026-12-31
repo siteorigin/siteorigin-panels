@@ -26,6 +26,108 @@ type SavedPost = {
 };
 type Notice = { id?: string; status?: string };
 
+type Write = {
+	path?: string;
+	url?: string;
+	method?: string;
+	data?: { id?: number | string; content?: unknown };
+	headers?: Record<string, string>;
+};
+type Result = { id?: number; siteoriginDocumentVersion?: string };
+export type VersionGuard = (
+	request: Write,
+	next: (request: Write) => Promise<Result>,
+) => Promise<Result>;
+
+export function versionMessage() {
+	return wp.i18n.__(
+		'The saved page or signed-in account has changed. Download your edited layouts before reloading.',
+		'siteorigin-panels',
+	);
+}
+
+const warning = (id: number) => 'siteorigin-layout-version-' + id;
+
+export function hasVersionConflict(select: (key: string) => any, id: number) {
+	const editor = select('core/editor');
+	if (Number(editor?.getCurrentPostId?.()) !== id) return false;
+	const error = select('core')?.getLastEntitySaveError?.(
+		'postType',
+		editor.getCurrentPostType?.(),
+		id,
+	);
+	return (
+		error?.code === 'so_layout_changed' ||
+		!!select('core/notices')
+			?.getNotices?.()
+			?.some((item: Notice) => item.id === warning(id))
+	);
+}
+
+// Gutenberg can replace the server response with a generic retry notice.
+// Retrying from the same tab will keep failing until the base is current.
+export function versionNotice(id: number, conflict: boolean) {
+	if (Number(wp.data.select('core/editor')?.getCurrentPostId?.()) !== id) return;
+	const notices = wp.data.dispatch('core/notices');
+	if (conflict) notices?.createErrorNotice?.(versionMessage(), { id: warning(id) });
+	else notices?.removeNotice?.(warning(id));
+}
+
+/** WordPress locks are per user. Two tabs belonging to that user may
+ * update the same draft, including via the author's autosave endpoint.
+ * The server only provides this route on a saved Layout's post screen. */
+export function guardPostVersion(
+	id: number,
+	path: string,
+	user: number,
+	initial: string,
+	saving: () => boolean,
+	notify?: (id: number, conflict: boolean) => void,
+): VersionGuard {
+	const version = /^[a-f0-9]{64}$/;
+	let current = initial;
+	let conflicted = false;
+	return (request, next) => {
+		if (
+			request.url ||
+			(request.path !== path && request.path !== path + '/autosaves') ||
+			!['PUT', 'POST', 'PATCH'].includes(request.method ?? '') ||
+			typeof request.data?.content !== 'string' ||
+			(request.data.id !== undefined && Number(request.data.id) !== id) ||
+			!version.test(current) ||
+			!saving()
+		)
+			return next(request);
+		const base = current;
+		const headers = {
+			...request.headers,
+			'X-SiteOrigin-Layout-Base': [id, user, base].join(':'),
+		};
+		return next({ ...request, headers }).then(
+			(response) => {
+				// A revision has its own ID. A rejected or late save must never
+				// advance our base to a version this tab has not written.
+				if (response?.id !== id || !version.test(response.siteoriginDocumentVersion ?? ''))
+					return response;
+				const { siteoriginDocumentVersion, ...post } = response;
+				if (current === base && siteoriginDocumentVersion) {
+					current = siteoriginDocumentVersion;
+					if (conflicted) notify?.(id, false);
+					conflicted = false;
+				}
+				return post;
+			},
+			(error) => {
+				if (current === base && error?.code === 'so_layout_changed') {
+					conflicted = true;
+					notify?.(id, true);
+				}
+				throw error;
+			},
+		);
+	};
+}
+
 /** The entity selector describes the most recent REST request. It can
  * still describe a previous success when a pre-save filter rejects this
  * attempt. WordPress reports that failure on its manual save notice. */

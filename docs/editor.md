@@ -141,6 +141,8 @@ WordPress 7.2 can mark an untouched Layout as removed and added when it compares
 
 If WordPress asks you to sign in again, use the same account that opened the page. If someone else signs in to the same browser, keep this tab open and sign back in to the original account in a separate tab. The Classic editor pauses layout saves and recovery writes when WordPress reports the account change. Wait for the warning to clear, then save the page.
 
+When the same account opens a saved Layout in two block editor tabs, WordPress can let both tabs edit it. If the page changes in one tab, saving the older copy may show a conflict. Keep that tab open and choose **Download edited layout** for each Layout you changed. Copy any edits to other blocks separately. Open the latest page in another tab, then use **Layouts and import** → **Import file** and **Insert after** to compare the two layouts. Remove duplicate rows, check visibility settings and review the result before saving.
+
 If another editor has moved rows since your session closed, choose **Download copy** before restoring. The file keeps the order of the rows and nested widgets from your session and can be imported into a separate draft. Restoring replaces the open layout. Use **Undo** to return to the newer layout before saving.
 
 ## Embed a layout

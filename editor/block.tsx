@@ -6,8 +6,13 @@ import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
-import { needsSaveReview, postSaveResult } from './block-save.ts';
-import { LockedBlockBackup, postLockMessage } from './recovery-download.tsx';
+import {
+	hasVersionConflict,
+	needsSaveReview,
+	postSaveResult,
+	versionMessage,
+} from './block-save.ts';
+import { ConflictedLayout, LockedBlockBackup, postLockMessage } from './recovery-download.tsx';
 import { legacyButtonParagraphs } from './block-fallback.ts';
 import { codeEdits, copyOrder, menuAttributes, menuSource, selfContained } from './copy-order.ts';
 import { layoutLabel } from './block-label.ts';
@@ -342,6 +347,7 @@ function LayoutView({
 		}
 		await registry.dispatch('core/editor').savePost();
 		checkOwner();
+		if (hasVersionConflict(registry.select, postId)) throw new Error(versionMessage());
 		const result = postSaveResult(editor, registry.select('core/notices')?.getNotices?.());
 		if (result === 'failed')
 			throw new Error(
@@ -516,6 +522,14 @@ function LayoutView({
 				</>
 			)}
 			<PostContext.Provider value={postId}>
+				{config.postRoute && config.postId === postId && canSave && !passive && (
+					<ConflictedLayout
+						postId={postId}
+						source={() => api.current?.getData()}
+						order={layoutOrder}
+						audience={copyAudience}
+					/>
+				)}
 				{lateEdit === postId && (
 					<LockedBlockBackup
 						postId={postId}

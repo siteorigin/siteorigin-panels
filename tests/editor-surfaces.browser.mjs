@@ -13,7 +13,7 @@ import {
 	checkPatternCopy,
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
-import { checkPostLock, checkClassicLock } from './browser/editor-takeover.mjs';
+import { checkPostLock, checkClassicLock, checkTwoTabs } from './browser/editor-takeover.mjs';
 import {
 	checkOffline,
 	checkInterruptedReply,
@@ -146,6 +146,11 @@ if (process.env.WP_TEST_EDITOR_NETWORK === '1') {
 	);
 }
 if (process.env.WP_TEST_EDITOR_LOCK === '1') {
+	test(
+		'Two tabs editing one Gutenberg draft preserve the latest write and recover the other Layout',
+		{ skip, timeout: 120000 },
+		checkTwoTabs,
+	);
 	test(
 		'Classic keeps recovery private when another editor takes over during Apply and save',
 		{ skip, timeout: 120000 },
