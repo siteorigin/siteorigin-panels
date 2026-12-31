@@ -88,8 +88,9 @@ export function auditHooks({ work, folder, content, fixtures, wp, expand, logPro
 	for (const [provider, test, prefix] of [
 		['ditty-news-ticker', 'integrations', /^siteorigin_panels_(admin_conflict_|ditty_)/],
 		['events-manager', 'mirrors', /^siteorigin_panels_compat_events_manager$/],
-		// Popup Maker owns the filter. Assert the visible result separately.
+		// These providers own the filters. Assert the visible results separately.
 		['popup-maker', 'integrations', null],
+		['wp-event-manager', 'mirrors', null],
 	]) {
 		const archive = join(fixtures, provider + '.zip');
 		if (!existsSync(archive)) {
@@ -109,6 +110,13 @@ export function auditHooks({ work, folder, content, fixtures, wp, expand, logPro
 		if (provider === 'popup-maker') {
 			assert.match(result, /compatibility checks passed with .*Popup Maker/);
 			console.log('Popup Maker layout and shortcode checks passed.');
+		}
+		if (provider === 'wp-event-manager') {
+			assert.match(
+				result,
+				/mirror checks passed with .*WP Event Manager, event listing template/,
+			);
+			console.log('WP Event Manager listing template and description checks passed.');
 		}
 		wp(['plugin', 'deactivate', provider, '--user=builder']);
 	}

@@ -17,6 +17,8 @@ Follow the [release setup](ci.md) and include the current `wordpress.zip`, `sqli
 
 Add `popup-maker.zip` for a separate check of Popup Maker’s content filter. This exercises popup identity, visibility and gallery expansion inside a Classic Custom HTML widget. Popup Maker owns this filter, so it does not change the Page Builder callback count.
 
+Use `wp-event-manager.zip` for the single event listing template in WP Event Manager. This is a separate plugin from Events Manager. The test checks a live Recent Posts column after saving a Classic event, an event with no body copy, nested listings, protected events, and unrelated organizer or venue descriptions.
+
 The runner activates each supplied provider, exercises its integration, and deactivates it. A provider omitted from the folder is reported as untested. An archive that cannot activate fails the check. WordPress mail, external HTTP calls and cron are disabled in this test install.
 
 The [inventory](../tests/fixtures/2.39-hooks.json) comes from [Page Builder 2.39.0](https://github.com/siteorigin/siteorigin-panels/tree/cd9cd1f74b7448672048f8db90a1c92a7abfbdef). It covers 15 actions and 166 filters. Counts exclude the hook name and include a filter’s input value. The names for row, cell and widget styles are recorded separately. The five families that use a preset, layout ID or field type count once each. The observer checks the caller’s file and records names, kinds and argument counts in the temporary test directory. Calls made directly by tests and other plugins cannot satisfy a missing Page Builder dispatch.

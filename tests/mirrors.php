@@ -102,6 +102,89 @@ try {
 		setup_postdata( $GLOBALS['post'] );
 		$expect( strpos( wpem_get_event_description( $listing ), 'id="pl-' . $listing . '"' ) !== false, 'New description hook was ignored.' );
 		$expect( strpos( apply_filters( 'display_event_description', 'Old description' ), 'ranger' ) !== false, 'Classic description hook was ignored.' );
+
+		// Current templates run the overview through a different, shared filter.
+		if ( function_exists( 'wpem_get_event_manager_template_part' ) ) {
+			$bulletin = $create( 'post' );
+			wp_update_post(
+				array(
+					'ID'         => $bulletin,
+					'post_title' => 'New trail bulletin',
+				)
+			);
+			$news                            = $document;
+			$news['grids'][0]['cells']       = 2;
+			$news['grid_cells'][0]['weight'] = 0.5;
+			$news['grid_cells'][]            = $news['grid_cells'][0];
+			$news['widgets'][]               = array(
+				'panels_info' => array(
+					'grid'  => 0,
+					'cell'  => 1,
+					'class' => 'WP_Widget_Recent_Posts',
+				),
+				'title'       => 'Trail updates',
+				'number'      => 5,
+			);
+			$overview                        = static function ( $id ) {
+				$GLOBALS['post'] = get_post( $id );
+				setup_postdata( $GLOBALS['post'] );
+				ob_start();
+				try {
+					wpem_get_event_manager_template_part( 'content-single', 'event_listing' );
+					return ob_get_contents();
+				} finally {
+					ob_end_clean();
+				}
+			};
+			foreach ( array( true, false ) as $mirror ) {
+				$event = $create( 'event_listing' );
+				update_post_meta( $event, '_event_start_date', gmdate( 'Y-m-d', time() + DAY_IN_SECONDS ) );
+				update_post_meta( $event, '_event_end_date', gmdate( 'Y-m-d', time() + DAY_IN_SECONDS * 2 ) );
+				if ( $mirror ) {
+					$admin->save( $event, $news );
+				} else {
+					wp_update_post(
+						array(
+							'ID'           => $event,
+							'post_content' => '',
+						)
+					);
+					update_post_meta( $event, 'panels_data', wp_slash( $news ) );
+				}
+				$source = get_post( $event )->post_content;
+				$saved  = get_post_meta( $event, 'panels_data', true );
+				$expect( $mirror === ( '' !== $source ) && strpos( $source, 'New trail bulletin' ) === false, 'Expected a static event copy or an empty body.' );
+				$body = $overview( $event );
+				$expect( substr_count( $body, 'id="pl-' . $event . '"' ) === 1 && strpos( $body, 'ranger' ) !== false && strpos( $body, 'New trail bulletin' ) !== false, 'The event overview lost a live column or duplicated the layout.' );
+				$expect( get_the_ID() === $event && get_post( $event )->post_content === $source && get_post_meta( $event, 'panels_data', true ) === $saved, 'Reading the event changed the current post or saved data.' );
+				foreach ( array( '', 'Organizer notes', $source ) as $other ) {
+					$expect( strpos( apply_filters( 'wpem_the_content', $other ), 'New trail bulletin' ) === false, 'A venue or organizer inherited the event layout.' );
+				}
+				// A second event can render inside an overview. It has its own body.
+				do_action( 'single_event_overview_start' );
+				try {
+					$outer = $GLOBALS['post'];
+					$expect( strpos( apply_filters( 'wpem_the_content', 'Venue map' ), 'Venue map' ) !== false, 'Unrelated content inside the overview was replaced.' );
+					$nested = $overview( $listing );
+					$expect( strpos( $nested, 'id="pl-' . $listing . '"' ) !== false && strpos( $nested, 'New trail bulletin' ) === false, 'The nested event used the parent layout.' );
+					$GLOBALS['post'] = $outer;
+					setup_postdata( $outer );
+					$expect( strpos( apply_filters( 'wpem_the_content', $source ), 'New trail bulletin' ) !== false, 'A nested event consumed the outer overview.' );
+					$expect( strpos( apply_filters( 'wpem_the_content', $source ), 'New trail bulletin' ) === false, 'The same overview rendered twice.' );
+				} finally {
+					do_action( 'single_event_overview_end' );
+				}
+				wp_update_post(
+					array(
+						'ID'            => $event,
+						'post_password' => wp_generate_password( 12 ),
+					)
+				);
+				$locked = $overview( $event );
+				$expect( strpos( $locked, 'New trail bulletin' ) === false && strpos( $locked, 'ranger' ) === false, 'Protected event content appeared in the overview.' );
+			}
+			$providers[] = 'event listing template';
+		}
 	}
 
 	if ( defined( 'EM_VERSION' ) && class_exists( 'EM_Event' ) ) {

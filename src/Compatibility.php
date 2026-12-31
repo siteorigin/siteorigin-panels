@@ -79,8 +79,7 @@ class Compatibility {
 			Events::single();
 		}
 		if ( class_exists( 'WP_Event_Manager' ) ) {
-			add_filter( 'display_event_description', array( Plugin::single(), 'generate_post_content' ), 11 );
-			add_filter( 'wpem_display_event_description', array( Plugin::single(), 'generate_post_content' ), 11 );
+			new EventListing();
 		}
 	}
 
