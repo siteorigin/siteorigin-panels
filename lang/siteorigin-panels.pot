@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T15:03:15+00:00\n"
+"POT-Creation-Date: 2026-12-31T15:14:11+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -3636,6 +3636,10 @@ msgid "Visibility settings"
 msgstr ""
 
 #: assets/editor.js:8
+msgid "Return to classic editor"
+msgstr ""
+
+#: assets/editor.js:8
 msgid "No rows in this template."
 msgstr ""
 
@@ -3777,6 +3781,10 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Copy row"
+msgstr ""
+
+#: assets/editor.js:8
+msgid "Add row below…"
 msgstr ""
 
 #. translators: %s: Name of the item being styled.
@@ -4322,10 +4330,6 @@ msgid "Convert to Layout block"
 msgstr ""
 
 #: assets/editor.js:8
-msgid "Return to classic editor"
-msgstr ""
-
-#: assets/editor.js:8
 msgid "Convert to WordPress blocks"
 msgstr ""
 
@@ -4539,6 +4543,10 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "To save this layout, sign in to WordPress in another tab with the account that opened this page. Your changes are still in this editor."
+msgstr ""
+
+#: assets/editor.js:8
+msgid "Open Page Builder"
 msgstr ""
 
 #: assets/editor.js:8
