@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T11:15:32+00:00\n"
+"POT-Creation-Date: 2026-12-31T11:35:00+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -4398,6 +4398,10 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "WordPress could not save this post. Review the page notices and try again."
+msgstr ""
+
+#: assets/editor.js:8
+msgid "This post still has unsaved changes. Review your edits and save again."
 msgstr ""
 
 #: assets/editor.js:8
