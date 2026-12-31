@@ -55,7 +55,7 @@ Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals
 
 ## Checking callbacks used by Page Builder 2.39
 
-Run the [extension check](hooks.md) on the current standalone WordPress fixture. Add the Ditty and Events Manager plugin archives to that directory to exercise their integrations as well.
+Run the [extension check](hooks.md) on the current standalone WordPress fixture. Add the Ditty, Events Manager and Popup Maker plugin archives to that directory to exercise their integrations as well.
 
 ```sh
 npm run ci -- --fixtures=/path/to/fixtures --profiles=standalone --hooks

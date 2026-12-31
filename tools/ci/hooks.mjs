@@ -81,17 +81,20 @@ export function auditHooks({ work, folder, content, fixtures, wp, expand, logPro
 		const output = wp(['eval-file', join(work, 'tests', name + '.php'), '--user=builder']);
 		assert.deepEqual(logProblems(output), [], 'Hook test diagnostics in ' + name);
 		assert.match(output, /^Success:/m, 'Hook test failed in ' + name);
+		return output;
 	};
 	for (const name of cases) inspect(name);
 	let optional = 0;
 	for (const [provider, test, prefix] of [
 		['ditty-news-ticker', 'integrations', /^siteorigin_panels_(admin_conflict_|ditty_)/],
 		['events-manager', 'mirrors', /^siteorigin_panels_compat_events_manager$/],
+		// Popup Maker owns the filter. Assert the visible result separately.
+		['popup-maker', 'integrations', null],
 	]) {
 		const archive = join(fixtures, provider + '.zip');
 		if (!existsSync(archive)) {
 			for (const key of Object.keys(contract.filter)) {
-				if (prefix.test(key)) {
+				if (prefix?.test(key)) {
 					delete contract.filter[key];
 					optional++;
 				}
@@ -102,7 +105,11 @@ export function auditHooks({ work, folder, content, fixtures, wp, expand, logPro
 		expand(archive, join(content, 'plugins'), provider);
 		wp(['plugin', 'activate', provider, '--user=builder']);
 		wp(['plugin', 'is-active', provider]);
-		inspect(test);
+		const result = inspect(test);
+		if (provider === 'popup-maker') {
+			assert.match(result, /compatibility checks passed with .*Popup Maker/);
+			console.log('Popup Maker layout and shortcode checks passed.');
+		}
 		wp(['plugin', 'deactivate', provider, '--user=builder']);
 	}
 	const samples = readFileSync(join(folder, 'hooks.jsonl'), 'utf8')

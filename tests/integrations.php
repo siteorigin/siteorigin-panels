@@ -229,6 +229,35 @@ try {
 			)
 		);
 		$expect( siteorigin_popup_maker( 'Locked', $popup ) === 'Locked', 'Password-protected popup was rendered.' );
+
+		// A Custom HTML widget relies on Popup Maker's own shortcode pass.
+		$album                = $create( 'popup' );
+		$layout               = $doc;
+		$layout['widgets'][0] = array(
+			'panels_info' => array(
+				'class' => 'WP_Widget_Custom_HTML',
+				'grid'  => 0,
+				'cell'  => 0,
+			),
+			'content'     => '<section>[gallery ids="53,54"]</section>',
+		);
+		update_post_meta( $album, 'panels_data', wp_slash( $layout ) );
+		$calls   = 0;
+		$preview = static function ( $value, $attributes ) use ( &$calls ) {
+			if ( ( $attributes['ids'] ?? '' ) !== '53,54' ) {
+				return $value;
+			}
+			++$calls;
+			return '<figure>Mountain gallery</figure>';
+		};
+		add_filter( 'post_gallery', $preview, 10, 2 );
+		try {
+			$output = ( new PUM_Model_Popup( $album ) )->get_content();
+			$expect( $calls === 1 && substr_count( $output, 'Mountain gallery' ) === 1 && strpos( $output, '[gallery' ) === false, 'Popup Maker must expand the gallery in a Classic HTML widget exactly once.' );
+			$expect( get_the_ID() === $page && get_post_meta( $album, 'panels_data', true ) === $layout, 'Popup shortcode rendering changed the parent or the saved layout.' );
+		} finally {
+			remove_filter( 'post_gallery', $preview, 10 );
+		}
 	}
 	if ( defined( 'LSOW_VERSION' ) ) {
 		$providers[] = 'Livemesh';

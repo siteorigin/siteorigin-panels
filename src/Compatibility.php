@@ -34,7 +34,8 @@ class Compatibility {
 			new Ditty();
 		}
 		if ( class_exists( 'PUM_Site' ) ) {
-			add_filter( 'pum_popup_content', 'siteorigin_popup_maker', 12, 2 );
+			// Render after blocks (9) and before Popup Maker expands shortcodes (11).
+			add_filter( 'pum_popup_content', 'siteorigin_popup_maker', 10, 2 );
 		}
 		if ( class_exists( 'WP_Widget_Options' ) ) {
 			add_filter( 'siteorigin_panels_data', 'siteorigin_panels_widget_options_compat_panels_data', 8 );
