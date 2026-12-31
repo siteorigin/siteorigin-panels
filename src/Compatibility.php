@@ -52,7 +52,7 @@ class Compatibility {
 		if ( class_exists( 'Jetpack' ) ) {
 			add_action( 'jetpack_copy_post', 'siteorigin_panels_jetpack_copy_post', 10, 2 );
 		}
-		if ( 'siteorigin-unwind' === get_template() && function_exists( 'siteorigin_unwind_get_image' ) && function_exists( 'siteorigin_unwind_strip_image' ) ) {
+		if ( Unwind::theme( true ) ) {
 			add_filter( 'content_pagination', array( Unwind::class, 'pages' ), 21, 2 );
 			add_filter( 'the_content', array( Unwind::class, 'restore' ), -1 );
 		}

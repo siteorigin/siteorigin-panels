@@ -143,7 +143,7 @@ class Blocks {
 		}
 		$id     = (int) ( $post->ID ?? $request['id'] ?? 0 );
 		$format = $request['format'] ?? null;
-		if ( $post instanceof \stdClass && 'post' === ( $post->post_type ?? '' ) && is_string( $format ) && 'siteorigin-unwind' === get_template() ) {
+		if ( $post instanceof \stdClass && 'post' === ( $post->post_type ?? '' ) && is_string( $format ) && Unwind::theme() ) {
 			$post->_siteorigin_unwind_format = sanitize_key( $format );
 		}
 		$key       = self::writer( $id );

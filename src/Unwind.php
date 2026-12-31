@@ -1,20 +1,29 @@
 <?php
 namespace SiteOrigin\Panels;
 
-/** Unwind's Image format looks at the first raw image before the renderer runs. */
+/** Several SiteOrigin themes lift a raw picture above an Image post before rendering. */
 final class Unwind {
 	private static $images = array();
 
+	public static function theme( bool $checkFunctions = false ): bool {
+		$theme = get_template();
+		if ( ! in_array( $theme, array( 'siteorigin-unwind', 'siteorigin-north', 'siteorigin-corp', 'vantage' ), true ) ) {
+			return false;
+		}
+		$prefix = str_replace( '-', '_', $theme );
+		return ! $checkFunctions || ( function_exists( $prefix . '_get_image' ) && function_exists( $prefix . '_strip_image' ) );
+	}
+
 	/** REST assigns the requested format only after WordPress has written the body. */
 	public static function imagePost( int $id, $format = null, $type = null ): bool {
-		if ( 'siteorigin-unwind' !== get_template() || 'post' !== ( $type ?? ( $id ? get_post_type( $id ) : '' ) ) ) {
+		if ( ! self::theme() || 'post' !== ( $type ?? ( $id ? get_post_type( $id ) : '' ) ) ) {
 			return false;
 		}
 		return 'image' === ( $format ?? ( $id ? get_post_format( $id ) : '' ) );
 	}
 
 	/**
-	 * With the plugin switched off Unwind moves the first image outside the
+	 * With the plugin switched off the theme moves the first image outside the
 	 * entry. Leave its destination in the original link, without changing
 	 * headings or importing the image's alt text into the visible copy.
 	 */
@@ -46,7 +55,7 @@ final class Unwind {
 		if ( ! is_array( $pages ) || ! $post instanceof \WP_Post || 'post' !== $post->post_type ||
 			is_admin() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ||
 			doing_filter( 'get_the_excerpt' ) || false === stripos( $post->post_content, '<img' ) ||
-			'siteorigin-unwind' !== get_template() || 'image' !== get_post_format( $post ) ) {
+			! self::theme() || 'image' !== get_post_format( $post ) ) {
 			return $pages;
 		}
 

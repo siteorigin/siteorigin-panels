@@ -158,8 +158,20 @@ try {
 	$expect( $batch === ( new UnwindLinks() )->apply( $batch, 3 ), 'A preceding image on this page leaves the next link alone.' );
 	$hidden = new BlockCopies( $layout, true, false, null, $id );
 	$expect( parse_blocks( $hidden->html() )[0]['innerHTML'] === '', 'No part of the link may appear in a hidden copy.' );
+	foreach ( array( 'siteorigin-corp', 'siteorigin-north', 'vantage' ) as $parent ) {
+		$parentTheme = static function () use ( $parent ) {
+			return $parent;
+		};
+		add_filter( 'template', $parentTheme, 99 );
+		try {
+			$expect( Unwind::imagePost( $id ) && $mirror->html( $id ) === $labeled, 'Keep a destination in the copy under ' . $parent );
+			$expect( false === stripos( $pages( $layout ), '<img' ), 'Leave this picture to its renderer under ' . $parent );
+		} finally {
+			remove_filter( 'template', $parentTheme, 99 );
+		}
+	}
 	$otherTheme = static function () {
-		return 'siteorigin-north';
+		return 'twentytwentyfive';
 	};
 	add_filter( 'template', $otherTheme, 99 );
 	try {
