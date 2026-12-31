@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T09:26:36+00:00\n"
+"POT-Creation-Date: 2026-12-31T09:41:24+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -4408,6 +4408,10 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Grid"
+msgstr ""
+
+#: assets/editor.js:8
+msgid "SiteOrigin kept this reference to protect its content. Review the original layout and its visibility settings before detaching."
 msgstr ""
 
 #. translators: %s: Local time when the recovery copy was saved.
