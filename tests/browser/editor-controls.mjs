@@ -1497,30 +1497,41 @@ async function navigateChoices(page, popup, search, rtl) {
 		);
 	const width = await columns();
 	assert.ok(width > 1 && width < count);
-	const move = async (key, item) => {
+	const visible = async (key, item) => {
+		assert.ok(
+			await item.evaluate((node) => {
+				const box = node.getBoundingClientRect();
+				const header = node.closest('.sop-library').querySelector('.sop-library__filter');
+				const body = node.closest('.sop-dialog__body');
+				return (
+					box.top >= header.getBoundingClientRect().bottom &&
+					box.bottom <= body.getBoundingClientRect().bottom
+				);
+			}),
+			key + ' should leave focus visible below the filter',
+		);
+	};
+	const move = async (key, item, afterShortcut = false) => {
 		await page.keyboard.press(key);
 		await focused(item);
-		if (item !== search)
-			assert.ok(
-				await item.evaluate((node) => {
-					const box = node.getBoundingClientRect();
-					const header = node
-						.closest('.sop-library')
-						.querySelector('.sop-library__filter');
-					const body = node.closest('.sop-dialog__body');
-					return (
-						box.top >= header.getBoundingClientRect().bottom &&
-						box.bottom <= body.getBoundingClientRect().bottom
-					);
-				}),
-				key + ' should leave focus visible below the filter',
+		if (item !== search) await visible(key, item);
+		if (afterShortcut) {
+			// WebKit can keep scrolling after Control+Option+Down. Check
+			// visibility both immediately and after the next paint.
+			await item.evaluate(
+				() =>
+					new Promise((resolve) =>
+						requestAnimationFrame(() => requestAnimationFrame(resolve)),
+					),
 			);
+			await visible(key, item);
+		}
 	};
 	const owns = (item) => () => item.evaluate((node) => node.ownerDocument.activeElement === node);
 	await navigationShortcuts(search, 'ArrowDown', owns(search));
-	await move('ArrowDown', button);
+	await move('ArrowDown', button, true);
 	await navigationShortcuts(button, 'ArrowDown', owns(button));
-	await move(rtl ? 'ArrowLeft' : 'ArrowRight', buttons.nth(1));
+	await move(rtl ? 'ArrowLeft' : 'ArrowRight', buttons.nth(1), true);
 	await move(rtl ? 'ArrowRight' : 'ArrowLeft', button);
 	await move('ArrowDown', buttons.nth(width));
 	await move('ArrowUp', button);

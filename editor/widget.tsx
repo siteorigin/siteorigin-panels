@@ -181,8 +181,14 @@ function browseWidgets(event: React.KeyboardEvent<HTMLDivElement>, single?: () =
 	const top = filter.getBoundingClientRect().bottom + 6;
 	const bottom = scroller.getBoundingClientRect().bottom - 6;
 	const box = next.getBoundingClientRect();
-	if (box.top < top || box.height > bottom - top) scroller.scrollTop += box.top - top;
-	else if (box.bottom > bottom) scroller.scrollTop += box.bottom - bottom;
+	const shift =
+		box.top < top || box.height > bottom - top
+			? box.top - top
+			: Math.max(0, box.bottom - bottom);
+	// A preceding system shortcut may still be scrolling the list. Stop
+	// that animation on ordinary navigation even if the item is visible
+	// now, before the browser moves it under the sticky filter.
+	scroller.scrollTo({ top: scroller.scrollTop + shift, behavior: 'instant' });
 }
 
 export function WidgetLibrary({ pick, close }: LibraryProps) {
