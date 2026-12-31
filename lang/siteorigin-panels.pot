@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T15:14:11+00:00\n"
+"POT-Creation-Date: 2026-12-31T15:26:14+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -2661,6 +2661,14 @@ msgid "Go to layout download"
 msgstr ""
 
 #: assets/editor.js:1
+msgid "Keep this backup. The file exceeds the 16 MiB import limit. To move content, copy and paste individual rows or widgets."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Download a backup"
+msgstr ""
+
+#: assets/editor.js:1
 msgid "Someone else is editing this post. Your changes are still in this editor."
 msgstr ""
 
@@ -3986,7 +3994,11 @@ msgid "Import file"
 msgstr ""
 
 #: assets/editor.js:8
-msgid "Choose a JSON file smaller than 16 MB."
+msgid "This change is restricted by the layout template."
+msgstr ""
+
+#: assets/editor.js:8
+msgid "Choose a JSON file up to 16 MiB."
 msgstr ""
 
 #: assets/editor.js:8
@@ -4216,10 +4228,6 @@ msgid "The layout changed. Reopen the settings to continue."
 msgstr ""
 
 #: assets/editor.js:8
-msgid "This change is restricted by the layout template."
-msgstr ""
-
-#: assets/editor.js:8
 msgid "Redo"
 msgstr ""
 
@@ -4315,10 +4323,6 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Your next page save will replace the layout with a readable HTML copy. Dynamic features and some styles will no longer be editable."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Download a backup"
 msgstr ""
 
 #: assets/editor.js:8
