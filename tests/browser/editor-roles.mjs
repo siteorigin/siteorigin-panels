@@ -60,6 +60,37 @@ async function existingBackground(page, board) {
 	await control(modal, 'Discard changes').click();
 }
 
+async function existingGallery(page, board) {
+	const card = board.locator('.sop-card-main').filter({ hasText: 'Coastal walks' });
+	const modal = dialog(page);
+	const note = modal.getByText(/cannot choose files from the Media Library/);
+	const items = modal.locator('.sop-media-selection [role="group"]');
+	await card.click();
+	await items.last().waitFor();
+	assert.equal(await control(modal, 'Select images').count(), 0);
+	assert.equal(await items.count(), 2);
+	await control(modal, 'Clear').press('Enter');
+	assert.equal(await items.count(), 0);
+	assert.ok(await note.evaluate((node) => node === document.activeElement));
+	await control(modal, 'Cancel').click();
+	await control(modal, 'Discard changes').click();
+	await card.click();
+	await control(items.last(), 'Move up').press('Enter');
+	assert.equal(await items.first().getAttribute('aria-label'), 'Attachment 990018');
+	await apply(page);
+}
+
+async function existingImage(page, board) {
+	await board.locator('.sop-card-main').filter({ hasText: 'Harbour map' }).click();
+	const modal = dialog(page);
+	await control(modal, 'Remove media').press('Enter');
+	const input = textbox(page, 'Media URL');
+	assert.equal(await input.inputValue(), '');
+	assert.ok(await input.evaluate((node) => node === document.activeElement));
+	await control(modal, 'Cancel').click();
+	await control(modal, 'Discard changes').click();
+}
+
 export async function checkRole(t, role) {
 	const key = randomUUID();
 	const unmount = mountFixture(
@@ -84,6 +115,15 @@ export async function checkRole(t, role) {
 			await page.evaluate(() => new Promise((done) => jQuery(() => done(true))));
 		}
 		const denied = [];
+		const pickerRequests = [];
+		page.on('request', (request) => {
+			if (
+				!who.upload &&
+				request.url().includes('admin-ajax.php') &&
+				/action=(get-attachment|query-attachments)\b/.test(request.postData() || '')
+			)
+				pickerRequests.push('media');
+		});
 		page.on('response', (response) => {
 			if (
 				response.status() >= 400 &&
@@ -115,6 +155,19 @@ export async function checkRole(t, role) {
 				},
 			],
 		};
+		if (!who.upload) {
+			source.widgets.push({
+				title: 'Coastal walks',
+				ids: [990017, 990018],
+				panels_info: { class: 'WP_Widget_Media_Gallery', grid: 0, cell: 0 },
+			});
+			source.widgets.push({
+				title: 'Harbour map',
+				attachment_id: 990019,
+				url: fallback,
+				panels_info: { class: 'WP_Widget_Media_Image', grid: 0, cell: 0 },
+			});
+		}
 		for (const block of [false, true]) {
 			let board;
 			if (block) {
@@ -134,7 +187,11 @@ export async function checkRole(t, role) {
 				await page.evaluate(() => window.SiteOriginPanelsConfig.canUpload),
 				who.upload,
 			);
-			if (!who.upload) await existingBackground(page, board);
+			if (!who.upload) {
+				await existingBackground(page, board);
+				await existingImage(page, board);
+				await existingGallery(page, board);
+			}
 			await media(page, board, who.upload);
 			await control(board, 'Live editor').click();
 			await page.frameLocator('iframe.sop-frame').getByText('Sea & sand').first().waitFor();
@@ -151,15 +208,23 @@ export async function checkRole(t, role) {
 			assert.equal(doc.widgets[0].title, 'Sea & sand');
 			assert.equal(doc.widgets[0].text, 'North &amp; south');
 			assert.equal(doc.widgets[1].posts, query);
-			assert.equal(doc.widgets[2].alt, 'Birds & water');
-			assert.equal(doc.widgets[2].url, fallback);
+			assert.equal(doc.widgets.at(-1).alt, 'Birds & water');
+			assert.equal(doc.widgets.at(-1).url, fallback);
 			if (!who.upload) {
+				assert.deepEqual(doc.widgets[2].ids, [990018, 990017]);
+				assert.equal(doc.widgets[3].attachment_id, 990019);
+				assert.equal(doc.widgets[3].url, fallback);
 				const background = doc.grids[0].style;
 				assert.equal(String(background.background_image_attachment), '990017');
 				assert.equal(background.background_image_attachment_fallback, fallback);
 			}
 		}
 		assert.deepEqual(denied, []);
+		assert.deepEqual(
+			pickerRequests,
+			[],
+			'A restricted account should not request the WordPress media picker',
+		);
 	} finally {
 		assert.equal(run('cleanup'), 'removed');
 		unmount();
