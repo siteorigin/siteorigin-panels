@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { unzipSync, zipSync } from 'fflate';
+import { unzipSync } from 'fflate';
+import { releaseZip } from './tools/release-zip.mjs';
 
 const { name, version } = JSON.parse(readFileSync('package.json'));
 assert.equal(name, 'siteorigin-panels');
@@ -33,7 +34,6 @@ for (const [base, pattern] of [
 }
 
 const files = {};
-const built = new Date(2026, 0, 1, 0, 0, 0);
 for (const path of paths.sort()) {
 	assert.ok(!path.split('/').some((part) => part.startsWith('.')), path);
 	const contents = readFileSync(path);
@@ -44,13 +44,16 @@ for (const path of paths.sort()) {
 		const dimensions = path.includes('/checks/') ? [14, 11] : [72, 72];
 		assert.deepEqual([contents.readUInt32BE(16), contents.readUInt32BE(20)], dimensions);
 	}
-	files[name + '/' + path] = [contents, { mtime: built }];
+	files[name + '/' + path] = contents;
 }
 assert.ok(files[name + '/assets/dashboard.css'], 'Missing dashboard styles');
 assert.ok(files[name + '/assets/classic-notice.js'], 'Missing classic notice control');
 assert.ok(files[name + '/assets/block-attributes.js'], 'Missing block attribute registration');
 for (const installer of ['Admin', 'Loader', 'Products']) {
-	assert.ok(files[name + '/src/Installer/' + installer + '.php'], 'Missing Installer ' + installer);
+	assert.ok(
+		files[name + '/src/Installer/' + installer + '.php'],
+		'Missing Installer ' + installer,
+	);
 }
 assert.equal(paths.filter((file) => file.startsWith('widgets/img/')).length, 13);
 for (const entry of ['editor', 'front', 'preferences', 'post-list']) {
@@ -64,10 +67,10 @@ for (const entry of ['editor', 'front', 'preferences', 'post-list']) {
 for (const path of paths.filter((path) => path.startsWith('editor/patterns/'))) {
 	assert.ok(files[name + '/' + path.replace('editor/', 'src/').replace('.json', '.php')], path);
 }
-const bytes = zipSync(files, { level: 9 });
+const bytes = releaseZip(files);
 const extracted = unzipSync(bytes);
 assert.equal(Object.keys(extracted).length, paths.length);
-for (const [path, [input]] of Object.entries(files)) {
+for (const [path, input] of Object.entries(files)) {
 	assert.ok(input.equals(extracted[path]), 'Archive mismatch for ' + path);
 }
 mkdirSync('dist', { recursive: true });

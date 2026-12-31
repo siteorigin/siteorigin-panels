@@ -14,6 +14,14 @@ The check builds a temporary copy of the working tree, rebuilds the tracked asse
 
 With WP-CLI on the path, or `WP_CLI_PHAR` set to an absolute PHAR path, the local checks also regenerate and compare the translation template and compile a small test language pack. The WordPress fixtures below always run this step.
 
+## Reproducing ZIP timestamps
+
+For a tagged release, set `SOURCE_DATE_EPOCH` to the release commit time before packaging. Keep the same value when checking the staged ZIP. For example, in a clean checkout at that commit, run `export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"` before `npm run package`. Use a distinct timestamp for each different release. ZIP records have two-second precision.
+
+Local builds without that variable derive a stable timestamp from the shipped paths and bytes. The file dates in these development archives are synthetic. The same source produces identical bytes across time zones.
+
+Test an in-place upgrade and a rollback under an active PHP process if the installer preserves file dates. Reusing a single timestamp for different builds left the old PHP class in OPcache in our local test. Hosts that disable timestamp validation must refresh the cache as part of deployment.
+
 ## Testing a release ZIP in WordPress
 
 The runner checks each script’s output as well as the WordPress debug log after PHP and browser tests. A warning, notice or deprecation from Page Builder, Widgets Bundle, Premium or a test run through WP-CLI’s `eval-file` command fails the run even when all assertions pass. Fatal errors, parse errors, uncaught exceptions and database errors fail the run regardless of origin.
