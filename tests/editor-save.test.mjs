@@ -91,6 +91,39 @@ test('A post version is scoped to this editor, content, route, account and save 
 	});
 });
 
+test('An editor entity save advances only the active post and exact content under review', async () => {
+	const path = '/wp/v2/pages/5';
+	const body = '<!-- wp:siteorigin-panels/layout-block {"panelsData":{}} /-->';
+	const record = { content: body };
+	const current = (pending) => typeof pending === 'string' && pending === record.content;
+	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), current);
+	const request = { path, method: 'PUT', data: { id: 5, content: body } };
+	for (const input of [
+		{ ...request, path: path + '/autosaves' },
+		{ ...request, path: path + '0' },
+		{ ...request, data: { content: body } },
+		{ ...request, data: { id: 4, content: body } },
+		{ ...request, data: { id: 5, content: 'An independent change' } },
+		{ ...request, data: { id: 5, content: { raw: body } } },
+	]) {
+		await guard(input, async (actual) => {
+			assert.equal(actual, input);
+			return { id: 5 };
+		});
+	}
+	const field = 'X-SiteOrigin-Layout-Base';
+	await guard(request, async (actual) => {
+		assert.equal(actual.data, request.data);
+		assert.equal(actual.headers[field], '5:7:' + '1'.repeat(64));
+		return { id: 5, siteoriginDocumentVersion: '2'.repeat(64) };
+	});
+	record.content = '';
+	await guard({ ...request, data: { id: 5, content: '' } }, async (actual) => {
+		assert.equal(actual.headers[field], '5:7:' + '2'.repeat(64));
+		return { id: 5 };
+	});
+});
+
 test('Only an active Layout entity save can advance the version from visibility metadata', async () => {
 	const path = '/wp/v2/pages/5';
 	const meta = {

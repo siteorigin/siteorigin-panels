@@ -8,6 +8,7 @@ import {
 	checkDetachedOrder,
 	checkDetachedAudience,
 	checkInlineReview,
+	checkPanelSave,
 	checkNestedDetach,
 	checkPendingDetach,
 	checkPatternCopy,
@@ -380,6 +381,14 @@ if (process.env.WP_TEST_SITE_DETACH === '1') {
 		{ skip, timeout: 100000 },
 		checkInlineReview,
 	);
+	for (const origin of ['keyboard', 'toolbar'])
+		test(
+			'The ' +
+				origin +
+				' save panel keeps the active Layout and synced pattern separate across saves and conflicts',
+			{ skip, timeout: 90000 },
+			(t) => checkPanelSave(t, origin === 'keyboard'),
+		);
 	for (const part of [false, true])
 		test(
 			'Detach ' +

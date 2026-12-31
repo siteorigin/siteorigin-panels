@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { cli, localSite } from './editor-cli.mjs';
 import {
+	apply,
 	blockName,
 	control,
 	dialog,
@@ -442,6 +443,154 @@ export async function checkInlineReview(t) {
 		await control(dialog(page), 'Save changes').click();
 		await saved('Pending edit');
 		assert.equal((await read(page, shared)).status, 'publish');
+	} finally {
+		await fixture.remove();
+	}
+}
+
+// The screen-reader control can open the review without the toolbar's
+// publish callback. Both the page and pattern then save as entities.
+export async function checkPanelSave(t, keyboard) {
+	localSite('');
+	const { page, fixture } = await setup(t);
+	try {
+		const shared = await fixture.add('wp_block', 'Estuary guide', [layout('Shared notice')]);
+		const owner = await fixture.add(
+			'page',
+			'High water',
+			[layout('Page notice'), note, pattern(shared)],
+			{ status: 'private' },
+		);
+		const before = await read(page, shared);
+		const board = await gutenberg(page, owner.id);
+		await board.locator('.sop-preview-edit').click();
+		const rename = (title) =>
+			page.evaluate(
+				async ({ id, title }) => {
+					const key = ['postType', 'wp_block', id];
+					await wp.data.resolveSelect('core').getEntityRecord(...key);
+					wp.data.dispatch('core').editEntityRecord(...key, { title });
+				},
+				{ id: shared.id, title },
+			);
+		async function widget(title, instant) {
+			const card = board.locator('.sop-card-main').first();
+			await card.click();
+			await textbox(page, 'Title').fill(title);
+			await dialog(page)
+				.getByRole('checkbox', { name: 'Save all changes now' })
+				.setChecked(instant);
+			await apply(page);
+			await card.filter({ hasText: title }).waitFor();
+		}
+		const panel = async () => {
+			if (keyboard) {
+				const open = control(page, 'Open save panel');
+				await open.focus();
+				await open.press('Enter');
+			} else
+				await page
+					.locator('button.editor-post-publish-button__button:visible')
+					.first()
+					.click();
+			return page
+				.locator(
+					'.entities-saved-states__save-button:visible, .editor-entities-saved-states__save-button:visible',
+				)
+				.first();
+		};
+		const write = (record) =>
+			page.waitForResponse((response) => {
+				const url = new URL(response.url());
+				return (
+					['POST', 'PUT', 'PATCH'].includes(response.request().method()) &&
+					(url.searchParams.get('rest_route') ?? url.pathname).endsWith(record.path)
+				);
+			});
+		// The toolbar can also request a post save when the entity panel
+		// closes. Include that result before reading either document.
+		const settled = (dirty) =>
+			page.waitForFunction((dirty) => {
+				const editor = wp.data.select('core/editor');
+				return (
+					!editor.isSavingPost() &&
+					!editor.isSavingNonPostEntityChanges?.() &&
+					editor.isEditedPostDirty() === dirty &&
+					!editor.hasNonPostEntityChanges?.()
+				);
+			}, dirty);
+		await rename('Corrected estuary guide');
+		await widget('Estuary after review', false);
+		const save = await panel();
+		await save.waitFor();
+		const [pageWrite, patternWrite] = await Promise.all([
+			write(owner),
+			write(shared),
+			save.press('Enter'),
+		]);
+		assert.equal(pageWrite.status(), 200);
+		assert.equal(patternWrite.status(), 200);
+		assert.equal(patternWrite.request().headers()['x-siteorigin-layout-base'], undefined);
+		await settled(false);
+		const adjusted = await read(page, shared);
+		assert.equal(adjusted.title.raw, 'Corrected estuary guide');
+		assert.equal(adjusted.content.raw, before.content.raw);
+		assert.match((await read(page, owner)).content.raw, /Estuary after review/);
+		const [second] = await Promise.all([write(owner), widget('Second edit', true)]);
+		assert.equal(
+			second.status(),
+			200,
+			'Same tab can continue editing after WordPress saves both documents',
+		);
+		await board.getByText('Changes saved.', { exact: true }).waitFor();
+		assert.ok(pageWrite.request().headers()['x-siteorigin-layout-base']);
+		const saved = await read(page, owner);
+		assert.equal(saved.status, 'private');
+		assert.match(saved.content.raw, /Approach on foot/);
+		assert.match(saved.content.raw, /Second edit/);
+		assert.deepEqual(
+			(await getBlocks(page)).map((b) => b.name),
+			[blockName, 'core/paragraph', 'core/block'],
+		);
+		assert.equal((await getBlocks(page))[2].attributes.ref, shared.id);
+		const other = await page.context().newPage();
+		await gutenberg(other, owner.id);
+		await other.evaluate(() => {
+			const paragraph = wp.data.select('core/block-editor').getBlocks()[1];
+			wp.data.dispatch('core/block-editor').updateBlockAttributes(paragraph.clientId, {
+				content: 'New note in the other tab.',
+			});
+			return wp.data.dispatch('core/editor').savePost();
+		});
+		const latest = await read(other, owner);
+		assert.match(latest.content.raw, /New note in the other tab/);
+		await other.close();
+		await page.bringToFront();
+		await rename('Checked estuary guide');
+		await widget('Late edit', false);
+		const late = await panel();
+		await late.waitFor();
+		const [rejected, independent] = await Promise.all([
+			write(owner),
+			write(shared),
+			late.press('Enter'),
+		]);
+		assert.equal(rejected.status(), 409);
+		assert.equal((await rejected.json()).code, 'so_layout_changed');
+		assert.equal(independent.status(), 200);
+		await settled(true);
+		await board
+			.locator('xpath=ancestor::*[@data-block][1]')
+			.getByRole('button', { name: 'Download edited layout' })
+			.waitFor();
+		assert.equal(
+			(await getBlocks(page))[0].attributes.panelsData.widgets[0].title,
+			'Late edit',
+		);
+		assert.equal((await read(page, owner)).content.raw, latest.content.raw);
+		const checked = await read(page, shared);
+		assert.equal(checked.content.raw, before.content.raw);
+		assert.equal(checked.title.raw, 'Checked estuary guide');
 	} finally {
 		await fixture.remove();
 	}

@@ -109,7 +109,7 @@ export function guardPostVersion(
 	path: string,
 	user: number,
 	initial: string,
-	saving: (visibilityEdit?: object) => boolean,
+	saving: (field?: string | object) => boolean,
 	notify?: (id: number, conflict: boolean) => void,
 	firstLayout = false,
 ): VersionGuard {
@@ -133,17 +133,20 @@ export function guardPostVersion(
 		const base = current;
 		const content = data.content;
 		if (typeof content !== 'string' || !saving()) {
+			// WordPress's keyboard-accessible Open save panel commits
+			// entities directly, without invoking the toolbar's savePost.
+			if (request.path !== path || data.id === undefined) return next(request);
+			const body = typeof content === 'string' && saving(content);
 			// Core can save just the entity's edited fields. Changing the
 			// document audience also rewrites the Layout's stored HTML.
 			const meta = data.siteorigin_premium_meta;
 			if (
-				base.first ||
-				request.path !== path ||
-				data.id === undefined ||
-				(content !== undefined && typeof content !== 'string') ||
-				!meta ||
-				!Object.prototype.hasOwnProperty.call(meta, 'toggle_visibility') ||
-				!saving(meta)
+				!body &&
+				(base.first ||
+					(content !== undefined && typeof content !== 'string') ||
+					!meta ||
+					!Object.prototype.hasOwnProperty.call(meta, 'toggle_visibility') ||
+					!saving(meta))
 			)
 				return next(request);
 		}

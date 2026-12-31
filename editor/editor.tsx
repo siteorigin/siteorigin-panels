@@ -675,7 +675,7 @@ wp.domReady(() => {
 					postRoute,
 					user,
 					documentVersion,
-					(visibilityEdit) => {
+					(field) => {
 						const editor = wp.data.select('core/editor');
 						// Leave real-time collaboration and other entities to core.
 						if (
@@ -683,17 +683,17 @@ wp.domReady(() => {
 							postId !== Number(editor?.getCurrentPostId?.())
 						)
 							return false;
-						if (!visibilityEdit)
+						if (field === undefined)
 							return editor?.isSavingPost?.() || editor?.isAutosavingPost?.();
-						// Only the pending record itself may advance this editor's
-						// version. A separate REST request is an independent writer.
+						// Require the exact pending document or visibility field.
+						// An independent REST write must not advance the version.
 						const core = wp.data.select('core');
 						const key = ['postType', editor.getCurrentPostType(), postId] as const;
-						return (
-							core?.isSavingEntityRecord?.(...key) &&
-							core.getEntityRecordEdits?.(...key)?.siteorigin_premium_meta ===
-								visibilityEdit
-						);
+						if (!core?.isSavingEntityRecord?.(...key)) return false;
+						const edited = core.getEntityRecordEdits?.(...key);
+						return typeof field === 'string'
+							? edited?.content === field
+							: edited?.siteorigin_premium_meta === field;
 					},
 					versionNotice,
 					config.firstLayout,
