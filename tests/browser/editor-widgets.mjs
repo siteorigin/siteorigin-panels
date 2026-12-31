@@ -720,6 +720,74 @@ test(
 );
 
 test(
+	'Editing a widget field preserves line endings in untouched textareas and Custom HTML',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const notes = 'First\r\nSecond\rThird\nLast';
+		const content = '<p>Coast</p>\r\n<p>Fields</p>';
+		const source = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [
+				{
+					panels_info: { class: 'WP_Widget_Custom_HTML', grid: 0, cell: 0, id: 0 },
+					content,
+					extra: { notes, name: 'Pier' },
+				},
+			],
+		};
+		const prefix = 'widget-custom_html[8421]';
+		await page.route(/siteorigin-panels\/v3\/form\b/, (route) => {
+			const { instance, widgetClass } = route.request().postDataJSON();
+			if (widgetClass !== 'WP_Widget_Custom_HTML') return route.fallback();
+			const html =
+				'<label>Route name<input name="' +
+				prefix +
+				'[extra][name]" value="' +
+				instance.extra.name +
+				'"></label>' +
+				'<label>Route notes<textarea name="' +
+				prefix +
+				'[extra][notes]">' +
+				instance.extra.notes +
+				'</textarea></label>';
+			return route.fulfill({ json: { prefix, html } });
+		});
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			await page.evaluate(() => {
+				const config = window.SiteOriginPanelsConfig;
+				config.widgets.WP_Widget_Custom_HTML.formExtensions = true;
+				delete config.widgetExtensionAjax;
+				delete config.widgetFormAjax;
+			});
+			if (block) {
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const read = async () =>
+				(block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page))
+					.widgets[0];
+			await board.locator('.sop-card-main').click();
+			const field = textbox(page, 'Route notes');
+			assert.equal(await field.inputValue(), 'First\nSecond\nThird\nLast');
+			await textbox(page, 'Route name').fill('Quay');
+			await apply(page);
+			const saved = await read();
+			assert.equal(saved.content, content);
+			assert.deepEqual(saved.extra, { name: 'Quay', notes });
+			await board.locator('.sop-card-main').click();
+			await field.fill('New\nEntry');
+			await apply(page);
+			assert.deepEqual((await read()).extra, { name: 'Quay', notes: 'New\nEntry' });
+		}
+	},
+);
+
+test(
 	'Custom widget fields initialize once and merge zero-valued choices with native controls',
 	{ skip, timeout: 65000 },
 	async (t) => {

@@ -10,6 +10,41 @@ import {
 } from '../editor/controls.ts';
 
 const prefix = 'widget-repeater[991]';
+test('Unchanged widget textareas retain line endings while neighboring controls can change', () => {
+	const original = {
+		notes: 'Up\r\nthe river.\rOn foot.\n',
+		stops: ['Hill\r\nStation', 'Blue\rLake'],
+		repeater: [{ text: 'Far\r\nBank', extension: {} }],
+		input: 'Old\r\nValue',
+	};
+	const field = (path, value, tagName = 'TEXTAREA') => ({
+		name: prefix + path,
+		tagName,
+		value,
+		type: tagName.toLowerCase(),
+		dataset: {},
+		matches: () => false,
+	});
+	const inputs = [
+		field('[notes]', 'Up\nthe river.\nOn foot.\n'),
+		field('[stops][]', 'Hill\nStation'),
+		field('[stops][]', 'Blue\nLake'),
+		field('[repeater][0][text]', 'Far\nBank'),
+		field('[input]', 'Old\nValue', 'INPUT'),
+	];
+	const read = () => readForm({ querySelectorAll: () => inputs }, prefix, original);
+	const expected = { ...original, input: 'Old\nValue' };
+	assert.deepEqual(read(), expected);
+	inputs[2].value = 'South\nGate';
+	inputs[3].value = '';
+	assert.deepEqual(read(), {
+		...expected,
+		stops: ['Hill\r\nStation', 'South\nGate'],
+		repeater: [{ text: '', extension: {} }],
+	});
+	assert.equal(original.repeater[0].text, 'Far\r\nBank');
+});
+
 test('Removing the final list item clears only lists the widget actually displayed', () => {
 	const field = (path, disabled = false) => ({
 		name: prefix + path,

@@ -1,6 +1,6 @@
 import { record, type Data } from './layout.ts';
 
-export type ControlValue = { name: string; value?: unknown };
+export type ControlValue = { name: string; value?: unknown; textarea?: boolean };
 
 /** Only an unchanged widget object in the same document can reuse a blank
  * extension result. No form HTML or serialized widget data is retained. */
@@ -47,20 +47,31 @@ function own(source: unknown, key: string) {
 		: undefined;
 }
 
-function writeKey(node: unknown, original: unknown, keys: string[], value: unknown): unknown {
-	if (!keys.length) return value;
+function writeKey(node: unknown, original: unknown, keys: string[], field: ControlValue): unknown {
+	if (!keys.length) {
+		// Browsers expose CRLF and CR as LF in a textarea. Changing a
+		// neighboring field must not rewrite an otherwise equal string.
+		if (
+			field.textarea &&
+			typeof original === 'string' &&
+			original.includes('\r') &&
+			original.replace(/\r\n?/g, '\n') === field.value
+		)
+			return original;
+		return field.value;
+	}
 	const [head, ...tail] = keys;
 	const numeric = /^(?:0|[1-9]\d*)$/.test(head);
 	if (head === '' || (numeric && Number(head) < 10000 && !record(node) && !record(original))) {
 		// Parent objects initially share nested arrays with the original.
 		// Only append to a list built from controls in this collection.
 		const list = Array.isArray(node) && node !== original ? node.slice() : [];
-		if (head === '' && value === undefined) return list;
+		if (head === '' && field.value === undefined) return list;
 		const i = head === '' ? list.length : Number(head);
 		// The controls define the list length. Preserve opaque properties of
 		// surviving rows, such as an unedited disabled layout textarea.
 		const prior = Array.isArray(original) ? original[i] : undefined;
-		list[i] = writeKey(list[i], prior, tail, value);
+		list[i] = writeKey(list[i], prior, tail, field);
 		return list;
 	}
 	const obj: Data = record(node)
@@ -72,7 +83,7 @@ function writeKey(node: unknown, original: unknown, keys: string[], value: unkno
 				node === undefined && record(original)
 				? { ...original }
 				: {};
-	const item = writeKey(own(node, head), own(original, head), tail, value);
+	const item = writeKey(own(node, head), own(original, head), tail, field);
 	if (item === undefined) delete obj[head];
 	else obj[head] = item;
 	return obj;
@@ -86,11 +97,12 @@ export function collect(initial: Data, prefix: string, values: ControlValue[]): 
 	const submitted = new Set(
 		values.filter((item) => item.value !== undefined).map((item) => item.name),
 	);
-	for (const { name, value } of values) {
+	for (const field of values) {
+		const { name, value } = field;
 		const keys = pathFor(name, prefix);
 		if (!keys || (value === undefined && submitted.has(name))) continue;
 		const [root, ...path] = keys;
-		const next = writeKey(own(patch, root), own(initial, root), path, value);
+		const next = writeKey(own(patch, root), own(initial, root), path, field);
 		patch[root] = next;
 		if (next === undefined) delete out[root];
 		else out[root] = next;
@@ -201,13 +213,12 @@ export function readForm(
 		if (element.dataset.panelsFilter === 'json_parse') {
 			try {
 				values.push({ name, value: JSON.parse(value) });
+				return;
 			} catch {
 				// A malformed legacy value must survive an unrelated field edit.
-				values.push({ name, value });
 			}
-			return;
 		}
-		values.push({ name, value });
+		values.push({ name, value, textarea: element.tagName === 'TEXTAREA' });
 	});
 	for (const name of missing.values()) values.push({ name });
 	return collect(initial, prefix, values);
