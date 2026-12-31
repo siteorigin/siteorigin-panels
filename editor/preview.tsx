@@ -1,6 +1,6 @@
 import { config, failure, legacy, post, widgetTitle, widgetSubtitle } from './config.ts';
 import { usePostId } from './context.ts';
-import { canReturn } from './focus.ts';
+import { canReturn, ownsMovementKey } from './focus.ts';
 import { indexTargets, widgetAt, previewLayout, type Page, type Target } from './layout.ts';
 import {
 	plainLayout,
@@ -167,12 +167,14 @@ export function Preview({
 				),
 			);
 	}, [live, measured, pixels, scale, space.width]);
+	// The same document can sit underneath a widget or a nested builder.
+	// A late Escape there must not remount the open form with its old data.
 	const escape = useRef(dismiss);
-	escape.current = dismiss;
+	escape.current = editing ? undefined : dismiss;
 	const cleanup = useRef<(() => void) | null>(null);
 	const scroll = useRef(0);
 	const callback = useRef(edit);
-	callback.current = edit;
+	callback.current = editing ? undefined : edit;
 	const [session, refresh] = useState(0);
 	const [pending, set] = useState(true);
 	const [message, problem] = useState('');
@@ -347,21 +349,20 @@ export function Preview({
 			});
 		}
 		function activate(event: Event) {
-			if (
-				event.type === 'keydown' &&
-				(event as KeyboardEvent).key === 'Escape' &&
-				escape.current
-			) {
-				event.preventDefault();
-				event.stopPropagation();
-				escape.current();
-				return;
+			if (event.type === 'keydown') {
+				const key = event as KeyboardEvent;
+				if (!ownsMovementKey(key) || key.repeat) return;
+				if (key.key === 'Escape' && escape.current) {
+					event.preventDefault();
+					event.stopPropagation();
+					escape.current();
+					return;
+				}
+				if (key.key !== 'Enter' && key.key !== ' ') return;
 			}
-			if (event.type === 'keydown' && !['Enter', ' '].includes((event as KeyboardEvent).key))
-				return;
 			event.preventDefault();
 			event.stopPropagation();
-			if (event.type === 'auxclick') return;
+			if (event.type === 'auxclick' || !callback.current) return;
 			const target = (event.target as Element)?.closest?.('[data-so-edit]');
 			if (
 				!target ||
@@ -382,10 +383,10 @@ export function Preview({
 					?.closest('.sop-block-preview')
 					?.querySelector<HTMLElement>('.sop-preview-edit')
 					?.focus({ preventScroll: true });
-			callback.current?.(point);
+			callback.current(point);
 		}
 		function follow(event: FocusEvent) {
-			if (!keyboardWidget.current) return;
+			if (!callback.current || !keyboardWidget.current) return;
 			const item = (event.target as Element)?.closest?.('[data-so-edit]');
 			if (!item) return;
 			const point = addresses[Number(item.getAttribute('data-so-edit'))];

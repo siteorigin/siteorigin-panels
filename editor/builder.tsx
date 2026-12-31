@@ -1393,6 +1393,7 @@ function Editor({
 							{page.rows.length ? (
 								<Preview
 									inline={kind === 'block'}
+									editing={!!modal}
 									supports={supports}
 									page={page}
 									edit={edit && supports.editWidget ? editWidget : undefined}

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { session, skip } from './session.mjs';
 import { composingInput } from './editor-ime.mjs';
 import {
+	focused,
 	control,
 	dialog,
 	textbox,
@@ -1479,26 +1480,6 @@ test(
 /** A focus inside the Gutenberg canvas is useful only while the canvas
  * itself has focus. A retained activeElement in a background iframe
  * would otherwise hide a failed return from a WordPress modal. */
-async function focused(locator) {
-	const target = await locator.elementHandle();
-	const frame = await target.ownerFrame();
-	try {
-		await frame.waitForFunction(
-			(node) => {
-				while (node) {
-					if (node.ownerDocument.activeElement !== node) return false;
-					node = node.ownerDocument.defaultView?.frameElement;
-				}
-				return true;
-			},
-			target,
-			{ timeout: 5500 },
-		);
-	} finally {
-		await target.dispose();
-	}
-}
-
 async function navigateChoices(page, popup, search, rtl) {
 	const list = popup.locator('.sop-library__grid');
 	const buttons = list.locator('[data-so-widget]');

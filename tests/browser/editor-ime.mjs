@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 
 // Host keyboards reserve some combinations. Dispatch in the control's
 // own realm so the OS never sees browser or assistive navigation keys.
-export async function keepControl(field, commands) {
+export async function keepControl(field, commands, frame) {
 	await field.focus();
-	const change = await field.evaluate(async (node, commands) => {
+	// Live previews disallow scripts. Schedule checks in their parent,
+	// using the focused control's document to dispatch the key.
+	const change = await (frame || field).evaluate(async (host, commands) => {
+		const node = host.tagName === 'IFRAME' ? host.contentDocument.activeElement : host;
 		const doc = node.ownerDocument;
 		const view = doc.defaultView;
 		const state = () => [
@@ -22,8 +25,10 @@ export async function keepControl(field, commands) {
 			});
 			if (handled) event.preventDefault();
 			node.dispatchEvent(event);
-			await new Promise((done) => view.requestAnimationFrame(done));
+			await new Promise((done) => requestAnimationFrame(done));
 			if (
+				!host.isConnected ||
+				host.ownerDocument.activeElement !== host ||
 				!node.isConnected ||
 				doc.activeElement !== node ||
 				!node.getClientRects().length ||

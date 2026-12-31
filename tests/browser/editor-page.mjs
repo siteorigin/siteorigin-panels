@@ -15,6 +15,26 @@ const newClassic = urlPart('post-new.php?post_type=page&siteorigin_panels=1');
 function urlPart(path) {
 	return 'wp-admin/' + path;
 }
+export async function focused(locator) {
+	const target = await locator.elementHandle();
+	const frame = await target.ownerFrame();
+	try {
+		await frame.waitForFunction(
+			(node) => {
+				while (node) {
+					if (node.ownerDocument.activeElement !== node) return false;
+					node = node.ownerDocument.defaultView?.frameElement;
+				}
+				return true;
+			},
+			target,
+			{ timeout: 5500 },
+		);
+	} finally {
+		await target.dispose();
+	}
+}
+
 export async function open(page, path) {
 	await page.goto(url(urlPart(path)), { waitUntil: 'domcontentloaded' });
 	await page.waitForFunction(() => !!window.SiteOriginPanels);

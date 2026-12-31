@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
+import { keepControl } from './editor-ime.mjs';
 import './editor-preview-position.mjs';
+import './editor-live-nested.mjs';
 import {
 	blockName,
 	control,
 	dialog,
+	focused,
 	textbox,
 	apply,
 	layout,
@@ -17,6 +20,94 @@ import {
 } from './editor-page.mjs';
 
 const previewRequest = /siteorigin-panels(?:%2f|\/)v3(?:%2f|\/)preview\b/i;
+
+async function previewCommands(target, frame) {
+	await keepControl(
+		target,
+		[
+			{ key: 'Enter', keyCode: 229 },
+			{ key: 'Enter', ctrlKey: true, altKey: true },
+			{ key: 'Enter', shiftKey: true },
+			{ key: 'Enter', repeat: true },
+			{ key: ' ', altKey: true },
+			{ key: ' ', handled: true },
+			{ key: 'Escape', metaKey: true },
+			{ key: 'Escape', repeat: true },
+			{ key: 'Escape', isComposing: true },
+			{ key: 'Escape', handled: true },
+		],
+		frame,
+	);
+	await focused(target);
+}
+
+// Send a delayed event directly to the previous document. It must not
+// replace the open form or dismiss the workspace underneath the form.
+async function pendingKeys(frame) {
+	await frame.evaluate(async (element) => {
+		const target = element.contentDocument.querySelector('[data-so-edit="0"]');
+		for (const key of ['Enter', 'Escape']) {
+			target.dispatchEvent(
+				new element.contentWindow.KeyboardEvent('keydown', {
+					key,
+					bubbles: true,
+					cancelable: true,
+				}),
+			);
+			await new Promise((done) => requestAnimationFrame(done));
+		}
+	});
+}
+
+test(
+	'Gutenberg keeps a widget draft isolated from the inline preview and returns to Edit layout',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t, { reducedMotion: 'reduce' });
+		const board = await gutenberg(page);
+		await page.evaluate(() => {
+			window.SiteOriginPanelsConfig.settings['layout-block-default-mode'] = 'preview';
+		});
+		await insert(page, {
+			panelsData: {
+				grids: [{ cells: 1 }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: ['Lighthouse', 'Pier'].map((title) => ({
+					title,
+					text: 'At high tide.',
+					panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+				})),
+			},
+		});
+		const target = board.frameLocator('iframe.sop-frame').locator('[data-so-edit="1"]');
+		const frame = board.locator('iframe.sop-frame');
+		const edit = board.locator('.sop-preview-edit');
+		await previewCommands(target, frame);
+		await target.press('Enter');
+		const title = textbox(page, 'Title');
+		assert.equal(await title.inputValue(), 'Pier');
+		await title.fill('Market pier');
+		await pendingKeys(frame);
+		await focused(title);
+		assert.equal(await title.inputValue(), 'Market pier');
+		await title.press('Control+Enter');
+		await target.getByText('Market pier', { exact: true }).waitFor();
+		await focused(edit);
+		await page.keyboard.press('Enter');
+		await focused(control(board, 'Add widget').first());
+		const cards = board.locator('.sop-card-main');
+		assert.match(await cards.nth(0).innerText(), /Lighthouse/);
+		assert.match(await cards.nth(1).innerText(), /Market pier/);
+		await control(
+			page.locator('.block-editor-block-toolbar:visible').first(),
+			'Preview layout',
+		).press('Enter');
+		await target.getByText('Market pier', { exact: true }).waitFor();
+		await focused(
+			control(page.locator('.block-editor-block-toolbar:visible').first(), 'Edit layout'),
+		);
+	},
+);
 
 test(
 	'Undo cancels all sibling previews after the block editor update and Redo loads them again',
@@ -810,6 +901,7 @@ for (const mode of ['Classic', 'Gutenberg']) {
 					{ timeout: 6500 },
 				);
 
+			await previewCommands(target, host.locator('iframe.sop-frame'));
 			await target.press('Enter');
 			assert.equal(await textbox(page, 'Title').inputValue(), 'Bay');
 			await page.keyboard.press('Escape');
@@ -829,6 +921,10 @@ for (const mode of ['Classic', 'Gutenberg']) {
 				}, reuse);
 				await page.keyboard.press('Space');
 				await textbox(page, 'Title').fill(title);
+				await pendingKeys(current);
+				assert.equal(await host.count(), 1);
+				assert.equal(await textbox(page, 'Title').inputValue(), title);
+				await focused(textbox(page, 'Title'));
 				await page.keyboard.press('Control+Enter');
 				await target.getByText(title, { exact: true }).waitFor();
 				await focus();
