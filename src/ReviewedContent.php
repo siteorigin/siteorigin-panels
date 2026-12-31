@@ -1,6 +1,8 @@
 <?php
 namespace SiteOrigin\Panels;
 
+use SiteOrigin\Widgets\ImportedAuthor;
+
 /**
  * Keep one reviewed change independent of other saves run by WordPress hooks.
  * A marker travels through core's input array and is never a post column.
@@ -173,6 +175,11 @@ final class ReviewedContent {
 	}
 
 	private function commit( array $fields ) {
+		// Only a checked importer rewrite is a second WXR save. A conversion,
+		// recovery or an edit triggered by another plugin is a normal write.
+		if ( $this->import instanceof ImportUpdate && is_callable( array( ImportedAuthor::class, 'mark' ) ) ) {
+			$fields = ImportedAuthor::mark( $fields );
+		}
 		$marker                      = wp_unique_id( 'so-reviewed-' );
 		$fields['_so_panels_review'] = $marker;
 		$changed                     = false;

@@ -1,6 +1,8 @@
 <?php
 namespace SiteOrigin\Panels;
 
+use SiteOrigin\Widgets\ImportedAuthor;
+
 /** Walk a single document. Nested groups share this save's history and widget report. */
 final class BlockSave {
 	private $report;
@@ -9,13 +11,20 @@ final class BlockSave {
 	private $revision;
 	private $format;
 	private $links;
-	private $repair    = false;
-	private $untrusted = false;
+	private $authorImport = false;
+	private $repair       = false;
+	private $untrusted    = false;
 
-	public function __construct( $report = null, $import = null, string $format = '' ) {
+	public function __construct( $report = null, $import = null, string $format = '', $original = null ) {
 		$this->report = $report;
 		$this->import = $import;
 		$this->format = $format;
+		// Use the Bundle's proof of this exact insertion or follow-up ID
+		// remap. Other saves in the same request must use the normal form.
+		if ( is_array( $original ) && ( $import || ! empty( $original['_so_panels_review'] ) ) &&
+			is_callable( array( ImportedAuthor::class, 'matches' ) ) && is_callable( array( ImportedAuthor::class, 'during' ) ) ) {
+			$this->authorImport = ImportedAuthor::matches( $original );
+		}
 	}
 
 	public static function single( $block, bool $untrusted ) {
@@ -139,7 +148,10 @@ final class BlockSave {
 		if ( $this->report ) {
 			$this->report->start( $filtered );
 		}
-		$next = Widgets::prepare( $filtered, $prior, $limit, 0, array(), $this->report, $orderSource );
+		$prepare = function () use ( $filtered, $prior, $limit, $orderSource ) {
+			return Widgets::prepare( $filtered, $prior, $limit, 0, array(), $this->report, $orderSource );
+		};
+		$next    = $this->authorImport ? ImportedAuthor::during( $prepare ) : $prepare();
 		return Blocks::block( StyleFields::forSave( $next, $limit, $this->report ), $attrs, $hidden );
 	}
 }

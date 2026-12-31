@@ -306,7 +306,7 @@ class Blocks {
 				return $data;
 			}
 			$format     = $postarr['_siteorigin_unwind_format'] ?? $postarr['post_format'] ?? null;
-			$save       = new BlockSave( $report, $import, Unwind::copyFormat( $id, $format, $data['post_type'] ?? null ) );
+			$save       = new BlockSave( $report, $import, Unwind::copyFormat( $id, $format, $data['post_type'] ?? null ), $unfiltered );
 			$restricted = $import ? $import->restricted() : Audience::document( $id );
 			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $restricted, $id );
 			if ( $import ) {

@@ -162,6 +162,10 @@ Install Widgets Bundle 2 before importing pages with manual Post Loop selections
 
 If a selection is incomplete or ambiguous, the whole list can retain its old numbers. Check included and excluded posts together on staging. Re-select them if the destination already had a page with that number, or if a query also uses a parent or a specific page ID. Check taxonomy and author filters separately.
 
+For an Author Box with a Recent Posts section, update all three plugins on the destination before importing. Enable the same add-ons as on the source for the fullest transfer. If the Author Box add-on is off, the matching versions of Premium and Widgets Bundle can still validate the built-in Recent Posts fields and follow confirmed post numbers in a Layout. Importing leaves the add-on off. Extra controls supplied by other extensions may require the original XML and an active provider.
+
+After turning the add-on back on, check the article titles and destinations against the source site. An older installation can keep a number that points to an unrelated local article. Activating the add-on after an earlier import cannot reconstruct the mapping. Keep the export until these checks are complete.
+
 Install Widgets Bundle 2 before importing if a Button or another built-in widget uses **Select Content**. Include the linked pages and posts in the same XML file. When WordPress assigns a new number to a newly imported public post or page, the widget can follow it. This works in Classic layouts, nested Layout Builders, Layout blocks and standalone widget blocks. The title, button label and any numbers typed into paragraphs stay as written.
 
 Check the actual destination of each link on staging. An existing page, a custom post type, a restricted destination or an ambiguous match can keep its original number. Another page on this site may already use that number. Use **Select Content** again to choose the right destination. Check synced patterns separately in the block editor, including any copies that reference an existing pattern.
