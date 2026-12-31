@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './session.mjs';
+import { composingInput, keepControl } from './editor-ime.mjs';
 import * as previousBundle from './editor-bundle.mjs';
 import {
 	apply,
@@ -204,7 +205,17 @@ for (const block of [false, true]) {
 				);
 				await modal.locator('.jetpack-social-icons-add-button').click();
 				await inputs.nth(1).fill(second);
-				await modal.locator('select[name$="[icon-size]"]').selectOption('large');
+				const size = modal.locator('select[name$="[icon-size]"]');
+				await size.selectOption('large');
+				await composingInput(size);
+				await composingInput(inputs.first());
+				await keepControl(inputs.first(), [
+					{ key: 'ArrowDown', altKey: true, ctrlKey: true },
+					{ key: 'ArrowDown', altKey: true, shiftKey: true },
+					{ key: 'ArrowDown', altKey: true, handled: true },
+					{ key: 'ArrowDown', altKey: true, keyCode: 229 },
+				]);
+				assert.equal(await inputs.first().inputValue(), first);
 				await modal.locator('input[name$="[new-tab]"]').check();
 				await submit();
 				const check = async (urls) => {
@@ -257,6 +268,15 @@ for (const block of [false, true]) {
 				await check([second, first]);
 				await reopen();
 				const remove = list.locator('.jetpack-widget-social-icons-remove-item-button');
+				await keepControl(remove.first(), [
+					{ key: 'Enter', keyCode: 229 },
+					{ key: 'Enter', isComposing: true },
+					{ key: 'Enter', shiftKey: true },
+					{ key: 'Enter', repeat: true },
+					{ key: ' ', altKey: true },
+					{ key: ' ', handled: true },
+				]);
+				assert.equal(await inputs.count(), 2);
 				await remove.first().press('Enter');
 				await submit();
 				await check([first]);

@@ -1,3 +1,5 @@
+import { composing } from './locale.ts';
+
 /** Jetpack's sortable handle is pointer-only. Let the focused account URL
  * move its own item, and make the provider's original Remove links buttons
  * for the keyboard even when their inline href has been stripped. */
@@ -37,10 +39,23 @@ export function socialKeys(form: HTMLElement, notify: () => void) {
 	const observer = new MutationObserver(sync);
 	observer.observe(list, { childList: true });
 	const press = (event: KeyboardEvent) => {
+		if (
+			event.defaultPrevented ||
+			composing(event) ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.shiftKey
+		)
+			return;
 		const field = event.target as HTMLElement;
 		const item = field.closest<HTMLElement>(row);
-		if (!item || item.parentElement !== list || event.isComposing) return;
-		if (field.matches(remove) && (event.key === 'Enter' || event.key === ' ')) {
+		if (!item || item.parentElement !== list) return;
+		if (
+			field.matches(remove) &&
+			!event.altKey &&
+			!event.repeat &&
+			(event.key === 'Enter' || event.key === ' ')
+		) {
 			event.preventDefault();
 			event.stopPropagation();
 			const sibling = item.nextElementSibling || item.previousElementSibling;
@@ -52,8 +67,6 @@ export function socialKeys(form: HTMLElement, notify: () => void) {
 		} else if (
 			field.matches(account) &&
 			event.altKey &&
-			!event.ctrlKey &&
-			!event.metaKey &&
 			(event.key === 'ArrowUp' || event.key === 'ArrowDown')
 		) {
 			event.preventDefault();

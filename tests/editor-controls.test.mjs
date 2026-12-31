@@ -1,6 +1,40 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { choiceIndex } from '../editor/widget-catalog.ts';
+import { holdSave } from '../editor/validation.ts';
+
+test('In-progress widget validation never queues a save during character composition', (t) => {
+	const host = globalThis.window;
+	t.after(() => {
+		if (host === undefined) delete globalThis.window;
+		else globalThis.window = host;
+	});
+	globalThis.window = new EventTarget();
+	const press = (modifiers = {}) =>
+		window.dispatchEvent(
+			Object.assign(new Event('keydown', { cancelable: true }), {
+				key: 's',
+				ctrlKey: true,
+				...modifiers,
+			}),
+		);
+	const controller = new AbortController();
+	const release = holdSave(controller.signal);
+	assert.equal(press({ isComposing: true }), true);
+	assert.equal(press({ keyCode: 229 }), true);
+	assert.equal(press({ shiftKey: true }), true);
+	assert.equal(press({ altKey: true }), true);
+	assert.equal(release(), false);
+	const complete = holdSave(controller.signal);
+	assert.equal(press(), false);
+	assert.equal(complete(), true);
+	assert.equal(complete(), false);
+	const aborted = holdSave(controller.signal);
+	assert.equal(press(), false);
+	controller.abort();
+	assert.equal(aborted(), false);
+	assert.equal(press(), true);
+});
 
 test('Widget arrows follow the displayed columns, including a shorter final row', () => {
 	for (const rtl of [false, true]) {

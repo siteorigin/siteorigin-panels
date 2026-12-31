@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip } from './session.mjs';
+import { composingInput } from './editor-ime.mjs';
 import {
 	control,
 	dialog,
@@ -1801,30 +1802,11 @@ test(
 					);
 				assert.deepEqual(matches, expected);
 			}
-			const composing = async (field, key, overrides = {}) => {
-				await field.dispatchEvent('keydown', {
-					bubbles: true,
-					cancelable: true,
-					isComposing: true,
-					key,
-					code: key,
-					...overrides,
-				});
-				await page.evaluate(
-					() => new Promise((resolve) => requestAnimationFrame(() => resolve())),
-				);
-				assert.ok(
-					await field.isVisible(),
-					'A key handled by the input method leaves the field open',
-				);
-			};
-			await composing(search, 'Enter');
+			await composingInput(search);
 			await search.press('Enter');
 			const title = textbox(page, 'Title');
 			await title.fill('京都の');
-			await composing(title, 'Enter', { ctrlKey: true });
-			await composing(title, 'Enter', { ctrlKey: true, isComposing: false, keyCode: 229 });
-			await composing(title, 'Escape', { keyCode: 27 });
+			await composingInput(title);
 			assert.equal(await board.locator('.sop-card-main').count(), 0);
 			const name = '京都の案内 · Café';
 			await title.fill(name);

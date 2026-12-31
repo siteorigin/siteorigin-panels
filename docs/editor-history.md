@@ -230,6 +230,8 @@ The following switches exercise providers' own widgets in each editor.
 
 Run `node --test tests/editor-integrations.browser.mjs` and `wp eval-file tests/widget-controls.php --user=ADMIN` on each disposable site. The provider tests cover these particular controls. Widgets which rely solely on scripts embedded in a form response need separately enqueued scripts or an adapter. Third-party requests outside the WordPress origin remain blocked by the browser test session.
 
+The Jetpack and Widget Options checks also exercise keyboard interaction in Classic and Gutenberg. They use Playwright to move between tabs in both reading directions, reorder social links, remove links and check the saved results. [Synthetic key events](../tests/browser/editor-ime.mjs) cover modified arrows, repeated removal, Return and Escape during character composition in text fields and selects, including browsers which report key code 229. The [validation checks](../tests/editor-controls.test.mjs) ensure a composing keystroke cannot queue a later post save. These tests do not drive an operating system input method or screen reader.
+
 | Earlier changes | Behavior retained | Checks |
 | --- | --- | --- |
 | `ff953df3`, `0cc9a4a4`, `beda89f3` | Jetpack controls need their admin dependencies and a numbered widget. Forms with external editors need reliable mount and teardown events. | [Provider workflows](../tests/browser/editor-providers.mjs), [event and cancellation checks](../tests/browser/editor-widgets.mjs), [widget form routing](../tests/widget-controls.php) |

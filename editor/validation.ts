@@ -1,6 +1,7 @@
 import type { DialogView } from './extensions.ts';
 import { reportExtensionError } from './hooks.ts';
 import { detached, type Data } from './layout.ts';
+import { composing } from './locale.ts';
 
 /** A custom WP_Widget form needs an async update() round trip before its
  * containing block has the new settings. Core's keyboard shortcut may bypass
@@ -57,6 +58,7 @@ export function holdSave(signal: AbortSignal, host?: ValidationHost) {
 	function handle(event: KeyboardEvent) {
 		if (
 			event.defaultPrevented ||
+			composing(event) ||
 			!(event.ctrlKey || event.metaKey) ||
 			event.shiftKey ||
 			event.altKey ||

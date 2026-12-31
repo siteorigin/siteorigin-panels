@@ -1,4 +1,5 @@
 import { widgetOptionsName } from './controls.ts';
+import { ownsMovementKey } from './focus.ts';
 
 // Some versions use adjacent captions or table cells instead of labels.
 // Use the provider's localized text and leave explicitly labelled fields alone.
@@ -83,6 +84,7 @@ function connect(nav: HTMLUListElement, labelId: string) {
 		panel.tabIndex = 0;
 		button.addEventListener('click', () => activate(i));
 		button.addEventListener('keydown', (event) => {
+			if (!ownsMovementKey(event)) return;
 			const direction = getComputedStyle(button).direction === 'rtl' ? -1 : 1;
 			let next: number;
 			switch (event.key) {

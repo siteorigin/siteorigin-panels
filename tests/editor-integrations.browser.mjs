@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './browser/session.mjs';
+import { composingInput, keepControl } from './browser/editor-ime.mjs';
 import './browser/editor-providers.mjs';
 import './browser/editor-custom-layouts.mjs';
 import './browser/editor-commerce.mjs';
@@ -391,6 +392,32 @@ if (process.env.WP_TEST_WIDGET_OPTIONS === '1')
 					}
 					await display();
 					assert.equal(await mobile.isChecked(), false);
+					if (i === 0) {
+						await composingInput(section.locator('select[name$="[devices][options]"]'));
+						await keepControl(tab('Devices'), [
+							{ key: 'ArrowLeft', ctrlKey: true, altKey: true },
+							{ key: 'ArrowRight', isComposing: true },
+							{ key: 'Home', shiftKey: true },
+							{ key: 'End', metaKey: true },
+							{ key: 'Home', keyCode: 229 },
+							{ key: 'End', handled: true },
+						]);
+						const devices = tab('Devices');
+						const previous = await devices.evaluate((node) => {
+							node.parentElement.dir = 'rtl';
+							return (
+								node.previousElementSibling || node.parentElement.lastElementChild
+							).id;
+						});
+						await devices.press('ArrowRight');
+						assert.equal(
+							await devices.evaluate((node) => node.ownerDocument.activeElement.id),
+							previous,
+						);
+						await page.keyboard.press('ArrowLeft');
+						assert.equal(await devices.getAttribute('aria-selected'), 'true');
+						await devices.evaluate((node) => node.parentElement.removeAttribute('dir'));
+					}
 					await tab('Devices').press('Home');
 					assert.equal(
 						await tab('Page Visibility').getAttribute('aria-selected'),
@@ -400,6 +427,7 @@ if (process.env.WP_TEST_WIDGET_OPTIONS === '1')
 					await mobile.check();
 					await appearance();
 					await classes.fill('coast-' + i);
+					if (i === 0) await composingInput(classes);
 					await apply(page);
 					await board.locator('.sop-card-main').nth(i).waitFor();
 				}

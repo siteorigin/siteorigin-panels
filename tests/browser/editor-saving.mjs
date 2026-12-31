@@ -329,6 +329,21 @@ test(
 		await apply(page);
 		await control(dialog(page), 'Stop waiting').waitFor();
 		assert.equal(await locked(), true);
+		const kept = await control(dialog(page), 'Stop waiting').evaluate((button) =>
+			[{ isComposing: true }, { keyCode: 229 }].every((extra) =>
+				button.dispatchEvent(
+					new KeyboardEvent('keydown', {
+						bubbles: true,
+						cancelable: true,
+						key: 's',
+						code: 'KeyS',
+						ctrlKey: true,
+						...extra,
+					}),
+				),
+			),
+		);
+		assert.equal(kept, true, 'Character composition keeps its own save key');
 		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s');
 		assert.equal((await post(page, id)).content.raw, saved.content.raw);
 		await page.evaluate(() => window.approveWidget(true));
