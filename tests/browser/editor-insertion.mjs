@@ -883,3 +883,174 @@ test(
 		}
 	},
 );
+
+test(
+	'Native Gutenberg Copy and Cut preserve the displayed legacy order across editors',
+	{ skip, timeout: 67000 },
+	async (t) => {
+		const { page, canvas, prompt, action } = await start(t);
+		await prompt.waitFor();
+		const note = String.raw`Ferry "map" and \"path\" \\ files -- <a href="?a=1&b=2">פֶרִי</a> -->`;
+		const labels = { coast: 'Cape', 7: 'Ridge', 0: 'Pier' };
+		const order = [
+			['coast', '7', '0'],
+			['7', '0', 'coast'],
+		];
+		const extension = { note, fr: {}, en: { 0: 'Harbour' }, ar: [] };
+		const map = {
+			grids: [{ cells: 1 }],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: Object.fromEntries(
+				Object.entries(labels).map(([key, title]) => [
+					key,
+					{
+						title,
+						text: 'Crossing',
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+					},
+				]),
+			),
+			extension,
+		};
+		const ids = await page.evaluate(
+			async ({ name, map, order, title }) => {
+				const make = wp.blocks.createBlock;
+				const first = make(name, { builder_id: 'one', panelsData: map });
+				const middle = make('core/paragraph', { content: 'At <em>sea</em> &amp; ashore' });
+				const nested = make(name, { builder_id: 'two', panelsData: JSON.stringify(map) });
+				const group = make('core/group', {}, [nested]);
+				wp.data.dispatch('core/editor').editPost({ title });
+				const d = wp.data.dispatch('core/block-editor');
+				d.insertBlocks([first, middle, group, make('core/paragraph', { content: 'Kept' })]);
+				const e = wp.data.select('core/editor');
+				const type = e.getCurrentPostType();
+				const post = wp.data
+					.select('core')
+					.getEntityRecord('postType', type, e.getCurrentPostId());
+				const siteoriginLayoutOrders = order.map((widgets, i) => ({
+					builderId: i ? 'two' : 'one',
+					order: { widgets },
+				}));
+				await wp.data
+					.dispatch('core')
+					.receiveEntityRecords('postType', type, [{ ...post, siteoriginLayoutOrders }]);
+				return {
+					first: first.clientId,
+					last: group.clientId,
+					child: nested.clientId,
+					middle: wp.blocks.serialize(middle),
+				};
+			},
+			{ name: blockName, map, order, title },
+		);
+		const owner = (id) => canvas.locator('[data-so-layout-owner="' + id + '"]');
+		const root = owner(ids.first);
+		for (const [i, id] of [ids.first, ids.child].entries()) {
+			const layout = owner(id);
+			await layout.waitFor();
+			const edit = layout.locator('.sop-preview-edit');
+			if (await edit.count()) await edit.click();
+			await layout
+				.locator('.sop-card-main')
+				.first()
+				.filter({ hasText: labels[order[i][0]] })
+				.waitFor();
+		}
+		const previous = await getBlocks(page);
+		const selected = async () => {
+			await page.evaluate(
+				(id) => wp.data.dispatch('core/block-editor').selectBlock(id),
+				ids.first,
+			);
+			await root.focus();
+			await page.evaluate(
+				({ first, last }) => wp.data.dispatch('core/block-editor').multiSelect(first, last),
+				ids,
+			);
+			await page.waitForFunction(
+				() => wp.data.select('core/block-editor').getSelectedBlockClientIds().length === 3,
+			);
+		};
+		const verify = (block, i) => {
+			const attrs = block.attributes;
+			const data =
+				typeof attrs.panelsData === 'string'
+					? JSON.parse(attrs.panelsData)
+					: attrs.panelsData;
+			assert.equal(block.name, blockName);
+			assert.deepEqual(data.extension, extension);
+			assert.ok(Array.isArray(data.widgets));
+			assert.deepEqual(
+				data.widgets.map((w) => w.title),
+				order[i].map((key) => labels[key]),
+			);
+		};
+		await selected();
+		const copied = await clipboardEvent(root, 'copy');
+		assert.ok(copied.prevented);
+		assert.ok(copied.html.includes(ids.middle));
+		if (copied.plain.startsWith('<!-- wp:')) assert.equal(copied.plain, copied.html);
+		const parse = (html) => page.evaluate((value) => wp.blocks.parse(value), html);
+		const copiedBlocks = await parse(copied.html);
+		assert.equal(copiedBlocks.length, 3);
+		verify(copiedBlocks[0], 0);
+		verify(copiedBlocks[2].innerBlocks[0], 1);
+		assert.deepEqual(await getBlocks(page), previous);
+		const cut = await clipboardEvent(root, 'cut');
+		assert.equal(cut.html, copied.html);
+		await page.waitForFunction(() => wp.data.select('core/block-editor').getBlockCount() === 1);
+		assert.deepEqual(await getBlocks(page), previous.slice(3));
+		await action('Undo');
+		assert.deepEqual(await getBlocks(page), previous);
+		if (await page.evaluate(() => !!wp.commands?.useCommand)) {
+			const overview = page
+				.getByRole('button', { name: /^(Document Overview|Open List View|List View)$/ })
+				.first();
+			if ((await overview.getAttribute('aria-pressed')) !== 'true') await overview.click();
+			const group = page
+				.getByRole('treegrid')
+				.first()
+				.getByRole('link', { name: /^Group/ })
+				.first();
+			await group.click();
+			await group.focus();
+			const entry = await clipboardEvent(group, 'copy');
+			verify((await parse(entry.html))[0].innerBlocks[0], 1);
+			assert.deepEqual(await getBlocks(page), previous);
+		}
+		// The destination has no source record or ordering hints of its own.
+		const other = await start(t);
+		await other.prompt.waitFor();
+		const target = await other.page.evaluate((title) => {
+			const item = wp.blocks.createBlock('core/paragraph');
+			wp.data.dispatch('core/editor').editPost({ title });
+			wp.data.dispatch('core/block-editor').insertBlocks([item]);
+			return item.clientId;
+		}, title + ' pasted');
+		const field = other.canvas.locator('[data-block="' + target + '"]');
+		await field.focus();
+		const pasted = await clipboardEvent(field, 'paste', {
+			'text/plain': copied.plain,
+			'text/html': copied.html,
+		});
+		assert.ok(pasted.prevented);
+		const check = async () => {
+			await other.page.waitForFunction(
+				() => wp.data.select('core/block-editor').getBlockCount() === 3,
+			);
+			const blocks = await getBlocks(other.page);
+			verify(blocks[0], 0);
+			verify(blocks[2].innerBlocks[0], 1);
+			assert.equal(
+				await other.page.evaluate(() =>
+					wp.blocks.serialize(wp.data.select('core/block-editor').getBlocks()[1]),
+				),
+				ids.middle,
+			);
+		};
+		await check();
+		const id = await saveBlock(other.page);
+		await gutenberg(other.page, id);
+		await check();
+	},
+);

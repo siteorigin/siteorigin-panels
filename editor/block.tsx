@@ -3,6 +3,7 @@ import { entityOrders, orderForBlock } from './block-order.ts';
 import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
+import { useOrderedCopy } from './block-copy.ts';
 import { layoutLabel } from './block-label.ts';
 import { inMode, layoutEditingMode, permissions } from './supports.ts';
 import { editorView } from './extensions.ts';
@@ -150,6 +151,7 @@ function LayoutBlock({
 			),
 		[clientId, attributes.builder_id, orders, context?.postType, context?.postId],
 	);
+	useOrderedCopy(root, clientId, layoutOrder);
 	const controls = registry.dispatch('core/block-editor');
 	const editor = registry.select('core/editor');
 	const current = editor?.getCurrentPostId?.();
