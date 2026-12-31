@@ -142,6 +142,25 @@ try {
 	}
 	$expect( $renders === $before + 1 && strpos( $visible, 'Sea mist' ) !== false, 'Skip broken blocks while still rendering their valid siblings.' );
 	$expect( $filter === array_keys( $GLOBALS['wp_filter']['pre_render_block']->callbacks ), 'A widget filter outlived the widget.' );
+	$cleared = 0;
+	$styles  = static function ( $result, $block ) use ( &$cleared ) {
+		if ( 'core/latest-posts' === ( $block['blockName'] ?? '' ) && ! is_array( $block['attrs'] ?? null ) ) {
+			++$cleared;
+			return null;
+		}
+		return $result;
+	};
+	add_filter( 'pre_render_block', $styles, 95, 2 );
+	try {
+		$callbacks = $GLOBALS['wp_filter']['pre_render_block']->callbacks;
+		$before    = $renders;
+		$recovered = $display( $field['content'] );
+		$expect( 2 === $cleared && $renders === $before + 1, 'Ignore unreadable attributes even when style filters clear an earlier skip.' );
+		$expect( 1 === substr_count( $recovered, 'Sea mist' ) && false !== strpos( $recovered, 'wp-block-latest-posts' ), 'Keep the nested paragraph and the one working post list.' );
+		$expect( $callbacks === $GLOBALS['wp_filter']['pre_render_block']->callbacks, 'Both temporary filters end with the widget.' );
+	} finally {
+		remove_filter( 'pre_render_block', $styles, 95 );
+	}
 	$expect( $html( $invalid ) === '' && strpos( $html( $field['content'] ), 'Sea mist' ) !== false, 'Invalid settings cannot identify a matching archive.' );
 	$expect( PortableBlocks::live( '<!-- wp:paragraph {"dropCap":true,} --><p>Sun</p><!-- /wp:paragraph -->' ), 'A broken block must stay editable.' );
 	$expect( ! PortableBlocks::live( $paragraph ) && ! PortableBlocks::live( $start . $paragraph . $end ), 'Saved paragraph markup is static.' );

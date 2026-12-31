@@ -114,12 +114,14 @@ class Compatibility {
 	/** Only the Gravity Forms widget should suppress the older embedded script printer. */
 	public static function display( \WP_Widget $widget, array $args, array $values ) {
 		if ( $widget instanceof \WP_Widget_Block ) {
-			// Unreadable JSON becomes null. Core 5.9 can then throw in block
-			// supports. Skip just that block, without rebuilding the editor source.
+			// Unreadable JSON becomes null. Skip that block before providers run
+			// and check again after core's style handlers. WordPress 6.0 can
+			// discard the first result and pass null to alignment support.
 			$guard = static function ( $html, $block ) {
 				return $html === null && ! empty( $block['blockName'] ) && ! is_array( $block['attrs'] ?? null ) ? '' : $html;
 			};
 			add_filter( 'pre_render_block', $guard, 0, 2 );
+			add_filter( 'pre_render_block', $guard, PHP_INT_MAX, 2 );
 			// Nested Block widgets can already be inside this filter. Only
 			// the outermost caller that attached it may detach it.
 			$fallback = array( PortableBlocks::class, 'missing' );
@@ -134,6 +136,7 @@ class Compatibility {
 				if ( $bundle ) {
 					remove_filter( 'render_block', $fallback, 0 );
 				}
+				remove_filter( 'pre_render_block', $guard, PHP_INT_MAX );
 				remove_filter( 'pre_render_block', $guard, 0 );
 			}
 			return;

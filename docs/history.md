@@ -238,6 +238,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 22d3e0c0, f2957dd3, f9f89db5, d2ce4000 | Unwind can take an image out of its link when a renderer is disabled. Keep a short destination label in newly generated copies on Image posts. Respect native pictures, Group order, page breaks, disabled companions, visibility and concurrent saves. | `tests/unwind.php`, `tests/block-writes.php`, `tests/audience.php` |
 | 97a5051d, 05559477, e44a94f7, f2957dd3 | The Gutenberg revision screen can restore a whole older body through an ordinary post update. An exact revision of the same post supplies its own named and numbered order. Preserve nested order and rerun widget updates without inheriting prior values. | `tests/revision-order.php`, `tests/revisions.php`, `tests/block-writes.php` |
 | 51dc9df6, dee8f825, e32b5e93 | Corp, North, Unwind and Vantage inspect Gallery posts before block rendering. Let templates promote a native shortcode while a Layout owns the shortcodes in its widget settings. Keep the original gallery indices for independently filtered Bundle blocks. | `tests/gallery-posts.php`, `tests/portable-media.php` |
+| eebd0b1c, f0260537 | WordPress 6.0 block style handlers can return null after another callback skipped a broken block. Repeat the guard after styles and detach both callbacks when the Block widget ends. Keep valid siblings and explicit replacement HTML. | `tests/portable-blocks.php` |
 
 ## Reviewing changes
 
