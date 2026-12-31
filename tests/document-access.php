@@ -191,4 +191,8 @@ $blocks = require __DIR__ . '/access/blocks.php';
 $blocks( $layout, $expect );
 $queried = require __DIR__ . '/access/queried.php';
 $queried( $layout, $expect );
+$shortcodes = require __DIR__ . '/access/shortcodes.php';
+$shortcodes( $layout, $expect );
+$pagination = require __DIR__ . '/access/pagination.php';
+$pagination( $layout, $expect );
 WP_CLI::success( "$checks document access checks passed." );

@@ -53,14 +53,28 @@ final class DocumentAccess {
 			// WordPress and themes can provide a password prompt instead of the body.
 			return $body;
 		}
-		return self::withheld( $post ) ? '' : $body;
+		if ( self::withheld( $post ) ) {
+			return '';
+		}
+		// REST and themes may filter raw post_content without going through
+		// get_the_content and its pagination filters first.
+		if ( false !== stripos( $body, '[toggle_visibility' ) && ! shortcode_exists( 'toggle_visibility' ) && Sources::owns( $post ) ) {
+			return VisibilityShortcodes::read( $body, false );
+		}
+		return $body;
 	}
 
 	/** Core treats an empty string as a request to render the source again.
 	 * Keep the fallback out of wp_trim_excerpt until its turn has passed. */
 	public static function beforeExcerpt( $text, $post = null ) {
 		if ( ! self::withheld( $post ) ) {
-			return $text;
+			if ( ! is_string( $text ) || false === stripos( $text, '[toggle_visibility' ) || ! Sources::owns( $post ) ) {
+				return $text;
+			}
+			$public = VisibilityShortcodes::read( $text, true );
+			if ( trim( $public ) !== '' ) {
+				return $public;
+			}
 		}
 		return false !== has_filter( 'get_the_excerpt', 'wp_trim_excerpt' ) ? self::EMPTY_EXCERPT : '';
 	}

@@ -217,19 +217,13 @@ final class Audience {
 	/** Keep the same pagination and exact public bytes, including object-valued
 	 * attributes. A hidden range may open and close on different pages. */
 	public static function pages( array $pages ): array {
-		$depth      = 0;
-		$shortcodes = 0;
-		$strip      = ! shortcode_exists( 'toggle_visibility' ) || Seo::indexing() || doing_action( 'wpseo_head' );
+		$depth = 0;
 		foreach ( $pages as $key => $source ) {
-			if ( ! is_string( $source ) ) {
-				continue;
+			if ( is_string( $source ) && ( $depth || self::mayHaveRule( $source ) ) ) {
+				$pages[ $key ] = self::page( $source, $depth );
 			}
-			if ( $depth || self::mayHaveRule( $source ) ) {
-				$source = self::page( $source, $depth );
-			}
-			$pages[ $key ] = $strip ? self::outsideShortcodes( $source, $shortcodes ) : $source;
 		}
-		return $pages;
+		return VisibilityShortcodes::pages( $pages, doing_filter( 'get_the_excerpt' ) || Seo::indexing() || doing_action( 'wpseo_head' ) );
 	}
 
 	private static function page( string $source, int &$depth ): string {

@@ -9,6 +9,12 @@ namespace SiteOrigin\Panels;
 final class Sources {
 	const ARCHIVED = '_so_archived_layout';
 
+	/** A classic layout or a block, including one inside a synced pattern. */
+	public static function owns( $post ): bool {
+		return $post instanceof \WP_Post && $post->ID > 0 &&
+			( IndexPatterns::hasLayout( $post->post_content ) || self::classic( $post->ID ) );
+	}
+
 	/**
 	 * Core's quick checks look for a single literal space. Its block parser
 	 * also reads tabs, newlines and runs of whitespace from older exports.

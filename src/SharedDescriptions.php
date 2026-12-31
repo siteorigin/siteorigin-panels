@@ -34,8 +34,7 @@ final class SharedDescriptions {
 	);
 
 	public static function owns( $post ): bool {
-		return $post instanceof \WP_Post && $post->ID > 0 &&
-			( IndexPatterns::hasLayout( $post->post_content ) || Sources::classic( $post->ID ) );
+		return Sources::owns( $post );
 	}
 
 	/** Premium can ask about a nested Layout even if the host is another type of document. */
