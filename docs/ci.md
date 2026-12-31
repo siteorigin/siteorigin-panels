@@ -93,7 +93,7 @@ Use a disposable WordPress 6.7 or later installation on 127.0.0.1. Set the envir
 wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true);' eval-file tests/access/import-links.php
 ```
 
-The test streams a bundled WordPress image from disk. It imports a native Image and a Layout from a site in a subdirectory, with the rewrite option on and off. A local attachment already occupies the source number. A second draft changes during import and must keep that edit. The test removes its own documents and files.
+The test streams a bundled WordPress image from disk. It imports a native Image and a Layout from a site in a subdirectory, with the rewrite option on and off. A local attachment already occupies the source number. A second draft changes during import and must keep that edit. Two more pages compare the first stored copy and the final text for public and restricted audiences. The test removes its own documents and files.
 
 ## Checking public metadata
 

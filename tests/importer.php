@@ -27,7 +27,7 @@ $block   = static function ( $layout ) {
 	);
 };
 $ids     = array();
-$insert  = static function ( $body ) use ( &$ids ) {
+$insert  = static function ( $body, array $metadata = array() ) use ( &$ids ) {
 	$fields   = array(
 		'import_id'    => get_the_ID() ?: 1,
 		'post_title'   => 'An exported document',
@@ -36,13 +36,18 @@ $insert  = static function ( $body ) use ( &$ids ) {
 		'post_type'    => 'page',
 	);
 	$original = $fields['import_id'];
-	$fields   = wp_slash( apply_filters( 'wp_import_post_data_processed', $fields, array( 'post_id' => $original ) ) );
+	$item     = array(
+		'post_id'      => $original,
+		'postmeta'     => $metadata,
+		'post_content' => $body,
+	);
+	$fields   = wp_slash( apply_filters( 'wp_import_post_data_processed', $fields, $item ) );
 	$id       = wp_insert_post( $fields, true );
 	if ( is_wp_error( $id ) ) {
 		throw new RuntimeException( $id->get_error_message() );
 	}
 	$ids[] = $id;
-	do_action( 'wp_import_insert_post', $id, $original, $fields, array( 'post_id' => $original ) );
+	do_action( 'wp_import_insert_post', $id, $original, $fields, $item );
 	return $id;
 };
 $leaf    = array(
@@ -145,6 +150,39 @@ try {
 		$expect( $doc['widgets'][5]['text'] === 'Dunes' && $doc['extension'] === $leaf['extension'], 'Widget contents or extension values changed.' );
 	}
 	$expect( $updates === 4, 'The importer should validate each new widget exactly once.' );
+	$limit  = array(
+		'target' => 'content',
+		'action' => 'disable_logged_out',
+	);
+	$public = array(
+		'target' => 'page',
+		'status' => 'show',
+	);
+	foreach ( array(
+		'logged in'       => array( false, serialize( array( 'toggle_visibility' => $limit ) ) ),
+		'already decoded' => array( false, array( 'toggle_visibility' => $limit ) ),
+		'unknown group'   => array( false, serialize( array( 'toggle_visibility' => $public + array( 'advanced' => 'unreadable' ) ) ) ),
+		'roles'           => array( false, serialize( array( 'toggle_visibility' => $public + array( 'toggle_user_roles_data' => array( 'roles' => array( 'editor' ) ) ) ) ) ),
+		'unreadable'      => array( false, 'incomplete audience' ),
+		'show'            => array( true, serialize( array( 'toggle_visibility' => $public ) ) ),
+		'inactive'        => array( true, array( 'toggle_visibility' => array( 'target' => 'none' ) ) ),
+		'unrelated'       => array( true, serialize( array( 'another_setting' => 3 ) ) ),
+		'empty'           => array( true, '' ),
+	) as $name => $case ) {
+		$metadata = array(
+			array(
+				'key'   => 'siteorigin_premium_meta',
+				'value' => $case[1],
+			),
+		);
+		$page     = $insert( $before . $block( $leaf ) . $after, $metadata );
+		$saved    = get_post_field( 'post_content', $page, 'raw' );
+		$node     = parse_blocks( $saved )[1];
+		$expect( $case[0] === ( false !== strpos( $node['innerHTML'], 'Dunes' ) ), 'Imported audience should apply before post metadata arrives for ' . $name . '.' );
+		$expect( $case[0] === ( false !== strpos( $node['attrs']['contentPreview'], 'Dunes' ) ), 'Imported preview has the wrong audience for ' . $name . '.' );
+		$expect( 'Dunes' === $node['attrs']['panelsData']['widgets'][5]['text'], 'A restricted copy lost the editable widget for ' . $name . '.' );
+		$expect( 0 === strpos( $saved, $before ) && substr( $saved, -strlen( $after ) ) === $after, 'Do not modify paragraphs next to a restricted Layout.' );
+	}
 	$invalid                               = $leaf;
 	$invalid['widgets'][5]['info']['cell'] = 7;
 	$problem                               = $before . $block( $invalid ) . $block( $leaf ) . $after;

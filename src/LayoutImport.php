@@ -14,27 +14,55 @@ final class LayoutImport {
 	private $source;
 	private $post;
 	private $site;
+	private $restricted;
 	private $issues = array();
 
 	public static function register() {
 		add_action( 'import_start', array( ImportedMedia::class, 'register' ) );
-		add_filter( 'wp_import_post_data_processed', array( self::class, 'start' ), 99 );
+		add_filter( 'wp_import_post_data_processed', array( self::class, 'start' ), 99, 2 );
 		add_action( 'wp_import_insert_post', array( self::class, 'finish' ), 10, 3 );
 		add_action( 'admin_notices', array( self::class, 'notice' ) );
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'download' ) );
 	}
 
-	private function __construct( int $post, string $source ) {
-		$this->source = $source;
-		$this->post   = $post;
-		$this->site   = get_current_blog_id();
+	private function __construct( int $post, string $source, bool $restricted ) {
+		$this->source     = $source;
+		$this->post       = $post;
+		$this->site       = get_current_blog_id();
+		$this->restricted = $restricted;
 	}
 
-	public static function start( $fields ) {
+	/** Never generate a public copy while waiting for import_post_meta. */
+	private static function withheld( $metadata ): bool {
+		foreach ( (array) $metadata as $entry ) {
+			if ( ! is_array( $entry ) || 'siteorigin_premium_meta' !== ( $entry['key'] ?? null ) ) {
+				continue;
+			}
+			$value = $entry['value'] ?? null;
+			if ( is_string( $value ) && is_serialized( $value ) ) {
+				// The export holds database values. Only inspect plain settings.
+				$value = @unserialize( trim( $value ), array( 'allowed_classes' => false ) );
+			}
+			if ( $value === null || $value === '' ) {
+				continue;
+			}
+			if ( ! is_array( $value ) || ( ! empty( $value['toggle_visibility'] ) && ! is_array( $value['toggle_visibility'] ) ) ||
+				Audience::documentSettings( $value ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public function restricted(): bool {
+		return $this->restricted;
+	}
+
+	public static function start( $fields, $item = array() ) {
 		$source = $fields['post_content'] ?? null;
 		$id     = (int) ( $fields['import_id'] ?? 0 );
 		if ( $id > 0 && empty( $fields['ID'] ) && is_string( $source ) && Sources::hasLayout( $source ) ) {
-			$fields[ self::FIELD ] = new self( $id, $source );
+			$fields[ self::FIELD ] = new self( $id, $source, self::withheld( $item['postmeta'] ?? array() ) );
 		}
 		return $fields;
 	}

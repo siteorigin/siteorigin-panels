@@ -49,7 +49,11 @@ final class Audience {
 		if ( function_exists( 'siteorigin_premium_document_restricted' ) && siteorigin_premium_document_restricted( $id ) ) {
 			return true;
 		}
-		$meta = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+		return self::documentSettings( (array) get_post_meta( $id, 'siteorigin_premium_meta', true ) );
+	}
+
+	/** The importer receives the document rules before WordPress writes its post metadata. */
+	public static function documentSettings( array $meta ): bool {
 		$rule = (array) ( $meta['toggle_visibility'] ?? array() );
 		if ( ! in_array( $rule['target'] ?? null, array( 'page', 'content' ), true ) ) {
 			return false;

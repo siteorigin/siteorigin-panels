@@ -62,11 +62,13 @@ foreach ( array( false, true ) as $rewrite ) {
 			'cookies'  => array(),
 		);
 	};
-	$intervene                 = static function ( $id, $original, $fields ) use ( &$pages, $slug ) {
+	$insertions                = array();
+	$intervene                 = static function ( $id, $original, $fields ) use ( &$pages, &$insertions, $slug ) {
 		if ( is_wp_error( $id ) || 0 !== strpos( $fields['post_title'], $slug ) ) {
 			return;
 		}
-		$pages[] = $id;
+		$pages[]           = $id;
+		$insertions[ $id ] = get_post_field( 'post_content', $id, 'raw' );
 		if ( 2 === count( $pages ) ) {
 			$version = get_post_field( 'post_content', $id, 'raw' );
 			wp_update_post(
@@ -86,7 +88,7 @@ foreach ( array( false, true ) as $rewrite ) {
 		$reader->id = wp_insert_attachment( array( 'post_title' => $slug . '-export' ) );
 		$old        = wp_insert_attachment( array( 'post_title' => $slug . '-other' ) );
 		$expect( $reader->id && $old && $old !== $reader->id, 'Reserve two local file numbers.' );
-		$layout      = array(
+		$layout                    = array(
 			'grids'      => array(
 				array(
 					'cells' => 1,
@@ -110,21 +112,56 @@ foreach ( array( false, true ) as $rewrite ) {
 				),
 			),
 		);
-		$native      = get_comment_delimited_block_content( 'core/image', array(), '<figure class="wp-block-image"><img src="' . $url . '" alt="Quay"/></figure>' );
-		$layoutBlock = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $layout ), '' );
-		$xml         = '<?xml version="1.0"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"><channel>' .
+		$native                    = get_comment_delimited_block_content( 'core/image', array(), '<figure class="wp-block-image"><img src="' . $url . '" alt="Quay"/></figure>' );
+		$layoutBlock               = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $layout ), '' );
+		$text                      = $layout;
+		$text['grids'][0]['style'] = array();
+		$text['widgets'][0]        = array(
+			'text'        => 'Harbour conditions',
+			'panels_info' => array(
+				'grid'  => 0,
+				'cell'  => 0,
+				'class' => 'WP_Widget_Text',
+			),
+		);
+		$textBlock                 = get_comment_delimited_block_content(
+			Editor::BLOCK,
+			array(
+				'panelsData'     => $text,
+				'contentPreview' => 'Old copy',
+			),
+			'<p>Old copy</p>'
+		);
+		$xml                       = '<?xml version="1.0"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"><channel>' .
 			'<title>Harbour</title><link>' . $base . '</link><wp:wxr_version>1.2</wp:wxr_version><wp:base_site_url>' . $base . '</wp:base_site_url><wp:base_blog_url>' . $base . '</wp:base_blog_url>';
-		foreach ( array( 'first', 'second', 'photo' ) as $index => $suffix ) {
+		foreach ( array( 'first', 'second', 'members', 'everyone', 'schedule', 'photo' ) as $index => $suffix ) {
 			$photo = 'photo' === $suffix;
 			$title = $slug . '-' . $suffix;
 			$guid  = $photo ? $url : $base . '/' . $title;
-			$xml  .= '<item><title>' . $title . '</title><link>' . $guid . '</link><guid>' . $guid . '</guid><dc:creator>author</dc:creator>' .
+			$page  = $native . $layoutBlock;
+			$meta  = '';
+			if ( in_array( $suffix, array( 'members', 'everyone', 'schedule' ), true ) ) {
+				$page = $textBlock;
+				$rule = array(
+					'target' => 'content',
+					'action' => 'members' === $suffix ? 'disable_logged_out' : 'show',
+				);
+				if ( 'schedule' === $suffix ) {
+					$schedule              = $text;
+					$schedule['widgets'][] = $layout['widgets'][0];
+					$page                  = get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => $schedule ), '' );
+					$rule['advanced']      = array( 'scheduling' => array( 'toggle_date_from' => '2035-05-01' ) );
+				}
+				$meta = '<wp:postmeta><wp:meta_key>siteorigin_premium_meta</wp:meta_key><wp:meta_value><![CDATA[' .
+					serialize( array( 'toggle_visibility' => $rule ) ) . ']]></wp:meta_value></wp:postmeta>';
+			}
+			$xml .= '<item><title>' . $title . '</title><link>' . $guid . '</link><guid>' . $guid . '</guid><dc:creator>author</dc:creator>' .
 				'<wp:post_id>' . ( $photo ? $old : $old + 1 + $index ) . '</wp:post_id><wp:post_name>' . $title . '</wp:post_name>' .
 				'<wp:post_date>2024-10-14 09:39:00</wp:post_date><wp:post_date_gmt>2024-10-14 09:39:00</wp:post_date_gmt>' .
 				'<wp:post_type>' . ( $photo ? 'attachment' : 'page' ) . '</wp:post_type><wp:status>' . ( $photo ? 'inherit' : 'draft' ) . '</wp:status>' .
 				'<wp:post_parent>0</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:ping_status>closed</wp:ping_status><wp:comment_status>closed</wp:comment_status>' .
-				'<content:encoded><![CDATA[' . ( $photo ? '' : $native . $layoutBlock ) . ']]></content:encoded><excerpt:encoded></excerpt:encoded>' .
-				( $photo ? '<wp:attachment_url>' . $url . '</wp:attachment_url>' : '' ) . '</item>';
+				'<content:encoded><![CDATA[' . ( $photo ? '' : $page ) . ']]></content:encoded><excerpt:encoded></excerpt:encoded>' .
+				( $photo ? '<wp:attachment_url>' . $url . '</wp:attachment_url>' : $meta ) . '</item>';
 		}
 		$xml .= '</channel></rss>';
 		$expect( strlen( $xml ) === file_put_contents( $file, $xml ), 'Write a valid import file.' );
@@ -134,13 +171,28 @@ foreach ( array( false, true ) as $rewrite ) {
 		} finally {
 			ob_end_clean();
 		}
-		$expect( $reader->options['rewrite_urls'] === $rewrite && 1 === $requests && 2 === count( $pages ), 'The importer did not run both pages and the photo.' );
+		$expect( $reader->options['rewrite_urls'] === $rewrite && 1 === $requests && 5 === count( $pages ), 'The importer did not run all pages and the photo.' );
 		$new = $reader->processed_posts[ $old ] ?? 0;
 		$expect( $new && $new !== $old && in_array( $new, $added, true ), 'WordPress did not reassign the attachment.' );
 		$dest = wp_get_attachment_url( $new );
 		$expect( $dest && isset( $reader->url_remap[ $rewrite ? str_replace( $base, get_site_url(), $url ) : $url ] ), 'The two phases of the import did not run as expected.' );
 		foreach ( $pages as $position => $id ) {
 			$body = get_post_field( 'post_content', $id, 'raw' );
+			if ( $position >= 2 ) {
+				$public = 3 === $position;
+				foreach ( array( $insertions[ $id ], $body ) as $step => $version ) {
+					$node = parse_blocks( $version )[0];
+					$expect( 'Harbour conditions' === $node['attrs']['panelsData']['widgets'][0]['text'], 'Keep the editable text.' );
+					$expect( $public === ( false !== strpos( $node['innerHTML'], 'Harbour conditions' ) ), 'Use the imported audience on the first saved copy and the final page.' );
+					$expect( $public === ( false !== strpos( $node['attrs']['contentPreview'], 'Harbour conditions' ) ), 'Keep the preview consistent with the audience.' );
+					$expect( false === strpos( $version, 'Old copy' ), 'Do not retain the prior HTML.' );
+					if ( 4 === $position ) {
+						$expect( $node['attrs']['panelsData']['widgets'][1]['attachment_id'] === ( $step ? $new : $old ), 'Update the file without publishing a scheduled copy.' );
+						$expect( '' === $node['innerHTML'] && '' === $node['attrs']['contentPreview'], 'A restricted image must not receive a public copy.' );
+					}
+				}
+				continue;
+			}
 			$expect( false !== strpos( $body, 'src="' . $dest . '" alt="Quay"' ), 'Keep the native image at its imported location.' );
 			$expect( ( 1 === $position ) === ( 0 === strpos( $body, '<p>Newer edit</p>' ) ), 'Keep independent edits.' );
 			$blocks   = parse_blocks( $body );

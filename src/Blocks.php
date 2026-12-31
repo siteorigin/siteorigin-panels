@@ -305,7 +305,8 @@ class Blocks {
 			}
 			$format     = $postarr['_siteorigin_unwind_format'] ?? $postarr['post_format'] ?? null;
 			$save       = new BlockSave( $report, $import, Unwind::copyFormat( $id, $format, $data['post_type'] ?? null ) );
-			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, Audience::document( $id ), $id );
+			$restricted = $import ? $import->restricted() : Audience::document( $id );
+			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $restricted, $id );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {
