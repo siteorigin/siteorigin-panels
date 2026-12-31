@@ -87,6 +87,7 @@ return static function ( int $shop, callable $save, callable $expect ) {
 			'text'  => 'Trail map',
 			'same'  => $summary,
 			'tag'   => '',
+			'rules' => 'Events [toggle_visibility]at dusk[/toggle_visibility]',
 		);
 		if ( taxonomy_exists( 'product_brand' ) ) {
 			$examples['brand'] = '';
@@ -131,7 +132,14 @@ return static function ( int $shop, callable $save, callable $expect ) {
 			$custom
 		);
 		$expect( array_values( apply_filters( 'woocommerce_open_graph_tags', $combined, get_queried_object() ) ) === $custom, 'Another image still supports a large card.' );
+		$queried = get_queried_object();
+		$expect( $combined === apply_filters( 'woocommerce_open_graph_tags', $combined, get_post( $shop ) ), 'A separate card on the search results keeps its attributes.' );
+		$GLOBALS['wp_query']->queried_object = new stdClass();
+		$expect( $custom === array_values( apply_filters( 'woocommerce_open_graph_tags', $combined, null ) ), 'WooCommerce passes null for unsupported search objects.' );
+		$GLOBALS['wp_query']->queried_object = $queried;
 		delete_post_meta( $shop, 'siteorigin_premium_meta' );
+		$conditional = $visit( 'rules' );
+		$expect( ! isset( $conditional['og:description'] ) && ( $conditional['og:image'] ?? '' ) === $photo, 'A conditional category description keeps a public fallback image.' );
 		update_post_meta( $photos['shop'], 'siteorigin_premium_meta', $rule );
 		$limited = $visit( 'empty' );
 		$expect( ! isset( $limited['og:image'] ) && ( $limited['og:description'] ?? '' ) === $summary, 'A thumbnail rule leaves public shop text alone.' );

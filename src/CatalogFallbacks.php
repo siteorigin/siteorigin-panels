@@ -11,7 +11,11 @@ final class CatalogFallbacks {
 		if ( is_search() && is_post_type_archive( 'product' ) ) {
 			// Search providers can pass a product post type, a page or no object.
 			// Don't inspect an unrelated card generated on the same request.
-			if ( $context !== get_queried_object() ) {
+			$queried = get_queried_object();
+			if ( ! ( $queried instanceof \WP_Post || $queried instanceof \WP_Term || $queried instanceof \WP_Post_Type ) ) {
+				$queried = null;
+			}
+			if ( $context !== $queried ) {
 				return $groups;
 			}
 		} elseif ( ! is_search() && $context instanceof \WP_Term && is_tax( array( 'product_cat', 'product_tag', 'product_brand' ) ) &&
@@ -27,15 +31,8 @@ final class CatalogFallbacks {
 			return $groups;
 		}
 		$limited = ! DocumentAccess::visible( $shop, true );
-		$summary = '';
-		if ( ( $limited || Audience::contains( $shop->post_excerpt ) ) && ( ! $term || self::plain( $term->description ) === '' ) ) {
-			// WooCommerce uses the manual excerpt here, never the rendered body.
-			$text = self::plain( $shop->post_excerpt );
-			if ( '' !== $text ) {
-				$summary = wc_trim_string( trim( (string) preg_replace( '/\s+/u', ' ', $text ) ) );
-			}
-		}
-		$image = self::withheldImage( $term, get_post_thumbnail_id( $shop ), $limited );
+		$summary = self::withheldSummary( $term, $shop->post_excerpt, $limited );
+		$image   = self::withheldImage( $term, get_post_thumbnail_id( $shop ), $limited );
 		return '' !== $summary || '' !== $image ? self::without( $groups, $summary, $image ) : $groups;
 	}
 
@@ -56,8 +53,18 @@ final class CatalogFallbacks {
 		return $source[0] ?? '';
 	}
 
-	private static function plain( string $text ): string {
-		return trim( wp_strip_all_tags( strip_shortcodes( $text ) ) );
+	private static function withheldSummary( $term, string $manual, bool $limited ): string {
+		// WooCommerce falls back only when no text remains after removing
+		// registered shortcodes and markup. It never renders the shop body.
+		$selection = $term ? trim( wp_strip_all_tags( strip_shortcodes( $term->description ) ) ) : '';
+		if ( '' !== $selection ) {
+			if ( ! Audience::contains( $term->description ) ) {
+				return '';
+			}
+		} elseif ( $limited || Audience::contains( $manual ) ) {
+			$selection = wp_strip_all_tags( strip_shortcodes( $manual ) );
+		}
+		return '' === $selection ? '' : wc_trim_string( trim( (string) preg_replace( '/\s+/u', ' ', $selection ) ) );
 	}
 
 	/** Keep third-party replacements, including a second independent image. */
