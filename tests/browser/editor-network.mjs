@@ -235,6 +235,29 @@ export async function checkBrowserBackup(t) {
 	const board = await gutenberg(page, id);
 	await board.waitFor();
 	const before = await read();
+	// WordPress 7.2's backup view can flag the second Layout because its
+	// browser serializer surrounds the saved fallback with line breaks.
+	// Check actual saved bytes, including the neighbor's portable copy.
+	const neighbors = async () => {
+		const { raw } = (await post(page, id)).content;
+		const first = raw.indexOf('<!-- wp:siteorigin-panels/layout-block');
+		const next = raw.indexOf('<!-- wp:heading', first);
+		const delimiter = '<!-- /wp:siteorigin-panels/layout-block -->';
+		const last = raw.lastIndexOf(delimiter);
+		assert.ok(first > 0 && next > first && last > next);
+		assert.ok(raw.slice(next, last).includes('"nearby"'));
+		// A fresh Widgets Bundle block may realign default attribute keys
+		// with its schema order on first save. Compare its complete data.
+		return [
+			raw.slice(0, first),
+			raw.slice(next, last + delimiter.length),
+			await page.evaluate(
+				(tail) => wp.blockSerializationDefaultParser.parse(tail),
+				raw.slice(last + delimiter.length),
+			),
+		];
+	};
+	const savedNeighbors = await neighbors();
 	assert.equal(before[1].content.widgets.length, 72);
 	const card = board.locator('.sop-card-main').first();
 	if (await board.locator('.sop-preview-edit').count())
@@ -287,5 +310,6 @@ export async function checkBrowserBackup(t) {
 	await gutenberg(page, id);
 	await board.waitFor();
 	await check();
+	assert.deepEqual(await neighbors(), savedNeighbors);
 	assert.equal(await backup.count(), 0);
 }

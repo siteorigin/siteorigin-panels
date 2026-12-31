@@ -137,6 +137,8 @@ When the browser reconnects, Page Builder checks the private recovery copy befor
 
 The block editor uses WordPress’s browser backup. If WordPress offers a backup after a reload, choose **View the backup** and **Restore** to bring those edits back. Older versions offer **Restore the backup** directly. Review the restored page and save it to update the copy on the site.
 
+WordPress 7.2 can mark an untouched Layout as removed and added when it compares a browser backup with the page on the site. The browser adds line breaks around the portable HTML. To inspect the backup without those markers, turn off **Show changes** before deciding whether to restore it. Check any actual text, layout and visibility changes before saving.
+
 If WordPress asks you to sign in again, use the same account that opened the page. If someone else signs in to the same browser, keep this tab open and sign back in to the original account in a separate tab. The Classic editor pauses layout saves and recovery writes when WordPress reports the account change. Wait for the warning to clear, then save the page.
 
 If another editor has moved rows since your session closed, choose **Download copy** before restoring. The file keeps the order of the rows and nested widgets from your session and can be imported into a separate draft. Restoring replaces the open layout. Use **Undo** to return to the newer layout before saving.

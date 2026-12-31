@@ -129,6 +129,10 @@ The Gutenberg check steps back through seven edits to the clean saved post, then
 
 ### Gutenberg editing and selection
 
+In WordPress 7.2, create a page with two Layout blocks, edit a widget in the first block while offline, let the editor save its local backup, reconnect and reload. Choose **View the backup** with **Show changes** enabled. The second Layout can appear as removed and added too. WordPress compares the compact fallback from the server with a browser copy that adds a line break on each side of the same HTML. Its comparison runs before the block’s visual controls mount.
+
+The [browser backup check](../tests/browser/editor-network.mjs) verifies the accepted result. After **Restore**, Save and reload, it checks the original neighboring Layout and portable HTML byte for byte, the complete attributes and markup of the optional Button block, the surrounding paragraph and heading, and all 71 untouched widgets in the edited Layout. Keep the compact fallback unchanged. Existing copies can rely on its exact match with `contentPreview` for recovery and image processing.
+
 Commits `fb1b9d31`, `a981033a` and `e887b86d` cover the original snapshot, restoring an earlier layout as a new edit and exposing history in a Layout block. WordPress normally groups consecutive updates of the same block attribute. A series of accepted widget dialogs all update `panelsData`, so one WordPress Undo could discard the whole series. The block marks a boundary for each accepted change except consecutive steps in the same resize.
 
 The label handling in `4c14d88d` and `71bdeb17` distinguishes author labels from default row or widget titles. Rows and widgets can return to an unlabeled state (`35a2a80b` and `3f4f11c1`). Gutenberg’s List View now shows the first explicit row or widget label unless the author renamed the block. [Label tests](../tests/editor-label.test.mjs) cover old maps, encoded documents, long labels and the generic title when the only available text is widget content. The [List View check](../tests/browser/editor-insertion.mjs) selects blocks in a Group and verifies Rename and Undo.
