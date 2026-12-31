@@ -370,7 +370,10 @@ class Abilities {
 		$data    = Blocks::prepareAbility( $next, $stored, $post, $index, $kept, $objects );
 		$this->approve( $data, $id, 'block', $index );
 		$blocks[ $key ] = Blocks::block( $data, $attrs, Audience::document( $id ) );
-		$serialized     = BlockSpans::rewrite( $post->post_content, $before, $blocks );
+		if ( Unwind::imagePost( $id ) ) {
+			$blocks = ( new UnwindLinks() )->apply( $blocks, $key );
+		}
+		$serialized = BlockSpans::rewrite( $post->post_content, $before, $blocks );
 		$this->checkReview( $id );
 		$result = Blocks::storePrepared( $id, $serialized );
 		if ( is_wp_error( $result ) || $result !== $id ) {

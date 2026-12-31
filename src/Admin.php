@@ -510,7 +510,7 @@ class Admin {
 		}
 		$maps = ClassicMaps::capture( $data, $source );
 		if ( $intent === 'block' ) {
-			$block                        = Blocks::block( $data, array(), Audience::document( $id ) );
+			$block                        = Blocks::block( $data, array(), Audience::document( $id ), Unwind::imagePost( $id ) );
 			$block['attrs']['panelsData'] = ClassicMaps::apply( $data, $maps );
 			$content                      = serialize_block( $block );
 		} elseif ( $intent === 'classic' ) {
@@ -520,7 +520,7 @@ class Admin {
 			if ( PortableBlocks::contains( $data ) ) {
 				throw new \InvalidArgumentException( PortableBlocks::notice() );
 			}
-			$content = Portable::layout( $data );
+			$content = ( new Mirror( $data ) )->html( $id );
 		} elseif ( siteorigin_panels_setting( 'copy-content' ) ) {
 			$content = new Mirror( $data );
 		}

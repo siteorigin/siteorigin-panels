@@ -6,12 +6,15 @@ final class BlockSave {
 	private $report;
 	private $import;
 	private $history;
+	private $imagePost;
+	private $links;
 	private $repair    = false;
 	private $untrusted = false;
 
-	public function __construct( $report = null, $import = null ) {
-		$this->report = $report;
-		$this->import = $import;
+	public function __construct( $report = null, $import = null, bool $imagePost = false ) {
+		$this->report    = $report;
+		$this->import    = $import;
+		$this->imagePost = $imagePost;
 	}
 
 	public static function single( $block, bool $untrusted ) {
@@ -20,12 +23,11 @@ final class BlockSave {
 		return $save->map( array( $block ), array(), false )[0];
 	}
 
-	public static function visibility( string $content, bool $restricted ): string {
+	public static function visibility( string $content, bool $restricted, int $id ): string {
 		$blocks        = parse_blocks( $content );
-		$save          = new self();
+		$save          = new self( null, null, Unwind::imagePost( $id ) );
 		$save->history = new BlockHistory( $blocks, $blocks, ! $restricted );
-		$next          = $save->map( $blocks, array(), $restricted );
-		return BlockSpans::rewrite( $content, $blocks, $next );
+		return $save->rewrite( $content, $blocks, array(), $restricted );
 	}
 
 	public function content( string $content, string $before, bool $repair, string $original, bool $conditional ): string {
@@ -34,7 +36,15 @@ final class BlockSave {
 		$input         = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
 		$this->repair  = $repair;
 		$this->history = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
-		$next          = $this->map( $blocks, $input, $conditional );
+		return $this->rewrite( $content, $blocks, $input, $conditional );
+	}
+
+	private function rewrite( string $content, array $blocks, array $input, bool $conditional ): string {
+		$this->links = $this->imagePost ? new UnwindLinks() : null;
+		$next        = $this->map( $blocks, $input, $conditional );
+		if ( $this->links ) {
+			$next = $this->links->apply( $next );
+		}
 		return BlockSpans::rewrite( $content, $blocks, $next );
 	}
 
@@ -48,21 +58,28 @@ final class BlockSave {
 					$this->report->next();
 				}
 				$attrs = (array) $node['attrs'];
-				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() ) {
-					continue;
-				}
-				if ( $node === $old && $hidden === $priorHidden ) {
+				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() || ( $node === $old && $hidden === $priorHidden ) ) {
+					if ( $this->links ) {
+						$this->links->layout( false );
+					}
 					continue;
 				}
 				$prior = ( $old['blockName'] ?? '' ) === Editor::BLOCK ? Layout::decode( $old['attrs']['panelsData'] ?? null ) : null;
 				if ( $node === $old && ! $this->untrusted ) {
 					// Parent-only change. Refresh the mirror without migrating the
 					// stored layout or calling any widget's update method.
-					if ( Layout::validate( $prior, true ) ) {
+					$complete = (bool) Layout::validate( $prior, true );
+					if ( $this->links ) {
+						$this->links->layout( $complete );
+					}
+					if ( $complete ) {
 						$blocks[ $index ]                        = Blocks::block( $prior, $attrs, $hidden );
 						$blocks[ $index ]['attrs']['panelsData'] = $attrs['panelsData'];
 					}
 					continue;
+				}
+				if ( $this->links ) {
+					$this->links->layout( true );
 				}
 				try {
 					$blocks[ $index ] = $this->prepareLayout( $attrs, $prior, $orderSource, $submitted[ $index ] ?? array(), $hidden );

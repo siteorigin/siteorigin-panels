@@ -9,20 +9,25 @@ final class BlockCopies {
 	private static $writing = null;
 	private $body;
 	private $recover;
+	private $links;
 	private $layouts     = array();
 	private $conditional = false;
 	private $media       = false;
 
-	public static function reviewPositions( string $content, PlacementRecovery $review ): self {
-		return new self( $content, false, false, $review );
+	public static function reviewPositions( string $content, PlacementRecovery $review, int $id = 0 ): self {
+		return new self( $content, false, false, $review, $id );
 	}
 
-	public function __construct( string $content, bool $restricted, bool $recover = false, $placements = null ) {
+	public function __construct( string $content, bool $restricted, bool $recover = false, $placements = null, int $id = 0 ) {
 		$this->recover = $recover;
+		$this->links   = $id && Unwind::imagePost( $id ) ? new UnwindLinks() : null;
 		$before        = parse_blocks( $content );
 		$after         = $this->visit( $before, $restricted, 0, $placements );
 		if ( ! $this->layouts ) {
 			throw new \InvalidArgumentException( __( 'No complete SiteOrigin Layout block was found.', 'siteorigin-panels' ) );
+		}
+		if ( $this->links ) {
+			$after = $this->links->apply( $after );
 		}
 		$this->body = BlockSpans::rewrite( $content, $before, $after );
 	}
@@ -62,7 +67,11 @@ final class BlockCopies {
 			if ( ! $doc || ! empty( $block['innerBlocks'] ) ) {
 				throw new \InvalidArgumentException( __( 'Check incomplete or nested Layout blocks in the editor before refreshing.', 'siteorigin-panels' ) );
 			}
-			if ( ( $this->recover && ! NestedPlacement::available( $doc ) ) || ( $placements && $placements->changes() === $prior ) ) {
+			$skip = ( $this->recover && ! NestedPlacement::available( $doc ) ) || ( $placements && $placements->changes() === $prior );
+			if ( $this->links ) {
+				$this->links->layout( ! $skip );
+			}
+			if ( $skip ) {
 				// Leave unrelated Layout blocks byte-for-byte intact in a recovery draft.
 				$this->layouts[] = $doc;
 				continue;

@@ -73,7 +73,7 @@ final class Conversion {
 		$widgets     = count( $layout['widgets'] ?? array() );
 		if ( $source === 'mixed' || ( $source === 'block' && $layout ) ) {
 			try {
-				$copies = new BlockCopies( $state['content'], $conditional );
+				$copies = new BlockCopies( $state['content'], $conditional, false, null, $id );
 				if ( $source === 'mixed' ) {
 					$choices['refresh'] = __( 'Refresh the portable copies', 'siteorigin-panels' );
 					foreach ( $copies->layouts() as $part ) {
@@ -146,7 +146,7 @@ final class Conversion {
 		}
 		$placement = null;
 		if ( ! $conditional && ( ( ! $layout && ! $copies ) || isset( $warnings['SiteOrigin_Panels_Widgets_Layout'] ) ) ) {
-			$placement = PlacementRecovery::review( $source, $state );
+			$placement = PlacementRecovery::review( $source, $state, $id );
 			if ( $placement ) {
 				unset( $warnings['invalid_copy'], $warnings['SiteOrigin_Panels_Widgets_Layout'], $choices['portable'] );
 				list( $rows, $widgets ) = $placement->totals();
@@ -383,7 +383,7 @@ final class Conversion {
 		try {
 			if ( $to === 'nested' ) {
 				if ( $plan['copies'] ) {
-					$copies = new BlockCopies( $plan['state']['content'], Audience::document( $id ), true );
+					$copies = new BlockCopies( $plan['state']['content'], Audience::document( $id ), true, null, $id );
 				} else {
 					$data = NestedPlacement::recover( $data );
 				}
@@ -405,7 +405,7 @@ final class Conversion {
 			$format = 'builder';
 		}
 		$restricted = Audience::document( $id );
-		$portable   = $to === 'portable' && ! $restricted ? Portable::layout( $prepared ) : '';
+		$portable   = $to === 'portable' && ! $restricted ? ( new Mirror( $prepared ) )->html( $id ) : '';
 		if ( ! $unchanged() ) {
 			return ReviewedContent::conflict();
 		}
@@ -441,7 +441,7 @@ final class Conversion {
 				$meta = $plan['state']['layout'];
 			}
 		} elseif ( $format === 'block' ) {
-			$block                        = Blocks::block( $prepared, $plan['attrs'], $restricted );
+			$block                        = Blocks::block( $prepared, $plan['attrs'], $restricted, Unwind::imagePost( $target ) );
 			$block['attrs']['panelsData'] = ClassicMaps::apply( $prepared, ClassicMaps::capture( $prepared, $source ) );
 			$body                         = serialize_block( $block );
 		} else {

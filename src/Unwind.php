@@ -5,6 +5,43 @@ namespace SiteOrigin\Panels;
 final class Unwind {
 	private static $images = array();
 
+	/** REST assigns the requested format only after WordPress has written the body. */
+	public static function imagePost( int $id, $format = null, $type = null ): bool {
+		if ( 'siteorigin-unwind' !== get_template() || 'post' !== ( $type ?? ( $id ? get_post_type( $id ) : '' ) ) ) {
+			return false;
+		}
+		return 'image' === ( $format ?? ( $id ? get_post_format( $id ) : '' ) );
+	}
+
+	/**
+	 * With the plugin switched off Unwind moves the first image outside the
+	 * entry. Leave its destination in the original link, without changing
+	 * headings or importing the image's alt text into the visible copy.
+	 */
+	public static function label( string $html ): string {
+		if ( false === stripos( $html, '<img' ) || false === stripos( $html, 'href' ) ) {
+			return $html;
+		}
+		$tokens = wp_html_split( $html );
+		foreach ( $tokens as $i => $token ) {
+			if ( ! preg_match( '~^<img(?:\s|/?>)~i', $token ) ) {
+				continue;
+			}
+			if ( ! preg_match( '~^<a\s+(.+)>$~is', $tokens[ $i - 2 ] ?? '', $anchor ) ||
+				trim( $tokens[ $i - 1 ] ) !== '' || trim( $tokens[ $i + 1 ] ?? '' ) !== '' ||
+				! preg_match( '~^</a\s*>$~i', $tokens[ $i + 2 ] ?? '' ) ) {
+				break;
+			}
+			$attrs = wp_kses_hair( $anchor[1], wp_allowed_protocols() );
+			if ( trim( $attrs['href']['value'] ?? '' ) !== '' ) {
+				$tokens[ $i ] .= '<span>' . esc_html__( 'Open link', 'siteorigin-panels' ) . '</span>';
+				return implode( '', $tokens );
+			}
+			break;
+		}
+		return $html;
+	}
+
 	public static function pages( $pages, $post ) {
 		if ( ! is_array( $pages ) || ! $post instanceof \WP_Post || 'post' !== $post->post_type ||
 			is_admin() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ||

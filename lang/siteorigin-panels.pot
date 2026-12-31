@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T11:36:42+00:00\n"
+"POT-Creation-Date: 2026-12-31T11:44:43+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -114,11 +114,11 @@ msgstr ""
 msgid "The selected layout is no longer present."
 msgstr ""
 
-#: src/Abilities.php:377
+#: src/Abilities.php:380
 msgid "WordPress could not save the Layout block."
 msgstr ""
 
-#: src/Abilities.php:381
+#: src/Abilities.php:384
 msgid "The saved Layout block differs from your update. Reload the page before editing it again."
 msgstr ""
 
@@ -174,28 +174,28 @@ msgstr ""
 msgid "The layout update was stopped before it was saved."
 msgstr ""
 
-#: src/BlockCopies.php:25
+#: src/BlockCopies.php:27
 msgid "No complete SiteOrigin Layout block was found."
 msgstr ""
 
-#: src/BlockCopies.php:48
+#: src/BlockCopies.php:53
 #: src/Rollback.php:11
 msgid "This document has too many nested groups to verify."
 msgstr ""
 
-#: src/BlockCopies.php:63
+#: src/BlockCopies.php:68
 msgid "Check incomplete or nested Layout blocks in the editor before refreshing."
 msgstr ""
 
-#: src/BlockCopies.php:75
+#: src/BlockCopies.php:84
 msgid "A Layout block has other HTML. Review it in the editor before replacing the saved copy."
 msgstr ""
 
-#: src/BlockCopies.php:78
+#: src/BlockCopies.php:87
 msgid "A user who can save the original widget markup must refresh this layout."
 msgstr ""
 
-#: src/BlockCopies.php:85
+#: src/BlockCopies.php:94
 msgid "A user who can save the original widget markup must restore this layout."
 msgstr ""
 
@@ -203,7 +203,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/BlockSave.php:91
+#: src/BlockSave.php:108
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -2453,6 +2453,10 @@ msgstr ""
 
 #: src/Tools.php:270
 msgid "Apply conversion"
+msgstr ""
+
+#: src/Unwind.php:37
+msgid "Open link"
 msgstr ""
 
 #: src/WidgetDialog.php:54

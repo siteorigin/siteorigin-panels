@@ -12,13 +12,13 @@ final class PlacementRecovery {
 	private $document;
 	private $totals = array( 0, 0 );
 
-	public static function review( string $source, array $state ) {
+	public static function review( string $source, array $state, int $id = 0 ) {
 		$review = new self();
 		try {
 			if ( in_array( $source, array( 'builder', 'secondary' ), true ) ) {
 				$review->document = $review->arrange( Layout::decode( $state['layout'] ) );
 			} elseif ( in_array( $source, array( 'block', 'mixed' ), true ) ) {
-				$review->document = BlockCopies::reviewPositions( $state['content'], $review );
+				$review->document = BlockCopies::reviewPositions( $state['content'], $review, $id );
 			}
 		} catch ( \InvalidArgumentException $exception ) {
 			// Damage beyond placement cannot be repaired without dropping data.

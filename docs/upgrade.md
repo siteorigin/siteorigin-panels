@@ -54,6 +54,14 @@ When the window changes width, a full-width background can extend past the viewp
 
 Developers can query `siteorigin_panels_css_mode()` for `legacy` or `modern` and `siteorigin_panels_is_css_preview()` for a private preview. If you cache generated output, include the site ID and effective mode in the key and skip the cache in previews. The shared `siteorigin_css_mode` filter can set the normal display mode. A signed administrator preview takes precedence. These APIs change rendering only. Saved layout and block formats are independent of the styling choice.
 
+### Check Image posts in SiteOrigin Unwind
+
+Unwind moves the first picture on each page of an Image post above the body. While Page Builder is active, the theme can still use an ordinary WordPress picture there. The pictures in live Layouts stay in their widgets.
+
+When you save a changed Layout or refresh its readable copy, Page Builder adds “Open link” inside a picture-only link if the theme could move that picture away. This leaves a usable link when Page Builder is off. The heading, alt text and widget settings stay as authored. A theme change, a format change by itself or a plugin update leaves earlier copies alone.
+
+On staging, check posts that mix Layouts with standalone Widgets Bundle blocks. Refresh the relevant copies in both plugins. Try each plugin alone and both together, then check the page with both off. Follow each picture link and check the first picture after every page break.
+
 ### Check a conversion draft
 
 Page Builder keeps the original page in place when you request a separate draft. The copy starts as a draft owned by the current editor. It retains the original password. If you intend to publish a copy of a private page, choose **Private** in WordPress before publishing.

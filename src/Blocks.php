@@ -141,7 +141,11 @@ class Blocks {
 		if ( is_wp_error( $post ) || ! is_string( $post->post_content ?? null ) || ! Sources::hasLayout( $post->post_content ) ) {
 			return $post;
 		}
-		$id        = (int) ( $post->ID ?? $request['id'] ?? 0 );
+		$id     = (int) ( $post->ID ?? $request['id'] ?? 0 );
+		$format = $request['format'] ?? null;
+		if ( $post instanceof \stdClass && 'post' === ( $post->post_type ?? '' ) && is_string( $format ) && 'siteorigin-unwind' === get_template() ) {
+			$post->_siteorigin_unwind_format = sanitize_key( $format );
+		}
 		$key       = self::writer( $id );
 		$requested = $request['content'] ?? '';
 		$requested = is_array( $requested ) ? ( $requested['raw'] ?? '' ) : $requested;
@@ -154,7 +158,8 @@ class Blocks {
 		$report = new BlockReport();
 		try {
 			$before             = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
-			$post->post_content = self::sanitizeContent( $post->post_content, $before, false, '', $report, Audience::document( $id ) );
+			$save               = new BlockSave( $report, null, Unwind::imagePost( $id, $format, $post->post_type ?? null ) );
+			$post->post_content = $save->content( $post->post_content, $before, false, '', Audience::document( $id ) );
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'invalid_panels_layout', $error->getMessage(), array( 'status' => 400 ) );
 		} finally {
@@ -246,8 +251,11 @@ class Blocks {
 		return Admin::is_block_editor() ? '.editor-styles-wrapper' : $container;
 	}
 
-	public static function block( array $doc, array $attrs = array(), bool $conditional = false ): array {
-		$portable                = $conditional || Audience::blockRestricted( $attrs ) ? '' : Portable::layout( $doc );
+	public static function block( array $doc, array $attrs = array(), bool $conditional = false, bool $imagePost = false ): array {
+		$portable = $conditional || Audience::blockRestricted( $attrs ) ? '' : Portable::layout( $doc );
+		if ( $imagePost ) {
+			$portable = Unwind::label( $portable );
+		}
 		$attrs['panelsData']     = $doc;
 		$attrs['contentPreview'] = $portable;
 		// WordPress uses this key order when copying between open editors.
@@ -295,7 +303,9 @@ class Blocks {
 			if ( ! Sources::hasLayout( $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
 				return $data;
 			}
-			$normalized = self::sanitizeContent( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $report, Audience::document( $id ), $import );
+			$format     = $postarr['_siteorigin_unwind_format'] ?? $postarr['post_format'] ?? null;
+			$save       = new BlockSave( $report, $import, Unwind::imagePost( $id, $format, $data['post_type'] ?? null ) );
+			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, Audience::document( $id ) );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {
@@ -342,13 +352,17 @@ class Blocks {
 			return $content;
 		}
 		if ( Sources::hasLayout( $content ) && Sources::blocks( $content ) ) {
-			return BlockSave::visibility( $content, (bool) $restricted );
+			return BlockSave::visibility( $content, (bool) $restricted, (int) $id );
 		}
 		if ( ! siteorigin_panels_setting( 'copy-content' ) || ( $content !== '' && ! preg_match( '/^\s*<div\b[^>]*\bclass\s*=\s*["\'][^"\']*\b(?:so-content|panel-layout)\b/i', $content ) ) ) {
 			return $content;
 		}
 		$data = Layout::validate( Layout::decode( Sources::classic( $id ) ), true );
-		return $data ? ( $restricted ? '' : Portable::layout( $data ) ) : $content;
+		if ( ! $data || $restricted ) {
+			return $data ? '' : $content;
+		}
+		$copy = Portable::layout( $data );
+		return Unwind::imagePost( (int) $id ) ? Unwind::label( $copy ) : $copy;
 	}
 
 	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null, bool $conditional = false, $import = null ): string {
@@ -430,7 +444,7 @@ class Blocks {
 		$post = get_post( $post_id ) ?: (object) array( 'ID' => (int) $post_id );
 		$data = self::prepareAbility( $input, (array) $stored, $post, (int) $block_index, $kept, (array) $object_keys );
 		BeforeWrite::run( $data, $post_id, 'block', $block_index );
-		return self::block( $data, $attrs );
+		return self::block( $data, $attrs, false, Unwind::imagePost( (int) $post_id ) );
 	}
 
 	public function sanitize_block( $block ) {
