@@ -77,6 +77,25 @@ test('loading, doubly encoded exports and no-op saves preserve the input exactly
 		assert.throws(() => graph.read(file, false), graph.LayoutError);
 });
 
+test('Toolbar placement follows a selected column and otherwise uses the last usable row', () => {
+	const page = graph.read(seed());
+	const column = page.rows[0].columns[1];
+	const destination = (layout) =>
+		graph.widgetDestination(layout, graph.columnAddress(layout, column.key));
+	assert.deepEqual(graph.widgetDestination(page), { ...last, position: 1 });
+	assert.deepEqual(destination(page), { row: 0, column: 1, position: 0 });
+	const moved = graph.rowMove(page, 0, 1);
+	assert.deepEqual(destination(moved), { row: 1, column: 1, position: 0 });
+	const shifted = graph.columnMove(moved, { row: 1, column: 1 }, { row: 0, column: 0 });
+	assert.deepEqual(destination(shifted), first);
+	const removed = graph.columnDelete(shifted, first);
+	assert.deepEqual(destination(removed), { ...last, position: 2 });
+	const empty = { ...graph.newRow(), columns: [] };
+	assert.deepEqual(destination(graph.rowInsert(removed, 2, empty)), { ...last, position: 2 });
+	assert.deepEqual(destination(graph.rowInsert(graph.emptyPage(), 0, empty)), last);
+	assert.deepEqual(destination(graph.emptyPage()), first);
+});
+
 test('refuse incomplete and mixed layouts before handing out any partial state', () => {
 	const d = seed();
 	for (const malformed of [

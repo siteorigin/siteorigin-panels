@@ -60,7 +60,14 @@ test(
 		assert.equal((await result).status(), 200);
 		await notice.waitFor({ state: 'detached' });
 		await page.goto(create);
-		await page.locator('[data-so-post] .sop-builder').first().waitFor({ state: 'attached' });
+		await page
+			.locator('[data-so-post] .sop-builder, [data-so-post] .sop-start')
+			.first()
+			.waitFor();
+		const auto = await page.evaluate(() => !!SiteOriginPanelsConfig.settings['load-on-attach']);
+		assert.equal(await page.locator('#postdivrich').isVisible(), !auto);
+		if (!auto)
+			await page.getByRole('button', { name: 'Open Page Builder', exact: true }).waitFor();
 		assert.equal(await notice.count(), 0);
 		await page.goto(link);
 		await page.waitForFunction(

@@ -652,6 +652,117 @@ test(
 	},
 );
 
+test(
+	'New Classic pages follow the automatic loading preference unless the template requires the builder',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		await open(page, 'post-new.php?post_type=page&siteorigin_panels=1');
+		const board = classic(page);
+		const editor = page.locator('#postdivrich');
+		await board.waitFor();
+		// Keep the WordPress settings on this site untouched. Remount the
+		// same blank post with the ordinary Add New URL and each preference.
+		const mount = (automatic, allowReturn) =>
+			page.evaluate(
+				({ automatic, allowReturn }) => {
+					const container = document.querySelector('[data-so-post]');
+					window.SiteOriginPanels.get(container).remove();
+					const url = new URL(location.href);
+					url.searchParams.delete('siteorigin_panels');
+					history.replaceState(history.state, '', url);
+					window.SiteOriginPanelsConfig.settings['load-on-attach'] = automatic;
+					window.SiteOriginPanelsConfig.builderSupports = { revertToEditor: allowReturn };
+					window.SiteOriginPanels.mount(container);
+				},
+				{ automatic, allowReturn },
+			);
+		await mount(false, true);
+		await control(page, 'Open Page Builder').waitFor();
+		assert.ok(await editor.isVisible());
+		assert.ok(await form(page).isDisabled());
+		await mount(true, true);
+		await control(board, 'Return to classic editor').waitFor();
+		assert.ok(!(await editor.isVisible()));
+		await mount(false, false);
+		await board.waitFor();
+		assert.ok(!(await editor.isVisible()));
+		assert.equal(await control(board, 'Return to classic editor').count(), 0);
+		assert.ok(await form(page).isDisabled());
+	},
+);
+
+test(
+	'An empty Classic builder returns to Visual or Text without replacing the WordPress draft',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = classic(page);
+		const editor = page.locator('#postdivrich');
+		const back = control(board, 'Return to classic editor');
+		const start = control(page, 'Open Page Builder');
+		const add = control(page, 'Use existing content');
+		// Both the current action and the older post-list action explicitly
+		// request a blank layout, regardless of the normal startup preference.
+		for (const query of ['siteorigin-page-builder', 'siteorigin_panels']) {
+			await open(page, 'post-new.php?post_type=page&' + query + '=1');
+			await back.waitFor();
+			assert.ok(!(await editor.isVisible()));
+			await back.click();
+			await start.waitFor();
+			await classicEditorReady(page);
+			assert.ok(await editor.isVisible());
+			assert.ok(await form(page).isDisabled());
+		}
+		await start.click();
+		await control(board, 'Two columns').click();
+		assert.equal(await back.count(), 0);
+		assert.ok(!(await form(page).isDisabled()));
+		await menu(board, 'More layout actions', 'Convert to Layout block');
+		await control(dialog(page), 'Prepare conversion').click();
+		await control(board, 'Undo').click();
+		assert.equal(await back.count(), 0);
+		await control(board, 'Cancel conversion').click();
+		await back.click();
+		assert.ok(await form(page).isDisabled());
+		const visual = await page.locator('#wp-content-wrap.tmce-active').isVisible();
+		if (visual) await page.locator('#content-html').click();
+		const text = page.locator('#content');
+		const draft = 'The morning tide &amp; the evening wind.';
+		await text.fill(draft);
+		await start.click();
+		await control(page, 'Start with an empty layout').click();
+		await back.click();
+		assert.ok(await text.evaluate((node) => node === document.activeElement));
+		assert.equal(await text.inputValue(), draft);
+		await add.click();
+		await board.locator('.sop-card-main').waitFor();
+		assert.equal((await layout(page)).widgets[0].text, draft);
+		await control(board, 'Undo').click();
+		assert.ok(
+			await form(page).isDisabled(),
+			'The empty layout cannot overwrite the post content',
+		);
+		assert.equal(await page.locator('#so-panels-panels.attached-to-editor').count(), 0);
+		assert.equal(await page.evaluate(() => window.soPanelsBuilderView.contentPreview), '');
+		await back.click();
+		assert.equal(await text.inputValue(), draft);
+		const final = 'Revised in the WordPress text editor.';
+		await text.fill(final);
+		if (visual) {
+			await page.locator('#content-tmce').click();
+			await classicEditorReady(page);
+		}
+		await page.locator('#title').fill('Changing editors');
+		assert.equal(
+			await page.locator('#post').evaluate((node) => new FormData(node).has('panels_data')),
+			false,
+		);
+		const id = await saveClassic(page);
+		assert.equal((await post(page, id)).content.raw, final);
+	},
+);
+
 async function openClassicBlocks(page, content) {
 	const id = await page.evaluate(
 		async (content) =>

@@ -409,7 +409,15 @@ function syncClassic(container: HTMLElement, view: View) {
 	const root = container.querySelector<HTMLElement>(':scope > [data-so-root]');
 	if (root && !document.getElementById('so-panels-panels')) root.id = 'so-panels-panels';
 	root?.classList.toggle('attached-to-editor', editing);
-	if (!editing) return;
+	if (!editing) {
+		// Undoing a first import gives WordPress its own text back.
+		if (classic?.view === view) {
+			display(view, '');
+			classic = undefined;
+			update([], config.postId);
+		}
+		return;
+	}
 	classic = { view, preview: '' };
 	update([fragment(input)], config.postId);
 }

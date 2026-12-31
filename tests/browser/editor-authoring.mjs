@@ -188,6 +188,99 @@ test(
 	},
 );
 
+for (const surface of ['Classic', 'Live Editor', 'Gutenberg']) {
+	test(
+		surface + ' inserts rows below a selection and keeps widget placement through moves',
+		{ skip, timeout: 65000 },
+		async (t) => {
+			const page = await session(t);
+			const block = surface === 'Gutenberg';
+			const labels = ['Intro', 'Middle', 'End'];
+			const panelsData = {
+				grids: labels.map((label) => ({ label, cells: 2 })),
+				grid_cells: labels.flatMap((_, grid) =>
+					[0, 1].map((index) => ({ grid, index, weight: 0.5 })),
+				),
+				widgets: [
+					{
+						title: 'After the insert',
+						text: 'Keep this in the final row.',
+						panels_info: { class: 'WP_Widget_Text', grid: 2, cell: 1, id: 0 },
+					},
+				],
+			};
+			let board = block ? await gutenberg(page) : await draft(page);
+			if (block) {
+				await insert(page, { panelsData });
+				await board.waitFor();
+				if (await board.locator('.sop-preview-edit').count())
+					await board.locator('.sop-preview-edit').click();
+			} else {
+				await page.evaluate((data) => window.soPanelsBuilderView.setData(data), panelsData);
+				await board.locator('.sop-card-main').waitFor();
+				await saveClassic(page);
+				await board.waitFor();
+			}
+			if (surface === 'Live Editor') {
+				await control(board, 'Live editor').click();
+				board = page.locator('.sop-live-editor');
+			}
+			const toolbar = board.locator('.sop-toolbar');
+			const data = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : layout(page);
+			const order = async () => (await data()).grids.map((item) => item.label);
+			const activate = () => control(board, 'Add widget to Middle, Column 2').focus();
+			async function row(label) {
+				await dialog(page)
+					.getByRole('combobox', { name: 'Number of columns' })
+					.selectOption('2');
+				await textbox(page, 'Row label').fill(label);
+				await apply(page);
+				await control(board, 'Edit ' + label).waitFor();
+			}
+			async function widget(grid, cell) {
+				await control(toolbar, 'Add widget').click();
+				await dialog(page).locator('[data-so-widget="WP_Widget_Text"]').click();
+				await textbox(page, 'Title').fill('New card');
+				await apply(page);
+				const added = (await data()).widgets.find((item) => item.title === 'New card');
+				assert.deepEqual([added.panels_info.grid, added.panels_info.cell], [grid, cell]);
+				await control(toolbar, 'Undo').click();
+			}
+			await widget(2, 0);
+			const before = await data();
+			await activate();
+			await control(toolbar, 'Add row').press('Enter');
+			await row('Inserted');
+			assert.deepEqual(await order(), ['Intro', 'Middle', 'Inserted', 'End']);
+			assert.equal((await data()).widgets[0].panels_info.grid, 3);
+			await control(toolbar, 'Undo').click();
+			assert.deepEqual(await data(), before);
+			await control(toolbar, 'Redo').click();
+			await widget(2, 0);
+			await activate();
+			await control(board, 'Move Middle').press('ArrowUp');
+			assert.deepEqual(await order(), ['Middle', 'Intro', 'Inserted', 'End']);
+			await widget(0, 1);
+			await control(board, 'Intro actions').press('Shift+F10');
+			await page.getByRole('menuitem', { name: 'Add row below…' }).press('Enter');
+			await row('By menu');
+			assert.deepEqual(await order(), ['Middle', 'Intro', 'By menu', 'Inserted', 'End']);
+			await activate();
+			await board.locator('.sop-insert-row').click();
+			await row('Last');
+			assert.deepEqual(await order(), [
+				'Middle',
+				'Intro',
+				'By menu',
+				'Inserted',
+				'End',
+				'Last',
+			]);
+		},
+	);
+}
+
 test(
 	'History restores the exact first snapshot without publishing a partial drag',
 	{ skip, timeout: 55000 },

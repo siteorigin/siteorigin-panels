@@ -244,6 +244,10 @@ test(
 			0,
 		);
 		assert.equal(await control(board, 'Add widget').count(), 0);
+		await control(board, 'Row 1 actions').click();
+		await page.getByRole('menuitem', { name: 'Copy row' }).waitFor();
+		assert.equal(await page.getByRole('menuitem', { name: 'Add row below…' }).count(), 0);
+		await page.keyboard.press('Escape');
 		assert.equal(await board.locator('.sop-duplicate').count(), 0);
 		assert.equal(await control(board, 'Layouts').count(), 0);
 		const widgets = board.locator('.sop-card-main');

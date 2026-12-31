@@ -52,6 +52,7 @@ import {
 	columnInsert,
 	columnMove,
 	cloneWidget,
+	columnAddress,
 	columnAt,
 	createWidget,
 	detached,
@@ -69,6 +70,7 @@ import {
 	targets,
 	widgetAt,
 	widgetDelete,
+	widgetDestination,
 	widgetEdit,
 	widgetInsert,
 	widgetMove,
@@ -107,7 +109,8 @@ const { sprintf } = wp.i18n;
 const { useEffect, useState, useMemo, useRef, useLayoutEffect } = wp.element;
 
 type Modal =
-	| { kind: 'row'; index?: number; styles?: boolean }
+	| { kind: 'row'; index: number; styles?: boolean }
+	| { kind: 'row'; index?: never; styles?: never; at: number }
 	| { kind: 'column'; where: Address }
 	| { kind: 'pick'; to: Target }
 	| { kind: 'widget'; to: Target; widget: Widget; create: boolean; styles?: boolean }
@@ -143,6 +146,7 @@ type Host = {
 	preview?: boolean;
 	edit?: () => void;
 	convert?: (intent: 'block' | 'classic' | 'cancel', layout: Layout) => void;
+	backToClassic?: () => void;
 	source?: () => string;
 	exportName?: () => string | undefined;
 	toBlocks?: (layout: Page, images?: Attachments) => void;
@@ -366,6 +370,7 @@ function Editor({
 	preview = false,
 	edit,
 	convert,
+	backToClassic,
 	source,
 	exportName,
 	toBlocks,
@@ -402,7 +407,11 @@ function Editor({
 		[locked, history],
 	);
 	const [modal, open] = useState<Modal | null>(null);
-	const [active, choose] = useState<Address | undefined>(undefined);
+	const [selectedColumn, choose] = useState<string>();
+	const active = useMemo(
+		() => (history ? columnAddress(current(history), selectedColumn) : undefined),
+		[history, selectedColumn],
+	);
 	const [live, expand] = useState(initialLive && supports.liveEditor);
 	const rememberFocus = useBoardFocus(scope.root, live, !!preview, !!modal);
 	const [device, setDevice] = useState<Device>('desktop');
@@ -615,21 +624,20 @@ function Editor({
 				: wp.i18n.__('Undo', 'siteorigin-panels'),
 		);
 	}
-	function destination(page: Page): Target {
-		const slots = addresses(page);
-		const address = active && page.rows[active.row]?.columns[active.column] ? active : slots[0];
-		if (!address) return { row: page.rows.length, column: 0, position: 0 };
-		return { ...address, position: columnAt(page, address).widgets.length };
+	function addRow(at = active ? active.row + 1 : page.rows.length) {
+		if (!supports.addRow) return;
+		edit?.();
+		open({ kind: 'row', at });
 	}
-	function openRow(index?: number, styles = false) {
-		if (!(index === undefined ? supports.addRow : supports.editRow)) return;
+	function openRow(index: number, styles = false) {
+		if (!supports.editRow) return;
 		edit?.();
 		open({ kind: 'row', index, styles });
 	}
 	function begin(target?: Target, name?: string) {
 		if (!supports.addWidget || !history) return;
 		edit?.();
-		const to = target || destination(current(history));
+		const to = target || widgetDestination(current(history), active);
 		if (!name) {
 			open({ kind: 'pick', to });
 			return;
@@ -709,7 +717,7 @@ function Editor({
 				);
 				return false;
 			},
-			addRow: () => openRow(),
+			addRow,
 			addWidget: () => begin(),
 			showHistory: () => supports.history && open({ kind: 'history' }),
 			showLibrary: () => supports.prebuilt && open({ kind: 'library' }),
@@ -748,7 +756,7 @@ function Editor({
 		}
 		let updated = page;
 		if (to.row === page.rows.length) updated = rowInsert(page, page.rows.length, newRow());
-		choose({ row: to.row, column: to.column });
+		choose(columnAt(updated, to).key);
 		return apply(
 			widgetInsert(updated, to, widget),
 			pasted
@@ -836,9 +844,9 @@ function Editor({
 						}
 						apply={(row) => {
 							if (index === undefined) {
-								choose({ row: page.rows.length, column: 0 });
+								choose(row.columns[0]?.key);
 								apply(
-									rowInsert(page, page.rows.length, row),
+									rowInsert(page, state.at, row),
 									wp.i18n.__('Add row', 'siteorigin-panels'),
 									undefined,
 									'dialog',
@@ -941,22 +949,25 @@ function Editor({
 						allowNewRow={supports.addRow}
 						close={close}
 						apply={(to) => {
-							choose(to);
-							if (state.piece === 'row')
+							if (state.piece === 'row') {
+								if (active?.row !== state.from.row)
+									choose(page.rows[state.from.row].columns[0]?.key);
 								apply(
 									rowMove(page, state.from.row, to.row),
 									wp.i18n.__('Move row', 'siteorigin-panels'),
 								);
-							else if (state.piece === 'column')
+							} else if (state.piece === 'column') {
+								choose(columnAt(page, state.from).key);
 								apply(
 									columnMove(page, state.from, to),
 									wp.i18n.__('Move column', 'siteorigin-panels'),
 								);
-							else {
+							} else {
 								const target =
 									to.row === page.rows.length
 										? rowInsert(page, to.row, newRow())
 										: page;
+								choose(columnAt(target, to).key);
 								apply(
 									widgetMove(target, state.from, to),
 									wp.i18n.__('Move widget', 'siteorigin-panels'),
@@ -990,7 +1001,7 @@ function Editor({
 						exportLayout={() => download(page, exportName?.())}
 						paste={state.kind === 'paste'}
 						close={close}
-						defaultTarget={destination(page)}
+						defaultTarget={widgetDestination(page, active)}
 						focused={state.to}
 						allowNewRow={supports.addRow}
 						receive={(item, side, point) => {
@@ -1009,13 +1020,10 @@ function Editor({
 									wp.i18n.__('Paste row', 'siteorigin-panels'),
 								);
 							else if (item.kind === 'column') {
-								choose(point);
+								const column = cloneColumn(item.page.rows[0].columns[0]);
+								choose(column.key);
 								apply(
-									columnInsert(
-										page,
-										point,
-										cloneColumn(item.page.rows[0].columns[0]),
-									),
+									columnInsert(page, point, column),
 									wp.i18n.__('Paste column', 'siteorigin-panels'),
 								);
 							} else
@@ -1168,7 +1176,7 @@ function Editor({
 						</Button>
 					)}
 					{supports.addRow && (
-						<Button icon="row" onClick={() => openRow()}>
+						<Button icon="row" onClick={() => addRow()}>
 							{wp.i18n.__('Add row', 'siteorigin-panels')}
 						</Button>
 					)}
@@ -1262,6 +1270,7 @@ function Editor({
 			supports={supports}
 			page={page}
 			apply={apply}
+			addRow={addRow}
 			editRow={openRow}
 			editColumn={(where) => open({ kind: 'column', where })}
 			addWidget={begin}
@@ -1290,6 +1299,7 @@ function Editor({
 			choose={choose}
 			toggleSelection={live ? undefined : toggleSelection}
 			fromContent={source && supports.addRow && supports.addWidget ? addExisting : undefined}
+			backToClassic={!live && !intent && supports.revertToEditor ? backToClassic : undefined}
 		/>
 	);
 

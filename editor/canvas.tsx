@@ -85,7 +85,8 @@ type Props = {
 	siblings?: SiblingDrag;
 	page: Page;
 	apply: (page: Page, label: string, group?: string) => void;
-	editRow: (index?: number, styles?: boolean) => void;
+	addRow: (at: number) => void;
+	editRow: (index: number, styles?: boolean) => void;
 	editColumn: (target: Address) => void;
 	editWidget: (target: Target, styles?: boolean) => void;
 	addWidget: (target?: Target, name?: string) => void;
@@ -96,9 +97,10 @@ type Props = {
 	paste: (destination: Target) => void;
 	remove: (text: string, action: () => void) => void;
 	active?: Address;
-	choose: (address: Address) => void;
+	choose: (column: string) => void;
 	toggleSelection?: (enabled: boolean) => void;
 	fromContent?: () => void;
+	backToClassic?: () => void;
 };
 
 type BoardCommands = React.RefObject<Props & { reorder: ReturnType<typeof useReorder> }>;
@@ -162,12 +164,13 @@ export function Canvas(props: Props) {
 		hasOtherLayouts,
 		page,
 		apply,
-		editRow,
+		addRow,
 		moveWidget,
 		active,
 		toggleSelection,
 		siblings,
 		fromContent,
+		backToClassic,
 	} = props;
 	const reorder = useReorder(page, apply, moveWidget, toggleSelection, siblings);
 	const commands = wp.element.useRef({ ...props, reorder });
@@ -232,10 +235,16 @@ export function Canvas(props: Props) {
 		};
 	}, [populated, previewWidth]);
 	if (!populated) {
+		const back = backToClassic && (
+			<Button tone="plain" icon="left" onClick={backToClassic}>
+				{wp.i18n.__('Return to classic editor', 'siteorigin-panels')}
+			</Button>
+		);
 		if (!supports.addRow)
 			return (
 				<div className="sop-empty">
 					{wp.i18n.__('No rows in this template.', 'siteorigin-panels')}
+					{back}
 				</div>
 			);
 		const counts = config.columnCount?.disabled
@@ -279,7 +288,7 @@ export function Canvas(props: Props) {
 					))}
 				</div>
 				<div className="sop-actions">
-					<Button tone="plain" onClick={() => editRow()}>
+					<Button tone="plain" onClick={() => addRow(0)}>
 						{wp.i18n.__('Custom row', 'siteorigin-panels')}
 					</Button>
 					{fromContent && (
@@ -287,6 +296,7 @@ export function Canvas(props: Props) {
 							{wp.i18n.__('Use existing content', 'siteorigin-panels')}
 						</Button>
 					)}
+					{back}
 				</div>
 			</div>
 		);
@@ -316,7 +326,11 @@ export function Canvas(props: Props) {
 				/>
 			))}
 			{supports.addRow && (
-				<Button className="sop-insert-row" icon="add" onClick={() => editRow()}>
+				<Button
+					className="sop-insert-row"
+					icon="add"
+					onClick={() => addRow(page.rows.length)}
+				>
 					{wp.i18n.__('Add row', 'siteorigin-panels')}
 				</Button>
 			)}
@@ -766,6 +780,12 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 									}),
 							},
 							{
+								label: wp.i18n.__('Add row below…', 'siteorigin-panels'),
+								hidden: !supports.addRow,
+								icon: 'add',
+								run: () => host.current.addRow(ri + 1),
+							},
+							{
 								label: wp.i18n.__('Delete row', 'siteorigin-panels'),
 								hidden: !commands.remove,
 								icon: 'remove',
@@ -824,8 +844,10 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 										(cellNotice ? ' so-hidden-cell' : '') +
 										(current ? ' is-current' : '')
 									}
-									onFocus={() => !current && host.current.choose(addr)}
-									onPointerDown={() => !current && host.current.choose(addr)}
+									onFocus={() => !current && host.current.choose(column.key)}
+									onPointerDown={() =>
+										!current && host.current.choose(column.key)
+									}
 								>
 									<div className="sop-column-head">
 										{cellNotice?.description}

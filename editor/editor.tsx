@@ -301,6 +301,11 @@ function initialize(container: HTMLElement, options: Options) {
 		(isPost &&
 			(query.get('so_live_editor') === '1' ||
 				query.get('siteorigin_panels_live_editor') === '1'));
+	// A blank post is still a WordPress document until the author builds a
+	// layout. Keep the original editor available if the first edit is undone.
+	const switchable =
+		loaded === 'empty' && supports.revertToEditor && !!classic?.querySelector('#content');
+	const baseline = switchable ? JSON.stringify(write(readStored(initial))) : undefined;
 
 	function publish(layout: Layout) {
 		if (removed) return;
@@ -308,7 +313,8 @@ function initialize(container: HTMLElement, options: Options) {
 		unsaved?.changed(serialized);
 		if (source) {
 			source.value = serialized;
-			source.disabled = false;
+			source.disabled =
+				serialized === baseline && !container.querySelector('[name="so_panels_intent"]');
 			source.dispatchEvent(new Event('input', { bubbles: true }));
 			source.dispatchEvent(new Event('change', { bubbles: true }));
 		}
@@ -421,19 +427,24 @@ function initialize(container: HTMLElement, options: Options) {
 	standalone?.addEventListener('submit', submit);
 	function Host() {
 		const [value, update] = useState(blank ? false : initial);
-		const [active, activate] = useState(
-			() =>
-				!isPost ||
-				loaded !== 'empty' ||
-				!supports.revertToEditor ||
-				!content?.read().trim() ||
-				bool(config.settings['load-on-attach']),
-		);
+		const [mode, select] = useState<'builder' | 'classic' | 'choice'>(() => {
+			if (!switchable || live) return 'builder';
+			if (content?.read().trim()) return 'choice';
+			const newPost =
+				parentForm?.querySelector<HTMLInputElement>('#auto_draft')?.value === '1';
+			return query.has('siteorigin_panels') ||
+				query.has('siteorigin-page-builder') ||
+				(newPost && bool(config.settings['load-on-attach']))
+				? 'builder'
+				: 'classic';
+		});
+		const active = mode === 'builder';
+		const previous = wp.element.useRef(mode);
 		const [existing, original] = useState<string | null>(null);
 		function importPage(page: Page) {
 			run((api) => api.setData(write(page)));
 			original(null);
-			activate(true);
+			select('builder');
 		}
 		const session = usePostSession(isPost && loaded !== 'locked' ? parentForm : null, source);
 		const recovery = useRecovery(
@@ -462,18 +473,32 @@ function initialize(container: HTMLElement, options: Options) {
 				worker={recovery}
 				starting={!active}
 				restore={(copy) => {
-					activate(true);
+					select('builder');
 					run((api) => recovery.use(copy, api.restore));
 				}}
 			/>
 		) : null;
 		useLayoutEffect(() => {
 			setOriginal(active && loaded !== 'locked');
+			if (previous.current !== mode) {
+				const back = previous.current === 'builder';
+				previous.current = mode;
+				if (back && !active) {
+					const visual = window.tinymce?.get('content');
+					if (visual?.initialized && !visual.isHidden()) visual.focus();
+					else classic?.querySelector<HTMLTextAreaElement>('#content')?.focus();
+				} else
+					element
+						.querySelector<HTMLButtonElement>(
+							'.sop-toolbar button:enabled, .sop-start > .sop-actions > .sop-primary',
+						)
+						?.focus();
+			}
 			if (active && commands.current) {
 				const api = commands.current;
 				queue.splice(0).forEach((fn) => fn(api));
 			}
-		}, [active]);
+		}, [active, mode]);
 		useLayoutEffect(() => {
 			if (!legacy) attachController();
 			if (standalone) container.classList.remove('so-panels-loading');
@@ -483,6 +508,21 @@ function initialize(container: HTMLElement, options: Options) {
 			events.trigger('builder_attached');
 			return cancel;
 		}, []);
+		if (mode === 'classic')
+			return (
+				<div className="sop sop-stack sop-start">
+					{notice}
+					<div className="sop-actions">
+						<Button
+							tone="primary"
+							icon="grid"
+							onClick={() => select(content?.read().trim() ? 'choice' : 'builder')}
+						>
+							{wp.i18n.__('Open Page Builder', 'siteorigin-panels')}
+						</Button>
+					</div>
+				</div>
+			);
 		if (!active)
 			return (
 				<div className="sop sop-stack sop-start">
@@ -500,6 +540,7 @@ function initialize(container: HTMLElement, options: Options) {
 							icon="convert"
 							onClick={() => {
 								const html = content?.read() ?? '';
+								if (!html.trim()) return select('builder');
 								const target = existingTarget(html);
 								if ('blocked' in target || target.check) original(html);
 								else importPage(classicPage(html, target.widget));
@@ -507,7 +548,7 @@ function initialize(container: HTMLElement, options: Options) {
 						>
 							{wp.i18n.__('Use existing content', 'siteorigin-panels')}
 						</Button>
-						<Button onClick={() => activate(true)}>
+						<Button onClick={() => select('builder')}>
 							{wp.i18n.__('Start with an empty layout', 'siteorigin-panels')}
 						</Button>
 					</div>
@@ -537,6 +578,11 @@ function initialize(container: HTMLElement, options: Options) {
 					update(layout);
 				}}
 				source={content?.read}
+				backToClassic={
+					switchable && source?.disabled
+						? () => select(content?.read().trim() ? 'choice' : 'classic')
+						: undefined
+				}
 				exportName={
 					isPost
 						? () =>
@@ -552,7 +598,12 @@ function initialize(container: HTMLElement, options: Options) {
 						? (next, layout) => {
 								intent(container, next);
 								if (next !== 'cancel') publish(layout);
-								else unsaved?.refresh();
+								else if (source && source.value === baseline) {
+									// Undo may have removed the first row while a conversion
+									// was pending. Cancel also releases the layout field.
+									publish(layout);
+									update(layout);
+								} else unsaved?.refresh();
 							}
 						: undefined
 				}

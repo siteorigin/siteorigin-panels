@@ -747,6 +747,24 @@ export function targetForIndex(page: Page, index: number): Target | undefined {
 export function addresses(page: Page): Address[] {
 	return page.rows.flatMap((r, row) => r.columns.map((_, column) => ({ row, column })));
 }
+/** A row reorder changes the address but keeps the selected column. */
+export function columnAddress(page: Page, key?: string): Address | undefined {
+	if (!key) return;
+	for (const [row, item] of page.rows.entries()) {
+		const column = item.columns.findIndex((cell) => cell.key === key);
+		if (column !== -1) return { row, column };
+	}
+}
+/** With no selection, toolbar widgets go in the first column of the
+ * last usable row. Some older layouts also contain rows with no columns. */
+export function widgetDestination(page: Page, active?: Address): Target {
+	if (active) return { ...active, position: columnAt(page, active).widgets.length };
+	for (let row = page.rows.length - 1; row >= 0; --row) {
+		const first = page.rows[row].columns[0];
+		if (first) return { row, column: 0, position: first.widgets.length };
+	}
+	return { row: page.rows.length, column: 0, position: 0 };
+}
 export function targets(page: Page): Target[] {
 	return addresses(page).flatMap((addr) =>
 		columnAt(page, addr).widgets.map((_, position) => ({ ...addr, position })),
