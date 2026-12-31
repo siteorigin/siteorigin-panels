@@ -216,6 +216,7 @@ This record links older commits on the develop branch to observable behavior in 
 | Premium `f252098a`, `a235841c`, `0355a307` | Login and role checks depend on exact attribute values. In mixed upgrades, match the original access decisions when a theme escapes a label or a typographic filter changes the quotation marks. Respect independent shortcode providers. | `tests/access/labels.php` |
 | `4a83cf28`, `468badd9`, `6bb842b9` | WooCommerce 11 can set the shop page as the queried object on an archive. Keep its first description styled once, skip unused rules on searches and later pages, and flush layouts discovered after the head in the footer. | `tests/shop/styles.php`, `tests/layout-hooks.php` |
 | 4a83cf28, 91625df1, 7f49db66 | The first product archive can show the shop layout while a different product occupies the loop. Compare the two style modes at the archive URL. Plain shop page URLs redirect and drop the signed preview query. Skip search results and later pages. | [Archive styles](../tests/shop/styles.php), [private style comparison](../tests/css-preview.browser.mjs) |
+| ef53c641, 07927ccf, 3fbefc5d | Themes can use child selectors and repeat wrappers in a post loop. Resolve the first matching ancestor for each row, keep content insets for full-width backgrounds, and resolve the wrappers again when a layout moves. | [Measured rows](../tests/editor-stretch.browser.mjs), [theme containers](../tests/containers.browser.mjs) |
 
 ## Reviewing changes
 

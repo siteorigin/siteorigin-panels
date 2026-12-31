@@ -15,7 +15,7 @@ async function check(page, label) {
 		for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
 		const viewport = document.documentElement.clientWidth;
 		const samples = Array.from(document.querySelectorAll('article:not([hidden])'), (sample) => {
-			const container = sample.closest('#local-width');
+			const container = sample.closest('#local-width, .stories > .story');
 			const target = container?.getBoundingClientRect() || { left: 0, right: viewport };
 			const rows = Array.from(sample.querySelectorAll('[data-stretch-type]'), (row) => {
 				const source = row.parentElement.getBoundingClientRect();
@@ -109,6 +109,44 @@ test(
 				assert.equal(await check(page, dir + ' ' + width), 16);
 			}
 		}
+		// A theme can repeat its width selector once per post in an archive.
+		// Each post owns its own rows, including rows in a nested Layout Builder.
+		await page.evaluate(() => {
+			const stories = document.createElement('main');
+			stories.className = 'stories';
+			stories.style.cssText = 'display:grid;grid-template-columns:42% 53%;gap:5%;margin:0 4%';
+			document.body.append(stories);
+			for (const sample of document.querySelectorAll('body > article')) {
+				const holder = document.createElement('section');
+				holder.className = 'story';
+				holder.style.minWidth = '0';
+				stories.append(holder);
+				holder.append(sample);
+				for (const row of sample.querySelectorAll('[data-stretch-type]'))
+					row.dataset.soContainer = '.stories > .story, .story > article';
+			}
+			document.dispatchEvent(new Event('siteorigin-panels-reflow'));
+		});
+		for (const dir of ['ltr', 'rtl']) {
+			await page.evaluate((value) => (document.documentElement.dir = value), dir);
+			for (const width of [780, 1280]) {
+				await page.setViewportSize({ width, height: 820 });
+				assert.equal(await check(page, 'repeated ' + dir + ' ' + width), 16);
+			}
+		}
+		await page.evaluate(() => {
+			// An infinite scroll or filter can replace the theme wrappers. Do not
+			// reuse a detached match. Invalid and missing selectors use the body.
+			let i = 0;
+			for (const sample of document.querySelectorAll('.stories article')) {
+				document.body.append(sample);
+				const selector = ['.stories > .story', '.missing', 'section['][i++ % 3];
+				for (const row of sample.querySelectorAll('[data-stretch-type]'))
+					row.dataset.soContainer = selector;
+			}
+			document.dispatchEvent(new Event('sowb:refresh'));
+		});
+		assert.equal(await check(page, 'detached'), 16);
 		assert.deepEqual(errors, []);
 	},
 );
