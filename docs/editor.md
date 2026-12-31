@@ -60,7 +60,7 @@ Choose **Move row to…**, **Move column…** or **Move to…** on a widget to s
 | Row and widget labels | Enter moves to the next available control in the dialog. |
 | Widget content | Ctrl or Command with Enter applies the active widget when its form is ready. You can use a nested builder or icon picker without applying the surrounding widget. |
 | Layout outside a text field | Ctrl or Command with Z undoes and Shift with the same keys redoes. Gutenberg handles its own document shortcuts. The layout toolbar also offers dedicated buttons. |
-| Row or widget actions | Use the menu button or a context menu. Escape returns focus to the launcher. |
+| Row or widget actions | Press Shift+F10 on the item, or Down or Up on its menu button to open the first or last action. Press a letter to cycle through matching actions. Home and End jump to the first and last actions. Escape returns to the menu button. |
 
 The layout history stores up to 80 snapshots, including the original. Restoring an earlier snapshot creates an undoable change. History belongs to the open editing session.
 

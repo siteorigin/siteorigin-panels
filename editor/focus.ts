@@ -34,15 +34,16 @@ export function ownsShortcut(event: React.KeyboardEvent, live = false) {
 
 /** Only the documented keys move content. Leave modified arrows to
  * selection, navigation and assistive software, including VoiceOver. */
-export function ownsMovementKey(event: React.KeyboardEvent, allowShift = false) {
+export function ownsMovementKey(event: React.KeyboardEvent | KeyboardEvent, allowShift = false) {
+	const native = 'nativeEvent' in event ? event.nativeEvent : event;
 	return (
 		!event.defaultPrevented &&
-		!event.nativeEvent.defaultPrevented &&
+		!native.defaultPrevented &&
 		!event.ctrlKey &&
 		!event.metaKey &&
 		!event.altKey &&
 		(allowShift || !event.shiftKey) &&
-		!composing(event.nativeEvent)
+		!composing(native)
 	);
 }
 

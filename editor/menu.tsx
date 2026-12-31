@@ -1,7 +1,8 @@
 import type { Supports } from './supports.ts';
 import { AudienceContext } from './context.ts';
 import { copySource, type Subject } from './exchange.ts';
-import { names, widgetVisible } from './widget-catalog.ts';
+import { names, searchWords, widgetVisible } from './widget-catalog.ts';
+import { ownsMovementKey } from './focus.ts';
 import { className, config, display, label as widgetLabel, legacy } from './config.ts';
 import {
 	columnAt,
@@ -316,6 +317,7 @@ export function Actions(props: Props) {
 	const [menu, open] = useState<{
 		point: Point;
 		items: MenuAction[];
+		last: boolean;
 		host: HTMLElement;
 		signal: AbortSignal;
 	} | null>(null);
@@ -329,19 +331,51 @@ export function Actions(props: Props) {
 		Array.from(
 			popup.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled') || [],
 		);
-	function show(event?: MouseEvent) {
+	function show(event?: MouseEvent, last = false) {
 		const trigger = button();
 		const scope = root.current?.closest<HTMLElement>('[data-so-menu]');
 		const owner = source?.current;
 		if (!trigger || !scope || !owner) return;
 		const items = choices(latest.current, scope, owner);
+		if (!items.length) return;
 		const host =
 			scope.closest<HTMLElement>('.components-modal__screen-overlay') || document.body;
-		open({ items, point: anchor(trigger, event), host, signal: owner.signal });
+		open({ items, last, point: anchor(trigger, event), host, signal: owner.signal });
 	}
 	function close() {
 		open(null);
 		button()?.focus({ preventScroll: true });
+	}
+	function navigate(e: React.KeyboardEvent<HTMLDivElement>) {
+		const key = e.key;
+		const letter = /^[\p{L}\p{N}]$/u.test(key);
+		if (!ownsMovementKey(e, key === 'Tab' || letter)) return;
+		if (!letter && !['ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'Tab'].includes(key))
+			return;
+		e.stopPropagation();
+		// Let the browser advance from the launcher in either direction.
+		if (key !== 'Tab') e.preventDefault();
+		if (key === 'Escape' || key === 'Tab') return close();
+		const items = enabled();
+		if (!items.length) return;
+		const current = items.indexOf(e.target as HTMLButtonElement);
+		if (letter) {
+			// Start after the current item, so a repeated letter cycles through
+			// matching actions, including filtered and translated labels.
+			const start = searchWords(key)[0];
+			for (let step = 1; step <= items.length; step++) {
+				const item = items[(current + step) % items.length];
+				if (searchWords(item.textContent || '')[0].startsWith(start)) {
+					item.focus();
+					break;
+				}
+			}
+			return;
+		}
+		const offset = key === 'ArrowUp' ? -1 : 1;
+		if (key === 'Home') items[0].focus();
+		else if (key === 'End') items[items.length - 1].focus();
+		else items[(current + offset + items.length) % items.length].focus();
 	}
 	useEffect(() => {
 		const scope = root.current?.closest<HTMLElement>('[data-so-menu]');
@@ -362,7 +396,11 @@ export function Actions(props: Props) {
 			show(e);
 		}
 		function keys(e: KeyboardEvent) {
-			if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) || !eligible(e))
+			if (
+				!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) ||
+				!ownsMovementKey(e, e.key === 'F10') ||
+				!eligible(e)
+			)
 				return;
 			e.preventDefault();
 			e.stopPropagation();
@@ -424,7 +462,12 @@ export function Actions(props: Props) {
 			doc.addEventListener('scroll', scroll, true);
 		}
 		window.addEventListener('resize', resize);
-		enabled()[0]?.focus({ preventScroll: true });
+		const items = enabled();
+		const target = items[menu.last ? items.length - 1 : 0];
+		// Keep the canvas still while revealing an item in a tall menu.
+		if (target)
+			box.scrollTop = Math.max(0, target.offsetTop + target.offsetHeight - box.clientHeight);
+		(target ?? box).focus({ preventScroll: true });
 		return () => {
 			for (const doc of documents) {
 				doc.removeEventListener('pointerdown', outside, true);
@@ -442,11 +485,13 @@ export function Actions(props: Props) {
 				aria-haspopup="menu"
 				aria-expanded={!!menu}
 				onClick={() => (menu ? close() : show())}
-				onKeyDown={(e) => {
-					if (e.key === 'ArrowDown') {
+				onKeyDownCapture={(e) => {
+					// Gutenberg handles arrows on its writing surface before
+					// a regular React keydown listener on this button.
+					if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ownsMovementKey(e)) {
 						e.preventDefault();
 						e.stopPropagation();
-						show();
+						show(undefined, e.key === 'ArrowUp');
 					}
 				}}
 			/>
@@ -456,43 +501,10 @@ export function Actions(props: Props) {
 						<div
 							ref={popup}
 							role="menu"
+							tabIndex={-1}
 							aria-label={props.label}
 							className="sop-menu"
-							onKeyDown={(e) => {
-								if (
-									![
-										'ArrowUp',
-										'ArrowDown',
-										'Home',
-										'End',
-										'Escape',
-										'Tab',
-									].includes(e.key)
-								)
-									return;
-								e.stopPropagation();
-								if (e.key === 'Tab') {
-									close();
-									return;
-								}
-								e.preventDefault();
-								if (e.key === 'Escape') {
-									close();
-									return;
-								}
-								const items = enabled();
-								const current = items.indexOf(e.target as HTMLButtonElement);
-								const next =
-									e.key === 'Home'
-										? 0
-										: e.key === 'End'
-											? items.length - 1
-											: (current +
-													(e.key === 'ArrowUp' ? -1 : 1) +
-													items.length) %
-												items.length;
-								items[next]?.focus();
-							}}
+							onKeyDown={navigate}
 						>
 							{menu.items.map((item, i) => (
 								<Button

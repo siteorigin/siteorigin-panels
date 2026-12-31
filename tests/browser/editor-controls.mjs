@@ -76,6 +76,77 @@ test(
 			),
 			true,
 		);
+		const launcher = control(board, 'Tagged widget actions');
+		await navigationShortcuts(launcher, 'ArrowDown', () =>
+			launcher.getAttribute('aria-expanded'),
+		);
+		await card.evaluate((node) => {
+			const Key = node.ownerDocument.defaultView.KeyboardEvent;
+			node.dispatchEvent(
+				new Key('keydown', {
+					key: 'F10',
+					ctrlKey: true,
+					shiftKey: true,
+					bubbles: true,
+					cancelable: true,
+				}),
+			);
+		});
+		assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
+		await page.evaluate(() => {
+			wp.hooks.addFilter('siteorigin.panels.menuActions', 'test/menu-letters', (items) => [
+				...items,
+				{ label: 'Étage', priority: 2, disabled: true, run() {} },
+				{ label: 'Éclair', priority: 3, run() {} },
+			]);
+		});
+		const item = (name) => popup.getByRole('menuitem', { name, exact: true });
+		const move = async (key, name) => {
+			await page.keyboard.press(key);
+			await focused(item(name));
+		};
+		const resize = async (size) => {
+			await page.setViewportSize(size);
+			// A real resize closes any open menu. Deliver the resize event
+			// before opening the next menu inside the iframe.
+			await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+		};
+		await resize({ width: 960, height: 460 });
+		await launcher.press('ArrowUp');
+		await focused(item('Delete widget'));
+		assert.ok(
+			await item('Delete widget').evaluate((target) => {
+				const rect = target.getBoundingClientRect();
+				const menu = target.closest('[role="menu"]').getBoundingClientRect();
+				return rect.bottom <= menu.bottom && menu.bottom <= innerHeight;
+			}),
+		);
+		await navigationShortcuts(item('Delete widget'), 'ArrowDown', () =>
+			popup.locator(':focus').innerText(),
+		);
+		await move('ArrowDown', 'Tag this widget');
+		await move('e', 'Éclair');
+		await move('d', 'Duplicate');
+		await move('d', 'Delete widget');
+		await move('Home', 'Tag this widget');
+		await move('ArrowUp', 'Delete widget');
+		await page.keyboard.press('Escape');
+		await focused(launcher);
+		await resize(viewport);
+		await page.evaluate(() => {
+			wp.hooks.addFilter('siteorigin.panels.menuActions', 'test/disabled-menu', (items) =>
+				items.map((entry) => ({ ...entry, disabled: true })),
+			);
+		});
+		await launcher.press('ArrowDown');
+		await focused(popup);
+		await page.keyboard.press('Escape');
+		await focused(launcher);
+		await page.evaluate(() => {
+			wp.hooks.removeFilter('siteorigin.panels.menuActions', 'test/disabled-menu');
+			wp.hooks.removeFilter('siteorigin.panels.menuActions', 'test/menu-letters');
+		});
+		assert.equal(await page.evaluate(() => window.contextActions.length), 1);
 		await control(board, 'Live editor').click();
 		await dialog(page).locator('.sop-card-main').click({ button: 'right' });
 		await popup.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
