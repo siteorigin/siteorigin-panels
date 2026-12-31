@@ -100,5 +100,7 @@ When the browser profile includes Widgets Bundle, CI also tests deactivation on 
 
 For manual runs of the following suites, use disposable loopback sites with `WP_ALLOW_WRITES=1`, `WP_ROOT`, `WP_CLI_PATH`, `WP_BASE_URL` and an administrator login name in `WP_USER`. Run them one at a time.
 
+The editor browser tests sign in with `WP_PASSWORD`. The widget setup check in `tests/requests.browser.mjs` installs a temporary local widget script provider and removes it after the run. It checks both page editors and the dashboard. On classic themes it also opens the native Widgets screen.
+
 * `WP_TOGGLE_PLUGINS=1 node --test tests/portability.browser.mjs` starts with Page Builder and Widgets Bundle active. Activate Premium before the run to include it in the deactivation checks.
 * `WP_TEST_LAZY_LOAD=1 node --test tests/backgrounds.browser.mjs` requires Lazy Load by WP Rocket with images enabled and a local image in the media library. Run it with each parallax setting. It checks ordinary, transparent and parallax backgrounds with scripting enabled and disabled.

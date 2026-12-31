@@ -1,6 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip, url } from './browser/session.mjs';
+import { localSite, mountFixture } from './browser/editor-cli.mjs';
+
+test(
+	'Third-party widget control scripts run once after page editor setup',
+	{
+		skip:
+			skip ||
+			(!process.env.WP_CLI_PATH || !process.env.WP_ROOT
+				? 'Requires a local WordPress fixture.'
+				: false),
+		timeout: 90000,
+	},
+	async (t) => {
+		const { theme } = localSite('');
+		mountFixture(
+			t,
+			'so-test-sidebar-setup.php',
+			new URL('./browser/sidebar-setup.php', import.meta.url),
+		);
+		const page = await session(t);
+		const cases = [
+			['index.php', 0],
+			['post-new.php?post_type=page&siteorigin_panels=1', 1, 'classic'],
+			['post-new.php?post_type=page&block-editor=1', 1, 'block'],
+		];
+		if (!theme) cases.push(['widgets.php', 1]);
+		for (const [route, expected, mode] of cases) {
+			await page.goto(url('wp-admin/' + route));
+			const item = page.locator('#so-test-widget-setup');
+			if (mode) assert.equal(await item.getAttribute('data-editor'), mode, route);
+			assert.equal(await item.getAttribute('data-count'), String(expected), route);
+			const calls = await page.evaluate(() => window.soFormControl || []);
+			assert.equal(calls.length, expected, route);
+			if (mode)
+				assert.ok(calls[0], 'Widget setup must follow the Page Builder enqueue action');
+		}
+	},
+);
 
 test(
 	'Legacy forms, JSON, block and theme previews present the submitted document without saving it',

@@ -392,6 +392,7 @@ final class Editor {
 			}
 		}
 		do_action( 'siteorigin_panel_enqueue_admin_scripts' );
+		WidgetControls::setup();
 	}
 
 	/** Avoid running every provider against every registered widget at startup.

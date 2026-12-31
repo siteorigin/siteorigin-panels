@@ -217,6 +217,7 @@ This record links older commits on the develop branch to observable behavior in 
 | `4a83cf28`, `468badd9`, `6bb842b9` | WooCommerce 11 can set the shop page as the queried object on an archive. Keep its first description styled once, skip unused rules on searches and later pages, and flush layouts discovered after the head in the footer. | `tests/shop/styles.php`, `tests/layout-hooks.php` |
 | 4a83cf28, 91625df1, 7f49db66 | The first product archive can show the shop layout while a different product occupies the loop. Compare the two style modes at the archive URL. Plain shop page URLs redirect and drop the signed preview query. Skip search results and later pages. | [Archive styles](../tests/shop/styles.php), [private style comparison](../tests/css-preview.browser.mjs) |
 | ef53c641, 07927ccf, 3fbefc5d | Themes can use child selectors and repeat wrappers in a post loop. Resolve the first matching ancestor for each row, keep content insets for full-width backgrounds, and resolve the wrappers again when a layout moves. | [Measured rows](../tests/editor-stretch.browser.mjs), [theme containers](../tests/containers.browser.mjs) |
+| be5c777f, ae83ef1c | Some widget providers load their form controls only during sidebar setup. Call it once after Page Builder enqueues scripts. WordPress owns that action for Widgets and the Customizer. Current tests check that the enqueued control runs in Classic and Gutenberg. | [Admin asset hooks](../tests/admin-assets.php), [extension browser tests](../tests/requests.browser.mjs) |
 
 ## Reviewing changes
 

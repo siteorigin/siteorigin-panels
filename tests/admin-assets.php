@@ -2,38 +2,40 @@
 /** Run on a disposable site to check legacy screen hooks against the real WordPress queues. */
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Settings;
+use SiteOrigin\Panels\WidgetControls;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'Use a local administrator on a disposable site.' );
 }
-$checks    = 0;
-$expect    = static function ( $ok, $message ) use ( &$checks ) {
+$checks     = 0;
+$expect     = static function ( $ok, $message ) use ( &$checks ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( $message );
 	}
 	++$checks;
 };
-$initial   = get_current_screen();
-$admin     = SiteOrigin_Panels_Admin::single();
-$dashboard = SiteOrigin_Panels_Admin_Dashboard::single();
-$settings  = Settings::single();
-$active    = static function () {
+$initial    = get_current_screen();
+$admin      = SiteOrigin_Panels_Admin::single();
+$dashboard  = SiteOrigin_Panels_Admin_Dashboard::single();
+$settings   = Settings::single();
+$active     = static function () {
 	return array(
 		'post-types'         => array( 'page' ),
 		'use-classic'        => false,
 		'admin-widget-count' => true,
 	);
 };
-$shows     = 0;
-$dropdown  = static function ( $enabled ) use ( &$shows ) {
+$shows      = 0;
+$dropdown   = static function ( $enabled ) use ( &$shows ) {
 	++$shows;
 	return $enabled;
 };
-$script    = array( $admin, 'enqueue_admin_scripts' );
-$style     = array( $admin, 'enqueue_admin_styles' );
-$cssCalls  = did_action( 'siteorigin_panel_enqueue_admin_styles' );
-$jsCalls   = did_action( 'siteorigin_panel_enqueue_admin_scripts' );
-$queued    = static function () {
+$script     = array( $admin, 'enqueue_admin_scripts' );
+$style      = array( $admin, 'enqueue_admin_styles' );
+$cssCalls   = did_action( 'siteorigin_panel_enqueue_admin_styles' );
+$jsCalls    = did_action( 'siteorigin_panel_enqueue_admin_scripts' );
+$setupCalls = did_action( 'sidebar_admin_setup' );
+$queued     = static function () {
 	return in_array( Editor::SCRIPT, wp_scripts()->queue, true );
 };
 // Core prints its own scripts during these same actions.
@@ -56,7 +58,11 @@ try {
 	$expect( has_filter( 'display_post_states', array( $admin, 'add_panels_post_state' ) ) === 10, 'Restore the removable post state callback.' );
 	$expect( has_filter( 'plugin_action_links_' . plugin_basename( SITEORIGIN_PANELS_BASE_FILE ), array( $admin, 'plugin_action_links' ) ) === 10, 'Restore the settings link callback.' );
 
-	set_current_screen( 'dashboard' );
+	foreach ( array( 'widgets', 'customize', 'dashboard' ) as $base ) {
+		set_current_screen( $base );
+		WidgetControls::setup();
+		$expect( $setupCalls === did_action( 'sidebar_admin_setup' ), 'Page Builder should leave sidebar setup to WordPress on ' . $base );
+	}
 	$dashboard->enqueue_admin_styles( '' );
 	$expect( wp_style_is( 'so-panels-dashboard' ), 'The print action receives an empty suffix on the dashboard.' );
 	$admin->enqueue_admin_scripts();
@@ -91,6 +97,10 @@ try {
 	add_action( 'admin_print_scripts-post.php', $script );
 	$print( 'admin_print_scripts-post.php' );
 	$expect( $queued(), 'An extension can still trigger the later print phase.' );
+	$setupExpected = $setupCalls ?: 1;
+	$expect( $setupExpected === did_action( 'sidebar_admin_setup' ), 'Older widget forms need their setup action in the page editor.' );
+	WidgetControls::setup();
+	$expect( $setupExpected === did_action( 'sidebar_admin_setup' ), 'Do not repeat an earlier widget setup.' );
 	$expect( ! in_array( 'wp-commands', wp_scripts()->registered[ Editor::SCRIPT ]->deps, true ), 'Classic editing should not request the Gutenberg command palette.' );
 	$before = wp_scripts()->get_data( Editor::SCRIPT, 'before' );
 	wp_dequeue_script( Editor::SCRIPT );

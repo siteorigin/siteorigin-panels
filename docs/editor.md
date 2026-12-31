@@ -239,6 +239,8 @@ Read `jQuery(input).data('builder')` immediately after setup to get the controll
 
 ### PHP widget forms
 
+Page Builder still calls `sidebar_admin_setup` for widgets that use it to load their controls. It runs once in the page editor, after the Page Builder enqueue action, unless another provider already ran it. WordPress handles setup on the Widgets screen and in the Customizer. A widget using both actions should enqueue the same script handle and avoid attaching its inline settings twice.
+
 Enqueue form scripts separately on `siteorigin_panel_enqueue_admin_scripts`. Scripts and inline event handlers in widget responses do not run. Initialize fields on `widgetMounted` or the local jQuery `panelsopen` event. Remove listeners and release editors on `widgetWillUnmount`, `panelsdone` or `panelsclose` while the element is still mounted. A teardown event can mean cancellation, so it should never save an instance.
 
 For a full WordPress widget form, Page Builder triggers `widget-added` on the document with the jQuery widget wrapper. Its `.widget-inside` contains `.widget-content` and the numbered identity fields. A successful application of new or changed settings also triggers `widget-updated` before the dialog closes. Saving a draft or publishing remains a separate step. A native editor that loads only extra fields from PHP does not announce an additional WordPress widget.

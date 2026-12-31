@@ -9,6 +9,18 @@ final class WidgetControls {
 		add_action( 'siteorigin_panel_enqueue_admin_scripts', array( self::class, 'legacyBundle' ) );
 	}
 
+	/** Some older widgets enqueue their form scripts only on sidebar setup.
+	 * Core owns that action on the Widgets screen and in the Customizer.
+	 */
+	public static function setup() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! is_admin() || wp_doing_ajax() || did_action( 'sidebar_admin_setup' ) ||
+			! in_array( $screen->base, array( 'post', 'site-editor', 'appearance_page_so_panels_home_page' ), true ) ) {
+			return;
+		}
+		do_action( 'sidebar_admin_setup' );
+	}
+
 	/** Recover the same inputs a provider would get from its form. This
 	 * matters when a normalized preview is saved or an older page is copied.
 	 * No provider validation or widget_update_callback is skipped.
