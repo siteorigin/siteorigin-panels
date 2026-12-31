@@ -28,6 +28,7 @@ import { checkScale } from './browser/editor-pace.mjs';
 import {
 	checkFirstDuplicate,
 	checkFirstGuard,
+	checkAddNew,
 	checkFirstSite,
 } from './browser/editor-first-layout.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
@@ -169,6 +170,14 @@ if (process.env.WP_TEST_EDITOR_LOCK === '1') {
 		{ skip, timeout: 120000 },
 		(t) => checkPostLock(t, false, 'future'),
 	);
+	for (const [start, label] of [
+		['direct', 'the first save includes a Layout'],
+		['native', 'native blocks are saved before inserting a Layout'],
+		['template', 'an owner autosaves a default Layout template'],
+	])
+		test('Add New protects the original tab when ' + label, { skip, timeout: 120000 }, (t) =>
+			checkAddNew(t, start),
+		);
 	for (const insecure of [false, true])
 		test(
 			'A first Layout guards subsequent edits after a native ' +

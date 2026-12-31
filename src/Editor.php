@@ -375,7 +375,7 @@ final class Editor {
 			}
 		}
 		if ( $id && current_user_can( 'edit_post', $id ) ) {
-			if ( self::isBlock() && get_current_screen()->base === 'post' && $post->post_status !== 'auto-draft' ) {
+			if ( self::isBlock() && get_current_screen()->base === 'post' ) {
 				$config['postRoute'] = rest_get_route_for_post( $post );
 				if ( ! Sources::hasLayout( $post->post_content ) ) {
 					$config['firstLayout'] = true;

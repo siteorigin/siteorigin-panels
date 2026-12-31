@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cli, localSite } from './editor-cli.mjs';
+import { cli, localSite, mountFixture } from './editor-cli.mjs';
 import { session } from './session.mjs';
 import { blockName, apply, dialog, gutenberg, menu, saveBlock, textbox } from './editor-page.mjs';
 import { walkingGuide } from './editor-pace.mjs';
@@ -78,10 +78,31 @@ function unchanged(before, after) {
 	assert.deepEqual(skipEdit(after), skipEdit(before));
 }
 
-/** First save on a page with a native paragraph before and after the new Layout. */
-async function nativePage(t, page) {
+async function newPage(t, page, template = false) {
 	localSite('');
-	await gutenberg(page);
+	const detach =
+		template &&
+		mountFixture(
+			t,
+			'so-panels-draft-template.php',
+			new URL('./editor-draft-template.php', import.meta.url),
+		);
+	const board = await gutenberg(page);
+	if (detach) detach();
+	const { id, status } = await page.evaluate(() => {
+		const editor = wp.data.select('core/editor');
+		return { id: Number(editor.getCurrentPostId()), status: editor.getCurrentPost().status };
+	});
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	assert.equal(status, 'auto-draft');
+	if (template) {
+		await board.waitFor();
+		await page.evaluate(() =>
+			wp.data.dispatch('core/editor').editPost({ title: 'Template weather guide' }),
+		);
+		return { id, board };
+	}
 	await page.evaluate(() => {
 		const create = wp.blocks.createBlock;
 		wp.data.dispatch('core/editor').editPost({ title: 'Native weather guide' });
@@ -93,20 +114,20 @@ async function nativePage(t, page) {
 				create('core/paragraph', { content: 'Track of returning birds' }),
 			]);
 	});
-	const id = await saveBlock(page);
-	assert.ok(id > 0);
-	t.after(() => cli('post', 'delete', String(id), '--force'));
+	return { id, board };
+}
+
+/** First save on a page with a native paragraph before and after the new Layout. */
+async function nativePage(t, page) {
+	const { id } = await newPage(t, page);
+	assert.equal(await saveBlock(page), id);
 	const board = await gutenberg(page, id);
 	await page.waitForFunction(() => wp.data.select('core/block-editor').getBlocks().length === 3);
 	await clean(page);
 	return { id, board };
 }
 
-/** The first tab stays open throughout. Its prior native save or autosave
- * changed the body since load. A newly opened tab then saves a different
- * widget, with no competing-user lock to warn the first tab. */
-export async function checkFirstGuard(t, insecure = false) {
-	const page = await session(t);
+function recordWrites(page) {
 	const writes = [];
 	page.on('request', (request) => {
 		const url = new URL(request.url());
@@ -120,6 +141,15 @@ export async function checkFirstGuard(t, insecure = false) {
 				prior: request.postDataJSON().siteoriginNativeBase,
 			});
 	});
+	return writes;
+}
+
+/** The first tab stays open throughout. Its prior native save or autosave
+ * changed the body since load. A newly opened tab then saves a different
+ * widget, with no competing-user lock to warn the first tab. */
+export async function checkFirstGuard(t, insecure = false) {
+	const page = await session(t);
+	const writes = recordWrites(page);
 	const { id, board } = await nativePage(t, page);
 	const path = '/wp/v2/pages/' + id;
 	await page.evaluate(() => {
@@ -157,6 +187,49 @@ export async function checkFirstGuard(t, insecure = false) {
 	assert.deepEqual([first[0], ...first.slice(-2)], original);
 	await clean(page);
 
+	await checkLaterEdits(page, board, id, first, writes);
+}
+
+/** WordPress changes the URL on the first save, without reloading the
+ * scripts or block data supplied by the initial Add New screen. */
+export async function checkAddNew(t, start) {
+	const page = await session(t);
+	const writes = recordWrites(page);
+	const { id, board } = await newPage(t, page, start === 'template');
+	if (start === 'native') {
+		assert.equal(await saveBlock(page), id);
+		assert.ok(writes.length && writes.every((write) => !write.header && !write.prior));
+	}
+	if (start !== 'template') await insertWalk(page, board);
+
+	const path = '/wp/v2/pages/' + id;
+	const before = await page.evaluate(() =>
+		wp.blockSerializationDefaultParser
+			.parse(wp.data.select('core/editor').getEditedPostContent())
+			.filter((block) => block.blockName),
+	);
+	assert.equal(before.length, 4);
+	assert.equal(before[1].blockName, blockName);
+	if (start === 'template') {
+		await page.evaluate(() => wp.data.dispatch('core/editor').autosave());
+	} else assert.equal(await saveBlock(page), id);
+	const first = await read(page, path);
+	assert.match(
+		writes.at(-1).header,
+		start === 'native' ? /:native:[a-f0-9]{64}$/ : /^\d+:\d+:[a-f0-9]{64}$/,
+	);
+	assert.deepEqual([first[0], ...first.slice(-2)], [before[0], ...before.slice(-2)]);
+	assert.deepEqual(first[1].attrs.panelsData.widgets[6].languages, {
+		fr: {},
+		en: { 0: 'Trail 7' },
+		ar: [],
+	});
+	await checkLaterEdits(page, board, id, first, writes);
+}
+
+async function checkLaterEdits(page, board, id, first, writes) {
+	const path = '/wp/v2/pages/' + id;
+	const original = [first[0], ...first.slice(-2)];
 	// Resume in the very same tab, without loading a newly issued editor
 	// configuration. The current post must now use its full version.
 	await editWalk(page, board, 'Ridge and beacon');
