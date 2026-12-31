@@ -260,6 +260,40 @@ try {
 	$read  = static function () use ( $page ) {
 		return (string) get_post_field( 'post_content', $page, 'raw' );
 	};
+	// Native Copy carries the original positions outside the widget values.
+	// They never grant permission to import sparse data or replace PHP order.
+	$transport = static function ( $data, $hint ) {
+		return get_comment_delimited_block_content(
+			Editor::BLOCK,
+			array(
+				'panelsData'    => $data,
+				'builder_id'    => 'layout-main',
+				'soLayoutOrder' => $hint,
+			),
+			''
+		);
+	};
+	$expect( $write( $transport( $old, $order ) ) === 400, 'An editor hint authorized a new sparse document.' );
+	$store( $body( $old ) );
+	$expect( $write( $paragraph . $transport( $old, $order ) ) === 200, 'A neighbouring paragraph edit failed.' );
+	$expect( $read() === $paragraph . $body( $old ), 'Copy metadata changed the untouched block.' );
+	$expect( $write( $transport( $short, $order ) ) === 400, 'A stale order allowed a missing nested widget.' );
+	$wrong = array( 'widgets' => array( '10000', 'details' ) );
+	$expect( $write( $transport( $shuffled, $wrong ) ) === 200, 'A complete stored document was rejected.' );
+	$expect( strpos( $read(), 'soLayoutOrder' ) === false, 'Transient order metadata survived a REST edit.' );
+	$check( parse_blocks( $read() )[0]['attrs']['panelsData'] );
+	$store( '' );
+	$expect( $write( $transport( $cloned, $wrong ) ) === 200, 'An obsolete hint blocked a plain list.' );
+	$expect( strpos( $read(), 'soLayoutOrder' ) === false && strpos( $read(), 'High tide' ) !== false, 'A plain list retained the menu marker or lost its text.' );
+	$expect( ! Layout::order( parse_blocks( $read() )[0]['attrs']['panelsData'] ), 'An obsolete hint changed a plain list.' );
+	$hidden = Blocks::block(
+		$cloned,
+		array(
+			'metadata'      => array( 'blockVisibility' => false ),
+			'soLayoutOrder' => $order,
+		)
+	);
+	$expect( ! isset( $hidden['attrs']['soLayoutOrder'] ) && $hidden['innerHTML'] === '', 'A hidden block exposed its data in the saved copy.' );
 	$store( $body( $old ) );
 	$expect( $write( $body( $changed ) ) === 200, 'REST edit on the original block failed.' );
 	$check( parse_blocks( $read() )[0]['attrs']['panelsData'] );

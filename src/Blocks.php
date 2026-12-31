@@ -249,7 +249,9 @@ class Blocks {
 		$portable                = $conditional || Audience::blockRestricted( $attrs ) ? '' : Portable::layout( $doc );
 		$attrs['panelsData']     = $doc;
 		$attrs['contentPreview'] = $portable;
-		unset( $attrs['soFallback'] );
+		// WordPress uses this key order when copying between open editors.
+		// Only the stored layout itself determines the order on the server.
+		unset( $attrs['soFallback'], $attrs['soLayoutOrder'] );
 		return array(
 			'blockName'    => self::BLOCK_NAME,
 			'attrs'        => $attrs,
@@ -363,6 +365,8 @@ class Blocks {
 		foreach ( $blocks as $index => $node ) {
 			if ( ( $node['blockName'] ?? '' ) === self::BLOCK_NAME ) {
 				list( $old, $priorHidden, $orderSource ) = $history ? $history->next() : array( array(), false, null );
+				// Discard editor transport data before comparing unchanged blocks.
+				unset( $node['attrs']['soLayoutOrder'], $blocks[ $index ]['attrs']['soLayoutOrder'] );
 				if ( $report ) {
 					$report->next();
 				}
