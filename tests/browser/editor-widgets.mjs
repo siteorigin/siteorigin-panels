@@ -592,6 +592,11 @@ for (const mode of ['Classic', 'Gutenberg'])
 				'background_image_opacity',
 			];
 			for (const name of dependent) assert.equal(await field(name).isVisible(), true, name);
+			await control(background, 'Use fallback image only').press('Enter');
+			await focused(control(background, 'Replace image'));
+			assert.equal(await image.inputValue(), replacement);
+			assert.equal(await image.isEditable(), true);
+			for (const name of dependent) assert.equal(await field(name).isVisible(), true, name);
 			await control(background, 'Remove image').press('Enter');
 			await focused(control(background, 'Choose image'));
 			for (const name of dependent) assert.equal(await field(name).isVisible(), false, name);
@@ -606,6 +611,115 @@ for (const mode of ['Classic', 'Gutenberg'])
 				background_image_attachment: '',
 				border_color: '#173094',
 			});
+		},
+	);
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode + ' keeps uploaded backgrounds and authored fallback URLs independent on save',
+		{ skip, timeout: 65000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			let board = block ? await gutenberg(page) : await draft(page);
+			const files = await page.evaluate(() =>
+				wp.apiFetch({ path: '/wp/v2/media?media_type=image&per_page=2' }),
+			);
+			const id = files[0]?.id ?? 990017;
+			const style = {
+				background_image_attachment: String(id),
+				background_image_attachment_fallback: url('wp-includes/images/blank.gif'),
+				background_display: 'cover',
+			};
+			const source = {
+				grids: [{ cells: 1, style }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						text: 'Low tide',
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0 },
+					},
+				],
+			};
+			if (block) await insert(page, { panelsData: source });
+			else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const read = async () =>
+				(block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page))
+					.grids[0].style;
+			const modal = dialog(page);
+			const background = modal.locator('[data-so-style-field=background_image_attachment]');
+			const fallback = background.getByRole('textbox', { name: 'Fallback image URL' });
+			async function open() {
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+				await control(board, 'Styles for Row 1').click();
+				await modal.getByRole('searchbox').first().fill('Background image');
+			}
+			async function select(replace) {
+				await control(background, 'Replace image').click();
+				const media = page.locator('.media-modal').last();
+				await media.waitFor();
+				const library = media.getByRole('tab', { name: 'Media Library' });
+				if (await library.isVisible()) await library.click();
+				await media
+					.locator('.attachment.selected[data-id="' + id + '"]')
+					.first()
+					.waitFor();
+				if (replace)
+					await media
+						.locator('.attachment[data-id="' + replace + '"]')
+						.first()
+						.click();
+				await control(media, 'Use selection').click();
+				await media.waitFor({ state: 'hidden' });
+			}
+			await open();
+			assert.equal(await fallback.inputValue(), style.background_image_attachment_fallback);
+			if (files.length) await select();
+			await apply(page);
+			assert.deepEqual(await read(), style);
+			const updated = url('wp-includes/images/blank.gif?source=authored');
+			await open();
+			await fallback.fill(updated);
+			await apply(page);
+			assert.deepEqual(await read(), {
+				...style,
+				background_image_attachment_fallback: updated,
+			});
+			const replacement = files[1]?.id;
+			if (replacement) {
+				await open();
+				await select(replacement);
+				assert.equal(await fallback.inputValue(), updated);
+				await apply(page);
+			}
+			if (block) board = await gutenberg(page, await saveBlock(page));
+			else await saveClassic(page);
+			await open();
+			const saved = await read();
+			assert.equal(Number(saved.background_image_attachment), replacement ?? id);
+			assert.equal(saved.background_image_attachment_fallback, updated);
+			assert.equal(saved.background_display, 'cover');
+			assert.equal(await fallback.inputValue(), updated);
+			await control(background, 'Use fallback image only').press('Enter');
+			await focused(control(background, 'Replace image'));
+			await apply(page);
+			assert.deepEqual(await read(), { ...saved, background_image_attachment: '' });
+			await control(board, 'Live editor').click();
+			const text = page.frameLocator('iframe.sop-frame').getByText('Low tide').first();
+			assert.ok(
+				await text.evaluate((node, url) => {
+					for (let el = node; el; el = el.parentElement)
+						if (
+							el.ownerDocument.defaultView
+								.getComputedStyle(el)
+								.backgroundImage.includes(url)
+						)
+							return true;
+					return false;
+				}, updated),
+			);
 		},
 	);
 
@@ -644,6 +758,10 @@ test(
 			await control(media, 'Use selection').click();
 			await media.waitFor({ state: 'hidden' });
 			await field.locator('img').waitFor();
+			assert.equal(
+				await field.getByRole('textbox', { name: 'Fallback image URL' }).inputValue(),
+				'',
+			);
 			await apply(page);
 			assert.equal(
 				(await getBlocks(page))[0].attributes.panelsData.grids[0].style

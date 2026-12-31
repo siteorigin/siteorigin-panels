@@ -369,9 +369,8 @@ function Control({ spec, name, parentLabel, style, onChange, context, form }: Co
 						label={label}
 						id={raw}
 						url={style[name + '_fallback']}
-						onChange={(image, url) =>
-							onChange({ ...style, [name]: image, [name + '_fallback']: url })
-						}
+						select={(image) => onChange({ ...style, [name]: image })}
+						setUrl={(url) => onChange({ ...style, [name + '_fallback']: url })}
 					/>
 				</>
 			);

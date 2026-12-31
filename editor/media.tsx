@@ -78,14 +78,17 @@ export function ImageField({
 	label,
 	id,
 	url,
-	onChange,
+	select,
+	setUrl,
 }: {
 	label: string;
 	id: unknown;
 	url: unknown;
-	onChange: (id: number | string, url: string) => void;
+	select: (id: number | '') => void;
+	setUrl: (url: string) => void;
 }) {
 	const { attachment, external, fallback, present } = styleImage(id, url);
+	const primary = !!(attachment || external || (id && id !== '0' && id !== 'false'));
 	const actions = useRef<HTMLDivElement>(null);
 	const [preview, setPreview] = useState('');
 	useEffect(() => {
@@ -114,18 +117,27 @@ export function ImageField({
 							: wp.i18n.__('Choose image', 'siteorigin-panels')
 					}
 					ids={[attachment]}
-					pick={([file]) => onChange(file.id, file.url)}
+					pick={([file]) => {
+						// Selection owns only the ID. The fallback is a separate
+						// author-supplied URL, never a copy of a library URL.
+						const next = styleImage(file.id, '').attachment;
+						if (next && next !== attachment) select(next);
+					}}
 				/>
-				{(present || (!!id && id !== '0' && id !== 'false')) && (
+				{(primary || fallback) && (
 					<Tool
 						icon="remove"
-						label={wp.i18n.__('Remove image', 'siteorigin-panels')}
+						label={
+							primary && fallback
+								? wp.i18n.__('Use fallback image only', 'siteorigin-panels')
+								: wp.i18n.__('Remove image', 'siteorigin-panels')
+						}
 						onClick={() => {
-							// The removal button itself disappears on the next render.
 							actions.current
 								?.querySelector('button')
 								?.focus({ preventScroll: true });
-							onChange('', '');
+							if (primary) select('');
+							else setUrl('');
 						}}
 					/>
 				)}
@@ -138,7 +150,7 @@ export function ImageField({
 			)}
 			<label className="sop-url">
 				<span>
-					{external
+					{attachment || external
 						? wp.i18n.__('Fallback image URL', 'siteorigin-panels')
 						: wp.i18n.__('Image URL', 'siteorigin-panels')}
 				</span>
@@ -146,7 +158,7 @@ export function ImageField({
 					type="url"
 					placeholder="https://"
 					value={fallback}
-					onChange={(e) => onChange(external, e.target.value)}
+					onChange={(e) => setUrl(e.target.value)}
 				/>
 			</label>
 		</fieldset>
