@@ -18,7 +18,7 @@ $specs  = array(
 	array(
 		'Headline',
 		array(
-			'headline'     => array( 'text' => 'Out beyond the harbour' ),
+			'headline'     => array( 'text' => '<b>Out</b> beyond the harbour' ),
 			'sub_headline' => array( 'text' => 'A guide to the shoreline' ),
 		),
 	),
@@ -95,7 +95,15 @@ $specs  = array(
 		array(
 			'frames' => array(
 				array(
-					'content'    => '<h2>Where the cliffs end</h2>',
+					'content'    => '<h2>Where the cliffs end</h2><p style="text-align:center">[buttons]</p>',
+					'buttons'    => array(
+						array(
+							'button' => array(
+								'text' => 'Back to the harbour',
+								'url'  => '#harbour',
+							),
+						),
+					),
 					'background' => array( 'color' => '#e3f4ed' ),
 				),
 			),
@@ -106,8 +114,10 @@ $specs  = array(
 		array(
 			'testimonials' => array(
 				array(
-					'name' => 'Mia',
-					'text' => 'We saw dolphins.',
+					'name'           => 'Mia',
+					'location'       => 'Hout Bay',
+					'image_fallback' => includes_url( 'images/w-logo-blue-white-bg.png' ),
+					'text'           => 'We saw dolphins.',
 				),
 			),
 		),
@@ -174,16 +184,17 @@ foreach ( $specs as $key => $entry ) {
 	);
 	$doc['widgets'][]      = $widget;
 }
-$extra               = count( $doc['grids'] );
-$doc['grids'][]      = array(
+$doc['grids'][0]['style']['id'] = 'harbour';
+$extra                          = count( $doc['grids'] );
+$doc['grids'][]                 = array(
 	'cells' => 1,
 	'style' => array( 'disable_logged_out' => true ),
 );
-$doc['grid_cells'][] = array(
+$doc['grid_cells'][]            = array(
 	'grid'   => $extra,
 	'weight' => 1,
 );
-$doc['widgets'][]    = array(
+$doc['widgets'][]               = array(
 	'panels_info' => array(
 		'class' => 'WP_Widget_Text',
 		'grid'  => $extra,
@@ -191,7 +202,7 @@ $doc['widgets'][]    = array(
 	),
 	'text'        => 'The club meeting point',
 );
-$doc['widgets'][]    = array(
+$doc['widgets'][]               = array(
 	'panels_info' => array(
 		'class' => 'WP_Widget_Text',
 		'grid'  => 0,
@@ -200,7 +211,7 @@ $doc['widgets'][]    = array(
 	),
 	'text'        => 'Next season announcement',
 );
-$doc['widgets'][]    = array(
+$doc['widgets'][]               = array(
 	'panels_info' => array(
 		'class' => 'WP_Widget_Text',
 		'grid'  => 1,
@@ -208,7 +219,7 @@ $doc['widgets'][]    = array(
 	),
 	'text'        => 'Path open [toggle_visibility logged="in"]Team pass needed[/toggle_visibility] from sunrise.',
 );
-$doc['widgets'][]    = array(
+$doc['widgets'][]               = array(
 	'panels_info' => array(
 		'class' => 'WP_Widget_Block',
 		'grid'  => 0,
@@ -221,7 +232,7 @@ $doc['widgets'][]    = array(
 		'<!-- wp:sowb/siteorigin-widget-button-widget {"siteoriginPremium":{"disable_logged_out":true},"widgetData":{"text":"Crew schedule","url":"/crew/"}} /-->' .
 		'</div><!-- /wp:group --><!-- wp:latest-posts {"postsToShow":10} /-->',
 );
-$classic             = wp_insert_post(
+$classic                        = wp_insert_post(
 	array(
 		'post_type'   => 'page',
 		'post_title'  => 'Shoreline classic ' . $suffix,

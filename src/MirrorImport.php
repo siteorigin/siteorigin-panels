@@ -72,7 +72,7 @@ final class MirrorImport {
 		return $items;
 	}
 
-	private function annotations( $node, array $names ): array {
+	private function annotations( $node, array $names, bool $portable ): array {
 		$attributes = array();
 		$style      = $node->getAttribute( 'data-style' );
 		if ( $style !== '' ) {
@@ -81,6 +81,14 @@ final class MirrorImport {
 				$this->reject();
 			}
 			$attributes['style'] = $fields;
+		}
+		// A live layout also has generated IDs on wrappers. Only the static
+		// format uses the wrapper ID for an author's named section.
+		if ( $portable && ! isset( $attributes['style']['id'] ) ) {
+			$anchor = Layout::identifier( $node->getAttribute( 'id' ) );
+			if ( '' !== $anchor ) {
+				$attributes['style']['id'] = $anchor;
+			}
 		}
 		foreach ( $names as $name ) {
 			$value = $node->getAttribute( 'data-' . str_replace( '_', '-', $name ) );
@@ -118,12 +126,12 @@ final class MirrorImport {
 			if ( ! $columns ) {
 				$this->reject();
 			}
-			$doc['grids'][] = array( 'cells' => count( $columns ) ) + $this->annotations( $row, array( 'label', 'color_label', 'ratio', 'ratio_direction' ) );
+			$doc['grids'][] = array( 'cells' => count( $columns ) ) + $this->annotations( $row, array( 'label', 'color_label', 'ratio', 'ratio_direction' ), $portable );
 			foreach ( $columns as $cell => $column ) {
 				if ( ! self::has( $column, $portable ? 'so-content-column' : 'panel-grid-cell' ) ) {
 					$this->reject();
 				}
-				$props = $this->annotations( $column, array( 'weight' ) );
+				$props = $this->annotations( $column, array( 'weight' ), $portable );
 				if ( $portable && ! isset( $props['weight'] ) && preg_match( '/(?:^|;)\s*flex:\s*([0-9.]+)\s/i', $column->getAttribute( 'style' ), $matches ) && is_numeric( $matches[1] ) && $matches[1] > 0 ) {
 					$props['weight'] = (float) $matches[1];
 				}
@@ -135,7 +143,7 @@ final class MirrorImport {
 					if ( ! self::has( $item, $portable ? 'so-content-item' : 'so-panel' ) ) {
 						$this->reject();
 					}
-					$info                    = $this->annotations( $item, array( 'label' ) );
+					$info                    = $this->annotations( $item, array( 'label' ), $portable );
 					$positions[]             = $item->getAttribute( 'data-index' );
 					list( $class, $options ) = $this->widget( $item, $depth, $portable );
 					unset( $options['panels_info'], $options['so_sidebar_emulator_id'], $options['option_name'] );

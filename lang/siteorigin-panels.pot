@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T09:01:14+00:00\n"
+"POT-Creation-Date: 2026-12-31T09:16:59+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1556,15 +1556,15 @@ msgstr ""
 msgid "Some content lies outside the recognized layout or has lost its original settings. Keep this page as HTML."
 msgstr ""
 
-#: src/MirrorImport.php:109
+#: src/MirrorImport.php:117
 msgid "This static copy retains visible HTML. Review the widget types and any dynamic content before publishing."
 msgstr ""
 
-#: src/MirrorImport.php:205
+#: src/MirrorImport.php:213
 msgid "The saved widget wrapper was incomplete. Its settings were recovered separately. Check links, quotes and formatting."
 msgstr ""
 
-#: src/MirrorImport.php:244
+#: src/MirrorImport.php:252
 msgid "Some widgets only retain rendered HTML. Check those items before publishing."
 msgstr ""
 

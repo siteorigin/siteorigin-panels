@@ -67,6 +67,12 @@ final class Portable {
 		return self::columns( $rows, $depth );
 	}
 
+	/** A jump link must keep working even with “Copy Styles” disabled. Only
+	 * authors' named targets travel with the HTML, never generated widget IDs. */
+	private static function anchor( $style ): string {
+		return ! empty( $style['id'] ) && is_string( $style['id'] ) ? Layout::identifier( $style['id'] ) : '';
+	}
+
 	private static function columns( array $rows, int $depth ): string {
 		$decorate = siteorigin_panels_setting( 'copy-styles' );
 		$content  = '';
@@ -75,14 +81,15 @@ final class Portable {
 			foreach ( $row['cells'] as $cell ) {
 				$items = '';
 				foreach ( $cell['widgets'] as $widget ) {
-					$class    = Layout::info( $widget )['class'];
-					$fragment = self::widget( $class, Widgets::values( $widget ), $depth );
+					$info     = Layout::info( $widget );
+					$fragment = self::widget( $info['class'], Widgets::values( $widget ), $depth );
 					if ( $fragment !== '' ) {
-						$style  = $decorate ? self::styles( Layout::info( $widget )['style'] ?? array() ) : '';
+						$style  = $info['style'] ?? array();
 						$items .= Html::div(
 							array(
 								'class' => 'so-content-item',
-								'style' => $style,
+								'id'    => self::anchor( $style ),
+								'style' => $decorate ? self::styles( $style ) : '',
 							)
 						) . $fragment . '</div>';
 					}
@@ -95,6 +102,7 @@ final class Portable {
 					$cells .= Html::div(
 						array(
 							'class'       => 'so-content-column',
+							'id'          => self::anchor( $cell['style'] ),
 							'data-weight' => $cell['weight'],
 							'style'       => $style . ( $decorate ? self::styles( $cell['style'] ) : '' ),
 						)
@@ -107,6 +115,7 @@ final class Portable {
 				$content .= Html::div(
 					array(
 						'class' => 'so-content-row',
+						'id'    => self::anchor( $row['style'] ),
 						'style' => $style,
 					)
 				) . $cells . '</div>';

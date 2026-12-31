@@ -582,7 +582,22 @@ foreach ( array( 0.2, 0.8 ) as $index => $weight ) {
 $html = Portable::layout( $sample );
 $expect( 2 === substr_count( $html, 'max-width:100%' ), 'An image was lost or styled twice.' );
 $expect( false !== strpos( $html, 'data-weight="0.2"' ) && false !== strpos( $html, 'flex:80 1 15rem' ), 'Keep the original weight separate from CSS growth.' );
+$linked                                       = $sample;
+$linked['grids'][0]['style']                  = array(
+	'id'    => 'harbour',
+	'class' => 'theme-effect',
+);
+$linked['grid_cells'][1]['style']             = array( 'id' => 'café' );
+$linked['widgets'][0]['panels_info']['style'] = array( 'id' => 'visiting-hours' );
+$linked['widgets'][1]['panels_info']['style'] = array( 'id' => array( 'unselected' ) );
+$jumps                                        = Portable::layout( $linked );
+foreach ( array( 'harbour', 'café', 'visiting-hours' ) as $anchor ) {
+	$expect( substr_count( $jumps, ' id="' . $anchor . '"' ) === 1, 'Preserve the named fragment ' . $anchor . ' even when no stylesheet will be loaded.' );
+}
+$expect( false === strpos( $jumps, 'theme-effect' ) && false === strpos( $jumps, 'unselected' ) && false === strpos( $jumps, 'trail-0' ), 'Only public anchor IDs belong in the fallback.' );
 if ( class_exists( 'DOMDocument' ) ) {
+	$restored = MirrorImport::read( $jumps )['panelsData'];
+	$expect( ( $restored['grids'][0]['style']['id'] ?? '' ) === 'harbour' && ( $restored['grid_cells'][1]['style']['id'] ?? '' ) === 'café' && ( $restored['widgets'][0]['panels_info']['style']['id'] ?? '' ) === 'visiting-hours', 'Preserve fragment targets when recovering a portable layout.' );
 	$recovered = MirrorImport::read( $html )['panelsData'];
 	$expect( array( 0.2, 0.8 ) === array_column( $recovered['grid_cells'], 'weight' ), 'Recover real ratios after scaling flex values.' );
 	$previous = str_replace( array( ' data-weight="0.2"', ' data-weight="0.8"', 'flex:20 ', 'flex:80 ' ), array( '', '', 'flex:0.2 ', 'flex:0.8 ' ), $html );

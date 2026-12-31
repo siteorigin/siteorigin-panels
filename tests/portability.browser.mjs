@@ -50,6 +50,7 @@ const labels = [
 	'Bring binoculars.',
 	'Where the cliffs end',
 	'We saw dolphins.',
+	'Hout Bay',
 	'Nested note',
 	'Keep to the path.',
 	'Path open',
@@ -150,6 +151,30 @@ test(
 					});
 				}
 				const text = await content.textContent();
+				assert.equal(
+					await content.locator('#harbour').count(),
+					1,
+					'Missing row anchor in ' + state,
+				);
+				assert.equal(
+					await content.locator('#harbour b').filter({ hasText: 'Out' }).count(),
+					1,
+					'Missing formatted heading in ' + state,
+				);
+				assert.ok(!text.includes('[buttons]'), 'Unexpanded Hero link in ' + state);
+				const back = content.locator('a[href="#harbour"]');
+				assert.equal(await back.count(), 1, 'Missing Hero link in ' + state);
+				if (!pb || !wb) {
+					await back.click({ timeout: 5000 });
+					assert.equal(
+						await content.locator('#harbour:target').count(),
+						1,
+						'Broken jump in ' + state,
+					);
+					const portrait = content.locator('img[alt="Mia"]');
+					assert.equal(await portrait.count(), 1, 'Missing portrait in ' + state);
+					await portrait.evaluate((image) => image.decode());
+				}
 				for (const link of ['/sailings/', '/walks/']) {
 					assert.equal(
 						await content.locator('a[href$="' + link + '"]').count(),
