@@ -107,7 +107,24 @@ export function editorRecords(page) {
 		}, created.reverse());
 		assert.deepEqual(failures, [], 'Clean up temporary Site Editor records');
 	}
-	return { add, remove };
+	function restrictPattern(shared) {
+		assert.ok(created.includes(shared) && shared.type === 'wp_block');
+		assert.ok(Number.isSafeInteger(shared.id));
+		assert.equal(
+			cli(
+				'eval',
+				`
+					$post=get_post(${shared.id});
+					if(!$post || $post->post_type!=='wp_block' || $post->post_name!=='${shared.slug}')return;
+					update_post_meta($post->ID,'siteorigin_premium_meta',array('toggle_visibility'=>array('target'=>'content','action'=>'hide')));
+					echo 'hidden';
+				`,
+			),
+			'hidden',
+		);
+	}
+
+	return { add, remove, restrictPattern };
 }
 
 async function entityReady(page, record) {

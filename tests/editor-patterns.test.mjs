@@ -6,6 +6,7 @@ import {
 	orderForBlock,
 	ownedLayout,
 	pageContentRoot,
+	publicPattern,
 } from '../editor/block-order.ts';
 import {
 	commit,
@@ -643,4 +644,112 @@ test('Pattern overrides affect only supported bound fields in this instance and 
 	);
 	assert.equal(result.body, 'Custom title base/New alt original.jpg/Local');
 	assert.deepEqual(source, before);
+});
+
+test('A public pattern may include public text around a post-restricted reference', () => {
+	const parent = pattern(10, 'public');
+	const child = pattern(20, 'nested');
+	const omitted = pattern(20, 'direct');
+	const own = board('page');
+	const tree = [parent, own, omitted];
+	const contents = [paragraph('<p>Public guide</p>'), child, board('local')];
+	const approved = new Set([10]);
+	const reads = [];
+	const raw = serialize(tree);
+	const result = patternContent(
+		raw,
+		tree,
+		(id) => {
+			assert.equal(id, 'public', 'A restricted source must not enter serialization');
+			return contents;
+		},
+		serialize,
+		undefined,
+		undefined,
+		(ref) => {
+			reads.push(ref);
+			return approved.has(ref);
+		},
+	);
+	assert.deepEqual(reads, [10, 20]);
+	assert.deepEqual(result.ids, ['local', 'page']);
+	assert.deepEqual(result.positions, [-1, 0]);
+	assert.equal(result.body, serialize([contents[0], contents[2], own]));
+	assert.equal(result.expand(raw), result.body);
+	assert.equal(result.current(), true);
+	approved.add(20);
+	assert.equal(result.current(), false, 'Delayed access data can arrive without a block edit');
+	const visible = patternContent(
+		raw,
+		tree,
+		(id) => (id === 'public' ? contents : [board(id)]),
+		serialize,
+		undefined,
+		undefined,
+		(ref) => approved.has(ref),
+	);
+	assert.deepEqual(visible.ids, ['nested', 'local', 'page', 'direct']);
+	approved.delete(10);
+	assert.equal(visible.current(), false);
+});
+
+test('A withheld Layout-only pattern leaves ordinary native content available', () => {
+	const hidden = pattern(20, 'protected');
+	const visible = paragraph('<p>Public introduction</p>');
+	const tree = [visible, hidden];
+	const raw = serialize(tree);
+	const projection = patternContent(
+		raw,
+		tree,
+		() => assert.fail('Private children read'),
+		serialize,
+		undefined,
+		undefined,
+		() => false,
+	);
+	assert.deepEqual(projection.ids, []);
+	assert.equal(projection.expand(raw), visible.markup);
+	assert.equal(projection.withheld, true);
+	assert.equal(projection.current(), true);
+});
+
+test('A pattern needs a public source even while active and resolved records disagree', () => {
+	const visible = {
+		status: 'publish',
+		siteoriginPatternPublic: true,
+		siteoriginCanDetachLayout: false,
+	};
+	const privateCopy = { ...visible, siteoriginPatternPublic: false };
+	const eligible = (current, view, contains = true) =>
+		publicPattern(
+			{
+				hasEntityRecord: () => !!current,
+				getEditedEntityRecord: () => current,
+				hasFinishedResolution: (_name, args) => !!view && args.length === 4,
+				getEntityRecord: () => view,
+			},
+			23,
+			contains,
+		);
+	assert.equal(
+		eligible(visible),
+		true,
+		'Public text outside conditional children remains available',
+	);
+	assert.equal(eligible(undefined, visible), true);
+	assert.equal(eligible(visible, privateCopy), false);
+	assert.equal(eligible(privateCopy, visible), false);
+	assert.equal(eligible(visible, { ...visible, status: 'draft' }), false);
+	assert.equal(eligible({ ...visible, password: 'protected' }, visible), false);
+	assert.equal(eligible({ status: 'publish' }), false);
+	assert.equal(
+		eligible({ status: 'publish' }, undefined, false),
+		true,
+		'Ordinary native content',
+	);
+	assert.equal(
+		eligible({ status: 'publish', siteoriginCanDetachWidgets: false }, undefined, false),
+		false,
+	);
+	assert.equal(eligible(undefined), false);
 });

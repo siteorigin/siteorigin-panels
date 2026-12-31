@@ -16,6 +16,7 @@ import {
 	orderForBlock,
 	ownedLayout,
 	pageContentRoot,
+	publicPattern,
 	type LayoutOrders,
 } from './block-order.ts';
 import { editorView } from './extensions.ts';
@@ -338,6 +339,10 @@ function syncBlocks(force = false) {
 			(id: string) => blocks.getBlockName(id) === blockName,
 		);
 	const raw: string = all.length ? editor?.getEditedPostContent?.() || '' : '';
+	// Even a pattern two levels above a Layout can restrict the
+	// document. Find its owner from the loaded block tree, not raw text
+	// supplied by an analysis plugin. Ordinary posts skip this scan.
+	let owners: Set<number> | undefined;
 	const preview = patternContent(
 		raw,
 		tree || [],
@@ -351,9 +356,23 @@ function syncBlocks(force = false) {
 		},
 		blocks?.getSettings?.()?.__experimentalBlockBindingsSupportedAttributes,
 		(id) => orderForBlock(undefined, blocks, id, undefined, wp.data.select('core')),
+		(ref) => {
+			if (!owners) {
+				owners = new Set();
+				for (const id of all) {
+					for (const parent of blocks.getBlockParents(id)) {
+						if (blocks.getBlockName(parent) !== 'core/block') continue;
+						const owner = blocks.getBlockAttributes(parent)?.ref;
+						if (typeof owner === 'number') owners.add(owner);
+					}
+				}
+			}
+			return publicPattern(wp.data.select('core'), ref, owners.has(ref));
+		},
 	);
 	const body = preview?.body ?? raw;
-	if (!body.includes('wp:siteorigin-panels/layout-block')) return clearBlocks(postId);
+	if (!preview?.withheld && !body.includes('wp:siteorigin-panels/layout-block'))
+		return clearBlocks(postId);
 	const ids = preview?.ids ?? all.filter((id) => ownedLayout(blocks, id, root));
 	const previous = patterns?.body ?? lastContent;
 	const priorPositions = patterns?.positions;
@@ -420,14 +439,19 @@ export function installAnalysis() {
 	wp.hooks?.addAction('siteorigin.widgets.analysisUpdated', namespace, publish);
 	if (document.body.classList.contains('block-editor-page')) {
 		let scheduled = false;
-		wp.data.subscribe(() => {
+		function schedule() {
 			if (scheduled) return;
 			scheduled = true;
 			queueMicrotask(() => {
 				scheduled = false;
 				syncBlocks();
 			});
-		}, 'core/block-editor');
+		}
+		wp.data.subscribe(schedule, 'core/block-editor');
+		// A delayed entity response can arrive without a block change.
+		wp.data.subscribe(() => {
+			if (patterns?.observed) schedule();
+		}, 'core');
 		syncBlocks();
 	}
 }

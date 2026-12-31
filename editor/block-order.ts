@@ -19,6 +19,8 @@ type Store = {
 type Entity = {
 	siteoriginLayoutOrders?: LayoutOrders;
 	siteoriginCanDetachLayout?: boolean;
+	siteoriginPatternPublic?: boolean;
+	siteoriginCanDetachWidgets?: boolean;
 	status?: string;
 	password?: string;
 };
@@ -149,21 +151,53 @@ function ordersIn(record: Entity | undefined) {
 	if (Array.isArray(orders)) return orders;
 }
 
-function loadedRecord(core: Entities, key: EntityKey) {
+function editedRecord(core: Entities, key: EntityKey) {
 	// Before hasEntityRecord, the resolver still tracked template parts
 	// loaded by the parent edit component. Never initiate that lookup here.
 	const loaded =
 		core.hasEntityRecord?.(...key) ??
 		core.hasFinishedResolution?.('getEditedEntityRecord', key);
-	const current = loaded ? core.getEditedEntityRecord?.(...key) : undefined;
-	if (ordersIn(current) || current?.siteoriginCanDetachLayout !== undefined) return current;
+	return loaded ? core.getEditedEntityRecord?.(...key) : undefined;
+}
+
+function resolvedRecord(core: Entities, key: EntityKey) {
 	const view = [...key, { context: 'view' }] as [...EntityKey, { context: 'view' }];
 	if (core.hasFinishedResolution?.('getEntityRecord', view))
 		return core.getEntityRecord?.(...view);
 	// Older reusable blocks call the same selector without a context object.
 	if (!core.hasEntityRecord && core.hasFinishedResolution?.('getEntityRecord', key))
 		return core.getEntityRecord?.(...key);
-	return current;
+}
+
+function loadedRecord(core: Entities, key: EntityKey) {
+	const current = editedRecord(core, key);
+	if (ordersIn(current) || current?.siteoriginCanDetachLayout !== undefined) return current;
+	return resolvedRecord(core, key) ?? current;
+}
+
+/** The SEO provider gets public text. Honor a restriction in either the
+ * loaded or the edited record, even when the other copy predates it.
+ * A public parent can contain a protected reference, so its Detach
+ * decision does not determine whether to analyze its other children. */
+export function publicPattern(core: Entities, ref: number, containsLayout: boolean) {
+	const key: EntityKey = ['postType', 'wp_block', ref];
+	const edited = editedRecord(core, key);
+	const resolved = resolvedRecord(core, key);
+	let published = false;
+	let approved = !containsLayout;
+	for (const entry of [edited, resolved]) {
+		if (!entry) continue;
+		if (
+			(entry.status && entry.status !== 'publish') ||
+			entry.password ||
+			entry.siteoriginPatternPublic === false ||
+			entry.siteoriginCanDetachWidgets === false
+		)
+			return false;
+		if (entry.status === 'publish') published = true;
+		if (entry.siteoriginPatternPublic === true) approved = true;
+	}
+	return published && approved;
 }
 
 function matches(data: Data, order: LayoutOrder) {

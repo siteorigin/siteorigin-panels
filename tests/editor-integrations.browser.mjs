@@ -10,7 +10,10 @@ import './browser/editor-providers.mjs';
 import './browser/editor-custom-layouts.mjs';
 import './browser/editor-commerce.mjs';
 import './browser/editor-bundle-flush.mjs';
-import { checkPatternAnalysis } from './browser/editor-pattern-analysis.mjs';
+import {
+	checkPatternAnalysis,
+	checkPatternVisibility,
+} from './browser/editor-pattern-analysis.mjs';
 import {
 	addText,
 	apply,
@@ -28,6 +31,13 @@ import {
 	saveClassic,
 	textbox,
 } from './browser/editor-page.mjs';
+
+if (process.env.WP_TEST_PATTERN_POLICY === '1')
+	test(
+		'Search analysis follows the source audience inside another public pattern',
+		{ skip, timeout: 100000 },
+		checkPatternVisibility,
+	);
 
 if (process.env.WP_TEST_PATTERN_ANALYSIS === '1')
 	test(

@@ -142,11 +142,18 @@ export function patternContent(
 	serialize: (blocks: Block[]) => string,
 	supported: Record<string, string[]> = coreFields,
 	order?: (id: string) => LayoutOrder | undefined,
+	available?: (ref: number) => boolean,
 ) {
 	if (source.length > limit || !/<!--\s*wp:(?:core\/)?block(?=\s|\/)/.test(source)) return;
 	const ids: string[] = [];
 	const positions: (number | LayoutOrder)[] = [];
 	const watches = new Map<string, Block[]>();
+	const decisions = new Map<number, boolean>();
+	function permitted(ref: number) {
+		if (!available) return true;
+		if (!decisions.has(ref)) decisions.set(ref, available(ref));
+		return decisions.get(ref);
+	}
 	let remaining = limit - source.length;
 	let ordinal = 0;
 	function project(markup: string, items: Block[], ancestors: number[]) {
@@ -168,7 +175,13 @@ export function patternContent(
 				const slot = slots[edits.length];
 				if (!slot || slot.ref !== ref) throw Error('Pattern order');
 				let content = '';
-				if (!hidden && !slot.blocked && !ancestors.includes(ref) && ancestors.length < 24) {
+				if (
+					!hidden &&
+					!slot.blocked &&
+					!ancestors.includes(ref) &&
+					ancestors.length < 24 &&
+					permitted(ref)
+				) {
 					const list = children(block.clientId);
 					watches.set(block.clientId, list);
 					if (list.length) {
@@ -194,7 +207,12 @@ export function patternContent(
 			body,
 			ids,
 			positions,
+			observed: decisions.size,
+			withheld: Array.from(decisions.values()).includes(false),
 			current() {
+				// The pattern record can change before the controlled tree.
+				for (const [ref, approved] of decisions)
+					if (available?.(ref) !== approved) return false;
 				for (const [id, list] of watches) if (children(id) !== list) return false;
 				return true;
 			},

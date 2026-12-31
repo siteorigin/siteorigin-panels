@@ -90,11 +90,13 @@ try {
 		$route = '/wp/v2/' . $route;
 		$edit  = $read( $route, 'edit' );
 		$draft = $route === '/wp/v2/blocks/' . $pattern;
+		$expect( ( $edit['siteoriginPatternPublic'] ?? null ) === ( $draft ? false : null ), 'Publication decisions belong only to pattern source records.' );
 		$expect( ( $edit['siteoriginCanDetachLayout'] ?? null ) === ( $draft ? false : null ), 'A draft pattern must not detach. Pages have no pattern decision.' );
 		$expect( ( $edit['siteoriginLayoutOrders'] ?? null ) === $orders, 'Order belongs to a different entity at ' . $route );
 		$view = $read( $route, 'view' );
 		$hint = $route === '/wp/v2/blocks/' . $pattern && isset( $view['content']['raw'] ) ? $orders : null;
 		$expect( ( $view['siteoriginCanDetachLayout'] ?? null ) === ( $hint ? false : null ), 'Pattern status is available only with editable raw pattern content.' );
+		$expect( ! isset( $read( $route, 'edit', 'id,title' )['siteoriginPatternPublic'] ), 'A summary received publication metadata.' );
 		$expect( ! isset( $read( $route, 'edit', 'id,title' )['siteoriginCanDetachLayout'] ), 'No decision on summary responses.' );
 		$expect( ( $view['siteoriginLayoutOrders'] ?? null ) === $hint, 'Wrong order hints in a view response at ' . $route );
 		$expect( ! isset( $read( $route, 'view', 'id,title' )['siteoriginLayoutOrders'] ), 'A summary view received editor hints.' );
@@ -106,6 +108,7 @@ try {
 	};
 	$expect(
 		$raw( $pattern, 'view' ) === $fixture + array(
+			'siteoriginPatternPublic'   => false,
 			'siteoriginCanDetachLayout' => false,
 			'siteoriginLayoutOrders'    => array( $expected( 11, 'coast' ) ),
 		),
@@ -133,6 +136,7 @@ try {
 	);
 	$route = '/wp/v2/blocks/' . $visible;
 	$expect( ( $read( $route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === true, 'Unrestricted patterns can be detached.' );
+	$expect( ( $raw( $visible, 'view' )['siteoriginPatternPublic'] ?? null ) === true, 'An editable pattern view reports its publication.' );
 	$expect( ( $raw( $visible, 'view' )['siteoriginCanDetachLayout'] ?? null ) === true, 'A pattern editor can read the unrestricted decision.' );
 	$expect( ! isset( $raw( $visible, 'embed' )['siteoriginCanDetachLayout'] ), 'The pattern decision escaped an embed.' );
 	$wrapped     = $group( '<!-- wp:block {"ref":' . $visible . '} /-->' );
@@ -174,6 +178,8 @@ try {
 	update_post_meta( $visible, 'siteorigin_premium_meta', $rules );
 	$expect( ( $read( $route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'A saved visibility rule must keep the source reference.' );
 	$expect( ( $raw( $visible, 'view' )['siteoriginCanDetachLayout'] ?? null ) === false, 'Editable raw pattern views respect visibility.' );
+	$expect( ( $read( $outer_route, 'edit' )['siteoriginPatternPublic'] ?? null ) === true, 'A hidden inner reference must leave its public parent visible for analysis.' );
+	$expect( ( $read( $route, 'edit' )['siteoriginPatternPublic'] ?? null ) === false, 'A source document audience must suppress its own content.' );
 	$expect( ( $read( $outer_route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'An outer public pattern cannot approve detaching child content that has its own audience.' );
 	$expect( $decision( $plain . $wrapped ) === false, 'A direct public Layout must not permit detaching a restricted sibling pattern.' );
 	delete_post_meta( $visible, 'siteorigin_premium_meta' );
@@ -186,6 +192,7 @@ try {
 			'post_password' => 'Protected test pattern',
 		)
 	);
+	$expect( ( $raw( $visible, 'edit' )['siteoriginPatternPublic'] ?? null ) === false, 'A protected source must remain outside public analysis.' );
 	$expect( ( $raw( $visible, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'Password-protected patterns cannot detach.' );
 	$expect( $decision( $wrapped ) !== true, 'A password-protected descendant must not approve a copy.' );
 	$expect( $decision( $plain . $wrapped ) === false, 'A password-protected child with a neighboring Layout must not approve a copy.' );

@@ -246,22 +246,6 @@ export async function checkDetachedAudience(t) {
 	}
 }
 
-function restrictPattern(shared) {
-	assert.ok(Number.isSafeInteger(shared.id));
-	assert.equal(
-		cli(
-			'eval',
-			`
-					$post=get_post(${shared.id});
-					if(!$post || $post->post_type!=='wp_block' || $post->post_name!=='${shared.slug}')return;
-					update_post_meta($post->ID,'siteorigin_premium_meta',array('toggle_visibility'=>array('target'=>'content','action'=>'hide')));
-					echo 'hidden';
-				`,
-		),
-		'hidden',
-	);
-}
-
 export async function checkNestedDetach(t) {
 	localSite('');
 	const { page, fixture } = await setup(t);
@@ -272,7 +256,7 @@ export async function checkNestedDetach(t) {
 		const outerRaw = (await read(page, outer)).content.raw;
 		const titles = ['Sea wall east', 'Sea wall 4', 'Sea wall 0'];
 		for (const scenario of ['public', 'outer rule', 'inner rule']) {
-			if (scenario === 'inner rule') restrictPattern(child);
+			if (scenario === 'inner rule') fixture.restrictPattern(child);
 			// Changing the source's own rule can correctly remove its static
 			// preview. Compare against the source immediately before Detach.
 			const innerRaw = (await read(page, child)).content.raw;
@@ -342,7 +326,7 @@ export async function checkRetainedReference(t) {
 				'Coastal notes',
 				mixed ? siblings : [layout('High tide')],
 			);
-			if (!mixed) restrictPattern(shared);
+			if (!mixed) fixture.restrictPattern(shared);
 			const original = await read(page, shared);
 			assert.equal(original.siteoriginCanDetachLayout, mixed);
 			const host = await fixture.add('page', 'Low water', [

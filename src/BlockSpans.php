@@ -204,10 +204,12 @@ final class BlockSpans {
 			if ( ! $direct && ( ! $bounded || ! IndexPatterns::hasLayout( $body ) ) ) {
 				return $response;
 			}
-			// Native Detach discards the source pattern's post-level gates.
-			// Keep the rule itself private, including when Premium is inactive.
-			$response->data['siteoriginCanDetachLayout'] = $post->post_status === 'publish' && $post->post_password === '' &&
-				! Audience::document( $post->ID ) && ( ! $nested || ( $bounded && ! IndexPatterns::conditional( $body ) ) );
+			// A protected child can appear among public paragraphs. Search
+			// analysis follows only this source's own rule, then visits the
+			// children separately. Detach must respect both levels at once.
+			$public                                      = $post->post_status === 'publish' && $post->post_password === '' && ! Audience::document( $post->ID );
+			$response->data['siteoriginPatternPublic']   = $public;
+			$response->data['siteoriginCanDetachLayout'] = $public && ( ! $nested || ( $bounded && ! IndexPatterns::conditional( $body ) ) );
 			if ( ! $direct ) {
 				// A nested reference owns its own map shapes and key order.
 				return $response;
