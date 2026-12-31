@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T07:03:05+00:00\n"
+"POT-Creation-Date: 2026-12-31T07:07:39+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -240,7 +240,7 @@ msgstr ""
 
 #: src/builtins.php:99
 #: src/legacy-widgets.php:278
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "None"
 msgstr ""
 
@@ -249,7 +249,7 @@ msgstr ""
 #: src/Historic.php:67
 #: src/legacy-widgets.php:282
 #: src/loop-helper.php:17
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Title"
 msgstr ""
 
@@ -259,7 +259,7 @@ msgstr ""
 
 #: src/builtins.php:102
 #: src/Preferences.php:124
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Content"
 msgstr ""
 
@@ -278,13 +278,13 @@ msgstr ""
 
 #: src/builtins.php:225
 #: src/loop-helper.php:21
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Template"
 msgstr ""
 
 #: src/builtins.php:226
 #: src/loop-helper.php:22
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Title and excerpt"
 msgstr ""
 
@@ -294,13 +294,13 @@ msgid "Posts query"
 msgstr ""
 
 #: src/builtins.php:234
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Additional query arguments"
 msgstr ""
 
 #: src/builtins.php:248
 #: src/loop-helper.php:31
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Follow the more tag"
 msgstr ""
 
@@ -836,7 +836,7 @@ msgstr ""
 #: src/Settings.php:226
 #: src/Tools.php:25
 #: src/WidgetDialog.php:62
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Page Builder"
 msgstr ""
 
@@ -845,7 +845,7 @@ msgid "This post uses WordPress blocks. Its older Page Builder layout is still a
 msgstr ""
 
 #: src/Editor.php:130
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Review recovery options"
 msgstr ""
 
@@ -989,8 +989,8 @@ msgstr ""
 
 #: src/Historic.php:59
 #: src/Historic.php:95
-#: assets/editor.js:4
 #: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Link"
 msgstr ""
 
@@ -1010,7 +1010,7 @@ msgstr ""
 
 #: src/Historic.php:68
 #: src/Historic.php:94
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Image URL"
 msgstr ""
 
@@ -1069,9 +1069,9 @@ msgid "Gallery type"
 msgstr ""
 
 #: src/Historic.php:89
-#: assets/editor.js:2
-#: assets/editor.js:5
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:6
+#: assets/editor.js:8
 msgid "Columns"
 msgstr ""
 
@@ -1080,7 +1080,7 @@ msgid "Size"
 msgstr ""
 
 #: src/Historic.php:91
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Link to"
 msgstr ""
 
@@ -1094,7 +1094,7 @@ msgid "Poster"
 msgstr ""
 
 #: src/Historic.php:101
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Autoplay"
 msgstr ""
 
@@ -1136,7 +1136,7 @@ msgstr ""
 #: src/legacy-widgets.php:301
 #: src/StyleFields.php:116
 #: src/StyleFields.php:152
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Default"
 msgstr ""
 
@@ -1363,22 +1363,22 @@ msgid "Post type"
 msgstr ""
 
 #: src/legacy-widgets.php:271
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Posts per page"
 msgstr ""
 
 #: src/legacy-widgets.php:276
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Order by"
 msgstr ""
 
 #: src/legacy-widgets.php:279
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Post ID"
 msgstr ""
 
 #: src/legacy-widgets.php:280
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Author"
 msgstr ""
 
@@ -1391,42 +1391,42 @@ msgid "Modified"
 msgstr ""
 
 #: src/legacy-widgets.php:285
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Parent"
 msgstr ""
 
 #: src/legacy-widgets.php:286
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Random"
 msgstr ""
 
 #: src/legacy-widgets.php:287
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Comment count"
 msgstr ""
 
 #: src/legacy-widgets.php:288
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Menu order"
 msgstr ""
 
 #: src/legacy-widgets.php:292
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Order"
 msgstr ""
 
 #: src/legacy-widgets.php:294
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Descending"
 msgstr ""
 
 #: src/legacy-widgets.php:295
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Ascending"
 msgstr ""
 
 #: src/legacy-widgets.php:299
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Sticky posts"
 msgstr ""
 
@@ -1435,12 +1435,12 @@ msgid "Ignore sticky status"
 msgstr ""
 
 #: src/legacy-widgets.php:303
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Exclude sticky posts"
 msgstr ""
 
 #: src/legacy-widgets.php:304
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Only sticky posts"
 msgstr ""
 
@@ -1480,7 +1480,7 @@ msgid "Theme Defined Layouts"
 msgstr ""
 
 #: src/Library.php:331
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Untitled"
 msgstr ""
 
@@ -1639,7 +1639,7 @@ msgid "Preview could not store the unsaved layout. The saved page is unchanged."
 msgstr ""
 
 #: src/Preferences.php:12
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Post types"
 msgstr ""
 
@@ -1660,7 +1660,7 @@ msgid "Layout block opens in"
 msgstr ""
 
 #: src/Preferences.php:23
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Preview"
 msgstr ""
 
@@ -1878,7 +1878,7 @@ msgstr ""
 
 #: src/Preferences.php:116
 #: src/StyleFields.php:55
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Layout"
 msgstr ""
 
@@ -1895,7 +1895,7 @@ msgid "Page Builder settings"
 msgstr ""
 
 #: src/Preferences.php:216
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Search settings"
 msgstr ""
 
@@ -1912,7 +1912,7 @@ msgid "No matching settings. Try another search."
 msgstr ""
 
 #: src/Preferences.php:239
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Save changes"
 msgstr ""
 
@@ -2041,12 +2041,12 @@ msgid "Design"
 msgstr ""
 
 #: src/StyleFields.php:57
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Tablet"
 msgstr ""
 
 #: src/StyleFields.php:58
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Mobile"
 msgstr ""
 
@@ -2143,7 +2143,7 @@ msgid "Vertical alignment"
 msgstr ""
 
 #: src/StyleFields.php:164
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Auto"
 msgstr ""
 
@@ -2188,7 +2188,7 @@ msgid "Image description"
 msgstr ""
 
 #: src/StyleFields.php:197
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Image size"
 msgstr ""
 
@@ -2399,7 +2399,7 @@ msgstr ""
 
 #. translators: %d is the number of layout rows.
 #: src/Tools.php:227
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format,php-format
 msgid "%d row"
 msgid_plural "%d rows"
@@ -2408,7 +2408,7 @@ msgstr[1] ""
 
 #. translators: %d is the number of widgets.
 #: src/Tools.php:229
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format,php-format
 msgid "%d widget"
 msgid_plural "%d widgets"
@@ -2440,12 +2440,12 @@ msgid "Apply conversion"
 msgstr ""
 
 #: src/WidgetDialog.php:54
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "All widgets"
 msgstr ""
 
 #: src/WidgetDialog.php:61
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widgets Bundle"
 msgstr ""
 
@@ -2480,7 +2480,7 @@ msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Layouts"
 msgstr ""
 
@@ -2515,7 +2515,7 @@ msgid "Dismiss"
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Loading…"
 msgstr ""
 
@@ -2524,19 +2524,19 @@ msgid "An extension could not load its controls. Your layout is unchanged."
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:2
-#: assets/editor.js:4
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:5
+#: assets/editor.js:8
 msgid "Cancel"
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Duplicate widget"
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Duplicate row"
 msgstr ""
 
@@ -2545,12 +2545,12 @@ msgid "Create a copy with these settings. The original stays unchanged."
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Delete widget"
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Delete row"
 msgstr ""
 
@@ -2563,7 +2563,7 @@ msgid "Delete this row and all its widgets?"
 msgstr ""
 
 #: assets/editor.js:1
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Delete"
 msgstr ""
 
@@ -2632,7 +2632,7 @@ msgid "Page Builder accepts clipboard items up to 16 MiB."
 msgstr ""
 
 #: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Edit widget"
 msgstr ""
 
@@ -2640,1820 +2640,1820 @@ msgstr ""
 msgid "This layout could not be read."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "More options"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Widget Options"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:5
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:6
+#: assets/editor.js:8
 msgid "Move up"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:5
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:6
+#: assets/editor.js:8
 msgid "Move down"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "The available layout controls could not be loaded."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "This widget is unavailable. Its saved settings have been kept."
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Loading widget settings…"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Retry"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Move row"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Use selection"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "The media library could not be opened."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Replace image"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Choose image"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:5
+#: assets/editor.js:3
+#: assets/editor.js:6
 msgid "Remove image"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "The style controls could not be loaded."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Loading style controls…"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Replace video"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Choose video"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Remove selected video"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "External video URL"
 msgstr ""
 
 #. translators: %s: Color field label. Opens the color picker.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Pick %s"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Inherit"
 msgstr ""
 
 #. translators: %s: Color field label. Removes the selected color.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Clear %s"
 msgstr ""
 
 #. translators: %s: Color field label.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Palette for %s"
 msgstr ""
 
 #. translators: 1: Color name or value. 2: Color field label.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Use %1$s for %2$s"
 msgstr ""
 
 #. translators: %s: Name of the measurement setting.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "%s unit"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "No settings match your search."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Reset styles"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Reset styles?"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Restore the defaults for all editable settings, including tablet and mobile styles? Hidden fields and settings from unavailable extensions will be kept."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Equal"
 msgstr ""
 
 #. translators: 1 and 2: Numbers of two adjacent columns.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Resize columns %1$d and %2$d"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Edit row"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Add row"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Apply and save"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Apply changes"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Row settings"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Row styles"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Column styles"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Remove a column"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Number of columns"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Add a column"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Widgets in removed columns move to the last remaining column. Styles on removed columns will be discarded."
 msgstr ""
 
 #. translators: 1: Column name. 2: Column width as a percentage.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Edit %1$s styles, %2$s%%"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Edit column styles"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Drag a divider or use its arrow keys. Select a column to change its styles."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Exact widths and ratios"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Ratio"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Reverse ratio"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Apply ratio"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Row label"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Optional"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Label color"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "No color"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Choose column"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Discard changes to this row?"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Keep editing"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Discard changes"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 msgid "Changes made in this dialog have not been applied yet."
 msgstr ""
 
 #. translators: %d: Column number within the row.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Column %d styles"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Discard changes to this column?"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Add widget below…"
 msgstr ""
 
 #. translators: %s: Widget type to insert below the current widget.
-#: assets/editor.js:2
+#: assets/editor.js:3
 #, js-format
 msgid "Add %s below"
 msgstr ""
 
 #. translators: %s: Widget type.
-#: assets/editor.js:2
-#: assets/editor.js:7
+#: assets/editor.js:3
+#: assets/editor.js:8
 #, js-format
 msgid "Add %s"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Continue"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Apply this action to the selected content?"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Undo block change"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Redo block change"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "This block needs the full WordPress editor. Your widget has not changed."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Block editor"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Blocks"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Markup"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "The visual editor cannot keep all of this widget’s settings. You can still edit its original block markup."
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Block markup"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:5
+#: assets/editor.js:3
+#: assets/editor.js:6
 msgid "Bold"
 msgstr ""
 
-#: assets/editor.js:2
-#: assets/editor.js:5
+#: assets/editor.js:3
+#: assets/editor.js:6
 msgid "Italic"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Strikethrough"
 msgstr ""
 
-#: assets/editor.js:2
+#: assets/editor.js:3
 msgid "Inline code"
 msgstr ""
 
-#: assets/editor.js:4
+#: assets/editor.js:5
 msgid "Text formatting"
 msgstr ""
 
-#: assets/editor.js:4
+#: assets/editor.js:5
 msgid "Unlink"
 msgstr ""
 
-#: assets/editor.js:4
 #: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Link URL"
 msgstr ""
 
-#: assets/editor.js:4
+#: assets/editor.js:5
 msgid "Apply link"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "The clipboard has no plain text to paste. Your text is unchanged."
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Text editor"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Visual"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "HTML"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "This text includes markup best edited in HTML. Your original formatting is preserved."
 msgstr ""
 
 #. translators: %d: WordPress attachment ID.
-#: assets/editor.js:5
+#: assets/editor.js:6
 #, js-format
 msgid "Attachment %d"
 msgstr ""
 
-#: assets/editor.js:5
-#: assets/editor.js:7
+#: assets/editor.js:6
+#: assets/editor.js:8
 msgid "Previous"
 msgstr ""
 
-#: assets/editor.js:5
-#: assets/editor.js:7
+#: assets/editor.js:6
+#: assets/editor.js:8
 msgid "Next"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Thumbnail"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Medium"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Large"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Full size"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Custom"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Media file"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Attachment page"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Custom URL"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Select images"
 msgstr ""
 
 #. translators: %d: Number of media items selected.
-#: assets/editor.js:5
+#: assets/editor.js:6
 #, js-format
 msgid "%d selected"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Clear"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Random order"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Alternative text"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Caption"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Width"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Height"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Open link in a new tab"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Advanced image settings"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Image title attribute"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Image CSS classes"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Link CSS classes"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Link relationship"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Loop"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Preload"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Metadata"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Alternative sources"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Video tracks (HTML)"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Choose media"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Remove media"
 msgstr ""
 
-#: assets/editor.js:5
+#: assets/editor.js:6
 msgid "Media URL"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "List"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Add media"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Text"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Automatically add paragraphs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Preview width"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Desktop"
 msgstr ""
 
 #. translators: 1: Preview width in pixels. 2: Zoom percentage.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%1$d px · %2$d%%"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The preview is taking longer than expected. You can continue editing."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The preview returned an unexpected response."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Layout preview"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Open the WordPress preview to view embedded media."
 msgstr ""
 
 #. translators: 1: Widget number. 2: Widget label.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Edit widget %1$d · %2$s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Preparing preview…"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Updating preview…"
 msgstr ""
 
 #. translators: 1: Selection action. 2: Search result title.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%1$s %2$s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "No matches found."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "All public types"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "All searchable types"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The saved query uses a custom format. Its original value will be preserved."
 msgstr ""
 
 #. translators: %s: List of query parameters with complex values.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Advanced rules are preserved as supplied for %s."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Enter −1 to show every matching post."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Site default"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Skip posts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Publish date"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Last modified"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Slug"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Order of included posts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Custom field text"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Custom field number"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Custom field key"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Show first"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Keep normal order"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Search keywords"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Include or exclude posts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Find posts by title"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Include"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Exclude"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Included post IDs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Excluded post IDs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Separate IDs with commas. When you include specific posts, other posts are hidden."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Categories, tags and authors"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Taxonomy"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Match terms"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Any term"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Every term"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Find terms"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Select"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Taxonomy terms"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use comma-separated taxonomy and slug pairs, such as category:news,post_tag:music."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Find authors"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Author IDs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Author slug"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Advanced query settings"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Parent post ID"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Category filter"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Included category IDs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Excluded category IDs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Included tag IDs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Excluded tag IDs"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Category slug"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Tag slug"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Custom field value"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Year"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Month number"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Day of month"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "These arguments override matching fields above."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Recent"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Recommended"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Add widget"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Search widgets"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget group"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "No matching widgets. Try a different search or group."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The widget could not be saved. Check its settings."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Could not validate this widget."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Applying…"
 msgstr ""
 
 #. translators: %s: Name of the row or widget to edit.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Edit %s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Close"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Stop waiting"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Choose another widget"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Previous widget"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Apply changes and edit the previous widget"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Next widget"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Apply changes and edit the next widget"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget settings"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Styles"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Label"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This widget is read-only."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget label"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget preview"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Discard widget changes?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Hide on all devices"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Hide on desktop"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Hide on tablets"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Hide on phones"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Hide for signed-in visitors"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Hide for signed-out visitors"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "User role rules"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Schedule"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Visibility settings"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "No rows in this template."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "One column"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Two columns"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Narrow left"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Narrow right"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Three columns"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Four columns"
 msgstr ""
 
 #. translators: %d is the number of equal-width columns in the available row layout.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%d column"
 msgid_plural "%d columns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Choose columns for your first row"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Custom row"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use existing content"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Move column…"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Duplicate column"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Copy column"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Paste"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Delete column"
 msgstr ""
 
 #. translators: %s: Row or column name in the delete dialog.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%s and all its widgets"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget unavailable"
 msgstr ""
 
 #. translators: 1: New widget position. 2: Total widgets in this column.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Moved widget to position %1$d of %2$d"
 msgstr ""
 
 #. translators: %s: Name of the item to move.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Move %s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Drag or use the up and down arrow keys"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Read-only widget"
 msgstr ""
 
 #. translators: %s: Row or widget name.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%s actions"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget styles"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Move to…"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Duplicate"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Copy"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Paste below"
 msgstr ""
 
 #. translators: 1: New row position. 2: Total rows in the layout.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Moved row to position %1$d of %2$d"
 msgstr ""
 
 #. translators: %s: Name of the item being styled.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Styles for %s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Move row to…"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Copy row"
 msgstr ""
 
 #. translators: %s: Name of the item being styled.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Edit %s styles"
 msgstr ""
 
 #. translators: 1: Row name. 2: Column name.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%1$s, %2$s actions"
 msgstr ""
 
 #. translators: 1: Row name. 2: Column name.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Add widget to %1$s, %2$s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Resize columns"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Add columns"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "At the start"
 msgstr ""
 
 #. translators: %s: Item preceding the insertion point.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "After %s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Position"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Destination"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "New row at the end"
 msgstr ""
 
 #. translators: %s: Name of the row losing its last column.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%s will keep one empty column."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Move column"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Move widget"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Move"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Layout block"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Keep a copy in this layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The original row will keep one empty column."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use WordPress Undo to restore both layouts together."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The layouts could not be updated together. Check both layouts and try again."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Starter layouts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "No matching layouts."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Filter this page"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Category"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "All categories"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Niches"
 msgstr ""
 
 #. translators: %d is the number of layouts visible on the current results page.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "%d layout on this page"
 msgid_plural "%d layouts on this page"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Clear filters"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The layout list could not be read."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Finding layouts…"
 msgstr ""
 
 #. translators: 1: Current page number. 2: Total number of pages.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Page %1$d of %2$d"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "No matching layouts found."
 msgstr ""
 
 #. translators: %s: Layout name.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Preview %s in a new tab"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The directory preference could not be saved."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Saved and starter layouts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Browse layouts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Search layouts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Browse"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Search"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Online layout searches use the selected directory."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Allow this site to contact the online layout directory for listings and search results. This preference applies to your account. You can turn it off here."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Disable online layouts"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Enable and browse"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Import file"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Choose a JSON file smaller than 16 MB."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Export layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Replace layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Insert"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Layout source"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Library"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Clipboard"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Choose another"
 msgstr ""
 
 #. translators: %d: Number of widgets in the column.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Column with %d widget"
 msgid_plural "Column with %d widgets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Insertion position"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Insert before"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Insert after"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Replace"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Inserting rows keeps the current layout settings. Choose Replace to use the imported layout settings."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Replace the current layout, including all rows and widgets."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Drop a Page Builder JSON file here"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Choose file"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use the last item copied in this editor"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Clear saved copy"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Review the Page Builder 2 clipboard"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Clipboard access is unavailable. Paste the data into the field below."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Read device clipboard"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Paste a copied row, column, widget or layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Review before inserting"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "History"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Restore"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Current"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Original"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The layout was empty at this point."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Keep the Block widget for live content such as the latest posts. A static HTML copy cannot update automatically."
 msgstr ""
 
 #. translators: 1: Row count with label. 2: Widget count with label.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Review %1$s and %2$s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Empty column"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This page already includes a SiteOrigin Layout block. Edit it in the block editor to keep its settings and surrounding content."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The WordPress Block widget is unavailable here. Use the block editor to keep all the blocks on this page."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Review conversion options"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The recovered layout is incomplete."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use the existing content?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Import layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Import content"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Choose how to import this page."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Keep the original HTML together"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Place all the WordPress content in a single widget."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Recover rows and widgets"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Rebuild the layout from the settings found in the HTML. Review it before saving."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The existing WordPress content will become a single widget. Review it before saving the page."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Checking the HTML for a layout…"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Try again"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "No complete layout was found. Keep the HTML together to preserve the page."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This layout could not be opened safely."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The saved layout is unchanged. Download a copy before repairing any missing rows, columns or widget references."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Download original data"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This layout includes nested widgets that were hidden in older versions. Their data is preserved."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The structure of this nested layout is locked."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Recover hidden widgets in a separate draft under Tools → Page Builder."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Conversion stopped. Check the layout’s visibility and editing permissions."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The layout changed. Reopen the settings to continue."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This change is restricted by the layout template."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Redo"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Undo"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Change layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Restore recovery copy"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The copy does not match this layout. Download it to keep a copy of your work."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget pasted"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Copied to the clipboard."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Copied for this tab. Choose Paste on another page to use it."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Copied in this editor. Choose Paste to use it."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The WordPress editor is empty."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Style column"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Widget applied. Use WordPress to finish saving."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Restore layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Restored the selected layout."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Paste row"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Paste column"
 msgstr ""
 
 #. translators: %s: Item or group of items to delete.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Delete %s?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use Undo or History to restore the deleted content."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Import existing content"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Convert to a Layout block?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Return to the classic editor?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Prepare conversion"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Your next page save will move this layout into the WordPress block editor. The original will be backed up."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Your next page save will replace the layout with a readable HTML copy. Dynamic features and some styles will no longer be editable."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Download a backup"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Copy layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Convert to Layout block"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Return to classic editor"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Convert to WordPress blocks"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Layout tools"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Live editor"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "More layout actions"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This layout could not be read. Your existing layout has not changed."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Save this page to open it in the block editor."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Save this page to switch to HTML."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Cancel conversion"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Changes saved."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Edit layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Toggle editing panel"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Fit preview to window"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Saving…"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Convert to WordPress blocks?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Convert to blocks"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Convert rows to Columns and use native blocks where possible. Complex widgets may stay in SiteOrigin blocks. Some styles may change. Review the result and use Undo to return."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Checking image sizes in the Media Library…"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Some images could not be found in the Media Library. Their widgets will stay in SiteOrigin blocks."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use WordPress’s Update button to finish saving widgets."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Use WordPress’s page controls to finish saving this post."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "WordPress could not save this post. Review the page notices and try again."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Preview layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "SiteOrigin Layout"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Layout history"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Open live editor"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This page uses WordPress blocks. You can recover an older Page Builder layout in a separate draft."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "View recovery options"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Arrange rows, columns and widgets in a responsive layout."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Grid"
 msgstr ""
 
 #. translators: %s: Local time when the recovery copy was saved.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "Recovery copy saved at %s"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The page or its recovery copy changed elsewhere. Download your layout before reloading this page."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Page Builder could not save a recovery copy. Save this page to keep your work."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Check again"
 msgstr ""
 
 #. translators: %s: Local date and time of the recovery copy.
-#: assets/editor.js:7
+#: assets/editor.js:8
 #, js-format
 msgid "An unsaved layout is available from %s."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This page has changed since then."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Recovery is paused until you restore or discard this copy."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The copy could not be discarded. Please try again."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Download copy"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Discard copy"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Replace the current layout?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "The page changed after this copy was saved. Restoring it replaces the layout in the editor and may undo newer edits."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Restoring this copy replaces the content currently in the editor."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Review the result before saving the page."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Discard the recovery copy?"
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This permanently deletes the recovery copy. The content in the editor stays as it is."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Close the live editor and use the page save controls to save your changes."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "This page has WordPress content. Choose how to start before editing it with Page Builder. The original content will be backed up on save."
 msgstr ""
 
-#: assets/editor.js:7
+#: assets/editor.js:8
 msgid "Start with an empty layout"
 msgstr ""
 
