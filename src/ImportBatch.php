@@ -7,6 +7,7 @@ final class ImportBatch {
 	private $site;
 	private $user;
 	private $new   = array();
+	private $added = array();
 	private $posts = array();
 	private $files = array();
 	private $urls  = array();
@@ -53,7 +54,7 @@ final class ImportBatch {
 
 	public function added( $id ) {
 		if ( $this->current() ) {
-			$this->new[ $id ] = 'attachment';
+			$this->added[ $id ] = count( $this->added ) + 1;
 		}
 	}
 
@@ -69,6 +70,7 @@ final class ImportBatch {
 		$this->posts[ $id ] = array();
 		if ( is_string( $body ) && ( Sources::hasLayout( $body ) || false !== strpos( $body, 'wp:sowb/' ) ) ) {
 			$this->posts[ $id ]['body'] = $body;
+			$this->posts[ $id ]['seen'] = count( $this->added );
 		}
 	}
 
@@ -85,7 +87,7 @@ final class ImportBatch {
 		if ( $from && $to && 'attachment' === ( $item['post_type'] ?? null ) && $this->current() ) {
 			$previous             = $this->files[ $from ] ?? $to;
 			$this->files[ $from ] = $previous === $to ? $to : 0;
-			if ( 'attachment' === ( $this->new[ $to ] ?? null ) ) {
+			if ( isset( $this->added[ $to ] ) ) {
 				$this->urls[ $from ] = array( $item['attachment_url'] ?? '', $item['guid'] ?? '' );
 			}
 		}
@@ -99,6 +101,7 @@ final class ImportBatch {
 		}
 		$ids  = array();
 		$urls = array();
+		$kept = array();
 		foreach ( $this->files as $old => $id ) {
 			$file = $id ? get_post( $id ) : null;
 			if ( ! $file || 'attachment' !== $file->post_type || in_array( $file->post_status, array( 'trash', 'auto-draft' ), true ) || ! current_user_can( 'read_post', $id ) ) {
@@ -106,6 +109,8 @@ final class ImportBatch {
 			}
 			if ( $id !== $old ) {
 				$ids[ $old ] = $id;
+			} elseif ( isset( $this->added[ $id ] ) ) {
+				$kept[ $id ] = $this->added[ $id ];
 			}
 			foreach ( $this->urls[ $old ] ?? array() as $key => $url ) {
 				if ( is_string( $url ) && preg_match( '~^https?://~i', $url ) && '' !== $file->guid ) {
@@ -119,23 +124,28 @@ final class ImportBatch {
 				}
 			}
 		}
-		if ( $ids ) {
+		if ( $ids || $kept ) {
 			foreach ( $this->posts as $id => $record ) {
-				if ( $record && $this->current() && current_user_can( 'edit_post', $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
-					$this->apply( $id, $record, $ids, $urls );
+				$seen  = $record['seen'] ?? count( $this->added );
+				$later = $kept && $seen < count( $this->added ) ? static function ( $source ) use ( $kept, $seen ) {
+					return ( $kept[ $source ] ?? 0 ) > $seen;
+				} : null;
+				if ( $record && ( $ids || $later ) && $this->current() && current_user_can( 'edit_post', $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ) ) {
+					$this->apply( $id, $record, $ids, $urls, $later );
 				}
 			}
 		}
 	}
 
-	private function apply( int $id, array $record, array $ids, array $urls ) {
+	private function apply( int $id, array $record, array $ids, array $urls, $later ) {
 		$post = get_post( $id );
 		if ( ! $post || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
 			return;
 		}
-		$before = Documents::read( $id );
-		$layout = $before['layout'];
-		$body   = $before['content'];
+		$before  = Documents::read( $id );
+		$layout  = $before['layout'];
+		$body    = $before['content'];
+		$refresh = false;
 		if ( isset( $record['classic'] ) ) {
 			if ( 1 !== count( get_post_meta( $id, 'panels_data' ) ) || hash( 'sha256', serialize( $layout ) ) !== $record['classic'] ) {
 				return;
@@ -148,15 +158,25 @@ final class ImportBatch {
 				return;
 			}
 			try {
-				$body = ImportedMedia::blocks( $body, $ids );
+				$body = ImportedMedia::blocks( $body, $ids, $later, $refresh );
 			} catch ( \InvalidArgumentException $error ) {
 				return;
 			}
 		}
-		if ( ( $layout === $before['layout'] && $body === $before['content'] ) ||
+		if ( ( ! $refresh && $layout === $before['layout'] && $body === $before['content'] ) ||
 			! $this->current() || ! LayoutValues::sameStored( $before, Documents::read( $id ) ) ) {
 			return;
 		}
-		Documents::write( $id, '' === $layout ? null : $layout, $body === $before['content'] ? null : $body );
+		$changed = $body !== $before['content'];
+		$result  = Documents::write( $id, '' === $layout ? null : $layout, $changed ? $body : null );
+		if ( $refresh && ! $changed && ! is_wp_error( $result ) && $this->current() && current_user_can( 'edit_post', $id ) &&
+			$body === get_post_field( 'post_content', $id, 'raw' ) && ! EditContext::lockError( $id ) ) {
+			// A standalone widget may need a new copy without changing its settings.
+			Admin::single()->with_save_guard(
+				static function () use ( $id, $body ) {
+					return ReviewedContent::update( $id, $body );
+				}
+			);
+		}
 	}
 }

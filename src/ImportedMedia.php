@@ -11,8 +11,11 @@ final class ImportedMedia {
 		ImportBatch::begin();
 	}
 
-	private static function selection( $value, array $ids ) {
+	private static function selection( $value, array $ids, $observe = null ) {
 		$source = MediaCache::id( $value );
+		if ( $source && $observe ) {
+			$observe( $source );
+		}
 		$target = $source ? MediaCache::id( $ids[ $source ] ?? null ) : 0;
 		if ( ! $target || $target === $source ) {
 			return $value;
@@ -20,6 +23,7 @@ final class ImportedMedia {
 		return is_string( $value ) ? (string) $target : $target;
 	}
 
+	/** The portable copy never embeds background images. Only the selector can change. */
 	private static function style( array $item, array $ids ): array {
 		if ( is_array( $item['style'] ?? null ) && isset( $item['style']['background_image_attachment'] ) ) {
 			$item['style']['background_image_attachment'] = self::selection( $item['style']['background_image_attachment'], $ids );
@@ -28,12 +32,12 @@ final class ImportedMedia {
 	}
 
 	/** Keep JSON wrappers in legacy Layout Builder instances, including map types. */
-	public static function stored( $value, array $ids ) {
+	public static function stored( $value, array $ids, $observe = null ) {
 		$layout = Layout::decode( $value );
 		if ( ! $layout ) {
 			return $value;
 		}
-		$next = self::layout( $layout, $ids );
+		$next = self::layout( $layout, $ids, $observe );
 		if ( $layout === $next ) {
 			return $value;
 		}
@@ -57,8 +61,8 @@ final class ImportedMedia {
 	}
 
 	/** The same visitor handles an inner Layout Builder in a Bundle repeater. */
-	public static function layout( array $layout, array $ids ): array {
-		if ( ! $ids || self::$depth >= 32 || ! is_array( $layout['grids'] ?? null ) || ! is_array( $layout['grid_cells'] ?? null ) ) {
+	public static function layout( array $layout, array $ids, $observe = null ): array {
+		if ( ( ! $ids && ! $observe ) || self::$depth >= 32 || ! is_array( $layout['grids'] ?? null ) || ! is_array( $layout['grid_cells'] ?? null ) ) {
 			return $layout;
 		}
 		++self::$depth;
@@ -73,7 +77,7 @@ final class ImportedMedia {
 			if ( is_array( $layout['widgets'] ?? null ) ) {
 				foreach ( $layout['widgets'] as $index => $widget ) {
 					if ( is_array( $widget ) ) {
-						$layout['widgets'][ $index ] = self::widget( $widget, $ids );
+						$layout['widgets'][ $index ] = self::widget( $widget, $ids, $observe );
 					}
 				}
 			}
@@ -83,7 +87,7 @@ final class ImportedMedia {
 		}
 	}
 
-	private static function widget( array $widget, array $ids ): array {
+	private static function widget( array $widget, array $ids, $observe = null ): array {
 		$key = isset( $widget['panels_info'] ) ? 'panels_info' : 'info';
 		if ( ! is_array( $widget[ $key ] ?? null ) ) {
 			return $widget;
@@ -92,7 +96,7 @@ final class ImportedMedia {
 		$class          = Layout::widgetClass( $widget[ $key ]['class'] ?? null );
 		if ( Layout::isBuilderWidget( $class ) ) {
 			if ( isset( $widget['panels_data'] ) ) {
-				$widget['panels_data'] = self::stored( $widget['panels_data'], $ids );
+				$widget['panels_data'] = self::stored( $widget['panels_data'], $ids, $observe );
 			}
 			return $widget;
 		}
@@ -101,47 +105,57 @@ final class ImportedMedia {
 			case 'WP_Widget_Media_Audio':
 			case 'WP_Widget_Media_Video':
 				if ( isset( $widget['attachment_id'] ) ) {
-					$widget['attachment_id'] = self::selection( $widget['attachment_id'], $ids );
+					$widget['attachment_id'] = self::selection( $widget['attachment_id'], $ids, $observe );
 				}
 				break;
 			case 'WP_Widget_Media_Gallery':
 				if ( is_array( $widget['ids'] ?? null ) ) {
 					foreach ( $widget['ids'] as $index => $value ) {
-						$widget['ids'][ $index ] = self::selection( $value, $ids );
+						$widget['ids'][ $index ] = self::selection( $value, $ids, $observe );
 					}
 				}
 				break;
 			default:
 				if ( is_callable( array( BundleMedia::class, 'instance' ) ) ) {
-					return BundleMedia::instance( $class, $widget, $ids );
+					return BundleMedia::instance( $class, $widget, $ids, $observe );
 				}
 				// Page Builder can be upgraded before the original Bundle.
 				if ( 'SiteOrigin_Widget_Image_Widget' === $class && isset( $widget['image'] ) ) {
-					$widget['image'] = self::selection( $widget['image'], $ids );
+					$widget['image'] = self::selection( $widget['image'], $ids, $observe );
 				}
 		}
 		return $widget;
 	}
 
-	private static function visit( array $blocks, array $ids ): array {
+	private static function visit( array $blocks, array $ids, $isLate ): array {
 		foreach ( $blocks as $index => $block ) {
+			$visible = $isLate && ! Audience::blockRestricted( $block['attrs'] ?? null ) ? $isLate : null;
 			if ( Editor::BLOCK === ( $block['blockName'] ?? null ) ) {
 				if ( isset( $block['attrs']['panelsData'] ) ) {
-					$blocks[ $index ]['attrs']['panelsData'] = self::stored( $block['attrs']['panelsData'], $ids );
+					$late                                    = false;
+					$observe                                 = $visible ? static function ( $source ) use ( $visible, &$late ) {
+						$late = $late || $visible( $source );
+					} : null;
+					$blocks[ $index ]['attrs']['panelsData'] = self::stored( $block['attrs']['panelsData'], $ids, $observe );
+					if ( $late ) {
+						// Invalidate only this block's generated copy. The normal save
+						// runs after all media exists and still enforces parent visibility.
+						unset( $blocks[ $index ]['attrs']['contentPreview'] );
+					}
 				}
 			} elseif ( ! empty( $block['innerBlocks'] ) ) {
-				$blocks[ $index ]['innerBlocks'] = self::visit( $block['innerBlocks'], $ids );
+				$blocks[ $index ]['innerBlocks'] = self::visit( $block['innerBlocks'], $ids, $visible );
 			}
 		}
 		return $blocks;
 	}
 
-	public static function blocks( string $body, array $ids ): string {
+	public static function blocks( string $body, array $ids, $isLate = null, &$refresh = false ): string {
 		if ( Sources::hasLayout( $body ) ) {
 			$blocks = parse_blocks( $body );
-			$body   = BlockSpans::rewrite( $body, $blocks, self::visit( $blocks, $ids ) );
+			$body   = BlockSpans::rewrite( $body, $blocks, self::visit( $blocks, $ids, $isLate ) );
 		}
 		return false !== strpos( $body, 'wp:sowb/' ) && is_callable( array( BundleMedia::class, 'blocks' ) )
-			? BundleMedia::blocks( $body, $ids ) : $body;
+			? BundleMedia::blocks( $body, $ids, $isLate, $refresh ) : $body;
 	}
 }

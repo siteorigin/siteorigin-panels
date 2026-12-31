@@ -170,6 +170,69 @@ return static function ( callable $expect, callable $insert, callable $block, ar
 		$expect( 0 === strpos( $saved, $before ) && substr( $saved, -strlen( $after ) ) === $after, 'Do not reserialize surrounding paragraphs.' );
 		$expect( $before . $after === get_post_field( 'post_content', $updated, 'raw' ), 'Honor a later block edit.' );
 		$expect( 'private' === get_post_status( $gutenberg ), 'Keep the original audience.' );
+		// Reserve and release a local ID. The importer is free to use it again
+		// after the post with the reference has already been processed.
+		$free = $makeFile( 'reserved-bay' );
+		$expect( wp_delete_attachment( $free, true ) instanceof WP_Post, 'Release a fixture attachment number.' );
+		array_pop( $attachments );
+		$pending            = $layout;
+		$pending['widgets'] = array(
+			$widget(
+				'WP_Widget_Media_Gallery',
+				array(
+					'ids'  => array( $free ),
+					'size' => 'full',
+				)
+			),
+		);
+		$pending['grids'][0]['style']['background_image_attachment'] = (string) $free;
+		$source               = $before . $block( $pending ) . $after;
+		$onlyStyle            = $pending;
+		$onlyStyle['widgets'] = $layout['widgets'];
+		ImportedMedia::register();
+		$first     = $insert( $source );
+		$hidden    = $insert( get_comment_delimited_block_content( 'core/group', array( 'metadata' => array( 'blockVisibility' => false ) ), $source ) );
+		$unrelated = $insert( $block( $onlyStyle ) );
+		$expect( false === strpos( get_post_field( 'post_content', $first, 'raw' ), '<img ' ), 'The early copy has no file yet.' );
+		$image = wp_upload_bits( 'late-import-photo.png', null, file_get_contents( ABSPATH . WPINC . '/images/media/default.png' ) );
+		$expect( ! $image['error'], 'Prepare the late image.' );
+		$actual = wp_insert_attachment(
+			array(
+				'import_id'      => $free,
+				'post_title'     => 'Late photo',
+				'post_mime_type' => 'image/png',
+				'post_status'    => 'inherit',
+				'guid'           => $image['url'],
+			),
+			$image['file']
+		);
+		if ( ! $actual ) {
+			wp_delete_file( $image['file'] );
+			throw new RuntimeException( 'Unable to add the late photo.' );
+		}
+		$attachments[] = $actual;
+		$expect( $actual === $free, 'Simulate an unchanged source ID.' );
+		wp_update_attachment_metadata( $actual, wp_generate_attachment_metadata( $actual, $image['file'] ) );
+		$match( $actual, $actual );
+		$last   = $insert( $source );
+		$writes = array();
+		$track  = static function ( $id ) use ( &$writes, $first, $last, $hidden, $unrelated ) {
+			if ( in_array( $id, array( $first, $last, $hidden, $unrelated ), true ) ) {
+				$writes[] = $id;
+			}
+		};
+		add_action( 'pre_post_update', $track );
+		try {
+			do_action( 'import_end' );
+		} finally {
+			remove_action( 'pre_post_update', $track );
+		}
+		$expect( array( $first ) === $writes, 'Refresh the early block exactly once and leave later, hidden and background-only blocks alone.' );
+		foreach ( array( $first, $last ) as $page ) {
+			$copy = get_post_field( 'post_content', $page, 'raw' );
+			$expect( false !== strpos( $copy, '<img ' ) && false !== strpos( $copy, basename( $image['file'] ) ), 'Both pages retain the photo after deactivation.' );
+		}
+		$expect( false === strpos( get_post_field( 'post_content', $hidden, 'raw' ), '<img ' ), 'A hidden Group stays empty.' );
 		foreach ( array( 'missing', 'reuse', 'changed', 'ambiguous', 'wrong-type', 'interrupted' ) as $case ) {
 			ImportedMedia::register();
 			$post = $insert( 'Additional case' );
