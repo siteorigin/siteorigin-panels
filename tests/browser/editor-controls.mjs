@@ -1427,6 +1427,63 @@ async function focused(locator) {
 	}
 }
 
+async function navigateChoices(page, popup, search, rtl) {
+	const list = popup.locator('.sop-library__grid');
+	const buttons = list.locator('[data-so-widget]');
+	const button = buttons.first();
+	if (rtl) await list.evaluate((grid) => grid.setAttribute('dir', 'rtl'));
+	const count = await buttons.count();
+	const status = popup.locator(
+		'.sop-counter[aria-live="polite"][aria-atomic="true"] .sop-sr-only',
+	);
+	assert.equal((await status.textContent()).trim(), count + ' widgets');
+	const columns = () =>
+		buttons.evaluateAll((items) =>
+			items.findIndex((item) => item.offsetTop !== items[0].offsetTop),
+		);
+	const width = await columns();
+	assert.ok(width > 1 && width < count);
+	const move = async (key, item) => {
+		await page.keyboard.press(key);
+		await focused(item);
+		if (item !== search)
+			assert.ok(
+				await item.evaluate((node) => {
+					const box = node.getBoundingClientRect();
+					const header = node
+						.closest('.sop-library')
+						.querySelector('.sop-library__filter');
+					const body = node.closest('.sop-dialog__body');
+					return (
+						box.top >= header.getBoundingClientRect().bottom &&
+						box.bottom <= body.getBoundingClientRect().bottom
+					);
+				}),
+				key + ' should leave focus visible below the filter',
+			);
+	};
+	const owns = (item) => () => item.evaluate((node) => node.ownerDocument.activeElement === node);
+	await navigationShortcuts(search, 'ArrowDown', owns(search));
+	await move('ArrowDown', button);
+	await navigationShortcuts(button, 'ArrowDown', owns(button));
+	await move(rtl ? 'ArrowLeft' : 'ArrowRight', buttons.nth(1));
+	await move(rtl ? 'ArrowRight' : 'ArrowLeft', button);
+	await move('ArrowDown', buttons.nth(width));
+	await move('ArrowUp', button);
+	await move('End', buttons.last());
+	await move('Home', button);
+	if (rtl) {
+		const original = page.viewportSize();
+		await page.setViewportSize({ width: 375, height: 680 });
+		assert.equal(await columns(), 1);
+		await move('ArrowLeft', button);
+		await move('ArrowDown', buttons.nth(1));
+		await move('ArrowUp', button);
+		await page.setViewportSize(original);
+	}
+	await move('ArrowUp', search);
+}
+
 for (const mode of ['Classic', 'Gutenberg']) {
 	test(
 		mode + ' keeps keyboard focus through the picker, settings, live editor and history',
@@ -1455,13 +1512,28 @@ for (const mode of ['Classic', 'Gutenberg']) {
 			await popup.getByRole('heading', { level: 2, name: 'Columns' }).waitFor();
 			await escape(launch('Add row'));
 			await launch('Add widget').press('Space');
-			await focused(popup.getByRole('searchbox', { name: 'Search widgets' }));
+			const search = popup.getByRole('searchbox', { name: 'Search widgets' });
+			await focused(search);
+			await navigateChoices(page, popup, search, mode === 'Gutenberg');
 			await page.keyboard.insertText('WP_Widget_Text!');
 			await page.keyboard.press('Backspace');
+			assert.equal(await search.inputValue(), 'WP_Widget_Text');
 			assert.equal(
-				await popup.getByRole('searchbox', { name: 'Search widgets' }).inputValue(),
-				'WP_Widget_Text',
+				(await popup.locator('.sop-counter .sop-sr-only').textContent()).trim(),
+				'1 widget',
 			);
+			await search.evaluate((input) => {
+				for (const option of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing'])
+					input.dispatchEvent(
+						new KeyboardEvent('keydown', {
+							key: 'Enter',
+							bubbles: true,
+							cancelable: true,
+							[option]: true,
+						}),
+					);
+			});
+			await focused(search);
 			await page.keyboard.press('ArrowDown');
 			await focused(popup.locator('[data-so-widget="WP_Widget_Text"]'));
 			await page.keyboard.press('Backspace');

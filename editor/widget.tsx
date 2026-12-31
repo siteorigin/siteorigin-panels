@@ -15,16 +15,22 @@ import {
 	widgetEditor,
 	type LayoutInput,
 } from './config.ts';
-import { groupWidgets, plainLabel, searchWords, widgetVisible } from './widget-catalog.ts';
+import {
+	choiceIndex,
+	groupWidgets,
+	plainLabel,
+	searchWords,
+	widgetVisible,
+} from './widget-catalog.ts';
 import type { DialogView } from './extensions.ts';
-import { advanceLabel, ownsShortcut, useValidationFocus } from './focus.ts';
+import { advanceLabel, ownsMovementKey, ownsShortcut, useValidationFocus } from './focus.ts';
 import { holdSave, validateDialog, type ValidationHost } from './validation.ts';
 import { useDialogChanges } from './unsaved.ts';
 import type { Supports } from './supports.ts';
 import { CoreFields, coreWidgets } from './core-fields.tsx';
 import { AudienceContext, usePostId } from './context.ts';
 import { editorFilter } from './hooks.ts';
-import { composing, editorLocale } from './locale.ts';
+import { editorLocale } from './locale.ts';
 import { LegacyForm, type FormBridge } from './legacy-form.tsx';
 import { standaloneForm } from './legacy-model.ts';
 import {
@@ -124,6 +130,55 @@ export function rememberWidget(name: string) {
 }
 
 type LibraryProps = { pick: (widgetClass: string) => void; close: () => void };
+/** Use the rendered grid so arrows follow the current dialog width and
+ * direction. Leave Tab order and text navigation in the search box alone. */
+function browseWidgets(event: React.KeyboardEvent<HTMLDivElement>, single?: () => void) {
+	if (!ownsMovementKey(event)) return;
+	const target = event.target as HTMLElement;
+	const search = target.matches('.sop-search input');
+	const { key, currentTarget: library } = event;
+	if (search && key === 'Enter') {
+		event.preventDefault();
+		event.stopPropagation();
+		single?.();
+		return;
+	}
+	if (search ? key !== 'ArrowDown' : !target.matches('button[data-so-widget]')) return;
+	if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return;
+	const buttons = Array.from(
+		library.querySelectorAll<HTMLElement>('button[data-so-widget]:enabled'),
+	);
+	if (!buttons.length) return;
+	const width = buttons.findIndex((item) => item.offsetTop !== buttons[0].offsetTop);
+	const index = search
+		? 0
+		: choiceIndex(
+				key,
+				buttons.indexOf(target),
+				buttons.length,
+				width < 0 ? buttons.length : width,
+				getComputedStyle(target).direction === 'rtl',
+			);
+	if (index === undefined) return;
+	event.preventDefault();
+	event.stopPropagation();
+	if (index === -1) {
+		library.querySelector<HTMLInputElement>('.sop-search input')?.focus();
+		return;
+	}
+	const next = buttons[index];
+	next.focus({ preventScroll: true });
+	// Browser focus scrolling does not account for the sticky search strip.
+	const scroller = library.closest<HTMLElement>('.sop-dialog__body');
+	const filter = library.querySelector('.sop-library__filter');
+	if (!scroller || !filter) return;
+	const top = filter.getBoundingClientRect().bottom + 6;
+	const bottom = scroller.getBoundingClientRect().bottom - 6;
+	const box = next.getBoundingClientRect();
+	if (box.top < top || box.height > bottom - top) scroller.scrollTop += box.top - top;
+	else if (box.bottom > bottom) scroller.scrollTop += box.bottom - bottom;
+}
+
 export function WidgetLibrary({ pick, close }: LibraryProps) {
 	const [query, set] = useState('');
 	const [group, select] = useState('all');
@@ -176,22 +231,9 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 		>
 			<div
 				className="sop-library"
-				onKeyDown={(event) => {
-					if (
-						(event.target as HTMLElement).tagName !== 'INPUT' ||
-						composing(event.nativeEvent)
-					)
-						return;
-					if (event.key === 'Enter') {
-						event.preventDefault();
-						if (list.length === 1) pick(list[0].id);
-					} else if (event.key === 'ArrowDown' && list.length) {
-						event.preventDefault();
-						event.currentTarget
-							.querySelector<HTMLButtonElement>('[data-so-widget]')
-							?.focus();
-					}
-				}}
+				onKeyDown={(event) =>
+					browseWidgets(event, list.length === 1 ? () => pick(list[0].id) : undefined)
+				}
 			>
 				<div className="sop-library__filter">
 					{/* Standalone form extensions select a group by clicking its
@@ -246,8 +288,19 @@ export function WidgetLibrary({ pick, close }: LibraryProps) {
 								choices={categories}
 							/>
 						)}
-						<span className="sop-counter" aria-live="polite">
-							{list.length}
+						<span className="sop-counter" aria-live="polite" aria-atomic="true">
+							<span aria-hidden="true">{list.length}</span>
+							<span className="sop-sr-only">
+								{sprintf(
+									wp.i18n._n(
+										'%d widget',
+										'%d widgets',
+										list.length,
+										'siteorigin-panels',
+									),
+									list.length,
+								)}
+							</span>
 						</span>
 					</div>
 				</div>

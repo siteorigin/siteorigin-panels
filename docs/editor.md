@@ -50,7 +50,7 @@ Choose **Move row to…**, **Move column…** or **Move to…** on a widget to s
 
 | Focus | Keyboard action |
 | --- | --- |
-| Add widget | Start typing to filter widgets. Down moves to the first result and Enter opens it. A single result also opens with Enter from the search box. |
+| Add widget | Type to filter widgets. Down moves to the first result. Use the arrow keys to browse the grid, Home or End to jump to either end, or Up from the first row to return to Search. Enter opens the focused widget or a single result from Search. |
 | Row and widget dialogs | A new row opens on the column count. Text opens on its title. Escape returns to the launcher unless there are edits to review. |
 | Command palette | Open it from the block editor. A Page Builder dialog keeps its own shortcuts until you finish or cancel. In visual text, Ctrl or Command with K edits a link. |
 | History | The current entry receives focus. Use Tab to explore other snapshots. At either end of the toolbar history, focus moves from the disabled command to its available counterpart. |

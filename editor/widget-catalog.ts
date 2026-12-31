@@ -114,6 +114,27 @@ export function searchWords(text: string) {
 		.split(/\s+/);
 }
 
+/** The first result row sits immediately below the search field (-1).
+ * A shorter final row may have no item in the current column. */
+export function choiceIndex(
+	key: string,
+	index: number,
+	count: number,
+	width: number,
+	rtl: boolean,
+) {
+	if (width < 1 || index < 0 || index >= count) return;
+	if (key === 'Home') return 0;
+	if (key === 'End') return count - 1;
+	if (key === 'ArrowUp') return Math.max(-1, index - width);
+	const row = Math.floor(index / width);
+	if (key === 'ArrowDown')
+		return (row + 1) * width < count ? Math.min(count - 1, index + width) : index;
+	if (key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+	const next = index + ((key === 'ArrowLeft') === rtl ? 1 : -1);
+	return next < count && Math.floor(next / width) === row ? next : index;
+}
+
 export function plainLabel(input: unknown) {
 	return (
 		string(input)
