@@ -30,7 +30,7 @@ const command = process.platform === 'darwin' ? 'Meta+s' : 'Control+s';
 const canvas = (page) => page.frameLocator('iframe[name="editor-canvas"]').first();
 const boards = (page) => canvas(page).locator('[data-so-editor="block"]');
 
-function layout(title) {
+export function layout(title) {
 	return [
 		blockName,
 		{
@@ -120,7 +120,7 @@ async function entityReady(page, record) {
 	}, record);
 	await page.locator('iframe[name="editor-canvas"]').first().waitFor();
 }
-async function editSite(page, record) {
+export async function editSite(page, record) {
 	await open(
 		page,
 		'site-editor.php?postType=' +
@@ -218,7 +218,7 @@ async function change(page, record, index, previous, next, mode = 'board') {
 	await assertSaved(page, record, next);
 }
 
-async function saveSite(page, record) {
+export async function saveSite(page, record) {
 	await page.keyboard.press(command);
 	await page.waitForFunction(({ type, id }) => {
 		const editor = wp.data.select('core/editor');
@@ -901,7 +901,7 @@ export async function checkSiteVisibility(t) {
 /** Automatic JSON property enumeration puts integer-like names first. Seed
  * the original PHP order independently of all current plugin save filters.
  * Only the exact records just created by this test can be updated. */
-async function reorderFixture(page, record, order) {
+export async function reorderFixture(page, record, order) {
 	const postId = await page.evaluate(async (path) => {
 		const item = await wp.apiFetch({ path: path + '?context=edit' });
 		return item.wp_id ?? item.id;

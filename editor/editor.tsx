@@ -12,6 +12,7 @@ import {
 } from './supports.ts';
 import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { installListCopy } from './block-copy.ts';
+import { installDetach } from './block-detach.ts';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config, inEditorCanvas } from './config.ts';
@@ -605,6 +606,7 @@ function discover(node: Element, options?: Options) {
 }
 
 export const api = {
+	preservesDetachedLayouts: false,
 	analysis,
 	Builder,
 	helpers,
@@ -654,6 +656,7 @@ wp.domReady(() => {
 		followFormRefresh();
 		installAnalysis();
 		installListCopy(config);
+		api.preservesDetachedLayouts = installDetach();
 		legacyLayoutNotice();
 	}
 	// Classic extensions register one-time setup listeners in jQuery's ready

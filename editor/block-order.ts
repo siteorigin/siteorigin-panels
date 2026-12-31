@@ -16,14 +16,19 @@ type Store = {
 	getBlockAttributes?: (id: string) => Data | null;
 	getBlock: (id: string) => { attributes: Data } | null;
 };
-type Entity = { siteoriginLayoutOrders?: LayoutOrders };
+type Entity = {
+	siteoriginLayoutOrders?: LayoutOrders;
+	siteoriginCanDetachLayout?: boolean;
+	status?: string;
+	password?: string;
+};
 type EntityKey = ['postType', string, string | number];
 type Entities = {
 	getCurrentTheme?: () => { stylesheet?: string } | undefined;
 	hasEntityRecord?: (...key: EntityKey) => boolean;
 	getEditedEntityRecord?: (...key: EntityKey) => Entity | undefined;
 	hasFinishedResolution?: (selector: string, args: unknown[]) => boolean;
-	getEntityRecord?: (...args: [...EntityKey, { context: 'view' }]) => Entity | undefined;
+	getEntityRecord?: (...args: [...EntityKey, { context: 'view' }?]) => Entity | undefined;
 };
 type Context = { postId?: string | number; postType?: string };
 
@@ -52,12 +57,12 @@ export function canvasOrders(
 	if (editor?.getRenderingMode?.() !== 'template-locked') return entityOrders(editor, initial);
 	const template = editor.getCurrentTemplateId?.();
 	if (core && typeof template === 'string' && template)
-		return loadedOrders(core, ['postType', 'wp_template', template]);
+		return ordersIn(loadedRecord(core, ['postType', 'wp_template', template]));
 }
 
 /** Descendants of a synced pattern or template part are rendered beside
  * the page but their source and occurrence numbers belong to another file. */
-function boundary(
+export function boundary(
 	store: Pick<Store, 'getBlockParents' | 'getBlockName' | 'areInnerBlocksControlled'>,
 	id: string,
 ) {
@@ -106,10 +111,14 @@ export function pageContentRoot(
  * A reusable block is generally read with view context, whereas a template
  * part is normally available as an editable record. Never issue a request
  * for an edit context or inherit the enclosing page's collection order. */
-function childOrders(store: Store, root: string, core: Entities, context?: Context) {
-	const attrs = store.getBlockAttributes?.(root) ?? store.getBlock(root)?.attributes;
+export function referenceRecord(
+	name: string,
+	attrs: Data | null | undefined,
+	core: Entities,
+	context?: Context,
+) {
 	let key: EntityKey;
-	switch (store.getBlockName(root)) {
+	switch (name) {
 		case 'core/block':
 			if (typeof attrs?.ref !== 'number' || !attrs.ref) return;
 			key = ['postType', 'wp_block', attrs.ref];
@@ -132,23 +141,30 @@ function childOrders(store: Store, root: string, core: Entities, context?: Conte
 		default:
 			return;
 	}
-	return loadedOrders(core, key);
+	return loadedRecord(core, key);
 }
 
-function loadedOrders(core: Entities, key: EntityKey) {
+function ordersIn(record: Entity | undefined) {
+	const orders = record?.siteoriginLayoutOrders;
+	if (Array.isArray(orders)) return orders;
+}
+
+function loadedRecord(core: Entities, key: EntityKey) {
 	// Before hasEntityRecord, the resolver still tracked template parts
 	// loaded by the parent edit component. Never initiate that lookup here.
 	if (
 		core.hasEntityRecord?.(...key) ??
 		core.hasFinishedResolution?.('getEditedEntityRecord', key)
 	) {
-		const orders = core.getEditedEntityRecord?.(...key)?.siteoriginLayoutOrders;
-		if (Array.isArray(orders)) return orders;
+		const current = core.getEditedEntityRecord?.(...key);
+		if (ordersIn(current) || current?.siteoriginCanDetachLayout !== undefined) return current;
 	}
 	const view = [...key, { context: 'view' }] as [...EntityKey, { context: 'view' }];
-	if (!core.hasFinishedResolution?.('getEntityRecord', view)) return;
-	const orders = core.getEntityRecord?.(...view)?.siteoriginLayoutOrders;
-	if (Array.isArray(orders)) return orders;
+	if (core.hasFinishedResolution?.('getEntityRecord', view))
+		return core.getEntityRecord?.(...view);
+	// Older reusable blocks call the same selector without a context object.
+	if (!core.hasEntityRecord && core.hasFinishedResolution?.('getEntityRecord', key))
+		return core.getEntityRecord?.(...key);
 }
 
 function matches(data: Data, order: LayoutOrder) {
@@ -229,7 +245,10 @@ export function orderForBlock(
 	context?: Context,
 ) {
 	const root = boundary(store, id);
-	if (root) entries = core && childOrders(store, root, core, context);
+	if (root) {
+		const attrs = store.getBlockAttributes?.(root) ?? store.getBlock(root)?.attributes;
+		entries = core && ordersIn(referenceRecord(store.getBlockName(root), attrs, core, context));
+	}
 	if (!entries?.length) return;
 	const attributes = store.getBlockAttributes?.(id) ?? store.getBlock(id)?.attributes;
 	const ids = store.getClientIdsWithDescendants?.() || [];

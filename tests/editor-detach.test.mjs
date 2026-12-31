@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { detachedLayoutChanges } from '../editor/block-detach.ts';
+
+const name = 'siteorigin-panels/layout-block';
+const text = (title) => ({
+	title,
+	text: 'Forecast',
+	panels_info: { grid: 0, cell: 0, class: 'WP_Widget_Text' },
+});
+const data = (widgets) => ({
+	grids: [{ cells: 1 }],
+	grid_cells: [{ grid: 0, weight: 1 }],
+	widgets,
+	extension: { empty: {}, flags: { 0: 'Sea' } },
+});
+const header = data({ north: text('North'), 2: text('South') });
+const item = (panelsData = header, attrs = {}) => ({
+	name,
+	clientId: 'source',
+	attributes: { builder_id: 'walk', panelsData, ...attrs },
+});
+const first = { builderId: 'walk', order: { widgets: ['north', '2'] } };
+const published = {
+	siteoriginCanDetachLayout: true,
+	status: 'publish',
+	siteoriginLayoutOrders: [first],
+};
+const paragraph = {
+	name: 'core/paragraph',
+	attributes: { content: 'See tide tables' },
+	clientId: 'note',
+};
+function fixture(children = [item()], attributes = {}, entity = published) {
+	const ref = {
+		block: { clientId: 'pattern', name: 'core/block', attributes: { ref: 19, ...attributes } },
+		siblings: ['left', 'pattern', 'right'],
+		children,
+		parent: '',
+	};
+	const clone = (source) => ({
+		...source,
+		clientId: 'copy-' + source.clientId,
+		attributes: { ...source.attributes },
+		innerBlocks: source.innerBlocks?.map(clone),
+	});
+	const added = children.map(clone);
+	const store = {
+		getBlockName: () => null,
+		getBlockOrder: () => ['left', ...added.map((child) => child.clientId), 'right'],
+		getBlocksByName: () => [],
+		getBlock: (id) => added.find((child) => child.clientId === id),
+	};
+	const core = {
+		hasEntityRecord: () => true,
+		getEditedEntityRecord: () => entity,
+	};
+	return { ref, store, added, apply: () => detachedLayoutChanges(ref, store, core) };
+}
+test('Detach targets the exact replacement and leaves both the source and unrelated blocks intact', () => {
+	const state = fixture([paragraph, item()]);
+	const before = JSON.stringify(state.ref);
+	const result = state.apply();
+	assert.deepEqual(Object.keys(result.changes), ['copy-source']);
+	const attrs = result.changes['copy-source'];
+	assert.deepEqual(
+		attrs.panelsData.widgets.map((w) => w.title),
+		['North', 'South'],
+	);
+	assert.deepEqual(attrs.panelsData.extension, header.extension);
+	assert.equal(JSON.stringify(state.ref), before);
+	assert.equal(state.added[1].attributes.panelsData, header);
+	state.added[1].attributes.panelsData = structuredClone(header);
+	assert.equal(state.apply(), undefined, 'a different object should not trigger a repair');
+	delete state.store.getBlocksByName;
+	assert.ok(state.apply().changes, 'WordPress 5.9 converts by parsing the record again');
+	state.added[1].attributes.panelsData.widgets.north.title = 'New text';
+	assert.equal(state.apply(), undefined);
+	state.added[1].attributes.panelsData = header;
+	state.store.getBlockOrder = () => ['right', 'copy-note', 'copy-source', 'left'];
+	assert.equal(state.apply(), undefined, 'unrelated reorder');
+	assert.equal(fixture([paragraph]).apply(), undefined);
+});
+test('Grouped copies preserve nested JSON encodings and authoritative numeric key order', () => {
+	const nested = data([
+		{
+			panels_data: JSON.stringify(header),
+			panels_info: { grid: 0, cell: 0, class: 'SiteOrigin_Panels_Widgets_Layout' },
+		},
+	]);
+	const group = {
+		name: 'core/group',
+		clientId: 'g',
+		attributes: {},
+		innerBlocks: [item(nested)],
+	};
+	const state = fixture(
+		[group],
+		{},
+		{
+			...published,
+			siteoriginLayoutOrders: [{ builderId: 'walk', order: { nested: { 0: first.order } } }],
+		},
+	);
+	const widgets = state.apply().changes['copy-source'].panelsData.widgets;
+	assert.ok(Array.isArray(widgets));
+	assert.deepEqual(
+		JSON.parse(widgets[0].panels_data).widgets.map((w) => w.title),
+		['North', 'South'],
+	);
+	assert.equal(nested.widgets[0].panels_data, JSON.stringify(header));
+});
+test('Unavailable source permission, stale key hints and restricted posts keep the reference', () => {
+	for (const extra of [
+		{ siteoriginCanDetachLayout: false },
+		{ siteoriginCanDetachLayout: undefined },
+		{ status: 'draft' },
+		{ password: 'required' },
+		{ siteoriginLayoutOrders: undefined },
+		{ siteoriginLayoutOrders: [{ builderId: 'walk', order: { widgets: ['north', 'north'] } }] },
+	]) {
+		const state = fixture([item()], {}, { ...published, ...extra });
+		assert.equal(state.apply().restore, state.ref.block);
+	}
+	const unrelated = fixture([paragraph], {}, { siteoriginCanDetachLayout: false });
+	assert.equal(unrelated.apply(), undefined);
+});
+test('A sole Layout inherits the viewer rules without overwriting its own settings', () => {
+	const rule = {
+		toggle_user_role: { enabled: true, roles: ['editor'], toggle_display: 'show' },
+		disable_tablet: true,
+	};
+	const attrs = {
+		metadata: { name: 'Forecast' },
+		siteoriginPremium: { animation_type: 'fadeIn' },
+	};
+	const source = {
+		siteoriginPremium: { ...rule, animation_type: 'pulse' },
+		metadata: { blockVisibility: false },
+	};
+	const state = fixture([item(data([text('Sailing')]), attrs)], source);
+	const result = state.apply().changes['copy-source'];
+	assert.deepEqual(result.siteoriginPremium, { ...rule, animation_type: 'fadeIn' });
+	assert.deepEqual(result.metadata, { name: 'Forecast', blockVisibility: false });
+	assert.equal(Object.hasOwn(result, 'panelsData'), false);
+	assert.equal(Object.hasOwn(result, 'soFallback'), true);
+	assert.equal(result.soFallback, undefined);
+	Object.assign(state.added[0].attributes, result);
+	assert.equal(state.apply(), undefined, 'Redo already retained the restriction');
+	const mixed = fixture([item(), paragraph], source);
+	assert.equal(mixed.apply().restore, mixed.ref.block);
+	const overlap = fixture(
+		[item(header, { siteoriginPremium: { disable_logged_in: true } })],
+		source,
+	);
+	assert.equal(overlap.apply().restore, overlap.ref.block);
+});
+test('Template parts retain keyed ordering without requesting permission for a different pattern', () => {
+	const setup = fixture([item(JSON.stringify(header))], {}, { siteoriginLayoutOrders: [first] });
+	setup.ref.block.name = 'core/template-part';
+	setup.ref.block.attributes = { theme: 'block', slug: 'coast' };
+	const result = setup.apply();
+	assert.deepEqual(
+		JSON.parse(result.changes['copy-source'].panelsData).widgets.map((widget) => widget.title),
+		['North', 'South'],
+	);
+	setup.ref.block.attributes = { slug: 'missing-theme' };
+	assert.equal(setup.apply().restore, setup.ref.block);
+});
+
+test('Only a compatible device rule can move onto the existing child', () => {
+	const device = { mobile: false };
+	const source = { metadata: { blockVisibility: device } };
+	const compact = data([text('Ferry route')]);
+	const state = fixture([item(compact, { metadata: { name: 'Departure' } })], source);
+	const attrs = state.apply().changes['copy-source'];
+	assert.deepEqual(attrs.metadata, { name: 'Departure', blockVisibility: device });
+	assert.equal(attrs.panelsData, undefined);
+	const conflict = fixture([item(compact, { metadata: { blockVisibility: false } })], source);
+	assert.equal(conflict.apply().restore, conflict.ref.block);
+	const unchanged = fixture([item(compact)], { metadata: { blockVisibility: true } });
+	assert.equal(unchanged.apply(), undefined);
+	const groups = fixture(
+		[{ name: 'core/group', clientId: 'group', attributes: {}, innerBlocks: [item(compact)] }],
+		source,
+	);
+	assert.equal(groups.apply().restore, groups.ref.block);
+});

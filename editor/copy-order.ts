@@ -71,6 +71,14 @@ function complete(raw: unknown, order: unknown, depth: number): boolean {
 	return !nested || matched === Object.keys(nested).length;
 }
 
+export function selfContained(data: unknown) {
+	try {
+		return complete(data, undefined, 0);
+	} catch {
+		return false;
+	}
+}
+
 export function copyOrder(data: unknown, hint: unknown): LayoutOrder | undefined {
 	try {
 		if (record(hint) && complete(data, hint, 0)) return detached(hint) as LayoutOrder;

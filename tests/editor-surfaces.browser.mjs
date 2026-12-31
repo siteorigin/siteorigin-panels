@@ -4,6 +4,11 @@
  */
 import { test } from 'node:test';
 import { session, skip } from './browser/session.mjs';
+import {
+	checkDetachedOrder,
+	checkDetachedAudience,
+	checkRetainedReference,
+} from './browser/editor-detach.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
@@ -254,6 +259,27 @@ if (process.env.WP_TEST_SITE_FLOWS === '1') {
 		'Site Editor visibility changes survive Undo, Redo and reopen without editing shared records',
 		{ skip, timeout: 125000 },
 		checkSiteVisibility,
+	);
+}
+
+if (process.env.WP_TEST_SITE_DETACH === '1') {
+	for (const part of [false, true])
+		test(
+			'Detach ' +
+				(part ? 'a template part' : 'a synced pattern') +
+				' in one Undo step without changing its source or neighboring Layout',
+			{ skip, timeout: 120000 },
+			(t) => checkDetachedOrder(t, part),
+		);
+	test(
+		'Detach keeps a hidden or audience-specific Layout out of visitor and plugin-disabled copies',
+		{ skip, timeout: 120000 },
+		checkDetachedAudience,
+	);
+	test(
+		'Detach leaves the synced pattern reference in place when removing it would widen visibility',
+		{ skip, timeout: 120000 },
+		checkRetainedReference,
 	);
 }
 
