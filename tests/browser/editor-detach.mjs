@@ -10,6 +10,7 @@ import {
 	isolatedClipboard,
 	menu,
 	saveBlock,
+	textbox,
 } from './editor-page.mjs';
 import {
 	editSite,
@@ -342,6 +343,91 @@ export async function checkPendingDetach(t) {
 			assert.ok(!current.password);
 			assert.equal(current.content.raw, original.content.raw);
 		}
+	} finally {
+		await fixture.remove();
+	}
+}
+
+export async function checkInlineReview(t) {
+	localSite('');
+	const { page, fixture } = await setup(t);
+	try {
+		const placeholder = await page.evaluate(() =>
+			wp.data.select('core/editor').getCurrentPostId(),
+		);
+		const shared = await fixture.add('wp_block', 'Tide table', [layout('Shared notice')]);
+		const host = await fixture.add('page', 'Timetable', [
+			layout('Page notice'),
+			pattern(shared),
+		]);
+		const board = await gutenberg(page, host.id);
+		await board.locator('.sop-preview-edit').click();
+		const state = await page.evaluate(
+			async ({ placeholder, id }) => {
+				const other = ['postType', 'page', placeholder];
+				const ref = ['postType', 'wp_block', id];
+				const draft = await wp.data.resolveSelect('core').getEntityRecord(...other);
+				await wp.data.resolveSelect('core').getEntityRecord(...ref);
+				// A temporary page title and core's transient pattern selection
+				// must not make an ordinary page save depend on a second review.
+				wp.data.dispatch('core').editEntityRecord(...other, { title: 'Placeholder' });
+				wp.data.dispatch('core').editEntityRecord(...ref, { selection: {} });
+				return [draft.status, wp.data.select('core').hasEditsForEntityRecord(...ref)];
+			},
+			{ placeholder, id: shared.id },
+		);
+		assert.deepEqual(state, ['auto-draft', false]);
+		const change = async (title) => {
+			await board.locator('.sop-card-main').first().click();
+			await textbox(page, 'Title').fill(title);
+			await dialog(page).getByRole('checkbox', { name: 'Save all changes now' }).check();
+			await control(dialog(page), 'Apply and save').click();
+		};
+		const saved = async (title) => {
+			await page.waitForFunction((title) => {
+				const editor = wp.data.select('core/editor');
+				return !editor.isSavingPost() && editor.getCurrentPost()?.content?.includes(title);
+			}, title);
+			const result = await read(page, host);
+			assert.equal(result.status, 'draft');
+			assert.ok(result.content.raw.includes(title));
+		};
+		await change('First edit');
+		await saved('First edit');
+		const stored = await read(page, host);
+		const setStatus = (status) =>
+			page.evaluate(
+				({ id, status }) => {
+					wp.data
+						.dispatch('core')
+						.editEntityRecord('postType', 'wp_block', id, { status });
+				},
+				{ id: shared.id, status },
+			);
+		await setStatus('draft');
+		const warning = async (target) => {
+			const alert = target
+				.getByRole('alert')
+				.filter({ hasText: /review and save all changes/ });
+			await alert.waitFor();
+			assert.equal(await target.getByText('Changes saved.', { exact: true }).count(), 0);
+			assert.equal((await read(page, host)).content.raw, stored.content.raw);
+			assert.equal((await read(page, shared)).status, 'publish');
+			assert.equal(
+				(await getBlocks(page))[0].attributes.panelsData.widgets[0].title,
+				'Pending edit',
+			);
+			await control(alert, 'Dismiss').click();
+		};
+		await change('Pending edit');
+		await warning(board);
+		await control(board, 'Live editor').click();
+		await control(dialog(page), 'Save changes').click();
+		await warning(dialog(page));
+		await setStatus('publish');
+		await control(dialog(page), 'Save changes').click();
+		await saved('Pending edit');
+		assert.equal((await read(page, shared)).status, 'publish');
 	} finally {
 		await fixture.remove();
 	}

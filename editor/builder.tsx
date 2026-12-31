@@ -1356,6 +1356,7 @@ function Editor({
 			if (kind === 'block' && store === save)
 				say(wp.i18n.__('Changes saved.', 'siteorigin-panels'));
 		} catch (reason) {
+			say('');
 			fail(failure(reason));
 		} finally {
 			busy(false);

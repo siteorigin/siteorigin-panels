@@ -4,6 +4,7 @@ import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
+import { needsSaveReview } from './block-save.ts';
 import { legacyButtonParagraphs } from './block-fallback.ts';
 import { codeEdits, copyOrder, menuAttributes, menuSource } from './copy-order.ts';
 import { layoutLabel } from './block-label.ts';
@@ -233,13 +234,14 @@ function LayoutBlock({
 				save: canSave ? savePost : undefined,
 			};
 	async function savePost() {
+		const blocks = registry.select('core/block-editor');
 		const post = editor?.getCurrentPost?.();
 		const status = editor?.getEditedPostAttribute?.('status');
 		const publicTransition =
 			post?.status !== status && ['publish', 'future', 'private'].includes(status);
 		if (
 			publicTransition ||
-			!registry.select('core/block-editor').getBlock(clientId) ||
+			!blocks.getBlock(clientId) ||
 			postNumber(editor?.getCurrentPostId?.()) !== postId ||
 			editor?.isPostSavingLocked?.() ||
 			editor?.isSavingPost?.()
@@ -247,6 +249,14 @@ function LayoutBlock({
 			throw new Error(
 				wp.i18n.__(
 					'Use WordPress’s page controls to finish saving this post.',
+					'siteorigin-panels',
+				),
+			);
+		}
+		if (needsSaveReview(editor, registry.select('core'), blocks)) {
+			throw new Error(
+				wp.i18n.__(
+					'Your edits are still in the editor. Use the WordPress save controls to review and save all changes together.',
 					'siteorigin-panels',
 				),
 			);

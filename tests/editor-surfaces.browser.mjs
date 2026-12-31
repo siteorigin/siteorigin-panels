@@ -7,6 +7,7 @@ import { session, skip } from './browser/session.mjs';
 import {
 	checkDetachedOrder,
 	checkDetachedAudience,
+	checkInlineReview,
 	checkNestedDetach,
 	checkPendingDetach,
 	checkPatternCopy,
@@ -266,6 +267,11 @@ if (process.env.WP_TEST_SITE_FLOWS === '1') {
 }
 
 if (process.env.WP_TEST_SITE_DETACH === '1') {
+	test(
+		'Inline and Live Editor saves leave multiple document changes for WordPress review',
+		{ skip, timeout: 100000 },
+		checkInlineReview,
+	);
 	for (const part of [false, true])
 		test(
 			'Detach ' +
