@@ -21,6 +21,7 @@ import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync } from 'fflate';
 import { auditHooks } from './ci/hooks.mjs';
+import { checkSnapshot } from './ci/snapshot.mjs';
 
 const plugins = {
 	panels: 'siteorigin-panels',
@@ -362,6 +363,10 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser, mcp,
 				expand,
 				logProblems,
 			});
+			checkDebugLog(folder);
+		}
+		if (profile === 'standalone') {
+			checkSnapshot(wp, work);
 			checkDebugLog(folder);
 		}
 	} finally {

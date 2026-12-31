@@ -31,6 +31,24 @@ On a block theme, include a template and a template part that have never been cu
 
 If the conversion screen reports that the page changed, reopen the latest page and review it again. A widget extension can save a newer edit while preparing the conversion. On a network, make sure any integration that visits another site returns to the original site before its callback finishes. A review belongs to the site, page and account that opened it.
 
+### Compare saved data before and after an update
+
+On staging, keep [upgrade-snapshot.php](../tools/upgrade-snapshot.php) from the source checkout outside the web root. The release ZIP omits this developer tool. Use the same script, site, administrator and IDs both times. Include the IDs of linked patterns, Mirror Widgets and selected attachments as well as the pages that use them. Finish edits first.
+
+```sh
+umask 077
+wp eval-file /path/to/upgrade-snapshot.php 12 13 15 --user=operator > before.json
+# Update the plugins on this staging copy, then run the same comparison.
+wp eval-file /path/to/upgrade-snapshot.php 12 13 15 --user=operator > after.json
+diff -u before.json after.json
+```
+
+Keep the reports private and outside the web root. Check that both commands succeeded before comparing files. The script requires permission to edit each ID. Leave the plugins that register the selected post types active. For standard posts and pages you can add `--skip-plugins --skip-themes` to both commands. The script reads stored values without rendering a widget or evaluating a shortcode. WordPress and any active extensions still start up normally.
+
+Investigate any changed digest before allowing edits. The report covers post content, selected post fields, term assignments, layouts, Premium settings on the post, SiteOrigin recovery copies, template and media metadata, site addresses, selected plugin options and widget areas. It checks duplicate layout rows too. WordPress may add a setting for a newly registered widget with no instances. Those registrations have a separate count and digest under `empty_widgets`. A populated widget that loses its settings also changes `widget_areas`.
+
+Use `review_on_import` when moving a site. A gallery shortcode or a filename that looks like a resized image deserves a manual check against the source. These hints include examples inside text and recovery copies. The script does not follow links, compare media files, check the rendered page or back up the database. Identifiers and addresses can change on an XML import, so compare reports on the same installation.
+
 ### Keep the old layout or preview the new styles
 
 Open **Settings → Page Builder → Layout → SiteOrigin styles**. **Automatic (Classic)** keeps the flexbox layout on an upgrade. A fresh installation starts on **Automatic (Modern)** and uses CSS Grid. Page Builder 3, Widgets Bundle 2 and Premium 2 share this choice for the current site. It applies to both editors.
