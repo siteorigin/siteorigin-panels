@@ -5,9 +5,11 @@ Work on a copy of the site with local mail delivery and scheduled integrations d
 ## Rehearse an upgrade
 
 1. Before switching plugins, save screenshots and a list of representative page IDs. Include classic layouts, Gutenberg pages, mixed pages, nested builders, translated pages and saved patterns. Check mobile, desktop and any theme breakpoints.
-2. Install the new packages one at a time. Reload the unchanged originals, review browser and PHP errors, and compare images, links, headings, structured data and overflow. Opening a page does not require a content conversion.
+2. Finish any edits and close open editor tabs. If you use all three plugins, update Page Builder first, then Widgets Bundle and Premium. Wait until the updates finish before resuming edits. After each update, reload the unchanged originals, review browser and PHP errors, and compare images, links, headings, structured data and overflow. Opening a page does not require a content conversion.
 3. In **Tools → Page Builder**, review a page by ID, then create a draft. The **Convert layout** action on the post list opens the same screen. Exercise two edits in both editors and reopen the draft after each save. Check unaffected widgets and inspect changes to reusable layouts separately.
 4. Deactivate the plugins on the copy and check actual visitor output. Reactivate them before editing. Legacy self-closing Layout blocks have no portable HTML until they are saved with a readable copy. Check warnings for forms, live queries, unavailable widgets and widgets that have no static equivalent.
+
+Updating Page Builder first reduces the risk of losing extension settings if someone saves during the update. In the staged upgrade tests, Page Builder 2.39 dropped an unfamiliar layout property on a Classic save and a saved Layout block ID on a Gutenberg save. The same edits in Page Builder 3 kept both values. If someone saved in an older editor, compare the saved settings against your backup even if the page looks unchanged.
 
 On a block theme, include a template and a template part that have never been customized. Edit a neighboring paragraph, save, reopen and compare the widget settings. Include a named pattern with a Layout if the theme provides one. The Site Editor may expand patterns, attach metadata and translate text on the first read. Page Builder consults the active theme and WordPress pattern registry only to recover JSON object shapes for matching layouts. Check customizations separately after saving.
 

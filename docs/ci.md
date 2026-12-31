@@ -63,6 +63,20 @@ wp --path=/path/to/local/wordpress --context=admin --user=builder eval-file test
 
 The check creates two drafts and a real revision, then exercises the original save callbacks. It verifies explicit clears, a shorter list, absent extension data, a nested page save, a later revision and a competing writer. It deletes the temporary pages on exit. A third-party metadata sanitizer registered specifically for the Premium key keeps control of its own storage rules.
 
+To check the visible document controls, use an English, single-site installation with Page Builder 3, both companions and the same add-ons active. Set `WP_ENVIRONMENT_TYPE` to `local` on that site. Supply a local test administrator's password through `WP_PASSWORD` in your environment. Repeat with each combination of Widgets Bundle 1 or 2 and Premium 1 or 2.
+
+```sh
+export WP_ROOT=/path/to/local/wordpress WP_CLI_PATH=/path/to/wp-cli.phar
+export WP_BASE_URL=http://127.0.0.1:8080 WP_USER=builder
+for browser in chromium firefox webkit
+do
+  WP_BROWSER="$browser" WP_ALLOW_WRITES=1 WP_TEST_DOCUMENT_CONTROLS=1 \
+    node --test tests/fixtures/document-controls.mjs || break
+done
+```
+
+The test sets and clears **Advanced → Body Classes** on two disposable drafts. It reopens each save through the actual editor and compares the database record. Check that an unrecognized extension property, a previous body class key, and a Layout block ID survive. The Gutenberg test edits the paragraph beside the Layout to trigger a normal block save. Each draft is removed after its test if its title and draft status still match.
+
 ## Checking public metadata
 
 Run this check separately with Yoast SEO, Rank Math, SEOPress or All in One SEO. Use a disposable local site with both WordPress URLs set to the same `http://127.0.0.1` address including the port, pretty permalinks enabled, outbound HTTP blocked, and a separate web server running. Leave automatic descriptions and social cards enabled. The script publishes five temporary pages and removes them after the checks.
