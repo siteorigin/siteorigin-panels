@@ -38,7 +38,7 @@ final class ImportBatch {
 		add_action( 'wp_import_post_exists', array( $this->patterns, 'duplicate' ) );
 		add_filter( 'wp_import_post_meta', array( $this, 'attachment' ), 10, 3 );
 		add_action( 'import_post_meta', array( $this, 'classic' ), 10, 3 );
-		add_action( 'import_end', array( $this, 'finish' ) );
+		add_action( 'import_end', array( self::class, 'complete' ) );
 	}
 
 	private function detach() {
@@ -48,7 +48,6 @@ final class ImportBatch {
 		remove_action( 'wp_import_post_exists', array( $this->patterns, 'duplicate' ) );
 		remove_filter( 'wp_import_post_meta', array( $this, 'attachment' ) );
 		remove_action( 'import_post_meta', array( $this, 'classic' ) );
-		remove_action( 'import_end', array( $this, 'finish' ) );
 		self::$active = null;
 	}
 
@@ -180,7 +179,14 @@ final class ImportBatch {
 		return $required;
 	}
 
-	public function finish() {
+	/** Removing the current priority during dispatch can skip the next plugin's callback. */
+	public static function complete() {
+		if ( self::$active ) {
+			self::$active->finish();
+		}
+	}
+
+	private function finish() {
 		$this->detach();
 		if ( ! $this->current() || ! current_user_can( 'import' ) || ! $this->posts ) {
 			return;

@@ -65,6 +65,26 @@ return static function ( callable $expect, callable $block ) {
 		)
 	);
 	try {
+		$observed  = array();
+		$listeners = array();
+		foreach ( array( 5, 20, 21, 30 ) as $priority ) {
+			$listeners[ $priority ] = static function () use ( &$observed, $priority ) {
+				$observed[] = $priority;
+			};
+			add_action( 'import_end', $listeners[ $priority ], $priority );
+		}
+		try {
+			foreach ( array( 'one', 'two' ) as $batch ) {
+				$observed = array();
+				ImportedMedia::register();
+				do_action( 'import_end' );
+				$expect( $observed === array_keys( $listeners ), 'A neighboring import_end action was skipped in batch ' . $batch . '.' );
+			}
+		} finally {
+			foreach ( $listeners as $priority => $listener ) {
+				remove_action( 'import_end', $listener, $priority );
+			}
+		}
 		$local     = $put( 'Other local pattern', 'wp_block' );
 		$group     = $put( 'Other local group', 'wp_block' );
 		$localPage = $put( $ref( $local ), 'page' );
