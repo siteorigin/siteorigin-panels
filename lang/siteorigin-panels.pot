@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T12:56:58+00:00\n"
+"POT-Creation-Date: 2026-12-31T13:04:16+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -836,7 +836,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:106
-#: src/Editor.php:573
+#: src/Editor.php:576
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -857,27 +857,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:480
+#: src/Editor.php:483
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:540
+#: src/Editor.php:543
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:544
+#: src/Editor.php:547
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:548
+#: src/Editor.php:551
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:552
+#: src/Editor.php:555
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:556
+#: src/Editor.php:559
 msgid "Gold"
 msgstr ""
 
@@ -1346,7 +1346,7 @@ msgstr ""
 msgid "The original document is unavailable."
 msgstr ""
 
-#: src/LayoutLocks.php:115
+#: src/LayoutLocks.php:136
 #: assets/editor.js:1
 msgid "The saved page or signed-in account has changed. Download your edited layouts before reloading."
 msgstr ""
