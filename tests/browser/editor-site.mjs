@@ -420,13 +420,25 @@ export async function checkSiteEditor(t) {
 		// belong to the template and must not overwrite the underlying draft.
 		await gutenberg(page, entry.id);
 		await preview(page, 0, 'Page from site editor');
-		await control(page, 'Template: ' + template.title).click();
-		await page
-			.locator('button:visible')
-			.filter({ hasText: /^Edit$/ })
-			.last()
-			.click();
-		await entityReady(page, template);
+		const settings = control(page, 'Settings').first();
+		const closed = (await settings.getAttribute('aria-pressed')) === 'false';
+		try {
+			// Gutenberg remembers a closed inspector across editor sessions.
+			if (closed) await settings.click();
+			const tab = page.getByRole('tab', { name: 'Page', exact: true });
+			if ((await tab.isVisible()) && (await tab.getAttribute('aria-selected')) === 'false')
+				await tab.click();
+			await control(page, 'Template: ' + template.title).click();
+			await page
+				.locator('button:visible')
+				.filter({ hasText: /^Edit$/ })
+				.last()
+				.click();
+			await entityReady(page, template);
+		} finally {
+			if (closed && (await settings.getAttribute('aria-pressed')) === 'true')
+				await settings.click();
+		}
 		await change(page, template, 1, 'New template notes', 'Template from page', 'template');
 		assert.ok(previews.some(([title, id]) => title === 'Template from page' && id === 0));
 		await assertSaved(page, entry, 'Page from site editor');
