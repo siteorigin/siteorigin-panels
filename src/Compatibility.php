@@ -15,6 +15,9 @@ class Compatibility {
 		add_action( 'init', array( $this, 'init' ), 100 );
 		add_action( 'admin_init', array( $this, 'admin_init' ) );
 		add_action( 'widgets_init', array( $this, 'widgets_init' ), 1 );
+		if ( is_admin() ) {
+			add_action( 'siteorigin_widgets_initialize_widget_siteorigin-premium', array( LegacyPremium::class, 'attach' ) );
+		}
 	}
 
 	public function init() {

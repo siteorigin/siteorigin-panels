@@ -53,6 +53,16 @@ The runner records each release from its own `wp-includes/version.php` and rejec
 
 Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
 
+## Editing during a staged upgrade
+
+Run this optional check from the Page Builder repository on a disposable loopback site with the original Premium metabox, Custom Body Class and Toggle Visibility active. Repeat with Widgets Bundle 1 and 2. The second profile simulates an editor that still has the original numbered controls open.
+
+```sh
+wp --path=/path/to/local/wordpress --context=admin --user=builder eval-file tests/fixtures/legacy-premium.php
+```
+
+The check creates two drafts and a real revision, then exercises the original save callbacks. It verifies explicit clears, a shorter list, absent extension data, a nested page save, a later revision and a competing writer. It deletes the temporary pages on exit. A third-party metadata sanitizer registered specifically for the Premium key keeps control of its own storage rules.
+
 ## Checking public metadata
 
 Run this check separately with Yoast SEO, Rank Math, SEOPress or All in One SEO. Use a disposable local site with both WordPress URLs set to the same `http://127.0.0.1` address including the port, pretty permalinks enabled, outbound HTTP blocked, and a separate web server running. Leave automatic descriptions and social cards enabled. The script publishes five temporary pages and removes them after the checks.

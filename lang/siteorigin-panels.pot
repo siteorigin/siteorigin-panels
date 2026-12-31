@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T07:07:39+00:00\n"
+"POT-Creation-Date: 2026-12-31T07:17:16+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1448,6 +1448,10 @@ msgstr ""
 msgid "Additional arguments"
 msgstr ""
 
+#: src/LegacyPremium.php:121
+msgid "Premium settings could not be saved safely. The existing settings were kept."
+msgstr ""
+
 #: src/Library.php:41
 msgid "Layouts Directory"
 msgstr ""
@@ -2063,7 +2067,7 @@ msgid "Top"
 msgstr ""
 
 #: src/StyleFields.php:108
-#: src/StyleFields.php:208
+#: src/StyleFields.php:209
 msgid "Center"
 msgstr ""
 
@@ -2175,104 +2179,104 @@ msgstr ""
 msgid "Border color"
 msgstr ""
 
-#: src/StyleFields.php:189
+#: src/StyleFields.php:190
 msgid "Heading Color"
 msgstr ""
 
-#: src/StyleFields.php:195
+#: src/StyleFields.php:196
 msgid "Background image"
 msgstr ""
 
-#: src/StyleFields.php:196
+#: src/StyleFields.php:197
 msgid "Image description"
 msgstr ""
 
-#: src/StyleFields.php:197
+#: src/StyleFields.php:198
 #: assets/editor.js:6
 msgid "Image size"
 msgstr ""
 
-#: src/StyleFields.php:200
+#: src/StyleFields.php:201
 msgid "Image position"
 msgstr ""
 
-#: src/StyleFields.php:205
+#: src/StyleFields.php:206
 msgid "Tile"
 msgstr ""
 
-#: src/StyleFields.php:206
+#: src/StyleFields.php:207
 msgid "Cover"
 msgstr ""
 
-#: src/StyleFields.php:207
+#: src/StyleFields.php:208
 msgid "Contain"
 msgstr ""
 
-#: src/StyleFields.php:209
+#: src/StyleFields.php:210
 msgid "Fixed"
 msgstr ""
 
-#: src/StyleFields.php:210
+#: src/StyleFields.php:211
 msgid "Parallax"
 msgstr ""
 
-#: src/StyleFields.php:216
+#: src/StyleFields.php:217
 msgid "Image opacity"
 msgstr ""
 
-#: src/StyleFields.php:225
+#: src/StyleFields.php:226
 msgid "Border width"
 msgstr ""
 
-#: src/StyleFields.php:226
+#: src/StyleFields.php:227
 msgid "Corner radius"
 msgstr ""
 
-#: src/StyleFields.php:228
+#: src/StyleFields.php:229
 msgid "Shadow"
 msgstr ""
 
-#: src/StyleFields.php:229
+#: src/StyleFields.php:230
 msgid "Hover shadow"
 msgstr ""
 
-#: src/StyleFields.php:240
+#: src/StyleFields.php:241
 msgid "Color"
 msgstr ""
 
-#: src/StyleFields.php:244
+#: src/StyleFields.php:247
 msgid "Inset"
 msgstr ""
 
-#: src/StyleFields.php:248
+#: src/StyleFields.php:251
 msgid "Horizontal offset"
 msgstr ""
 
-#: src/StyleFields.php:252
+#: src/StyleFields.php:255
 msgid "Vertical offset"
 msgstr ""
 
-#: src/StyleFields.php:256
+#: src/StyleFields.php:259
 msgid "Blur"
 msgstr ""
 
-#: src/StyleFields.php:260
+#: src/StyleFields.php:263
 msgid "Spread"
 msgstr ""
 
-#: src/StyleFields.php:266
+#: src/StyleFields.php:269
 msgid "HTML ID"
 msgstr ""
 
-#: src/StyleFields.php:267
+#: src/StyleFields.php:270
 msgid "CSS classes"
 msgstr ""
 
-#: src/StyleFields.php:268
+#: src/StyleFields.php:271
 msgid "CSS declarations"
 msgstr ""
 
-#: src/StyleFields.php:269
+#: src/StyleFields.php:272
 msgid "Mobile CSS"
 msgstr ""
 
@@ -2726,6 +2730,12 @@ msgstr ""
 
 #: assets/editor.js:3
 msgid "External video URL"
+msgstr ""
+
+#. translators: %s: Name of the color or shadow setting.
+#: assets/editor.js:3
+#, js-format
+msgid "%s opacity"
 msgstr ""
 
 #. translators: %s: Color field label. Opens the color picker.
