@@ -130,6 +130,10 @@ When moving these posts with a custom migration tool, include both fields. An ol
 
 ### Moving a site with a WordPress XML export
 
+Include the attachments in the same XML import and select **Download and import file attachments**. WordPress may give each photo a different number on the destination site. Page Builder uses the numbers WordPress actually assigns when it imports or recognizes the files. This covers row, cell and widget backgrounds, core media and gallery widgets, nested Layout Builders and Image widgets. Install Widgets Bundle 2 before importing to include its other supported media fields and standalone widget blocks.
+
+Check the imported pages on staging before publishing. A missing file, a skipped download or an import split across several XML files can leave a reference without a matching attachment. Page Builder leaves that number alone. If the destination already uses the number, select the correct file in the media library. Do the same for custom widget fields. The importer pass skips previously existing pages, layouts that need repair and content changed in the meantime. Importing the XML again will not repair an existing page.
+
 Keep the XML file until the destination site has been checked. During a [WordPress Importer](https://wordpress.org/plugins/wordpress-importer/) import, Page Builder accepts complete historical Layout blocks with named rows or gaps in their keys. Widget values go through the usual validation. This treatment is limited to a new imported document.
 
 If an imported Layout block is incomplete, Page Builder keeps the document as a draft, leaves an empty Layout block in its place and keeps the surrounding blocks. Open the draft as an administrator with import access and choose **Download the original block content** in the warning. The text file contains the block source received from the importer, including unaffected blocks. Use it to review the incomplete layout against the source site. Check every empty Layout block before publishing. The original XML also includes metadata that this text file does not contain.

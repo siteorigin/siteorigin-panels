@@ -165,4 +165,6 @@ try {
 		wp_delete_post( $page, true );
 	}
 }
+$media = require __DIR__ . '/access/imported-media.php';
+$media( $expect, $insert, $block, $ids, $before, $after );
 WP_CLI::success( "$checks WordPress import checks passed." );

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T13:17:48+00:00\n"
+"POT-Creation-Date: 2026-12-31T13:20:53+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1326,23 +1326,23 @@ msgstr ""
 msgid "Choose a layout from this directory."
 msgstr ""
 
-#: src/LayoutImport.php:72
+#: src/LayoutImport.php:73
 msgid "The imported layout needs repair. The original content is available from the draft editor."
 msgstr ""
 
-#: src/LayoutImport.php:73
+#: src/LayoutImport.php:74
 msgid "The imported layout needs repair. Keep the original WordPress export. The backup could not be saved."
 msgstr ""
 
-#: src/LayoutImport.php:106
+#: src/LayoutImport.php:107
 msgid "WordPress imported this document with incomplete SiteOrigin layouts. Review the empty Layout blocks before publishing."
 msgstr ""
 
-#: src/LayoutImport.php:107
+#: src/LayoutImport.php:108
 msgid "Download the original block content"
 msgstr ""
 
-#: src/LayoutImport.php:140
+#: src/LayoutImport.php:141
 msgid "The original document is unavailable."
 msgstr ""
 

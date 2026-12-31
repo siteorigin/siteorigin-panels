@@ -17,6 +17,7 @@ final class LayoutImport {
 	private $issues = array();
 
 	public static function register() {
+		add_action( 'import_start', array( ImportedMedia::class, 'register' ) );
 		add_filter( 'wp_import_post_data_processed', array( self::class, 'start' ), 99 );
 		add_action( 'wp_import_insert_post', array( self::class, 'finish' ), 10, 3 );
 		add_action( 'admin_notices', array( self::class, 'notice' ) );
