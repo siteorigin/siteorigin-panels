@@ -167,6 +167,10 @@ class Library {
 			return null;
 		}
 		$bytes = file_get_contents( $path );
+		// Match file uploads and keep the same JSON for restoring object-shaped fields.
+		if ( is_string( $bytes ) && 0 === strpos( $bytes, "\xEF\xBB\xBF" ) ) {
+			$bytes = substr( $bytes, 3 );
+		}
 		return Layout::decode( $bytes );
 	}
 
@@ -177,8 +181,9 @@ class Library {
 	}
 
 	private static function screenshot( string $path ): string {
-		$root = trailingslashit( wp_normalize_path( WP_CONTENT_DIR ) );
-		foreach ( array( 'webp', 'png', 'jpg', 'jpeg', 'gif' ) as $extension ) {
+		$root = trailingslashit( wp_normalize_path( realpath( WP_CONTENT_DIR ) ?: WP_CONTENT_DIR ) );
+		// Earlier themes can ship several formats for one layout. Keep their chosen preview.
+		foreach ( array( 'png', 'gif', 'jpeg', 'jpg', 'webp' ) as $extension ) {
 			$file = realpath( substr( $path, 0, -4 ) . $extension );
 			if ( $file && is_file( $file ) ) {
 				$file = wp_normalize_path( $file );
@@ -188,6 +193,10 @@ class Library {
 			}
 		}
 		return '';
+	}
+
+	private static function label( $value, string $fallback ): string {
+		return ! empty( $value ) && ( is_string( $value ) || is_int( $value ) ) ? (string) $value : $fallback;
 	}
 
 	public function get_local_layouts() {
@@ -210,8 +219,9 @@ class Library {
 				if ( ! $item || ! Layout::validate( Layout::decode( $item['panels_data'] ?? $item ), true ) ) {
 					continue;
 				}
-				$title = ! empty( $item['name'] ) && is_string( $item['name'] ) ? $item['name'] : pathinfo( $file, PATHINFO_FILENAME );
-				$id    = sanitize_title_with_dashes( ! empty( $item['id'] ) && is_string( $item['id'] ) ? $item['id'] : $title );
+				// Titles can be translated or shared by several distinct numeric presets.
+				$title = self::label( $item['name'] ?? null, pathinfo( $file, PATHINFO_FILENAME ) );
+				$id    = sanitize_title_with_dashes( self::label( $item['id'] ?? null, $title ) );
 				if ( $id === '' ) {
 					continue;
 				}
@@ -248,15 +258,20 @@ class Library {
 	}
 
 	private static function presets( string $search, int $postId ): array {
-		$items = array();
+		$items  = array();
+		$needle = remove_accents( $search );
 		foreach ( self::catalog( '', $postId ) as $id => $layout ) {
 			if ( ! is_array( $layout ) ) {
 				continue;
 			}
 			$name        = sanitize_text_field( $layout['name'] ?? $id );
 			$description = sanitize_text_field( $layout['description'] ?? '' );
-			if ( $search !== '' && stripos( $name . ' ' . $description, $search ) === false ) {
-				continue;
+			if ( '' !== $needle ) {
+				$label = remove_accents( $name . ' ' . $description );
+				$match = function_exists( 'mb_stripos' ) ? mb_stripos( $label, $needle, 0, 'UTF-8' ) : stripos( $label, $needle );
+				if ( false === $match ) {
+					continue;
+				}
 			}
 			$items[] = array(
 				'id'          => (string) $id,

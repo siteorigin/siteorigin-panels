@@ -158,7 +158,7 @@ try {
 	)->get_data()['panelsData'];
 	$expect( ! isset( $item['filename'], $item['name'] ) && $item['vendor']['version'] === 3, 'Only catalog metadata is omitted on import' );
 	$expect( $item['widgets'][0]['subgroup']['so_field_container_state'] === 'closed' && ! isset( $item['widgets'][0]['_sow_form_id'] ), 'Reset containers and form state' );
-	$pick   = static function ( $id ) use ( $api ) {
+	$pick = static function ( $id ) use ( $api ) {
 		$result = $api(
 			'/item',
 			array(
@@ -168,6 +168,45 @@ try {
 		);
 		return $result->get_data()['panelsData'] ?? null;
 	};
+	// Distinct theme layouts may have the same translated label and numeric IDs.
+	$theme = WP_CONTENT_DIR . '/' . $slug;
+	$expect( mkdir( $theme ), 'Create an isolated preset directory.' );
+	$directories = static function () use ( $theme ) {
+		return array( $theme );
+	};
+	add_filter( 'siteorigin_panels_local_layouts_directories', $directories, 99 );
+	try {
+		foreach ( array( 71, 72 ) as $number ) {
+			$entry                       = $typed;
+			$entry['name']               = 'ÉTÉ au large';
+			$entry['id']                 = $number;
+			$entry['widgets'][0]['text'] = 'Plan ' . $number;
+			$encoded                     = wp_json_encode( $entry );
+			file_put_contents( $theme . '/' . $number . '.json', 71 === $number ? $encoded : "\xEF\xBB\xBF" . wp_json_encode( $encoded ) );
+		}
+		$hits  = $library->query( 'prebuilt', 'été au large', 1 );
+		$found = array_column( $hits['items'], 'id' );
+		foreach ( array( 71, 72 ) as $number ) {
+			$expect( in_array( (string) $number, $found, true ), 'A shared label must not replace a numeric layout ID.' );
+			$selected = $pick( (string) $number );
+			$expect( 'Plan ' . $number === $selected['widgets'][0]['text'], 'Pick the intended layout by ID.' );
+			$wire( $selected, 'theme layout ' . $number );
+		}
+		foreach ( array( 'webp', 'jpg', 'jpeg', 'gif', 'png' ) as $extension ) {
+			$preview = '71.' . $extension;
+			touch( $theme . '/' . $preview );
+			$local = $library->get_local_layouts( array() );
+			$expect( $preview === basename( $local[71]['screenshot'] ), 'Keep the theme preview order when multiple formats exist.' );
+		}
+	} finally {
+		remove_filter( 'siteorigin_panels_local_layouts_directories', $directories, 99 );
+		foreach ( array( '71.json', '72.json', '71.webp', '71.jpg', '71.jpeg', '71.gif', '71.png' ) as $file ) {
+			if ( is_file( $theme . '/' . $file ) ) {
+				unlink( $theme . '/' . $file );
+			}
+		}
+		rmdir( $theme );
+	}
 	$packed = wp_json_encode( $typed );
 	file_put_contents(
 		$path,

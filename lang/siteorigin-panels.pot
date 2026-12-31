@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T14:30:22+00:00\n"
+"POT-Creation-Date: 2026-12-31T14:45:57+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1488,20 +1488,20 @@ msgstr ""
 msgid "This file does not contain a layout."
 msgstr ""
 
-#: src/Library.php:242
+#: src/Library.php:252
 msgid "This layout is unavailable or cannot be edited."
 msgstr ""
 
-#: src/Library.php:271
+#: src/Library.php:286
 msgid "Theme Defined Layouts"
 msgstr ""
 
-#: src/Library.php:331
+#: src/Library.php:346
 #: assets/editor.js:8
 msgid "Untitled"
 msgstr ""
 
-#: src/Library.php:384
+#: src/Library.php:399
 msgid "The imported widget has too many nested fields."
 msgstr ""
 
