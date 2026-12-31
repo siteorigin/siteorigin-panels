@@ -1,18 +1,66 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip } from './session.mjs';
+import { seedGuide, walkingGuide } from './editor-pace.mjs';
 import {
 	apply,
 	blockName,
 	clipboardEvent,
 	control,
 	dialog,
+	focused,
 	getBlocks,
 	gutenberg,
 	saveBlock,
 	textbox,
 	title,
 } from './editor-page.mjs';
+
+test(
+	'Gutenberg opens an unselected Layout and its widget on the first mobile press',
+	{ skip, timeout: 75000 },
+	async (t) => {
+		const page = await session(t, {
+			viewport: { width: 390, height: 820 },
+			hasTouch: true,
+			reducedMotion: 'reduce',
+		});
+		const id = await seedGuide(page, true, walkingGuide(2));
+		const board = await gutenberg(page, id);
+		await board.waitFor();
+		const edit = board.locator('.sop-preview-edit');
+		const card = board.locator('.sop-card-main').first();
+		const original = await getBlocks(page);
+		const deselect = async () => {
+			await board.evaluate((node) => {
+				node.ownerDocument.activeElement?.blur();
+				window.top.wp.data.dispatch('core/block-editor').clearSelectedBlock();
+			});
+			await page.waitForFunction(
+				() => !wp.data.select('core/block-editor').getBlockSelectionStart(),
+			);
+		};
+		if (await edit.count()) {
+			await board.frameLocator('iframe.sop-frame').getByText('Walk 8').first().waitFor();
+			await deselect();
+			await edit.tap();
+			await card.waitFor();
+		}
+		await page.setViewportSize({ width: 680, height: 820 });
+		await deselect();
+		// Hold the mouse down long enough for core's phone toolbar to
+		// mount before release if focus moves into the canvas too early.
+		await card.click({ delay: 100 });
+		assert.equal(await textbox(page, 'Title').inputValue(), 'Walk 1');
+		await control(dialog(page), 'Cancel').click();
+		await focused(card);
+		assert.deepEqual(await getBlocks(page), original);
+		assert.equal(
+			await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+			false,
+		);
+	},
+);
 
 async function start(t) {
 	const page = await session(t, { reducedMotion: 'reduce' });

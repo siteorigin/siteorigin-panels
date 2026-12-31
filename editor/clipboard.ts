@@ -122,8 +122,7 @@ export function useBlockControls() {
 		if (!root) return;
 		const body = root.ownerDocument.body;
 		const events = ['copy', 'cut', 'paste'] as const;
-		function control() {
-			const active = body.ownerDocument.activeElement;
+		function control(active = body.ownerDocument.activeElement) {
 			if (
 				active?.matches(layoutControls) &&
 				active.closest(
@@ -131,6 +130,40 @@ export function useBlockControls() {
 				) === root
 			)
 				return active;
+		}
+		// In core's narrow canvas, focusing the first selected block adds
+		// a toolbar above the iframe. If focus moves on mousedown, the
+		// corresponding mouseup can hit the previous block instead. Defer
+		// only the button's focus until a real click reaches that button.
+		let pressed: HTMLButtonElement | null = null;
+		function press(event: MouseEvent) {
+			pressed = null;
+			if (
+				event.defaultPrevented ||
+				event.button !== 0 ||
+				event.ctrlKey ||
+				event.metaKey ||
+				event.shiftKey ||
+				event.altKey ||
+				!window.matchMedia('(max-width: 782px)').matches ||
+				registry.select('core/block-editor').getBlockSelectionStart?.()
+			)
+				return;
+			const button = (event.target as Element)?.closest?.('button');
+			if (!button || !control(button)) return;
+			pressed = button;
+			event.preventDefault();
+		}
+		function focusPressed(event: MouseEvent) {
+			const button = pressed;
+			pressed = null;
+			if (
+				button &&
+				event.detail &&
+				!event.defaultPrevented &&
+				button.contains(event.target as Node)
+			)
+				button.focus({ preventScroll: true });
 		}
 		function isolate(event: ClipboardEvent) {
 			const active = control();
@@ -163,12 +196,18 @@ export function useBlockControls() {
 		root.addEventListener('focusin', watch);
 		root.addEventListener('focusout', release);
 		root.addEventListener('keydown', keys);
+		if (body.ownerDocument.defaultView?.frameElement?.matches('iframe[name="editor-canvas"]')) {
+			root.addEventListener('mousedown', press);
+			root.addEventListener('click', focusPressed, true);
+		}
 		watch();
 		return () => {
 			release();
 			root.removeEventListener('focusin', watch);
 			root.removeEventListener('focusout', release);
 			root.removeEventListener('keydown', keys);
+			root.removeEventListener('mousedown', press);
+			root.removeEventListener('click', focusPressed, true);
 		};
 	}, [registry]);
 	return ref;
