@@ -14,4 +14,5 @@ import './browser/editor-live.mjs';
 import './browser/editor-saving.mjs';
 import './browser/editor-widgets.mjs';
 import './browser/editor-queries.mjs';
+import './browser/editor-import.mjs';
 import './browser/editor-analysis.mjs';

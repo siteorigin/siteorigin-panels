@@ -300,18 +300,23 @@ class Blocks {
 		self::$saving[ $active ] = true;
 		try {
 			$report->filtered( $original, $content );
-			if ( ! Sources::hasLayout( $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
+			if ( $import ) {
+				$import->inspect();
+			} elseif ( ! Sources::hasLayout( $content ) || $content === $old || ( $validated && $submitted === $content ) ) {
 				return $data;
 			}
 			$format     = $postarr['_siteorigin_unwind_format'] ?? $postarr['post_format'] ?? null;
 			$save       = new BlockSave( $report, $import, Unwind::copyFormat( $id, $format, $data['post_type'] ?? null ) );
 			$restricted = $import ? $import->restricted() : Audience::document( $id );
 			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, $restricted, $id );
+			if ( $import ) {
+				$import->complete();
+			}
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {
 			if ( $import ) {
-				$import->retain( $error->getMessage() );
+				$import->retainDocument( $error->getMessage() );
 			}
 			$data['post_content'] = wp_slash( $old );
 			Admin::notice( $error->getMessage() );

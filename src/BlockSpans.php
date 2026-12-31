@@ -311,11 +311,9 @@ final class BlockSpans {
 		return $ranges;
 	}
 
-	private static function replace( string $body, array $queue ): string {
-		$text   = '';
-		$cursor = 0;
-		$index  = 0;
-		$open   = null;
+	/** Opening offset, opening length, closing offset and end of each complete Layout. */
+	public static function ranges( string $body ): \Generator {
+		$open = null;
 		foreach ( self::delimiters( $body ) as $token ) {
 			list( $type, $at, $length ) = $token;
 			if ( ( $open !== null ) !== ( $type === 'closer' ) ) {
@@ -326,24 +324,36 @@ final class BlockSpans {
 				$size = $length;
 				continue;
 			}
-			$start = $open ?? $at;
+			yield array( $open ?? $at, $open === null ? $length : $size, $open === null ? null : $at, $at + $length );
+			$open = null;
+		}
+		if ( $open !== null ) {
+			throw new \InvalidArgumentException( __( 'An incomplete Layout block prevented this save.', 'siteorigin-panels' ) );
+		}
+	}
+
+	private static function replace( string $body, array $queue ): string {
+		$text   = '';
+		$cursor = 0;
+		$index  = 0;
+		foreach ( self::ranges( $body ) as $range ) {
+			list( $start, $size, $close, $end ) = $range;
 			if ( isset( $queue[ $index ] ) ) {
 				$swap = $queue[ $index ];
 				if ( is_array( $swap ) ) {
-					$swap = self::encode( $swap, substr( $body, $start, $open === null ? $length : $size ) );
+					$swap = self::encode( $swap, substr( $body, $start, $size ) );
 				} elseif ( $swap === true ) {
-					if ( $open === null || substr( $body, $open + $size - 3, 3 ) !== '-->' ) {
+					if ( $close === null || substr( $body, $start + $size - 3, 3 ) !== '-->' ) {
 						throw new \InvalidArgumentException( __( 'Could not verify the Layout block delimiter.', 'siteorigin-panels' ) );
 					}
-					$swap = rtrim( substr( $body, $open, $size - 3 ) ) . ' /-->';
+					$swap = rtrim( substr( $body, $start, $size - 3 ) ) . ' /-->';
 				}
 				$text  .= substr( $body, $cursor, $start - $cursor ) . $swap;
-				$cursor = $at + $length;
+				$cursor = $end;
 			}
-			$open = null;
 			++$index;
 		}
-		if ( $open !== null || $index !== count( $queue ) ) {
+		if ( $index !== count( $queue ) ) {
 			throw new \InvalidArgumentException( __( 'Unable to identify all Layout blocks. The original page was kept.', 'siteorigin-panels' ) );
 		}
 		return $text . substr( $body, $cursor );

@@ -5,6 +5,8 @@
  */
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\ImportLinks;
+use SiteOrigin\Panels\Layout;
+use SiteOrigin\Panels\LayoutImport;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'local' !== wp_get_environment_type() || ! current_user_can( 'manage_options' ) ||
 	! current_user_can( 'import' ) || is_multisite() || ! defined( 'WP_HTTP_BLOCK_EXTERNAL' ) || ! WP_HTTP_BLOCK_EXTERNAL ||
@@ -137,12 +139,20 @@ foreach ( array( false, true ) as $rewrite ) {
 		);
 		$xml                       = '<?xml version="1.0"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"><channel>' .
 			'<title>Harbour</title><link>' . $base . '</link><wp:wxr_version>1.2</wp:wxr_version><wp:base_site_url>' . $base . '</wp:base_site_url><wp:base_blog_url>' . $base . '</wp:base_blog_url>';
-		foreach ( array( 'first', 'second', 'members', 'everyone', 'schedule', 'photo' ) as $index => $suffix ) {
-			$photo = 'photo' === $suffix;
-			$title = $slug . '-' . $suffix;
-			$guid  = $photo ? $url : $base . '/' . $title;
-			$page  = $native . $layoutBlock;
-			$meta  = '';
+		$intro                     = '<!-- wp:paragraph --><p>Notes</p><!-- /wp:paragraph -->';
+		$copy                      = '<p>North \\ South &amp; 岬</p>';
+		$review                    = array(
+			'missing'  => $intro . get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => null ), $copy ) . $textBlock,
+			'unclosed' => $intro . str_replace( ' /-->', ' -->', $layoutBlock ) . $copy . $textBlock,
+			'blank'    => $intro . '<!-- wp:siteorigin-panels/layout-block /-->',
+		);
+		foreach ( array( 'first', 'second', 'members', 'everyone', 'schedule', 'missing', 'unclosed', 'blank', 'photo' ) as $index => $suffix ) {
+			$photo  = 'photo' === $suffix;
+			$title  = $slug . '-' . $suffix;
+			$guid   = $photo ? $url : $base . '/' . $title;
+			$page   = $review[ $suffix ] ?? $native . $layoutBlock;
+			$status = $photo ? 'inherit' : ( isset( $review[ $suffix ] ) ? 'publish' : 'draft' );
+			$meta   = '';
 			if ( in_array( $suffix, array( 'members', 'everyone', 'schedule' ), true ) ) {
 				$page = $textBlock;
 				$rule = array(
@@ -161,7 +171,7 @@ foreach ( array( false, true ) as $rewrite ) {
 			$xml .= '<item><title>' . $title . '</title><link>' . $guid . '</link><guid>' . $guid . '</guid><dc:creator>author</dc:creator>' .
 				'<wp:post_id>' . ( $photo ? $old : $old + 1 + $index ) . '</wp:post_id><wp:post_name>' . $title . '</wp:post_name>' .
 				'<wp:post_date>2024-10-14 09:39:00</wp:post_date><wp:post_date_gmt>2024-10-14 09:39:00</wp:post_date_gmt>' .
-				'<wp:post_type>' . ( $photo ? 'attachment' : 'page' ) . '</wp:post_type><wp:status>' . ( $photo ? 'inherit' : 'draft' ) . '</wp:status>' .
+				'<wp:post_type>' . ( $photo ? 'attachment' : 'page' ) . '</wp:post_type><wp:status>' . $status . '</wp:status>' .
 				'<wp:post_parent>0</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:ping_status>closed</wp:ping_status><wp:comment_status>closed</wp:comment_status>' .
 				'<content:encoded><![CDATA[' . ( $photo ? '' : $page ) . ']]></content:encoded><excerpt:encoded></excerpt:encoded>' .
 				( $photo ? '<wp:attachment_url>' . $url . '</wp:attachment_url>' : $meta ) . '</item>';
@@ -174,13 +184,31 @@ foreach ( array( false, true ) as $rewrite ) {
 		} finally {
 			ob_end_clean();
 		}
-		$expect( $reader->options['rewrite_urls'] === $rewrite && 1 === $requests && 5 === count( $pages ), 'The importer did not run all pages and the photo.' );
+		$expect( $reader->options['rewrite_urls'] === $rewrite && 1 === $requests && 8 === count( $pages ), 'The importer did not run all pages and the photo.' );
 		$new = $reader->processed_posts[ $old ] ?? 0;
 		$expect( $new && $new !== $old && in_array( $new, $added, true ), 'WordPress did not reassign the attachment.' );
 		$dest = wp_get_attachment_url( $new );
 		$expect( $dest && isset( $reader->url_remap[ $rewrite ? str_replace( $base, get_site_url(), $url ) : $url ] ), 'The two phases of the import did not run as expected.' );
 		foreach ( $pages as $position => $id ) {
 			$body = get_post_field( 'post_content', $id, 'raw' );
+			if ( $position >= 5 ) {
+				$source = array_keys( $review )[ $position - 5 ];
+				if ( 'blank' === $source ) {
+					$expect( 'publish' === get_post_status( $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ), 'An empty Layout needs no repair.' );
+					continue;
+				}
+				$record = get_post_meta( $id, LayoutImport::BACKUP, true );
+				$expect( 'draft' === get_post_status( $id ) && $record['content'] === $review[ $source ], 'Preserve the entire source for ' . $source . '.' );
+				$expect( $insertions[ $id ] === $body && false === strpos( $body, 'North' ), 'Keep incomplete copies out of the document.' );
+				if ( 'unclosed' === $source ) {
+					$expect( '' === $body && ! empty( $record['document'] ), 'Offer whole-document recovery for a missing closing comment.' );
+				} else {
+					$blocks = parse_blocks( $body );
+					$expect( 0 === strpos( $body, $intro ) && Layout::emptyLayout() === $blocks[1]['attrs']['panelsData'], 'Retain text and a place to rebuild the Layout.' );
+					$expect( 'Harbour conditions' === $blocks[2]['attrs']['panelsData']['widgets'][0]['text'], 'An adjacent Layout should stay editable.' );
+				}
+				continue;
+			}
 			if ( $position >= 2 ) {
 				$public = 3 === $position;
 				foreach ( array( $insertions[ $id ], $body ) as $step => $version ) {

@@ -178,7 +178,9 @@ Include the Premium visibility metadata in your export. Page Builder reads the i
 
 Keep the XML file until the destination site has been checked. During a [WordPress Importer](https://wordpress.org/plugins/wordpress-importer/) import, Page Builder accepts complete historical Layout blocks with named rows or gaps in their keys. Widget values go through the usual validation. This treatment is limited to a new imported document.
 
-If an imported Layout block is incomplete, Page Builder keeps the document as a draft, leaves an empty Layout block in its place and keeps the surrounding blocks. Open the draft as an administrator with import access and choose **Download the original block content** in the warning. The text file contains the block source received from the importer, including unaffected blocks. Use it to review the incomplete layout against the source site. Check every empty Layout block before publishing. The original XML also includes metadata that this text file does not contain.
+If an imported Layout block is incomplete, Page Builder keeps the page as a draft. A readable copy with missing settings also needs review. When the block boundaries are clear, Page Builder keeps the surrounding blocks and leaves an empty Layout in place of the damaged one. If the boundaries are missing, the draft can be completely empty. A deliberately blank Layout with no saved content needs no repair.
+
+Open the draft as an administrator with import access and choose **Download the original block content** in the warning. The text file contains the block source received from the importer, including unaffected blocks. Use the original site or a repaired copy of the export to rebuild the missing content. Compare the entire draft before publishing. Keep the XML file for the metadata and in case the backup could not be saved.
 
 ### Find pages that might be blank with Page Builder off
 

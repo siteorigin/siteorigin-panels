@@ -197,6 +197,57 @@ try {
 	$expect( is_protected_meta( LayoutImport::BACKUP, 'post' ), 'The private backup appeared in custom fields.' );
 	Translations::single();
 	$expect( ! in_array( LayoutImport::BACKUP, apply_filters( 'pll_copy_post_metas', array( LayoutImport::BACKUP ), false ), true ), 'Another language inherited a private backup.' );
+
+	// Older empty Layouts have neither settings nor a saved copy. A surviving
+	// copy or an unreadable header makes an apparently empty block different.
+	$blank = '<!-- wp:siteorigin-panels/layout-block /-->';
+	$null  = array(
+		'panelsData'     => null,
+		'contentPreview' => null,
+	);
+	$empty = $before . $blank . get_comment_delimited_block_content( Editor::BLOCK, $null, '' ) . $block( array() ) . $block( Layout::emptyLayout() ) . $after;
+	$id    = $insert( $empty );
+	$expect( 'private' === get_post_status( $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ), 'Keep genuinely empty Layouts editable without a warning.' );
+	$copy = '<p>North \\ South &amp; 岬</p>';
+	$lost = get_comment_delimited_block_content( Editor::BLOCK, $null, $copy );
+	foreach ( array(
+		'html'    => $lost,
+		'preview' => get_comment_delimited_block_content( Editor::BLOCK, array( 'contentPreview' => $copy ), '' ),
+		'array'   => get_comment_delimited_block_content( Editor::BLOCK, array( 'panelsData' => array() ), $copy ),
+		'header'  => '<!-- wp:siteorigin-panels/layout-block {"panelsData":{"grids":[]},} /-->',
+	) as $name => $damaged ) {
+		$problem = $before . $damaged . $block( $leaf ) . $after;
+		$id      = $insert( $problem );
+		$backup  = get_post_meta( $id, LayoutImport::BACKUP, true );
+		$nodes   = parse_blocks( get_post_field( 'post_content', $id, 'raw' ) );
+		$expect( 'draft' === get_post_status( $id ) && $backup['content'] === $problem, 'Keep the complete original document for ' . $name . '.' );
+		$expect( empty( $backup['document'] ) && 1 === count( $backup['issues'] ), 'Only the damaged Layout needs review for ' . $name . '.' );
+		$expect( Layout::emptyLayout() === $nodes[1]['attrs']['panelsData'] && '' === $nodes[1]['innerHTML'], 'Leave an empty editable Layout for ' . $name . '.' );
+		$expect( $before === serialize_block( $nodes[0] ) && $after === serialize_block( $nodes[3] ) && 'Dunes' === $nodes[2]['attrs']['panelsData']['widgets'][5]['text'], 'Preserve the surrounding blocks for ' . $name . '.' );
+	}
+	// A save outside the WordPress Importer must keep its existing behavior.
+	$id    = wp_insert_post(
+		wp_slash(
+			array(
+				'post_type'    => 'page',
+				'post_status'  => 'private',
+				'post_content' => $before . $lost . $after,
+			)
+		)
+	);
+	$ids[] = $id;
+	$expect( $id && 'private' === get_post_status( $id ) && ! metadata_exists( 'post', $id, LayoutImport::BACKUP ), 'A normal save acquired importer-only review state.' );
+	$expect( false !== strpos( get_post_field( 'post_content', $id, 'raw' ), $copy ), 'A normal save dropped the readable copy.' );
+
+	// Core HTML filtering can silently close the original comment. Never use
+	// that inferred boundary to decide which neighboring blocks can be lost.
+	foreach ( array( $block( $leaf ), $blank ) as $opening ) {
+		$problem = $before . str_replace( ' /-->', ' -->', $opening ) . $after;
+		$id      = $insert( $problem );
+		$backup  = get_post_meta( $id, LayoutImport::BACKUP, true );
+		$expect( 'draft' === get_post_status( $id ) && '' === get_post_field( 'post_content', $id, 'raw' ), 'Never publish a guessed Layout boundary.' );
+		$expect( ! empty( $backup['document'] ) && $backup['content'] === $problem, 'Offer recovery of the entire document when a closing comment is missing.' );
+	}
 } finally {
 	remove_filter( 'widget_update_callback', $counter, 100 );
 	foreach ( $ids as $page ) {

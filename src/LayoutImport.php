@@ -15,7 +15,10 @@ final class LayoutImport {
 	private $post;
 	private $site;
 	private $restricted;
-	private $issues = array();
+	private $issues   = array();
+	private $ranges   = array();
+	private $index    = 0;
+	private $document = false;
 
 	public static function register() {
 		add_action( 'import_start', array( ImportedMedia::class, 'register' ) );
@@ -58,6 +61,54 @@ final class LayoutImport {
 		return $this->restricted;
 	}
 
+	/** Core can supply an inferred closing delimiter during HTML filtering. */
+	public function inspect() {
+		$this->ranges = iterator_to_array( BlockSpans::ranges( $this->source ) );
+		$this->index  = 0;
+	}
+
+	/** A blank Layout is valid. A saved copy without its settings needs review. */
+	public function missingSettings( array $node ): bool {
+		$range = $this->ranges[ $this->index++ ] ?? null;
+		if ( ! $range ) {
+			throw new \InvalidArgumentException( __( 'Unable to identify all Layout blocks. The original page was kept.', 'siteorigin-panels' ) );
+		}
+		if ( isset( $node['attrs']['panelsData'] ) && array() !== $node['attrs']['panelsData'] ) {
+			return false;
+		}
+		list( $at, $size, $close ) = $range;
+		$start                     = $at + $size;
+		if ( null !== $close && $close > $start && strspn( $this->source, " \t\n\r", $start, $close - $start ) !== $close - $start ) {
+			return true;
+		}
+		$header = substr( $this->source, $at, $size );
+		$first  = strpos( $header, '{' );
+		if ( false === $first ) {
+			return false;
+		}
+		$attrs = json_decode( substr( $header, $first, strrpos( $header, '}' ) - $first + 1 ), true );
+		if ( ! is_array( $attrs ) || ( isset( $attrs['panelsData'] ) && array() !== $attrs['panelsData'] ) ) {
+			return true;
+		}
+		foreach ( array( 'contentPreview', 'soFallback' ) as $key ) {
+			if ( isset( $attrs[ $key ] ) && ( ! is_string( $attrs[ $key ] ) || '' !== trim( $attrs[ $key ] ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public function complete() {
+		if ( ! $this->ranges || $this->index !== count( $this->ranges ) ) {
+			throw new \InvalidArgumentException( __( 'Unable to identify all Layout blocks. The original page was kept.', 'siteorigin-panels' ) );
+		}
+	}
+
+	public function retainDocument( string $reason ) {
+		$this->document = true;
+		$this->issues[] = $reason;
+	}
+
 	public static function start( $fields, $item = array() ) {
 		$source = $fields['post_content'] ?? null;
 		$id     = (int) ( $fields['import_id'] ?? 0 );
@@ -92,10 +143,13 @@ final class LayoutImport {
 			is_wp_error( $post ) || ! $post || ! $entry->needsReview() ) {
 			return;
 		}
-		$record  = array(
+		$record = array(
 			'content' => $entry->source,
 			'issues'  => $entry->issues,
 		);
+		if ( $entry->document ) {
+			$record['document'] = true;
+		}
 		$saved   = add_post_meta( $post, self::BACKUP, wp_slash( $record ), true );
 		$message = $saved
 			? __( 'The imported layout needs repair. The original content is available from the draft editor.', 'siteorigin-panels' )
@@ -120,8 +174,9 @@ final class LayoutImport {
 		if ( $pagenow !== 'post.php' ) {
 			return;
 		}
-		$id = (int) get_the_ID();
-		if ( ! self::record( $id ) ) {
+		$id     = (int) get_the_ID();
+		$record = self::record( $id );
+		if ( ! $record ) {
 			return;
 		}
 		$url     = add_query_arg(
@@ -132,7 +187,9 @@ final class LayoutImport {
 			),
 			admin_url( 'admin-post.php' )
 		);
-		$message = __( 'WordPress imported this document with incomplete SiteOrigin layouts. Review the empty Layout blocks before publishing.', 'siteorigin-panels' );
+		$message = ! empty( $record['document'] )
+			? __( 'WordPress could not separate the Layout blocks in this import. Download the original content or use your WordPress export to rebuild the draft before publishing.', 'siteorigin-panels' )
+			: __( 'WordPress imported this document with incomplete SiteOrigin layouts. Review the empty Layout blocks before publishing.', 'siteorigin-panels' );
 		$label   = __( 'Download the original block content', 'siteorigin-panels' );
 		if ( Editor::isBlock() ) {
 			// The block editor hides the normal admin notice area.

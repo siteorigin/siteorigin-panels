@@ -61,6 +61,13 @@ final class BlockSave {
 					$this->report->next();
 				}
 				$attrs = (array) $node['attrs'];
+				if ( $this->import && $this->import->missingSettings( $node ) ) {
+					$blocks[ $index ] = $this->import->retain( __( 'The saved Layout is missing its settings.', 'siteorigin-panels' ) );
+					if ( $this->links ) {
+						$this->links->layout( false );
+					}
+					continue;
+				}
 				if ( ! isset( $attrs['panelsData'] ) || $attrs['panelsData'] === array() || ( $node === $old && $hidden === $priorHidden ) ) {
 					if ( $this->links ) {
 						$this->links->layout( false );

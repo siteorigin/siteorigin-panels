@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T15:35:00+00:00\n"
+"POT-Creation-Date: 2026-12-31T15:48:34+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -203,7 +203,11 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/BlockSave.php:116
+#: src/BlockSave.php:65
+msgid "The saved Layout is missing its settings."
+msgstr ""
+
+#: src/BlockSave.php:123
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -211,15 +215,18 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:322
+#: src/BlockSpans.php:320
+#: src/BlockSpans.php:331
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:336
+#: src/BlockSpans.php:347
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:347
+#: src/BlockSpans.php:357
+#: src/LayoutImport.php:74
+#: src/LayoutImport.php:103
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
@@ -1326,23 +1333,27 @@ msgstr ""
 msgid "Choose a layout from this directory."
 msgstr ""
 
-#: src/LayoutImport.php:101
+#: src/LayoutImport.php:155
 msgid "The imported layout needs repair. The original content is available from the draft editor."
 msgstr ""
 
-#: src/LayoutImport.php:102
+#: src/LayoutImport.php:156
 msgid "The imported layout needs repair. Keep the original WordPress export. The backup could not be saved."
 msgstr ""
 
-#: src/LayoutImport.php:135
+#: src/LayoutImport.php:191
+msgid "WordPress could not separate the Layout blocks in this import. Download the original content or use your WordPress export to rebuild the draft before publishing."
+msgstr ""
+
+#: src/LayoutImport.php:192
 msgid "WordPress imported this document with incomplete SiteOrigin layouts. Review the empty Layout blocks before publishing."
 msgstr ""
 
-#: src/LayoutImport.php:136
+#: src/LayoutImport.php:193
 msgid "Download the original block content"
 msgstr ""
 
-#: src/LayoutImport.php:169
+#: src/LayoutImport.php:226
 msgid "The original document is unavailable."
 msgstr ""
 

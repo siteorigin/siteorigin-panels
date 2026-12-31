@@ -87,6 +87,8 @@ The test sets and clears **Advanced → Body Classes** on two disposable drafts.
 
 ## Checking WordPress Importer URL rewriting
 
+The import fixtures include pages marked for publication that have lost their Layout settings or their closing comment. Expect repair warnings for these pages. Check that the original is available from the draft, a blank Layout still imports normally, and an ordinary editor save never creates an import backup. The browser test downloads the source from Classic and Gutenberg and compares it byte for byte.
+
 Use a disposable WordPress 6.7 or later installation on 127.0.0.1. Set the environment type to `local` and `WP_HTTP_BLOCK_EXTERNAL` to true. Activate WordPress Importer 0.9.7 and Page Builder. Repeat with the companion plugins active.
 
 ```sh
