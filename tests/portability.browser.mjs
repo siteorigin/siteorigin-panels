@@ -204,6 +204,8 @@ test(
 						links.includes(new URL(archive).href),
 						'Missing link to the posts archive in ' + state,
 					);
+				}
+				if (!pb || !wb) {
 					assert.ok(
 						text.includes('Ask the guide') &&
 							text.includes('The contact form is currently unavailable.'),

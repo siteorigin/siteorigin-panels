@@ -151,6 +151,28 @@ if ( ! function_exists( 'siteorigin_widgets_render_fallback' ) ) {
 	$expect( $hero === Portable::widget( $heroClass, array( 'frames' => array( $frame ) ) ), 'A missing Hero must share the same public representation throughout Page Builder.' );
 }
 
+$formClass   = 'SiteOrigin_Widgets_ContactForm_Widget';
+$form        = array(
+	'title'    => 'Guide inquiries',
+	'settings' => array( 'to' => 'delivery-only@example.test' ),
+	'fields'   => array(
+		array(
+			'type'  => 'hidden',
+			'value' => 'private-default',
+		),
+	),
+);
+$unavailable = '<p>The contact form is currently unavailable.</p>';
+$formTitle   = '<h3>Guide inquiries</h3>';
+foreach ( array( array(), array( 'display_title' => false ), array( 'display_title' => 'false' ), array( 'display_title' => '1' ) ) as $visibility ) {
+	$values   = $visibility + $form;
+	$expected = ( '1' === ( $visibility['display_title'] ?? '' ) ? $formTitle : '' ) . $unavailable;
+	$expect( MissingWidget::body( $formClass, $values, 0, $formTitle ) === $expected, 'Keep the unavailable message and only the opted-in contact title.' );
+	if ( ! function_exists( 'siteorigin_widgets_render_fallback' ) ) {
+		$expect( Portable::widget( $formClass, $values ) === $expected, 'Without the provider, display no inputs, defaults or delivery settings.' );
+	}
+}
+
 $quoteClass = 'SiteOrigin_Widgets_Testimonials_Widget';
 $person     = array(
 	'name'           => 'Ren & Sam',

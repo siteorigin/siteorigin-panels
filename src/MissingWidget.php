@@ -315,7 +315,10 @@ final class MissingWidget {
 				$body = PortableMedia::bundleVideo( $data );
 				return $body !== '' ? $heading . $body : '';
 			case 'SiteOrigin_Widgets_ContactForm_Widget':
-				break;
+				// The stored title can be a label for the editor only. The form
+				// provider owns delivery, so do not reconstruct any inputs here.
+				$show = filter_var( self::text( $data, 'display_title' ), FILTER_VALIDATE_BOOLEAN );
+				return ( $show ? $heading : '' ) . '<p>' . esc_html__( 'The contact form is currently unavailable.', 'siteorigin-panels' ) . '</p>';
 			default:
 				// Keep the portable paragraph for registered text widgets. Do not infer
 				// public content from settings left behind by an absent extension.

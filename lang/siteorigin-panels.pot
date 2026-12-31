@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T09:16:59+00:00\n"
+"POT-Creation-Date: 2026-12-31T09:26:36+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -210,15 +210,15 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:298
+#: src/BlockSpans.php:303
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:312
+#: src/BlockSpans.php:317
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:323
+#: src/BlockSpans.php:328
 msgid "Unable to identify all Layout blocks. The original page was kept."
 msgstr ""
 
@@ -1566,6 +1566,10 @@ msgstr ""
 
 #: src/MirrorImport.php:252
 msgid "Some widgets only retain rendered HTML. Check those items before publishing."
+msgstr ""
+
+#: src/MissingWidget.php:321
+msgid "The contact form is currently unavailable."
 msgstr ""
 
 #: src/NestedPlacement.php:77
