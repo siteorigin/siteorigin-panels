@@ -35,13 +35,10 @@ final class NetworkSites {
 		if ( isset( self::$ready[ $site ] ) ) {
 			return true;
 		}
-		if ( ! function_exists( 'wp_is_site_initialized' ) ) {
-			// WordPress before 5.1 uses the installation flag during site creation.
-			return ! wp_installing();
-		}
 		self::$checking[ $site ] = true;
 		try {
-			if ( ! wp_is_site_initialized( $site ) || $origin !== get_current_blog_id() ) {
+			$installed = function_exists( 'wp_is_site_initialized' ) ? wp_is_site_initialized( $site ) : self::legacy( $site );
+			if ( ! $installed || $origin !== get_current_blog_id() ) {
 				// A second switch in this request may come after the tables are ready.
 				return false;
 			}
@@ -52,5 +49,15 @@ final class NetworkSites {
 		} finally {
 			unset( self::$checking[ $site ] );
 		}
+	}
+
+	/** Before WordPress 5.1, an interrupted install can leave a site row on the next request. */
+	private static function legacy( $site ) {
+		global $wpdb;
+		if ( wp_installing() ) {
+			return false;
+		}
+		$table = $wpdb->get_blog_prefix( $site ) . 'options';
+		return $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
 	}
 }
