@@ -7,6 +7,7 @@ import {
 	dialog,
 	apply,
 	draft,
+	focused,
 	layout,
 	gutenberg,
 	insert,
@@ -153,11 +154,13 @@ if (process.env.WP_TEST_BUNDLE_FLUSH === '1') {
 					);
 				});
 				const running = control(modal, 'Stop waiting');
-				const start = async () => {
+				const inspect = control(modal, 'Preview');
+				const start = async (preview = false) => {
 					await page.evaluate(() => {
 						window.requested = null;
 					});
-					await apply(page);
+					if (preview) await inspect.press('Enter');
+					else await apply(page);
 					await running.waitFor();
 					await page.waitForFunction(() => !!window.requested?.signal);
 					if (block)
@@ -165,7 +168,7 @@ if (process.env.WP_TEST_BUNDLE_FLUSH === '1') {
 							await page.evaluate(() =>
 								wp.data.select('core/editor').isPostSavingLocked(),
 							),
-							true,
+							!preview,
 						);
 					assert.deepEqual(await page.evaluate(() => window.proposals), []);
 					assert.deepEqual(await values(), before);
@@ -180,6 +183,30 @@ if (process.env.WP_TEST_BUNDLE_FLUSH === '1') {
 							false,
 						);
 				};
+				const preview = modal.frameLocator('iframe.sop-frame');
+				await start(true);
+				await running.click();
+				await idle();
+				assert.equal(await page.evaluate(() => window.requested.signal.aborted), true);
+				await page.evaluate(() => window.requested.change('Outdated preview'));
+				assert.equal(await text.inputValue(), 'Changes in progress');
+				await start(true);
+				await page.evaluate(() => window.requested.reject());
+				await modal.getByText('Check the field', { exact: true }).waitFor();
+				await idle();
+				await focused(text);
+				assert.equal(await modal.locator('iframe.sop-frame').count(), 0);
+				await start(true);
+				await page.evaluate(() => window.requested.change('For review only'));
+				await idle();
+				await preview.getByText('For review only', { exact: true }).waitFor();
+				await focused(inspect);
+				assert.deepEqual(await page.evaluate(() => window.proposals), []);
+				assert.deepEqual(await values(), before);
+				if (block) assert.equal((await post(page, postId)).content.raw, saved);
+				await control(modal, 'Content').click();
+				assert.equal(await text.inputValue(), 'For review only');
+				await text.fill('Changes in progress');
 				await start();
 				if (block) await page.keyboard.press('ControlOrMeta+s');
 				await running.click();

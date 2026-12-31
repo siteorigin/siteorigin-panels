@@ -1067,7 +1067,9 @@ test(
 			const original = '<p>Black <em>oystercatcher</em></p>';
 			await editor.fill(original);
 			await control(rich, 'Visual').click();
-			const body = rich.frameLocator('.sowb-visual iframe').locator('body');
+			const body = rich
+				.frameLocator('.sowb-visual:not([inert]):not([aria-busy="true"]) iframe')
+				.locator('body');
 			await body.getByText('oystercatcher').waitFor();
 			await body.click();
 			await page.keyboard.press('Control+End');
@@ -1113,6 +1115,32 @@ test(
 			);
 			await apply(page);
 			assert.equal(await value(), source);
+			await board.locator('.sop-card-main').click();
+			await control(rich, 'Visual').click();
+			await body.getByText('light').waitFor();
+			await body.click();
+			// A provider can add text directly to TinyMCE while the iframe
+			// still owns focus, without a native input or blur event.
+			await control(dialog(page), 'Preview')
+				.first()
+				.evaluate((button) => {
+					const area = button
+						.closest('.sop-modal')
+						.querySelector('.sowb-visual textarea');
+					window.tinymce
+						.get(area.id)
+						.setContent('<p>Late <strong>afternoon</strong></p>');
+					button.click();
+				});
+			await dialog(page)
+				.frameLocator('iframe.sop-frame')
+				.getByText('afternoon', { exact: true })
+				.waitFor();
+			assert.equal(await value(), source, 'Preview must leave the page untouched');
+			await control(dialog(page), 'Content').click();
+			assert.equal(await body.innerText(), 'Late afternoon');
+			await apply(page);
+			assert.match(await value(), /Late <strong>afternoon<\/strong>/);
 		}
 	},
 );

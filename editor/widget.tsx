@@ -23,7 +23,13 @@ import {
 	widgetVisible,
 } from './widget-catalog.ts';
 import type { DialogView } from './extensions.ts';
-import { advanceLabel, ownsMovementKey, ownsShortcut, useValidationFocus } from './focus.ts';
+import {
+	advanceLabel,
+	canReturn,
+	ownsMovementKey,
+	ownsShortcut,
+	useValidationFocus,
+} from './focus.ts';
 import { holdSave, validateDialog, type ValidationHost } from './validation.ts';
 import { useDialogChanges } from './unsaved.ts';
 import type { Supports } from './supports.ts';
@@ -395,9 +401,11 @@ export function WidgetDialog({
 	const [draft, setDraft] = useState(() => detached(widget));
 	const lastInput = useRef<Data | null>(null);
 	const [error, failed] = useState<{ message: string } | null>(null);
-	const [waiting, busy] = useState(false);
+	const [operation, setOperation] = useState<'apply' | 'preview'>();
+	const waiting = !!operation;
 	const focus = useValidationFocus(error, waiting);
 	const dialog = useRef<DialogView | null>(null);
+	const previewButton = useRef<HTMLButtonElement | null>(null);
 	const [dirty, touched] = useState(false);
 	useDialogChanges(dirty);
 	const [confirmExit, confirm] = useState(false);
@@ -432,6 +440,12 @@ export function WidgetDialog({
 	const wpName = label(name, widget.key);
 
 	useLayoutEffect(() => () => request.current?.abort(), []);
+	useLayoutEffect(() => {
+		const tab = previewButton.current;
+		if (!tab || waiting) return;
+		previewButton.current = null;
+		if (!error && canReturn(tab)) tab.focus({ preventScroll: true });
+	}, [waiting, error]);
 
 	function instance(value: Data) {
 		lastInput.current = value;
@@ -462,29 +476,62 @@ export function WidgetDialog({
 		if (!dirty && !bridge.current?.touched) close();
 		else confirm(true);
 	}
-	function cancelValidation() {
+	function stopWaiting() {
 		request.current?.abort();
-		busy(false);
+		setOperation(undefined);
+	}
+	function begin(action: 'apply' | 'preview') {
+		request.current?.abort();
+		const controller = new AbortController();
+		request.current = controller;
+		setOperation(action);
+		failed(null);
+		return controller;
+	}
+	function fieldFlusher() {
+		const node = dialog.current?.el;
+		const forms = window.sowbForms;
+		const flush = forms?.flushWidgetForm;
+		if (!isBundle || !node || typeof flush !== 'function') return;
+		return (signal: AbortSignal) => flush.call(forms, node, { signal });
+	}
+	// A media integration can update TinyMCE directly, with no input event.
+	// Let fields publish the visible values to this dialog before taking the
+	// preview. Only Apply may validate the widget or save the document.
+	async function showPreview() {
+		if (waiting || !ready) return;
+		const flush = fieldFlusher();
+		let controller: AbortController | undefined;
+		try {
+			if (flush) {
+				previewButton.current =
+					dialog.current?.el.querySelector<HTMLButtonElement>(
+						'.sop-tabbar > .sop-switch button:focus',
+					) ?? null;
+				controller = begin('preview');
+				await flush(controller.signal);
+				if (controller.signal.aborted) return;
+			}
+			setPreview(snapshot());
+			select('preview');
+		} catch (reason) {
+			if (controller?.signal.aborted) return;
+			select('content');
+			failed({ message: failure(reason) });
+		} finally {
+			if (controller && !controller.signal.aborted) setOperation(undefined);
+		}
 	}
 	async function submit(destination?: Target | 'duplicate') {
 		if (waiting || !ready || readOnly || savePreference?.busy) return;
 		if (destination === 'duplicate' && (create || contentOnly)) return;
-		request.current?.abort();
-		busy(true);
-		failed(null);
-		const controller = new AbortController();
-		request.current = controller;
+		const controller = begin('apply');
 		let release: ReturnType<typeof holdSave> | undefined;
 		try {
-			if (
-				isBundle &&
-				dialog.current &&
-				typeof window.sowbForms?.flushWidgetForm === 'function'
-			) {
+			const flush = fieldFlusher();
+			if (flush) {
 				release = holdSave(controller.signal, validationHost);
-				await window.sowbForms.flushWidgetForm(dialog.current.el, {
-					signal: controller.signal,
-				});
+				await flush(controller.signal);
 				if (controller.signal.aborted) return;
 			}
 			let next = snapshot();
@@ -588,7 +635,7 @@ export function WidgetDialog({
 			if (!controller.signal.aborted) failed({ message: failure(reason) });
 		} finally {
 			release?.();
-			if (!controller.signal.aborted) busy(false);
+			if (!controller.signal.aborted) setOperation(undefined);
 		}
 	}
 	const view = useMemo(
@@ -602,6 +649,15 @@ export function WidgetDialog({
 				: null,
 		[preview],
 	);
+
+	function applyLabel() {
+		if (operation === 'preview') return wp.i18n.__('Loading…', 'siteorigin-panels');
+		if (operation === 'apply') return wp.i18n.__('Applying…', 'siteorigin-panels');
+		if (savePreference?.checked) return wp.i18n.__('Apply and save', 'siteorigin-panels');
+		return create
+			? wp.i18n.__('Add widget', 'siteorigin-panels')
+			: wp.i18n.__('Apply changes', 'siteorigin-panels');
+	}
 
 	function form() {
 		if (isLoop && config.postLoop)
@@ -656,7 +712,7 @@ export function WidgetDialog({
 						<Button onClick={close}>{wp.i18n.__('Close', 'siteorigin-panels')}</Button>
 					) : (
 						<>
-							<Button tone="plain" onClick={waiting ? cancelValidation : softClose}>
+							<Button tone="plain" onClick={waiting ? stopWaiting : softClose}>
 								{waiting
 									? wp.i18n.__('Stop waiting', 'siteorigin-panels')
 									: wp.i18n.__('Cancel', 'siteorigin-panels')}
@@ -667,13 +723,7 @@ export function WidgetDialog({
 								disabled={!ready || waiting || savePreference?.busy}
 								onClick={() => submit()}
 							>
-								{waiting
-									? wp.i18n.__('Applying…', 'siteorigin-panels')
-									: savePreference?.checked
-										? wp.i18n.__('Apply and save', 'siteorigin-panels')
-										: create
-											? wp.i18n.__('Add widget', 'siteorigin-panels')
-											: wp.i18n.__('Apply changes', 'siteorigin-panels')}
+								{applyLabel()}
 							</Button>
 						</>
 					)}
@@ -719,8 +769,8 @@ export function WidgetDialog({
 					label={wp.i18n.__('Widget settings', 'siteorigin-panels')}
 					value={tab}
 					onChange={(next) => {
-						if (next === 'preview') setPreview(snapshot());
-						select(next);
+						if (next === 'preview') void showPreview();
+						else select(next);
 					}}
 					choices={[
 						{
