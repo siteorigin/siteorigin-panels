@@ -169,13 +169,15 @@ export function clipboardEvent(target, type, values = {}) {
 	return target.evaluate(
 		(node, { type, values }) => {
 			const view = node.ownerDocument.defaultView;
-			const data = new view.DataTransfer();
-			for (const [mime, value] of Object.entries(values)) data.setData(mime, value);
 			const event = new view.ClipboardEvent(type, {
 				bubbles: true,
 				cancelable: true,
-				clipboardData: data,
+				clipboardData: new view.DataTransfer(),
 			});
+			// Firefox gives synthetic clipboard events their own DataTransfer.
+			// Seed and read the exact object that the editor receives.
+			const data = event.clipboardData;
+			for (const [mime, value] of Object.entries(values)) data.setData(mime, value);
 			node.dispatchEvent(event);
 			return {
 				prevented: event.defaultPrevented,
