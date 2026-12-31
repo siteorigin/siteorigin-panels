@@ -8,6 +8,7 @@ import { useBlockControls } from './clipboard.ts';
 import { useOrderedCopy } from './block-copy.ts';
 import {
 	hasVersionConflict,
+	needsPublicationReview,
 	needsSaveReview,
 	postSaveResult,
 	versionMessage,
@@ -306,10 +307,6 @@ function LayoutView({
 			};
 	async function savePost() {
 		const blocks = registry.select('core/block-editor');
-		const post = editor?.getCurrentPost?.();
-		const status = editor?.getEditedPostAttribute?.('status');
-		const publicTransition =
-			post?.status !== status && ['publish', 'future', 'private'].includes(status);
 		// Core releases the temporary widget-validation lock independently
 		// of another author's edit lock. An accepted widget may arrive
 		// after Heartbeat has saved its last server revision.
@@ -332,11 +329,18 @@ function LayoutView({
 			}
 		}
 		checkOwner(
-			publicTransition ||
-				editor?.isPostSavingLocked?.() ||
+			editor?.isPostSavingLocked?.() ||
 				editor?.isEditedPostSaveable?.() === false ||
 				editor?.isSavingPost?.(),
 		);
+		if (needsPublicationReview(editor)) {
+			throw new Error(
+				wp.i18n.__(
+					'Your edits are still in the editor. Review the publication date or status in WordPress before saving.',
+					'siteorigin-panels',
+				),
+			);
+		}
 		if (needsSaveReview(editor, registry.select('core'), blocks)) {
 			throw new Error(
 				wp.i18n.__(

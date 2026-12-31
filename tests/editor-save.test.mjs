@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
 	guardPostVersion,
 	hasVersionConflict,
+	needsPublicationReview,
 	needsSaveReview,
 	postSaveResult,
 } from '../editor/block-save.ts';
@@ -15,6 +16,31 @@ const page = {
 const current = { kind: 'postType', name: 'page', key: '5' };
 const part = { kind: 'postType', name: 'wp_template_part', key: 'theme//shore' };
 const variable = { kind: 'root', name: 'site' };
+
+test('Inline save keeps the current schedule but leaves publication and date changes to WordPress', () => {
+	function editor(status, changed = {}, scheduled = status === 'future') {
+		const post = { status, date: '2027-02-01T12:00:00', date_gmt: '2027-02-01T10:00:00' };
+		return {
+			getCurrentPost: () => post,
+			getEditedPostAttribute: (key) => ({ ...post, ...changed })[key],
+			isEditedPostBeingScheduled: () => scheduled,
+		};
+	}
+	for (const status of ['draft', 'pending', 'private', 'future', 'publish'])
+		assert.equal(needsPublicationReview(editor(status)), false);
+	for (const status of ['publish', 'future', 'private'])
+		assert.equal(needsPublicationReview(editor('draft', { status })), true);
+	assert.equal(needsPublicationReview(editor('pending', { status: 'future' })), true);
+	assert.equal(needsPublicationReview(editor('future', { status: 'draft' })), true);
+	assert.equal(needsPublicationReview(editor('future', { date: '2027-02-05T12:00:00' })), true);
+	assert.equal(
+		needsPublicationReview(editor('future', { date_gmt: '2027-02-05T10:00:00' })),
+		true,
+	);
+	assert.equal(needsPublicationReview(editor('future', { date: null }, false)), true);
+	assert.equal(needsPublicationReview(editor('future', {}, false)), true);
+	assert.equal(needsPublicationReview(editor('publish', {}, true)), true);
+});
 
 test('A post version is scoped to this editor, content, route, account and save attempt', async () => {
 	const path = '/wp/v2/day-trips/5';

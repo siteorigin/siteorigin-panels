@@ -180,6 +180,116 @@ async function boardMode(board) {
 		await board.locator('.sop-preview-edit').press('Enter');
 }
 
+function publicationState(id, status) {
+	assert.ok(['future', 'pending'].includes(status));
+	const actual = cli(
+		'eval',
+		`
+		add_filter( 'wp_insert_post_data', static function( $fields ) {
+			if ( $fields['post_status'] === 'publish' ) $fields['post_status'] = 'draft';
+			return $fields;
+		}, PHP_INT_MAX );
+		$state = [ 'ID' => ${id}, 'post_status' => '${status}' ];
+		if ( $state['post_status'] === 'future' ) {
+			// Core ignores a date set on an undated draft without edit_date.
+			$state['edit_date'] = true;
+			$state['post_date_gmt'] = gmdate( 'Y-m-d H:i:s', time() + 35 * DAY_IN_SECONDS );
+			$state['post_date'] = get_date_from_gmt( $state['post_date_gmt'] );
+		}
+		$id = wp_update_post( $state, true );
+		if ( is_wp_error( $id ) ) throw new Exception( $id->get_error_message() );
+		echo get_post_status( $id );`,
+	);
+	assert.equal(actual, status);
+}
+
+export async function checkScheduledSave(t, status) {
+	localSite('');
+	const page = await session(t);
+	const id = await seedGuide(page, true, walkingGuide(4));
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	publicationState(id, status);
+	const board = await gutenberg(page, id);
+	await boardMode(board);
+	const before = await post(page, id);
+	assert.equal(before.status, status);
+	const path = '/wp/v2/pages/' + id;
+	const matches = (request) => {
+		const url = new URL(request.url());
+		const route = url.searchParams.get('rest_route') || url.pathname;
+		return ['PUT', 'POST', 'PATCH'].includes(request.method()) && route.endsWith(path);
+	};
+	const edit = async (index, title, commit) => {
+		const card = board.locator('.sop-card-main').nth(index);
+		await card.click();
+		await textbox(page, 'Title').fill(title);
+		await saveNow(page).setChecked(commit);
+		await apply(page);
+		await card.filter({ hasText: title }).waitFor();
+	};
+	await edit(1, 'North gate', false);
+	const [response] = await Promise.all([
+		page.waitForResponse(
+			(result) =>
+				decodeURIComponent(result.url()).includes(path + '/autosaves') &&
+				result.request().method() === 'POST',
+		),
+		page.evaluate(() => wp.data.dispatch('core/editor').autosave()),
+	]);
+	const revision = await response.json();
+	assert.ok(response.ok() && revision.id && revision.id !== id);
+	assert.equal(revision.siteoriginDocumentVersion, undefined);
+	assert.match(revision.content.raw, /North gate/);
+	assert.match(revision.content.raw, /Also nearby/);
+	assert.match(revision.content.raw, /"fr":\{\}/);
+	assert.equal((await post(page, id)).content.raw, before.content.raw);
+
+	await edit(2, 'South gate', true);
+	await board.getByText('Changes saved.', { exact: true }).waitFor();
+	const saved = await post(page, id);
+	assert.equal(saved.status, status);
+	if (status === 'future') assert.equal(saved.date_gmt, before.date_gmt);
+	assert.match(saved.content.raw, /North gate/);
+	assert.match(saved.content.raw, /South gate/);
+
+	// Changing only the date can make WordPress publish a scheduled
+	// page. Catch a regression before any such request hits the site.
+	const writes = [];
+	await page.route('**/*', async (route) => {
+		if (!matches(route.request())) return route.fallback();
+		writes.push(route.request().method());
+		return route.fulfill({
+			status: 422,
+			json: { code: 'review_publication', message: 'Review the date.' },
+		});
+	});
+	const days = status === 'future' ? -7 : 42;
+	const date = new Date(Date.now() + days * 86400000).toISOString().slice(0, 19);
+	await page.evaluate(
+		(fields) => wp.data.dispatch('core/editor').editPost(fields),
+		status === 'future' ? { date } : { date, status: 'future' },
+	);
+	await edit(3, 'West gate', true);
+	const alert = board.getByRole('alert');
+	await alert.waitFor();
+	assert.deepEqual(writes, []);
+	assert.match(await alert.innerText(), /Review the publication date or status in WordPress/);
+	assert.equal(await board.getByText('Changes saved.', { exact: true }).count(), 0);
+	assert.equal(
+		await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+		true,
+	);
+	assert.equal(
+		await page.evaluate(() => wp.data.select('core/editor').getEditedPostAttribute('date')),
+		date,
+	);
+	const intact = await post(page, id);
+	assert.equal(intact.status, status);
+	assert.equal(intact.date_gmt, saved.date_gmt);
+	assert.equal(intact.content.raw, saved.content.raw);
+}
+
 export async function checkTwoTabs(t) {
 	localSite('');
 	const first = await session(t);
@@ -296,17 +406,21 @@ export async function checkTwoTabs(t) {
 	assert.deepEqual(problems, []);
 }
 
-export async function checkPostLock(t, shared = false) {
+export async function checkPostLock(t, shared = false, status = 'draft') {
 	const author = competingEditor(t);
 	const page = await session(t, {
 		viewport: shared ? { width: 680, height: 900 } : { width: 1440, height: 1000 },
 	});
 	const data = walkingGuide(18);
 	const id = await seedGuide(page, true, data);
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	if (status === 'future') publicationState(id, status);
 	if (shared) author.assign(id);
 	const board = await gutenberg(page, id);
 	await boardMode(board);
-	const before = (await post(page, id)).content.raw;
+	const initial = await post(page, id);
+	const before = initial.content.raw;
 	// Heartbeat should capture earlier edits in the normal WordPress
 	// autosave, never in the parent post or a Classic layout draft.
 	await page.evaluate(() =>
@@ -373,7 +487,8 @@ export async function checkPostLock(t, shared = false) {
 		);
 	});
 	const result = await post(page, id);
-	assert.equal(result.status, 'draft');
+	assert.equal(result.status, status);
+	if (status === 'future') assert.equal(result.date_gmt, initial.date_gmt);
 	assert.match(result.content.raw, /After the editor took over/);
 	assert.match(result.content.raw, /Also nearby/);
 	assert.match(result.content.raw, /Back in the editor/);

@@ -13,7 +13,12 @@ import {
 	checkPatternCopy,
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
-import { checkPostLock, checkClassicLock, checkTwoTabs } from './browser/editor-takeover.mjs';
+import {
+	checkPostLock,
+	checkClassicLock,
+	checkScheduledSave,
+	checkTwoTabs,
+} from './browser/editor-takeover.mjs';
 import {
 	checkOffline,
 	checkInterruptedReply,
@@ -151,6 +156,19 @@ if (process.env.WP_TEST_EDITOR_NETWORK === '1') {
 	);
 }
 if (process.env.WP_TEST_EDITOR_LOCK === '1') {
+	for (const status of ['pending', 'future'])
+		test(
+			'Gutenberg preserves ' +
+				status +
+				' posts during autosave and leaves publication decisions to WordPress',
+			{ skip, timeout: 90000 },
+			(t) => checkScheduledSave(t, status),
+		);
+	test(
+		'Gutenberg keeps the scheduled date while recovering a Layout after post lock takeover',
+		{ skip, timeout: 120000 },
+		(t) => checkPostLock(t, false, 'future'),
+	);
 	for (const insecure of [false, true])
 		test(
 			'A first Layout guards subsequent edits after a native ' +

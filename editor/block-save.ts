@@ -24,6 +24,11 @@ type SavedPost = {
 	isEditedPostDirty?: () => boolean;
 	isSavingPost?: () => boolean;
 };
+type Publication = {
+	getCurrentPost?: () => { status?: string; date?: string; date_gmt?: string } | undefined;
+	getEditedPostAttribute?: (key: string) => unknown;
+	isEditedPostBeingScheduled?: () => boolean;
+};
 type Notice = { id?: string; status?: string };
 
 type Write = {
@@ -191,6 +196,29 @@ export function postSaveResult(editor: SavedPost, notices: Notice[] = []) {
 	// newer edit. Leave the new changes in core's history for the next save.
 	if (editor.isSavingPost?.() || editor.isEditedPostDirty?.() !== false) return 'pending';
 	return succeeded || manual?.status === 'success' ? 'saved' : 'pending';
+}
+
+/** Saving a scheduled post with a past date can publish it immediately,
+ * even when its status in Gutenberg is still "future". Let WordPress
+ * handle publication and rescheduling from its own page controls. */
+export function needsPublicationReview(editor?: Publication) {
+	const post = editor?.getCurrentPost?.();
+	const status = editor?.getEditedPostAttribute?.('status');
+	if (post?.status !== status)
+		return (
+			post?.status === 'future' ||
+			status === 'publish' ||
+			status === 'private' ||
+			status === 'future'
+		);
+	if (status === 'publish') return editor?.isEditedPostBeingScheduled?.() === true;
+	if (status !== 'future') return false;
+	if (editor?.isEditedPostBeingScheduled?.() === false) return true;
+	for (const key of ['date', 'date_gmt'] as const) {
+		const edited = editor?.getEditedPostAttribute?.(key);
+		if (edited !== undefined && edited !== post?.[key]) return true;
+	}
+	return false;
 }
 
 /** savePost commits one document. When WordPress would offer a review
