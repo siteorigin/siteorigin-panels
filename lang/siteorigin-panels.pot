@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T06:38:03+00:00\n"
+"POT-Creation-Date: 2026-12-31T06:58:03+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -2515,6 +2515,7 @@ msgid "Dismiss"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:7
 msgid "Loading…"
 msgstr ""
 
@@ -3468,6 +3469,10 @@ msgstr ""
 msgid "Could not validate this widget."
 msgstr ""
 
+#: assets/editor.js:7
+msgid "Applying…"
+msgstr ""
+
 #. translators: %s: Name of the row or widget to edit.
 #: assets/editor.js:7
 #, js-format
@@ -3480,10 +3485,6 @@ msgstr ""
 
 #: assets/editor.js:7
 msgid "Stop waiting"
-msgstr ""
-
-#: assets/editor.js:7
-msgid "Applying…"
 msgstr ""
 
 #: assets/editor.js:7
