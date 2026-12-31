@@ -7,6 +7,7 @@ import { session, skip } from './browser/session.mjs';
 import {
 	checkDetachedOrder,
 	checkDetachedAudience,
+	checkNestedDetach,
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
@@ -275,6 +276,11 @@ if (process.env.WP_TEST_SITE_DETACH === '1') {
 		'Detach keeps a hidden or audience-specific Layout out of visitor and plugin-disabled copies',
 		{ skip, timeout: 120000 },
 		checkDetachedAudience,
+	);
+	test(
+		'Detach follows the visibility of both levels of a nested synced pattern',
+		{ skip, timeout: 120000 },
+		checkNestedDetach,
 	);
 	test(
 		'Detach leaves the synced pattern reference in place when removing it would widen visibility',

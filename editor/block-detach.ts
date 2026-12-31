@@ -15,6 +15,7 @@ type Reference = {
 	parent: string;
 	siblings: string[];
 	children: Block[];
+	nested?: boolean;
 };
 type Store = {
 	getBlocksByName?: (name: string) => string[];
@@ -44,6 +45,16 @@ function matchingChildren(
 		source.every((before, index) => {
 			const after = inserted[index];
 			if (!after || before.name !== after.name) return false;
+			// Controlled lists are empty in getBlock(). Check the identity of
+			// the child reference itself, never another pattern in the same slot.
+			if (before.name === 'core/block' && before.attributes.ref !== after.attributes.ref)
+				return false;
+			if (
+				before.name === 'core/template-part' &&
+				(before.attributes.slug !== after.attributes.slug ||
+					before.attributes.theme !== after.attributes.theme)
+			)
+				return false;
 			if (before.name === layout) {
 				const data = before.attributes.panelsData;
 				if (before.attributes.builder_id !== after.attributes.builder_id) return false;
@@ -129,14 +140,18 @@ export function detachedLayoutChanges(previous: Reference, store: Store, core: E
 	const layouts: Block[] = [];
 	if (
 		!matchingChildren(children, inserted, layouts, !store.getBlocksByName) ||
-		!layouts.some((item) => item.attributes.panelsData)
+		(!previous.nested && !layouts.some((item) => item.attributes.panelsData))
 	)
 		return;
 	const entry = referenceRecord(block.name, block.attributes, core);
 	const changes: Changes = Object.create(null);
+	// A template file may have no database status. A draft customization
+	// must not replace the published part visible on the visitor's page.
+	if (entry?.password || (entry?.status && entry.status !== 'publish'))
+		return { ids, restore: block };
 	if (
 		block.name === 'core/block' &&
-		(entry?.siteoriginCanDetachLayout !== true || entry.status !== 'publish' || entry.password)
+		(entry?.siteoriginCanDetachLayout !== true || entry.status !== 'publish')
 	)
 		return { ids, restore: block };
 	if (!inherit(block.attributes, inserted, changes)) return { ids, restore: block };
@@ -176,6 +191,7 @@ export function installDetach() {
 		return false;
 	let order: string[] | undefined;
 	const references = new Set<string>();
+	const nested = new Set<string>();
 	let observed = new Map<string, Reference>();
 	let owner: unknown;
 	let queued = false;
@@ -192,12 +208,21 @@ export function installDetach() {
 			order = ids;
 			// Do not snapshot unrelated patterns, navigation or theme parts.
 			references.clear();
+			nested.clear();
 			for (const id of ids) {
 				if (store.getBlockName(id) !== layout) continue;
-				const root = boundary(store, id);
-				if (!root) continue;
-				const name = store.getBlockName(root);
-				if (name === 'core/block' || name === 'core/template-part') references.add(root);
+				// An outer pattern can hide another pattern. Its innerBlocks
+				// will only contain a reference. Stop at content or widget
+				// boundaries owned by a different document.
+				let child = id;
+				for (let root = boundary(store, id); root; root = boundary(store, root)) {
+					const name = store.getBlockName(root);
+					if (name !== 'core/block' && name !== 'core/template-part') break;
+					if (child !== id) nested.add(root);
+					if (references.has(root)) break;
+					references.add(root);
+					child = root;
+				}
 			}
 		}
 		observed = new Map();
@@ -206,7 +231,13 @@ export function installDetach() {
 			const parent = store.getBlockRootClientId(id);
 			const children = store.getBlocks(id);
 			if (!block || parent == null || !children.length) continue;
-			observed.set(id, { block, parent, siblings: store.getBlockOrder(parent), children });
+			observed.set(id, {
+				block,
+				parent,
+				siblings: store.getBlockOrder(parent),
+				children,
+				nested: nested.has(id),
+			});
 		}
 		if (!changed || !prior?.size) return;
 		const core = wp.data.select('core');

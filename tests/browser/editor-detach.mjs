@@ -48,15 +48,21 @@ async function inspectOrder(page, index, expected) {
 		.nth(index)
 		.frameLocator('iframe.sop-frame')
 		.locator('h3');
-	await headings.nth(expected.length - 1).waitFor();
-	assert.deepEqual(await headings.allTextContents(), expected);
+	// Gutenberg can remount the template frame while it resolves the second
+	// reference. Read all headings in the document that supplied the last one.
+	const labels = await headings
+		.nth(expected.length - 1)
+		.evaluate((last) =>
+			Array.from(last.ownerDocument.querySelectorAll('h3'), (node) => node.textContent),
+		);
+	assert.deepEqual(labels, expected);
 }
 
 /** WP 5.9 exposes Convert on the toolbar. Newer versions use Options,
  * with a confirmation in recent editors. Wait for the native operation,
  * not just the dismissal of the menu. Hidden blocks can be selected from
  * List View while the canvas is empty, so use the same store selection. */
-async function detach(page, index, expected, refused = false) {
+async function detach(page, index, expected, refused = false, replacement = blockName) {
 	await page.waitForFunction(
 		({ index, expected }) =>
 			wp.data.select('core/block-editor').getBlocks()[index]?.name === expected,
@@ -111,7 +117,7 @@ async function detach(page, index, expected, refused = false) {
 			.first()
 			.waitFor();
 	}
-	assert.equal((await getBlocks(page))[index].name, refused ? expected : blockName);
+	assert.equal((await getBlocks(page))[index].name, refused ? expected : replacement);
 }
 
 async function history(page, index, refName) {
@@ -240,32 +246,103 @@ export async function checkDetachedAudience(t) {
 	}
 }
 
-export async function checkRetainedReference(t) {
-	localSite('');
-	const { page, fixture } = await setup(t);
-	try {
-		const gate = { disable_logged_out: true };
-		for (const mixed of [true, false]) {
-			const shared = await fixture.add(
-				'wp_block',
-				'Coastal notes',
-				mixed ? [layout('High tide'), note] : [layout('High tide')],
-			);
-			if (!mixed) {
-				assert.ok(Number.isSafeInteger(shared.id));
-				assert.equal(
-					cli(
-						'eval',
-						`
+function restrictPattern(shared) {
+	assert.ok(Number.isSafeInteger(shared.id));
+	assert.equal(
+		cli(
+			'eval',
+			`
 					$post=get_post(${shared.id});
 					if(!$post || $post->post_type!=='wp_block' || $post->post_name!=='${shared.slug}')return;
 					update_post_meta($post->ID,'siteorigin_premium_meta',array('toggle_visibility'=>array('target'=>'content','action'=>'hide')));
 					echo 'hidden';
 				`,
-					),
-					'hidden',
-				);
-			}
+		),
+		'hidden',
+	);
+}
+
+export async function checkNestedDetach(t) {
+	localSite('');
+	const { page, fixture } = await setup(t);
+	try {
+		const child = await fixture.add('wp_block', 'Tide route', [layout('Sea wall')]);
+		await reorderFixture(page, child, ['east', '4', '0']);
+		const outer = await fixture.add('wp_block', 'Outer notes', [pattern(child)]);
+		const outerRaw = (await read(page, outer)).content.raw;
+		const titles = ['Sea wall east', 'Sea wall 4', 'Sea wall 0'];
+		for (const scenario of ['public', 'outer rule', 'inner rule']) {
+			if (scenario === 'inner rule') restrictPattern(child);
+			// Changing the source's own rule can correctly remove its static
+			// preview. Compare against the source immediately before Detach.
+			const innerRaw = (await read(page, child)).content.raw;
+			const settings =
+				scenario === 'outer rule'
+					? { siteoriginPremium: { disable_logged_out: true } }
+					: {};
+			const host = await fixture.add('page', 'Wall crossing', [
+				note,
+				pattern(outer, settings),
+			]);
+			const guarded = scenario !== 'public';
+			const owner = guarded ? outer : child;
+			const data = await read(page, outer);
+			assert.equal(data.siteoriginCanDetachLayout, scenario !== 'inner rule');
+			assert.equal(
+				anonymous(host).includes('Sea wall east'),
+				!guarded,
+				'Initial visibility under ' + scenario,
+			);
+			await gutenberg(page, host.id);
+			await inspectOrder(page, 0, titles);
+			await detach(page, 1, 'core/block', guarded, 'core/block');
+			await inspectOrder(page, 0, titles);
+			const selected = (await getBlocks(page))[1];
+			assert.equal(selected.attributes.ref, owner.id);
+			if (settings.siteoriginPremium)
+				assert.deepEqual(selected.attributes.siteoriginPremium, settings.siteoriginPremium);
+			await saveBlock(page);
+			await gutenberg(page, host.id);
+			await inspectOrder(page, 0, titles);
+			assert.equal((await getBlocks(page))[1].attributes.ref, owner.id);
+			assert.equal(
+				anonymous(host).includes('Sea wall east'),
+				!guarded,
+				'Saved visibility under ' + scenario,
+			);
+			assert.equal((await read(page, outer)).content.raw, outerRaw);
+			assert.equal((await read(page, child)).content.raw, innerRaw);
+		}
+	} finally {
+		await fixture.remove();
+	}
+}
+
+export async function checkRetainedReference(t) {
+	localSite('');
+	const { page, fixture } = await setup(t);
+	try {
+		const gate = { disable_logged_out: true };
+		const siblings = [layout('High tide'), note];
+		// When installed, Widgets Bundle also handles Detach. A mixed
+		// selection must get exactly one restoration, including its Button.
+		const widgetClass = 'SiteOrigin_Widget_Button_Widget';
+		const button = await page.evaluate((widgetClass) => {
+			const name = window.SiteOriginWidgets?.widgets?.[widgetClass]?.blockName;
+			return name && wp.blocks.getBlockType(name)?.attributes?.sowVersion ? name : null;
+		}, widgetClass);
+		if (button)
+			siblings.push([
+				button,
+				{ widgetClass, widgetData: { text: 'Cross early', url: '/route/' }, sowVersion: 2 },
+			]);
+		for (const mixed of [true, false]) {
+			const shared = await fixture.add(
+				'wp_block',
+				'Coastal notes',
+				mixed ? siblings : [layout('High tide')],
+			);
+			if (!mixed) restrictPattern(shared);
 			const original = await read(page, shared);
 			assert.equal(original.siteoriginCanDetachLayout, mixed);
 			const host = await fixture.add('page', 'Low water', [
@@ -313,7 +390,7 @@ export async function checkRetainedReference(t) {
 			assert.doesNotMatch(raw, /High tide|siteorigin-panels/);
 			const visitor = anonymous(host);
 			assert.match(visitor, /Arrive before dusk/);
-			assert.doesNotMatch(visitor, /High tide|Approach on foot|A field note/);
+			assert.doesNotMatch(visitor, /High tide|Approach on foot|A field note|Cross early/);
 		}
 	} finally {
 		await fixture.remove();

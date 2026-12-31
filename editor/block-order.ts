@@ -152,19 +152,18 @@ function ordersIn(record: Entity | undefined) {
 function loadedRecord(core: Entities, key: EntityKey) {
 	// Before hasEntityRecord, the resolver still tracked template parts
 	// loaded by the parent edit component. Never initiate that lookup here.
-	if (
+	const loaded =
 		core.hasEntityRecord?.(...key) ??
-		core.hasFinishedResolution?.('getEditedEntityRecord', key)
-	) {
-		const current = core.getEditedEntityRecord?.(...key);
-		if (ordersIn(current) || current?.siteoriginCanDetachLayout !== undefined) return current;
-	}
+		core.hasFinishedResolution?.('getEditedEntityRecord', key);
+	const current = loaded ? core.getEditedEntityRecord?.(...key) : undefined;
+	if (ordersIn(current) || current?.siteoriginCanDetachLayout !== undefined) return current;
 	const view = [...key, { context: 'view' }] as [...EntityKey, { context: 'view' }];
 	if (core.hasFinishedResolution?.('getEntityRecord', view))
 		return core.getEntityRecord?.(...view);
 	// Older reusable blocks call the same selector without a context object.
 	if (!core.hasEntityRecord && core.hasFinishedResolution?.('getEntityRecord', key))
 		return core.getEntityRecord?.(...key);
+	return current;
 }
 
 function matches(data: Data, order: LayoutOrder) {

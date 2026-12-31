@@ -135,6 +135,36 @@ try {
 	$expect( ( $read( $route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === true, 'Unrestricted patterns can be detached.' );
 	$expect( ( $raw( $visible, 'view' )['siteoriginCanDetachLayout'] ?? null ) === true, 'A pattern editor can read the unrestricted decision.' );
 	$expect( ! isset( $raw( $visible, 'embed' )['siteoriginCanDetachLayout'] ), 'The pattern decision escaped an embed.' );
+	$wrapped     = $group( '<!-- wp:block {"ref":' . $visible . '} /-->' );
+	$outer       = $seed( 'wp_block', $wrapped );
+	$outer_route = '/wp/v2/blocks/' . $outer;
+	$expect(
+		wp_update_post(
+			array(
+				'ID'          => $outer,
+				'post_status' => 'publish',
+			)
+		) === $outer,
+		'Publish an outer pattern.'
+	);
+	$nested = $read( $outer_route, 'edit' );
+	$expect( ( $nested['siteoriginCanDetachLayout'] ?? null ) === true, 'An unrestricted outer reference can detach.' );
+	$expect( ! isset( $nested['siteoriginLayoutOrders'] ) && $nested['content']['raw'] === $wrapped, 'The outer record should not adopt a child layout.' );
+	$decision = static function ( $content, $context = 'edit' ) use ( $outer ) {
+		$response = new WP_REST_Response( array( 'content' => array( 'raw' => $content ) ) );
+		$filtered = BlockSpans::editResponse( $response, get_post( $outer ), array( 'context' => $context ) );
+		return $filtered->data['siteoriginCanDetachLayout'] ?? null;
+	};
+	$expect( $decision( $wrapped, 'view' ) === true && $decision( $wrapped, 'embed' ) === null, 'Only supported editable raw views should resolve inner references.' );
+	$expect( $decision( '<!-- wp:block {"ref":' . $visible . ',"metadata":{"blockVisibility":false}} /-->' ) === false, 'A hidden child cannot be detached by adopting the parent’s decision.' );
+	$expect( $decision( $plain . '<!-- wp:block {"ref":0} /-->' ) === false, 'A malformed nested reference needs review.' );
+	$expect( $decision( $wrapped . str_repeat( ' ', SiteOrigin\Panels\IndexPatterns::MAX_BYTES ) ) === null, 'An over-budget source may not approve detachment.' );
+	try {
+		wp_set_current_user( 0 );
+		$expect( $decision( $wrapped ) === null && $decision( $wrapped, 'view' ) === null, 'A reader could infer a nested Layout.' );
+	} finally {
+		wp_set_current_user( $user );
+	}
 	$rules = array(
 		'toggle_visibility' => array(
 			'target' => 'content',
@@ -144,7 +174,12 @@ try {
 	update_post_meta( $visible, 'siteorigin_premium_meta', $rules );
 	$expect( ( $read( $route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'A saved visibility rule must keep the source reference.' );
 	$expect( ( $raw( $visible, 'view' )['siteoriginCanDetachLayout'] ?? null ) === false, 'Editable raw pattern views respect visibility.' );
+	$expect( ( $read( $outer_route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'An outer public pattern cannot approve detaching child content that has its own audience.' );
+	$expect( $decision( $plain . $wrapped ) === false, 'A direct public Layout must not permit detaching a restricted sibling pattern.' );
 	delete_post_meta( $visible, 'siteorigin_premium_meta' );
+	update_post_meta( $outer, 'siteorigin_premium_meta', $rules );
+	$expect( $decision( $wrapped ) === false, 'The outer pattern’s own restriction protects its children.' );
+	delete_post_meta( $outer, 'siteorigin_premium_meta' );
 	wp_update_post(
 		array(
 			'ID'            => $visible,
@@ -152,6 +187,8 @@ try {
 		)
 	);
 	$expect( ( $raw( $visible, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'Password-protected patterns cannot detach.' );
+	$expect( $decision( $wrapped ) !== true, 'A password-protected descendant must not approve a copy.' );
+	$expect( $decision( $plain . $wrapped ) === false, 'A password-protected child with a neighboring Layout must not approve a copy.' );
 	$ordinary = new WP_REST_Response( array( 'content' => array( 'raw' => '<p>Outline</p>' ) ) );
 	$expect( ! isset( BlockSpans::editResponse( $ordinary, get_post( $visible ), array( 'context' => 'edit' ) )->data['siteoriginCanDetachLayout'] ), 'An unrelated pattern received a decision.' );
 	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {

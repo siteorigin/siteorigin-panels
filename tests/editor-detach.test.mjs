@@ -164,6 +164,10 @@ test('Template parts retain keyed ordering without requesting permission for a d
 		JSON.parse(result.changes['copy-source'].panelsData).widgets.map((widget) => widget.title),
 		['North', 'South'],
 	);
+	const draft = fixture([item(data([text('Draft details')]))], {}, { status: 'draft' });
+	draft.ref.block.name = 'core/template-part';
+	draft.ref.block.attributes = setup.ref.block.attributes;
+	assert.equal(draft.apply().restore, draft.ref.block);
 	setup.ref.block.attributes = { slug: 'missing-theme' };
 	assert.equal(setup.apply().restore, setup.ref.block);
 });
@@ -185,4 +189,29 @@ test('Only a compatible device rule can move onto the existing child', () => {
 		source,
 	);
 	assert.equal(groups.apply().restore, groups.ref.block);
+});
+
+test('A nested pattern can detach as a reference only if both levels are public', () => {
+	const inner = {
+		clientId: 'inner',
+		name: 'core/block',
+		attributes: { ref: 7 },
+		innerBlocks: [],
+	};
+	const guarded = fixture([inner], { siteoriginPremium: { disable_logged_out: true } });
+	assert.equal(guarded.apply(), undefined, 'ignore an unrelated reference without a Layout');
+	guarded.ref.nested = true;
+	assert.equal(guarded.apply().restore, guarded.ref.block);
+	guarded.added[0].attributes.ref = 8;
+	assert.equal(
+		guarded.apply(),
+		undefined,
+		'do not interfere with deliberate pattern replacement',
+	);
+	const open = fixture([inner]);
+	open.ref.nested = true;
+	assert.equal(open.apply(), undefined);
+	const restricted = fixture([inner], {}, { ...published, siteoriginCanDetachLayout: false });
+	restricted.ref.nested = true;
+	assert.equal(restricted.apply().restore, restricted.ref.block);
 });

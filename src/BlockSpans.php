@@ -182,7 +182,12 @@ final class BlockSpans {
 			return $response;
 		}
 		$body = $response->data['content']['raw'] ?? null;
-		if ( ! is_string( $body ) || ! ( $post instanceof \WP_Post ) || ! Sources::hasLayout( $body ) ) {
+		if ( ! is_string( $body ) || ! ( $post instanceof \WP_Post ) ) {
+			return $response;
+		}
+		$direct = Sources::hasLayout( $body );
+		$nested = $post->post_type === 'wp_block' && preg_match( '~<!--\s+wp:(?:core/)?block\s~', $body );
+		if ( ! $direct && ! $nested ) {
 			return $response;
 		}
 		// The Site Editor loads synced patterns in view context. Only attach
@@ -193,9 +198,20 @@ final class BlockSpans {
 			return $response;
 		}
 		if ( $post->post_type === 'wp_block' ) {
+			// Only examine nested records for a user who can edit this source.
+			// A missing decision keeps the reference, including over-budget trees.
+			$bounded = strlen( $body ) <= IndexPatterns::MAX_BYTES;
+			if ( ! $direct && ( ! $bounded || ! IndexPatterns::hasLayout( $body ) ) ) {
+				return $response;
+			}
 			// Native Detach discards the source pattern's post-level gates.
 			// Keep the rule itself private, including when Premium is inactive.
-			$response->data['siteoriginCanDetachLayout'] = $post->post_status === 'publish' && $post->post_password === '' && ! Audience::document( $post->ID );
+			$response->data['siteoriginCanDetachLayout'] = $post->post_status === 'publish' && $post->post_password === '' &&
+				! Audience::document( $post->ID ) && ( ! $nested || ( $bounded && ! IndexPatterns::conditional( $body ) ) );
+			if ( ! $direct ) {
+				// A nested reference owns its own map shapes and key order.
+				return $response;
+			}
 		}
 		$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
 		// A post, a reusable pattern and its host may all have a first Layout.
