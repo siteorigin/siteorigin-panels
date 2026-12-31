@@ -20,7 +20,7 @@ final class Mirror {
 		if ( ! isset( $this->html ) ) {
 			$this->html = Portable::layout( $this->layout );
 		}
-		return $id && Unwind::imagePost( $id ) ? Unwind::label( $this->html ) : $this->html;
+		return $id ? Unwind::copy( $this->html, Unwind::copyFormat( $id ) ) : $this->html;
 	}
 
 	public function store( int $id, $review = null ) {

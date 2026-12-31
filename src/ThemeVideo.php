@@ -58,11 +58,29 @@ final class ThemeVideo {
 	}
 
 	private static function protect( string $body ): string {
-		$body   = BlockSpans::previewCopies( $body, 'http', array( self::class, 'addresses' ) );
+		return self::settings( BlockSpans::previewCopies( $body, 'http', array( self::class, 'addresses' ) ) );
+	}
+
+	/** Skip unchanged historical comments when editing another section.
+	 * Explicit refreshes supply no previous body and update all Layouts. */
+	public static function settings( string $body, string $before = '' ): string {
+		if ( $body === $before || false === stripos( $body, 'http' ) ) {
+			return $body;
+		}
+		$preserved = array();
+		if ( false !== stripos( $before, 'http' ) ) {
+			foreach ( BlockSpans::attributes( $before ) as $span ) {
+				$preserved[ $span[1] ] = ( $preserved[ $span[1] ] ?? 0 ) + 1;
+			}
+		}
 		$out    = '';
 		$offset = 0;
 		foreach ( BlockSpans::attributes( $body ) as $range ) {
 			list( $at, $json ) = $range;
+			if ( ! empty( $preserved[ $json ] ) ) {
+				--$preserved[ $json ];
+				continue;
+			}
 			if ( false === stripos( $json, 'http' ) ) {
 				continue;
 			}

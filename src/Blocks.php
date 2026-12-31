@@ -158,7 +158,7 @@ class Blocks {
 		$report = new BlockReport();
 		try {
 			$before             = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
-			$save               = new BlockSave( $report, null, Unwind::imagePost( $id, $format, $post->post_type ?? null ) );
+			$save               = new BlockSave( $report, null, Unwind::copyFormat( $id, $format, $post->post_type ?? null ) );
 			$post->post_content = $save->content( $post->post_content, $before, false, '', Audience::document( $id ), $id );
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'invalid_panels_layout', $error->getMessage(), array( 'status' => 400 ) );
@@ -304,7 +304,7 @@ class Blocks {
 				return $data;
 			}
 			$format     = $postarr['_siteorigin_unwind_format'] ?? $postarr['post_format'] ?? null;
-			$save       = new BlockSave( $report, $import, Unwind::imagePost( $id, $format, $data['post_type'] ?? null ) );
+			$save       = new BlockSave( $report, $import, Unwind::copyFormat( $id, $format, $data['post_type'] ?? null ) );
 			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, Audience::document( $id ), $id );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
@@ -362,7 +362,7 @@ class Blocks {
 			return $data ? '' : $content;
 		}
 		$copy = Portable::layout( $data );
-		return Unwind::imagePost( (int) $id ) ? Unwind::label( $copy ) : $copy;
+		return Unwind::copy( $copy, Unwind::copyFormat( (int) $id ) );
 	}
 
 	public static function sanitizeContent( string $content, string $before = '', bool $repair = false, string $original = '', $report = null, bool $conditional = false, $import = null ): string {
@@ -444,7 +444,7 @@ class Blocks {
 		$post = get_post( $post_id ) ?: (object) array( 'ID' => (int) $post_id );
 		$data = self::prepareAbility( $input, (array) $stored, $post, (int) $block_index, $kept, (array) $object_keys );
 		BeforeWrite::run( $data, $post_id, 'block', $block_index );
-		return self::block( $data, $attrs, false, Unwind::imagePost( (int) $post_id ) );
+		return UnwindLinks::single( self::block( $data, $attrs ), (int) $post_id );
 	}
 
 	public function sanitize_block( $block ) {

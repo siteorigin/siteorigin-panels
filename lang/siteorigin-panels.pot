@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T12:40:32+00:00\n"
+"POT-Creation-Date: 2026-12-31T12:41:29+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -114,11 +114,11 @@ msgstr ""
 msgid "The selected layout is no longer present."
 msgstr ""
 
-#: src/Abilities.php:380
+#: src/Abilities.php:384
 msgid "WordPress could not save the Layout block."
 msgstr ""
 
-#: src/Abilities.php:384
+#: src/Abilities.php:388
 msgid "The saved Layout block differs from your update. Reload the page before editing it again."
 msgstr ""
 
@@ -174,28 +174,28 @@ msgstr ""
 msgid "The layout update was stopped before it was saved."
 msgstr ""
 
-#: src/BlockCopies.php:27
+#: src/BlockCopies.php:28
 msgid "No complete SiteOrigin Layout block was found."
 msgstr ""
 
-#: src/BlockCopies.php:56
+#: src/BlockCopies.php:60
 #: src/Rollback.php:11
 msgid "This document has too many nested groups to verify."
 msgstr ""
 
-#: src/BlockCopies.php:71
+#: src/BlockCopies.php:75
 msgid "Check incomplete or nested Layout blocks in the editor before refreshing."
 msgstr ""
 
-#: src/BlockCopies.php:87
+#: src/BlockCopies.php:91
 msgid "A Layout block has other HTML. Review it in the editor before replacing the saved copy."
 msgstr ""
 
-#: src/BlockCopies.php:90
+#: src/BlockCopies.php:94
 msgid "A user who can save the original widget markup must refresh this layout."
 msgstr ""
 
-#: src/BlockCopies.php:97
+#: src/BlockCopies.php:101
 msgid "A user who can save the original widget markup must restore this layout."
 msgstr ""
 
@@ -203,7 +203,7 @@ msgstr ""
 msgid "A widget has too many nested fields."
 msgstr ""
 
-#: src/BlockSave.php:115
+#: src/BlockSave.php:116
 msgid "The SiteOrigin layout has missing rows or columns. Please restore the previous version."
 msgstr ""
 
@@ -769,53 +769,53 @@ msgstr ""
 msgid "View the live page to see this Ditty ticker."
 msgstr ""
 
-#: src/Documents.php:94
+#: src/Documents.php:97
 msgid "WordPress could not restore the Page Builder layout."
 msgstr ""
 
-#: src/Documents.php:110
+#: src/Documents.php:113
 msgid "The revision has an incomplete Page Builder layout. WordPress restored the post fields and kept the current layout."
 msgstr ""
 
-#: src/Documents.php:169
+#: src/Documents.php:172
 #: src/ReviewedContent.php:61
 msgid "You cannot change this document."
 msgstr ""
 
-#: src/Documents.php:172
+#: src/Documents.php:175
 msgid "Check the layout before saving."
 msgstr ""
 
-#: src/Documents.php:261
+#: src/Documents.php:264
 msgid "Could not store the previous document. Conversion stopped."
 msgstr ""
 
-#: src/Documents.php:293
-#: src/Documents.php:300
+#: src/Documents.php:296
+#: src/Documents.php:303
 msgid "WordPress could not save the layout."
 msgstr ""
 
-#: src/Documents.php:327
+#: src/Documents.php:330
 msgid "WordPress could not update the post."
 msgstr ""
 
-#: src/Documents.php:357
+#: src/Documents.php:360
 msgid "You cannot restore this page."
 msgstr ""
 
-#: src/Documents.php:364
+#: src/Documents.php:367
 msgid "This page has no saved conversion to restore."
 msgstr ""
 
-#: src/Documents.php:372
+#: src/Documents.php:375
 msgid "The saved layout is incomplete. The current page was left untouched."
 msgstr ""
 
-#: src/Documents.php:381
+#: src/Documents.php:384
 msgid "An administrator must restore this page to preserve its original markup."
 msgstr ""
 
-#: src/Documents.php:393
+#: src/Documents.php:396
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
@@ -2460,7 +2460,7 @@ msgstr ""
 msgid "Apply conversion"
 msgstr ""
 
-#: src/Unwind.php:46
+#: src/Unwind.php:58
 msgid "Open link"
 msgstr ""
 

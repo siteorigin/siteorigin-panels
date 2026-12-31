@@ -16,10 +16,22 @@ final class Unwind {
 
 	/** REST assigns the requested format only after WordPress has written the body. */
 	public static function imagePost( int $id, $format = null, $type = null ): bool {
+		return 'image' === self::copyFormat( $id, $format, $type );
+	}
+
+	public static function copyFormat( int $id, $format = null, $type = null ): string {
 		if ( ! self::theme() || 'post' !== ( $type ?? ( $id ? get_post_type( $id ) : '' ) ) ) {
-			return false;
+			return '';
 		}
-		return 'image' === ( $format ?? ( $id ? get_post_format( $id ) : '' ) );
+		$format = $format ?? ( $id ? get_post_format( $id ) : '' );
+		return 'image' === $format || ( 'video' === $format && 'siteorigin-unwind' === get_template() ) ? $format : '';
+	}
+
+	public static function copy( string $html, string $format ): string {
+		if ( 'video' === $format ) {
+			return ThemeVideo::addresses( $html );
+		}
+		return 'image' === $format ? self::label( $html ) : $html;
 	}
 
 	/**

@@ -7,15 +7,15 @@ final class BlockSave {
 	private $import;
 	private $history;
 	private $revision;
-	private $imagePost;
+	private $format;
 	private $links;
 	private $repair    = false;
 	private $untrusted = false;
 
-	public function __construct( $report = null, $import = null, bool $imagePost = false ) {
-		$this->report    = $report;
-		$this->import    = $import;
-		$this->imagePost = $imagePost;
+	public function __construct( $report = null, $import = null, string $format = '' ) {
+		$this->report = $report;
+		$this->import = $import;
+		$this->format = $format;
 	}
 
 	public static function single( $block, bool $untrusted ) {
@@ -26,7 +26,7 @@ final class BlockSave {
 
 	public static function visibility( string $content, bool $restricted, int $id ): string {
 		$blocks        = parse_blocks( $content );
-		$save          = new self( null, null, Unwind::imagePost( $id ) );
+		$save          = new self( null, null, Unwind::copyFormat( $id ) );
 		$save->history = new BlockHistory( $blocks, $blocks, ! $restricted );
 		return $save->rewrite( $content, $blocks, array(), $restricted );
 	}
@@ -38,16 +38,17 @@ final class BlockSave {
 		$input          = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
 		$this->repair   = $repair;
 		$this->history  = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
-		return ThemeGalleries::protect( $this->rewrite( $content, $blocks, $input, $conditional ), $before );
+		return ThemeGalleries::protect( $this->rewrite( $content, $blocks, $input, $conditional, $before ), $before );
 	}
 
-	private function rewrite( string $content, array $blocks, array $input, bool $conditional ): string {
-		$this->links = $this->imagePost ? new UnwindLinks() : null;
+	private function rewrite( string $content, array $blocks, array $input, bool $conditional, string $before = '' ): string {
+		$this->links = $this->format ? new UnwindLinks( $this->format ) : null;
 		$next        = $this->map( $blocks, $input, $conditional );
 		if ( $this->links ) {
 			$next = $this->links->apply( $next );
 		}
-		return BlockSpans::rewrite( $content, $blocks, $next );
+		$saved = BlockSpans::rewrite( $content, $blocks, $next );
+		return 'video' === $this->format ? ThemeVideo::settings( $saved, $before ) : $saved;
 	}
 
 	private function map( array $blocks, array $submitted, bool $hidden ): array {

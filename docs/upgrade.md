@@ -76,6 +76,14 @@ On staging, refresh existing Layout copies in Page Builder and review standalone
 
 New saves and explicit refreshes protect gallery settings inside the block comment. The editor still reads the original shortcode. Text widgets with an ordinary gallery on its own line can keep public images selected by ID. Galleries that depend on a custom handler, a query or a slider need their provider. Check captions and file links in the refreshed copy. No existing posts are scanned and rewritten on upgrade.
 
+### Prepare Unwind Video posts before deactivating a plugin
+
+Unwind checks the unrendered post for a featured video. An address in an older Layout or widget can take the place of a native video, even when its Group is hidden. The theme may also remove a link from a button or picture.
+
+On staging, refresh the Layout copies in Page Builder and review any standalone widget copies in Widgets Bundle. If you need to undo both, reverse the most recent change first. Check the page signed out with both plugins off. Check the linked pictures and buttons, the player, and any native video alongside a hidden section. A first-row player can move into the article while the plugins are off.
+
+New copies and explicit refreshes use equivalent URL encodings that the browser and editor understand. Widget settings keep the original address. An upgrade, a change of theme or format alone, or editing a neighboring paragraph leaves earlier copies alone. If the theme or format changes after your review, repeat the review before applying it.
+
 ### Check a conversion draft
 
 Page Builder keeps the original page in place when you request a separate draft. The copy starts as a draft owned by the current editor. It retains the original password. If you intend to publish a copy of a private page, choose **Private** in WordPress before publishing.

@@ -370,10 +370,14 @@ class Abilities {
 		$data    = Blocks::prepareAbility( $next, $stored, $post, $index, $kept, $objects );
 		$this->approve( $data, $id, 'block', $index );
 		$blocks[ $key ] = Blocks::block( $data, $attrs, Audience::document( $id ) );
-		if ( Unwind::imagePost( $id ) ) {
-			$blocks = ( new UnwindLinks() )->apply( $blocks, $key );
+		$format         = Unwind::copyFormat( $id );
+		if ( $format ) {
+			$blocks = ( new UnwindLinks( $format ) )->apply( $blocks, $key );
 		}
 		$serialized = BlockSpans::rewrite( $post->post_content, $before, $blocks );
+		if ( 'video' === $format ) {
+			$serialized = ThemeVideo::settings( $serialized, $post->post_content );
+		}
 		$this->checkReview( $id );
 		$result = Blocks::storePrepared( $id, $serialized );
 		if ( is_wp_error( $result ) || $result !== $id ) {

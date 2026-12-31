@@ -191,7 +191,7 @@ final class Conversion {
 		// Importers can change individual fields without updating the timestamp.
 		$language = DraftLanguage::read( $post );
 		$identity = wp_hash( serialize( ReviewedContent::identity( get_object_vars( $post ) ) ) );
-		$token    = hash( 'sha256', serialize( array( get_current_blog_id(), get_current_user_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $identity, $language, $media ) ) );
+		$token    = hash( 'sha256', serialize( array( get_current_blog_id(), get_current_user_id(), $id, $state, $backup, $post->post_modified_gmt, $rule, $identity, $language, $media, Unwind::copyFormat( $id ) ) ) );
 		return compact( 'post', 'source', 'state', 'layout', 'attrs', 'choices', 'warnings', 'token', 'reconstruction', 'copies', 'rows', 'widgets', 'incomplete', 'language', 'placement' );
 	}
 
@@ -441,9 +441,9 @@ final class Conversion {
 				$meta = $plan['state']['layout'];
 			}
 		} elseif ( $format === 'block' ) {
-			$block                        = Blocks::block( $prepared, $plan['attrs'], $restricted, Unwind::imagePost( $target ) );
+			$block                        = Blocks::block( $prepared, $plan['attrs'], $restricted );
 			$block['attrs']['panelsData'] = ClassicMaps::apply( $prepared, ClassicMaps::capture( $prepared, $source ) );
-			$body                         = ThemeGalleries::protect( serialize_block( $block ) );
+			$body                         = UnwindLinks::serialize( $block, $target );
 		} else {
 			$body = $portable;
 		}

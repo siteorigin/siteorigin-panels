@@ -36,9 +36,12 @@ final class Documents {
 		return ( $backup['after'] ?? null ) === self::fingerprint( $id, $current );
 	}
 
-	/** Check both editors and the effective audience across external callbacks. */
-	public static function reviewVersion( int $id ): string {
-		return self::fingerprint( $id, self::read( $id ) );
+	/** A format or template switch can change the next copy without changing
+	 * the post's modification time. Existing undo records retain their scope. */
+	public static function reviewVersion( int $id, $state = null ): string {
+		$version = self::fingerprint( $id, $state ?? self::read( $id ) );
+		$format  = Unwind::copyFormat( $id );
+		return $format ? hash( 'sha256', $version . ':' . $format ) : $version;
 	}
 
 	private static function meta( int $id, $value ): bool {
@@ -177,7 +180,7 @@ final class Documents {
 		$before  = self::read( $id );
 		$mirror  = $body instanceof Mirror ? $body : null;
 		$copies  = $body instanceof BlockCopies ? $body : null;
-		$version = $mirror || $copies ? self::fingerprint( $id, $before ) : null;
+		$version = $mirror || $copies ? self::reviewVersion( $id, $before ) : null;
 		if ( $mirror ) {
 			$body = $mirror->html( $id );
 		} elseif ( $copies ) {

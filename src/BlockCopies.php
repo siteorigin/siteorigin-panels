@@ -20,7 +20,8 @@ final class BlockCopies {
 
 	public function __construct( string $content, bool $restricted, bool $recover = false, $placements = null, int $id = 0 ) {
 		$this->recover = $recover;
-		$this->links   = $id && Unwind::imagePost( $id ) ? new UnwindLinks() : null;
+		$format        = $id ? Unwind::copyFormat( $id ) : '';
+		$this->links   = $format ? new UnwindLinks( $format ) : null;
 		$before        = parse_blocks( $content );
 		$after         = $this->visit( $before, $restricted, 0, $placements );
 		if ( ! $this->layouts ) {
@@ -32,6 +33,9 @@ final class BlockCopies {
 		$this->body = BlockSpans::rewrite( $content, $before, $after );
 		if ( ! $this->recover && ! $placements ) {
 			$this->body = ThemeGalleries::protect( $this->body );
+		}
+		if ( 'video' === $format ) {
+			$this->body = ThemeVideo::settings( $this->body, $this->recover || $placements ? $content : '' );
 		}
 	}
 

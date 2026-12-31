@@ -9,9 +9,24 @@ final class UnwindLinks {
 	private $fresh = array();
 	private $index = 0;
 	private $first = true;
+	private $format;
+
+	public function __construct( string $format = 'image' ) {
+		$this->format = $format;
+	}
 
 	public function layout( bool $generated ) {
 		$this->fresh[] = $generated;
+	}
+
+	public static function single( array $block, int $id ): array {
+		$format = Unwind::copyFormat( $id );
+		return $format ? ( new self( $format ) )->apply( array( $block ), 0 )[0] : $block;
+	}
+
+	public static function serialize( array $block, int $id ): string {
+		$body = ThemeGalleries::protect( serialize_block( self::single( $block, $id ) ) );
+		return 'video' === Unwind::copyFormat( $id ) ? ThemeVideo::settings( $body ) : $body;
 	}
 
 	/** An ability can also replace a single top-level block in a mixed post. */
@@ -30,10 +45,10 @@ final class UnwindLinks {
 		if ( Editor::BLOCK === $name ) {
 			$replace = $this->fresh[ $this->index++ ] ?? false;
 			$html    = $block['innerHTML'] ?? '';
-			if ( $this->first && false !== stripos( $html, '<img' ) ) {
+			if ( 'video' === $this->format || ( $this->first && false !== stripos( $html, '<img' ) ) ) {
 				$this->first = false;
 				if ( $replace ) {
-					$html                             = Unwind::label( $html );
+					$html                             = Unwind::copy( $html, $this->format );
 					$block['innerHTML']               = $html;
 					$block['innerContent']            = array( $html );
 					$block['attrs']['contentPreview'] = $html;
@@ -54,6 +69,9 @@ final class UnwindLinks {
 					$block['innerBlocks'][ $child ] = $this->visit( $block['innerBlocks'][ $child ] );
 				}
 				++$child;
+				continue;
+			}
+			if ( 'video' === $this->format ) {
 				continue;
 			}
 			$break = strrpos( $piece, '<!--nextpage-->' );

@@ -510,9 +510,9 @@ class Admin {
 		}
 		$maps = ClassicMaps::capture( $data, $source );
 		if ( $intent === 'block' ) {
-			$block                        = Blocks::block( $data, array(), Audience::document( $id ), Unwind::imagePost( $id ) );
+			$block                        = Blocks::block( $data, array(), Audience::document( $id ) );
 			$block['attrs']['panelsData'] = ClassicMaps::apply( $data, $maps );
-			$content                      = ThemeGalleries::protect( serialize_block( $block ) );
+			$content                      = UnwindLinks::serialize( $block, $id );
 		} elseif ( $intent === 'classic' ) {
 			if ( Audience::document( $id ) || Audience::contains( $data ) ) {
 				throw new \InvalidArgumentException( __( 'Keep this layout in Page Builder or in a Layout block to preserve its visibility rules.', 'siteorigin-panels' ) );
