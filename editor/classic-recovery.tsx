@@ -1,4 +1,4 @@
-import { config, endpoint } from './config.ts';
+import { accountId, config, endpoint } from './config.ts';
 import { editorLocale } from './locale.ts';
 import { readStored, recoveryLayout, write, type Layout } from './layout.ts';
 import type { Commands } from './builder.tsx';
@@ -36,6 +36,8 @@ export function useRecovery(container: HTMLElement, enabled: boolean, original: 
 		const form = container.closest('form');
 		const { postId, documentVersion: base } = config;
 		if (!enabled || !form || !postId || !base) return;
+		const editorUser = accountId() || undefined;
+		const query = '?postId=' + postId + (editorUser ? '&editorUser=' + editorUser : '');
 		let request: AbortController | undefined;
 		async function send<T extends Receipt | null>(
 			method: 'GET' | 'DELETE' | 'POST',
@@ -46,9 +48,9 @@ export function useRecovery(container: HTMLElement, enabled: boolean, original: 
 			const timeout = window.setTimeout(() => controller.abort(), 20000);
 			try {
 				const result = await wp.apiFetch<{ draft: T }>({
-					path: endpoint + 'autosave' + (method === 'GET' ? '?postId=' + postId : ''),
+					path: endpoint + 'autosave' + (method === 'GET' ? query : ''),
 					method,
-					data: data ? { postId, ...data } : undefined,
+					data: data ? { postId, editorUser, ...data } : undefined,
 					signal: controller.signal,
 				});
 				if (

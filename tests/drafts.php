@@ -61,8 +61,8 @@ $doc      = array(
 );
 $request  = static function ( $method = 'GET', $fields = array() ) use ( $id ) {
 	$query = new WP_REST_Request( $method, '/' . Routes::API . '/autosave' );
-	$query->set_query_params( array( 'postId' => $id ) );
-	if ( $fields ) {
+	$query->set_query_params( array( 'postId' => $id ) + ( 'GET' === $method ? $fields : array() ) );
+	if ( $fields && 'GET' !== $method ) {
 		$query->set_header( 'Content-Type', 'application/json' );
 		$query->set_body( wp_json_encode( $fields ) );
 	}
@@ -101,11 +101,17 @@ try {
 	$expect( $loaded->get_data()['draft']['panelsData'] === $doc && strpos( $loaded->get_headers()['Cache-Control'], 'no-store' ) !== false, 'Stored text, backslashes or privacy changed.' );
 	wp_set_current_user( $other );
 	$expect( $request()->get_data() === array( 'draft' => null ), 'A coauthor saw another editor’s recovery copy.' );
+	$tab = array( 'editorUser' => $admin );
+	$expect( $request( 'POST', $payload + $tab )->get_status() === 403 && $request()->get_data() === array( 'draft' => null ), 'An old tab copied its pending changes to the new account.' );
 	$theirs = $request( 'POST', $payload )->get_data()['draft'];
 	$expect( $theirs['token'] !== $first['token'], 'Coauthors shared a recovery token.' );
+	$expect( $request( 'GET', $tab )->get_status() === 403 && $request( 'DELETE', $tab + array( 'token' => $theirs['token'] ) )->get_status() === 403, 'An old tab could read or remove the new account’s draft.' );
+	$expect( $request( 'GET', array( 'editorUser' => $other ) )->get_data()['draft']['token'] === $theirs['token'], 'A matching editor lost their draft.' );
+	$expect( $request( 'GET', array( 'editorUser' => $other . 'x' ) )->get_status() === 400, 'A partial account ID matched the new account.' );
 	wp_set_current_user( 0 );
 	$expect( $request()->get_status() === 401 && $request( 'POST', $payload )->get_status() === 401, 'Anonymous editor request accepted.' );
 	wp_set_current_user( $admin );
+	$expect( $request( 'GET', $tab )->get_data()['draft']['token'] === $first['token'], 'The original account lost access to its recovery copy.' );
 	$payload['panelsData']['widgets'][0]['text'] = 'Saved after lunch';
 	$expect( $request( 'POST', $payload + array( 'token' => '' ) )->get_status() === 409, 'A new session overwrote its own older recovery point.' );
 	$payload['token'] = $first['token'];

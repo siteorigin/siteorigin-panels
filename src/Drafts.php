@@ -15,6 +15,7 @@ final class Drafts {
 				'methods'             => array( 'GET', 'POST', 'DELETE' ),
 				'args'                => array(
 					'postId'     => Routes::number( 1 ) + array( 'required' => true ),
+					'editorUser' => Routes::number( 1 ),
 					'base'       => array( 'type' => 'string' ),
 					'token'      => array( 'type' => 'string' ),
 					'panelsData' => array( 'type' => 'object' ),
@@ -26,6 +27,12 @@ final class Drafts {
 	}
 
 	public static function allowed( $request ) {
+		// A REST token can be refreshed under a different account before the
+		// Classic tab receives its next Heartbeat. Never move pending work to
+		// that user's recovery slot. Older clients omit the identity hint.
+		if ( isset( $request['editorUser'] ) && Layout::positiveInt( $request['editorUser'] ) !== get_current_user_id() ) {
+			return false;
+		}
 		$id   = (int) $request['postId'];
 		$post = $id > 0 ? get_post( $id ) : null;
 		return $post && ! wp_is_post_revision( $post ) && $post->post_status !== 'trash' &&

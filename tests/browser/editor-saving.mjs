@@ -213,9 +213,15 @@ test(
 		const page = await session(t);
 		await page.clock.install();
 		const requests = [];
+		const accounts = [];
 		page.on('request', (request) => {
-			if (decodeURIComponent(request.url()).includes(recoveryRoute))
-				requests.push(request.method());
+			if (!decodeURIComponent(request.url()).includes(recoveryRoute)) return;
+			requests.push(request.method());
+			accounts.push(
+				request.method() === 'GET'
+					? Number(new URL(request.url()).searchParams.get('editorUser'))
+					: request.postDataJSON().editorUser,
+			);
 		});
 		const board = await draft(page);
 		await control(board, 'One column').click();
@@ -232,6 +238,14 @@ test(
 		await apply(page);
 		await page.clock.fastForward(5200);
 		await recoveryToken(page).waitFor({ state: 'attached' });
+		const account = await page.evaluate(() =>
+			Number(SiteOriginPanelsConfig.legacyOptions.user),
+		);
+		assert.ok(account && requests.includes('GET') && requests.includes('POST'));
+		assert.ok(
+			accounts.every((id) => id === account),
+			'Recovery requests stay with the opening account',
+		);
 		const copy = await recoveryCopy(page, id);
 		assert.equal(copy.panelsData.widgets[0].title, 'Changing tides');
 		assert.equal(copy.token, await recoveryToken(page).inputValue());
