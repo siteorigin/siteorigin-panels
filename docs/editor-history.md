@@ -178,7 +178,7 @@ Page Builder `26105119` placed widget settings in a hidden HTML input and `979e5
 
 ### Dialog focus
 
-Editing a widget on a saved page can leave WordPress reporting a clean post until Apply. The [saving tests](../tests/browser/editor-saving.mjs) reload with an unapplied title in Classic and Gutenberg, choose to stay and check that the title is still present. Row and column dialogs use the same navigation guard. Discarding or applying releases each dialog’s own guard without releasing a parent dialog’s pending edits.
+Editing a widget on a saved page can leave WordPress reporting a clean post until Apply. The [saving tests](../tests/browser/editor-saving.mjs) reload with an unapplied title or exact column width in Classic and Gutenberg, choose to stay and check that the edit is still present. A typed width uses the guard before focus leaves its field. Enter commits it, Escape restores the previous width and re-entering the displayed percentage keeps the original precision. Repeated keys, assistive shortcuts and character composition leave the pending edit intact. Discarding or applying releases each dialog’s own guard without releasing a parent dialog’s pending edits.
 
 In `35a2a80b`, Enter finished editing a label. The Escape handlers in `19075f0d` and `b1c59219` dismissed the frontmost dialog or live editor. [Nested keyboard tests](../tests/browser/editor-panes.mjs) check label focus, independent history and an extension that consumes Enter. React also bubbles events across portals. [The real Widgets Bundle picker](../tests/browser/editor-bundle-flush.mjs) must let the user search, dismiss or choose an icon without applying the unfinished Button widget.
 

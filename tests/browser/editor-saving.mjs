@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip } from './session.mjs';
+import { composingInput, keepControl } from './editor-ime.mjs';
 import {
 	control,
 	dialog,
@@ -391,6 +392,34 @@ test(
 			assert.equal(await title.inputValue(), 'Unsaved trail');
 			await discard();
 			await board.getByText('Old route', { exact: true }).first().waitFor();
+			await control(board, 'Edit Row 1').click();
+			await modal.getByText('Exact widths and ratios', { exact: true }).click();
+			const width = modal.locator('.sop-width input').first();
+			const divider = modal.getByRole('separator');
+			await width.fill('50');
+			assert.equal(await guarded(), false, 'Repeating a displayed width keeps the row clean');
+			await width.fill('38.75');
+			assert.equal(await guarded(), true, 'Protect the exact width before it loses focus');
+			await composingInput(width);
+			await keepControl(width, [
+				{ key: 'Enter', keyCode: 13, ctrlKey: true, altKey: true },
+				{ key: 'Enter', keyCode: 13, shiftKey: true },
+				{ key: 'Enter', keyCode: 13, handled: true },
+				{ key: 'Enter', keyCode: 13, repeat: true },
+				{ key: 'Escape', keyCode: 27, altKey: true },
+				{ key: 'Escape', keyCode: 27, handled: true },
+				{ key: 'Escape', keyCode: 27, repeat: true },
+			]);
+			assert.equal(await divider.getAttribute('aria-valuenow'), '50');
+			await width.press('Escape');
+			assert.equal(Number(await width.inputValue()), 50);
+			assert.equal(await guarded(), false, 'Escape discarded only the uncommitted width');
+			await width.fill('38.75');
+			await stayOnPage(page);
+			assert.equal(await width.inputValue(), '38.75');
+			await width.press('Enter');
+			assert.equal(await divider.getAttribute('aria-valuenow'), '38.75');
+			await discard();
 			await control(board, 'Add row').first().click();
 			await textbox(page, 'Row label').fill('Proposed route');
 			assert.equal(await guarded(), true);

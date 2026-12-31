@@ -1,5 +1,4 @@
 import { config, legacy, rowColor, rowColorKey } from './config.ts';
-import { composing } from './locale.ts';
 import { advanceLabel, ownsMovementKey } from './focus.ts';
 import { useDialogChanges } from './unsaved.ts';
 import { columnCounts, configuredPresets, initialRow } from './presets.ts';
@@ -154,7 +153,7 @@ export function Divider({
 				const host =
 					event.currentTarget.ownerDocument.defaultView?.frameElement?.ownerDocument;
 				function escape(key: KeyboardEvent) {
-					if (key.key !== 'Escape' || composing(key)) return;
+					if (key.key !== 'Escape' || key.repeat || !ownsMovementKey(key)) return;
 					key.preventDefault();
 					key.stopPropagation();
 					cancel();
@@ -201,8 +200,9 @@ export function Divider({
 			onDoubleClick={() => move(total / 2)}
 			onKeyDownCapture={(event) => {
 				if (event.key === 'Escape' && active.current) {
-					cancel();
 					event.stopPropagation();
+					if (event.repeat || !ownsMovementKey(event)) return;
+					cancel();
 					event.preventDefault();
 					return;
 				}
@@ -232,12 +232,17 @@ export function Divider({
 function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (row: Row) => void }) {
 	const [pending, draft] = useState<string | null>(null);
 	const values = weights(row);
+	// Compare to the displayed percentage so re-entering a rounded value
+	// keeps the row's full precision and original ratio.
+	const changed =
+		pending !== null &&
+		pending.trim() !== '' &&
+		Number.isFinite(Number(pending)) &&
+		Number(pending) !== percentage(values[index]);
+	useDialogChanges(changed);
 	function commit() {
 		draft(null);
-		if (pending === null || pending.trim() === '' || !Number.isFinite(Number(pending))) return;
-		// The displayed percentage is rounded. Re-entering it should keep
-		// the precise stored weights and the row's original ratio.
-		if (Number(pending) === percentage(values[index])) return;
+		if (!changed) return;
 		const fraction = Math.max(0.01, Math.min(0.99, Number(pending) / 100));
 		const remaining = 1 - values[index];
 		if (remaining > 0)
@@ -264,7 +269,10 @@ function WidthInput({ row, index, apply }: { row: Row; index: number; apply: (ro
 					onChange={(event) => draft(event.target.value)}
 					onBlur={commit}
 					onKeyDown={(event) => {
-						if (composing(event.nativeEvent)) return;
+						if (event.repeat || !ownsMovementKey(event)) {
+							if (event.key === 'Escape') event.stopPropagation();
+							return;
+						}
 						if (event.key === 'Enter') {
 							event.preventDefault();
 							event.stopPropagation();

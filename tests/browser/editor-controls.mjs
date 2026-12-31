@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { session, skip } from './session.mjs';
-import { composingInput } from './editor-ime.mjs';
+import { composingInput, keepControl } from './editor-ime.mjs';
 import {
 	focused,
 	control,
@@ -1851,6 +1851,13 @@ test(
 					);
 					assert.equal((await read()).grid_cells[0].weight, 1 / 3);
 					if (cancel) {
+						const position = await value(divider);
+						await keepControl(divider, [
+							{ key: 'Escape', keyCode: 27, isComposing: true },
+							{ key: 'Escape', keyCode: 27, ctrlKey: true, altKey: true },
+							{ key: 'Escape', keyCode: 27, repeat: true },
+						]);
+						assert.equal(await value(divider), position);
 						await page.keyboard.press('Escape');
 						assert.equal(await value(divider), 33.33);
 					}
