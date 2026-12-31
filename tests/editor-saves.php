@@ -11,6 +11,7 @@ use SiteOrigin\Panels\Layout;
 use SiteOrigin\Panels\Layouts;
 use SiteOrigin\Panels\Routes;
 use SiteOrigin\Panels\Settings;
+use SiteOrigin\Panels\StyleFields;
 use SiteOrigin\Panels\Widgets;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
@@ -227,6 +228,52 @@ try {
 	$expect( array_column( array_slice( $widget->previous, -2 ), 'text' ) === array( 'Table Mountain', 'Cape trail' ), 'A moved widget inherited its neighbor’s options.' );
 	$admin->process_raw_widgets( array( $one ), array( $one, $one ) );
 	$expect( end( $widget->previous ) === array(), 'A duplicate widget ID selected an arbitrary baseline.' );
+	// Some old layout files repeat one widget_id across many distinct
+	// instances. This provider makes every unexpected update visible.
+	$duplicates                                    = $doc;
+	$duplicates['widgets']                         = array( $one, $one );
+	$duplicates['widgets'][1]['text']              = 'Light station';
+	$duplicates['widgets'][1]['panels_info']['id'] = 1;
+	$changed                                       = $duplicates;
+	$changed['widgets'][0]['text']                 = 'Clifftop';
+	$count = $widget->calls;
+	$next  = Widgets::prepare( $changed, $duplicates );
+	$expect( $next['widgets'][0]['text'] === 'Clifftop!' && $widget->previous[ $count ] === array(), 'An edit to a repeated ID was skipped or inherited another instance.' );
+	if ( current_user_can( 'unfiltered_html' ) ) {
+		$expect( $widget->calls === $count + 1 && $next['widgets'][1] === $duplicates['widgets'][1], 'An untouched sibling with a repeated ID ran through update again.' );
+		$styled                                       = $duplicates;
+		$styled['widgets'][1]['panels_info']['style'] = array(
+			'padding'    => '2px',
+			'background' => 'invalid value',
+		);
+		$next = StyleFields::forSave( Widgets::prepare( $styled, $duplicates ) );
+		$expect( $widget->calls === $count + 1 && $next['widgets'][1]['text'] === 'Light station', 'A style migration updated a duplicate widget.' );
+		$style = $next['widgets'][1]['panels_info']['style'];
+		$expect( $style['padding'] === '2px' && empty( $style['background'] ), 'A duplicate bypassed the widget style sanitizer.' );
+		foreach ( array(
+			'id'         => 2,
+			'raw'        => true,
+			'label'      => 'Other',
+			'cell_index' => 4,
+		) as $key => $value ) {
+			$edited                                      = $styled;
+			$edited['widgets'][1]['panels_info'][ $key ] = $value;
+			$next                                        = Widgets::prepare( $edited, $duplicates );
+			$expect( $next['widgets'][1]['text'] === 'Light station!' && end( $widget->previous ) === array(), 'Ignored a change to ' . $key . ' on a duplicate widget.' );
+		}
+	} else {
+		$expect( $widget->calls === $count + 2, 'A restricted user skipped duplicate validation.' );
+	}
+	$reordered            = $duplicates;
+	$reordered['widgets'] = array_reverse( $duplicates['widgets'] );
+	$count                = $widget->calls;
+	$next                 = Widgets::prepare( $reordered, $duplicates );
+	$expect( $widget->calls === $count + 2 && array_column( $next['widgets'], 'text' ) === array( 'Light station!', 'Cape trail!' ), 'A moved duplicate matched a different slot.' );
+	$next = Widgets::prepare( $duplicates, null, false, 0, array(), null, $duplicates );
+	$expect( $widget->calls === $count + 4 && $next['widgets'][1]['text'] === 'Light station!', 'A cloned block treated its key-order source as a previous save.' );
+	$next = Widgets::prepare( $duplicates, $duplicates, true );
+	$expect( $widget->calls === $count + 6 && $next['widgets'][1]['text'] === 'Light station!', 'A restricted save skipped required validation.' );
+	$expect( ! array_filter( array_slice( $widget->previous, $count ) ), 'An ambiguous ID reused previous settings during validation.' );
 	$one['panels_info']['class'] = 'Trail\Sample';
 	$escaped                     = $admin->process_raw_widgets( array( $one ), array(), true );
 	$expect( $escaped[0]['panels_info']['class'] === 'Trail\\\\Sample', 'A namespaced import lost the legacy slash transport.' );

@@ -361,6 +361,19 @@ final class Widgets {
 		return self::clean( self::prepare( self::clean( $data ), $prior ) );
 	}
 
+	/** Styles are validated separately. Even a save without an author edit
+	 * can change an extension's numeric style from 0.0 in PHP to 0 in JSON. */
+	private static function sameInstance( array $input, array $stored ): bool {
+		$key = isset( $input['panels_info'] ) ? 'panels_info' : 'info';
+		if ( ! empty( $input[ $key ]['raw'] ) || ! is_array( $stored[ $key ] ?? null ) ) {
+			return false;
+		}
+		$after  = $input[ $key ];
+		$before = $stored[ $key ];
+		unset( $after['style'], $before['style'], $input[ $key ], $stored[ $key ] );
+		return $after === $before && $input === $stored;
+	}
+
 	public static function prepare( $data, $old = null, bool $restrict = false, int $depth = 0, array $unchanged = array(), $report = null, $orderSource = null ): array {
 		$old = Layout::decode( $old );
 		$doc = Layout::forWrite( $data, $old ?? $orderSource );
@@ -368,8 +381,8 @@ final class Widgets {
 			throw new \InvalidArgumentException( __( 'This layout is incomplete. The last saved layout has been kept.', 'siteorigin-panels' ) );
 		}
 		$limit   = $restrict || ! current_user_can( 'unfiltered_html' );
-		$before  = is_array( $old ) ? ( $old['widgets'] ?? array() ) : array();
-		$history = new WidgetHistory( (array) $before );
+		$before  = (array) ( $old['widgets'] ?? array() );
+		$history = new WidgetHistory( $before );
 		$copies  = $orderSource ? new WidgetHistory( (array) ( $orderSource['widgets'] ?? array() ) ) : null;
 		if ( $limit ) {
 			// Layout and style fields also belong to extensions.
@@ -381,15 +394,21 @@ final class Widgets {
 			if ( isset( $unchanged[ $i ] ) && ( $unchanged[ $i ] === $widget || WidgetSnapshots::same( $unchanged[ $i ], $widget ) ) ) {
 				continue;
 			}
-			$meta   = Layout::info( $widget );
-			$class  = Layout::widgetClass( $meta['class'] );
-			$prior  = $history->previous( $i, $widget );
-			$values = self::values( $widget );
-			$saved  = self::values( $prior );
+			$meta  = Layout::info( $widget );
+			$class = Layout::widgetClass( $meta['class'] );
+			$prior = $history->previous( $i, $widget );
 			if ( $prior && $prior === $widget && ! $restrict ) {
 				continue;
 			}
-			$state = self::templateState( $values );
+			// An old page can repeat one widget_id across several instances.
+			// Keep only an identical instance at its original storage key.
+			// Never pass an ambiguous baseline to a provider's update method.
+			if ( ! $prior && ! $limit && ! $orderSource && is_array( $before[ $i ] ?? null ) && self::sameInstance( $widget, $before[ $i ] ) ) {
+				continue;
+			}
+			$values = self::values( $widget );
+			$saved  = self::values( $prior );
+			$state  = self::templateState( $values );
 			unset( $values['cpt_widget_edited'], $saved['cpt_widget_edited'] );
 			if ( Layout::isBuilderWidget( $class ) ) {
 				$state     += AdvancedFields::take( self::registered( $class ), $values, $saved );

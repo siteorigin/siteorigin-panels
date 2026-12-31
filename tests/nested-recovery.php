@@ -137,6 +137,19 @@ $expect( NestedPlacement::available( $row( $wrap( $edited['panels_data'], 'sideb
 $identity = NestedPlacement::recover( $root )['widgets'][0]['panels_data']['widgets'];
 $expect( $identity[0]['panels_info'] === $nested['info'] && $identity[1] === $visible, 'Recovery moved a sibling or changed its extension data.' );
 
+$repeated = $inside;
+$repeated['widgets'][1]['panels_info']['widget_id'] = 'first';
+$modified                                       = $repeated;
+$modified['widgets'][0]['info']['style']        = array( 'padding' => '3px' );
+$modified['widgets'][1]['panels_info']['style'] = array( 'background' => 'invalid value' );
+foreach ( array( false, true ) as $restrict ) {
+	$doc   = Widgets::prepare( $row( $wrap( $modified, 'tide' ) ), $row( $wrap( $repeated, 'tide' ) ), $restrict );
+	$items = $doc['widgets'][0]['panels_data']['widgets'];
+	$expect( NestedPlacement::hidden( $items[0] ) && ! NestedPlacement::hidden( $items[1] ), 'A shared ID changed nested visibility.' );
+	$expect( $items[0]['info']['style']['padding'] === '3px' && empty( $items[1]['panels_info']['style']['background'] ), 'A nested style skipped validation.' );
+	$expect( strpos( $render( $doc ), 'Harbour archive' ) === false && strpos( $render( $doc ), 'Coastal walk' ) !== false, 'A repeated widget ID exposed the wrong child.' );
+}
+
 $ids         = array();
 $block       = serialize_block( Blocks::block( $deep, array( 'builder_id' => 'beach' ) ) );
 $paragraph   = "<!-- wp:paragraph  -->\n<p>Do not move this.</p>\n<!-- /wp:paragraph -->";
