@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T08:14:19+00:00\n"
+"POT-Creation-Date: 2026-12-31T08:25:24+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -834,7 +834,7 @@ msgid "Could not save a recovery copy."
 msgstr ""
 
 #: src/Editor.php:106
-#: src/Editor.php:564
+#: src/Editor.php:570
 #: src/EditorScreen.php:53
 #: src/Patterns.php:45
 #: src/PostList.php:31
@@ -855,27 +855,27 @@ msgstr ""
 msgid "Review recovery options"
 msgstr ""
 
-#: src/Editor.php:471
+#: src/Editor.php:477
 msgid "Untitled Widget"
 msgstr ""
 
-#: src/Editor.php:531
+#: src/Editor.php:537
 msgid "Blue"
 msgstr ""
 
-#: src/Editor.php:535
+#: src/Editor.php:541
 msgid "Coral"
 msgstr ""
 
-#: src/Editor.php:539
+#: src/Editor.php:545
 msgid "Violet"
 msgstr ""
 
-#: src/Editor.php:543
+#: src/Editor.php:549
 msgid "Green"
 msgstr ""
 
-#: src/Editor.php:547
+#: src/Editor.php:553
 msgid "Gold"
 msgstr ""
 
@@ -2693,6 +2693,17 @@ msgstr ""
 msgid "Move row"
 msgstr ""
 
+#. translators: %d: WordPress attachment ID.
+#: assets/editor.js:3
+#: assets/editor.js:6
+#, js-format
+msgid "Attachment %d"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Your account cannot choose files from the Media Library."
+msgstr ""
+
 #: assets/editor.js:3
 msgid "Use selection"
 msgstr ""
@@ -3049,12 +3060,6 @@ msgstr ""
 
 #: assets/editor.js:6
 msgid "This text includes markup best edited in HTML. Your original formatting is preserved."
-msgstr ""
-
-#. translators: %d: WordPress attachment ID.
-#: assets/editor.js:6
-#, js-format
-msgid "Attachment %d"
 msgstr ""
 
 #: assets/editor.js:6
