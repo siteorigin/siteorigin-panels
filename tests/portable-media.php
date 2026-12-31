@@ -151,6 +151,81 @@ if ( ! function_exists( 'siteorigin_widgets_render_fallback' ) ) {
 	$expect( $hero === Portable::widget( $heroClass, array( 'frames' => array( $frame ) ) ), 'A missing Hero must share the same public representation throughout Page Builder.' );
 }
 
+$quoteClass = 'SiteOrigin_Widgets_Testimonials_Widget';
+$person     = array(
+	'name'           => 'Ren & Sam',
+	'location'       => 'Cape Town',
+	'image'          => 0,
+	'image_fallback' => '/portrait.jpg',
+	'url'            => '/visitors/',
+	'link_image'     => '1',
+	'link_name'      => 'false',
+	'text'           => 'We saw <em>whales</em>.',
+);
+$quote      = static function ( array $entry ) use ( $quoteClass ) {
+	return Portable::safe( MissingWidget::body( $quoteClass, array( 'testimonials' => array( $entry ) ), 0 ) );
+};
+$credit     = $quote( $person );
+$expect( strpos( $credit, 'src="/portrait.jpg"' ) !== false && strpos( $credit, 'alt="Ren &amp; Sam"' ) !== false, 'Display the public testimonial portrait with an accessible name.' );
+$expect( strpos( $credit, 'href="/visitors/"><img' ) !== false && strpos( $credit, 'href="/visitors/">Cape Town</a>' ) !== false && strpos( $credit, '>Ren &amp; Sam</a>' ) === false, 'Honor separate name and portrait settings and retain the location.' );
+$expect( false !== strpos( $credit, 'We saw <em>whales</em>.' ), 'Keep the authored testimonial.' );
+$reversed = $quote(
+	array(
+		'link_image' => false,
+		'link_name'  => true,
+		'new_window' => true,
+	) + $person
+);
+$expect( strpos( $reversed, '>Ren &amp; Sam</a>' ) !== false && strpos( $reversed, '><img' ) === false && substr_count( $reversed, 'noopener' ) === 2, 'Only requested new-window links should be present.' );
+$expect(
+	false !== strpos(
+		$quote(
+			array(
+				'name' => 'Mia',
+				'link' => '#bay',
+			)
+		),
+		'<a href="#bay">Mia</a>'
+	),
+	'Retain an older link field.'
+);
+
+$headlineClass = 'SiteOrigin_Widget_Headline_Widget';
+$heading       = array(
+	'headline'     => array(
+		'text'            => '<b>OUR</b> services',
+		'tag'             => 'h4',
+		'destination_url' => '#services',
+	),
+	'sub_headline' => array(
+		'text'            => 'Read <a href="#reviews">reviews</a>',
+		'tag'             => 'p',
+		'destination_url' => '#outer',
+	),
+	'order'        => array( 'sub_headline', 'divider', 'headline' ),
+);
+$headingCopy   = static function ( array $instance ) use ( $headlineClass ) {
+	return Portable::safe( MissingWidget::body( $headlineClass, $instance, 0 ) );
+};
+$display       = $headingCopy( $heading );
+$expect( $display === '<p>Read <a href="#reviews">reviews</a></p><h4><a href="#services"><b>OUR</b> services</a></h4>', 'Keep heading order, inline emphasis, links and semantic levels without nesting links.' );
+$expect(
+	'<h2>0</h2>' === $headingCopy(
+		array(
+			'headline' => array(
+				'text' => '<div>0</div>',
+				'tag'  => 'unknown',
+			),
+			'order'    => array( array(), 'headline', 'headline' ),
+		)
+	),
+	'Bad heading settings cannot replace the surrounding block.'
+);
+if ( ! function_exists( 'siteorigin_widgets_render_fallback' ) ) {
+	$expect( $display === Portable::widget( $headlineClass, $heading ), 'Use the inactive headline representation in public layouts.' );
+	$expect( $credit === Portable::widget( $quoteClass, array( 'testimonials' => array( $person ) ) ), 'Use the inactive testimonial representation in public layouts.' );
+}
+
 $video = Portable::widget(
 	'WP_Widget_Media_Video',
 	array(
@@ -410,6 +485,8 @@ try {
 	$historic = Portable::widget( $originalClass, $originalGallery );
 	$expect( false === strpos( $historic, 'lagoon' ) && false !== strpos( $historic, 'Alt beach' ), 'The original Page Builder gallery must use the same attachment rules.' );
 	$expect( PortableMedia::restricted( $two ) && ! PortableMedia::restricted( $one ) && ! PortableMedia::restricted( 0 ) && ! PortableMedia::restricted( 'https://example.org/the-sea.jpg' ), 'Only a known restricted media ID blocks an external fallback.' );
+	$portrait = $quote( array( 'image' => $two ) + $person );
+	$expect( strpos( $portrait, 'whales' ) !== false && false === strpos( $portrait, 'portrait.jpg' ) && false === strpos( $portrait, '<img' ), 'Keep the public testimonial when the portrait cannot be shown.' );
 	$frame['background']['image'] = $two;
 	$privateFrame                 = $readFrame( $frame );
 	$expect( strpos( $privateFrame, 'Save $10' ) !== false && false === strpos( $privateFrame, 'beach.jpg' ) && false === strpos( $privateFrame, 'The bay' ), 'Keep the text and skip a restricted Hero image and its cached URL.' );

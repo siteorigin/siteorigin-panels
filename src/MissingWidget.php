@@ -81,9 +81,71 @@ final class MissingWidget {
 	}
 
 	private static function link( array $data, string $label = 'text', string $key = 'url' ): string {
-		$body = esc_html( self::text( $data, $label ) );
-		$href = Portable::destination( self::text( $data, $key ) );
-		return $body !== '' && esc_url( $href ) ? '<a href="' . esc_url( $href ) . '">' . $body . '</a>' : $body;
+		return self::linked( esc_html( self::text( $data, $label ) ), self::text( $data, $key ), $data );
+	}
+
+	private static function linked( string $html, string $url, array $data ): string {
+		if ( '' === $html || '' === $url || preg_match( '/<a(?:\s|>)/i', $html ) ) {
+			return $html;
+		}
+		$href       = esc_url( Portable::destination( $url ) );
+		$attributes = filter_var( self::text( $data, 'new_window' ), FILTER_VALIDATE_BOOLEAN ) ? ' target="_blank" rel="noopener"' : '';
+		return $href === '' ? $html : '<a href="' . $href . '"' . $attributes . '>' . $html . '</a>';
+	}
+
+	/** Keep the inline parts of rich labels inside the selected heading. */
+	private static function headline( array $data ): string {
+		$levels = array(
+			'headline'     => 'h2',
+			'sub_headline' => 'h3',
+		);
+		$names  = array_filter( (array) ( $data['order'] ?? array() ), 'is_string' );
+		$inline = array_intersect_key(
+			wp_kses_allowed_html( 'post' ),
+			array_flip( explode( ' ', 'a abbr b bdi bdo br cite code del em i img ins kbd mark q s samp small span strong sub sup time u var wbr' ) )
+		);
+		$html   = '';
+		foreach ( array_unique( array_merge( $names, array_keys( $levels ) ) ) as $name ) {
+			if ( ! isset( $levels[ $name ] ) || ! is_array( $data[ $name ] ?? null ) ) {
+				continue;
+			}
+			$item  = $data[ $name ];
+			$label = wp_kses( self::text( $item, 'text' ), $inline );
+			if ( $label !== '' ) {
+				$tag = self::text( $item, 'tag' );
+				if ( ! preg_match( '/^(?:h[1-6]|p|div|span)$/D', $tag ) ) {
+					$tag = $levels[ $name ];
+				}
+				$html .= "<$tag>" . self::linked( $label, self::text( $item, 'destination_url' ), $item ) . "</$tag>";
+			}
+		}
+		return $html;
+	}
+
+	private static function testimonial( array $entry ): string {
+		$name  = self::text( $entry, 'name' );
+		$place = self::text( $entry, 'location' );
+		$url   = self::text( $entry, isset( $entry['url'] ) ? 'url' : 'link' );
+		$image = PortableMedia::bundleImage(
+			array(
+				'image'          => self::text( $entry, 'image' ),
+				'image_fallback' => self::text( $entry, 'image_fallback' ),
+				'size'           => 'thumbnail',
+				'alt'            => '' !== $name ? $name : $place,
+			)
+		);
+		if ( ! isset( $entry['link_image'] ) || filter_var( self::text( $entry, 'link_image' ), FILTER_VALIDATE_BOOLEAN ) ) {
+			$image = self::linked( $image, $url, $entry );
+		}
+		// Early testimonials linked the name with the portrait. Later versions
+		// stored an independent checkbox for each, and always linked the location.
+		$linkName = isset( $entry['link_name'] ) ? filter_var( self::text( $entry, 'link_name' ), FILTER_VALIDATE_BOOLEAN ) : $image !== '' || ! isset( $entry['url'] );
+		$credit   = $linkName ? self::linked( esc_html( $name ), $url, $entry ) : esc_html( $name );
+		if ( '' !== $place ) {
+			$credit .= ( '' === $credit ? '' : ', ' ) . self::linked( esc_html( $place ), $url, $entry );
+		}
+		$quote = wpautop( self::text( $entry, 'text' ) );
+		return $image . '<blockquote>' . $quote . ( $credit !== '' ? '<cite>' . $credit . '</cite>' : '' ) . '</blockquote>';
 	}
 
 	private static function buttons( array $values, bool $inline = false ): string {
@@ -152,6 +214,8 @@ final class MissingWidget {
 	public static function body( string $class, array $data, int $depth, string $heading = '' ): string {
 		$body = '';
 		switch ( $class ) {
+			case 'SiteOrigin_Widget_Headline_Widget':
+				return self::headline( $data );
 			case 'LSOW_Button_Widget':
 				return $heading . self::link( $data, 'text', 'href' );
 			case 'SiteOrigin_Widget_Button_Grid_Widget':
@@ -184,8 +248,7 @@ final class MissingWidget {
 				break;
 			case 'SiteOrigin_Widgets_Testimonials_Widget':
 				foreach ( self::entries( $data, 'testimonials' ) as $entry ) {
-					$body .= '<blockquote>' . wpautop( self::text( $entry, 'text' ) ) .
-						'<cite>' . self::link( $entry, 'name', 'link' ) . '</cite></blockquote>';
+					$body .= self::testimonial( $entry );
 				}
 				break;
 			case 'SiteOrigin_Widget_PriceTable_Widget':

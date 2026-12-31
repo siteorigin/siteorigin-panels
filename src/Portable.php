@@ -254,17 +254,6 @@ final class Portable {
 				case 'SiteOrigin_Widget_Button_Widget':
 					$output = self::link( $text( 'url' ), esc_html( $text( 'text' ) ) );
 					break;
-				case 'SiteOrigin_Widget_Headline_Widget':
-					foreach ( array(
-						'headline'     => 'h2',
-						'sub_headline' => 'h3',
-					) as $group => $tag ) {
-						$label = $data[ $group ]['text'] ?? '';
-						if ( is_string( $label ) && $label !== '' ) {
-							$output .= "<$tag>" . esc_html( $label ) . "</$tag>";
-						}
-					}
-					break;
 				case 'WP_Widget_Media_Gallery':
 				case 'WP_Widget_Media_Audio':
 				case 'WP_Widget_Media_Video':
