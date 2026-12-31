@@ -36,12 +36,36 @@ return static function ( array $layout, callable $expect ) {
 			$expect( array( $literal . 'West coast' ) === Audience::pages( array( $literal . 'West' . $start . 'rare' . $end . ' coast' ) ), 'Keep example text and serialized settings outside a gate.' );
 		}
 		$expect( array( 'a', 'b' ) === Audience::pages( array( 'a' . $start . 'first' . $start, 'inner' . $end . 'last' . $end . 'b' ) ), 'Keep nested wrapper state across pages.' );
+		$group    = '<!-- wp:group {"metadata":{"blockVisibility":false}} -->';
+		$tail     = '<!-- /wp:group -->';
+		$spanning = array(
+			5     => 'North ' . $group . $start,
+			'mid' => $tail . 'Inside',
+			7     => 'More' . $group . $end . $tail . ' South',
+		);
+		$expect(
+			array(
+				5     => 'North ',
+				'mid' => '',
+				7     => ' South',
+			) === Audience::pages( $spanning ),
+			'Keep page keys and both sides of an overlapping Group and visibility wrapper.'
+		);
+		$expect( array( 'North  South' ) === Audience::pages( array( implode( '', $spanning ) ) ), 'Use both boundaries on a single page.' );
 		$example = array( '<pre><code>Example', $start . 'literal' . $end . '</code></pre>' );
 		$expect( $example === Audience::pages( $example ), 'Keep a literal example when the listing continues onto another page.' );
 		$comment = '<!-- wp:html {"example":"' . str_repeat( 'X', 1050000 ) . '"} /-->';
 		$expect( array( $comment . 'West coast' ) === Audience::pages( array( $comment . 'West' . $start . 'rare' . $end . ' coast' ) ), 'Large widget settings must not hide later shortcode boundaries from the reader.' );
 		add_shortcode( 'toggle_visibility', '__return_empty_string' );
 		$expect( $original === Audience::pages( $original ), 'Do not change an independent provider’s pagination.' );
+		$expect(
+			array(
+				5     => 'North ',
+				'mid' => 'Inside',
+				7     => 'More South',
+			) === Audience::pages( $spanning ),
+			'Remove the hidden Groups without adopting an independent shortcode.'
+		);
 		$restore();
 
 		foreach ( array(

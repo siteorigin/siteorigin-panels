@@ -74,6 +74,38 @@ return static function ( array $layout, callable $expect ) {
 			$example = '<!-- wp:group {"metadata":{"blockVisibility":{"mobile":false}}} --><p>Desktop timetable</p><!-- /wp:group -->';
 			$expect( $example === DocumentAccess::beforeExcerpt( $example, $post ), 'Responsive preferences leave the shared text intact.' );
 			$expect( $tide === get_post_field( 'post_excerpt', $id, 'raw' ), 'Reading a summary never rewrites it.' );
+			$open   = '[toggle_visibility logged="in"]';
+			$close  = '[/toggle_visibility]';
+			$start  = '<!-- wp:group {"metadata":{"blockVisibility":false}} -->';
+			$banner = '<!-- wp:heading {"metadata":{"blockVisibility":false}} /-->';
+			foreach ( array(
+				'begin' => $start . $open . $end . $secret . $close,
+				'end'   => $open . $secret . $start . $close . $end,
+				'both'  => $start . $open . $end . $banner . $secret . $start . $close . $end,
+			) as $edge => $crossing ) {
+				$source = "High tide — $crossing Morning ferry";
+				$expect( $plain === DocumentAccess::beforeExcerpt( $source, $post ), "Read a shortcode and a Group that overlap at $edge on $kind." );
+				wp_set_current_user( $owner );
+				$expect(
+					$id === wp_update_post(
+						wp_slash(
+							array(
+								'ID'           => $id,
+								'post_excerpt' => $source,
+							)
+						)
+					),
+					'Save the crossing in the fixture.'
+				);
+				$expect( $source === ( $preview( $id, 'edit' )['raw'] ?? null ), "Preserve the $edge source for the editor." );
+				wp_set_current_user( 0 );
+				$expect( $plain === get_the_excerpt( $id ), "Keep public text around the $edge crossing." );
+				$view     = $preview( $id, 'view' );
+				$rendered = $view['rendered'] ?? '';
+				$expect( false !== strpos( $rendered, 'High tide' ) && false !== strpos( $rendered, 'Morning ferry' ) && false === strpos( $rendered, $secret ) && false === strpos( $rendered, 'toggle_visibility' ), "Keep the $kind REST view public across $edge." );
+			}
+			$literal = '<code>' . $open . 'Example' . $close . '</code>';
+			$expect( $literal . $plain === DocumentAccess::beforeExcerpt( $literal . $source, $post ), 'Keep examples adjacent to overlapping restrictions.' );
 		}
 	} finally {
 		wp_set_current_user( $owner );

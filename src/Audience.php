@@ -217,28 +217,65 @@ final class Audience {
 	/** Keep the same pagination and exact public bytes, including object-valued
 	 * attributes. A hidden range may open and close on different pages. */
 	public static function pages( array $pages ): array {
-		$depth = 0;
-		foreach ( $pages as $key => $source ) {
-			if ( is_string( $source ) && ( $depth || self::mayHaveRule( $source ) ) ) {
-				$pages[ $key ] = self::page( $source, $depth );
-			}
-		}
-		return VisibilityShortcodes::pages( $pages, doing_filter( 'get_the_excerpt' ) || Seo::indexing() || doing_action( 'wpseo_head' ) );
+		return self::project( $pages, false );
 	}
 
 	/** An imported excerpt is a single shared fragment. Remove restricted
 	 * ranges without rendering blocks or serializing the public neighbors. */
 	public static function manual( string $source ): string {
-		$depth = 0;
-		return self::page( $source, $depth, true );
+		return self::project( array( $source ), true )[0];
 	}
 
-	private static function page( string $source, int &$depth, bool $shared = false ): string {
+	/** A shortcode can start in a hidden Group and end outside it, or the
+	 * reverse. Read all fragments in order but only return the public ones. */
+	private static function project( array $pages, bool $manual ): array {
+		$depth  = 0;
+		$hidden = array();
+		foreach ( $pages as $key => $source ) {
+			if ( is_string( $source ) && ( $depth || self::mayHaveRule( $source ) ) ) {
+				$ranges = self::ranges( $source, $depth, $manual );
+				if ( $ranges ) {
+					$hidden[ $key ] = $ranges;
+				}
+			}
+		}
+		$summary = $manual || doing_filter( 'get_the_excerpt' ) || Seo::indexing() || doing_action( 'wpseo_head' );
+		if ( ! $hidden ) {
+			return $manual ? array( VisibilityShortcodes::read( $pages[0], true ) ) : VisibilityShortcodes::pages( $pages, $summary );
+		}
+		$parts        = array();
+		$destinations = array();
+		foreach ( $pages as $key => $source ) {
+			if ( ! is_string( $source ) ) {
+				continue;
+			}
+			$cursor = 0;
+			foreach ( $hidden[ $key ] ?? array() as list( $start, $end ) ) {
+				if ( $start > $cursor ) {
+					$destinations[ count( $parts ) ] = $key;
+					$parts[]                         = substr( $source, $cursor, $start - $cursor );
+				}
+				$parts[] = substr( $source, $start, $end - $start );
+				$cursor  = $end;
+			}
+			$destinations[ count( $parts ) ] = $key;
+			$parts[]                         = (string) substr( $source, $cursor );
+			$pages[ $key ]                   = '';
+		}
+		$parts = VisibilityShortcodes::pages( $parts, $summary );
+		foreach ( $destinations as $index => $key ) {
+			$pages[ $key ] .= $parts[ $index ];
+		}
+		return $pages;
+	}
+
+	/** Return disjoint byte ranges. The open block depth travels between pages. */
+	private static function ranges( string $source, int &$depth, bool $shared ): array {
 		$scan           = new \WP_Block_Parser();
 		$scan->document = $source;
 		$scan->offset   = 0;
 		$cursor         = 0;
-		$public         = '';
+		$hidden         = array();
 		while ( $scan->offset < strlen( $source ) ) {
 			list( $kind, $name, $attrs, $start, $size ) = $scan->next_token();
 			if ( $size <= 0 || $start < $scan->offset ) {
@@ -249,16 +286,22 @@ final class Audience {
 				if ( 'block-opener' === $kind ) {
 					++$depth;
 				} elseif ( 'block-closer' === $kind && ! --$depth ) {
-					$cursor = $scan->offset;
+					$hidden[] = array( $cursor, $scan->offset );
 				}
 			} elseif ( 'block-closer' !== $kind && ( self::coreHidden( $attrs ) ||
 				( $shared ? self::conditional( $attrs['siteoriginPremium'] ?? null ) : ! self::permitted( $name, $attrs['siteoriginPremium'] ?? null ) ) ) ) {
-				$public .= substr( $source, $cursor, $start - $cursor );
-				$depth   = (int) ( 'block-opener' === $kind );
-				$cursor  = $scan->offset;
+				if ( 'block-opener' === $kind ) {
+					$cursor = $start;
+					$depth  = 1;
+				} else {
+					$hidden[] = array( $start, $scan->offset );
+				}
 			}
 		}
-		return $depth ? $public : $public . substr( $source, $cursor );
+		if ( $depth ) {
+			$hidden[] = array( $cursor, strlen( $source ) );
+		}
+		return $hidden;
 	}
 
 	/** Preserve dormant block settings on Group, Column and other ancestors. */

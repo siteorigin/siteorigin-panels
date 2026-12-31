@@ -75,7 +75,7 @@ final class DocumentAccess {
 			if ( ( ! $blocks && false === stripos( $text, '[toggle_visibility' ) ) || ! Sources::owns( $post ) ) {
 				return $text;
 			}
-			$public = VisibilityShortcodes::read( $blocks ? Audience::manual( $text ) : $text, true );
+			$public = $blocks ? Audience::manual( $text ) : VisibilityShortcodes::read( $text, true );
 			if ( trim( $public ) !== '' ) {
 				return $public;
 			}
