@@ -16,6 +16,7 @@ type Storage = {
 	update: (view: RecoveryView) => void;
 	setToken: (token: string) => void;
 };
+type Pause = 'account' | 'submission';
 
 // Only an applied layout change enters this queue. An unresolved copy blocks
 // writes so a late GET or a second tab can never silently overwrite it.
@@ -25,7 +26,7 @@ export class Recovery {
 	private token = '';
 	private busy = false;
 	private stopped = false;
-	private paused = false;
+	private pauses = new Set<Pause>();
 	private ready = false;
 	private offer: Copy | null = null;
 	private pending: Layout | null = null;
@@ -45,11 +46,16 @@ export class Recovery {
 		clearTimeout(this.timer);
 	}
 
-	/** Keep the pending value in memory while WordPress is signed in as
-	 * someone else. Resuming must still respect conflicts and offers. */
-	pause(paused: boolean) {
-		if (this.stopped || this.paused === paused) return;
-		this.paused = paused;
+	private get paused() {
+		return this.pauses.size > 0;
+	}
+
+	/** A canceled submission cannot release a pending account check,
+	 * nor can a successful login restart writes while a form is leaving. */
+	pause(paused: boolean, reason: Pause = 'account') {
+		if (this.stopped || this.pauses.has(reason) === paused) return;
+		if (paused) this.pauses.add(reason);
+		else this.pauses.delete(reason);
 		this.schedule();
 	}
 
@@ -84,6 +90,8 @@ export class Recovery {
 
 	change(layout: Layout) {
 		if (this.stopped) return;
+		// A new edit can arrive after the user stops an outgoing navigation.
+		this.pauses.delete('submission');
 		this.last = Date.now();
 		if (!this.pending) this.first = this.last;
 		this.pending = layout;

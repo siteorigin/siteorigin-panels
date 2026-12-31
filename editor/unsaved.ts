@@ -58,6 +58,7 @@ export function guardChanges(form: HTMLFormElement, initial: unknown) {
 	}
 	toggle?.addEventListener('change', refresh);
 	form.addEventListener('submit', submit);
+	window.addEventListener('pageshow', refresh);
 	return {
 		changed(serialized: string) {
 			original ??= JSON.stringify(write(readStored(initial)));
@@ -68,6 +69,7 @@ export function guardChanges(form: HTMLFormElement, initial: unknown) {
 		remove() {
 			toggle?.removeEventListener('change', refresh);
 			form.removeEventListener('submit', submit);
+			window.removeEventListener('pageshow', refresh);
 			window.removeEventListener('beforeunload', warn);
 		},
 	};

@@ -314,6 +314,56 @@ const recoveryCopy = (page, id) =>
 	);
 
 test(
+	'Classic keeps recovery active when a later submit handler cancels Save Draft',
+	{ skip, timeout: 70000 },
+	async (t) => {
+		const page = await session(t);
+		await page.clock.install();
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Cove', 'Watch the tide.');
+		const id = await saveClassic(page);
+		const card = board.locator('.sop-card-main');
+		await card.click();
+		await textbox(page, 'Title').fill('Beach');
+		await apply(page);
+		await classicSaveReady(page);
+		await page.evaluate(() => {
+			window.addEventListener(
+				'submit',
+				(event) => {
+					if (event.target.id !== 'post') return;
+					event.preventDefault();
+					event.target.dataset.canceled = 'yes';
+				},
+				{ once: true },
+			);
+		});
+		// Use a real click. Manually dispatching the event would run every
+		// listener in the same script, masking an early microtask.
+		await page.locator('#save-post').click();
+		await page.locator('form#post[data-canceled="yes"]').waitFor();
+		await page.clock.fastForward(5300);
+		await recoveryToken(page).waitFor({ state: 'attached' });
+		const earlier = await recoveryCopy(page, id);
+		assert.equal(earlier.panelsData.widgets[0].title, 'Beach');
+		await card.click();
+		await textbox(page, 'Title').fill('Bluff');
+		await apply(page);
+		await page.clock.fastForward(5300);
+		await page.waitForFunction(
+			(token) => document.querySelector('[name="so_panels_autosave_token"]')?.value !== token,
+			earlier.token,
+		);
+		assert.equal((await recoveryCopy(page, id)).panelsData.widgets[0].title, 'Bluff');
+		assert.ok(!(await post(page, id)).content.raw.includes('Bluff'));
+		await page.reload({ waitUntil: 'domcontentloaded' });
+		await control(board, 'Restore layout').click();
+		assert.equal((await layout(page)).widgets[0].title, 'Bluff');
+	},
+);
+
+test(
 	'Classic recovery restores an unsaved layout only on request and saves a draft without publishing',
 	{ skip, timeout: 80000 },
 	async (t) => {

@@ -133,6 +133,25 @@ test('A paused tab cannot restore or discard an unresolved offer', async (t) => 
 	assert.deepEqual(calls, []);
 });
 
+test('Resuming a canceled navigation never releases a separate account pause', async (t) => {
+	const { client, tick, calls } = fixture(t);
+	await client.load();
+	client.change(first);
+	client.pause(true, 'submission');
+	client.pause(true, 'account');
+	await tick(6000);
+	client.pause(false, 'submission');
+	await tick(6000);
+	assert.deepEqual(calls, []);
+	client.pause(true, 'submission');
+	client.pause(false, 'account');
+	await tick(6000);
+	assert.deepEqual(calls, []);
+	client.change(second);
+	await tick(5001);
+	assert.deepEqual(calls, [['save', second, '']]);
+});
+
 test('A delayed recovery response cannot overwrite newer edits or mutate an unmounted form', async (t) => {
 	const delayed = Promise.withResolvers();
 	const { client, tick, calls, token, store } = fixture(t);

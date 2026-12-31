@@ -99,16 +99,32 @@ export function useRecovery(
 			worker.stop();
 			request?.abort();
 		}
+		let outgoing: SubmitEvent | undefined;
+		const resume = () => {
+			outgoing = undefined;
+			worker.pause(false, 'submission');
+		};
 		const submit = (event: SubmitEvent) => {
-			if (staysOpen(form, event)) return;
-			queueMicrotask(() => {
-				if (!event.defaultPrevented) stop();
-			});
+			if (event.defaultPrevented || staysOpen(form, event)) return;
+			outgoing = event;
+			worker.pause(true, 'submission');
+			// A microtask can run before a later document or window listener
+			// gets the chance to cancel a real click on Save Draft.
+			window.setTimeout(() => {
+				if (outgoing === event && event.defaultPrevented) resume();
+			}, 0);
+		};
+		const leave = (event: PageTransitionEvent) => {
+			if (!event.persisted) stop();
 		};
 		form.addEventListener('submit', submit);
+		window.addEventListener('pagehide', leave);
+		window.addEventListener('pageshow', resume);
 		return () => {
 			stop();
 			form.removeEventListener('submit', submit);
+			window.removeEventListener('pagehide', leave);
+			window.removeEventListener('pageshow', resume);
 			tokenField(container, '');
 			session.current = null;
 		};
