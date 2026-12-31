@@ -114,6 +114,13 @@ final class SidebarNetwork {
 	}
 
 	private static function visit( $site, $removed, $origin ) {
+		$ready = NetworkSites::ready( $site );
+		if ( $origin !== SidebarRecovery::context() ) {
+			return false;
+		}
+		if ( ! $ready ) {
+			return true;
+		}
 		$expected = $origin;
 		$switch   = $origin[0] !== $site;
 		if ( $switch ) {
@@ -122,12 +129,6 @@ final class SidebarNetwork {
 		}
 		try {
 			if ( ( $switch && ! switch_to_blog( $site ) ) || $expected !== SidebarRecovery::context() ) {
-				return false;
-			}
-			if ( ! NetworkSites::ready() ) {
-				return $expected === SidebarRecovery::context();
-			}
-			if ( $expected !== SidebarRecovery::context() ) {
 				return false;
 			}
 			$local = get_option( 'active_plugins', array() );

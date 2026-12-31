@@ -5,7 +5,8 @@ defined( 'ABSPATH' ) || exit;
 
 /** WordPress can switch to an existing site record before creating its tables. */
 final class NetworkSites {
-	private static $ready = array();
+	private static $ready    = array();
+	private static $checking = array();
 
 	public static function listen() {
 		if ( ! ms_is_switched() ) {
@@ -20,9 +21,17 @@ final class NetworkSites {
 		unset( self::$ready[ (int) ( $site->blog_id ?? $site ) ] );
 	}
 
-	/** Check the current site only. Asking about a different ID would trigger another switch. */
-	public static function ready() {
-		$site = get_current_blog_id();
+	/**
+	 * A network operation checks the target before switching. WordPress can
+	 * inspect a new site's tables without loading its non-existent roles.
+	 * Its temporary switch must not re-enter the same probe in another host.
+	 */
+	public static function ready( $target = null ) {
+		$origin = get_current_blog_id();
+		$site   = null === $target ? $origin : (int) $target;
+		if ( $site < 1 || isset( self::$checking[ $site ] ) ) {
+			return false;
+		}
 		if ( isset( self::$ready[ $site ] ) ) {
 			return true;
 		}
@@ -30,13 +39,18 @@ final class NetworkSites {
 			// WordPress before 5.1 uses the installation flag during site creation.
 			return ! wp_installing();
 		}
-		if ( ! wp_is_site_initialized( $site ) || $site !== get_current_blog_id() ) {
-			// A second switch in this request may come after the tables are ready.
-			return false;
+		self::$checking[ $site ] = true;
+		try {
+			if ( ! wp_is_site_initialized( $site ) || $origin !== get_current_blog_id() ) {
+				// A second switch in this request may come after the tables are ready.
+				return false;
+			}
+			if ( ! doing_action( 'wp_uninitialize_site' ) ) {
+				self::$ready[ $site ] = true;
+			}
+			return true;
+		} finally {
+			unset( self::$checking[ $site ] );
 		}
-		if ( ! doing_action( 'wp_uninitialize_site' ) ) {
-			self::$ready[ $site ] = true;
-		}
-		return true;
 	}
 }

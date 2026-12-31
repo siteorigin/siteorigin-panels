@@ -1,5 +1,6 @@
 <?php
 /** A network removal and a site's real widget registration are separate requests. */
+use SiteOrigin\Shared\NetworkSites;
 use SiteOrigin\Shared\SidebarNetwork;
 use SiteOrigin\Shared\SidebarRecovery;
 
@@ -94,6 +95,32 @@ return static function ( int $first, int $second, callable $visit, callable $exp
 		$expect( ! isset( wp_load_alloptions()[ SidebarRecovery::OPTION ] ) && array( $base => true ) === get_option( SidebarNetwork::MARKER ), 'Only the widget type name loads on every request.' );
 		$expect( $placement( $first ) === get_option( 'sidebars_widgets' ), 'Capturing a sidebar leaves the live option unchanged.' );
 		$local = false;
+		// New sites can have a network row but no tables. A normal switch
+		// would already try to load the roles option before our callback.
+		NetworkSites::forget( $second );
+		$probes      = 0;
+		$switches    = 0;
+		$unavailable = static function ( $result, $target ) use ( $second, &$probes ) {
+			if ( $target === $second ) {
+				++$probes;
+				return false;
+			}
+			return $result;
+		};
+		$track       = static function ( $target ) use ( $second, &$switches ) {
+			if ( $target === $second ) {
+				++$switches;
+			}
+		};
+		add_filter( 'pre_wp_is_site_initialized', $unavailable, 10, 2 );
+		add_action( 'switch_blog', $track );
+		try {
+			$remove();
+			$expect( 1 === $probes && ! $switches, 'Skip an uninitialized site before WordPress loads its roles.' );
+		} finally {
+			remove_filter( 'pre_wp_is_site_initialized', $unavailable );
+			remove_action( 'switch_blog', $track );
+		}
 		$remove();
 		$visit(
 			$second,
