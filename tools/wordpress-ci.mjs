@@ -62,7 +62,7 @@ async function loopback() {
 
 async function httpTests(
 	{ work, run, values, env },
-	{ site, origin, cli, extra, password, widgets, browser, mcp, wp },
+	{ site, origin, cli, extra, password, widgets, browser, mcp, wp, release },
 ) {
 	const log = openSync(join(dirname(site), 'http.log'), 'wx');
 	const php = spawn(
@@ -104,6 +104,7 @@ async function httpTests(
 				: 'absent';
 			assert.match(forms, /^(modern|classic|absent)$/);
 			const asyncForms = forms === 'modern';
+			const [major, minor] = release.split('.').map(Number);
 			run(
 				process.execPath,
 				[
@@ -137,6 +138,8 @@ async function httpTests(
 						// JavaScript. Exercise editing and reloading the real ZIP.
 						WP_TEST_EDITOR_ORDER: '1',
 						WP_TEST_BUNDLE_FLUSH: asyncForms ? '1' : '0',
+						WP_TEST_STARTER_PATTERNS:
+							major > 7 || (major === 7 && minor >= 2) ? '1' : '0',
 						WP_TOGGLE_PLUGINS: widgets ? '1' : '0',
 						WP_CLI_PATH: cli,
 						WP_ROOT: site,
@@ -336,6 +339,7 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser, mcp,
 		if (browser || mcp) {
 			await httpTests(ctx, {
 				site,
+				release,
 				origin,
 				cli,
 				extra,

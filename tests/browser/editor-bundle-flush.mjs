@@ -1,7 +1,7 @@
 /** Optional WP_TEST_BUNDLE_FLUSH suite for Widgets Bundle 2.x. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { session, skip } from './session.mjs';
+import { session, skip, url } from './session.mjs';
 import {
 	control,
 	dialog,
@@ -18,6 +18,82 @@ import {
 } from './editor-page.mjs';
 
 if (process.env.WP_TEST_BUNDLE_FLUSH === '1') {
+	if (process.env.WP_TEST_STARTER_PATTERNS === '1')
+		test(
+			'Late WordPress starting patterns leave a new layout and its active visual edit intact',
+			{ skip, timeout: 45000 },
+			async (t) => {
+				const page = await session(t);
+				const gate = Promise.withResolvers();
+				let requested = false;
+				await page.route(
+					url('wp-json/wp/v2/block-patterns/patterns') + '*',
+					async (route) => {
+						requested = true;
+						await gate.promise;
+						await route.continue();
+					},
+				);
+				t.after(gate.resolve);
+				const board = await gutenberg(page);
+				await page.evaluate(() => {
+					wp.data
+						.dispatch('core/preferences')
+						.set('core', 'enableChoosePatternModal', true);
+				});
+				const frame = page.locator('iframe[name="editor-canvas"]').first();
+				const canvas = (await frame.count()) ? frame.contentFrame() : page;
+				await control(canvas, 'Add SiteOrigin Layout').click();
+				await control(board, 'One column').click();
+				await board.locator('.sop-add-widget').first().click();
+				const modal = dialog(page);
+				await modal.locator('[data-so-widget="SiteOrigin_Widget_Editor_Widget"]').click();
+				const editor = modal
+					.frameLocator('.sowb-visual:not([inert]):not([aria-busy="true"]) iframe')
+					.first()
+					.locator('body');
+				await editor.fill('Cliff path');
+				assert.ok(requested);
+				// Observe both mount and unmount without any Playwright actions.
+				// The shared helper for initial welcome dialogs must not close it.
+				await page.evaluate(() => {
+					const observer = new MutationObserver(() => {
+						if (!document.querySelector('.editor-start-page-options__modal')) return;
+						observer.disconnect();
+						window.sawStartingPatterns = true;
+					});
+					observer.observe(document.body, { childList: true, subtree: true });
+				});
+				gate.resolve();
+				await page.waitForFunction(
+					() =>
+						window.sawStartingPatterns &&
+						!document.querySelector('.editor-start-page-options__modal'),
+					null,
+					{ timeout: 8000 },
+				);
+				assert.equal(
+					await page.evaluate(() =>
+						wp.data.select('core/preferences').get('core', 'enableChoosePatternModal'),
+					),
+					true,
+				);
+				assert.equal(await page.locator('.sop-modal').count(), 1);
+				await focused(editor);
+				assert.equal(await editor.innerText(), 'Cliff path');
+				await apply(page);
+				await modal.waitFor({ state: 'hidden' });
+				assert.match(
+					(await getBlocks(page))[0].attributes.panelsData.widgets[0].text,
+					/Cliff path/,
+				);
+				await saveBlock(page);
+				await board.locator('.sop-card-main').first().click();
+				await editor.waitFor();
+				assert.equal(await editor.innerText(), 'Cliff path');
+			},
+		);
+
 	test(
 		'The Widgets Bundle icon picker owns its shortcuts while a Page Builder widget is open',
 		{ skip, timeout: 55000 },
