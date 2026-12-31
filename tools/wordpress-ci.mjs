@@ -101,6 +101,7 @@ async function httpTests(
 					'tests/requests.browser.mjs',
 					'tests/copy-review.browser.mjs',
 					'tests/editor.browser.mjs',
+					'tests/editor-surfaces.browser.mjs',
 					'tests/post-list.browser.mjs',
 					'tests/preferences.browser.mjs',
 					'tests/css-preview.browser.mjs',
@@ -120,6 +121,9 @@ async function httpTests(
 						WP_USER: 'builder',
 						WP_PASSWORD: password,
 						WP_ALLOW_WRITES: '1',
+						// Old PHP maps can look like sparse arrays or reorder in
+						// JavaScript. Exercise editing and reloading the real ZIP.
+						WP_TEST_EDITOR_ORDER: '1',
 						WP_TOGGLE_PLUGINS: widgets ? '1' : '0',
 						WP_CLI_PATH: cli,
 						WP_ROOT: site,

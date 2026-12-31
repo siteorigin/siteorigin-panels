@@ -92,6 +92,8 @@ npm run ci -- --fixtures=/path/to/fixtures --browser
 
 These checks use the last selected profile on `wordpress.zip` and the default PHP binary. A temporary server listens on the loopback address. The browser exercises drafts, the classic editor, Gutenberg, rendering, conversion, post lists and settings. It also checks container edges with scripting disabled, the responsive grid, embedded video, widget sizing and both parallax engines. The runner imports a WordPress media icon into the disposable site for these checks.
 
+Each run edits layouts saved with named, sparse or reordered keys. It checks nested widgets, recovery after an interrupted session, duplication, the native block menu, Code editor changes and cloning. To repeat these cases on a disposable single site with the browser settings below, run `WP_TEST_EDITOR_ORDER=1 node --test tests/editor-surfaces.browser.mjs`. Keep Code editing enabled for the test administrator.
+
 Set `WP_BROWSER` to `chromium`, `firefox` or `webkit` when running a browser test directly. Each suite uses this setting. Restart the server between plugin archives if you extract files with preserved timestamps, since an existing PHP opcode cache can retain an earlier build.
 
 When the browser profile includes Widgets Bundle, CI also tests deactivation on the fresh install. It reads a Classic page and a Layout block in all four states of the free plugins. With Premium active at startup it exercises all eight combinations. It checks responsive images, public links, conditional content and an unavailable form notice. It changes an article while Page Builder is off, then verifies the live list after reactivation, unchanged saved content and restoration of the original plugins.
