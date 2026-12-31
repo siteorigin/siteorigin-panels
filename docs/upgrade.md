@@ -47,7 +47,16 @@ Keep the reports private and outside the web root. Check that both commands succ
 
 Investigate any changed digest before allowing edits. The report covers post content, selected post fields, term assignments, layouts, Premium settings on the post, SiteOrigin recovery copies, template and media metadata, site addresses, selected plugin options and widget areas. It checks duplicate layout rows too. WordPress may add a setting for a newly registered widget with no instances. Those registrations have a separate count and digest under `empty_widgets`. A populated widget that loses its settings also changes `widget_areas`.
 
-Use `review_on_import` when moving a site. A gallery shortcode or a filename that looks like a resized image deserves a manual check against the source. These hints include examples inside text and recovery copies. The script does not follow links, compare media files, check the rendered page or back up the database. Identifiers and addresses can change on an XML import, so compare reports on the same installation.
+Use `review_on_import` to plan a site move. Check these items against the source after an XML import.
+
+| Hint | What to check |
+| --- | --- |
+| `gallery` | Open the gallery and compare the order and identity of its photos. |
+| `post_link` | Follow links created with **Select Content** and check the destination, even if the number stayed the same. |
+| `resized_file` | Open the linked image. An existing file with the same name can change the final address. |
+| `synced_pattern` | Open each referenced pattern and check its content. An existing pattern on the destination can have the same ID. |
+
+The script scans stored text, including examples and recovery copies. A hint can appear even when the live page is correct. It does not follow links, compare media files, check the rendered page or back up the database. Identifiers and addresses can change on import, so only compare reports taken on the same installation.
 
 ### Keep the old layout or preview the new styles
 

@@ -12,14 +12,14 @@ export function checkSnapshot(wp, work) {
 		'--post_type=page',
 		'--post_status=draft',
 		'--post_title=' + title,
-		'--post_content=[gallery ids="15,16"]',
+		'--post_content=[gallery ids="15,16"]<p>Example post: 123</p><!-- wp:block {"ref":758619} /-->',
 		'--porcelain',
 	);
 	assert.match(id, /^[1-9][0-9]*$/);
 	const capture = () => {
 		const output = run('eval-file', join(work, 'tools/upgrade-snapshot.php'), id, id);
 		assert.ok(!output.includes(title));
-		assert.doesNotMatch(output, /winter-harbour|15,16|winter_sidebar/);
+		assert.doesNotMatch(output, /winter-harbour|15,16|winter_sidebar|post: |"ref"|\b758619\b/);
 		const result = JSON.parse(output);
 		assert.deepEqual(Object.keys(result.posts), [id]);
 		for (const [name, value] of Object.entries(result.posts[id])) {
@@ -28,7 +28,7 @@ export function checkSnapshot(wp, work) {
 		return result;
 	};
 	const initial = capture();
-	assert.deepEqual(initial.posts[id].review_on_import, ['gallery']);
+	assert.deepEqual(initial.posts[id].review_on_import, ['gallery', 'synced_pattern']);
 	assert.deepEqual(capture(), initial);
 	run('option', 'add', 'widget_winter_sidebar', '{"_multiwidget":1}', '--format=json');
 	const empty = capture();
@@ -40,12 +40,34 @@ export function checkSnapshot(wp, work) {
 	const changed = capture();
 	assert.notEqual(initial.widget_areas, changed.widget_areas);
 	assert.notEqual(initial.posts[id].layout, changed.posts[id].layout);
-	assert.deepEqual(changed.posts[id].review_on_import, ['gallery', 'resized_file']);
+	assert.deepEqual(changed.posts[id].review_on_import, [
+		'gallery',
+		'resized_file',
+		'synced_pattern',
+	]);
 	initial.widget_areas = changed.widget_areas;
 	initial.posts[id].layout = changed.posts[id].layout;
 	initial.posts[id].review_on_import = changed.posts[id].review_on_import;
 	assert.deepEqual(initial, changed);
 	run('post', 'meta', 'add', id, 'panels_data', 'winter-harbour-300x250.png');
 	assert.notEqual(changed.posts[id].layout, capture().posts[id].layout);
+	const controls = { url: 'post: 758619', text: 'Winter' };
+	for (const source of [controls, JSON.stringify(controls)]) {
+		run(
+			'post',
+			'meta',
+			'update',
+			id,
+			'_so_panels_import_source',
+			JSON.stringify({ controls: source }),
+			'--format=json',
+		);
+		assert.deepEqual(capture().posts[id].review_on_import, [
+			'gallery',
+			'post_link',
+			'resized_file',
+			'synced_pattern',
+		]);
+	}
 	console.log('Verified the staging comparison, including duplicate layout metadata.');
 }

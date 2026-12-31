@@ -154,6 +154,14 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 			if ( preg_match( '/\[gallery\b/i', (string) $text ) ) {
 				$hints['gallery'] = true;
 			}
+			// Select Content can store a quoted number in block JSON or serialized
+			// metadata. A nested Layout Builder can add another layer of escaping.
+			if ( preg_match( '/"post: [1-9][0-9]*[\\\\]*"/', (string) $text ) ) {
+				$hints['post_link'] = true;
+			}
+			if ( preg_match( '~<!--\s+wp:(?:core/)?block\s~', (string) $text ) ) {
+				$hints['synced_pattern'] = true;
+			}
 			if ( preg_match( '/-[0-9]+x[0-9]+\.(?:jpe?g|png|gif|webp|avif)\b/i', (string) $text ) ) {
 				$hints['resized_file'] = true;
 			}
