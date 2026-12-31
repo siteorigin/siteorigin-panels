@@ -1,5 +1,6 @@
 <?php
 /** Provider scripts belong only to editors which have the matching widget. */
+use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Widgets;
 use SiteOrigin\Panels\WidgetControls;
@@ -215,5 +216,60 @@ if ( Widgets::registered( 'EM_Widget_Calendar' ) ) {
 	$expect( apply_filters( 'em_widget_calendar_get_args', $embedded ) === $on, 'Calendar navigation should not flatten the nested widget metadata' );
 	$embedded['panels_info']['class'] = 'Other_Widget';
 	$expect( apply_filters( 'em_widget_calendar_get_args', $embedded ) === $embedded, 'Leave unrelated calendar arguments alone' );
+}
+// Existing extensions customize the authenticated AJAX response for the
+// original editor. Intercept only the terminal wp_die inside this request.
+$previousPost = $_POST;
+$request      = $_REQUEST;
+$complete     = new RuntimeException( 'Finished the widget request.' );
+$finish       = static function () use ( $complete ) {
+	return static function () use ( $complete ) {
+		throw $complete;
+	};
+};
+$seen         = array();
+$custom       = static function ( $form, $class, $instance ) use ( &$seen ) {
+	$seen[] = array( $class, $instance );
+	return $form . '<p data-extension="walk">Trail index</p>';
+};
+$ask          = static function ( $fields ) use ( $complete ) {
+	$_REQUEST = wp_slash( $fields );
+	$_POST    = $_REQUEST;
+	ob_start();
+	try {
+		Admin::single()->action_widget_form();
+	} catch ( RuntimeException $stop ) {
+		if ( $stop !== $complete ) {
+			throw $stop;
+		}
+		return ob_get_contents();
+	} finally {
+		ob_end_clean();
+	}
+	throw new RuntimeException( 'Expected an AJAX response.' );
+};
+add_filter( 'wp_doing_ajax', '__return_true', 100 );
+add_filter( 'wp_die_ajax_handler', $finish, 100 );
+add_filter( 'siteorigin_panels_ajax_widget_form', $custom, 10, 3 );
+try {
+	$fields = array(
+		'postId'       => '0',
+		'widget'       => 'WP_Widget_Archives',
+		'instance'     => wp_json_encode( array( 'title' => "Walker's notes" ) ),
+		'_panelsnonce' => wp_create_nonce( 'panels_action' ),
+	);
+	$ask( array( '_panelsnonce' => '' ) + $fields );
+	$expect( ! $seen, 'Do not call the form filter before checking the nonce.' );
+	$ask( array( 'postId' => '-99' ) + $fields );
+	$expect( ! $seen, 'Do not call the form filter with an invalid edit context.' );
+	$output = $ask( $fields );
+	$expect( $seen === array( array( 'WP_Widget_Archives', array( 'title' => "Walker's notes" ) ) ), 'Pass the registered widget class and unslashed fields exactly once.' );
+	$expect( strpos( $output, 'widget-archives' ) !== false && strpos( $output, 'data-extension="walk"' ) !== false, 'Include the custom markup next to the original controls.' );
+} finally {
+	remove_filter( 'siteorigin_panels_ajax_widget_form', $custom, 10 );
+	remove_filter( 'wp_die_ajax_handler', $finish, 100 );
+	remove_filter( 'wp_doing_ajax', '__return_true', 100 );
+	$_POST    = $previousPost;
+	$_REQUEST = $request;
 }
 WP_CLI::success( sprintf( '%d widget form controls verified.', $checks ) );

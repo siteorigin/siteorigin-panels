@@ -1,6 +1,8 @@
 <?php
 /** Real registry, screen and asset queues as used by earlier extension callbacks. */
+use SiteOrigin\Panels\Admin;
 use SiteOrigin\Panels\Editor;
+use SiteOrigin\Panels\Plugin;
 use SiteOrigin\Panels\Settings;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
@@ -17,19 +19,58 @@ $theme       = static function () {
 	return 'twentysixteen';
 };
 $options     = static function () {
-	return array( 'add-widget-class' => true );
+	return array(
+		'add-widget-class' => true,
+		'display-teaser'   => true,
+		'use-classic'      => true,
+		'post-types'       => array( 'page' ),
+	);
 };
 $settings    = Settings::single();
 $blocks      = SiteOrigin_Panels_Compat_Layout_Block::single();
 $screen      = get_current_screen();
 $old_styles  = $GLOBALS['wp_styles'] ?? null;
 $old_scripts = $GLOBALS['wp_scripts'] ?? null;
+$page        = $GLOBALS['pagenow'] ?? null;
+$type        = $GLOBALS['typenow'] ?? null;
+$enabled     = array();
+$hide        = static function ( $value ) use ( &$enabled ) {
+	$enabled[ current_filter() ] = func_get_args();
+	return false;
+};
+$controls    = array( 'so_panels_show_add_new_dropdown_for_type', 'so_panels_show_classic_admin_notice', 'siteorigin_premium_upgrade_teaser' );
 try {
 	add_filter( 'pre_option_stylesheet', $theme );
 	$expect( ! apply_filters( 'siteorigin_panels_default_add_widget_class', true ), 'Twenty Sixteen inherited a second widget border.' );
 	add_filter( 'pre_option_' . Settings::OPTION, $options );
 	$settings->clear_cache();
 	$expect( $settings->get( 'add-widget-class' ) === true, 'Theme default took priority over a saved setting.' );
+	$admin = Admin::single();
+	foreach ( $controls as $hook ) {
+		add_filter( $hook, $hide, 99, 2 );
+	}
+	set_current_screen( 'edit-page' );
+	$admin->add_panels_add_new_button();
+	$expect( ( $enabled[ $controls[0] ] ?? null ) === array( true, 'page' ), 'An extension can hide the second Add New choice for a specific post type.' );
+	$expect( ! wp_script_is( 'so-panels-post-list' ), 'Hiding the Add New option should skip its assets.' );
+	set_current_screen( 'page' );
+	get_current_screen()->is_block_editor( false );
+	$GLOBALS['pagenow'] = 'post-new.php';
+	$GLOBALS['typenow'] = 'page';
+	ob_start();
+	try {
+		$admin->admin_notices();
+		$expect( isset( $enabled[ $controls[1] ] ) && false === strpos( ob_get_contents(), 'data-so-classic-notice' ), 'Respect an extension hiding the Classic notice.' );
+	} finally {
+		ob_end_clean();
+	}
+	$expect( ! Plugin::display_premium_teaser(), 'The Premium promotion can be hidden by an extension.' );
+	$expect( isset( $enabled[ $controls[2] ] ) !== defined( 'SITEORIGIN_PREMIUM_VERSION' ), 'Offer the promotion filter only when Premium is absent.' );
+	$GLOBALS['pagenow'] = $page;
+	$GLOBALS['typenow'] = $type;
+	foreach ( $controls as $hook ) {
+		remove_filter( $hook, $hide, 99 );
+	}
 	remove_filter( 'pre_option_' . Settings::OPTION, $options );
 	remove_filter( 'pre_option_stylesheet', $theme );
 	$settings->clear_cache();
@@ -87,6 +128,11 @@ try {
 	$expect( $before && $before === wp_scripts()->get_data( Editor::SCRIPT, 'before' ), 'Repeated editor action replaced the shared configuration.' );
 	WP_CLI::success( "$checks admin screen checks passed." );
 } finally {
+	foreach ( $controls as $hook ) {
+		remove_filter( $hook, $hide, 99 );
+	}
+	$GLOBALS['pagenow'] = $page;
+	$GLOBALS['typenow'] = $type;
 	remove_filter( 'pre_option_' . Settings::OPTION, $options );
 	remove_filter( 'pre_option_stylesheet', $theme );
 	$settings->clear_cache();

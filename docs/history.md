@@ -224,6 +224,7 @@ This record links older commits on the develop branch to observable behavior in 
 | cb523f7c, Premium 2aa4bfb9 and 414d5ac0 | Premium 1.74 sent `editor_attached` and a numeric source ID. Resolve that request only on the authenticated AJAX action. Apply the same post type, edit rights and widget cleanup as the library picker. | `tests/library.php` |
 | 2d6a12ca, 0209cc58, b58483c6 | A widget provider can return formatting or a nonbreaking space even when its text has disappeared. Check the readable content in each saved section during a refresh, including a nested layout surrounded by other blocks. | `tests/copy-review.php` |
 | ff1ddfa7, 018b9776, 218384a9, 327a2e1c | Post Content takes the current translated title with safe formatting. Its content mode renders an active layout directly so theme content filters cannot substitute an old copy. Keep the unused `content` option dormant, preserve extension fields and match registered option keys exactly. | `tests/post-content.php`, `tests/document-access.php` |
+| ae83ef1c, f716bc85, de9268ac, f3d2ccd9 | Admin extensions can suppress the extra Add New option, the Classic notice and the Premium promotion. Check the old AJAX form response with a signed request. Pass the widget class and original unslashed settings once after validating editor access. | `tests/extension-screens.php`, `tests/widget-controls.php` |
 
 ## Reviewing changes
 
