@@ -135,6 +135,8 @@ If you lose your connection, keep the tab open. Cancel the offline save warning 
 
 When the browser reconnects, Page Builder checks the private recovery copy before resuming interrupted saves. Choose **Check again** if the warning remains. If another version is present, **Download copy** saves the server version and **Download edited layout** saves the current layout. Keep both files before deciding which to use. Open **Layouts** in a separate draft to import a file and review any inherited visibility settings before publishing.
 
+The block editor uses WordPress’s browser backup. If WordPress offers a backup after a reload, choose **View the backup** and **Restore** to bring those edits back. Older versions offer **Restore the backup** directly. Review the restored page and save it to update the copy on the site.
+
 If WordPress asks you to sign in again, use the same account that opened the page. If someone else signs in to the same browser, keep this tab open and sign back in to the original account in a separate tab. The Classic editor pauses layout saves and recovery writes when WordPress reports the account change. Wait for the warning to clear, then save the page.
 
 If another editor has moved rows since your session closed, choose **Download copy** before restoring. The file keeps the order of the rows and nested widgets from your session and can be imported into a separate draft. Restoring replaces the open layout. Use **Undo** to return to the newer layout before saving.

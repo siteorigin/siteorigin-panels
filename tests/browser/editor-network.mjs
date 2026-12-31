@@ -8,8 +8,10 @@ import {
 	control,
 	dialog,
 	focused,
+	gutenberg,
 	layout,
 	post,
+	saveBlock,
 	saveClassic,
 	textbox,
 } from './editor-page.mjs';
@@ -209,4 +211,81 @@ export async function checkInterruptedReply(t) {
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	await control(board, 'Restore layout').click();
 	assert.equal((await layout(page)).widgets[0].title, 'Petrels');
+}
+
+export async function checkBrowserBackup(t) {
+	localSite('');
+	const page = await session(t, { viewport: { width: 680, height: 820 } });
+	const id = await seedGuide(page, true, walkingGuide(18));
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	const read = () =>
+		page.evaluate(() =>
+			wp.data
+				.select('core/block-editor')
+				.getBlocks()
+				.map(({ name, attributes }) => ({
+					name,
+					content:
+						attributes.panelsData ??
+						attributes.widgetData ??
+						attributes.content?.toString(),
+				})),
+		);
+	const board = await gutenberg(page, id);
+	await board.waitFor();
+	const before = await read();
+	assert.equal(before[1].content.widgets.length, 72);
+	const card = board.locator('.sop-card-main').first();
+	if (await board.locator('.sop-preview-edit').count())
+		await board.locator('.sop-preview-edit').press('Enter');
+	await card.click();
+	await textbox(page, 'Title').fill('Birds at daybreak');
+	await dialog(page).getByRole('checkbox', { name: 'Save all changes now' }).check();
+	await page.context().setOffline(true);
+	await apply(page);
+	await board
+		.getByRole('alert')
+		.filter({ hasText: /WordPress could not save this post/ })
+		.waitFor();
+	await card.filter({ hasText: 'Birds at daybreak' }).waitFor();
+	assert.equal(await board.getByText('Changes saved.', { exact: true }).count(), 0);
+	// Core owns the session backup and chooses how to present it. Exercise
+	// its normal local autosave action, without writing browser storage.
+	await page.evaluate(() => wp.data.dispatch('core/editor').autosave({ local: true }));
+	await page.context().setOffline(false);
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	const backup = page.getByRole('button', { name: /^(View|Restore) the backup$/ });
+	await backup.waitFor();
+	assert.ok(!(await post(page, id)).content.raw.includes('Birds at daybreak'));
+	const review = /View/.test(await backup.innerText());
+	await backup.click();
+	if (review) {
+		await control(page, 'Restore').click();
+	}
+	await page.waitForFunction(
+		() =>
+			wp.data.select('core/block-editor').getBlocks()[1]?.attributes.panelsData?.widgets?.[0]
+				?.title === 'Birds at daybreak',
+	);
+	assert.equal(
+		await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+		true,
+	);
+	assert.ok(!(await post(page, id)).content.raw.includes('Birds at daybreak'));
+	const check = async () => {
+		const blocks = await read();
+		assert.deepEqual(blocks.slice(2), before.slice(2));
+		assert.deepEqual(blocks[0], before[0]);
+		const widgets = blocks[1].content.widgets;
+		assert.equal(widgets[0].title, 'Birds at daybreak');
+		assert.deepEqual(widgets[0].languages, { fr: {}, en: { 0: 'Trail 1' }, ar: [] });
+		assert.deepEqual(widgets.slice(1), before[1].content.widgets.slice(1));
+	};
+	await check();
+	assert.equal(await saveBlock(page), id);
+	await gutenberg(page, id);
+	await board.waitFor();
+	await check();
+	assert.equal(await backup.count(), 0);
 }

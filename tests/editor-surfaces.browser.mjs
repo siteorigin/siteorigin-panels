@@ -14,7 +14,11 @@ import {
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
 import { checkPostLock, checkClassicLock } from './browser/editor-takeover.mjs';
-import { checkOffline, checkInterruptedReply } from './browser/editor-network.mjs';
+import {
+	checkOffline,
+	checkInterruptedReply,
+	checkBrowserBackup,
+} from './browser/editor-network.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
@@ -124,6 +128,11 @@ if (process.env.WP_TEST_EDITOR_ISOLATION === '1')
 	);
 
 if (process.env.WP_TEST_EDITOR_NETWORK === '1') {
+	test(
+		'Gutenberg restores a native browser backup after a failed offline save without changing other blocks',
+		{ skip, timeout: 120000 },
+		checkBrowserBackup,
+	);
 	test(
 		'Classic connection loss protects mobile edits and reloads a newer local draft after reconnecting',
 		{ skip, timeout: 120000 },
