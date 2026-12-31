@@ -3,7 +3,7 @@ import { readlinkSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cli, localSite, mountFixture } from './editor-cli.mjs';
-import { session, url } from './session.mjs';
+import { reauthenticate, refreshEditor, session, url } from './session.mjs';
 import {
 	apply,
 	classic,
@@ -229,6 +229,14 @@ export async function checkProviderFields(t) {
 		await board.waitFor();
 		if (await board.locator('.sop-preview-edit').count())
 			await board.locator('.sop-preview-edit').click();
+		if (block) {
+			await page.evaluate(() => wp.heartbeat.interval(120));
+			await reauthenticate(page);
+			assert.deepEqual(await refreshEditor(page, { widget: 'widgetFormAjax' }), {
+				expired: true,
+				widget: true,
+			});
+		}
 		await board.locator('.sop-card-main').click();
 		assert.equal(
 			await page.evaluate(() => !!window.SiteOriginPanelsConfig.widgetFormAjax),
@@ -330,6 +338,18 @@ export async function checkNativeExtensions(t) {
 			'Recheck after an external change and retry a failed check',
 		);
 		await control(modal, 'Cancel').click();
+		if (!block) {
+			await page.evaluate(() => wp.heartbeat.interval(120));
+			const postId = Number(await page.locator('#post_ID').inputValue());
+			await reauthenticate(page);
+			assert.deepEqual(await refreshEditor(page, { postId, widget: 'widgetExtensionAjax' }), {
+				expired: true,
+				core: true,
+				builder: true,
+				sameVersion: true,
+				widget: true,
+			});
+		}
 		await edit(board, 1);
 		assert.equal(
 			await timetable.count(),

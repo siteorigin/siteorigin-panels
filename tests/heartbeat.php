@@ -100,12 +100,42 @@ try {
 	) as $mismatch ) {
 		$expect( $admin->refreshPostNonce( $response, $mismatch ) === $response, 'An unrelated request, changed account or mismatched tab cannot renew the builder.' );
 	}
+	$form_key = 'so-panels-widget-form';
+	$form     = array(
+		'user' => (string) $owner,
+		'post' => (string) $id,
+	);
+	$forms    = array( $form_key => $form );
+	$expect( has_filter( 'wp_refresh_nonces', array( $admin, 'refreshWidgetNonce' ) ) !== false, 'Admin-only forms follow the core nonce refresh.' );
+	$updated = $admin->refreshWidgetNonce( $renewed, $forms );
+	$fields  = $updated[ $form_key ] ?? array();
+	unset( $updated[ $form_key ] );
+	$expect(
+		$updated === $renewed && $fields['user'] === $owner && $fields['post'] === $id &&
+		wp_verify_nonce( $fields['nonce'], 'siteorigin-widget-input' ) && ! wp_verify_nonce( $fields['nonce'], 'so-panels-' . $id ),
+		'The widget token is scoped to forms without changing existing responses.'
+	);
+	$sidebar = $admin->refreshWidgetNonce( $initial, array( $form_key => array( 'post' => '0' ) + $form ) );
+	$expect( $sidebar[ $form_key ]['post'] === 0 && wp_verify_nonce( $sidebar[ $form_key ]['nonce'], 'siteorigin-widget-input' ), 'An editor with theme access can renew sidebar forms.' );
+	foreach ( array(
+		'',
+		array(),
+		array( 'user' => $owner ),
+		array( 'post' => $id ),
+		array( 'user' => $owner + 1 ) + $form,
+		array( 'post' => -1 ) + $form,
+		array( 'post' => array( $id ) ) + $form,
+		array( 'post' => $id . 'invalid' ) + $form,
+	) as $other ) {
+		$expect( $admin->refreshWidgetNonce( $initial, array( $form_key => $other ) ) === $initial, 'No token for a different account or malformed request.' );
+	}
 	$deny = static function ( $caps, $cap ) {
 		return $cap === 'edit_post' ? array( 'do_not_allow' ) : $caps;
 	};
 	add_filter( 'map_meta_cap', $deny, 100, 2 );
 	try {
 		$expect( $admin->refreshPostNonce( $response, $refresh ) === $response, 'Losing edit access stops renewal.' );
+		$expect( $admin->refreshWidgetNonce( $response, $forms ) === $response, 'Losing edit access prevents renewal of admin-only widget forms.' );
 	} finally {
 		remove_filter( 'map_meta_cap', $deny, 100 );
 	}
@@ -127,6 +157,7 @@ try {
 	wp_set_current_user( 0 );
 	$expect( ! empty( $send( $packet )['error'] ) && Documents::read( $id ) === $state, 'Editing capability is required.' );
 	$expect( $admin->refreshPostNonce( $response, $refresh ) === $response && Documents::read( $id ) === $state, 'A signed-out tab gets no builder nonce.' );
+	$expect( $admin->refreshWidgetNonce( $response, $forms ) === $response, 'A signed-out tab gets no widget input token.' );
 	wp_set_current_user( $owner );
 	$packet['data']['widgets'][0]['text'] = 'Second save';
 	$packet['nonce']                      = wp_create_nonce( 'so-panels-' . $id );

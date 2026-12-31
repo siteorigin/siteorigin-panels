@@ -14,7 +14,8 @@ import { legacyLayoutNotice, registerBlock } from './block.tsx';
 import { installListCopy } from './block-copy.ts';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
-import { accountId, config, inEditorCanvas } from './config.ts';
+import { config, inEditorCanvas } from './config.ts';
+import { followFormRefresh, followPostRefresh } from './session.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { guardChanges } from './unsaved.ts';
 import { retainPane } from './controls.ts';
@@ -25,8 +26,6 @@ import {
 	emptyPane,
 	read,
 	readStored,
-	record,
-	string,
 	write,
 	type Layout,
 	type Page,
@@ -225,22 +224,6 @@ function intent(container: HTMLElement, next: 'classic' | 'block' | 'cancel') {
 		container.append(field);
 	}
 	field.value = next;
-}
-/** Core prepares this packet in heartbeat-send before running heartbeat.send.
- * Renew only this tab's open post, even after a login in another tab. */
-function followPostRefresh(form: HTMLFormElement) {
-	const input = form.querySelector<HTMLInputElement>('#post_ID');
-	const field = form.querySelector<HTMLInputElement>('#_sopanels_nonce');
-	const owner = accountId();
-	const id = String(config.postId);
-	if (!owner || !config.postId || !field || input?.value !== id || !wp.hooks?.addAction) return;
-	const name = 'siteorigin-panels/classic-' + id;
-	wp.hooks.addAction('heartbeat.send', name, (packet: Record<string, unknown>) => {
-		const post = packet?.['wp-refresh-post-nonces'];
-		if (record(post) && string(post.post_id) === id && input.value === id && field.isConnected)
-			post.so_panels_user = owner;
-	});
-	return () => wp.hooks.removeAction('heartbeat.send', name);
 }
 function initialize(container: HTMLElement, options: Options) {
 	const source = sourceField(container);
@@ -656,6 +639,7 @@ if (extensions && !extensions.soPanelsSetupBuilderWidget) {
 if (!inEditorCanvas) registerBlock();
 wp.domReady(() => {
 	if (!inEditorCanvas) {
+		followFormRefresh();
 		installAnalysis();
 		installListCopy(config);
 		legacyLayoutNotice();

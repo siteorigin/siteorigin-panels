@@ -6,6 +6,7 @@ trait EditorRequests {
 	private function registerEditorRequests() {
 		add_filter( 'heartbeat_received', array( $this, 'inline_saving_heartbeat_received' ), 10, 2 );
 		add_filter( 'wp_refresh_nonces', array( $this, 'refreshPostNonce' ), 20, 2 );
+		add_filter( 'wp_refresh_nonces', array( $this, 'refreshWidgetNonce' ), 20, 2 );
 		add_action( 'wp_ajax_so_panels_widget_input', array( $this, 'widgetInput' ) );
 		foreach ( array( 'widget_form', 'builder_content', 'builder_content_json', 'live_editor_preview' ) as $endpoint ) {
 			add_action( 'wp_ajax_so_panels_' . $endpoint, array( $this, 'action_' . $endpoint ) );
@@ -39,6 +40,29 @@ trait EditorRequests {
 			in_array( $post->post_type, Settings::single()->types(), true ) && ! Sources::secondary( $post ) ) {
 			$response[ $key ]['replace']['_sopanels_nonce'] = wp_create_nonce( 'so-panels-' . $id );
 		}
+		return $response;
+	}
+
+	/** Admin-only widget controls use their own AJAX nonce, including in Gutenberg.
+	 * Renew it on the authenticated core refresh only for the original editor.
+	 */
+	public function refreshWidgetNonce( $response, $data ) {
+		$key     = 'so-panels-widget-form';
+		$request = is_array( $data ) ? $data[ $key ] ?? null : null;
+		if ( ! is_array( $response ) || ! is_array( $request ) ) {
+			return $response;
+		}
+		$user = Layout::positiveInt( $request['user'] ?? null );
+		$post = $request['post'] ?? null;
+		$id   = Layout::positiveInt( $post );
+		if ( ! $user || $user !== get_current_user_id() || ( ! $id && '0' !== $post && 0 !== $post ) || ! self::editorAccess( $id ) ) {
+			return $response;
+		}
+		$response[ $key ] = array(
+			'user'  => $user,
+			'post'  => $id,
+			'nonce' => wp_create_nonce( 'siteorigin-widget-input' ),
+		);
 		return $response;
 	}
 
@@ -83,13 +107,16 @@ trait EditorRequests {
 		return is_string( $value ) ? wp_unslash( $value ) : $default;
 	}
 
+	private static function editorAccess( int $id, bool $required = false ): bool {
+		return $id > 0 ? current_user_can( 'edit_post', $id ) : ( ! $required && $id === 0 &&
+			( current_user_can( 'edit_posts' ) || current_user_can( 'edit_pages' ) || current_user_can( 'edit_theme_options' ) ) );
+	}
+
 	private static function checkEditor( string $nonce = 'panels_action', bool $required = false ): int {
 		check_ajax_referer( $nonce, '_panelsnonce' );
-		$raw    = self::parameter( 'postId', self::parameter( 'post_id', self::parameter( 'live_editor_post_ID', '0' ) ) );
-		$id     = preg_match( '/^[0-9]+\z/', $raw ) ? (int) $raw : -1;
-		$access = $id > 0 ? current_user_can( 'edit_post', $id ) : ( ! $required && $id === 0 &&
-			( current_user_can( 'edit_posts' ) || current_user_can( 'edit_pages' ) || current_user_can( 'edit_theme_options' ) ) );
-		if ( ! $access ) {
+		$raw = self::parameter( 'postId', self::parameter( 'post_id', self::parameter( 'live_editor_post_ID', '0' ) ) );
+		$id  = preg_match( '/^[0-9]+\z/', $raw ) ? (int) $raw : -1;
+		if ( ! self::editorAccess( $id, $required ) ) {
 			wp_send_json_error( array( 'message' => __( 'You cannot edit this content.', 'siteorigin-panels' ) ), 403 );
 		}
 		return $id;

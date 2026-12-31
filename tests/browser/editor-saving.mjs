@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reauthenticate, session, skip } from './session.mjs';
+import { reauthenticate, refreshEditor, session, skip } from './session.mjs';
 import { composingInput, keepControl } from './editor-ime.mjs';
 import {
 	control,
@@ -53,40 +53,7 @@ test(
 			[other, secondId],
 		]) {
 			await tab.bringToFront();
-			const result = await tab.evaluate((postId) => {
-				const key = 'wp-refresh-post-nonces';
-				const current = (id) => document.getElementById(id).value;
-				const core = current('_wpnonce');
-				const builder = current('_sopanels_nonce');
-				const version = document.querySelector('[name="so_panels_document_version"]');
-				const before = version.value;
-				return new Promise((resolve, reject) => {
-					const timeout = setTimeout(
-						() => reject(new Error('No post nonce refresh')),
-						10000,
-					);
-					wp.hooks.addAction(
-						'heartbeat.tick',
-						'siteorigin-panels/test-refresh',
-						(data) => {
-							if (!data[key]) return;
-							clearTimeout(timeout);
-							wp.hooks.removeAction(
-								'heartbeat.tick',
-								'siteorigin-panels/test-refresh',
-							);
-							resolve({
-								expired: !!data.nonces_expired,
-								core: core !== current('_wpnonce'),
-								builder: builder !== current('_sopanels_nonce'),
-								sameVersion: before === version.value,
-							});
-						},
-					);
-					wp.heartbeat.enqueue(key, { post_id: String(postId) });
-					wp.heartbeat.connectNow();
-				});
-			}, postId);
+			const result = await refreshEditor(tab, { postId });
 			assert.deepEqual(result, {
 				expired: true,
 				core: true,

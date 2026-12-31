@@ -70,6 +70,51 @@ export async function reauthenticate(page) {
 	}
 }
 
+/** Exercise the ordinary Heartbeat transport after signing in again. Keep
+ * the tokens inside the browser and report only whether they changed. */
+export function refreshEditor(page, { postId, widget } = {}) {
+	return page.evaluate(
+		({ postId, widget }) => {
+			const key = 'wp-refresh-post-nonces';
+			const current = (id) => document.getElementById(id)?.value;
+			const core = current('_wpnonce');
+			const builder = current('_sopanels_nonce');
+			const version = document.querySelector('[name="so_panels_document_version"]');
+			const before = version?.value;
+			const ajax = window.SiteOriginPanelsConfig?.[widget];
+			const token = ajax?.nonce;
+			return new Promise((resolve, reject) => {
+				const timeout = setTimeout(
+					() => reject(new Error('No editor nonce refresh')),
+					10000,
+				);
+				wp.hooks.addAction(
+					'heartbeat.tick',
+					'siteorigin-panels/test-refresh',
+					(data) => {
+						if (postId && !data[key]) return;
+						clearTimeout(timeout);
+						wp.hooks.removeAction('heartbeat.tick', 'siteorigin-panels/test-refresh');
+						resolve({
+							expired: !!data.nonces_expired,
+							...(postId && {
+								core: !!core && core !== current('_wpnonce'),
+								builder: !!builder && builder !== current('_sopanels_nonce'),
+								sameVersion: !!version && before === version.value,
+							}),
+							...(widget && { widget: !!token && token !== ajax?.nonce }),
+						});
+					},
+					100,
+				);
+				if (postId) wp.heartbeat.enqueue(key, { post_id: String(postId) });
+				wp.heartbeat.connectNow();
+			});
+		},
+		{ postId, widget },
+	);
+}
+
 async function signIn(page, user, password, renew = false) {
 	// WordPress schedules login autofocus 200ms after rendering the form.
 	// Let that settle before filling the fields on slower browser engines.
