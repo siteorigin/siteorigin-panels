@@ -1,4 +1,4 @@
-import { string } from './layout.ts';
+import { styleImage } from './style-image.ts';
 import { Button, Tool, Message } from './ui.tsx';
 const { useEffect, useRef, useState } = wp.element;
 export type Attachment = {
@@ -85,13 +85,14 @@ export function ImageField({
 	url: unknown;
 	onChange: (id: number | string, url: string) => void;
 }) {
-	const value = string(url);
+	const { attachment, external, fallback, present } = styleImage(id, url);
+	const actions = useRef<HTMLDivElement>(null);
 	const [preview, setPreview] = useState('');
 	useEffect(() => {
 		setPreview('');
-		if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0 || !wp.media?.attachment) return;
+		if (!attachment || !wp.media?.attachment) return;
 		let active = true;
-		const model = wp.media.attachment(Number(id));
+		const model = wp.media.attachment(attachment);
 		function ready() {
 			if (active) setPreview(model.get('sizes')?.thumbnail?.url || model.get('url') || '');
 		}
@@ -100,36 +101,52 @@ export function ImageField({
 		return () => {
 			active = false;
 		};
-	}, [id]);
+	}, [attachment]);
 	return (
 		<fieldset className="sop-field sop-image-field">
 			<legend>{label}</legend>
 			{preview && <img src={preview} alt="" />}
-			<div className="sop-actions">
+			<div className="sop-actions" ref={actions}>
 				<Picker
 					label={
-						id
+						present
 							? wp.i18n.__('Replace image', 'siteorigin-panels')
 							: wp.i18n.__('Choose image', 'siteorigin-panels')
 					}
-					ids={[Number(id)]}
+					ids={[attachment]}
 					pick={([file]) => onChange(file.id, file.url)}
 				/>
-				{(!!id || value !== '') && (
+				{(present || (!!id && id !== '0' && id !== 'false')) && (
 					<Tool
 						icon="remove"
 						label={wp.i18n.__('Remove image', 'siteorigin-panels')}
-						onClick={() => onChange('', '')}
+						onClick={() => {
+							// The removal button itself disappears on the next render.
+							actions.current
+								?.querySelector('button')
+								?.focus({ preventScroll: true });
+							onChange('', '');
+						}}
 					/>
 				)}
 			</div>
+			{external && (
+				<label className="sop-url">
+					<span>{wp.i18n.__('Image URL', 'siteorigin-panels')}</span>
+					<input value={external} readOnly />
+				</label>
+			)}
 			<label className="sop-url">
-				<span>{wp.i18n.__('Image URL', 'siteorigin-panels')}</span>
+				<span>
+					{external
+						? wp.i18n.__('Fallback image URL', 'siteorigin-panels')
+						: wp.i18n.__('Image URL', 'siteorigin-panels')}
+				</span>
 				<input
 					type="url"
 					placeholder="https://"
-					value={value}
-					onChange={(e) => onChange('', e.target.value)}
+					value={fallback}
+					onChange={(e) => onChange(external, e.target.value)}
 				/>
 			</label>
 		</fieldset>

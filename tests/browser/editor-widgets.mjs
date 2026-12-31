@@ -5,6 +5,7 @@ import {
 	control,
 	clipboardEvent,
 	dialog,
+	focused,
 	textbox,
 	apply,
 	layout,
@@ -500,6 +501,113 @@ test(
 		}
 	},
 );
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode + ' preserves marked backgrounds and keyboard focus when removing an image',
+		{ skip, timeout: 65000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			let board = block ? await gutenberg(page) : await draft(page);
+			const primary = url('wp-includes/images/w-logo-blue.png?file=blue%20logo#640x480');
+			const secondary = url('wp-includes/images/blank.gif');
+			const replacement = url('wp-includes/images/blank.gif?file=replacement');
+			const style = {
+				background_image_attachment: primary,
+				background_image_attachment_fallback: secondary,
+				background_display: 'cover',
+				background_image_alt: 'Bay entrance',
+				background_image_opacity: 100,
+				background_image_size: 'thumbnail',
+			};
+			const source = {
+				grids: [{ cells: 1, style }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+						text: 'Narrow path',
+					},
+				],
+			};
+			if (block) await insert(page, { panelsData: source });
+			else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const read = async () =>
+				(block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page))
+					.grids[0].style;
+			const modal = dialog(page);
+			const field = (name) => modal.locator('[data-so-style-field="' + name + '"]');
+			const background = field('background_image_attachment');
+			const image = background.getByRole('textbox', { name: 'Image URL', exact: true });
+			const fallback = background.getByRole('textbox', {
+				name: 'Fallback image URL',
+				exact: true,
+			});
+			async function showBoard() {
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			}
+			async function design() {
+				await control(board, 'Styles for Row 1').click();
+				const section = modal.locator('[data-so-style-group="design"]');
+				if (!(await section.evaluate((el) => el.open)))
+					await section.locator('summary').click();
+			}
+			await showBoard();
+			await design();
+			assert.equal(await image.inputValue(), primary);
+			assert.equal(await image.isEditable(), false);
+			assert.equal(await fallback.inputValue(), secondary);
+			assert.equal(await background.locator('img').count(), 0);
+			await fallback.fill(replacement);
+			await apply(page);
+			assert.deepEqual(await read(), {
+				...style,
+				background_image_attachment_fallback: replacement,
+			});
+			if (block) board = await gutenberg(page, await saveBlock(page));
+			else await saveClassic(page);
+			await showBoard();
+			await control(board, 'Live editor').click();
+			const text = page.frameLocator('iframe.sop-frame').getByText('Narrow path').first();
+			const pictures = await text.evaluate((node) => {
+				const images = [];
+				for (let el = node; el; el = el.parentElement) {
+					images.push(el.ownerDocument.defaultView.getComputedStyle(el).backgroundImage);
+				}
+				return images.join(' ');
+			});
+			assert.ok(pictures.includes(primary), pictures);
+			assert.equal(pictures.includes(replacement), false);
+			await control(dialog(page), 'Close').last().click();
+			await design();
+			assert.equal(await image.inputValue(), primary);
+			assert.equal(await fallback.inputValue(), replacement);
+			const dependent = [
+				'background_image_size',
+				'background_image_alt',
+				'background_display',
+				'background_image_opacity',
+			];
+			for (const name of dependent) assert.equal(await field(name).isVisible(), true, name);
+			await control(background, 'Remove image').press('Enter');
+			await focused(control(background, 'Choose image'));
+			for (const name of dependent) assert.equal(await field(name).isVisible(), false, name);
+			assert.equal(await field('border_thickness').isVisible(), false);
+			await textbox(page, 'Border color').fill('#173094');
+			assert.equal(await field('border_thickness').isVisible(), true);
+			await image.fill(secondary);
+			for (const name of dependent) assert.equal(await field(name).isVisible(), true, name);
+			await apply(page);
+			assert.deepEqual(await read(), {
+				...style,
+				background_image_attachment: '',
+				border_color: '#173094',
+			});
+		},
+	);
 
 test(
 	'The WordPress media picker stays usable over a block editor dialog',

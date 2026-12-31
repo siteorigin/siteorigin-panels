@@ -11,6 +11,7 @@ import {
 import { swatches } from './presets.ts';
 import { readColor, rgba, shadowAlpha } from './colors.ts';
 import { ImageField } from './media.tsx';
+import { styleImage } from './style-image.ts';
 import { Button, Confirm, ExtensionGuard, ExtensionNotice, Icon, Search, Tool } from './ui.tsx';
 import { editorFilter } from './hooks.ts';
 import { ExtensionContext } from './extensions.ts';
@@ -564,6 +565,29 @@ export function Styles({
 	const query = searchCase(search.trim());
 	const byGroup = new Map<string, [string, StyleField][]>();
 	const hidden = new Set<string>();
+	// Keep inactive settings in the document. A direct search can still
+	// locate them before an image or border color has been chosen.
+	if (!query) {
+		const source = specs.background_image_attachment;
+		if (
+			source?.type === 'image' &&
+			!styleImage(
+				style.background_image_attachment ?? source.default,
+				style.background_image_attachment_fallback,
+			).present
+		) {
+			for (const key of [
+				'background_display',
+				'background_image_size',
+				'background_image_opacity',
+				'background_image_alt',
+			])
+				hidden.add(key);
+		}
+		const border = specs.border_color;
+		if (border?.type === 'color' && !string(style.border_color ?? border.default).trim())
+			hidden.add('border_thickness');
+	}
 	for (const [id, spec] of ordered<StyleField>(specs)) {
 		if (!spec || spec.type === 'hidden') continue;
 		const group = spec.group || 'theme';
