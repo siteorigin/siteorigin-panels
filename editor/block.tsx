@@ -1,5 +1,5 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
-import { entityOrders, orderForBlock } from './block-order.ts';
+import { canvasOrders, orderForBlock } from './block-order.ts';
 import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
@@ -143,7 +143,8 @@ function LayoutBlock({
 		});
 	}
 	const orders = wp.data.useSelect(
-		(select: (store: string) => any) => entityOrders(select('core/editor'), config),
+		(select: (store: string) => any) =>
+			canvasOrders(select('core/editor'), config, select('core')),
 		[config.postId, config.layoutOrders],
 	);
 	const layoutOrder = wp.data.useSelect(

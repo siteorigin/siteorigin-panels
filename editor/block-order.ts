@@ -5,6 +5,8 @@ export type LayoutOrders = ({ builderId?: string; order: LayoutOrder } | null)[]
 type Owner = {
 	getCurrentPost?: () => { siteoriginLayoutOrders?: LayoutOrders } | undefined;
 	getCurrentPostId?: () => string | number | undefined;
+	getRenderingMode?: () => string;
+	getCurrentTemplateId?: () => string | undefined;
 };
 type Store = {
 	getClientIdsWithDescendants?: () => string[];
@@ -17,6 +19,7 @@ type Store = {
 type Entity = { siteoriginLayoutOrders?: LayoutOrders };
 type EntityKey = ['postType', string, string | number];
 type Entities = {
+	getCurrentTheme?: () => { stylesheet?: string } | undefined;
 	hasEntityRecord?: (...key: EntityKey) => boolean;
 	getEditedEntityRecord?: (...key: EntityKey) => Entity | undefined;
 	hasFinishedResolution?: (selector: string, args: unknown[]) => boolean;
@@ -35,6 +38,21 @@ export function entityOrders(
 	const current = editor?.getCurrentPostId?.();
 	if (current != null && String(current) !== String(initial.postId)) return;
 	return initial.layoutOrders;
+}
+
+/** In the locked view a template owns the root canvas. The page's own
+ * blocks remain behind a Post Content boundary, even if the two layouts
+ * have matching IDs, widget keys and positions. Keep entityOrders on the
+ * post for analysis, which consumes only the page's serialized content. */
+export function canvasOrders(
+	editor: Owner | undefined,
+	initial: Parameters<typeof entityOrders>[1],
+	core: Entities | undefined,
+) {
+	if (editor?.getRenderingMode?.() !== 'template-locked') return entityOrders(editor, initial);
+	const template = editor.getCurrentTemplateId?.();
+	if (core && typeof template === 'string' && template)
+		return loadedOrders(core, ['postType', 'wp_template', template]);
 }
 
 /** Descendants of a synced pattern or template part are rendered beside
@@ -71,10 +89,17 @@ function childOrders(store: Store, root: string, core: Entities, context?: Conte
 			if (typeof attrs?.ref !== 'number' || !attrs.ref) return;
 			key = ['postType', 'wp_block', attrs.ref];
 			break;
-		case 'core/template-part':
-			if (!attrs?.theme || !attrs.slug) return;
-			key = ['postType', 'wp_template_part', attrs.theme + '//' + attrs.slug];
+		case 'core/template-part': {
+			if (!attrs?.slug || typeof attrs.slug !== 'string') return;
+			// An unsaved part can have just a slug. Use the already resolved
+			// active theme, as WordPress does when it renders that reference.
+			let theme = attrs.theme;
+			if (theme === undefined && core.hasFinishedResolution?.('getCurrentTheme', []))
+				theme = core.getCurrentTheme?.()?.stylesheet;
+			if (!theme || typeof theme !== 'string') return;
+			key = ['postType', 'wp_template_part', theme + '//' + attrs.slug];
 			break;
+		}
 		case 'core/post-content':
 			if (!context?.postType || !context.postId) return;
 			key = ['postType', context.postType, context.postId];
@@ -82,7 +107,16 @@ function childOrders(store: Store, root: string, core: Entities, context?: Conte
 		default:
 			return;
 	}
-	if (core.hasEntityRecord?.(...key)) {
+	return loadedOrders(core, key);
+}
+
+function loadedOrders(core: Entities, key: EntityKey) {
+	// Before hasEntityRecord, the resolver still tracked template parts
+	// loaded by the parent edit component. Never initiate that lookup here.
+	if (
+		core.hasEntityRecord?.(...key) ??
+		core.hasFinishedResolution?.('getEditedEntityRecord', key)
+	) {
 		const orders = core.getEditedEntityRecord?.(...key)?.siteoriginLayoutOrders;
 		if (Array.isArray(orders)) return orders;
 	}

@@ -1,5 +1,5 @@
 import { markers } from './audience.ts';
-import { entityOrders, orderForBlock } from './block-order.ts';
+import { canvasOrders, orderForBlock } from './block-order.ts';
 import type { LayoutOrder } from './collections.ts';
 import { copyOrder } from './copy-order.ts';
 import { encodedLike, portable, readStored, type Data } from './layout.ts';
@@ -129,18 +129,24 @@ function surface(doc: Document, blocks: Blocks) {
 /** Focus in List View can move without selecting the row. Hidden blocks
  * then have no mounted editor. Resolve this copy from the current entity,
  * even when all Layouts in the page are hidden. */
-export function installListCopy(initial: Parameters<typeof entityOrders>[1]) {
+export function installListCopy(initial: Parameters<typeof canvasOrders>[1]) {
 	if (!document.body.classList.contains('block-editor-page')) return;
 	const blocks: Blocks = wp.data.select('core/block-editor');
 	if (!blocks?.getSelectedBlockClientIds || !blocks.getBlocksByClientId) return;
-	surface(document, blocks).listOrder = (id) =>
-		orderForBlock(
-			entityOrders(wp.data.select('core/editor'), initial),
+	surface(document, blocks).listOrder = (id) => {
+		const editor = wp.data.select('core/editor');
+		const core = wp.data.select('core');
+		return orderForBlock(
+			canvasOrders(editor, initial, core),
 			blocks,
 			id,
 			undefined,
-			wp.data.select('core'),
+			core,
+			editor?.getRenderingMode?.() === 'template-locked'
+				? { postType: editor.getCurrentPostType?.(), postId: editor.getCurrentPostId?.() }
+				: undefined,
 		);
+	};
 }
 
 /** Register active Layouts in their writing canvas and the host document. */

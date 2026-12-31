@@ -138,6 +138,26 @@ async function preview(page, index, title) {
 	return board;
 }
 
+/** WordPress 6.6 starts Site Editor pages in the locked template. A later
+ * editor can start with the post alone. Check both states explicitly. */
+async function pageMode(page, mode) {
+	await page.waitForFunction(() => wp.data.select('core/editor').getCurrentTemplateId());
+	await page.evaluate((mode) => {
+		const editor = wp.data.select('core/editor');
+		if (editor.getRenderingMode() !== mode)
+			wp.data.dispatch('core/editor').setRenderingMode(mode);
+	}, mode);
+	await page.waitForFunction((mode) => {
+		const entries = wp.data.select('core/block-editor').getBlocks();
+		return (
+			entries.length &&
+			wp.data.select('core/editor').getRenderingMode() === mode &&
+			entries.some((block) => block.name === 'core/post-content') ===
+				(mode === 'template-locked')
+		);
+	}, mode);
+}
+
 async function assertSaved(page, record, title) {
 	const result = await page.evaluate(
 		async ({ path, name }) => {
@@ -527,6 +547,83 @@ export async function checkPatternInserter(t) {
 	}
 }
 
+/** A template can render the current post from its Post Content widget.
+ * Only the locked page preview should have access to that context. */
+export async function checkTemplatePreview(t) {
+	assert.ok(localSite('').theme, 'Use a disposable local block theme site');
+	const page = await session(t, { reducedMotion: 'reduce' });
+	await gutenberg(page);
+	await page.addLocatorHandler(
+		page.locator('.components-modal__screen-overlay .components-guide:visible').first(),
+		() => page.keyboard.press('Escape'),
+	);
+	const fixture = editorRecords(page);
+	const ids = [];
+	page.on('request', (request) => {
+		if (
+			request.method() !== 'POST' ||
+			!decodeURIComponent(request.url()).includes('/siteorigin-panels/v3/preview')
+		)
+			return;
+		const data = request.postDataJSON();
+		if (data?.panelsData?.widgets?.[0]?.title === 'Ferry details') ids.push(data.postId);
+	});
+	try {
+		const details = layout('Ferry details');
+		const widgets = details[1].panelsData.widgets;
+		for (const type of ['title', 'post_content'])
+			widgets.push({
+				type,
+				panels_info: {
+					...widgets[0].panels_info,
+					class: 'SiteOrigin_Panels_Widgets_PostContent',
+					id: widgets.length,
+					widget_id: 'field-' + type,
+				},
+			});
+		const template = await fixture.add('wp_template', 'Ferry schedule', [
+			details,
+			['core/post-content', {}],
+		]);
+		const entries = [];
+		for (const name of ['Autumn tickets', 'Winter tickets']) {
+			const text = name + ' are valid all day.';
+			const page = await fixture.add('page', name, [['core/paragraph', { content: text }]], {
+				template: template.slug,
+			});
+			entries.push({ ...page, text });
+		}
+		async function verify(entry) {
+			const board = await preview(page, 0, 'Ferry details');
+			const frame = board.frameLocator('iframe.sop-frame');
+			if (entry) {
+				await frame.getByText(entry.title, { exact: true }).waitFor();
+				await frame.getByText(entry.text, { exact: true }).waitFor();
+				assert.equal(await board.locator('.sop-preview-edit').count(), 0);
+			}
+			const output = await frame.locator('body').textContent();
+			for (const source of entries) {
+				assert.equal(output.includes(source.title), source === entry);
+				assert.equal(output.includes(source.text), source === entry);
+			}
+			assert.equal(ids.at(-1), entry?.id ?? 0);
+		}
+		for (const entry of entries) {
+			await editSite(page, entry);
+			await pageMode(page, 'template-locked');
+			await verify(entry);
+			await pageMode(page, 'post-only');
+			await boards(page).waitFor({ state: 'detached' });
+			await pageMode(page, 'template-locked');
+			await verify(entry);
+			await editSite(page, template);
+			await verify();
+		}
+	} finally {
+		await fixture.remove();
+	}
+}
+
 /** The page is published briefly on loopback only. The three hidden
  * branches must not remove the page content or overwrite shared records. */
 export async function checkSiteVisibility(t) {
@@ -741,7 +838,7 @@ export async function checkSiteOrder(t) {
 				shared,
 				paragraph,
 			],
-			[shared, ['core/post-content', {}]],
+			[shared, ['core/post-content', {}], ['core/template-part', { slug: part.slug }]],
 		);
 		const entry = await add(
 			'page',
@@ -763,10 +860,42 @@ export async function checkSiteOrder(t) {
 		}
 		for (const { item, title, keys, index } of entities) {
 			await editSite(page, item);
+			if (item === entry) {
+				await pageMode(page, 'template-locked');
+				await sharedPreview(2, template);
+				const nested = await preview(page, 5, title + ' ' + keys[0]);
+				const heads = nested.frameLocator('iframe.sop-frame').locator('h3');
+				assert.deepEqual(
+					await heads.allTextContents(),
+					keys.map((key) => title + ' ' + key),
+				);
+				await pageMode(page, 'post-only');
+			}
 			const board = await preview(page, index, title + ' ' + keys[0]);
 			// Each placement reads its own source order even when every builder
 			// ID and every widget key matches that of the host document.
-			if (item === template) await sharedPreview(0, part);
+			if (item === template) {
+				await sharedPreview(0, part);
+				await sharedPreview(index + 2, part);
+				// The server may already have supplied a theme when reading
+				// template files. Newly inserted references can still omit it.
+				const id = await page.evaluate((slug) => {
+					const block = wp.blocks.createBlock('core/template-part', { slug });
+					wp.data.dispatch('core/block-editor').insertBlocks(block, 0);
+					return block.clientId;
+				}, part.slug);
+				const inserted = canvas(page)
+					.locator(`[data-block="${id}"]`)
+					.frameLocator('iframe.sop-frame')
+					.locator('h3');
+				await inserted.nth(2).waitFor();
+				assert.deepEqual(await inserted.allTextContents(), updatedTitles(part));
+				await control(page, 'Undo').first().click();
+				await page.waitForFunction(
+					(id) => !wp.data.select('core/block-editor').getBlock(id),
+					id,
+				);
+			}
 			if (index) {
 				await sharedPreview(index - 1, pattern);
 				await sharedPreview(index + 1, pattern);
@@ -813,6 +942,7 @@ export async function checkSiteOrder(t) {
 			assert.deepEqual(stored.titles, updatedTitles(item));
 			assert.deepEqual(stored.references, index ? [pattern.id, pattern.id] : []);
 			await editSite(page, item);
+			if (item === entry) await pageMode(page, 'post-only');
 			const reloaded = await preview(page, index, next);
 			await reloaded.locator('.sop-preview-edit').click();
 			assert.ok(

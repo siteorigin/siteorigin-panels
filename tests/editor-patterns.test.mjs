@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { entityOrders, orderForBlock } from '../editor/block-order.ts';
+import { canvasOrders, entityOrders, orderForBlock } from '../editor/block-order.ts';
 import {
 	commit,
 	current,
@@ -235,6 +235,77 @@ function board(clientId) {
 }
 const paragraph = (markup) => ({ name: 'core/paragraph', markup, attributes: {} });
 const serialize = (items) => items.map((item) => item.markup).join('');
+
+test('Locked template canvases use the template order while post analysis keeps page order', () => {
+	const page = [{ builderId: 'route', order: { widgets: ['0', 'north', '7'] } }];
+	const template = [{ builderId: 'route', order: { widgets: ['north', '0', '7'] } }];
+	const initial = { postId: 91, layoutOrders: page };
+	const editor = {
+		getCurrentPostId: () => 91,
+		getCurrentTemplateId: () => 'theme//map',
+		getRenderingMode: () => 'template-locked',
+	};
+	let available = false;
+	const core = {
+		hasEntityRecord: (...key) => {
+			assert.deepEqual(key, ['postType', 'wp_template', 'theme//map']);
+			return available;
+		},
+		getEditedEntityRecord: () => {
+			assert.ok(available);
+			return { siteoriginLayoutOrders: template };
+		},
+	};
+	assert.equal(canvasOrders(editor, initial, core), undefined);
+	available = true;
+	assert.equal(canvasOrders(editor, initial, core), template);
+	assert.equal(entityOrders(editor, initial), page);
+	editor.getRenderingMode = () => 'post-only';
+	assert.equal(canvasOrders(editor, initial, core), page);
+});
+
+test('A slug-only template part uses loaded records even before hasEntityRecord was available', () => {
+	const part = { builderId: 'route', order: { widgets: ['north', '7', '0'] } };
+	const blocks = {
+		getClientIdsWithDescendants: () => ['header', 'layout'],
+		getBlockParents: () => ['header'],
+		getBlockName: (id) => (id === 'header' ? 'core/template-part' : layoutName),
+		getBlock: (id) => (id === 'header' ? { attributes: { slug: 'bay' } } : board(id)),
+	};
+	const ready = new Set();
+	let themes = 0;
+	let records = 0;
+	const entities = {
+		hasFinishedResolution(name, key) {
+			if (name === 'getCurrentTheme') assert.deepEqual(key, []);
+			else assert.deepEqual(key.slice(0, 3), ['postType', 'wp_template_part', 'child//bay']);
+			return ready.has(name);
+		},
+		getCurrentTheme() {
+			themes++;
+			return { stylesheet: 'child' };
+		},
+		getEditedEntityRecord() {
+			records++;
+			return { siteoriginLayoutOrders: [part] };
+		},
+		getEntityRecord() {
+			assert.fail('Reading layout order started a view request');
+		},
+	};
+	const lookup = () => orderForBlock([], blocks, 'layout', undefined, entities);
+	assert.equal(lookup(), undefined);
+	assert.equal(themes, 0);
+	ready.add('getCurrentTheme');
+	assert.equal(lookup(), undefined);
+	assert.equal(records, 0);
+	ready.add('getEditedEntityRecord');
+	assert.equal(lookup(), part.order);
+	assert.equal(records, 1);
+	entities.hasEntityRecord = () => false;
+	assert.equal(lookup(), undefined);
+	assert.equal(records, 1);
+});
 
 test('Repeated nested patterns use the closest loaded record without resolving another context', () => {
 	const order = (keys) => ({ builderId: 'route', order: { widgets: keys } });

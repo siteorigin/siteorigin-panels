@@ -12,6 +12,7 @@ import {
 	checkSiteEditor,
 	checkSiteOrder,
 	checkSiteVisibility,
+	checkTemplatePreview,
 	checkThemeFiles,
 } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
@@ -262,12 +263,18 @@ if (process.env.WP_TEST_SITE_FILES === '1')
 		checkThemeFiles,
 	);
 
-if (process.env.WP_TEST_SITE_ORDER === '1')
+if (process.env.WP_TEST_SITE_ORDER === '1') {
 	test(
 		'Site Editor preserves mixed keys for page, template, part and synced pattern records',
 		{ skip, timeout: 180000 },
 		checkSiteOrder,
 	);
+	test(
+		'Locked template previews resolve the current page after view changes and independent edits have no page',
+		{ skip, timeout: 120000 },
+		checkTemplatePreview,
+	);
+}
 
 if (process.env.WP_TEST_EDITOR_SIDEBARS === '1')
 	test(
