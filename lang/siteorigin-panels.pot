@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T10:51:54+00:00\n"
+"POT-Creation-Date: 2026-12-31T10:57:53+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -2648,6 +2648,10 @@ msgid "Page Builder accepts clipboard items up to 16 MiB."
 msgstr ""
 
 #: assets/editor.js:1
+msgid "Someone else is editing this post. Your changes are still in this editor."
+msgstr ""
+
+#: assets/editor.js:1
 msgid "This file leaves out visibility rules inherited from the page or parent blocks. Importing it elsewhere could make the content visible to more people. Download the edited layout?"
 msgstr ""
 
@@ -4382,10 +4386,6 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Use WordPress’s Update button to finish saving widgets."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Someone else is editing this post. Your changes are still in this editor."
 msgstr ""
 
 #: assets/editor.js:8
