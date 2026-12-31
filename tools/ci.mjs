@@ -30,6 +30,7 @@ const { values } = parseArgs({
 		php: { ...path, multiple: true },
 		profiles: path,
 		browser: path,
+		hooks: { type: 'boolean' },
 		help: { type: 'boolean' },
 	},
 });
@@ -38,7 +39,7 @@ if (values.help) {
 		'npm run ci [-- --fixtures=DIR --widgets=ZIP --premium=ZIP --panels=ZIP --mcp=ZIP]',
 	);
 	console.log(
-		'  [--profiles=standalone,widgets,premium,both] [--php=BIN ...] [--browser=chromium|firefox|webkit]',
+		'  [--profiles=standalone,widgets,premium,both] [--php=BIN ...] [--browser=chromium|firefox|webkit] [--hooks]',
 	);
 	process.exit(0);
 }
@@ -49,7 +50,14 @@ for (const key of ['fixtures', 'widgets', 'premium', 'panels', 'mcp']) {
 }
 assert.ok(
 	values.fixtures ||
-		!(values.widgets || values.premium || values.profiles || values.browser || values.mcp),
+		!(
+			values.widgets ||
+			values.premium ||
+			values.profiles ||
+			values.browser ||
+			values.mcp ||
+			values.hooks
+		),
 	'Provide --fixtures=DIR for WordPress tests.',
 );
 if (values.browser)

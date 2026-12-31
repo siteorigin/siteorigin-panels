@@ -53,6 +53,14 @@ The runner records each release from its own `wp-includes/version.php` and rejec
 
 Multisite, WooCommerce, Polylang, additional SEO providers, downgrade rehearsals and language packs in a browser need separate configured installations. See [upgrade checks](upgrade.md) and [translations](translations.md).
 
+## Checking callbacks used by Page Builder 2.39
+
+Run the [extension check](hooks.md) on the current standalone WordPress fixture. Add the Ditty and Events Manager plugin archives to that directory to exercise their integrations as well.
+
+```sh
+npm run ci -- --fixtures=/path/to/fixtures --profiles=standalone --hooks
+```
+
 ## Editing during a staged upgrade
 
 Run this optional check from the Page Builder repository on a disposable loopback site with the original Premium metabox, Custom Body Class and Toggle Visibility active. Repeat with Widgets Bundle 1 and 2. The second profile simulates an editor that still has the original numbered controls open.

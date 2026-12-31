@@ -20,6 +20,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync } from 'fflate';
+import { auditHooks } from './ci/hooks.mjs';
 
 const plugins = {
 	panels: 'siteorigin-panels',
@@ -195,7 +196,7 @@ export function coreVersion(source, name) {
 	return version;
 }
 
-async function exercise(ctx, { binary, cli, core, driver, profile, browser, mcp, name }) {
+async function exercise(ctx, { binary, cli, core, driver, profile, browser, mcp, name, hooks }) {
 	const { work, values, temporary, zip, run } = ctx;
 	const folder = mkdtempSync(join(temporary, 'install-'));
 	try {
@@ -347,6 +348,18 @@ async function exercise(ctx, { binary, cli, core, driver, profile, browser, mcp,
 			for (const host of hosts) wp(['plugin', 'is-active', plugins[host]]);
 			checkDebugLog(folder);
 		}
+		if (hooks) {
+			auditHooks({
+				work,
+				folder,
+				content,
+				fixtures: values.fixtures,
+				wp,
+				expand,
+				logProblems,
+			});
+			checkDebugLog(folder);
+		}
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
 	}
@@ -401,6 +414,14 @@ export async function verifyWordPress(ctx) {
 			tasks.some((job) => job.profile === profile),
 			'No core archive for ' + profile,
 		);
+	if (values.hooks) {
+		const standalone = tasks.find(
+			(job) =>
+				job.name === 'wordpress' && job.binary === 'php' && job.profile === 'standalone',
+		);
+		assert.ok(standalone, 'Hook checks require wordpress.zip, standalone and the default PHP.');
+		standalone.hooks = true;
+	}
 	if (values.browser) {
 		const browser = tasks
 			.filter((job) => job.name === 'wordpress' && job.binary === 'php')
