@@ -1,5 +1,5 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
-import { canvasOrders, orderForBlock } from './block-order.ts';
+import { canvasOrders, leavesPatternRule, orderForBlock } from './block-order.ts';
 import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
@@ -173,6 +173,21 @@ function LayoutBlock({
 	);
 	const actions = registry.dispatch('core/editor');
 	const canSave = !!editorId && editorId === postId && !!actions?.savePost;
+	function copyAudience() {
+		const blocks = registry.select('core/block-editor');
+		const scope = audienceScope(blocks, clientId);
+		if (
+			leavesPatternRule(
+				registry.select('core/editor'),
+				registry.select('core'),
+				blocks,
+				clientId,
+			)
+		) {
+			scope.push({ disable_widget: true });
+		}
+		return scope;
+	}
 	function exportName() {
 		// Read at export time. Editing a page title or moving a whole group
 		// does not necessarily re-render the Layout block inside it.
@@ -412,9 +427,7 @@ function LayoutBlock({
 						owner={owner}
 						kind="block"
 						layoutOrder={layoutOrder}
-						audience={() =>
-							audienceScope(registry.select('core/block-editor'), clientId)
-						}
+						audience={copyAudience}
 						exportName={exportName}
 						otherLayouts={
 							shared ? otherLayouts(registry, clientId, supports, orders) : undefined

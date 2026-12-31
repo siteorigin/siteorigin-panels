@@ -1,7 +1,16 @@
 /** Only fresh loopback fixtures, including the WP-CLI checks on inactive plugins. */
 import assert from 'node:assert/strict';
 import { cli, localSite } from './editor-cli.mjs';
-import { blockName, control, getBlocks, gutenberg, saveBlock } from './editor-page.mjs';
+import {
+	blockName,
+	control,
+	dialog,
+	getBlocks,
+	gutenberg,
+	isolatedClipboard,
+	menu,
+	saveBlock,
+} from './editor-page.mjs';
 import {
 	editSite,
 	editorRecords,
@@ -332,6 +341,57 @@ export async function checkPendingDetach(t) {
 			assert.equal(current.status, 'publish');
 			assert.ok(!current.password);
 			assert.equal(current.content.raw, original.content.raw);
+		}
+	} finally {
+		await fixture.remove();
+	}
+}
+
+export async function checkPatternCopy(t) {
+	const site = localSite("'patterns' => version_compare(get_bloginfo('version'), '6.6', '>='),");
+	const { page, fixture } = await setup(t);
+	try {
+		const shared = await fixture.add('wp_block', 'Coastal pass', [layout('Coastal pass')]);
+		for (const restricted of [false, true]) {
+			if (restricted) fixture.restrictPattern(shared);
+			const source = await read(page, shared);
+			assert.equal(source.siteoriginPatternPublic, !restricted);
+			if (site.theme && site.patterns) await editSite(page, shared);
+			else await gutenberg(page, shared.id);
+			await inspectOrder(page, 0, ['Coastal pass']);
+			const board = (await writing(page)).locator('[data-so-editor="block"]').first();
+			await board.locator('.sop-preview-edit').click();
+			const clipboard = await isolatedClipboard(page);
+			const first = await clipboard();
+			await page.evaluate(() => {
+				window.SiteOriginPanelsConfig.contextualActions = {
+					builder: { review: { title: 'Review pattern visibility', priority: 1 } },
+				};
+				window.SiteOriginPanels.events.on('contextual_menu_action', (item) => {
+					if (item.action === 'review')
+						window.losesVisibility = item.losesInheritedVisibility();
+				});
+			});
+			await menu(board, 'More layout actions', 'Review pattern visibility');
+			assert.equal(await page.evaluate(() => window.losesVisibility), restricted);
+			await menu(board, 'More layout actions', 'Copy layout');
+			if (restricted) {
+				const modal = dialog(page);
+				await control(modal, 'Copy anyway').waitFor();
+				assert.deepEqual(await clipboard(), first);
+				await page.keyboard.press('Escape');
+				await modal.waitFor({ state: 'hidden' });
+				assert.deepEqual(await clipboard(), first);
+			} else {
+				const after = await clipboard();
+				assert.equal(after.device.length, 2);
+				assert.match(after.device[1], /Coastal pass/);
+			}
+			assert.equal((await read(page, shared)).content.raw, source.content.raw);
+			assert.equal(
+				await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+				false,
+			);
 		}
 	} finally {
 		await fixture.remove();

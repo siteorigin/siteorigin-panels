@@ -3,8 +3,9 @@ import { decode, record, type Data } from './layout.ts';
 
 export type LayoutOrders = ({ builderId?: string; order: LayoutOrder } | null)[];
 type Owner = {
-	getCurrentPost?: () => { siteoriginLayoutOrders?: LayoutOrders } | undefined;
+	getCurrentPost?: () => Entity | undefined;
 	getCurrentPostId?: () => string | number | undefined;
+	getCurrentPostType?: () => string | undefined;
 	getRenderingMode?: () => string;
 	getCurrentTemplateId?: () => string | undefined;
 };
@@ -17,6 +18,7 @@ type Store = {
 	getBlock: (id: string) => { attributes: Data } | null;
 };
 type Entity = {
+	id?: string | number;
 	siteoriginLayoutOrders?: LayoutOrders;
 	siteoriginCanDetachLayout?: boolean;
 	siteoriginPatternPublic?: boolean;
@@ -214,17 +216,50 @@ export function detachableSource(name: string, attrs: Data, core: Entities) {
  * loaded or the edited record, even when the other copy predates it.
  * A public parent can contain a protected reference, so its Detach
  * decision does not determine whether to analyze its other children. */
-export function publicPattern(core: Entities, ref: number, containsLayout: boolean) {
+export function publicPattern(
+	core: Entities,
+	ref: number,
+	containsLayout: boolean,
+	source?: Entity,
+) {
 	const records = sourceRecords(core, ['postType', 'wp_block', ref]);
-	if (!records) return false;
-	let published = false;
-	let approved = !containsLayout;
+	if (!records || restrictedSource(source)) return false;
+	let published = source?.status === 'publish';
+	let approved = !containsLayout || source?.siteoriginPatternPublic === true;
 	for (const entry of records) {
 		if (!entry) continue;
 		if (entry.status === 'publish') published = true;
 		if (entry.siteoriginPatternPublic === true) approved = true;
 	}
 	return published && approved;
+}
+
+/** Page Builder copies carry the selected layout, not its surrounding
+ * pattern record. The Site Editor also opens a pattern as its own root,
+ * without an enclosing core/block carrying the reference ID. */
+export function leavesPatternRule(
+	editor: Owner | undefined,
+	core: Entities,
+	blocks: Pick<Store, 'getBlockParents' | 'getBlockAttributes' | 'getBlockName'>,
+	id: string,
+) {
+	if (editor?.getCurrentPostType?.() === 'wp_block') {
+		const ref = Number(editor.getCurrentPostId?.());
+		const source = editor.getCurrentPost?.();
+		if (
+			!Number.isSafeInteger(ref) ||
+			ref <= 0 ||
+			(source?.id !== undefined && Number(source.id) !== ref) ||
+			!publicPattern(core, ref, true, source)
+		)
+			return true;
+	}
+	for (const parent of blocks.getBlockParents?.(id) ?? []) {
+		if (blocks.getBlockName(parent) !== 'core/block') continue;
+		const ref = blocks.getBlockAttributes?.(parent)?.ref;
+		if (typeof ref !== 'number' || !publicPattern(core, ref, true)) return true;
+	}
+	return false;
 }
 
 function matches(data: Data, order: LayoutOrder) {

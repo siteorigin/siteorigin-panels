@@ -101,6 +101,36 @@ export async function addText(page, board, heading, body, index = 0) {
 	await textbox(page, 'Text').fill(body);
 	await apply(page);
 }
+/** Record clipboard writes without touching the system clipboard. */
+export async function isolatedClipboard(page) {
+	await page.evaluate(() => {
+		window.clipboardItems = ['Notes saved on the device'];
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: {
+				writeText: async (value) => {
+					window.clipboardItems.push(value);
+				},
+				readText: async () => window.clipboardItems.at(-1),
+			},
+		});
+		SiteOriginPanels.stageTransfer(
+			JSON.stringify({
+				grids: [{ cells: 1, label: 'Previous copy in this tab' }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [],
+			}),
+		);
+	});
+	return () =>
+		page.evaluate(() => ({
+			device: window.clipboardItems,
+			tab: Object.entries(sessionStorage).filter(([key]) =>
+				key.startsWith('siteorigin.panels.clipboard.'),
+			),
+		}));
+}
+
 export async function menu(board, label, item) {
 	await control(board, label).click();
 	await board.page().getByRole('menuitem', { name: item, exact: true }).click();

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
 	canvasOrders,
 	entityOrders,
+	leavesPatternRule,
 	orderForBlock,
 	ownedLayout,
 	pageContentRoot,
@@ -760,4 +761,43 @@ test('A pattern needs a public source even while active and resolved records dis
 		false,
 	);
 	assert.equal(eligible(undefined), false);
+});
+
+test('Clipboard review follows both the active pattern source and its nested references', () => {
+	const visible = {
+		status: 'publish',
+		siteoriginPatternPublic: true,
+		siteoriginCanDetachLayout: false,
+	};
+	const root = {
+		getCurrentPostType: () => 'wp_block',
+		getCurrentPostId: () => '32',
+		getCurrentPost: () => visible,
+	};
+	const blocks = { getBlockName: () => 'core/group' };
+	const hidden = { ...visible, siteoriginPatternPublic: false };
+	const leaves = (core, editor = root) => leavesPatternRule(editor, core, blocks, 'layout');
+	assert.equal(leaves({}), false, 'An unrelated protected child does not restrict the parent');
+	assert.equal(leaves({}, { ...root, getCurrentPost: () => hidden }), true);
+	assert.equal(
+		leaves({}, { ...root, getCurrentPost: () => ({ ...visible, id: 73 }) }),
+		true,
+		'A previous pattern cannot authorize the next one',
+	);
+	assert.equal(leaves({ getEntityRecordEdits: () => ({ status: 'draft' }) }), true);
+	assert.equal(leaves({}, { ...root, getCurrentPost: () => undefined }), true);
+	assert.equal(
+		leaves({}, { ...root, getCurrentPost: () => hidden, getCurrentPostType: () => 'page' }),
+		false,
+	);
+	blocks.getBlockParents = () => ['owner', 'wrapper'];
+	blocks.getBlockName = (id) => (id === 'owner' ? 'core/block' : 'core/group');
+	blocks.getBlockAttributes = () => ({ ref: 78 });
+	const core = {
+		hasEntityRecord: () => true,
+		getEditedEntityRecord: (_kind, _type, id) => (id === 78 ? hidden : visible),
+	};
+	assert.equal(leaves(core), true);
+	core.getEditedEntityRecord = () => visible;
+	assert.equal(leaves(core), false);
 });

@@ -9,6 +9,7 @@ import {
 	checkDetachedAudience,
 	checkNestedDetach,
 	checkPendingDetach,
+	checkPatternCopy,
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
@@ -287,6 +288,11 @@ if (process.env.WP_TEST_SITE_DETACH === '1') {
 		'Detach respects pending pattern status and password changes before the edit record arrives',
 		{ skip, timeout: 120000 },
 		checkPendingDetach,
+	);
+	test(
+		'Copy from a synced pattern warns before losing visibility and keeps both clipboards on cancel',
+		{ skip, timeout: 120000 },
+		checkPatternCopy,
 	);
 	test(
 		'Detach leaves the synced pattern reference in place when removing it would widen visibility',
