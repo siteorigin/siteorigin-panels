@@ -364,6 +364,15 @@ class Renderer {
 		$instance                = (array) $instance;
 		$instance['panels_info'] = (array) $widget_info;
 		$class                   = Layout::widgetClass( $widget_info['class'] ?? '' );
+		// A widget may evaluate shortcodes before Excerpts::more sees the
+		// rendered layout. Separate the two halves while the marker is intact.
+		if ( ! $this->preview ) {
+			foreach ( array( 'text', 'content' ) as $field ) {
+				if ( is_string( $instance[ $field ] ?? null ) && false !== strpos( $instance[ $field ], '<!--more' ) ) {
+					$instance[ $field ] = VisibilityShortcodes::read( $instance[ $field ], Seo::indexing() );
+				}
+			}
+		}
 		if ( $this->publicOnly() ) {
 			$instance = Audience::widget( $class, $instance );
 			if ( $instance === null || Audience::conditional( $widget_info['style'] ?? null ) ) {

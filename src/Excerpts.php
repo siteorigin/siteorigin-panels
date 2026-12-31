@@ -65,9 +65,11 @@ final class Excerpts {
 					! is_string( $widget['text'] ?? null ) || $widget['text'] === '' ) {
 					continue;
 				}
-				$copy    = Audience::text( Audience::markup( WidgetShortcode::withoutSettings( $widget['text'] ) ) );
+				// Find the cut while the marker is still present. A conditional
+				// range that continues past it is private up to the end of main.
+				$copy    = Audience::markup( WidgetShortcode::withoutSettings( $widget['text'] ) );
 				$part    = get_extended( $copy );
-				$parts[] = $part['main'];
+				$parts[] = Audience::text( $part['main'] );
 				if ( $part['extended'] !== '' || $part['more_text'] !== '' || strpos( $copy, '<!--more-->' ) !== false ) {
 					break;
 				}

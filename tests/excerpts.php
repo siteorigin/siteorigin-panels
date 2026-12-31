@@ -1,6 +1,7 @@
 <?php
 /** Run on a disposable site as an administrator, with and without SEO providers. */
 use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\Audience;
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\Excerpts;
 use SiteOrigin\Panels\Plugin;
@@ -61,7 +62,9 @@ add_shortcode(
 		return 'Dynamic';
 	}
 );
-add_filter( 'excerpt_length', $length, 1000 );
+// A Related Posts section can install its own Blog widget length at 1000
+// while rendering a single post. Keep this fixture's six-word limit stable.
+add_filter( 'excerpt_length', $length, PHP_INT_MAX );
 add_filter( 'excerpt_more', $tail, 1000 );
 $ids = array();
 try {
@@ -107,15 +110,69 @@ try {
 	add_filter( 'siteorigin_panels_excerpt_widgets', $custom );
 	$expect( get_the_excerpt( $classic ), 'Unregistered article', 'Allow a custom text widget.' );
 	remove_filter( 'siteorigin_panels_excerpt_widgets', $custom );
+	// The text widget can run shortcodes before WordPress sees its More marker.
+	// Neither the visible text after the cut nor the restricted link label
+	// belongs in a teaser. The single post still needs both public sections.
+	$breakId = $make();
+	$expect(
+		wp_update_post(
+			array(
+				'ID'          => $breakId,
+				'post_status' => 'publish',
+			)
+		),
+		$breakId,
+		'Publish a temporary archive item.'
+	);
+	$cut    = 'Inshore [toggle_visibility logged="in"]Crossing permit <!--more View route--> Inner rate[/toggle_visibility] Outshore';
+	$before = $base + array( 'widgets' => array( $widget( 0, $cut ), $widget( 1, 'Last ferry' ) ) );
+	update_post_meta( $breakId, 'panels_data', wp_slash( $before ) );
+	$admin                   = get_current_user_id();
+	$primary                 = $GLOBALS['wp_the_query'];
+	$loop                    = new WP_Query();
+	$loop->post              = get_post( $breakId );
+	$loop->queried_object    = $loop->post;
+	$loop->queried_object_id = $breakId;
+	$GLOBALS['post']         = $loop->post;
+	$GLOBALS['wp_query']     = $loop;
+	$GLOBALS['wp_the_query'] = $loop;
+	$defaultLink             = '';
+	$observe                 = static function ( $link ) use ( &$defaultLink ) {
+		$defaultLink = $link;
+		return $link;
+	};
+	add_filter( 'the_content_more_link', $observe, -1000 );
+	try {
+		foreach ( array( 0, $admin ) as $viewer ) {
+			wp_set_current_user( $viewer );
+			$loop->is_single   = false;
+			$loop->is_singular = false;
+			$expect( get_the_excerpt( $breakId ), 'Inshore', 'A shared excerpt stops at a More marker inside a restricted range.' );
+			$defaultLink = '';
+			$teaser      = apply_filters( 'the_content', '' );
+			$expect( strpos( $teaser, 'Inshore' ) !== false && strpos( $defaultLink, '#more-' . $breakId ) !== false && strpos( $defaultLink, 'View route' ) === false, true, 'Offer a public link before a theme customizes it.' );
+			$expect( preg_match( '~View route|Outshore|Inner rate|Last ferry|toggle_visibility~', $teaser ), 0, 'Keep the restricted label and continuation out of the archive.' );
+			$loop->is_single   = true;
+			$loop->is_singular = true;
+			$whole             = apply_filters( 'the_content', '' );
+			$expect( strpos( $whole, 'id="more-' . $breakId . '"' ) !== false && strpos( $whole, 'Outshore' ) !== false && strpos( $whole, 'Last ferry' ) !== false, true, 'Restore the complete public article around the anchor.' );
+			$allowed = $viewer && Audience::provider() && shortcode_exists( 'toggle_visibility' );
+			$expect( strpos( $teaser, 'Crossing permit' ) !== false, $allowed, 'Only the intended audience gets the first restricted phrase.' );
+			$expect( strpos( $whole, 'Inner rate' ) !== false, $allowed, 'The second restricted phrase shares the same audience.' );
+		}
+	} finally {
+		remove_filter( 'the_content_more_link', $observe, -1000 );
+		wp_set_current_user( $admin );
+		$GLOBALS['wp_the_query'] = $primary;
+		$GLOBALS['post']         = get_post( $other );
+		$GLOBALS['wp_query']     = $query;
+	}
+	$expect( get_post_meta( $breakId, 'panels_data', true ), $before, 'Shortcode and link handling do not rewrite the layout.' );
 	$doc = $set( $widget( 0, 'Start.<!--more The next hill--> Hidden.' ), $widget( 1, 'Also hidden.' ) );
 	$expect( get_the_excerpt( $classic ), 'Start.', 'Honor More markers.' );
 	$GLOBALS['post']     = get_post( $classic );
 	$GLOBALS['wp_query'] = new WP_Query();
 	$defaultLink         = '';
-	$observe             = static function ( $link ) use ( &$defaultLink ) {
-		$defaultLink = $link;
-		return $link;
-	};
 	add_filter( 'the_content_more_link', $observe, -1000 );
 	try {
 		$archive = Plugin::single()->generate_post_content( '' );
@@ -147,7 +204,7 @@ try {
 } finally {
 	$GLOBALS['post']     = $prior;
 	$GLOBALS['wp_query'] = $query;
-	remove_filter( 'excerpt_length', $length, 1000 );
+	remove_filter( 'excerpt_length', $length, PHP_INT_MAX );
 	remove_filter( 'excerpt_more', $tail, 1000 );
 	remove_filter( 'siteorigin_panels_excerpt_widgets', $custom );
 	remove_filter( 'the_content_more_link', $index, 100 );
