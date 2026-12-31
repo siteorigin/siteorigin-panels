@@ -74,14 +74,17 @@ final class Parallax {
 		$attrs['class'][]           = 'so-parallax';
 		$attrs['data-so-static-at'] = siteorigin_panels_setting( 'parallax-mobile' ) ? Settings::width( 'mobile' ) : 0;
 		if ( self::legacy() ) {
-			$image = Styles::get_attachment_image_src( $style['background_image_attachment'] ?? 0, $style['background_image_size'] ?? 'full' );
+			$id    = $style['background_image_attachment'] ?? 0;
+			$image = Styles::get_attachment_image_src( $id, $style['background_image_size'] ?? 'full' );
+			// Marked external images also include the unmarked URL in slot 1.
+			$width = is_numeric( $id ) ? 1 : 2;
 			$url   = Styles::backgroundUrl( $image[0] ?? ( $style['background_image_attachment_fallback'] ?? '' ) );
 			if ( $url !== '' ) {
 				wp_enqueue_script( 'siteorigin-panels-front' );
 				$attrs['data-siteorigin-parallax'] = wp_json_encode(
 					array(
 						'backgroundUrl'    => $url,
-						'backgroundSize'   => array( (int) ( $image[1] ?? 0 ), (int) ( $image[2] ?? 0 ) ),
+						'backgroundSize'   => array( (int) ( $image[ $width ] ?? 0 ), (int) ( $image[ $width + 1 ] ?? 0 ) ),
 						'backgroundSizing' => 'scaled',
 						'limitMotion'      => self::number( 'parallax-motion', 0, 0, 1 ) ?: 'auto',
 					)
@@ -140,6 +143,12 @@ final class Parallax {
 		}
 		if ( ! $photo ) {
 			$src = Styles::backgroundUrl( $style['background_image_attachment_fallback'] ?? '' );
+			if ( $src === '' && CssMode::current() === 'modern' ) {
+				// The earlier image layer used only attachments and their
+				// fallbacks. Keep that appearance on upgraded Classic sites.
+				$external = Styles::externalImage( $id );
+				$src      = $external[0] ?? '';
+			}
 			if ( ! $src ) {
 				return $before;
 			}

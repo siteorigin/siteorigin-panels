@@ -9,27 +9,62 @@ use SiteOrigin\Panels\Styles;
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
 	throw new RuntimeException( 'This test requires a local site and an administrator.' );
 }
-$count    = 0;
-$expect   = static function ( $ok, $message ) use ( &$count ) {
+$count      = 0;
+$expect     = static function ( $ok, $message ) use ( &$count ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( $message );
 	}
 	++$count;
 };
-$fields   = StyleFields::single();
+$fields     = StyleFields::single();
+$route      = 'https://cdn.example.test/images/forest%20walk.jpg?width=80&height=40';
+$marked     = $route . '#640x480';
+$offline    = static function () {
+	throw new RuntimeException( 'Background dimensions must not make a remote request.' );
+};
+$attachment = static function () {
+	throw new RuntimeException( 'An external style URL is not a media library ID.' );
+};
+add_filter( 'pre_http_request', $offline );
+add_filter( 'wp_get_attachment_image_src', $attachment );
+try {
+	foreach ( array( $route, '/uploads/beach.jpg', '//cdn.example.test/tide.jpg' ) as $url ) {
+		$reference = $url . '#640x480';
+		$expect( Styles::get_attachment_image_src( $reference, 'thumbnail' ) === array( $reference, $url, '640', '480' ), 'Return the historical image URL and size fields.' );
+		$image = array(
+			'background_image_attachment'          => $reference,
+			'background_image_attachment_fallback' => '/cached.png',
+			'background_display'                   => 'cover',
+		);
+		$css   = Styles::generate_background_style( $image );
+		$expect( strpos( $css['background-image'] ?? '', $reference ) !== false, 'The marked URL wins over an older fallback.' );
+		$image['background_image_opacity'] = 50;
+		$css                               = Styles::generate_background_style( $image );
+		$expect( strpos( $css['--so-image'] ?? '', $reference ) !== false, 'The overlay uses the same source as ordinary CSS.' );
+	}
+	foreach ( array( false, null, array(), $route, '54#640x480', 'ftp://example.test/image#4x4', 'data:image/gif;base64,AB#4x4', 'javascript:alert(1)#3x3', '/a.jpg)#3x3', '///a#1x1', '//person:pw@example.test/a.jpg#2x1', '/img#0x0', '/img#640x', '/img#4x5a', '/img#4x' . PHP_INT_MAX . '0' ) as $ref ) {
+		$expect( Styles::get_attachment_image_src( $ref ) === false, 'Reject an invalid external source.' );
+	}
+	$expect( Styles::backgroundUrl( 'false' ) === '' && Styles::backgroundUrl( '0' ) === '', 'An unset URL is not a hostname.' );
+} finally {
+	remove_filter( 'wp_get_attachment_image_src', $attachment );
+	remove_filter( 'pre_http_request', $offline );
+}
 $legacy   = array(
-	'row_stretch'              => 'full-stretched',
-	'padding'                  => '12px 14px 8px 4px',
-	'mobile_padding'           => '5.5rem 12%',
-	'tablet_padding'           => '21px 7px 4px',
-	'box_shadow'               => true,
-	'box_shadow_color'         => '#ABC',
-	'box_shadow_opacity'       => 0,
-	'box_shadow_hover_color'   => '#0D78FA',
-	'box_shadow_hover_opacity' => 40,
-	'background_display'       => 'parallax-original',
-	'vendor'                   => array( 'unavailable' => true ),
-	'row_css'                  => 'border: 1px solid red;',
+	'row_stretch'                          => 'full-stretched',
+	'padding'                              => '12px 14px 8px 4px',
+	'mobile_padding'                       => '5.5rem 12%',
+	'tablet_padding'                       => '21px 7px 4px',
+	'box_shadow'                           => true,
+	'box_shadow_color'                     => '#ABC',
+	'box_shadow_opacity'                   => 0,
+	'box_shadow_hover_color'               => '#0D78FA',
+	'box_shadow_hover_opacity'             => 40,
+	'background_display'                   => 'parallax-original',
+	'background_image_attachment'          => $marked,
+	'background_image_attachment_fallback' => 'false',
+	'vendor'                               => array( 'unavailable' => true ),
+	'row_css'                              => 'border: 1px solid red;',
 );
 $doc      = array(
 	'grids'      => array(
@@ -75,6 +110,8 @@ $expect( $styles['mobile_padding'] === '5.5rem 0rem 5.5rem 0rem', 'Two-value str
 $expect( $styles['box_shadow_color'] === 'rgba(170,187,204,0)' && ! isset( $styles['box_shadow_opacity'] ), 'Zero opacity is a real value' );
 $expect( $styles['box_shadow_hover_color'] === 'rgba(13,120,250,0.4)', 'Hover shadow opacity persists' );
 $expect( $styles['background_display'] === 'parallax', 'Historical background mode still works' );
+$expect( $styles['background_image_attachment'] === $marked, 'Keep percent escapes in a validated background URL.' );
+$expect( empty( $styles['background_image_attachment_fallback'] ), 'Do not transform a placeholder into an external URL on save.' );
 $expect( $styles['vendor'] === $legacy['vendor'] && $styles['row_css'] === $legacy['row_css'], 'An inactive extension does not erase its style' );
 $expect( ! array_key_exists( 'style', $saved['grid_cells'][0] ) && ! array_key_exists( 'style', $saved['widgets'][0]['panels_info'] ), 'Invalid styles are removed at structural paths' );
 $expect( $saved['widgets'][0]['style'] === 'Widget-owned field' && $saved['widgets'][0]['info'] === $doc['widgets'][0]['info'], 'Widget-owned fields survive cleanup' );

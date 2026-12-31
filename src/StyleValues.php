@@ -179,7 +179,11 @@ trait StyleValues {
 				$next = $this->values( $next, $definition['fields'], $key . '_', $depth + 1 );
 			}
 			if ( $type === 'image' && isset( $styles[ $key . '_fallback' ] ) ) {
-				$url                        = $styles[ $key . '_fallback' ];
+				$url = $styles[ $key . '_fallback' ];
+				// The former editor used the literal "false" for a missing URL.
+				if ( $key === 'background_image_attachment' && ( $url === 'false' || $url === '0' ) ) {
+					$url = '';
+				}
 				$next[ $key . '_fallback' ] = is_string( $url ) && $url !== '' ? esc_url_raw( $url ) : false;
 			}
 			if ( ! isset( $styles[ $key ] ) || $styles[ $key ] === '' ) {
@@ -215,6 +219,11 @@ trait StyleValues {
 					$next[ $key ] = is_string( $value ) ? esc_url_raw( $value ) : '';
 					break;
 				case 'image':
+					// Text sanitization strips percent escapes from an encoded path.
+					if ( $key === 'background_image_attachment' && Styles::externalImage( $value ) ) {
+						$next[ $key ] = $value;
+						break;
+					}
 					$next[ $key ] = is_int( $value ) ? $value : ( is_string( $value ) ? sanitize_text_field( $value ) : false );
 					break;
 				case 'multi-select':

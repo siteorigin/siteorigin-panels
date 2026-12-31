@@ -169,7 +169,37 @@ class Styles {
 	}
 
 	public static function get_attachment_image_src( $image, $size = 'full' ) {
-		return is_numeric( $image ) && (int) $image > 0 ? wp_get_attachment_image_src( (int) $image, is_string( $size ) ? $size : 'full' ) : false;
+		if ( is_numeric( $image ) ) {
+			return (int) $image > 0 ? wp_get_attachment_image_src( (int) $image, is_string( $size ) ? $size : 'full' ) : false;
+		}
+		return self::externalImage( $image );
+	}
+
+	/**
+	 * Older style imports store URL#widthxheight in the attachment field.
+	 * Keep the original four public fields and never fetch a remote size.
+	 *
+	 * @return array|false Marked URL, base URL, width and height.
+	 */
+	public static function externalImage( $image ) {
+		if ( ! is_string( $image ) || strpos( $image, '#' ) === false ) {
+			return false;
+		}
+		list( $url, $size ) = explode( '#', $image, 2 );
+		$dimensions         = explode( 'x', $size, 3 );
+		if ( count( $dimensions ) !== 2 || ! Layout::positiveInt( $dimensions[0], true ) || ! Layout::positiveInt( $dimensions[1], true ) ) {
+			return false;
+		}
+		// Require an explicit web URL or a root-relative path. Never let
+		// URL sanitization turn an ID, a missing file or plain text into a host.
+		if ( ! preg_match( '~^(?:(?:https?:)?//[^/]|/[^/])~i', $url ) || self::backgroundUrl( $url ) !== $url ) {
+			return false;
+		}
+		$parts = wp_parse_url( $url );
+		if ( ! $parts || isset( $parts['user'] ) || isset( $parts['pass'] ) || ( ( isset( $parts['scheme'] ) || substr( $url, 0, 2 ) === '//' ) && empty( $parts['host'] ) ) ) {
+			return false;
+		}
+		return array( $image, $url, $dimensions[0], $dimensions[1] );
 	}
 
 	public static function is_background_parallax( $type ) {
@@ -245,6 +275,9 @@ class Styles {
 	}
 
 	public static function backgroundUrl( $source ): string {
+		if ( $source === 'false' || $source === '0' ) {
+			return '';
+		}
 		$url = is_string( $source ) ? esc_url_raw( $source, array( 'http', 'https' ) ) : '';
 		return $url && ! preg_match( '/[(){}<>"\'\\\\;]/', $url ) ? $url : '';
 	}

@@ -74,12 +74,27 @@ try {
 	$expect( ! isset( $css['background-image'] ) && ! isset( $css['--so-image'] ) && $css['background-color'] === '#123456', 'The image is requested once while the fallback color remains.' );
 	$empty = array( 'style' => array( 'background_display' => 'parallax' ) );
 	$expect( Styles::single()->add_parallax( 'previous', $empty ) === 'previous', 'No media, no layer.' );
+	$external = array(
+		'background_image_attachment' => '/shore.jpg#600x400',
+		'background_display'          => 'parallax',
+	);
+	$layer    = static function ( $values ) {
+		return Styles::single()->add_parallax( '', array( 'style' => $values ) );
+	};
+	$expect( strpos( $layer( $external ), '/shore.jpg#600x400' ) !== false, 'Modern layouts can display a marked URL with no attachment ID.' );
+	$expect( strpos( $layer( $external + $theme ), $source ) !== false, 'Keep the existing explicit fallback on the modern parallax layer.' );
+	$mode = 'legacy';
+	$expect( $layer( $external ) === '', 'Classic appearance keeps the historical behavior of the separate image layer.' );
+	$mode                        = 'modern';
 	$settings['parallax-type']   = 'legacy';
 	$settings['parallax-mobile'] = false;
 	$settings['parallax-motion'] = 0.32;
 	Settings::single()->clear_cache();
 	$attrs = Styles::general_style_attributes( array(), $theme );
 	$old   = json_decode( $attrs['data-siteorigin-parallax'], true );
+	$extra = Styles::general_style_attributes( array(), $external + $theme );
+	$file  = json_decode( $extra['data-siteorigin-parallax'], true );
+	$expect( $file['backgroundUrl'] === '/shore.jpg#600x400' && $file['backgroundSize'] === array( 600, 400 ), 'Legacy motion reads both dimensions from the URL without fetching the image.' );
 	$expect( $old['limitMotion'] === 0.32 && $old['backgroundUrl'] === $source && $attrs['data-so-static-at'] === 0, 'Legacy script reads the original options.' );
 	$expect( Styles::single()->add_parallax( 'original', array( 'style' => $theme ) ) === 'original', 'Legacy CSS uses no extra image.' );
 	$css = Styles::general_style_css( array(), $theme );
