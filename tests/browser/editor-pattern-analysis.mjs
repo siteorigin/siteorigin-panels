@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { localSite } from './editor-cli.mjs';
 import { session } from './session.mjs';
-import { blockName, gutenberg, post, saveBlock } from './editor-page.mjs';
-import { editorRecords } from './editor-site.mjs';
+import { blockName, control, gutenberg, post, saveBlock } from './editor-page.mjs';
+import { editorRecords, whilePatternIsLoading } from './editor-site.mjs';
 
 const type = 'SiteOrigin_Widget_Button_Widget';
 const paragraph = (content) => ['core/paragraph', { content }];
@@ -31,7 +31,7 @@ function layout(title) {
 	];
 }
 
-async function observe(page) {
+async function sample(page) {
 	const services = await page.evaluate(() => SiteOriginPanelsConfig.seo || {});
 	assert.ok(Object.values(services).some(Boolean), 'Install one of the supported SEO providers');
 	if (services.yoast) {
@@ -76,24 +76,7 @@ async function observe(page) {
 			};
 		};
 	});
-	return async (updated, removed, privateOnly = false) => {
-		const shared = ['Shared lead', 'Shared light', 'Shared button', 'Shared end'];
-		const direct = updated ? 'Updated page' : 'Page light';
-		const expected = privateOnly
-			? ['Opening page', 'Closing page']
-			: [
-					'Opening page',
-					...shared,
-					direct,
-					'Page middle',
-					...(removed ? [] : ['Shared override', ...shared.slice(1)]),
-					'Page button',
-					'Closing layout',
-					'Closing page',
-				];
-		const layouts = privateOnly
-			? []
-			: ['Shared light', direct, ...(removed ? [] : ['Shared light']), 'Closing layout'];
+	return async (expected, layouts) => {
 		await page.waitForFunction(
 			({ expected, layouts, services }) => {
 				const item = window.readPatternAnalysis();
@@ -112,6 +95,30 @@ async function observe(page) {
 		assert.deepEqual(actual.views, layouts);
 		if (services.yoast) assert.deepEqual(actual.yoast, expected);
 		if (services.aioseo && layouts.length) assert.deepEqual(actual.combined, expected);
+	};
+}
+
+async function observe(page) {
+	const compare = await sample(page);
+	return async (updated, removed, privateOnly = false) => {
+		const shared = ['Shared lead', 'Shared light', 'Shared button', 'Shared end'];
+		const direct = updated ? 'Updated page' : 'Page light';
+		const expected = privateOnly
+			? ['Opening page', 'Closing page']
+			: [
+					'Opening page',
+					...shared,
+					direct,
+					'Page middle',
+					...(removed ? [] : ['Shared override', ...shared.slice(1)]),
+					'Page button',
+					'Closing layout',
+					'Closing page',
+				];
+		const layouts = privateOnly
+			? []
+			: ['Shared light', direct, ...(removed ? [] : ['Shared light']), 'Closing layout'];
+		await compare(expected, layouts);
 	};
 }
 
@@ -261,6 +268,85 @@ export async function checkPatternAnalysis(t) {
 					!JSON.stringify(item.layouts).includes('Members only'),
 			),
 		);
+	} finally {
+		await fixture.remove();
+	}
+}
+
+export async function checkCanceledPatternSave(t) {
+	localSite('');
+	const { page, fixture } = await setup(t);
+	try {
+		const prices = layout('Shared light');
+		const widget = (text) => layout(text)[1].panelsData.widgets[0];
+		const member = widget('Members only');
+		member.panels_info.style = {
+			toggle_user_role: { enabled: true, roles: ['customer'], toggle_display: 'show' },
+		};
+		prices[1].panelsData.widgets.push(member, widget('Shared end'));
+		const shared = await fixture.add('wp_block', 'Fares', [paragraph('Shared lead'), prices]);
+		const host = await fixture.add(
+			'page',
+			'Passenger fares',
+			[
+				paragraph('Opening page'),
+				reference(shared.id),
+				layout('Page light'),
+				paragraph('Closing page'),
+			],
+			{ status: 'publish' },
+		);
+		const read = (record) =>
+			page.evaluate(
+				async (path) => wp.apiFetch({ path: path + '?context=edit' }),
+				record.path,
+			);
+		const original = await read(shared);
+		const initial = await read(host);
+		assert.match(original.content.raw, /Members only/);
+		assert.match(initial.content.rendered, /Shared lead.*Shared light.*Shared end/s);
+		assert.doesNotMatch(initial.content.rendered, /Members only/);
+		if (await page.evaluate(() => !!window.SiteOriginPanelsConfig.seo?.aioseo))
+			await page.waitForLoadState('networkidle');
+		await gutenberg(page, host.id);
+		const verify = await sample(page);
+		const visible = ['Shared light', 'Shared end'];
+		const tail = ['Page light', 'Closing page'];
+		const all = ['Shared lead', ...visible, ...tail];
+		const projected = [...visible, 'Page light'];
+		await verify(['Opening page', ...all], projected);
+		await page.evaluate(() => {
+			const first = wp.data.select('core/block-editor').getBlocks()[0];
+			wp.data
+				.dispatch('core/block-editor')
+				.updateBlockAttributes(first.clientId, { content: 'Updated page' });
+		});
+		// Before core receives its first context=edit response the view
+		// record still says "publish". The provider must see the draft
+		// change immediately, even with a delayed connection.
+		const draft = () => verify(['Updated page', ...tail], ['Page light']);
+		await whilePatternIsLoading(page, shared, { status: 'draft' }, draft);
+		await page.waitForFunction(() => wp.data.select('core/editor').hasNonPostEntityChanges());
+		await page
+			.getByRole('button', { name: /^(Save|Update)$/ })
+			.first()
+			.click();
+		await control(page, 'Cancel').first().click();
+		await draft();
+		const state = await page.evaluate((id) => {
+			const editor = wp.data.select('core/editor');
+			return [
+				editor.isEditedPostDirty(),
+				wp.data.select('core').getEntityRecordEdits('postType', 'wp_block', id)?.status,
+			];
+		}, shared.id);
+		assert.deepEqual(state, [true, 'draft']);
+		const current = await read(shared);
+		assert.equal(current.status, 'publish');
+		assert.equal(current.content.raw, original.content.raw);
+		assert.equal((await read(host)).content.raw, initial.content.raw);
+		await control(page, 'Undo').first().click();
+		await verify(['Updated page', ...all], projected);
 	} finally {
 		await fixture.remove();
 	}

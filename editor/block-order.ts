@@ -29,6 +29,7 @@ type Entities = {
 	getCurrentTheme?: () => { stylesheet?: string } | undefined;
 	hasEntityRecord?: (...key: EntityKey) => boolean;
 	getEditedEntityRecord?: (...key: EntityKey) => Entity | undefined;
+	getEntityRecordEdits?: (...key: EntityKey) => Entity | undefined;
 	hasFinishedResolution?: (selector: string, args: unknown[]) => boolean;
 	getEntityRecord?: (...args: [...EntityKey, { context: 'view' }?]) => Entity | undefined;
 };
@@ -113,18 +114,16 @@ export function pageContentRoot(
  * A reusable block is generally read with view context, whereas a template
  * part is normally available as an editable record. Never issue a request
  * for an edit context or inherit the enclosing page's collection order. */
-export function referenceRecord(
+function referenceKey(
 	name: string,
 	attrs: Data | null | undefined,
 	core: Entities,
 	context?: Context,
-) {
-	let key: EntityKey;
+): EntityKey | undefined {
 	switch (name) {
 		case 'core/block':
 			if (typeof attrs?.ref !== 'number' || !attrs.ref) return;
-			key = ['postType', 'wp_block', attrs.ref];
-			break;
+			return ['postType', 'wp_block', attrs.ref];
 		case 'core/template-part': {
 			if (!attrs?.slug || typeof attrs.slug !== 'string') return;
 			// An unsaved part can have just a slug. Use the already resolved
@@ -133,17 +132,14 @@ export function referenceRecord(
 			if (theme === undefined && core.hasFinishedResolution?.('getCurrentTheme', []))
 				theme = core.getCurrentTheme?.()?.stylesheet;
 			if (!theme || typeof theme !== 'string') return;
-			key = ['postType', 'wp_template_part', theme + '//' + attrs.slug];
-			break;
+			return ['postType', 'wp_template_part', theme + '//' + attrs.slug];
 		}
 		case 'core/post-content':
 			if (!context?.postType || !context.postId) return;
-			key = ['postType', context.postType, context.postId];
-			break;
+			return ['postType', context.postType, context.postId];
 		default:
 			return;
 	}
-	return loadedRecord(core, key);
 }
 
 function ordersIn(record: Entity | undefined) {
@@ -175,25 +171,56 @@ function loadedRecord(core: Entities, key: EntityKey) {
 	return resolvedRecord(core, key) ?? current;
 }
 
+function restrictedSource(entry: Entity | undefined) {
+	return !!(
+		(entry?.status && entry.status !== 'publish') ||
+		entry?.password ||
+		entry?.siteoriginPatternPublic === false ||
+		entry?.siteoriginCanDetachWidgets === false
+	);
+}
+
+/** A change of status or password is pending immediately, even before
+ * the editor has received its first editable copy of a synced pattern.
+ * Local changes may veto a copy, never authorize one on their own. */
+function sourceRecords(core: Entities, key: EntityKey) {
+	if (restrictedSource(core.getEntityRecordEdits?.(...key))) return;
+	const current = editedRecord(core, key);
+	const view = resolvedRecord(core, key);
+	if (restrictedSource(current) || restrictedSource(view)) return;
+	return [current, view] as const;
+}
+
+/** A file-backed part may have no database status. For a synced
+ * pattern, require confirmation from the server as well. */
+export function detachableSource(name: string, attrs: Data, core: Entities) {
+	const key = referenceKey(name, attrs, core);
+	if (!key) return;
+	const records = sourceRecords(core, key);
+	if (!records) return;
+	if (name === 'core/block') {
+		if (records.some((entry) => entry?.siteoriginCanDetachLayout === false)) return;
+		if (
+			!records.some(
+				(entry) => entry?.siteoriginCanDetachLayout === true && entry.status === 'publish',
+			)
+		)
+			return;
+	}
+	return { orders: ordersIn(records[0]) ?? ordersIn(records[1]) };
+}
+
 /** The SEO provider gets public text. Honor a restriction in either the
  * loaded or the edited record, even when the other copy predates it.
  * A public parent can contain a protected reference, so its Detach
  * decision does not determine whether to analyze its other children. */
 export function publicPattern(core: Entities, ref: number, containsLayout: boolean) {
-	const key: EntityKey = ['postType', 'wp_block', ref];
-	const edited = editedRecord(core, key);
-	const resolved = resolvedRecord(core, key);
+	const records = sourceRecords(core, ['postType', 'wp_block', ref]);
+	if (!records) return false;
 	let published = false;
 	let approved = !containsLayout;
-	for (const entry of [edited, resolved]) {
+	for (const entry of records) {
 		if (!entry) continue;
-		if (
-			(entry.status && entry.status !== 'publish') ||
-			entry.password ||
-			entry.siteoriginPatternPublic === false ||
-			entry.siteoriginCanDetachWidgets === false
-		)
-			return false;
 		if (entry.status === 'publish') published = true;
 		if (entry.siteoriginPatternPublic === true) approved = true;
 	}
@@ -280,7 +307,8 @@ export function orderForBlock(
 	const root = boundary(store, id);
 	if (root) {
 		const attrs = store.getBlockAttributes?.(root) ?? store.getBlock(root)?.attributes;
-		entries = core && ordersIn(referenceRecord(store.getBlockName(root), attrs, core, context));
+		const key = core && referenceKey(store.getBlockName(root), attrs, core, context);
+		entries = core && key && ordersIn(loadedRecord(core, key));
 	}
 	if (!entries?.length) return;
 	const attributes = store.getBlockAttributes?.(id) ?? store.getBlock(id)?.attributes;

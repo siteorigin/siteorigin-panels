@@ -720,13 +720,17 @@ test('A pattern needs a public source even while active and resolved records dis
 		siteoriginCanDetachLayout: false,
 	};
 	const privateCopy = { ...visible, siteoriginPatternPublic: false };
-	const eligible = (current, view, contains = true) =>
+	const eligible = (current, view, contains = true, pending) =>
 		publicPattern(
 			{
 				hasEntityRecord: () => !!current,
 				getEditedEntityRecord: () => current,
 				hasFinishedResolution: (_name, args) => !!view && args.length === 4,
 				getEntityRecord: () => view,
+				getEntityRecordEdits: (...key) => {
+					assert.deepEqual(key, ['postType', 'wp_block', 23]);
+					return pending;
+				},
 			},
 			23,
 			contains,
@@ -737,6 +741,10 @@ test('A pattern needs a public source even while active and resolved records dis
 		'Public text outside conditional children remains available',
 	);
 	assert.equal(eligible(undefined, visible), true);
+	assert.equal(eligible(undefined, visible, true, { status: 'draft' }), false);
+	assert.equal(eligible(undefined, visible, true, { password: 'temporary' }), false);
+	assert.equal(eligible(undefined, visible, true, { title: 'Updated name' }), true);
+	assert.equal(eligible(undefined, undefined, false, { status: 'publish' }), false);
 	assert.equal(eligible(visible, privateCopy), false);
 	assert.equal(eligible(privateCopy, visible), false);
 	assert.equal(eligible(visible, { ...visible, status: 'draft' }), false);

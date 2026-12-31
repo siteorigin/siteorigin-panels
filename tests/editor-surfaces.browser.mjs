@@ -8,6 +8,7 @@ import {
 	checkDetachedOrder,
 	checkDetachedAudience,
 	checkNestedDetach,
+	checkPendingDetach,
 	checkRetainedReference,
 } from './browser/editor-detach.mjs';
 import { checkScale } from './browser/editor-pace.mjs';
@@ -281,6 +282,11 @@ if (process.env.WP_TEST_SITE_DETACH === '1') {
 		'Detach follows the visibility of both levels of a nested synced pattern',
 		{ skip, timeout: 120000 },
 		checkNestedDetach,
+	);
+	test(
+		'Detach respects pending pattern status and password changes before the edit record arrives',
+		{ skip, timeout: 120000 },
+		checkPendingDetach,
 	);
 	test(
 		'Detach leaves the synced pattern reference in place when removing it would widen visibility',

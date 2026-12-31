@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict';
 import { cli, localSite } from './editor-cli.mjs';
 import { blockName, control, getBlocks, gutenberg, saveBlock } from './editor-page.mjs';
-import { editSite, editorRecords, layout, reorderFixture, saveSite } from './editor-site.mjs';
+import {
+	editSite,
+	editorRecords,
+	layout,
+	reorderFixture,
+	saveSite,
+	whilePatternIsLoading,
+} from './editor-site.mjs';
 import { session } from './session.mjs';
 
 const note = ['core/paragraph', { content: 'Approach on foot.' }];
@@ -296,6 +303,35 @@ export async function checkNestedDetach(t) {
 			);
 			assert.equal((await read(page, outer)).content.raw, outerRaw);
 			assert.equal((await read(page, child)).content.raw, innerRaw);
+		}
+	} finally {
+		await fixture.remove();
+	}
+}
+
+export async function checkPendingDetach(t) {
+	localSite('');
+	const { page, fixture } = await setup(t);
+	try {
+		const shared = await fixture.add('wp_block', 'Use of tide tables', [layout('Tide table')]);
+		const host = await fixture.add('page', 'Landing', [note, pattern(shared)]);
+		const original = await read(page, shared);
+		for (const change of [{ status: 'draft' }, { password: 'pending' }]) {
+			await gutenberg(page, host.id);
+			await inspectOrder(page, 0, ['Tide table']);
+			await whilePatternIsLoading(page, shared, change, async () => {
+				await detach(page, 1, 'core/block', true);
+				const selected = (await getBlocks(page))[1];
+				assert.equal(selected.attributes.ref, shared.id);
+				assert.doesNotMatch(
+					await page.evaluate(() => wp.data.select('core/editor').getEditedPostContent()),
+					/Tide table/,
+				);
+			});
+			const current = await read(page, shared);
+			assert.equal(current.status, 'publish');
+			assert.ok(!current.password);
+			assert.equal(current.content.raw, original.content.raw);
 		}
 	} finally {
 		await fixture.remove();

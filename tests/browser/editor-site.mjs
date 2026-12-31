@@ -57,6 +57,40 @@ export function layout(title) {
 	];
 }
 
+/** WordPress displays a synced pattern using context=view, then resolves
+ * the editable record separately. Keep that second request pending so
+ * the test sees an unsaved edit even on an otherwise fast local server. */
+export async function whilePatternIsLoading(page, pattern, change, check) {
+	assert.equal(pattern.type, 'wp_block');
+	await page.evaluate(
+		({ id, path, change }) => {
+			const hold = new Promise((resolve) => {
+				window.releasePatternRead = resolve;
+			});
+			// Pause delivery through WordPress's middleware. The browser
+			// may cancel a network route as soon as Detach unmounts the
+			// original block, before core can consume the response.
+			wp.apiFetch.use(async (options, next) => {
+				const result = await next(options);
+				const url = new URL(options.url || options.path, document.baseURI);
+				if (
+					(!options.method || options.method === 'GET') &&
+					(url.pathname.endsWith(path) || url.searchParams.get('rest_route') === path)
+				)
+					await hold;
+				return result;
+			});
+			wp.data.dispatch('core').editEntityRecord('postType', 'wp_block', id, change);
+		},
+		{ id: pattern.id, path: pattern.path, change },
+	);
+	try {
+		await check();
+	} finally {
+		await page.evaluate(() => window.releasePatternRead());
+	}
+}
+
 export function editorRecords(page) {
 	const created = [];
 	const suffix = randomUUID().slice(0, 10);

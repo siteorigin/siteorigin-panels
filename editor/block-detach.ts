@@ -1,5 +1,5 @@
 import { visibility } from './audience.ts';
-import { boundary, orderForRecord, referenceRecord } from './block-order.ts';
+import { boundary, detachableSource, orderForRecord } from './block-order.ts';
 import { copyOrder, selfContained } from './copy-order.ts';
 import { encodedLike, fields, portable, readStored, record, type Data } from './layout.ts';
 
@@ -28,7 +28,7 @@ type Store = {
 	getBlockRootClientId: (id: string) => string | null;
 	getBlockOrder: (id: string) => string[];
 };
-type Entities = Parameters<typeof referenceRecord>[2];
+type Entities = Parameters<typeof detachableSource>[2];
 type Changes = Record<string, Data>;
 
 /** WordPress replaces a pattern with cloned children, or a template part
@@ -143,20 +143,11 @@ export function detachedLayoutChanges(previous: Reference, store: Store, core: E
 		(!previous.nested && !layouts.some((item) => item.attributes.panelsData))
 	)
 		return;
-	const entry = referenceRecord(block.name, block.attributes, core);
+	const source = detachableSource(block.name, block.attributes, core);
 	const changes: Changes = Object.create(null);
-	// A template file may have no database status. A draft customization
-	// must not replace the published part visible on the visitor's page.
-	if (entry?.password || (entry?.status && entry.status !== 'publish'))
-		return { ids, restore: block };
-	if (
-		block.name === 'core/block' &&
-		(entry?.siteoriginCanDetachLayout !== true || entry.status !== 'publish')
-	)
-		return { ids, restore: block };
-	if (!inherit(block.attributes, inserted, changes)) return { ids, restore: block };
+	if (!source || !inherit(block.attributes, inserted, changes)) return { ids, restore: block };
 
-	const entries = entry?.siteoriginLayoutOrders;
+	const entries = source.orders;
 	for (const [index, item] of layouts.entries()) {
 		const data = item.attributes.panelsData;
 		if (!data || (record(data) && !Object.keys(data).length) || selfContained(data)) continue;

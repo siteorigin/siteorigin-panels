@@ -55,7 +55,7 @@ function fixture(children = [item()], attributes = {}, entity = published) {
 		hasEntityRecord: () => true,
 		getEditedEntityRecord: () => entity,
 	};
-	return { ref, store, added, apply: () => detachedLayoutChanges(ref, store, core) };
+	return { ref, store, added, core, apply: () => detachedLayoutChanges(ref, store, core) };
 }
 test('Detach targets the exact replacement and leaves both the source and unrelated blocks intact', () => {
 	const state = fixture([paragraph, item()]);
@@ -125,6 +125,41 @@ test('Unavailable source permission, stale key hints and restricted posts keep t
 	const unrelated = fixture([paragraph], {}, { siteoriginCanDetachLayout: false });
 	assert.equal(unrelated.apply(), undefined);
 });
+test('Detach checks pending source edits before WordPress has finished loading the editable record', () => {
+	const state = fixture();
+	const { core } = state;
+	core.hasEntityRecord = () => false;
+	core.hasFinishedResolution = (method, args) =>
+		method === 'getEntityRecord' && args[3]?.context === 'view';
+	core.getEntityRecord = () => published;
+	core.getEditedEntityRecord = () => assert.fail('Loading a new record would be too late');
+	for (const change of [{ status: 'draft' }, { status: 'private' }, { password: 'required' }]) {
+		core.getEntityRecordEdits = (...key) => {
+			assert.deepEqual(key, ['postType', 'wp_block', 19]);
+			return change;
+		};
+		assert.equal(state.apply().restore, state.ref.block);
+	}
+	core.getEntityRecordEdits = () => ({ title: 'Pending title' });
+	assert.ok(state.apply().changes, 'Unrelated edits keep normal Detach available');
+	core.getEntityRecordEdits = () => undefined;
+	core.hasEntityRecord = () => true;
+	for (const restriction of [
+		{ status: 'draft' },
+		{ password: 'changed' },
+		{ siteoriginCanDetachLayout: false },
+		{ siteoriginPatternPublic: false },
+		{ siteoriginCanDetachWidgets: false },
+	]) {
+		const restricted = { ...published, ...restriction };
+		core.getEditedEntityRecord = () => published;
+		core.getEntityRecord = () => restricted;
+		assert.equal(state.apply().restore, state.ref.block);
+		core.getEditedEntityRecord = () => restricted;
+		core.getEntityRecord = () => published;
+		assert.equal(state.apply().restore, state.ref.block);
+	}
+});
 test('A sole Layout inherits the viewer rules without overwriting its own settings', () => {
 	const rule = {
 		toggle_user_role: { enabled: true, roles: ['editor'], toggle_display: 'show' },
@@ -168,6 +203,11 @@ test('Template parts retain keyed ordering without requesting permission for a d
 	draft.ref.block.name = 'core/template-part';
 	draft.ref.block.attributes = setup.ref.block.attributes;
 	assert.equal(draft.apply().restore, draft.ref.block);
+	setup.core.getEntityRecordEdits = (...key) => {
+		assert.deepEqual(key, ['postType', 'wp_template_part', 'block//coast']);
+		return { status: 'draft' };
+	};
+	assert.equal(setup.apply().restore, setup.ref.block);
 	setup.ref.block.attributes = { slug: 'missing-theme' };
 	assert.equal(setup.apply().restore, setup.ref.block);
 });
