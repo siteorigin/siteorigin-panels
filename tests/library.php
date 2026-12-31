@@ -169,7 +169,9 @@ try {
 		return $result->get_data()['panelsData'] ?? null;
 	};
 	// Distinct theme layouts may have the same translated label and numeric IDs.
-	$theme = WP_CONTENT_DIR . '/' . $slug;
+	// Some hosts also use wp-content for get_temp_dir(). Keep the two
+	// directories distinct so each cleanup owns just its own fixtures.
+	$theme = WP_CONTENT_DIR . '/presets-' . $slug;
 	$expect( mkdir( $theme ), 'Create an isolated preset directory.' );
 	$directories = static function () use ( $theme ) {
 		return array( $theme );
