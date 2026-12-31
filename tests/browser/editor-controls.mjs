@@ -12,6 +12,7 @@ import {
 	draft,
 	classicSaveReady,
 	saveClassic,
+	saveBlock,
 	addText,
 	menu,
 	gutenberg,
@@ -1997,6 +1998,118 @@ test(
 		assert.deepEqual(await layout(page), original);
 	},
 );
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
+		mode + ' restores shadow and background transparency and keeps theme color tokens',
+		{ skip, timeout: 65000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			let board = block ? await gutenberg(page) : await draft(page);
+			const style = {
+				background: 'rgba(17, 34, 51, 0.4)',
+				font_color: 'var(--wp--preset--color--ink)',
+				link_color: '#e93',
+				box_shadow: true,
+				box_shadow_color: '#AB5',
+				box_shadow_opacity: 0,
+				box_shadow_hover: true,
+				box_shadow_hover_color: '#16387280',
+			};
+			const source = {
+				grids: [{ cells: 1, style }],
+				grid_cells: [{ grid: 0, weight: 1 }],
+				widgets: [
+					{
+						panels_info: { class: 'WP_Widget_Text', grid: 0, cell: 0, id: 0 },
+						text: 'Coast',
+					},
+				],
+			};
+			if (block) await insert(page, { panelsData: source });
+			else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const read = async () =>
+				(block ? (await getBlocks(page))[0].attributes.panelsData : await layout(page))
+					.grids[0].style;
+			const modal = dialog(page);
+			const picker = (id) =>
+				modal.locator('[data-so-style-field="' + id + '"] input[type=color]');
+			const slider = (label) =>
+				modal.getByRole('slider', { name: label + ' opacity', exact: true });
+			async function open() {
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+				await control(board, 'Styles for Row 1').click();
+				await modal.getByRole('searchbox').first().fill('design');
+			}
+			await page.evaluate(() => {
+				window.panelsOptions.wpColorPickerOptions = {
+					palettes: [{ name: 'Kelp', color: 'rgba(35,91,70,.35)' }],
+				};
+				wp.hooks.addFilter(
+					'siteorigin.panels.styleFields',
+					'editor-test/colors',
+					(fields) => ({
+						...fields,
+						font_color: { ...fields.font_color, alpha: true },
+						link_color: { ...fields.link_color, alpha: true },
+					}),
+				);
+			});
+			await open();
+			assert.equal(await picker('background').inputValue(), '#112233');
+			assert.equal(await picker('box_shadow_color').inputValue(), '#aabb55');
+			assert.equal(await picker('box_shadow_hover_color').inputValue(), '#163872');
+			assert.equal(await slider('Background color').inputValue(), '40');
+			assert.equal(await slider('Shadow').inputValue(), '0');
+			assert.equal(await slider('Hover shadow').inputValue(), '50');
+			const swatch = (id) =>
+				picker(id).evaluate((el) => {
+					const style = getComputedStyle(el);
+					return [
+						style.backgroundImage !== 'none',
+						style.getPropertyValue('--sop-color-alpha').trim(),
+					];
+				});
+			assert.deepEqual(await swatch('background'), [true, '0.4']);
+			assert.deepEqual(await swatch('box_shadow_color'), [true, '0']);
+			assert.equal(await slider('Text color').count(), 0, 'A theme token does not imply RGB');
+			await apply(page);
+			assert.deepEqual(await read(), style);
+
+			await open();
+			await picker('background').fill('#654321');
+			assert.equal(
+				await textbox(page, 'Background color').inputValue(),
+				'rgba(101,67,33,0.4)',
+			);
+			await slider('Background color').press('ArrowUp');
+			assert.equal(await slider('Background color').getAttribute('aria-valuetext'), '41%');
+			assert.deepEqual(await swatch('background'), [true, '0.41']);
+			await slider('Shadow').press('ArrowUp');
+			await slider('Hover shadow').press('Home');
+			await control(modal, 'Use Kelp for Link color').click();
+			assert.equal(await slider('Link color').inputValue(), '35');
+			await apply(page);
+			assert.deepEqual(await read(), {
+				...style,
+				background: 'rgba(101,67,33,0.41)',
+				link_color: 'rgba(35,91,70,.35)',
+				box_shadow_opacity: 1,
+				box_shadow_hover_color: 'rgba(22,56,114,0)',
+			});
+			if (block) board = await gutenberg(page, await saveBlock(page));
+			else await saveClassic(page);
+			await open();
+			assert.equal(await slider('Background color').inputValue(), '41');
+			assert.equal(await slider('Shadow').inputValue(), '1');
+			assert.equal(await slider('Hover shadow').inputValue(), '0');
+			assert.equal(await textbox(page, 'Text color').inputValue(), style.font_color);
+			assert.equal(await textbox(page, 'Link color').inputValue(), 'rgba(35,91,70,.35)');
+		},
+	);
 
 for (const mode of ['Classic', 'Gutenberg'])
 	test(

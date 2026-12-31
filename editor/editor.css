@@ -465,7 +465,8 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	font-weight: 500;
 	line-height: 1.5;
 }
-.sop .sop-field output {
+.sop .sop-field output,
+.sop .sop-field .sop-percent {
 	float: inline-end;
 	font-variant-numeric: tabular-nums;
 	color: var(--sop-muted);
@@ -588,6 +589,16 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	cursor: pointer;
 	flex: none;
 	padding: 2px;
+}
+/* The browser's picker edits RGB only. Preview the saved opacity on its swatch. */
+.sop .sop-field .sop-color-input input.sop-translucent {
+	background: repeating-conic-gradient(#ddd 0 25%, white 0 50%) 50% / 10px 10px;
+}
+.sop-translucent::-webkit-color-swatch {
+	opacity: var(--sop-color-alpha);
+}
+.sop-translucent::-moz-color-swatch {
+	opacity: var(--sop-color-alpha);
 }
 .sop .sop-field .sop-measure select {
 	flex: 0 0 78px;

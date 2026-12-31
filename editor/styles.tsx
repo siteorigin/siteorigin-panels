@@ -9,6 +9,7 @@ import {
 	type StyleContext,
 } from './config.ts';
 import { swatches } from './presets.ts';
+import { readColor, rgba, shadowAlpha } from './colors.ts';
 import { ImageField } from './media.tsx';
 import { Button, Confirm, ExtensionGuard, ExtensionNotice, Icon, Search, Tool } from './ui.tsx';
 import { editorFilter } from './hooks.ts';
@@ -30,6 +31,7 @@ const { useState } = wp.element;
 type ControlProps = {
 	spec: StyleField;
 	name: string;
+	parentLabel?: string;
 	style: Data;
 	onChange: (next: Data) => void;
 	context: StyleContext;
@@ -40,12 +42,20 @@ function Color({
 	value,
 	set,
 	label,
+	alphaLabel,
+	separate,
 }: {
 	value: string;
 	set: (value: string) => void;
 	label: string;
+	alphaLabel?: string;
+	separate?: { percent: number; update: (percent: number) => void };
 }) {
-	const well = /^#[a-f0-9]{6}$/i.test(value) ? value : '#ffffff';
+	const color = readColor(value);
+	const opacity =
+		alphaLabel && sprintf(wp.i18n.__('%s opacity', 'siteorigin-panels'), alphaLabel);
+	const alpha = separate ? separate.percent / 100 : (color?.alpha ?? 1);
+	const percent = Math.round(alpha * 100);
 	const preference = legacy().wpColorPickerOptions?.palettes;
 	const palette = wp.element.useMemo(() => {
 		const source =
@@ -60,8 +70,21 @@ function Color({
 				<input
 					type="color"
 					aria-label={sprintf(wp.i18n.__('Pick %s', 'siteorigin-panels'), label)}
-					value={well}
-					onChange={(e) => set(e.target.value)}
+					className={alpha < 1 ? 'sop-translucent' : undefined}
+					style={
+						alpha < 1
+							? ({ '--sop-color-alpha': alpha } as React.CSSProperties)
+							: undefined
+					}
+					value={color?.hex ?? '#ffffff'}
+					onChange={(e) => {
+						const chosen = readColor(e.target.value);
+						set(
+							chosen && color && color.alpha < 1
+								? rgba(chosen, color.alpha)
+								: e.target.value,
+						);
+					}}
 				/>
 				<input
 					value={value}
@@ -77,6 +100,29 @@ function Color({
 					/>
 				)}
 			</span>
+			{opacity && color && (
+				<label className="sop-field">
+					<span>
+						{opacity}{' '}
+						<span className="sop-percent" aria-hidden="true">
+							{percent}%
+						</span>
+					</span>
+					<input
+						type="range"
+						min={0}
+						max={100}
+						value={percent}
+						aria-label={opacity}
+						aria-valuetext={percent + '%'}
+						onChange={(event) => {
+							const next = Number(event.target.value);
+							if (separate) separate.update(next);
+							else set(rgba(color, next / 100));
+						}}
+					/>
+				</label>
+			)}
 			{!!palette.length && (
 				<div
 					className="sop-swatches sop-palette"
@@ -207,7 +253,7 @@ function Radio({
 	);
 }
 
-function Control({ spec, name, style, onChange, context, form }: ControlProps) {
+function Control({ spec, name, parentLabel, style, onChange, context, form }: ControlProps) {
 	const label = display(spec.label || spec.name || name);
 	const raw = style[name] ?? spec.default;
 	const value = string(raw);
@@ -265,6 +311,7 @@ function Control({ spec, name, style, onChange, context, form }: ControlProps) {
 									>
 										<Control
 											name={child}
+											parentLabel={id === 'color' ? label : undefined}
 											spec={field}
 											style={style}
 											onChange={onChange}
@@ -322,13 +369,26 @@ function Control({ spec, name, style, onChange, context, form }: ControlProps) {
 					/>
 				</>
 			);
-		case 'color':
+		case 'color': {
+			const pair = shadowAlpha(name, value, style);
 			return (
 				<div className="sop-field">
 					<span>{label}</span>
-					<Color value={value} label={label} set={set} />
+					<Color
+						value={value}
+						label={label}
+						set={set}
+						alphaLabel={bool(spec.alpha) ? (parentLabel ?? label) : undefined}
+						separate={
+							pair && {
+								percent: pair.percent,
+								update: (percent) => onChange({ ...style, [pair.key]: percent }),
+							}
+						}
+					/>
 				</div>
 			);
+		}
 		case 'measurement':
 		case 'multi-measurement':
 			return (

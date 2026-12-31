@@ -39,6 +39,7 @@ export type StyleField = {
 	max?: number;
 	step?: number;
 	multiple?: boolean;
+	alpha?: boolean;
 	placeholder?: string;
 };
 export type Group = { name?: string; label?: string; priority?: number };

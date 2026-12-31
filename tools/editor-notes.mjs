@@ -9,6 +9,7 @@ const notes = new Map([
 	['Pick %s', '%s: Color field label. Opens the color picker.'],
 	['Clear %s', '%s: Color field label. Removes the selected color.'],
 	['Palette for %s', '%s: Color field label.'],
+	['%s opacity', '%s: Name of the color or shadow setting.'],
 	['Use %1$s for %2$s', '1: Color name or value. 2: Color field label.'],
 	['%s unit', '%s: Name of the measurement setting.'],
 	['Resize columns %1$d and %2$d', '1 and 2: Numbers of two adjacent columns.'],

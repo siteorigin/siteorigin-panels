@@ -183,6 +183,7 @@ class StyleFields {
 		) as $key => $name ) {
 			$put( $key, $name, 'design', 'color' );
 		}
+		$result['background']['alpha'] = true;
 		if ( $scope !== 'row' ) {
 			$result['link_color_hover']['priority'] = 17;
 			$result['heading_color']                = array(
@@ -236,8 +237,10 @@ class StyleFields {
 				array(
 					'fields' => array(
 						'color'             => array(
-							'type'  => 'color',
-							'label' => __( 'Color', 'siteorigin-panels' ),
+							'type'    => 'color',
+							'label'   => __( 'Color', 'siteorigin-panels' ),
+							'alpha'   => true,
+							'default' => $key === 'box_shadow' ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.30)',
 						),
 						'inset'             => array(
 							'type'  => 'checkbox',

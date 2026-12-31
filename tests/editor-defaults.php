@@ -2,6 +2,7 @@
 /** Validate configuration supplied to both editor shells by themes. */
 use SiteOrigin\Panels\Editor;
 use SiteOrigin\Panels\EditorDefaults;
+use SiteOrigin\Panels\StyleFields;
 use SiteOrigin\Panels\Widgets;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) ) {
@@ -89,6 +90,17 @@ try {
 	$expect( $calls === 0, 'The catalog should not initialize every widget extension.' );
 	$expect( ! array_diff( array( 'px', '%', 'cm', 'rem', 'dvh', 'cqw' ), $units ), 'The editor must use the registered measurement units.' );
 	$expect( $settings['measurements'] === array( 'cm', 'lh', 'cqi', '%' ), 'Custom units should keep their order and omit invalid or repeated values.' );
+	foreach ( array( 'row', 'cell', 'widget' ) as $scope ) {
+		$fields = StyleFields::definitions( $scope );
+		$expect( $fields['background']['alpha'] && empty( $fields['font_color']['alpha'] ), 'Offer opacity only for enabled color fields.' );
+		foreach ( array(
+			'box_shadow'       => 'rgba(0,0,0,0.15)',
+			'box_shadow_hover' => 'rgba(0,0,0,0.30)',
+		) as $shadow => $default ) {
+			$color = $fields[ $shadow ]['fields']['color'];
+			$expect( $color['alpha'] && $color['default'] === $default, 'Shadow controls should show the renderer’s starting opacity.' );
+		}
+	}
 	$endpoint = $settings['widgetExtensionAjax'] ?? ( $settings['widgetFormAjax'] ?? array() );
 	$expect( ( $endpoint['url'] ?? '' ) === admin_url( 'admin-ajax.php' ) && wp_verify_nonce( $endpoint['nonce'] ?? '', 'siteorigin-widget-input' ), 'Additional native fields have no checked admin endpoint.' );
 	$media = (array) $settings['mediaWidgets'];
