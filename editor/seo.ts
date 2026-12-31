@@ -11,7 +11,13 @@ import {
 } from './analysis.ts';
 import { blockName, config, post } from './config.ts';
 import { patternContent } from './analysis-patterns.ts';
-import { entityOrders, orderForBlock, ownedLayout, type LayoutOrders } from './block-order.ts';
+import {
+	entityOrders,
+	orderForBlock,
+	ownedLayout,
+	pageContentRoot,
+	type LayoutOrders,
+} from './block-order.ts';
 import { editorView } from './extensions.ts';
 import { previewLayout, readStored } from './layout.ts';
 import { readOnly } from './supports.ts';
@@ -312,7 +318,10 @@ function syncBlocks(force = false) {
 	const postId = Number(editor?.getCurrentPostId?.());
 	if (!postId || postId !== config.postId) return clearBlocks(0);
 	const blocks = wp.data.select('core/block-editor');
-	const tree = blocks?.getBlocks?.();
+	const locked = editor.getRenderingMode?.() === 'template-locked';
+	const root = locked && blocks ? pageContentRoot(blocks) : undefined;
+	if (locked && !root) return clearBlocks(postId);
+	const tree = blocks?.getBlocks?.(root);
 	const nextOrders = entityOrders(editor, config);
 	if (
 		!force &&
@@ -345,7 +354,7 @@ function syncBlocks(force = false) {
 	);
 	const body = preview?.body ?? raw;
 	if (!body.includes('wp:siteorigin-panels/layout-block')) return clearBlocks(postId);
-	const ids = preview?.ids ?? all.filter((id) => ownedLayout(blocks, id));
+	const ids = preview?.ids ?? all.filter((id) => ownedLayout(blocks, id, root));
 	const previous = patterns?.body ?? lastContent;
 	const priorPositions = patterns?.positions;
 	patterns = preview;

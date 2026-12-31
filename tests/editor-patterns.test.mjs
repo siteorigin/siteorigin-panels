@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canvasOrders, entityOrders, orderForBlock } from '../editor/block-order.ts';
+import {
+	canvasOrders,
+	entityOrders,
+	orderForBlock,
+	ownedLayout,
+	pageContentRoot,
+} from '../editor/block-order.ts';
 import {
 	commit,
 	current,
@@ -235,6 +241,46 @@ function board(clientId) {
 }
 const paragraph = (markup) => ({ name: 'core/paragraph', markup, attributes: {} });
 const serialize = (items) => items.map((item) => item.markup).join('');
+
+test('The page projection excludes Query previews and separate controlled sources', () => {
+	const parents = {
+		listItem: ['query', 'collection'],
+		preview: ['part'],
+		nested: ['other'],
+		page: ['group'],
+		direct: ['group', 'page'],
+		notice: ['group', 'page', 'related'],
+		aside: ['group', 'part'],
+		header: [],
+	};
+	const names = {
+		query: 'core/query',
+		collection: 'core/post-template',
+		part: 'core/template-part',
+		group: 'core/group',
+		related: 'core/block',
+	};
+	const slots = ['listItem', 'preview', 'nested', 'page'];
+	const store = {
+		getBlocksByName: () => slots,
+		getBlockParents: (id) => parents[id],
+		getBlockName: (id) => names[id] || (slots.includes(id) ? 'core/post-content' : layoutName),
+		areInnerBlocksControlled: (id) => id === 'other',
+	};
+	const root = pageContentRoot(store);
+	assert.equal(root, 'page');
+	assert.equal(ownedLayout(store, 'direct', root), true);
+	assert.equal(ownedLayout(store, 'direct'), false);
+	assert.equal(ownedLayout(store, 'notice', root), false);
+	assert.equal(ownedLayout(store, 'aside', root), false);
+	assert.equal(ownedLayout(store, 'header', root), false);
+	assert.equal(ownedLayout(store, 'header'), true);
+	delete store.getBlocksByName;
+	store.getClientIdsWithDescendants = () => Object.keys(parents);
+	assert.equal(pageContentRoot(store), root);
+	slots.pop();
+	assert.equal(pageContentRoot(store), undefined);
+});
 
 test('Locked template canvases use the template order while post analysis keeps page order', () => {
 	const page = [{ builderId: 'route', order: { widgets: ['0', 'north', '7'] } }];

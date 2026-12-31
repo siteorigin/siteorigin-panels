@@ -8,6 +8,7 @@ import { checkScale } from './browser/editor-pace.mjs';
 import { checkLegacySidebar, checkSidebars } from './browser/editor-sidebar.mjs';
 import { checkCustomizer } from './browser/editor-customizer.mjs';
 import {
+	checkLockedAnalysis,
 	checkPatternInserter,
 	checkSiteEditor,
 	checkSiteOrder,
@@ -264,6 +265,11 @@ if (process.env.WP_TEST_SITE_FILES === '1')
 	);
 
 if (process.env.WP_TEST_SITE_ORDER === '1') {
+	test(
+		'Locked template analysis keeps page patterns and skips framed template text',
+		{ skip, timeout: 120000 },
+		checkLockedAnalysis,
+	);
 	test(
 		'Site Editor preserves mixed keys for page, template, part and synced pattern records',
 		{ skip, timeout: 180000 },

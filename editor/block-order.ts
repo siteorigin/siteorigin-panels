@@ -73,8 +73,33 @@ function boundary(
 			return parent;
 	}
 }
-export function ownedLayout(...args: Parameters<typeof boundary>) {
-	return !boundary(...args);
+export function ownedLayout(store: Parameters<typeof boundary>[0], id: string, owner?: string) {
+	return boundary(store, id) === owner;
+}
+
+/** A locked canvas also contains template parts, queries, and sometimes a
+ * second copy of the same pattern. Only the page's Post Content list
+ * corresponds to the serialized document given to SEO integrations. */
+export function pageContentRoot(
+	store: Parameters<typeof boundary>[0] & {
+		getBlocksByName?: (name: string) => string[];
+		getClientIdsWithDescendants?: () => string[];
+	},
+) {
+	const ids =
+		store.getBlocksByName?.('core/post-content') ??
+		store
+			.getClientIdsWithDescendants?.()
+			.filter((id) => store.getBlockName(id) === 'core/post-content');
+	return ids?.find(
+		(id) =>
+			ownedLayout(store, id) &&
+			!store
+				.getBlockParents?.(id)
+				.some((parent) =>
+					['core/query', 'core/post-template'].includes(store.getBlockName(parent)),
+				),
+	);
 }
 
 /** Read only records WordPress has already loaded to display this entity.

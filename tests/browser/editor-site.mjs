@@ -647,6 +647,127 @@ export async function checkTemplatePreview(t) {
 	}
 }
 
+/** Analysis consumes the page, even if the template framing it contains
+ * Layouts and references of its own. Check inactive and active providers. */
+export async function checkLockedAnalysis(t) {
+	assert.ok(localSite('').theme, 'Use a disposable local block theme site');
+	const page = await session(t, { reducedMotion: 'reduce' });
+	await gutenberg(page);
+	const fixture = editorRecords(page);
+	try {
+		const header = await fixture.add('wp_block', 'Shared header', [layout('Header menu')]);
+		const pattern = await fixture.add('wp_block', 'Shared path', [layout('Path hours')]);
+		const template = await fixture.add('wp_template', 'Walking tour', [
+			layout('General directions'),
+			['core/block', { ref: header.id }],
+			['core/post-content', {}],
+		]);
+		const entry = await fixture.add(
+			'page',
+			'Walking times',
+			[
+				layout('Rope ferry'),
+				['core/block', { ref: pattern.id }],
+				['core/paragraph', { content: 'Arrive at noon.' }],
+			],
+			{ template: template.slug },
+		);
+		await gutenberg(page, entry.id);
+		const yoast = await page.evaluate(() => !!SiteOriginPanelsConfig.seo?.yoast);
+		if (yoast) {
+			await page.waitForFunction(() => !!window.YoastSEO?.app?.registerModification);
+			await page.evaluate(() => {
+				const app = window.YoastSEO.app;
+				const name = 'SiteOriginPageProjectionTest';
+				app.registerPlugin(name, { status: 'ready' });
+				app.registerModification(
+					'content',
+					(value) => {
+						window.projectedPage = value;
+						return value;
+					},
+					name,
+					99,
+				);
+			});
+		}
+		async function verify(ending) {
+			await page.waitForFunction((ending) => {
+				const raw = wp.data.select('core/editor').getEditedPostContent();
+				const html = SiteOriginPanels.analysis(raw);
+				// Undo updates the editor record before WordPress replaces
+				// the controlled Post Content list on some releases.
+				const blocks = wp.data.select('core/block-editor');
+				const displayed = blocks
+					.getBlocksByName('core/paragraph')
+					.some((id) => blocks.getBlockAttributes(id).content?.toString() === ending);
+				return (
+					displayed &&
+					html.includes('Rope ferry') &&
+					html.includes('Path hours') &&
+					html.includes(ending) &&
+					window.soPanelsBuilderView?.length === 2
+				);
+			}, ending);
+			const results = await page.evaluate(() => {
+				const raw = wp.data.select('core/editor').getEditedPostContent();
+				return {
+					html: SiteOriginPanels.analysis(raw),
+					current: SiteOriginPanels.analysis(''),
+					views: window.soPanelsBuilderView.map((view) => view.layoutPreview),
+				};
+			});
+			assert.match(results.views[0], /Rope ferry/);
+			assert.match(results.views[1], /Path hours/);
+			for (const html of [results.html, results.current]) {
+				assert.match(html, /Rope ferry.*Path hours.*Arrive at/s);
+				assert.ok(html.includes(ending));
+				assert.doesNotMatch(
+					html,
+					/Header menu|General directions|<!-- wp:block |panelsData/,
+				);
+			}
+			if (yoast) {
+				await page.evaluate(() => {
+					window.projectedPage = '';
+					window.YoastSEO.app.refresh();
+				});
+				await page.waitForFunction(
+					(ending) => window.projectedPage?.includes(ending),
+					ending,
+				);
+				const provider = await page.evaluate(() => window.projectedPage);
+				assert.match(provider, /Rope ferry.*Path hours.*Arrive at/s);
+				assert.doesNotMatch(provider, /Header menu|General directions|panelsData/);
+			}
+		}
+		for (const mode of ['post-only', 'template-locked', 'post-only']) {
+			const locked = mode === 'template-locked';
+			await pageMode(page, mode);
+			await preview(page, locked ? 3 : 1, 'Path hours');
+			await verify('Arrive at noon.');
+			if (!locked) continue;
+			await page.evaluate(() => {
+				const store = 'core/block-editor';
+				const blocks = wp.data.select(store);
+				const id = blocks
+					.getBlocksByName('core/paragraph')
+					.find(
+						(id) =>
+							blocks.getBlockAttributes(id).content?.toString() === 'Arrive at noon.',
+					);
+				if (!id) throw Error('Missing page paragraph');
+				wp.data.dispatch(store).updateBlockAttributes(id, { content: 'Arrive at dawn.' });
+			});
+			await verify('Arrive at dawn.');
+			await control(page, 'Undo').first().click();
+			await verify('Arrive at noon.');
+		}
+	} finally {
+		await fixture.remove();
+	}
+}
+
 /** The page is published briefly on loopback only. The three hidden
  * branches must not remove the page content or overwrite shared records. */
 export async function checkSiteVisibility(t) {

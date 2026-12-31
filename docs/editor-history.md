@@ -65,6 +65,8 @@ WordPress 7.2 removes unselected hidden blocks from the editing canvas. The [ana
 
 The entity boundaries involved in `e39c4117` and `a8c9b1e5` also matter when an older layout mixes names and integer keys. For example, the host page and its synced pattern can have the same builder ID and the same three widgets in different orders. The editor and analysis use each occurrence’s nearest loaded WordPress record. They leave other records alone and make no additional requests for edit access.
 
+The Show template setting changes the editing canvas without changing the text the SEO provider receives. In that view the [analysis integration](../editor/seo.ts) follows the page’s Post Content block. It excludes the template header, other patterns and Query blocks. The Site Editor checks verify the actual provider output with Yoast active, including a paragraph edit and Undo while the template remains visible.
+
 An inserted template part may specify only a slug. The [Site Editor checks](../tests/browser/editor-site.mjs) verify both this case and references with an explicit theme. Page Builder reads the active stylesheet only when WordPress has resolved it. On WordPress 6.6 the editor checks the completed entity resolver because the newer `hasEntityRecord` selector is unavailable.
 
 WordPress can supply the key order in a later entity response with unchanged content. The [editor checks](../tests/browser/editor-order.mjs) deliver that response after the board is visible and while a nested field is being edited. Opening the second record alone makes no edit. An open dialog keeps focus and applies changes to the original widget. The Next button follows the adjacent widget’s identity even if it now occupies a different position.
