@@ -1730,6 +1730,23 @@ test(
 		assert.equal(await selected('Columns').inputValue(), '13');
 		assert.equal(await selected('Link to').inputValue(), 'none');
 		assert.equal(await modal.locator('.sop-media-selection li').count(), 12);
+		const first = modal.locator('.sop-media-selection [role=group]').first();
+		await control(modal, 'Next').press('Enter');
+		assert.equal(await first.getAttribute('aria-label'), 'Attachment ' + ids[12]);
+		assert.ok(await focused(first));
+		// Even an item outside the normal Tab sequence should regain
+		// focus after TinyMCE runs its delayed resize behind the dialog.
+		await page.evaluate(() => {
+			jQuery(document).trigger('wp-window-resized');
+		});
+		assert.ok(await focused(first));
+		await page.keyboard.press('Backspace');
+		assert.ok(await focused(first));
+		await page.keyboard.press('Tab');
+		assert.ok(await focused(control(first, 'Move up')));
+		await control(modal, 'Previous').press('Enter');
+		assert.equal(await first.getAttribute('aria-label'), 'Attachment ' + ids[0]);
+		assert.ok(await focused(first));
 		const down = control(image, 'Move down');
 		await down.press('Enter');
 		assert.equal(await modal.locator('.sop-media-selection li').count(), 2);

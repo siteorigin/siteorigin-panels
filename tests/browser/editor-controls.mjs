@@ -1999,6 +1999,73 @@ test(
 	},
 );
 
+test(
+	'Clearing a border color or video returns focus without clearing neighboring settings',
+	{ skip, timeout: 55000 },
+	async (t) => {
+		const page = await session(t);
+		const fallback = '/trails.mp4';
+		const source = {
+			grids: [
+				{
+					cells: 1,
+					style: {
+						border_color: '#884499',
+						border_thickness: '3px',
+						clip: 818,
+						clip_fallback: fallback,
+					},
+				},
+			],
+			grid_cells: [{ grid: 0, weight: 1 }],
+			widgets: [],
+		};
+		for (const block of [false, true]) {
+			const board = block ? await gutenberg(page) : await draft(page);
+			await page.evaluate(() => {
+				wp.hooks.addFilter(
+					'siteorigin.panels.styleFields',
+					'editor-test/clip',
+					(fields) => ({
+						...fields,
+						clip: { type: 'video_background', label: 'Clip', group: 'design' },
+					}),
+				);
+				// Use the built-in editor for this fixture, even with Premium present.
+				wp.hooks.addFilter(
+					'siteorigin.panels.styleControl',
+					'editor-test/use-core',
+					(control, field) => (field.name === 'clip' ? null : control),
+					999,
+				);
+			});
+			if (block) {
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			await control(board, 'Styles for Row 1').click();
+			const modal = dialog(page);
+			await modal.getByRole('searchbox').first().fill('design');
+			await control(modal, 'Clear Border color').press('Enter');
+			await focused(textbox(page, 'Border color'));
+			const clip = modal.locator('[data-so-style-field="clip"]');
+			await control(clip, 'Remove selected video').press('Enter');
+			await focused(control(clip, 'Choose video'));
+			await apply(page);
+			const updated = block
+				? (await getBlocks(page))[0].attributes.panelsData
+				: await layout(page);
+			assert.deepEqual(updated.grids[0].style, {
+				border_thickness: '3px',
+				clip: '0',
+				clip_fallback: fallback,
+			});
+		}
+	},
+);
+
 for (const mode of ['Classic', 'Gutenberg'])
 	test(
 		mode + ' restores shadow and background transparency and keeps theme color tokens',

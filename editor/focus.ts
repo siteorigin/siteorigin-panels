@@ -48,7 +48,7 @@ export function ownsMovementKey(event: React.KeyboardEvent | KeyboardEvent, allo
 }
 
 export const layoutControls =
-	'button.sop-btn, button.sop-card-main, button.sop-choice, .sop-divider, .sop-protected a';
+	'button.sop-btn, button.sop-card-main, button.sop-choice, .sop-divider, .sop-protected a, .sop-media-selection [role="group"]';
 
 /** WebKit uses an unhandled Backspace on a button for browser Back. Leave
  * text and link editing, WordPress's block wrapper and modified keys alone. */
@@ -109,12 +109,16 @@ const field = [
 	'[contenteditable="true"]',
 ].join(',');
 
-function available(node: HTMLElement) {
+function canFocus(node: HTMLElement) {
 	return (
-		!node.matches(':disabled,[aria-disabled="true"],[tabindex="-1"]') &&
+		!node.matches(':disabled,[aria-disabled="true"]') &&
 		!node.closest('[hidden],[inert],[aria-hidden="true"]') &&
 		node.getClientRects().length > 0
 	);
+}
+
+function available(node: HTMLElement) {
+	return !node.matches('[tabindex="-1"]') && canFocus(node);
 }
 
 /** Enter finishes an editable row or widget label. Keep the old keyboard
@@ -207,7 +211,9 @@ export function useDialogFocus(
 		}
 		function resized() {
 			queueMicrotask(() => {
-				if (doc?.activeElement?.id !== 'content_ifr' || !last || !available(last)) return;
+				// A programmatic focus target (e.g. the first image on a new
+				// gallery page) can be outside the normal Tab sequence.
+				if (doc?.activeElement?.id !== 'content_ifr' || !last || !canFocus(last)) return;
 				// Focusing only the iframe allows keydown but leaves the
 				// editable body inactive. Restore TinyMCE's caret and active
 				// editor together once the resize has finished.

@@ -319,6 +319,7 @@ export function MediaValues({
  * An attachment takes precedence while selected. The independent URL is
  * still useful if that attachment is removed on this site. */
 export function VideoStyle({ name, label, style, onChange }: Field) {
+	const actions = useRef<HTMLDivElement>(null);
 	const raw = string(style[name]);
 	const linked = Number(raw);
 	const id = Number.isSafeInteger(linked) && linked > 0 ? linked : 0;
@@ -336,7 +337,7 @@ export function VideoStyle({ name, label, style, onChange }: Field) {
 		<fieldset className="sop-field sop-image-field">
 			<legend>{label}</legend>
 			<MediaValues name={name} id={id} url={url} video />
-			<div className="sop-actions">
+			<div className="sop-actions" ref={actions}>
 				<Picker
 					kind="video"
 					ids={[id]}
@@ -351,7 +352,12 @@ export function VideoStyle({ name, label, style, onChange }: Field) {
 					<Tool
 						icon="remove"
 						label={wp.i18n.__('Remove selected video', 'siteorigin-panels')}
-						onClick={() => choose(0, url)}
+						onClick={() => {
+							actions.current
+								?.querySelector('button')
+								?.focus({ preventScroll: true });
+							choose(0, url);
+						}}
 					/>
 				)}
 			</div>

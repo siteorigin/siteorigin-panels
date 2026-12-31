@@ -50,11 +50,17 @@ type Selection = {
 export function MediaSelection({ ids, change }: Selection) {
 	const [page, show] = useState(0);
 	const list = useRef<HTMLOListElement>(null);
-	const focus = useRef<{ position: number; direction: number } | null>(null);
+	const focus = useRef<{ position: number; direction?: number } | null>(null);
 	const current = Math.min(page, Math.max(0, Math.ceil(ids.length / pageSize) - 1));
 	const start = current * pageSize;
 	const visible = ids.slice(start, start + pageSize);
 	const images = useThumbnails(visible);
+	function browse(next: number) {
+		// Next or Previous becomes disabled at either end. Start at the
+		// newly visible image, without focusing a destructive action.
+		focus.current = { position: next * pageSize };
+		show(next);
+	}
 	function move(from: number, direction: -1 | 0 | 1) {
 		const next = [...ids];
 		const [item] = next.splice(from, 1);
@@ -70,6 +76,10 @@ export function MediaSelection({ ids, change }: Selection) {
 		const { position, direction } = focus.current;
 		focus.current = null;
 		const row = list.current?.children[position - start];
+		if (direction === undefined) {
+			row?.querySelector<HTMLElement>('[role="group"]')?.focus();
+			return;
+		}
 		// Keep keyboard users with the moved image, including across pages.
 		const button =
 			row?.querySelector<HTMLButtonElement>('[data-step="' + direction + '"]:enabled') ||
@@ -89,7 +99,12 @@ export function MediaSelection({ ids, change }: Selection) {
 					const index = start + offset;
 					return (
 						<li key={index}>
-							<div className="sop-actions" role="group" aria-label={label}>
+							<div
+								className="sop-actions"
+								role="group"
+								aria-label={label}
+								tabIndex={-1}
+							>
 								{source && (
 									<img
 										src={source}
@@ -131,7 +146,7 @@ export function MediaSelection({ ids, change }: Selection) {
 			</ol>
 			{ids.length > pageSize && (
 				<div className="sop-actions">
-					<Button disabled={!current} onClick={() => show(current - 1)}>
+					<Button disabled={!current} onClick={() => browse(current - 1)}>
 						{wp.i18n.__('Previous', 'siteorigin-panels')}
 					</Button>
 					<span aria-live="polite">
@@ -139,7 +154,7 @@ export function MediaSelection({ ids, change }: Selection) {
 					</span>
 					<Button
 						disabled={start + pageSize >= ids.length}
-						onClick={() => show(current + 1)}
+						onClick={() => browse(current + 1)}
 					>
 						{wp.i18n.__('Next', 'siteorigin-panels')}
 					</Button>

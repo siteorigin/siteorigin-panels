@@ -57,6 +57,7 @@ function Color({
 		alphaLabel && sprintf(wp.i18n.__('%s opacity', 'siteorigin-panels'), alphaLabel);
 	const alpha = separate ? separate.percent / 100 : (color?.alpha ?? 1);
 	const percent = Math.round(alpha * 100);
+	const input = wp.element.useRef<HTMLInputElement>(null);
 	const preference = legacy().wpColorPickerOptions?.palettes;
 	const palette = wp.element.useMemo(() => {
 		const source =
@@ -88,6 +89,7 @@ function Color({
 					}}
 				/>
 				<input
+					ref={input}
 					value={value}
 					onChange={(e) => set(e.target.value)}
 					aria-label={label}
@@ -97,7 +99,10 @@ function Color({
 					<Tool
 						icon="close"
 						label={sprintf(wp.i18n.__('Clear %s', 'siteorigin-panels'), label)}
-						onClick={() => set('')}
+						onClick={() => {
+							input.current?.focus({ preventScroll: true });
+							set('');
+						}}
 					/>
 				)}
 			</span>
