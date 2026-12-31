@@ -66,6 +66,45 @@ test('Classic recovery waits for a real change, debounces writes and caps delay 
 	assert.equal(calls.length, 3);
 });
 
+test('A temporary account switch pauses queued writes and preserves the latest change', async (t) => {
+	const { client, calls, tick, token } = fixture(t);
+	await client.load();
+	client.change(first);
+	await tick(4900);
+	client.pause(true);
+	await tick(20000);
+	client.change(second);
+	await tick(40000);
+	assert.deepEqual(calls, []);
+	client.pause(false);
+	await tick(1);
+	assert.deepEqual(calls, [['save', second, '']]);
+	client.pause(true);
+	client.change(initial);
+	await tick(6000);
+	assert.equal(token(), 'copy-1');
+	client.pause(false);
+	await tick(1);
+	assert.deepEqual(calls[1], ['remove', 'copy-1']);
+	assert.equal(token(), '');
+});
+
+test('A paused tab cannot restore or discard an unresolved offer', async (t) => {
+	const { client, calls, tick, view } = fixture(t, { load: async () => previous });
+	await client.load();
+	client.pause(true);
+	client.change(second);
+	assert.equal(
+		client.accept(previous, () => true),
+		false,
+	);
+	await client.discard(previous);
+	client.pause(false);
+	await tick(50000);
+	assert.equal(view().kind, 'offer');
+	assert.deepEqual(calls, []);
+});
+
 test('A delayed recovery response cannot overwrite newer edits or mutate an unmounted form', async (t) => {
 	const delayed = Promise.withResolvers();
 	const { client, tick, calls, token, store } = fixture(t);

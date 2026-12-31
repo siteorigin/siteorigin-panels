@@ -72,9 +72,9 @@ export async function reauthenticate(page) {
 
 /** Exercise the ordinary Heartbeat transport after signing in again. Keep
  * the tokens inside the browser and report only whether they changed. */
-export function refreshEditor(page, { postId, widget } = {}) {
+export function refreshEditor(page, { postId, widget, automatic = false } = {}) {
 	return page.evaluate(
-		({ postId, widget }) => {
+		({ postId, widget, automatic }) => {
 			const key = 'wp-refresh-post-nonces';
 			const current = (id) => document.getElementById(id)?.value;
 			const core = current('_wpnonce');
@@ -107,11 +107,11 @@ export function refreshEditor(page, { postId, widget } = {}) {
 					},
 					100,
 				);
-				if (postId) wp.heartbeat.enqueue(key, { post_id: String(postId) });
+				if (postId && !automatic) wp.heartbeat.enqueue(key, { post_id: String(postId) });
 				wp.heartbeat.connectNow();
 			});
 		},
-		{ postId, widget },
+		{ postId, widget, automatic },
 	);
 }
 

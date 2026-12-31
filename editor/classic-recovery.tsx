@@ -29,7 +29,12 @@ function tokenField(container: HTMLElement, token: string) {
 
 /** Do not install recovery in an embedded layout, on block editors, or on
  * the theme home page. Those surfaces have separate save lifecycles. */
-export function useRecovery(container: HTMLElement, enabled: boolean, original: unknown) {
+export function useRecovery(
+	container: HTMLElement,
+	enabled: boolean,
+	original: unknown,
+	paused: boolean,
+) {
 	const [view, update] = useState<RecoveryView>({ kind: 'idle' });
 	const session = useRef<Recovery | null>(null);
 	useEffect(() => {
@@ -100,6 +105,7 @@ export function useRecovery(container: HTMLElement, enabled: boolean, original: 
 			session.current = null;
 		};
 	}, []);
+	useEffect(() => session.current?.pause(paused), [paused]);
 	return {
 		view,
 		change: (value: Layout) => session.current?.change(value),

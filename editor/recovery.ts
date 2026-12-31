@@ -25,6 +25,7 @@ export class Recovery {
 	private token = '';
 	private busy = false;
 	private stopped = false;
+	private paused = false;
 	private ready = false;
 	private offer: Copy | null = null;
 	private pending: Layout | null = null;
@@ -43,8 +44,16 @@ export class Recovery {
 		clearTimeout(this.timer);
 	}
 
+	/** Keep the pending value in memory while WordPress is signed in as
+	 * someone else. Resuming must still respect conflicts and offers. */
+	pause(paused: boolean) {
+		if (this.stopped || this.paused === paused) return;
+		this.paused = paused;
+		this.schedule();
+	}
+
 	async load() {
-		if (this.busy || this.stopped) return;
+		if (this.busy || this.stopped || this.paused) return;
 		this.busy = true;
 		this.failed = false;
 		try {
@@ -86,7 +95,13 @@ export class Recovery {
 	}
 
 	accept(copy: Copy, apply: (layout: Layout) => boolean): boolean {
-		if (this.stopped || this.busy || this.offer !== copy || !apply(copy.panelsData))
+		if (
+			this.stopped ||
+			this.paused ||
+			this.busy ||
+			this.offer !== copy ||
+			!apply(copy.panelsData)
+		)
 			return false;
 		// Applying a copy creates a normal, undoable editor change. It is
 		// already persisted, so there is no reason to post the same data again.
@@ -97,7 +112,7 @@ export class Recovery {
 	}
 
 	async discard(copy: Copy) {
-		if (this.stopped || this.busy || this.offer !== copy) return;
+		if (this.stopped || this.paused || this.busy || this.offer !== copy) return;
 		this.busy = true;
 		this.showOffer();
 		try {
@@ -137,7 +152,15 @@ export class Recovery {
 
 	private schedule() {
 		clearTimeout(this.timer);
-		if (!this.pending || !this.ready || this.busy || this.stopped || this.failed || this.offer)
+		if (
+			this.paused ||
+			!this.pending ||
+			!this.ready ||
+			this.busy ||
+			this.stopped ||
+			this.failed ||
+			this.offer
+		)
 			return;
 		const due = Math.min(this.first + 30000, this.last + 5000);
 		this.timer = setTimeout(() => void this.flush(), Math.max(0, due - Date.now()));
@@ -151,7 +174,7 @@ export class Recovery {
 
 	private async flush() {
 		const layout = this.pending;
-		if (!layout || this.stopped || this.busy || this.offer) return;
+		if (!layout || this.stopped || this.paused || this.busy || this.offer) return;
 		this.pending = null;
 		this.busy = true;
 		try {

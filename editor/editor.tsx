@@ -15,7 +15,7 @@ import { installListCopy } from './block-copy.ts';
 import { asGroup, fromBlocks } from './blocks.ts';
 import { Builder, LayoutField, type Commands } from './builder.tsx';
 import { config, inEditorCanvas } from './config.ts';
-import { followFormRefresh, followPostRefresh } from './session.ts';
+import { followFormRefresh, usePostSession } from './session.ts';
 import { RecoveryNotice, useRecovery } from './classic-recovery.tsx';
 import { guardChanges } from './unsaved.ts';
 import { retainPane } from './controls.ts';
@@ -279,7 +279,6 @@ function initialize(container: HTMLElement, options: Options) {
 	container.querySelectorAll(':scope > [data-so-root]').forEach((copy) => copy.remove());
 	container.append(element);
 	const parentForm = container.closest<HTMLFormElement>('form');
-	const stopRefresh = isPost && parentForm ? followPostRefresh(parentForm) : undefined;
 	const trackForm = primary || (custom && parentForm?.matches(standaloneForm));
 	const unsaved =
 		parentForm && trackForm && loaded !== 'locked'
@@ -366,7 +365,6 @@ function initialize(container: HTMLElement, options: Options) {
 			if (removed) return;
 			removed = true;
 			content?.remove();
-			stopRefresh?.();
 			unsaved?.remove();
 			standalone?.removeEventListener('submit', submit);
 			release?.();
@@ -433,12 +431,26 @@ function initialize(container: HTMLElement, options: Options) {
 			original(null);
 			activate(true);
 		}
+		const session = usePostSession(isPost && loaded !== 'locked' ? parentForm : null, source);
 		const recovery = useRecovery(
 			container,
 			isPost && loaded !== 'locked' && !home && !pane,
 			initial,
+			session.blocked,
 		);
-		const notice = isPost ? (
+		const notice = session.blocked ? (
+			source &&
+			!source.disabled && (
+				<div tabIndex={-1} ref={session.warning}>
+					<Message error>
+						{wp.i18n.__(
+							'To save this layout, sign in to WordPress in another tab with the account that opened this page. Your changes are still in this editor.',
+							'siteorigin-panels',
+						)}
+					</Message>
+				</div>
+			)
+		) : isPost ? (
 			<RecoveryNotice
 				worker={recovery}
 				starting={!active}

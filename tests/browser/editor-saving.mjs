@@ -75,6 +75,113 @@ test(
 	},
 );
 
+test(
+	'Classic keeps pending layout edits after an account change until the original session returns',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		await page.clock.install();
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Cloud bank', 'First draft');
+		const postId = await saveClassic(page);
+		await board.waitFor();
+		await page.evaluate(() => {
+			wp.heartbeat.interval(120);
+			// Exercise the different-account response on installations where
+			// the browser suite cannot create a second WordPress user.
+			wp.hooks.addAction(
+				'heartbeat.send',
+				'siteorigin-panels/test-switch',
+				(packet) => {
+					const refresh = packet['wp-refresh-post-nonces'];
+					if (refresh?.so_panels_user)
+						refresh.so_panels_user = Number(refresh.so_panels_user) + 1;
+				},
+				100,
+			);
+		});
+		await reauthenticate(page);
+		assert.deepEqual(await refreshEditor(page, { postId, automatic: true }), {
+			expired: true,
+			core: true,
+			builder: false,
+			sameVersion: true,
+		});
+		const warning = page
+			.getByRole('alert')
+			.filter({ hasText: /account that opened this page/ });
+		assert.ok(await form(page).isDisabled());
+		assert.equal(await warning.count(), 0);
+		const canSubmit = () =>
+			page.evaluate(() => {
+				const form = document.querySelector('#post');
+				let reached = false;
+				const intercept = (event) => {
+					reached = true;
+					event.preventDefault();
+					event.stopImmediatePropagation();
+				};
+				form.addEventListener('submit', intercept, true);
+				try {
+					form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				} finally {
+					form.removeEventListener('submit', intercept, true);
+				}
+				return reached;
+			});
+		assert.equal(
+			await canSubmit(),
+			true,
+			'An unchanged builder field leaves the WordPress form alone',
+		);
+		const writes = [];
+		page.on('request', (request) => {
+			if (
+				request.method() === 'POST' &&
+				(request.url().includes('/post.php') ||
+					decodeURIComponent(request.url()).includes(recoveryRoute))
+			)
+				writes.push(new URL(request.url()).pathname);
+		});
+		await addText(page, board, 'Tide', 'Last change');
+		await warning.waitFor();
+		await page.clock.fastForward(5500);
+		assert.equal(await canSubmit(), false);
+		await page.locator('#save-post').press('Enter');
+		assert.ok(await warning.evaluate((node) => node.parentElement === document.activeElement));
+		await control(board, 'Live editor').click();
+		await control(dialog(page), 'Save changes').click();
+		await dialog(page).locator(':focus > [role="alert"]').waitFor();
+		await dialog(page).getByText('Close', { exact: true }).click();
+		await classicSaveReady(page);
+		assert.deepEqual(
+			writes,
+			[],
+			'No page submission or recovery write while another editor is signed in',
+		);
+		assert.equal((await layout(page)).widgets.length, 2);
+		await page.evaluate(() =>
+			wp.hooks.removeAction('heartbeat.send', 'siteorigin-panels/test-switch'),
+		);
+		await reauthenticate(page);
+		assert.deepEqual(await refreshEditor(page, { postId, automatic: true }), {
+			expired: true,
+			core: true,
+			builder: true,
+			sameVersion: true,
+		});
+		await warning.waitFor({ state: 'hidden' });
+		await recoveryToken(page).waitFor({ state: 'attached' });
+		assert.equal(await saveClassic(page), postId);
+		await board.waitFor();
+		assert.deepEqual(
+			(await layout(page)).widgets.map((widget) => widget.text),
+			['First draft', 'Last change'],
+		);
+	},
+);
+
 async function persisted(page, text) {
 	await page.waitForFunction((text) => {
 		const editor = wp.data.select('core/editor');
