@@ -85,6 +85,16 @@ done
 
 The test sets and clears **Advanced → Body Classes** on two disposable drafts. It reopens each save through the actual editor and compares the database record. Check that an unrecognized extension property, a previous body class key, and a Layout block ID survive. The Gutenberg test edits the paragraph beside the Layout to trigger a normal block save. Each draft is removed after its test if its title and draft status still match.
 
+## Checking WordPress Importer URL rewriting
+
+Use a disposable WordPress 6.7 or later installation on 127.0.0.1. Set the environment type to `local` and `WP_HTTP_BLOCK_EXTERNAL` to true. Activate WordPress Importer 0.9.7 and Page Builder. Repeat with the companion plugins active.
+
+```sh
+wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true);' eval-file tests/access/import-links.php
+```
+
+The test streams a bundled WordPress image from disk. It imports a native Image and a Layout from a site in a subdirectory, with the rewrite option on and off. A local attachment already occupies the source number. A second draft changes during import and must keep that edit. The test removes its own documents and files.
+
 ## Checking public metadata
 
 Run this check separately with Yoast SEO, Rank Math, SEOPress or All in One SEO. Use a disposable local site with both WordPress URLs set to the same `http://127.0.0.1` address including the port, pretty permalinks enabled, outbound HTTP blocked, and a separate web server running. Leave automatic descriptions and social cards enabled. The script publishes five temporary pages and removes them after the checks.

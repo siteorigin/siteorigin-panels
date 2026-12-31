@@ -1,8 +1,22 @@
 <?php
 /** A WordPress export carries attachment numbers from a different database. */
 use SiteOrigin\Panels\ImportedMedia;
+use SiteOrigin\Panels\ImportLinks;
 
 return static function ( callable $expect, callable $insert, callable $block, array &$ids, string $before, string $after ) {
+	$remote = 'https://old.example/branch/pier.jpg';
+	$early  = 'https://new.example/pier.jpg';
+	$local  = 'https://new.example/uploads/pier-1.jpg';
+	$record = array(
+		'body'      => $before . $early . $after,
+		'rewritten' => array( $remote => $early ),
+	);
+	$paths  = array( $remote => $local );
+	$expect( ImportLinks::mentioned( array( $remote ), $record ), 'Recognize an adjacent native image after WordPress changes the site address.' );
+	$expect( ImportLinks::matches( $before . $local . $after, $record, $paths ), 'Accept the exact final attachment address.' );
+	$expect( ! ImportLinks::matches( $before . $local . 'new edit' . $after, $record, $paths ), 'A successful URL substitution cannot explain an independent edit.' );
+	$expect( ! ImportLinks::matches( $before . $local . $after, $record, array() ), 'Never assume an unknown destination.' );
+
 	$changes              = array(
 		11 => 13,
 		13 => 17,

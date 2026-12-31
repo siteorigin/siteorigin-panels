@@ -26,7 +26,7 @@ final class ImportBatch {
 		$this->user = get_current_user_id();
 		add_action( 'wp_insert_post', array( $this, 'created' ), 10, 3 );
 		add_action( 'add_attachment', array( $this, 'added' ) );
-		add_action( 'wp_import_insert_post', array( $this, 'inserted' ), 10, 3 );
+		add_action( 'wp_import_insert_post', array( $this, 'inserted' ), 10, 4 );
 		add_filter( 'wp_import_post_meta', array( $this, 'attachment' ), 10, 3 );
 		add_action( 'import_post_meta', array( $this, 'classic' ), 10, 3 );
 		add_action( 'import_end', array( $this, 'finish' ) );
@@ -59,7 +59,7 @@ final class ImportBatch {
 	}
 
 	/** Reused posts also receive postmeta callbacks. Only new posts receive both insert events. */
-	public function inserted( $id, $old, $fields ) {
+	public function inserted( $id, $old, $fields, $item = array() ) {
 		$id = MediaCache::id( $id );
 		if ( true !== ( $this->new[ $id ] ?? null ) || ! $this->current() || ! empty( $fields['ID'] ) ||
 			! MediaCache::id( $old ) || MediaCache::id( $old ) !== MediaCache::id( $fields['import_id'] ?? null ) ) {
@@ -69,8 +69,9 @@ final class ImportBatch {
 		$body               = get_post_field( 'post_content', $id, 'raw' );
 		$this->posts[ $id ] = array();
 		if ( is_string( $body ) && ( Sources::hasLayout( $body ) || false !== strpos( $body, 'wp:sowb/' ) ) ) {
-			$this->posts[ $id ]['body'] = $body;
-			$this->posts[ $id ]['seen'] = count( $this->added );
+			$this->posts[ $id ]['body']      = $body;
+			$this->posts[ $id ]['seen']      = count( $this->added );
+			$this->posts[ $id ]['rewritten'] = ImportLinks::rewritten( $item['post_content'] ?? null, $fields['post_content'] ?? null );
 		}
 	}
 
@@ -136,11 +137,8 @@ final class ImportBatch {
 					if ( isset( $required[ $old ] ) || ! $this->files[ $old ] ) {
 						continue;
 					}
-					foreach ( $links as $link ) {
-						if ( is_string( $link ) && $link && false !== strpos( $record['body'], preg_replace( '~\.[a-z0-9]+$~iD', '', $link ) ) ) {
-							$required[ $old ] = $this->files[ $old ];
-							break;
-						}
+					if ( ImportLinks::mentioned( $links, $record ) ) {
+						$required[ $old ] = $this->files[ $old ];
 					}
 				}
 			}
@@ -221,7 +219,7 @@ final class ImportBatch {
 		}
 		if ( isset( $record['body'] ) ) {
 			// Core backfills imported file addresses before import_end. Leave every other edit alone.
-			if ( $record['body'] !== $body && strtr( $record['body'], $urls ) !== $body ) {
+			if ( ! ImportLinks::matches( $body, $record, $urls ) ) {
 				return;
 			}
 			$later = $late ? static function ( $source, $displayed = true ) use ( $late ) {
