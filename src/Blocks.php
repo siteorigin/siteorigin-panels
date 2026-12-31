@@ -159,7 +159,7 @@ class Blocks {
 		try {
 			$before             = $id ? (string) get_post_field( 'post_content', $id, 'raw' ) : '';
 			$save               = new BlockSave( $report, null, Unwind::imagePost( $id, $format, $post->post_type ?? null ) );
-			$post->post_content = $save->content( $post->post_content, $before, false, '', Audience::document( $id ) );
+			$post->post_content = $save->content( $post->post_content, $before, false, '', Audience::document( $id ), $id );
 		} catch ( \InvalidArgumentException $error ) {
 			return new \WP_Error( 'invalid_panels_layout', $error->getMessage(), array( 'status' => 400 ) );
 		} finally {
@@ -305,7 +305,7 @@ class Blocks {
 			}
 			$format     = $postarr['_siteorigin_unwind_format'] ?? $postarr['post_format'] ?? null;
 			$save       = new BlockSave( $report, $import, Unwind::imagePost( $id, $format, $data['post_type'] ?? null ) );
-			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, Audience::document( $id ) );
+			$normalized = $save->content( $content, $validated ? $submitted : $old, ! current_user_can( 'unfiltered_html' ), $original, Audience::document( $id ), $id );
 			Revisions::note( $id, $content, $normalized );
 			$data['post_content'] = wp_slash( $normalized );
 		} catch ( \InvalidArgumentException $error ) {

@@ -12,6 +12,12 @@ Classic and Live Editor submissions check the active WordPress lock and the save
 
 On WordPress 5.9 and 6.0, the original author’s REST autosave could replace a draft after a takeover. For a locked Page Builder document, Page Builder asks the WordPress autosave controller to create the author’s revision instead. Later core releases handle this in [the autosave controller](https://core.trac.wordpress.org/changeset/54130).
 
+## Restoring an older Layout in Gutenberg
+
+Open Revisions on a staging page that used to have a Layout and now has ordinary blocks. Select an older version, check both sides of the comparison and verify the order of rows and nested widgets. Restore it, reload the page and check the front end. Use Undo if you need to return to the newer content.
+
+Older layouts sometimes use names or gaps in their row and widget numbers. Page Builder accepts the previous order when WordPress submits the exact content of a saved revision of this page. Each widget still goes through the installed plugin’s update rules. A partial copy, an autosave or a revision of another page cannot establish that order.
+
 ## Rehearse an upgrade
 
 1. Before switching plugins, save screenshots and a list of representative page IDs. Include classic layouts, Gutenberg pages, mixed pages, nested builders, translated pages and saved patterns. Check mobile, desktop and any theme breakpoints.

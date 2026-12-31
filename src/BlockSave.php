@@ -6,6 +6,7 @@ final class BlockSave {
 	private $report;
 	private $import;
 	private $history;
+	private $revision;
 	private $imagePost;
 	private $links;
 	private $repair    = false;
@@ -30,12 +31,13 @@ final class BlockSave {
 		return $save->rewrite( $content, $blocks, array(), $restricted );
 	}
 
-	public function content( string $content, string $before, bool $repair, string $original, bool $conditional ): string {
-		$previous      = $before && Sources::hasLayout( $before ) ? parse_blocks( $before ) : array();
-		$blocks        = parse_blocks( $content );
-		$input         = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
-		$this->repair  = $repair;
-		$this->history = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
+	public function content( string $content, string $before, bool $repair, string $original, bool $conditional, int $post = 0 ): string {
+		$this->revision = $post && $content !== $before && ! $this->import ? new RevisionOrder( $post, $content ) : null;
+		$previous       = $before && Sources::hasLayout( $before ) ? parse_blocks( $before ) : array();
+		$blocks         = parse_blocks( $content );
+		$input          = $repair && $original ? ( $content === $original ? $blocks : parse_blocks( $original ) ) : array();
+		$this->repair   = $repair;
+		$this->history  = $previous ? new BlockHistory( $previous, $blocks, $conditional ) : null;
 		return $this->rewrite( $content, $blocks, $input, $conditional );
 	}
 
@@ -102,6 +104,11 @@ final class BlockSave {
 		if ( $this->import ) {
 			// Preserve all original keys. Every widget must still run its own update.
 			$orderSource = $decoded;
+		} elseif ( $this->revision && $this->revision->supplies( $decoded, $prior ) ) {
+			// A historical order belongs to this revision. It cannot supply
+			// trusted widget fields or identify a widget in the current layout.
+			$orderSource = $decoded;
+			$prior       = null;
 		}
 		$input = Layout::forWrite( $decoded, $prior ?? $orderSource );
 		if ( ! $input ) {
