@@ -1059,7 +1059,12 @@ test(
 			assert.equal(multi.padding, 8);
 		}
 		await control(modal, 'Cancel').click();
-		const keep = { hidden_option: 'keep', extension_opaque: { values: [3, 'river'] } };
+		const keep = {
+			hidden_option: 'keep',
+			extension_opaque: { values: [3, 'river'] },
+			box_shadow_grain: 12,
+			box_shadow_hover_opacity: 37,
+		};
 		const style = {
 			...keep,
 			background_image_size: 'extra_wide',
@@ -1067,12 +1072,17 @@ test(
 			tablet_padding: '3%',
 			mobile_padding: '6px',
 			box_shadow: true,
+			box_shadow_color: '#026',
+			box_shadow_opacity: 0,
 			box_shadow_offset_horizontal: '10px',
+			box_shadow_hover: true,
+			box_shadow_hover_color: '#055',
 		};
 		await page.evaluate((style) => {
 			wp.hooks.addFilter('siteorigin.panels.styleFields', 'editor-test/sizing', (fields) => ({
 				...fields,
 				hidden_option: { type: 'hidden' },
+				box_shadow_hover_opacity: { type: 'hidden' },
 				background_image_size: {
 					...fields.background_image_size,
 					options: {
@@ -1100,6 +1110,7 @@ test(
 		assert.equal(await imageSize.inputValue(), 'extra_wide');
 		await control(modal, 'Reset styles').click();
 		await control(modal, 'Reset styles').click();
+		await focused(search);
 		await apply(page);
 		assert.deepEqual((await layout(page)).grids[0].style, keep);
 		await control(board, 'Undo').click();
@@ -2155,6 +2166,23 @@ for (const mode of ['Classic', 'Gutenberg'])
 			assert.deepEqual(await swatch('box_shadow_color'), [true, '0']);
 			assert.equal(await slider('Text color').count(), 0, 'A theme token does not imply RGB');
 			await apply(page);
+			assert.deepEqual(await read(), style);
+
+			// A reset must clear both halves of an old split shadow. A
+			// subsequently typed hex color should no longer be transparent.
+			await open();
+			await control(modal, 'Reset styles').press('Enter');
+			await control(modal, 'Reset styles').press('Enter');
+			await focused(modal.getByRole('searchbox', { name: 'Search settings' }));
+			await modal.getByRole('checkbox', { name: 'Shadow', exact: true }).check();
+			await modal
+				.locator('[data-so-style-field=box_shadow_color]')
+				.getByRole('textbox', { name: 'Color', exact: true })
+				.fill('#444444');
+			assert.equal(await slider('Shadow').inputValue(), '100');
+			await apply(page);
+			assert.deepEqual(await read(), { box_shadow: true, box_shadow_color: '#444444' });
+			await control(board, 'Undo').press('Enter');
 			assert.deepEqual(await read(), style);
 
 			await open();

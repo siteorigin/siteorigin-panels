@@ -14,6 +14,7 @@ import { ImageField } from './media.tsx';
 import { styleImage } from './style-image.ts';
 import { Button, Confirm, ExtensionGuard, ExtensionNotice, Icon, Search, Tool } from './ui.tsx';
 import { editorFilter } from './hooks.ts';
+import { canReturn } from './focus.ts';
 import { ExtensionContext } from './extensions.ts';
 import {
 	FormStatus,
@@ -510,6 +511,17 @@ function defaultsFor(style: Data, specs: Record<string, StyleField>, form: Style
 		delete remaining[name];
 		if (spec.type === 'image' || spec.type === 'video_background')
 			delete remaining[name + '_fallback'];
+		if (spec.type === 'color' && bool(spec.alpha)) {
+			const pair = shadowAlpha(name, string(style[name]), style);
+			if (pair) {
+				// This field also edits the old split opacity. A stale zero
+				// would hide the next hex color after a reset. Explicitly
+				// registered companion fields keep their own reset rules.
+				const siblings = specs[name.replace(/_color$/, '')]?.fields;
+				if (!specs[pair.key] && !siblings?.opacity && !siblings?.[pair.key])
+					delete remaining[pair.key];
+			}
+		}
 		if (spec.type === 'toggle' || spec.type === 'checkbox') {
 			for (const [id, child] of Object.entries(spec.fields || {})) {
 				remove(id.startsWith(name + '_') ? id : name + '_' + id, child);
@@ -546,6 +558,19 @@ export function Styles({
 		else specs = filtered.value;
 	}
 	const form = useStyleForm(specs, context, onChange);
+	wp.element.useEffect(() => {
+		if (!form.version) return;
+		// Both reset and retry rebuild the controls, removing the active
+		// button. Wait for WordPress to release any confirmation dialog.
+		const frame = requestAnimationFrame(() => {
+			const search =
+				form.root.current?.querySelector<HTMLInputElement>('.sop-style-search input');
+			// WebKit restores the parent modal itself after a pointer click.
+			const owner = search?.closest<HTMLElement>('.sop-modal');
+			if (search && canReturn(search, owner ?? undefined)) search.focus();
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [form.root, form.version]);
 	if (failed) return <ExtensionNotice />;
 	function change(next: Data) {
 		// Older add-ons render an absent trigger as “enter”, even when
