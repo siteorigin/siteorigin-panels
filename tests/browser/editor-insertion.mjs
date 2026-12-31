@@ -784,6 +784,45 @@ test(
 				if (result.active) assert.equal(result.handled, key === 'Backspace', key);
 				assert.deepEqual(await getBlocks(page), original, key);
 			}
+			// Core can return focus to the canvas on the next frame. Focus
+			// the button again without changing the selection. WordPress 5.9
+			// collapses it to one block, while newer releases keep both.
+			await button.evaluate(async (node) => {
+				await new Promise((done) =>
+					requestAnimationFrame(() => requestAnimationFrame(done)),
+				);
+				node.focus();
+			});
+			const state = () =>
+				button.evaluate((node) => {
+					const doc = node.ownerDocument;
+					const store = doc.defaultView.parent.wp.data.select('core/block-editor');
+					return {
+						active: doc.activeElement === node,
+						editable: node.isContentEditable,
+						selection: store.getSelectedBlockClientIds(),
+					};
+				});
+			const held = await state();
+			assert.equal(held.active, true);
+			assert.equal(held.editable, false);
+			if (held.selection.length === 1) {
+				assert.deepEqual(held.selection, [ids.first]);
+				continue;
+			}
+			assert.deepEqual(held.selection, [ids.first, original[1].clientId]);
+			for (const key of ['Backspace', 'Delete', 'q', 'ControlOrMeta+Shift+d', remove]) {
+				await page.keyboard.press(key);
+				assert.deepEqual(await state(), held, key);
+				assert.deepEqual(await getBlocks(page), original, key);
+			}
+			for (const type of ['copy', 'cut', 'paste']) {
+				const item = await clipboardEvent(button, type, { 'text/plain': 'Unchanged' });
+				assert.equal(item.plain, 'Unchanged', type);
+				assert.deepEqual(await state(), held, type);
+				assert.deepEqual(await getBlocks(page), original, type);
+			}
+			await select('first');
 		}
 		await select('first');
 		await card.press('Enter');
