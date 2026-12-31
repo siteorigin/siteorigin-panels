@@ -75,7 +75,7 @@ class SiteOrigin_Panels_Widgets_Layout extends WP_Widget {
 		$key  = Layout::identifier( $instance['builder_id'] ?? '' ) ?: wp_unique_id( 'layout-' );
 		$body = siteorigin_panels_render( BlockStyles::forWidget( $key ), true, NestedPlacement::display( $layout ) );
 		if ( $body !== '' ) {
-			echo $args['before_widget'], $body, $args['after_widget'];
+			echo $args['before_widget'] ?? '', $body, $args['after_widget'] ?? '';
 		}
 	}
 }
@@ -152,7 +152,7 @@ class SiteOrigin_Panels_Widgets_PostContent extends WP_Widget {
 
 	public function widget( $args, $instance ) {
 		$body = apply_filters( 'siteorigin_panels_widget_post_content', $this->default_content( $instance['type'] ?? '' ), $instance );
-		echo $args['before_widget'], wp_kses_post( $body ), $args['after_widget'];
+		echo $args['before_widget'] ?? '', wp_kses_post( $body ), $args['after_widget'] ?? '';
 	}
 
 	public function update( $new, $old ) {
@@ -324,9 +324,9 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 				return;
 			}
 			$title = apply_filters( 'widget_title', $instance['title'], $instance, $this->id_base );
-			echo $args['before_widget'];
+			echo $args['before_widget'] ?? '';
 			if ( is_string( $title ) && $title !== '' ) {
-				echo $args['before_title'], wp_kses_post( $title ), $args['after_title'];
+				echo $args['before_title'] ?? '', wp_kses_post( $title ), $args['after_title'] ?? '';
 			}
 			echo Html::capture(
 				static function () use ( $loop, $path, $instance ) {
@@ -351,7 +351,7 @@ class SiteOrigin_Panels_Widgets_PostLoop extends WP_Widget {
 					}
 				}
 			);
-			echo $args['after_widget'];
+			echo $args['after_widget'] ?? '';
 		} finally {
 			self::$current_pagination_id = null;
 			self::$current_loop_template = null;

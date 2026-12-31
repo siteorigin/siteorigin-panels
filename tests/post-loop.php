@@ -162,6 +162,12 @@ try {
 	);
 	$serialized = array( 'posts' => http_build_query( $structured['posts'] ) );
 	$normal     = $render( $structured );
+	$bare       = SiteOrigin\Panels\Html::capture(
+		static function () use ( $widget, $structured ) {
+			$widget->widget( array(), array( 'title' => 'Morning walk' ) + $structured );
+		}
+	);
+	$expect( 0 === strpos( $bare, 'Morning walk' ) && false !== strpos( $bare, $names[2] ), 'A Legacy Widget reference needs no sidebar or title wrappers.' );
 	$expect( $normal === $render( array( 'posts' => wp_json_encode( $structured['posts'] ) ) ), 'An older JSON query selected a different post list.' );
 	$expect( $normal === $render( $serialized ) && strpos( $normal, $names[2] ) < strpos( $normal, $names[0] ), 'Structured and encoded selectors differed.' );
 	$expect( strpos( $normal, $names[1] ) === false, 'The selector included its own builder page.' );

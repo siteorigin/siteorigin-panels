@@ -140,6 +140,9 @@ try {
 			$options
 		);
 		$check( '<aside><strong>North</strong></aside>' === ob_get_contents(), 'Pass settings to the provider and sanitize its output.' );
+		ob_clean();
+		$widget->widget( array(), $options );
+		$check( '<strong>North</strong>' === ob_get_contents(), 'A referenced widget may be rendered outside a theme sidebar.' );
 	} finally {
 		ob_end_clean();
 		remove_filter( 'siteorigin_panels_widget_post_content', $custom, 10 );

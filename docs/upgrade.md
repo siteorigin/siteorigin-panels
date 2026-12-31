@@ -2,6 +2,16 @@
 
 Work on a copy of the site with local mail delivery and scheduled integrations disabled. Keep a tested database backup, uploads, the active theme and the exact previous plugin packages together. On multisite, run checks separately for each site using `--url`. Use an administrator account in place of `operator` below.
 
+## Checking widget areas after reactivation
+
+On sites with a classic theme, check your footer, header, sidebars and **Appearance → Widgets → Inactive Widgets**. Opening Widgets while a plugin is disabled can remove its widget positions in WordPress, even if you leave without pressing Save. The settings may still be intact.
+
+Page Builder 3 remembers which areas contained its widgets when you disable it on an individual site. Turning off **Offer the original Page Builder widgets** in Settings affects only that family. Widgets Bundle 2 and Premium 2 use the same record for their own widgets. Restore the plugins and any required add-ons before checking the public page. A widget originally in Inactive Widgets returns there. A dynamic widget still needs its provider to display.
+
+Recovery runs once for each returning type. It compares the theme, the surviving widgets in order and the saved settings for each missing widget. A changed area, a moved widget or an edited instance stays as you left it. You can edit a neighboring paragraph or resave the same order. Page Builder stores IDs and a checksum in a site option excluded from autoloading. It does not keep a second copy of the widget text.
+
+For a placement lost before the upgrade, a provider disabled by removing its files or a network-wide plugin change, review each site manually. Look in **Inactive Widgets** before creating a replacement. Move the existing widget back to its intended area, then verify its public output and any display rules. Compare with the backup if the original is missing.
+
 ## Editing with another author
 
 WordPress lets one editor take over an open page. When that happens, leave the new editor’s changes in place and agree on who should continue before taking control back. Reopen the latest page before applying a recovered copy.
