@@ -168,7 +168,11 @@ After turning the add-on back on, check the article titles and destinations agai
 
 Install Widgets Bundle 2 before importing if a Button or another built-in widget uses **Select Content**. Include the linked pages and posts in the same XML file. When WordPress assigns a new number to a newly imported public post or page, the widget can follow it. This works in Classic layouts, nested Layout Builders, Layout blocks and standalone widget blocks. The title, button label and any numbers typed into paragraphs stay as written.
 
-Check the actual destination of each link on staging. An existing page, a custom post type, a restricted destination or an ambiguous match can keep its original number. Another page on this site may already use that number. Use **Select Content** again to choose the right destination. Check synced patterns separately in the block editor, including any copies that reference an existing pattern.
+Check the actual destination of each link on staging. An existing page, a custom post type, a restricted destination or an ambiguous match can keep its original number. Another page on this site may already use that number. Use **Select Content** again to choose the right destination.
+
+Include **synced patterns** in the same XML as the pages that use them. When WordPress assigns a different number to a newly imported public pattern containing a Layout or widget block, new pages and parent patterns can follow it. The text and image overrides on each page stay in place.
+
+Open the imported page in the block editor and check the pattern name and contents against the source. If the importer matched an existing page or pattern, the old number may still point to an unrelated design. Check native-only patterns, restricted or unsynced targets, incomplete imports and any patterns edited during the import by hand. Replace an incorrect reference with the intended pattern before publishing.
 
 Include the attachments in the same XML import and select **Download and import file attachments**. WordPress may give each photo a different number on the destination site. Page Builder uses the numbers WordPress actually assigns when it imports or recognizes the files. This covers row, cell and widget backgrounds, core media and gallery widgets, nested Layout Builders and Image widgets. Install Widgets Bundle 2 before importing to include its other supported media fields and standalone widget blocks.
 

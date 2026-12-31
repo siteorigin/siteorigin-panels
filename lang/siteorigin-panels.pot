@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T16:22:08+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:15:09+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -215,16 +215,16 @@ msgstr ""
 msgid "The structure of the page changed during the save."
 msgstr ""
 
-#: src/BlockSpans.php:320
-#: src/BlockSpans.php:331
+#: src/BlockSpans.php:322
+#: src/BlockSpans.php:333
 msgid "An incomplete Layout block prevented this save."
 msgstr ""
 
-#: src/BlockSpans.php:347
+#: src/BlockSpans.php:349
 msgid "Could not verify the Layout block delimiter."
 msgstr ""
 
-#: src/BlockSpans.php:357
+#: src/BlockSpans.php:359
 #: src/LayoutImport.php:74
 #: src/LayoutImport.php:103
 msgid "Unable to identify all Layout blocks. The original page was kept."

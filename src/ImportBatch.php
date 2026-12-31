@@ -14,6 +14,7 @@ final class ImportBatch {
 	private $files = array();
 	private $urls  = array();
 	private $links;
+	private $patterns;
 
 	public static function begin() {
 		if ( self::$active ) {
@@ -25,14 +26,16 @@ final class ImportBatch {
 	}
 
 	private function __construct() {
-		$this->site = get_current_blog_id();
-		$this->user = get_current_user_id();
+		$this->site     = get_current_blog_id();
+		$this->user     = get_current_user_id();
+		$this->patterns = new ImportedPatterns();
 		if ( class_exists( ImportedLinks::class ) ) {
 			$this->links = new ImportedLinks();
 		}
 		add_action( 'wp_insert_post', array( $this, 'created' ), 10, 3 );
 		add_action( 'add_attachment', array( $this, 'added' ) );
 		add_action( 'wp_import_insert_post', array( $this, 'inserted' ), 10, 4 );
+		add_action( 'wp_import_post_exists', array( $this->patterns, 'duplicate' ) );
 		add_filter( 'wp_import_post_meta', array( $this, 'attachment' ), 10, 3 );
 		add_action( 'import_post_meta', array( $this, 'classic' ), 10, 3 );
 		add_action( 'import_end', array( $this, 'finish' ) );
@@ -42,6 +45,7 @@ final class ImportBatch {
 		remove_action( 'wp_insert_post', array( $this, 'created' ) );
 		remove_action( 'add_attachment', array( $this, 'added' ) );
 		remove_action( 'wp_import_insert_post', array( $this, 'inserted' ) );
+		remove_action( 'wp_import_post_exists', array( $this->patterns, 'duplicate' ) );
 		remove_filter( 'wp_import_post_meta', array( $this, 'attachment' ) );
 		remove_action( 'import_post_meta', array( $this, 'classic' ) );
 		remove_action( 'import_end', array( $this, 'finish' ) );
@@ -55,6 +59,7 @@ final class ImportBatch {
 	public function created( $id, $post, $update ) {
 		if ( ! $update && $this->current() && $post instanceof \WP_Post && ! in_array( $post->post_type, array( 'attachment', 'revision' ), true ) ) {
 			$this->new[ $id ] = true;
+			$this->patterns->created( $post );
 			if ( $this->links ) {
 				$this->links->created( $post );
 			}
@@ -79,7 +84,8 @@ final class ImportBatch {
 			$this->links->inserted( $id, MediaCache::id( $old ), $fields, $item ) ) {
 			$this->added[ $id ] = count( $this->added ) + 1;
 		}
-		$body               = get_post_field( 'post_content', $id, 'raw' );
+		$body = get_post_field( 'post_content', $id, 'raw' );
+		$this->patterns->inserted( $id, MediaCache::id( $old ), $fields, $item, $body );
 		$this->posts[ $id ] = array();
 		if ( is_string( $body ) && ( Sources::hasLayout( $body ) || false !== strpos( $body, 'wp:sowb/' ) ) ) {
 			$this->posts[ $id ]['body']      = $body;
@@ -98,8 +104,11 @@ final class ImportBatch {
 	public function attachment( $meta, $id, $item ) {
 		$from = MediaCache::id( $item['post_id'] ?? null );
 		$to   = MediaCache::id( $id );
-		if ( $from && $to && $this->links && is_array( $item ) && $this->current() ) {
-			$this->links->record( $to, $item );
+		if ( $from && $to && is_array( $item ) && $this->current() ) {
+			$this->patterns->record( $to, $from, $item );
+			if ( $this->links ) {
+				$this->links->record( $to, $item );
+			}
 		}
 		if ( $from && $to && 'attachment' === ( $item['post_type'] ?? null ) && $this->current() ) {
 			$previous             = $this->files[ $from ] ?? $to;
@@ -176,6 +185,11 @@ final class ImportBatch {
 		if ( ! $this->current() || ! current_user_can( 'import' ) || ! $this->posts ) {
 			return;
 		}
+		$this->selections();
+		$this->patterns->finish();
+	}
+
+	private function selections() {
 		$probes = $this->links ? $this->links->probes() : array();
 		if ( ! $this->files && ! $probes ) {
 			return;
@@ -276,6 +290,7 @@ final class ImportBatch {
 			return;
 		}
 		$update = new ImportUpdate( $post, $refresh || $body !== $before['content'] ? $body : null, $ids + $late, $this->links );
-		Documents::write( $id, '' === $layout ? null : $layout, $update );
+		$result = Documents::write( $id, '' === $layout ? null : $layout, $update );
+		$this->patterns->updated( $id, $before['content'], $result );
 	}
 }

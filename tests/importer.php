@@ -254,6 +254,8 @@ try {
 		wp_delete_post( $page, true );
 	}
 }
+$patterns = require __DIR__ . '/access/imported-patterns.php';
+$patterns( $expect, $block );
 $media = require __DIR__ . '/access/imported-media.php';
 $media( $expect, $insert, $block, $ids, $before, $after );
 if ( class_exists( \SiteOrigin\Widgets\ImportedLinks::class ) ) {

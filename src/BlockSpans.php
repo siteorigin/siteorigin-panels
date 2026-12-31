@@ -21,17 +21,19 @@ final class BlockSpans {
 		}
 	}
 
-	private static function delimiters( string $body ): \Generator {
+	/** Yields kind, offset, size and block name. A null filter includes native blocks. */
+	public static function delimiters( string $body, $only = Editor::BLOCK ): \Generator {
 		if ( class_exists( 'WP_Block_Processor' ) ) {
 			$scanner = new \WP_Block_Processor( $body );
 			// In WordPress 6.9 the name-filtered scan can include inner HTML.
 			// Scan real delimiters first so one saved copy occupies one slot.
 			while ( $scanner->next_delimiter() ) {
-				if ( $scanner->get_block_type() !== Editor::BLOCK ) {
+				$name = $scanner->get_block_type();
+				if ( ! $name || ( null !== $only && $name !== $only ) ) {
 					continue;
 				}
 				$range = $scanner->get_span();
-				yield array( $scanner->get_delimiter_type(), $range->start, $range->length );
+				yield array( $scanner->get_delimiter_type(), $range->start, $range->length, $name );
 			}
 			return;
 		}
@@ -45,8 +47,8 @@ final class BlockSpans {
 				break;
 			}
 			$parser->offset = $offset + $length;
-			if ( $name === Editor::BLOCK ) {
-				yield array( str_replace( array( 'block-', '-block' ), '', $type ), $offset, $length );
+			if ( null === $only || $name === $only ) {
+				yield array( str_replace( array( 'block-', '-block' ), '', $type ), $offset, $length, $name );
 			}
 		}
 	}
