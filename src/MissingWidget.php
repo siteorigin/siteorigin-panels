@@ -86,12 +86,62 @@ final class MissingWidget {
 		return $body !== '' && esc_url( $href ) ? '<a href="' . esc_url( $href ) . '">' . $body . '</a>' : $body;
 	}
 
-	private static function buttons( array $values ): string {
-		$items = '';
+	private static function buttons( array $values, bool $inline = false ): string {
+		$items = array();
 		foreach ( self::entries( $values, 'buttons' ) as $button ) {
-			$items .= '<p>' . self::link( (array) ( $button['widget'] ?? $button['button'] ?? $button ) ) . '</p>';
+			$link = self::link( (array) ( $button['widget'] ?? $button['button'] ?? $button ) );
+			if ( '' !== $link ) {
+				$items[] = $inline ? $link : '<p>' . $link . '</p>';
+			}
 		}
-		return $items;
+		return implode( $inline ? ' ' : '', $items );
+	}
+
+	/** A Hero button group belongs to a particular line. Its settings can
+	 * outlive that line, so expand only markers in ordinary body text. */
+	private static function hero( array $frame ): string {
+		$body = self::text( $frame, 'content' );
+		if ( filter_var( self::text( $frame, 'autop' ), FILTER_VALIDATE_BOOLEAN ) ) {
+			$body = wpautop( $body );
+		}
+		if ( strpos( $body, '[buttons]' ) === false ) {
+			return $body;
+		}
+		$parts  = wp_html_split( $body );
+		$inside = array();
+		$links  = null;
+		foreach ( $parts as $i => $part ) {
+			if ( $i % 2 ) {
+				if ( preg_match( '~^<(/?)(a|button|code|kbd|pre|samp|script|style|textarea)(?:\s|>)~i', $part, $match ) ) {
+					$tag = strtolower( $match[2] );
+					if ( $match[1] === '' ) {
+						$inside[ $tag ] = 1 + ( $inside[ $tag ] ?? 0 );
+					} elseif ( isset( $inside[ $tag ] ) && ! --$inside[ $tag ] ) {
+						unset( $inside[ $tag ] );
+					}
+				}
+			} elseif ( ! $inside && strpos( $part, '[buttons]' ) !== false ) {
+				$links       = $links ?? self::buttons( $frame, true );
+				$parts[ $i ] = str_replace( '[buttons]', $links, $part );
+			}
+		}
+		return implode( '', $parts );
+	}
+
+	private static function background( array $frame ): string {
+		$group  = array_key_exists( 'background', $frame );
+		$source = $group ? $frame['background'] : $frame;
+		$key    = $group ? 'image' : 'background_image';
+		return PortableMedia::bundleImage(
+			array(
+				'image'          => self::text( $source, $key ),
+				'image_fallback' => self::text( $source, $key . '_fallback' ),
+				'size'           => self::text( $source, 'size' ) ?: 'full',
+				'alt'            => self::text( $source, 'alt' ),
+				'url'            => self::text( $source, 'url' ),
+				'new_window'     => self::text( $source, 'new_window' ),
+			)
+		);
 	}
 
 	private static function inner( $data, int $depth ): string {
@@ -163,9 +213,9 @@ final class MissingWidget {
 			case 'SiteOrigin_Widget_Slider_Widget':
 				foreach ( self::entries( $data, 'frames' ) as $frame ) {
 					if ( $class === 'SiteOrigin_Widget_LayoutSlider_Widget' ) {
-						$body .= self::inner( $frame['content'] ?? null, $depth );
+						$body .= self::background( $frame ) . self::inner( $frame['content'] ?? null, $depth );
 					} elseif ( $class === 'SiteOrigin_Widget_Hero_Widget' ) {
-						$body .= self::text( $frame, 'content' ) . self::buttons( $frame );
+						$body .= self::background( $frame ) . self::hero( $frame );
 					} else {
 						foreach ( array( 'foreground_image', 'background_image' ) as $key ) {
 							$image = Portable::widget(

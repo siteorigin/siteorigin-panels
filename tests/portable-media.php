@@ -77,6 +77,80 @@ $expect( false !== strpos( $sound, '/original.mp3' ), 'A nested source replaced 
 $closed = Portable::safe( '<video></video><audio><source src="/sound.mp3"></audio>' );
 $expect( false === strpos( strstr( $closed, '</video>', true ), '/sound.mp3' ), 'An earlier player acquired a sibling URL.' );
 
+// The Hero editor stores the button group separately from its position in the text.
+$heroClass = 'SiteOrigin_Widget_Hero_Widget';
+$frame     = array(
+	'content'    => '<p class="lead">Join [buttons] by Friday.</p>',
+	'buttons'    => array(
+		array(
+			'button' => array(
+				'text' => 'Save $10',
+				'url'  => '#contact',
+			),
+		),
+		array(
+			'widget' => array(
+				'text' => 'See details',
+				'url'  => '[sop_inactive_destination]',
+			),
+		),
+	),
+	'background' => array(
+		'image'          => '0',
+		'image_fallback' => '/beach.jpg',
+		'url'            => '/visit/',
+		'alt'            => 'The bay',
+	),
+);
+$readFrame = static function ( array $values ) use ( $heroClass ) {
+	return Portable::safe( MissingWidget::body( $heroClass, array( 'frames' => array( $values ) ), 0 ) );
+};
+$action    = '<a href="#contact">Save $10</a> See details';
+$hero      = $readFrame( $frame );
+$expect( strpos( $hero, '<p class="lead">Join ' . $action . ' by Friday.</p>' ) !== false && substr_count( $hero, 'Save $10' ) === 1, 'Keep Hero links at the authored position, including a literal price.' );
+$expect( strpos( $hero, 'src="/beach.jpg"' ) !== false && strpos( $hero, 'alt="The bay"' ) !== false && strpos( $hero, 'href="/visit/"' ) !== false, 'A public Hero image and its link disappeared with the widget provider.' );
+$expect( false === strpos( $hero, 'sop_inactive_destination' ) && false === strpos( $hero, 'buttons' ), 'A Hero left its button token or an unresolved target in the copy.' );
+$expect( false === strpos( $readFrame( array( 'content' => 'Coming soon' ) + $frame ), 'Save $10' ), 'Never append buttons from a previous design.' );
+$example = '<code>[buttons]</code><a href="#here">[buttons]</a><span title="[buttons]">Example</span>';
+$expect(
+	$readFrame(
+		array(
+			'content' => $example,
+			'buttons' => $frame['buttons'],
+		)
+	) === Portable::safe( $example ),
+	'A sample, link or attribute was mistaken for a button position.'
+);
+$expect(
+	substr_count(
+		$readFrame(
+			array(
+				'content' => "[buttons]\n\n[buttons]",
+				'autop'   => true,
+			) + $frame
+		),
+		'<p>' . $action . '</p>'
+	) === 2,
+	'Keep separate plain-text button lines.'
+);
+$expect( $readFrame( array( 'content' => 'Before [buttons]after' ) ) === 'Before after', 'An empty button group still left a token.' );
+$expect( strpos( $readFrame( array( 'background_image_fallback' => '/previous.jpg' ) ), '/previous.jpg' ) !== false, 'Read the first-generation flat background fields.' );
+$expect(
+	false === strpos(
+		$readFrame(
+			array(
+				'background_image_fallback' => '/previous.jpg',
+				'background'                => array(),
+			)
+		),
+		'/previous.jpg'
+	),
+	'Do not restore a replaced background.'
+);
+if ( ! function_exists( 'siteorigin_widgets_render_fallback' ) ) {
+	$expect( $hero === Portable::widget( $heroClass, array( 'frames' => array( $frame ) ) ), 'A missing Hero must share the same public representation throughout Page Builder.' );
+}
+
 $video = Portable::widget(
 	'WP_Widget_Media_Video',
 	array(
@@ -336,6 +410,9 @@ try {
 	$historic = Portable::widget( $originalClass, $originalGallery );
 	$expect( false === strpos( $historic, 'lagoon' ) && false !== strpos( $historic, 'Alt beach' ), 'The original Page Builder gallery must use the same attachment rules.' );
 	$expect( PortableMedia::restricted( $two ) && ! PortableMedia::restricted( $one ) && ! PortableMedia::restricted( 0 ) && ! PortableMedia::restricted( 'https://example.org/the-sea.jpg' ), 'Only a known restricted media ID blocks an external fallback.' );
+	$frame['background']['image'] = $two;
+	$privateFrame                 = $readFrame( $frame );
+	$expect( strpos( $privateFrame, 'Save $10' ) !== false && false === strpos( $privateFrame, 'beach.jpg' ) && false === strpos( $privateFrame, 'The bay' ), 'Keep the text and skip a restricted Hero image and its cached URL.' );
 	$parent = wp_insert_post(
 		array(
 			'post_title'    => 'Staff itinerary',
