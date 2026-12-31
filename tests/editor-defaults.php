@@ -59,6 +59,20 @@ try {
 		return $schema;
 	};
 	add_filter( 'widget_media_gallery_instance_schema', $gallery );
+	$units        = array();
+	$measurements = static function ( $available ) use ( &$units ) {
+		$units = $available;
+		return array(
+			5           => 'cm',
+			9           => 'lh',
+			'custom'    => 'cqi',
+			'ratio'     => '%',
+			'duplicate' => 'cm',
+			'invalid'   => '3px',
+			'bad'       => array(),
+		);
+	};
+	add_filter( 'siteorigin_panels_style_get_measurements_list', $measurements );
 	$calls = 0;
 	$extra = static function () use ( &$calls ) {
 		++$calls;
@@ -68,10 +82,13 @@ try {
 		Editor::enqueue();
 	} finally {
 		remove_action( 'in_widget_form', $extra );
+		remove_filter( 'siteorigin_panels_style_get_measurements_list', $measurements );
 		remove_filter( 'widget_media_gallery_instance_schema', $gallery );
 		remove_filter( 'siteorigin_panels_editor_config', $observe, PHP_INT_MAX );
 	}
 	$expect( $calls === 0, 'The catalog should not initialize every widget extension.' );
+	$expect( ! array_diff( array( 'px', '%', 'cm', 'rem', 'dvh', 'cqw' ), $units ), 'The editor must use the registered measurement units.' );
+	$expect( $settings['measurements'] === array( 'cm', 'lh', 'cqi', '%' ), 'Custom units should keep their order and omit invalid or repeated values.' );
 	$endpoint = $settings['widgetExtensionAjax'] ?? ( $settings['widgetFormAjax'] ?? array() );
 	$expect( ( $endpoint['url'] ?? '' ) === admin_url( 'admin-ajax.php' ) && wp_verify_nonce( $endpoint['nonce'] ?? '', 'siteorigin-widget-input' ), 'Additional native fields have no checked admin endpoint.' );
 	$media = (array) $settings['mediaWidgets'];

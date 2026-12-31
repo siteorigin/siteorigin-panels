@@ -116,6 +116,7 @@ export type Config = {
 	historicWidgets?: Record<string, string>;
 	styles: Record<Scope, Record<string, StyleField>>;
 	styleGroups: Record<Scope, Record<string, Group>>;
+	measurements?: string[];
 	rowColors: Record<
 		string,
 		| string

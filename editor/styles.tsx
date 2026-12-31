@@ -104,7 +104,7 @@ function Color({
 	);
 }
 
-const units = ['px', '%', 'em', 'rem', 'vw', 'vh', 'vmin', 'vmax', 'ch', 'pt'];
+const defaultUnits = ['px', '%', 'em', 'rem', 'vw', 'vh', 'vmin', 'vmax', 'ch', 'pt'];
 function Measure({
 	value,
 	set,
@@ -116,23 +116,25 @@ function Measure({
 	label: string;
 	multiple?: boolean;
 }) {
+	const units = config.measurements ?? defaultUnits;
 	const values = value.trim().split(/\s+/);
-	const suffix = value.trim().match(/[A-Za-z%]+$/)?.[0] || 'px';
 	const simple = values.every((x) => !x || /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[a-z]+|%)?$/i.test(x));
+	const suffix = simple ? value.trim().match(/[A-Za-z%]+$/)?.[0] : undefined;
+	const [unit, setUnit] = useState(units[0] ?? '');
+	const editedFrom = wp.element.useRef<string | null>(null);
 	function changeUnit(next: string) {
 		if (!simple || !value.trim()) return;
 		set(values.map((x) => x.replace(/[a-z%]*$/i, next)).join(' '));
 	}
-	const [unit, setUnit] = useState(suffix);
 	function addUnits() {
-		if (simple && values.some((x) => x !== '' && Number.isFinite(Number(x))))
-			set(
-				values
-					.map((x) =>
-						Number.isFinite(Number(x)) && x !== '' && x !== '0' ? x + unit : x,
-					)
-					.join(' '),
-			);
+		// Merely tabbing through a field must not reformat saved spacing or a numeric zero.
+		const original = editedFrom.current;
+		editedFrom.current = null;
+		if (original === null || original === value || !simple || !unit) return;
+		const next = value.replace(/\S+/g, (x) =>
+			Number.isFinite(Number(x)) && Number(x) !== 0 ? x + unit : x,
+		);
+		if (next !== value) set(next);
 	}
 	return (
 		<span className="sop-measure">
@@ -141,18 +143,27 @@ function Measure({
 				placeholder={multiple ? '0px 0px' : '0px'}
 				value={value}
 				aria-label={label}
-				onChange={(e) => set(e.target.value)}
+				onChange={(e) => {
+					editedFrom.current ??= value;
+					if (suffix && units.includes(suffix)) setUnit(suffix);
+					set(e.target.value);
+				}}
 				onBlur={addUnits}
 			/>
 			<select
-				value={units.includes(suffix) && /[A-Za-z%]$/.test(value.trim()) ? suffix : unit}
+				value={suffix ?? unit}
 				aria-label={sprintf(wp.i18n.__('%s unit', 'siteorigin-panels'), label)}
 				onChange={(e) => {
 					setUnit(e.target.value);
 					changeUnit(e.target.value);
 				}}
-				disabled={!simple}
+				disabled={!simple || units.length === 0}
 			>
+				{suffix && !units.includes(suffix) && (
+					<option value={suffix} disabled>
+						{suffix}
+					</option>
+				)}
 				{units.map((u) => (
 					<option key={u} value={u}>
 						{u}

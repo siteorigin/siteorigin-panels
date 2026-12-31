@@ -294,6 +294,7 @@ final class Editor {
 			'styles'                => $styles,
 			'styleFormTypes'        => StyleFields::formTypes( $styles ),
 			'styleGroups'           => $groups,
+			'measurements'          => self::measurements(),
 			'rowColors'             => self::colors(),
 			'contextualActions'     => $actions,
 			'settings'              => self::settings( $post ),
@@ -511,6 +512,17 @@ final class Editor {
 		}
 		uasort( $filtered, array( Admin::single(), 'widgets_sorter' ) );
 		return $filtered;
+	}
+
+	/** Retain the order chosen by style filters, including the default unit. */
+	private static function measurements(): array {
+		$items = array();
+		foreach ( StyleFields::single()->measurements_list() as $unit ) {
+			if ( is_string( $unit ) && preg_match( '/^(?:[a-z]+|%)\z/i', $unit ) && ! in_array( $unit, $items, true ) ) {
+				$items[] = $unit;
+			}
+		}
+		return $items;
 	}
 
 	public static function colors(): array {

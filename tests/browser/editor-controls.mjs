@@ -1993,6 +1993,91 @@ test(
 
 for (const mode of ['Classic', 'Gutenberg'])
 	test(
+		mode + ' measurements keep legacy values and use the filtered units only on edit',
+		{ skip, timeout: 60000 },
+		async (t) => {
+			const page = await session(t);
+			const block = mode === 'Gutenberg';
+			const board = block ? await gutenberg(page) : await draft(page);
+			const style = {
+				padding: '12  9 3 0',
+				gutter: 0,
+				bottom_margin: '1.5cm',
+				tablet_padding: '0 -1.5dvh',
+				mobile_padding: '4q',
+			};
+			const source = {
+				grids: [{ cells: 2, style }],
+				grid_cells: [
+					{ grid: 0, weight: 0.5 },
+					{ grid: 0, weight: 0.5 },
+				],
+				widgets: [],
+			};
+			if (block) {
+				await insert(page, { panelsData: source });
+				await board.waitFor();
+				const edit = board.locator('.sop-preview-edit');
+				if (await edit.count()) await edit.click();
+			} else await page.evaluate((data) => window.soPanelsBuilderView.setData(data), source);
+			const read = async () =>
+				block ? (await getBlocks(page))[0].attributes.panelsData : layout(page);
+			const modal = dialog(page);
+			async function open() {
+				await control(board, 'Styles for Row 1').click();
+				await modal.getByRole('searchbox').first().fill('layout');
+			}
+			const measure = (field) =>
+				modal.locator('[data-so-style-field="' + field + '"] .sop-measure');
+			const unit = (field) => measure(field).locator('select');
+			const before = await read();
+			await page.evaluate(() => {
+				window.changes = 0;
+				wp.hooks.addAction(
+					'siteorigin.panels.changed',
+					'editor-test/measurements',
+					() => window.changes++,
+				);
+			});
+			await open();
+			assert.equal(await unit('bottom_margin').inputValue(), 'cm');
+			assert.equal(await unit('tablet_padding').inputValue(), 'dvh');
+			assert.equal(await unit('mobile_padding').inputValue(), 'q');
+			for (const key of Object.keys(style)) await measure(key).locator('input').press('Tab');
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			assert.deepEqual(await read(), before);
+			assert.equal(await page.evaluate(() => window.changes), 0);
+
+			// Reopen after a theme changes the available choices. Old units stay visible.
+			await page.evaluate(() => {
+				window.SiteOriginPanelsConfig.measurements = ['rem', 'cqi', '%'];
+			});
+			await open();
+			assert.deepEqual(await unit('padding').locator('option').allTextContents(), [
+				'rem',
+				'cqi',
+				'%',
+			]);
+			assert.equal(await unit('bottom_margin').inputValue(), 'cm');
+			const field = measure('padding').locator('input');
+			await field.fill('8 0 -2.25 3');
+			await field.press('Tab');
+			assert.equal(await field.inputValue(), '8rem 0 -2.25rem 3rem');
+			await unit('padding').selectOption('cqi');
+			await apply(page);
+			await modal.waitFor({ state: 'hidden' });
+			assert.deepEqual((await read()).grids[0].style, {
+				...style,
+				padding: '8cqi 0cqi -2.25cqi 3cqi',
+			});
+			await control(board, 'Undo').click();
+			assert.deepEqual(await read(), before);
+		},
+	);
+
+for (const mode of ['Classic', 'Gutenberg'])
+	test(
 		mode +
 			' keeps untouched row metadata and protects pending column edits from an accidental close',
 		{ skip, timeout: 75000 },
