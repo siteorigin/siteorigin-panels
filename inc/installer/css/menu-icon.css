@@ -1,0 +1,6 @@
+/* WordPress already printed the installer menu when it replaced this plugin. */
+#adminmenu li.toplevel_page_siteorigin .wp-menu-image.svg,
+#adminmenu #toplevel_page_admin-page-siteorigin-installer .wp-menu-image.svg {
+	background-position: center;
+	background-size: 20px 20px;
+}

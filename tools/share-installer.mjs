@@ -5,10 +5,11 @@
  */
 import { strict as assert } from 'node:assert';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const source = fileURLToPath(new URL('../src/Installer', import.meta.url));
+const bridge = fileURLToPath(new URL('../inc/installer', import.meta.url));
 const args = process.argv.slice(2);
 const write = args[0] === '--write';
 if (write) args.shift();
@@ -29,5 +30,17 @@ for (const path of args) {
 		if (write) writeFileSync(target, text);
 		assert.ok(readFileSync(target, 'utf8') === text, target + ' differs from the shared code');
 	}
-	console.log(domain + ' includes the same installer with its own text domain.');
+	const prefix = domain === 'so-widgets-bundle' ? 'base/inc/installer' : 'inc/installer';
+	for (const file of ['css/menu-icon.css', 'css/notices.css', 'js/notices.js']) {
+		const text = readFileSync(join(bridge, file));
+		const target = join(root, prefix, file);
+		if (write) {
+			mkdirSync(dirname(target), { recursive: true });
+			writeFileSync(target, text);
+		}
+		assert.ok(readFileSync(target).equals(text), target + ' differs from the shared asset');
+	}
+	console.log(
+		domain + ' includes the same installer and update assets with its own text domain.',
+	);
 }

@@ -13,6 +13,12 @@ node tools/share-installer.mjs ../so-widgets-bundle ../siteorigin-premium
 
 Review each diff and regenerate each translation catalog. The generated modules use the text domain of their host. Each release archive includes local PHP files, so users can disable or remove any of the other hosts.
 
+### Replacing a plugin through WordPress
+
+WordPress loads the active plugins before replacing a directory. Its upgrade response can still include links from the previous Installer. Three small, newly authored files live at the exact URLs that response may request. The sharing tool checks those files as well, including Widgets Bundle’s extra `base/` directory. Only the outgoing screen requests them. The new dashboard keeps its ordinary server-side form.
+
+On an isolated site, leave the Installer notice visible and use Upload Plugin to replace an active release. Check the menu and notice on the confirmation screen, including keyboard dismissal, then reload the dashboard to confirm the preference persisted. Repeat with each plugin as the only host.
+
 ## Checking the admin screen
 
 On a disposable site, run `wp eval-file tests/installer/wordpress.php --user=operator --context=admin` as a local administrator. Test the hosts individually and together. Repeat on a managed installation that forbids file modifications. Check the visibility setting, the `siteorigin_add_installer` filter and links to `admin.php?page=siteorigin-installer&highlight=so-widgets-bundle`.

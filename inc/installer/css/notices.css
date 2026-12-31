@@ -1,0 +1,36 @@
+/* Only the previous installer's update screen requests this sheet. */
+#siteorigin-installer-notice.notice {
+	position: relative;
+	padding-inline-end: 44px;
+}
+
+#siteorigin-installer-notice .siteorigin-notice-dismiss:not([type='submit']) {
+	position: absolute;
+	inset-block-start: 2px;
+	inset-inline-end: 2px;
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	width: 36px;
+	height: 36px;
+	border: 0;
+	padding: 0;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	text-decoration: none;
+}
+
+#siteorigin-installer-notice .siteorigin-notice-dismiss:empty::before {
+	content: '\00d7';
+	font: 24px/1 sans-serif;
+}
+
+#siteorigin-installer-notice .siteorigin-notice-dismiss:focus-visible {
+	outline: 2px solid currentColor;
+}
+
+#siteorigin-installer-notice .siteorigin-notice-dismiss:disabled {
+	opacity: 0.6;
+	cursor: progress;
+}
