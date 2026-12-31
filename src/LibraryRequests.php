@@ -231,7 +231,13 @@ trait LibraryRequests {
 	public function action_get_prebuilt_layout() {
 		$id     = self::authorize();
 		$source = self::field( 'type' );
-		$layout = $this->select( $source, self::field( 'lid' ), $id, true );
+		$lid    = self::field( 'lid' );
+		// Early Premium Custom Layouts sent the editor context here.
+		// Resolve only a post ID, then use the normal type and edit checks.
+		if ( 'editor_attached' === $source && Layout::positiveInt( $lid ) ) {
+			$source = 'clone_' . get_post_type( (int) $lid );
+		}
+		$layout = $this->select( $source, $lid, $id, true );
 		self::respond( $layout );
 		wp_send_json_success( $layout );
 	}

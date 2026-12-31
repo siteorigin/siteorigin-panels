@@ -339,6 +339,62 @@ try {
 	)->get_data()['panelsData'];
 	$expect( ! isset( $clone['widgets'][0]['_sow_form_timestamp'] ) && $clone['widgets'][0]['text'] === 'Next Thursday', 'Copies omit stale edit timestamps' );
 	$expect( get_post_meta( $ids[0], 'panels_data', true ) === $doc, 'Cloning never updates the source' );
+	// Premium 1.74's original Custom Layouts importer passes the builder
+	// context instead of a post type. It expects the layout itself as data.
+	$attached = static function ( $reference, $extra = array() ) use ( $library, $finish, $sent ) {
+		$original = $_REQUEST;
+		$_REQUEST = $extra + array(
+			'type'         => 'editor_attached',
+			'lid'          => $reference,
+			'_panelsnonce' => wp_create_nonce( 'panels_action' ),
+		);
+		add_filter( 'wp_doing_ajax', '__return_true', 100 );
+		add_filter( 'wp_die_ajax_handler', $finish, 100 );
+		ob_start();
+		try {
+			$library->action_get_prebuilt_layout();
+			throw new RuntimeException( 'Missing importer response.' );
+		} catch ( RuntimeException $stop ) {
+			if ( $stop !== $sent ) {
+				throw $stop;
+			}
+			return json_decode( ob_get_contents() );
+		} finally {
+			ob_end_clean();
+			$_REQUEST = $original;
+			remove_filter( 'wp_die_ajax_handler', $finish, 100 );
+			remove_filter( 'wp_doing_ajax', '__return_true', 100 );
+		}
+	};
+	$private  = wp_insert_post( array( 'post_status' => 'private' ) + $draft );
+	$ids[]    = $private;
+	update_post_meta( $private, 'panels_data', wp_slash( $doc ) );
+	$lid  = (string) $private;
+	$copy = $attached( $lid );
+	$expect( $copy->success && wp_json_encode( $copy->data ) === wp_json_encode( $clone ), 'An editable private page must import through the original Custom Layouts control.' );
+	$expect( get_post_meta( $private, 'panels_data', true ) === $doc, 'The importer cannot change the private page.' );
+	foreach ( array( '', '0', $lid . ':0', $lid . '.0', $lid . 'x', $tooBig, array( $lid ), (string) $ids[2] ) as $bad ) {
+		$rejected = $attached( $bad );
+		$expect( $rejected->success === false && ! isset( $rejected->data->widgets ), 'Only an unambiguous page ID can load a layout.' );
+	}
+	$expect( false === $attached( $lid, array( 'type' => 'unknown' ) )->success, 'Other source names cannot become post lookups.' );
+	$expect( is_wp_error( $library->item( 'editor_attached', $lid ) ), 'The compatibility spelling is private to the AJAX importer.' );
+	$prohibit = static function ( $caps, $name, $user, $args ) use ( $private ) {
+		return $name === 'edit_post' && (int) ( $args[0] ?? 0 ) === $private ? array( 'do_not_allow' ) : $caps;
+	};
+	add_filter( 'map_meta_cap', $prohibit, 60, 4 );
+	try {
+		$expect( ! $attached( $lid )->success, 'Import still requires source editing access.' );
+		$expect( ! $attached( (string) $target, array( 'postId' => $lid ) )->success, 'Check access to the target when provided.' );
+	} finally {
+		remove_filter( 'map_meta_cap', $prohibit, 60 );
+	}
+	add_filter( 'siteorigin_panels_library_post_types', '__return_empty_array', 1000 );
+	try {
+		$expect( ! $attached( $lid )->success, 'A disabled library post type stays unavailable.' );
+	} finally {
+		remove_filter( 'siteorigin_panels_library_post_types', '__return_empty_array', 1000 );
+	}
 	$expect(
 		$api(
 			'/item',

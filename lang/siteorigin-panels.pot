@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T07:44:01+00:00\n"
+"POT-Creation-Date: 2026-12-31T07:52:05+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1493,7 +1493,7 @@ msgid "The imported widget has too many nested fields."
 msgstr ""
 
 #: src/LibraryRequests.php:142
-#: src/LibraryRequests.php:253
+#: src/LibraryRequests.php:259
 msgid "The selected layout exceeds the size limit."
 msgstr ""
 
@@ -1502,11 +1502,11 @@ msgstr ""
 msgid "You cannot edit this layout."
 msgstr ""
 
-#: src/LibraryRequests.php:250
+#: src/LibraryRequests.php:256
 msgid "Choose a layout export to import."
 msgstr ""
 
-#: src/LibraryRequests.php:274
+#: src/LibraryRequests.php:280
 msgid "Choose a complete layout to export."
 msgstr ""
 
