@@ -116,6 +116,7 @@ try {
 		'admin',
 		'assets',
 		'editor',
+		'inc/installer',
 		'lang',
 		'src',
 		'tests',
