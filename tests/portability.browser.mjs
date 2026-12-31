@@ -24,6 +24,7 @@ const cli = (...args) =>
 	).trim();
 const panels = 'siteorigin-panels';
 const bundle = 'so-widgets-bundle';
+const premium = 'siteorigin-premium';
 const matrix = [
 	[true, true],
 	[true, false],
@@ -59,7 +60,7 @@ const labels = [
 ];
 
 test(
-	'Classic and block content remain readable in all four activation states',
+	'Classic and block content remain readable in every available plugin combination',
 	{ skip, timeout: 150000 },
 	async (t) => {
 		const expected = new URL(WP_BASE_URL);
@@ -74,22 +75,32 @@ test(
 		assert.equal(cli('eval', 'echo wp_get_environment_type();'), 'local');
 		assert.equal(cli('eval', 'echo (int) is_multisite();'), '0');
 		for (const slug of [panels, bundle]) cli('plugin', 'is-active', slug);
+		const paid = cli('plugin', 'list', '--status=active', '--skip-update-check', '--field=name')
+			.split(/\s+/)
+			.includes(premium);
+		const combinations = (paid ? [false, true] : [false]).flatMap((pr) =>
+			matrix.map(([pb, wb]) => ({ pb, wb, pr })),
+		);
 		const fixture = fileURLToPath(new URL('./browser/portable.php', import.meta.url));
 		const trace = randomUUID();
 		const { pages, article, archive } = JSON.parse(cli('eval-file', fixture, trace));
-		const flags = [true, true];
+		const flags = [true, true, paid];
 		const setActive = (column, enabled) => {
 			if (flags[column] === enabled) return;
-			cli('plugin', enabled ? 'activate' : 'deactivate', column ? bundle : panels);
+			cli('plugin', enabled ? 'activate' : 'deactivate', [panels, bundle, premium][column]);
 			flags[column] = enabled;
 		};
 		t.after(() => {
 			setActive(0, true);
 			setActive(1, true);
+			setActive(2, paid);
 			for (const { id } of pages) cli('post', 'delete', String(id), '--force');
 			cli('post', 'delete', String(article), '--force');
 		});
 		assert.equal(pages.length, 2);
+		const saved = () =>
+			pages.map(({ id }) => cli('post', 'get', String(id), '--field=post_content'));
+		const original = saved();
 		assert.equal(new URL(archive).origin, expected.origin);
 		const browser = await engine.launch();
 		t.after(() => browser.close());
@@ -100,15 +111,24 @@ test(
 				: route.abort(),
 		);
 		const missing = [];
-		for (const [pb, wb] of matrix) {
+		for (const { pb, wb, pr } of combinations) {
+			setActive(2, pr);
 			setActive(0, pb);
 			setActive(1, wb);
 			for (const { id, url } of pages) {
+				const state = JSON.stringify({ pb, wb, pr, id });
 				assert.equal(new URL(url).origin, expected.origin);
 				const response = await tab.goto(url, { waitUntil: 'domcontentloaded' });
 				assert.equal(response.status(), 200);
 				const content = tab.locator('main').first();
 				if (!pb) {
+					assert.equal(
+						await content
+							.locator('.so-content-row > .so-content-column img[alt="Trail marker"]')
+							.count(),
+						1,
+						'The saved image needs a responsive column in ' + state,
+					);
 					const sizing = await content
 						.locator('img[alt="Trail marker"]')
 						.evaluate(async (image) => {
@@ -134,7 +154,7 @@ test(
 					assert.equal(
 						await content.locator('a[href$="' + link + '"]').count(),
 						1,
-						'Expected one nested link ' + JSON.stringify({ pb, wb, id, link }),
+						'Expected one nested link ' + link + ' in ' + state,
 					);
 				}
 				assert.equal(await content.locator('a[href$="/crew/"]').count(), 0);
@@ -157,11 +177,16 @@ test(
 						);
 					assert.ok(
 						links.includes(new URL(archive).href),
-						'Missing link to the posts archive',
+						'Missing link to the posts archive in ' + state,
+					);
+					assert.ok(
+						text.includes('Ask the guide') &&
+							text.includes('The contact form is currently unavailable.'),
+						'Missing contact fallback in ' + state,
 					);
 				}
 				for (const label of labels) {
-					if (!text.includes(label)) missing.push({ pb, wb, id, label });
+					if (!text.includes(label)) missing.push({ pb, wb, pr, id, label });
 				}
 				assert.ok(
 					!text.includes('staff-only@example.test'),
@@ -187,7 +212,7 @@ test(
 					);
 					for (const link of ['/guide/', '/plan/']) {
 						if (!(await content.locator('a[href$="' + link + '"]').count()))
-							missing.push({ pb, wb, id, link });
+							missing.push({ pb, wb, pr, id, link });
 					}
 					const visible = await content.innerText();
 					for (const sentence of [
@@ -196,7 +221,7 @@ test(
 						'Bring binoculars.',
 					]) {
 						if (!visible.includes(sentence))
-							missing.push({ pb, wb, id, hidden: sentence });
+							missing.push({ pb, wb, pr, id, hidden: sentence });
 					}
 				}
 			}
@@ -212,5 +237,10 @@ test(
 			assert.ok(text.includes('Low water ' + trace));
 			assert.ok(!text.includes('High water ' + trace));
 		}
+		assert.deepEqual(
+			saved(),
+			original,
+			'Toggling plugins or reading pages changed the saved content.',
+		);
 	},
 );
