@@ -215,6 +215,7 @@ This record links older commits on the develop branch to observable behavior in 
 | `9f40e942`, `96b858b5` | Layout excerpts use text from the first two rows and honor More inside a text widget. Find the cut before dropping conditional text. Preserve both sides for a full post and let a theme replace the public link. | `tests/excerpts.php` |
 | Premium `f252098a`, `a235841c`, `0355a307` | Login and role checks depend on exact attribute values. In mixed upgrades, match the original access decisions when a theme escapes a label or a typographic filter changes the quotation marks. Respect independent shortcode providers. | `tests/access/labels.php` |
 | `4a83cf28`, `468badd9`, `6bb842b9` | WooCommerce 11 can set the shop page as the queried object on an archive. Keep its first description styled once, skip unused rules on searches and later pages, and flush layouts discovered after the head in the footer. | `tests/shop/styles.php`, `tests/layout-hooks.php` |
+| 4a83cf28, 91625df1, 7f49db66 | The first product archive can show the shop layout while a different product occupies the loop. Compare the two style modes at the archive URL. Plain shop page URLs redirect and drop the signed preview query. Skip search results and later pages. | [Archive styles](../tests/shop/styles.php), [private style comparison](../tests/css-preview.browser.mjs) |
 
 ## Reviewing changes
 

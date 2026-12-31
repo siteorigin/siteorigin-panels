@@ -19,7 +19,7 @@ class Shop {
 	}
 
 	/** Search and paginated results can use the same queried page as the shop. */
-	private static function cardId(): int {
+	public static function catalogPageId(): int {
 		if ( ! did_action( 'init' ) || ! function_exists( 'is_shop' ) || is_search() || is_paged() || absint( get_query_var( 'paged' ) ) > 1 ||
 			( isset( $_GET['product-page'] ) && 1 !== absint( $_GET['product-page'] ) ) ) {
 			return 0;
@@ -41,13 +41,13 @@ class Shop {
 
 	/** Stop before WooCommerce asks WordPress to run the excerpt filters. */
 	public function enableSharing( $enabled ) {
-		$id = $enabled ? self::cardId() : 0;
+		$id = $enabled ? self::catalogPageId() : 0;
 		return $id && ! self::shareable( $id ) ? false : $enabled;
 	}
 
 	/** A provider may supply its own tags or re-enable a disabled card. */
 	public function sharingTags( $tags, $context = null ) {
-		if ( ! $tags || ! $context instanceof \WP_Post || (int) $context->ID !== self::cardId() ) {
+		if ( ! $tags || ! $context instanceof \WP_Post || (int) $context->ID !== self::catalogPageId() ) {
 			return $tags;
 		}
 		return self::shareable( (int) $context->ID ) ? $tags : array();

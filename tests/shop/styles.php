@@ -2,10 +2,17 @@
 /** WooCommerce 11 uses the shop page as the queried object, including on product searches. */
 use SiteOrigin\Panels\BlockStyles;
 use SiteOrigin\Panels\Blocks;
+use SiteOrigin\Panels\CssPreview;
 use SiteOrigin\Panels\Plugin;
 use SiteOrigin\Panels\Settings;
 
 return static function ( int $id, WP_Query $query, callable $body, callable $expect ) {
+	require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
+	$comparison = static function () {
+		$bar = new WP_Admin_Bar();
+		CssPreview::toolbar( $bar );
+		return $bar->get_node( 'so-css-preview' )->href ?? '';
+	};
 	$original   = $query->queried_object;
 	$originalId = $query->queried_object_id;
 	$current    = $GLOBALS['post'];
@@ -28,6 +35,7 @@ return static function ( int $id, WP_Query $query, callable $body, callable $exp
 		foreach ( array( 'page two', 'search' ) as $view ) {
 			$query->set( 'paged', $view === 'page two' ? 2 : 0 );
 			$query->is_search = $view === 'search';
+			$expect( '' === $comparison(), 'Do not send a comparison on ' . $view . ' back to page one.' );
 			$expect( strpos( $body(), 'The coastal market' ) === false, 'The product loop omits the description on ' . $view );
 			Plugin::single()->generate_post_css();
 			$expect( '' === $renderer->print_inline_css( true ), 'No shop page sheet when WooCommerce omits its description on ' . $view );
@@ -36,6 +44,17 @@ return static function ( int $id, WP_Query $query, callable $body, callable $exp
 		}
 		$query->is_search = false;
 		$query->set( 'paged', 1 );
+		$link = $comparison();
+		$expect( $link && get_post_type_archive_link( 'product' ) === remove_query_arg( array( CssPreview::KEY, CssPreview::NONCE ), $link ), 'The style comparison must address the product archive even after the loop has selected another post.' );
+		$external = static function () {
+			return 'https://example.invalid/catalog/';
+		};
+		add_filter( 'post_type_archive_link', $external, 100 );
+		try {
+			$expect( '' === $comparison(), 'Do not add the private comparison token to an external catalog link.' );
+		} finally {
+			remove_filter( 'post_type_archive_link', $external, 100 );
+		}
 		Plugin::single()->generate_post_css();
 		$expect( false !== strpos( $renderer->pending_css(), '/* Layout ' . $id . ' */' ), 'The first archive page still gets its own early layout styles.' );
 		$expect( false !== strpos( $body(), 'The coastal market' ), 'The shop layout must still render with a different product in the global loop.' );

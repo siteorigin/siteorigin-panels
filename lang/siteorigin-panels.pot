@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T06:02:53+00:00\n"
+"POT-Creation-Date: 2026-12-31T06:23:34+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -665,49 +665,49 @@ msgstr ""
 msgid "Classic keeps the layout and widget styles used before the upgrade. Modern uses CSS Grid. You can switch back here at any time without changing your pages."
 msgstr ""
 
-#: src/CssPreview.php:90
+#: src/CssPreview.php:99
 msgid "Preview Classic"
 msgstr ""
 
-#: src/CssPreview.php:90
+#: src/CssPreview.php:99
 msgid "Preview Modern"
 msgstr ""
 
-#: src/CssPreview.php:93
+#: src/CssPreview.php:102
 msgid "Preview the home page here, or use the toolbar on any page. Only you see the preview."
 msgstr ""
 
-#: src/CssPreview.php:108
+#: src/CssPreview.php:121
 msgid "Preview Modern styles"
 msgstr ""
 
-#: src/CssPreview.php:108
+#: src/CssPreview.php:121
 msgid "Preview Classic styles"
 msgstr ""
 
-#: src/CssPreview.php:122
+#: src/CssPreview.php:135
 msgid "SiteOrigin style preview"
 msgstr ""
 
 #. translators: %s is the name of the style being previewed.
-#: src/CssPreview.php:124
+#: src/CssPreview.php:137
 #, php-format
 msgid "Private preview of %s styles"
 msgstr ""
 
-#: src/CssPreview.php:126
+#: src/CssPreview.php:139
 msgid "Compare Classic"
 msgstr ""
 
-#: src/CssPreview.php:126
+#: src/CssPreview.php:139
 msgid "Compare Modern"
 msgstr ""
 
-#: src/CssPreview.php:128
+#: src/CssPreview.php:141
 msgid "Style settings"
 msgstr ""
 
-#: src/CssPreview.php:129
+#: src/CssPreview.php:142
 msgid "Exit preview"
 msgstr ""
 

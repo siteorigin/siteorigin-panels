@@ -60,7 +60,16 @@ final class CssPreview {
 				return $url;
 			}
 		}
-		return home_url( '/' );
+		if ( is_front_page() ) {
+			return home_url( '/' );
+		}
+		if ( is_post_type_archive( 'product' ) && Shop::catalogPageId() ) {
+			// WooCommerce redirects a plain shop page permalink to the product
+			// archive and drops the signed parameters along the way.
+			$archive = get_post_type_archive_link( 'product' );
+			return is_string( $archive ) ? $archive : '';
+		}
+		return '';
 	}
 
 	public static function url( string $mode, string $url ): string {
@@ -95,11 +104,15 @@ final class CssPreview {
 	}
 
 	public static function toolbar( $bar ) {
-		if ( is_admin() || self::mode() || ! current_user_can( 'manage_options' ) || ( ! is_singular() && ! is_front_page() ) || is_preview() ) {
+		if ( is_admin() || self::mode() || ! current_user_can( 'manage_options' ) || is_preview() ) {
+			return;
+		}
+		$page = self::page();
+		if ( $page === '' ) {
 			return;
 		}
 		$next = CssMode::current() === 'legacy' ? 'modern' : 'legacy';
-		$link = self::url( $next, self::page() );
+		$link = self::url( $next, $page );
 		if ( $link ) {
 			$bar->add_node(
 				array(
@@ -117,7 +130,7 @@ final class CssPreview {
 		if ( ! $mode || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$page  = self::page();
+		$page  = self::page() ?: home_url( '/' );
 		$other = $mode === 'modern' ? 'legacy' : 'modern';
 		echo '<nav id="so-css-preview" aria-label="', esc_attr__( 'SiteOrigin style preview', 'siteorigin-panels' ), '">';
 		/* translators: %s is the name of the style being previewed. */
