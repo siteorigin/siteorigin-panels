@@ -67,12 +67,25 @@ final class LoopQuery {
 		);
 	}
 
+	/** Only recognize HTML escaping between query arguments. Do not decode the values twice. */
+	public static function parameters( string $input ): array {
+		$input = ltrim( $input, " \t\r\n?" );
+		if ( false !== strpos( $input, '&amp;' ) ) {
+			// PHP-style bracket groups occur in selected IDs and nested tax and meta queries.
+			$input = preg_replace( '/&amp;(?=[\w-]+(?:(?:%5b|\[)[\w-]*(?:%5d|\])){0,12}=)/i', '&', $input );
+		}
+		return wp_parse_args( $input );
+	}
+
 	public static function settings( $input ): array {
 		if ( is_string( $input ) && substr( ltrim( $input ), 0, 1 ) === '{' ) {
 			$decoded = json_decode( $input, true );
 			return is_array( $decoded ) ? $decoded : array();
 		}
-		return is_array( $input ) || is_string( $input ) ? wp_parse_args( $input ) : array();
+		if ( is_string( $input ) ) {
+			return self::parameters( $input );
+		}
+		return is_array( $input ) ? wp_parse_args( $input ) : array();
 	}
 
 	public static function selector( array $instance ): array {

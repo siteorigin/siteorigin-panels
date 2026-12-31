@@ -40,7 +40,7 @@ const known = new Set([
 	'fields',
 ]);
 
-type Piece = { raw: string; key?: string; index?: string; value?: string };
+type Piece = { raw: string; separator: string; key?: string; index?: string; value?: string };
 type Source = {
 	data: Data;
 	kind: 'object' | 'json' | 'query' | 'opaque';
@@ -68,9 +68,14 @@ function parse(raw: unknown): Source {
 	const text = raw.slice(prefix.length);
 	const data: Data = {};
 	const pieces: Piece[] = [];
-	for (const part of text ? text.split('&') : []) {
+	for (const original of text ? text.split('&') : []) {
+		// WordPress can escape a separator when saving block attributes. Keep
+		// each separator so an edit never re-encodes adjacent extension fields.
+		const escaped =
+			pieces.length > 0 && /^amp;[\w-]+(?:(?:%5b|\[)[\w-]*(?:%5d|\])){0,12}=/i.test(original);
+		const part = escaped ? original.slice(4) : original;
 		const [name = '', value = ''] = new URLSearchParams(part).entries().next().value || [];
-		const piece: Piece = { raw: part };
+		const piece: Piece = { raw: part, separator: escaped ? '&amp;' : pieces.length ? '&' : '' };
 		pieces.push(piece);
 		const key = name.split('[')[0];
 		if (!known.has(key) && key !== 'additional') continue;
@@ -114,7 +119,7 @@ function patch(source: Source, key: string, input: unknown): unknown {
 	if (source.kind === 'query') {
 		const pieces = source.pieces || [];
 		const index = pieces.findIndex((item) => item.key === key);
-		const others = pieces.filter((item) => item.key !== key).map((item) => item.raw);
+		const others = pieces.filter((item) => item.key !== key);
 		if (!empty) {
 			const encode = (name: string, item: unknown) =>
 				new URLSearchParams([[name, string(item)]]).toString();
@@ -122,9 +127,17 @@ function patch(source: Source, key: string, input: unknown): unknown {
 			const entries = Array.isArray(value)
 				? value.map((v, i) => encode(key + '[' + (indexed === '' ? '' : i) + ']', v))
 				: [encode(key, value)];
-			others.splice(index < 0 ? others.length : index, 0, ...entries);
+			const separator = pieces[index]?.separator || pieces[1]?.separator || '&';
+			others.splice(
+				index < 0 ? others.length : index,
+				0,
+				...entries.map((raw) => ({ raw, separator })),
+			);
 		}
-		return (source.prefix || '') + others.join('&');
+		return (
+			(source.prefix || '') +
+			others.map(({ raw, separator }, i) => (i ? separator : '') + raw).join('')
+		);
 	}
 	const next = { ...source.data };
 	if (empty) delete next[key];

@@ -260,6 +260,8 @@ try {
 		// extension-controlled collection has no known static destination.
 		$filtered = has_filter( 'siteorigin_widgets_posts_selector_query' ) || ( $kind === 'SiteOrigin_Widget_Blog_Widget' && has_filter( 'siteorigin_widgets_blog_query' ) );
 		$expect( 1 === substr_count( $copy, 'Coastal paths' ) && ( $filtered ? 0 : 1 ) === substr_count( $copy, 'href="' . $home . '"' ), 'Offer the public index only for an unrestricted ' . $kind );
+		$expect( $copy === Portable::widget( $kind, array( $key => 'post_type=post&amp;posts_per_page=3' ) + $values ), 'HTML filtering changed the archive link for ' . $kind );
+		$expect( 'Coastal paths' === wp_strip_all_tags( Portable::widget( $kind, array( $key => 'post_type=post&amp;cat=7' ) + $values ) ), 'A filtered category cannot link to the general index.' );
 		$values[ $key ] .= '&date_type=specific&date_query={"before":"","after":""}&date_query_relative={"from":{"value":0,"unit":"days"}}';
 		$expect( $copy === Portable::widget( $kind, $values ), 'Cleared dates must not change a default listing.' );
 		$values[ $key ] = 'post_type=post&cat=7';

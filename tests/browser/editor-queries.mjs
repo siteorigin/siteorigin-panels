@@ -151,6 +151,15 @@ test(
 				},
 				additional: 'posts_per_page=6&extra=ABC',
 			},
+			{
+				posts: 'post_type=post&amp;posts_per_page=6&amp;orderby=post__in&amp;post__in=8%2C7&amp;custom=Rock%20%26%20Jazz',
+			},
+			{
+				posts: {
+					posts_per_page: 2,
+					additional: 'orderby=ID&amp;posts_per_page=6&amp;vendor=one%20two',
+				},
+			},
 		].map((item, id) => ({
 			...item,
 			template: 'old-loop.php',
@@ -191,6 +200,11 @@ test(
 		});
 		assert.deepEqual(saved[3].posts, original[3].posts);
 		assert.equal(saved[3].additional, 'posts_per_page=7&extra=ABC');
+		assert.equal(saved[4].posts, original[4].posts.replace('page=6', 'page=7'));
+		assert.deepEqual(saved[5].posts, {
+			posts_per_page: 2,
+			additional: 'orderby=ID&amp;posts_per_page=7&amp;vendor=one%20two',
+		});
 		for (const widget of saved) {
 			assert.deepEqual(widget.extra, { label: 'Café' });
 			assert.equal(widget.template, 'old-loop.php');

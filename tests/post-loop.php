@@ -165,6 +165,17 @@ try {
 	$expect( $normal === $render( array( 'posts' => wp_json_encode( $structured['posts'] ) ) ), 'An older JSON query selected a different post list.' );
 	$expect( $normal === $render( $serialized ) && strpos( $normal, $names[2] ) < strpos( $normal, $names[0] ), 'Structured and encoded selectors differed.' );
 	$expect( strpos( $normal, $names[1] ) === false, 'The selector included its own builder page.' );
+	// WordPress filters post content, including query strings in block attributes.
+	$filtered = wp_kses_post( $serialized['posts'] );
+	$expect( $filtered !== $serialized['posts'] && $normal === $render( array( 'posts' => $filtered ) ), 'An HTML-filtered selector lost the selected order.' );
+	$reopened = $widget->update( array( 'title' => '' ), array( 'posts' => $filtered ) );
+	$expect( $filtered === $reopened['posts'] && $normal === $render( $reopened ), 'An unrelated edit must preserve the filtered query.' );
+	$expect( $normal === $render( array( 'posts' => array( 'additional' => $filtered ) ) ), 'Nested additional arguments lost their order.' );
+	$expect( $normal === $render( array( 'additional' => $filtered ) ), 'Classic additional arguments lost their order.' );
+	$parts = LoopQuery::settings( '?post_type=page&amp;s=Rock%20%26amp%3B%20Pop&amp;meta_query%5B0%5D%5Bvalue%5D=4%265&amp;amp=7' );
+	$expect( 'page' === $parts['post_type'] && 'Rock &amp; Pop' === $parts['s'], 'Recognize an optional question mark without changing search terms.' );
+	$expect( '4&5' === $parts['meta_query'][0]['value'] && '7' === $parts['amp'], 'Keep bracketed clauses and literal argument names.' );
+	$expect( array( 's' => 'Rock &amp; Pop' ) === LoopQuery::settings( '{"s":"Rock &amp; Pop"}' ), 'JSON search text stays as entered.' );
 	$instance['additional'] .= '&fields=ids';
 	$expect( substr_count( $render( $instance ), '<article>' ) === 2, 'IDs-only rows were not restored to full posts.' );
 	$instance['additional'] .= '&fields=id%3D%3Eparent';

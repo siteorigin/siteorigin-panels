@@ -61,6 +61,25 @@ test('Post Loop retains query-string and JSON encodings, including nested array 
 	assert.equal(queryText([1, 2, 3]), '1,2,3');
 });
 
+test('Post Loop recognizes filtered separators and leaves other fields byte-exact', () => {
+	const input =
+		'?post_type=page&amp;post__in[]=7&amp;post__in%5B%5D=4&amp;label=Rock%20%26amp%3B%20Pop&s=Pine';
+	const reader = loopQuery({ posts: input });
+	assert.deepEqual(reader.source.post__in, ['7', '4']);
+	assert.equal(reader.source.s, 'Pine');
+	assert.equal(
+		reader.edit('post__in', '6,9').posts,
+		'?post_type=page&amp;post__in%5B%5D=6&amp;post__in%5B%5D=9&amp;label=Rock%20%26amp%3B%20Pop&s=Pine',
+	);
+	assert.equal(reader.edit('post_type', '').posts, input.replace('post_type=page&amp;', ''));
+	assert.equal(reader.edit('s', 'Sea & sky').posts, input.replace('&s=Pine', '&s=Sea+%26+sky'));
+	const nested = loopQuery({ posts: { additional: 's=Rock+%26amp%3B+Pop&amp;author=5' } });
+	assert.equal(nested.source.s, 'Rock &amp; Pop');
+	assert.deepEqual(nested.edit('author', '6').posts, {
+		additional: 's=Rock+%26amp%3B+Pop&amp;author=6',
+	});
+});
+
 test('Post Loop does not overwrite malformed imports or complex criteria with a flat value', () => {
 	for (const posts of ['{invalid', { additional: '[' }, [{}], 42]) {
 		const value = { posts };

@@ -227,7 +227,7 @@ final class MissingWidget {
 		}
 		$query = $data[ self::LISTINGS[ $class ] ] ?? array();
 		if ( is_string( $query ) ) {
-			$query = wp_parse_args( ltrim( $query, " \t\r\n?" ) );
+			$query = LoopQuery::parameters( $query );
 		}
 		if ( ! is_array( $query ) ) {
 			return '';
