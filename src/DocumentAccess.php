@@ -68,10 +68,14 @@ final class DocumentAccess {
 	 * Keep the fallback out of wp_trim_excerpt until its turn has passed. */
 	public static function beforeExcerpt( $text, $post = null ) {
 		if ( ! self::withheld( $post ) ) {
-			if ( ! is_string( $text ) || false === stripos( $text, '[toggle_visibility' ) || ! Sources::owns( $post ) ) {
+			if ( ! is_string( $text ) || '' === $text ) {
 				return $text;
 			}
-			$public = VisibilityShortcodes::read( $text, true );
+			$blocks = Audience::mayHaveRule( $text ) && Sources::hasBlocks( $text );
+			if ( ( ! $blocks && false === stripos( $text, '[toggle_visibility' ) ) || ! Sources::owns( $post ) ) {
+				return $text;
+			}
+			$public = VisibilityShortcodes::read( $blocks ? Audience::manual( $text ) : $text, true );
 			if ( trim( $public ) !== '' ) {
 				return $public;
 			}

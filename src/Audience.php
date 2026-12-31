@@ -226,7 +226,14 @@ final class Audience {
 		return VisibilityShortcodes::pages( $pages, doing_filter( 'get_the_excerpt' ) || Seo::indexing() || doing_action( 'wpseo_head' ) );
 	}
 
-	private static function page( string $source, int &$depth ): string {
+	/** An imported excerpt is a single shared fragment. Remove restricted
+	 * ranges without rendering blocks or serializing the public neighbors. */
+	public static function manual( string $source ): string {
+		$depth = 0;
+		return self::page( $source, $depth, true );
+	}
+
+	private static function page( string $source, int &$depth, bool $shared = false ): string {
 		$scan           = new \WP_Block_Parser();
 		$scan->document = $source;
 		$scan->offset   = 0;
@@ -244,7 +251,8 @@ final class Audience {
 				} elseif ( 'block-closer' === $kind && ! --$depth ) {
 					$cursor = $scan->offset;
 				}
-			} elseif ( 'block-closer' !== $kind && ( self::coreHidden( $attrs ) || ! self::permitted( $name, $attrs['siteoriginPremium'] ?? null ) ) ) {
+			} elseif ( 'block-closer' !== $kind && ( self::coreHidden( $attrs ) ||
+				( $shared ? self::conditional( $attrs['siteoriginPremium'] ?? null ) : ! self::permitted( $name, $attrs['siteoriginPremium'] ?? null ) ) ) ) {
 				$public .= substr( $source, $cursor, $start - $cursor );
 				$depth   = (int) ( 'block-opener' === $kind );
 				$cursor  = $scan->offset;

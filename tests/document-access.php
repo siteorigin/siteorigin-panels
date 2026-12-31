@@ -197,4 +197,6 @@ $pagination = require __DIR__ . '/access/pagination.php';
 $pagination( $layout, $expect );
 $labels = require __DIR__ . '/access/labels.php';
 $labels( $layout, $expect );
+$manual = require __DIR__ . '/access/manual.php';
+$manual( $layout, $expect );
 WP_CLI::success( "$checks document access checks passed." );
