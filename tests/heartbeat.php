@@ -52,6 +52,63 @@ $doc     = array(
 try {
 	$expect( $id && has_filter( 'heartbeat_received', array( $admin, 'inline_saving_heartbeat_received' ) ) !== false, 'Heartbeat handler present.' );
 	$expect( $admin->inline_saving_heartbeat_received( $initial, array() ) === $initial, 'Other heartbeat messages pass unchanged.' );
+	$expect( has_filter( 'wp_refresh_nonces', array( $admin, 'refreshPostNonce' ) ) > 10, 'Classic refresh follows the core post nonce callback.' );
+	$key      = 'wp-refresh-post-nonces';
+	$refresh  = array(
+		$key => array(
+			'post_id'        => (string) $id,
+			'so_panels_user' => (string) $owner,
+		),
+	);
+	$issued   = array( '_wpnonce' => wp_create_nonce( 'update-post_' . $id ) );
+	$response = $initial + array( $key => array( 'replace' => $issued ) );
+	$renewed  = $admin->refreshPostNonce( $response, $refresh );
+	$token    = $renewed[ $key ]['replace']['_sopanels_nonce'] ?? '';
+	$expect( wp_verify_nonce( $token, 'so-panels-' . $id ) && ! wp_verify_nonce( $token, 'so-panels-' . ( $id + 1 ) ), 'The replacement is scoped to the current page.' );
+	unset( $renewed[ $key ]['replace']['_sopanels_nonce'] );
+	$expect( $renewed === $response && $_POST === $request && ! metadata_exists( 'post', $id, 'panels_data' ), 'Refreshing a tab changes neither its layout nor other response fields.' );
+	$expect( $admin->refreshPostNonce( $initial, $refresh ) === $initial, 'No replacement without core refresh.' );
+	$expired = array( $key => array( 'replace' => array( '_wpnonce' => 'expired' ) ) );
+	$expect( $admin->refreshPostNonce( $expired, $refresh ) === $expired, 'A refused core renewal stays refused.' );
+	foreach ( array(
+		array(),
+		array( $key => array( 'post_id' => $id ) ),
+		array(
+			$key => array(
+				'post_id'        => $id,
+				'so_panels_user' => $owner + 1,
+			),
+		),
+		array(
+			$key => array(
+				'post_id'        => $id + 1,
+				'so_panels_user' => $owner,
+			),
+		),
+		array(
+			$key => array(
+				'post_id'        => (string) $id . 'x',
+				'so_panels_user' => $owner,
+			),
+		),
+		array(
+			$key => array(
+				'post_id'        => $id,
+				'so_panels_user' => array( $owner ),
+			),
+		),
+	) as $mismatch ) {
+		$expect( $admin->refreshPostNonce( $response, $mismatch ) === $response, 'An unrelated request, changed account or mismatched tab cannot renew the builder.' );
+	}
+	$deny = static function ( $caps, $cap ) {
+		return $cap === 'edit_post' ? array( 'do_not_allow' ) : $caps;
+	};
+	add_filter( 'map_meta_cap', $deny, 100, 2 );
+	try {
+		$expect( $admin->refreshPostNonce( $response, $refresh ) === $response, 'Losing edit access stops renewal.' );
+	} finally {
+		remove_filter( 'map_meta_cap', $deny, 100 );
+	}
 	$packet = array(
 		'id'    => (string) $id,
 		'data'  => $doc,
@@ -69,6 +126,7 @@ try {
 	}
 	wp_set_current_user( 0 );
 	$expect( ! empty( $send( $packet )['error'] ) && Documents::read( $id ) === $state, 'Editing capability is required.' );
+	$expect( $admin->refreshPostNonce( $response, $refresh ) === $response && Documents::read( $id ) === $state, 'A signed-out tab gets no builder nonce.' );
 	wp_set_current_user( $owner );
 	$packet['data']['widgets'][0]['text'] = 'Second save';
 	$packet['nonce']                      = wp_create_nonce( 'so-panels-' . $id );

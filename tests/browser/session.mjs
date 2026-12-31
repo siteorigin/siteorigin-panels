@@ -55,10 +55,26 @@ export async function session(
 	});
 	const page = await context.newPage();
 	page.on('pageerror', (error) => failures.push(error.stack || error.message));
+	await signIn(page, user, password);
+	t.after(() => assert.deepEqual(failures, [], 'Uncaught browser errors'));
+	return page;
+}
+
+/** Renew the local test account in the same browser without reloading an editor. */
+export async function reauthenticate(page) {
+	const login = await page.context().newPage();
+	try {
+		await signIn(login, WP_USER, WP_PASSWORD, true);
+	} finally {
+		await login.close();
+	}
+}
+
+async function signIn(page, user, password, renew = false) {
 	// WordPress schedules login autofocus 200ms after rendering the form.
 	// Let that settle before filling the fields on slower browser engines.
 	// Custom login screens can opt out of autofocus.
-	await page.goto(url('wp-login.php'), { waitUntil: 'load' });
+	await page.goto(url(renew ? 'wp-login.php?reauth=1' : 'wp-login.php'), { waitUntil: 'load' });
 	await page.locator('#user_login').evaluate((field) => {
 		if (document.activeElement === field || !window.wp_attempt_focus) return;
 		return new Promise((resolve) => {
@@ -77,6 +93,4 @@ export async function session(
 		page.waitForURL(/\/wp-admin\//, { waitUntil: 'domcontentloaded' }),
 		page.locator('#wp-submit').evaluate((button) => button.form.requestSubmit(button)),
 	]);
-	t.after(() => assert.deepEqual(failures, [], 'Uncaught browser errors'));
-	return page;
 }

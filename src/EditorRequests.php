@@ -5,12 +5,41 @@ namespace SiteOrigin\Panels;
 trait EditorRequests {
 	private function registerEditorRequests() {
 		add_filter( 'heartbeat_received', array( $this, 'inline_saving_heartbeat_received' ), 10, 2 );
+		add_filter( 'wp_refresh_nonces', array( $this, 'refreshPostNonce' ), 20, 2 );
 		add_action( 'wp_ajax_so_panels_widget_input', array( $this, 'widgetInput' ) );
 		foreach ( array( 'widget_form', 'builder_content', 'builder_content_json', 'live_editor_preview' ) as $endpoint ) {
 			add_action( 'wp_ajax_so_panels_' . $endpoint, array( $this, 'action_' . $endpoint ) );
 		}
 		add_action( 'wp_ajax_so_panels_layout_block_preview', array( $this, 'layout_block_preview' ) );
 		add_action( 'wp_ajax_so_panels_dismiss_post_notice', array( $this, 'dismiss_admin_post_notice' ) );
+	}
+
+	/** Renew the builder field only alongside core's successful Classic post refresh.
+	 * The tab's owner marker prevents applying another account's renewal to an open form.
+	 */
+	public function refreshPostNonce( $response, $data ) {
+		if ( ! is_array( $response ) || ! is_array( $data ) ) {
+			return $response;
+		}
+		$key     = 'wp-refresh-post-nonces';
+		$request = $data[ $key ] ?? null;
+		if ( ! is_array( $request ) || ! isset( $request['so_panels_user'] ) || ! is_array( $response[ $key ] ?? null ) ) {
+			return $response;
+		}
+		$id      = Layout::positiveInt( $request['post_id'] ?? null );
+		$owner   = Layout::positiveInt( $request['so_panels_user'] );
+		$replace = $response[ $key ]['replace'] ?? null;
+		if ( ! $id || ! $owner || $owner !== get_current_user_id() || ! is_array( $replace ) ||
+			! is_string( $replace['_wpnonce'] ?? null ) || ! wp_verify_nonce( $replace['_wpnonce'], 'update-post_' . $id ) ||
+			! current_user_can( 'edit_post', $id ) ) {
+			return $response;
+		}
+		$post = get_post( $id );
+		if ( $post && $post->post_status !== 'trash' && ! wp_is_post_revision( $post ) &&
+			in_array( $post->post_type, Settings::single()->types(), true ) && ! Sources::secondary( $post ) ) {
+			$response[ $key ]['replace']['_sopanels_nonce'] = wp_create_nonce( 'so-panels-' . $id );
+		}
+		return $response;
 	}
 
 	/** Accept an explicit save from an open 2.x classic editor during an upgrade. */

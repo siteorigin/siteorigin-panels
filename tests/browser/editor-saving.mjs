@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { session, skip } from './session.mjs';
+import { reauthenticate, session, skip } from './session.mjs';
 import { composingInput, keepControl } from './editor-ime.mjs';
 import {
 	control,
@@ -24,6 +24,90 @@ import {
 } from './editor-page.mjs';
 
 const saveMode = (page) => dialog(page).getByRole('checkbox', { name: 'Save all changes now' });
+test(
+	'Classic heartbeat renews the right form after a new login without changing an untouched tab',
+	{ skip, timeout: 60000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Cloud bank', 'First draft');
+		const id = await saveClassic(page);
+		await board.waitFor();
+		await page.evaluate(() => wp.heartbeat.interval(120));
+
+		const other = await page.context().newPage();
+		await draft(other);
+		await other.evaluate(() => wp.heartbeat.interval(120));
+		const secondId = Number(await other.locator('#post_ID').inputValue());
+		assert.notEqual(id, secondId);
+		await page.bringToFront();
+		await addText(page, board, 'Tide', 'Last change');
+		await classicSaveReady(page);
+		const changed = await form(page).inputValue();
+		const original = await form(other).inputValue();
+		await reauthenticate(page);
+
+		for (const [tab, postId] of [
+			[page, id],
+			[other, secondId],
+		]) {
+			await tab.bringToFront();
+			const result = await tab.evaluate((postId) => {
+				const key = 'wp-refresh-post-nonces';
+				const current = (id) => document.getElementById(id).value;
+				const core = current('_wpnonce');
+				const builder = current('_sopanels_nonce');
+				const version = document.querySelector('[name="so_panels_document_version"]');
+				const before = version.value;
+				return new Promise((resolve, reject) => {
+					const timeout = setTimeout(
+						() => reject(new Error('No post nonce refresh')),
+						10000,
+					);
+					wp.hooks.addAction(
+						'heartbeat.tick',
+						'siteorigin-panels/test-refresh',
+						(data) => {
+							if (!data[key]) return;
+							clearTimeout(timeout);
+							wp.hooks.removeAction(
+								'heartbeat.tick',
+								'siteorigin-panels/test-refresh',
+							);
+							resolve({
+								expired: !!data.nonces_expired,
+								core: core !== current('_wpnonce'),
+								builder: builder !== current('_sopanels_nonce'),
+								sameVersion: before === version.value,
+							});
+						},
+					);
+					wp.heartbeat.enqueue(key, { post_id: String(postId) });
+					wp.heartbeat.connectNow();
+				});
+			}, postId);
+			assert.deepEqual(result, {
+				expired: true,
+				core: true,
+				builder: true,
+				sameVersion: true,
+			});
+		}
+		assert.equal(await form(other).isDisabled(), true);
+		assert.equal(await form(other).inputValue(), original);
+		await page.bringToFront();
+		assert.equal(await form(page).inputValue(), changed);
+		assert.equal(await saveClassic(page), id);
+		await board.waitFor();
+		assert.deepEqual(
+			(await layout(page)).widgets.map((widget) => widget.text),
+			['First draft', 'Last change'],
+		);
+		assert.equal((await post(page, id)).status, 'draft');
+	},
+);
+
 async function persisted(page, text) {
 	await page.waitForFunction((text) => {
 		const editor = wp.data.select('core/editor');
