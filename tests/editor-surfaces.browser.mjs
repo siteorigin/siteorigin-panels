@@ -47,6 +47,7 @@ import {
 import { checkHome } from './browser/editor-home.mjs';
 import {
 	checkAccessChange,
+	checkClassicAccess,
 	checkDocumentVisibility,
 	checkPremium,
 } from './browser/editor-premium.mjs';
@@ -163,6 +164,11 @@ if (process.env.WP_TEST_EDITOR_NETWORK === '1') {
 	);
 }
 if (process.env.WP_TEST_EDITOR_LOCK === '1') {
+	test(
+		'Classic and Live Editor retain local work after a password-only change in another tab',
+		{ skip, timeout: 120000 },
+		(t) => checkClassicAccess(t, true),
+	);
 	test(
 		'Two Layout tabs respect password-only edits even when the body stays the same',
 		{ skip, timeout: 120000 },
@@ -345,6 +351,11 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 }
 
 if (process.env.WP_TEST_EDITOR_VISIBILITY === '1') {
+	test(
+		'Classic and Live Editor retain local work after an audience-only change in another tab',
+		{ skip, timeout: 120000 },
+		checkClassicAccess,
+	);
 	test(
 		'Two Layout tabs respect audience-only edits even with the same empty portable copy',
 		{ skip, timeout: 120000 },

@@ -40,24 +40,20 @@ final class Drafts {
 			get_current_user_id() && current_user_can( 'edit_post', $id );
 	}
 
-	public static function version( int $id ): string {
+	/** Classic can submit a password and a layout together. Only the version leaves the server. */
+	public static function version( int $id, $password = null ): string {
 		if ( ! $id ) {
 			return '';
 		}
-		$state = Documents::read( $id );
-		$parts = array( get_current_blog_id(), $id, $state );
-		if ( Sources::hasLayout( $state['content'] ) && ( ! $state['layout'] || Sources::secondary( $id, $state['layout'] ) ) ) {
-			// Two audiences can both require an empty portable copy. A change
-			// between them must still invalidate the other tab's write. Never
-			// send the editor a digest of a password without a server secret.
-			$password = (string) get_post_field( 'post_password', $id, 'raw' );
-			$meta     = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
-			$rule     = Audience::documentSettings( $meta ) ? $meta['toggle_visibility'] : null;
-			if ( '' !== $password || null !== $rule ) {
-				$parts[] = $password;
-				$parts[] = $rule;
-				return hash_hmac( 'sha256', serialize( $parts ), wp_salt( 'nonce' ) );
-			}
+		// Different audiences can both require an empty portable copy, in either editor.
+		$parts    = array( get_current_blog_id(), $id, Documents::read( $id ) );
+		$password = $password ?? (string) get_post_field( 'post_password', $id, 'raw' );
+		$meta     = (array) get_post_meta( $id, 'siteorigin_premium_meta', true );
+		$rule     = Audience::documentSettings( $meta ) ? $meta['toggle_visibility'] : null;
+		if ( '' !== $password || null !== $rule ) {
+			$parts[] = $password;
+			$parts[] = $rule;
+			return hash_hmac( 'sha256', serialize( $parts ), wp_salt( 'nonce' ) );
 		}
 		return hash( 'sha256', serialize( $parts ) );
 	}

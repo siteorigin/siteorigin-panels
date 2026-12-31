@@ -6,10 +6,14 @@ import { seedGuide, walkingGuide } from './editor-pace.mjs';
 import {
 	apply,
 	blockName,
+	classic,
+	control,
 	dialog,
 	getBlocks,
 	gutenberg,
 	insert,
+	layout,
+	open,
 	post,
 	saveBlock,
 	textbox,
@@ -18,6 +22,92 @@ import {
 const plugin = 'siteorigin-premium';
 const file = plugin + '/siteorigin-premium.php';
 const options = { animation_type: 'pulse', animation_hide: false, disable_mobile: true };
+
+export async function checkClassicAccess(t, password = false) {
+	localSite('');
+	const page = await session(t);
+	await page.clock.install();
+	const id = await seedGuide(page, false, walkingGuide(2));
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	const visit = async (tab) => {
+		await open(tab, 'post.php?post=' + id + '&action=edit&siteorigin_panels=1');
+		await classic(tab).waitFor();
+	};
+	const values = [randomUUID(), randomUUID(), ''];
+	const send = async (tab, index, label, stale = false) => {
+		const result = await tab.evaluate(
+			async ({ password, id, secret, index, label }) => {
+				const form = document.querySelector('form#post');
+				const body = new FormData(form);
+				if (Number(body.get('post_ID')) !== id || !body.get('so_panels_document_version'))
+					throw Error('Expected the original editor form.');
+				body.set('save', 'Save Draft');
+				body.set('post_title', label);
+				if (password) {
+					body.set('visibility', index === 2 ? 'public' : 'password');
+					body.set('post_password', secret);
+				} else {
+					if (!body.has('_siteorigin_premium_metabox_save_nonce'))
+						throw Error('Expected the Premium metabox.');
+					const toggle_visibility = {
+						target: index === 2 ? 'none' : 'content',
+						action: index === 1 ? 'disable_logged_in' : 'disable_logged_out',
+					};
+					body.set('soprem-document', JSON.stringify({ toggle_visibility }));
+				}
+				const response = await fetch(form.getAttribute('action'), { method: 'POST', body });
+				return response.status;
+			},
+			{ password, id, secret: values[index], index, label },
+		);
+		assert.equal(result, stale ? 409 : 200);
+		const saved = await post(tab, id);
+		assert.equal(saved.title.raw, stale ? 'New audience' : label);
+		const expected = stale ? 1 : index;
+		const chosen = saved.siteorigin_premium_meta?.toggle_visibility;
+		assert.ok(
+			password
+				? saved.password === values[expected]
+				: chosen?.target === (expected === 2 ? 'none' : 'content') &&
+						chosen.action ===
+							(expected === 1 ? 'disable_logged_in' : 'disable_logged_out'),
+			'The Classic page has the wrong access setting.',
+		);
+	};
+	const edit = async (tab, value) => {
+		const board = classic(tab);
+		await board.locator('.sop-card-main').first().click();
+		await textbox(tab, 'Title').fill(value);
+		await apply(tab);
+		await board.locator('.sop-card-main').first().filter({ hasText: value }).waitFor();
+	};
+	await classic(page).waitFor();
+	await edit(page, 'Opening walk');
+	await send(page, 0, 'Initial audience');
+	await visit(page);
+	const before = await layout(page);
+	assert.equal(before.widgets[0].title, 'Opening walk');
+	const other = await page.context().newPage();
+	await visit(other);
+	await send(other, 1, 'New audience');
+	await visit(other);
+	assert.deepEqual(await layout(other), before);
+	await page.bringToFront();
+	await edit(page, 'Late walk');
+	await control(classic(page), 'Live editor').click();
+	const live = dialog(page);
+	await control(live, 'Toggle editing panel').click();
+	await page.clock.fastForward(5300);
+	await control(live, 'Download edited layout').waitFor();
+	await send(page, 2, 'Late change', true);
+	assert.equal((await layout(page)).widgets[0].title, 'Late walk');
+	await other.bringToFront();
+	await edit(other, 'Current walk');
+	await send(other, 2, 'Current change');
+	await visit(other);
+	assert.equal((await layout(other)).widgets[0].title, 'Current walk');
+}
 
 /** The two tabs can share both post content and signed-in user, yet
  * disagree about who can read it. Test real entity-only writes. */

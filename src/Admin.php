@@ -9,7 +9,8 @@ class Admin {
 
 	private static $lock = 0;
 	private $observer;
-	private $reverted = array();
+	private $reverted        = array();
+	private $passwordChanges = array();
 
 	public static function single() {
 		static $controller;
@@ -388,13 +389,17 @@ class Admin {
 			( (string) $id === ( $_POST['post_ID'] ?? null ) && wp_verify_nonce( $nonce, 'save' ) );
 	}
 
-	private static function formConflict( int $id ): string {
+	private static function formConflict( int $id, array $change = array() ): string {
 		$lock = EditContext::lockError( $id );
 		if ( $lock ) {
 			return $lock->get_error_message();
 		}
-		if ( isset( $_POST['so_panels_document_version'] ) && $_POST['so_panels_document_version'] !== Drafts::version( $id ) ) {
-			return __( 'This layout changed in another editor. The newer layout was kept.', 'siteorigin-panels' );
+		if ( isset( $_POST['so_panels_document_version'] ) ) {
+			$before = $_POST['so_panels_document_version'];
+			$now    = Drafts::version( $id );
+			if ( $before !== $now && $change !== array( get_current_user_id(), $before, $now ) ) {
+				return __( 'This layout changed in another editor. The newer layout was kept.', 'siteorigin-panels' );
+			}
 		}
 		return '';
 	}
@@ -408,6 +413,7 @@ class Admin {
 		if ( ! $id || $action !== 'update-post_' . $id || PostPreview::requested( $id ) || ! self::editorForm( $id ) ) {
 			return;
 		}
+		unset( $this->passwordChanges[ $id ] );
 		$reason = self::formConflict( $id );
 		if ( $reason ) {
 			wp_die(
@@ -418,6 +424,15 @@ class Admin {
 					'back_link' => true,
 				)
 			);
+		}
+		// Core writes the post before save_post runs. Recognize just the transition
+		// this form requested, keeping the layout and Premium rules in both versions.
+		if ( isset( $_POST['so_panels_document_version'] ) && is_string( $_POST['post_password'] ?? null ) ) {
+			$clear = in_array( $_POST['visibility'] ?? '', array( 'public', 'private' ), true );
+			$next  = $clear ? '' : wp_unslash( $_POST['post_password'] );
+			if ( $next !== get_post_field( 'post_password', $id, 'raw' ) ) {
+				$this->passwordChanges[ $id ] = array( get_current_user_id(), $_POST['so_panels_document_version'], Drafts::version( $id, $next ) );
+			}
 		}
 	}
 
@@ -442,7 +457,9 @@ class Admin {
 		$raw    = wp_unslash( $_POST['panels_data'] );
 		$intent = is_string( $_POST['so_panels_intent'] ?? null ) ? sanitize_key( wp_unslash( $_POST['so_panels_intent'] ) ) : '';
 		try {
-			$reason = self::formConflict( $post_id );
+			$change = $this->passwordChanges[ $post_id ] ?? array();
+			unset( $this->passwordChanges[ $post_id ] );
+			$reason = self::formConflict( $post_id, $change );
 			if ( $reason ) {
 				self::notice( $reason );
 				return;

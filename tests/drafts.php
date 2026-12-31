@@ -193,7 +193,95 @@ try {
 	$expect( $request()->get_data()['draft']['token'] === $theirs['token'], 'Successful save cleared another editor’s copy.' );
 	$expect( $request( 'DELETE', array( 'token' => $theirs['token'] ) )->get_data() === array( 'draft' => null ), 'Discard failed.' );
 	wp_set_current_user( $admin );
-	$_POST        = array();
+
+	// Classic forms have an early nonce check and a second check after
+	// WordPress has written its own fields, including the new password.
+	$classic     = static function ( $password, $text, $version ) use ( $id, $doc ) {
+		$doc['widgets'][0]['text'] = $text;
+		$_POST                     = array(
+			'post_ID'                    => (string) $id,
+			'action'                     => 'editpost',
+			'_sopanels_nonce'            => wp_create_nonce( 'so-panels-' . $id ),
+			'so_panels_document_version' => $version,
+			'panels_data'                => wp_slash( wp_json_encode( $doc ) ),
+			'post_password'              => $password,
+		);
+	};
+	$setPassword = static function ( $password ) use ( $id ) {
+		wp_update_post(
+			array(
+				'ID'            => $id,
+				'post_password' => $password,
+			)
+		);
+	};
+	$password    = wp_generate_password( 16, false );
+	$classic( $password, 'Private tour', Drafts::version( $id ) );
+	Admin::single()->checkClassicSave( 'update-post_' . $id, true );
+	$setPassword( $password );
+	$protected = Documents::read( $id );
+	$expect(
+		'Private tour' === $protected['layout']['widgets'][0]['text'] &&
+		$password === get_post_field( 'post_password', $id, 'raw' ),
+		'The same Classic form could not save a password and a widget together.'
+	);
+	$_POST            = array();
+	$prior            = Drafts::version( $id );
+	$payload['base']  = $prior;
+	$payload['token'] = '';
+	$held             = $request( 'POST', $payload )->get_data()['draft']['token'];
+	$setPassword( wp_generate_password( 16, false ) );
+	$expect( $prior !== Drafts::version( $id ) && Documents::read( $id ) === $protected, 'A Classic password-only change was invisible.' );
+	$expect( $request()->get_data()['draft']['stale'] && 409 === $request( 'POST', $payload )->get_status(), 'A protected page accepted the older recovery payload.' );
+	$packet = array(
+		'id'      => $id,
+		'nonce'   => wp_create_nonce( 'so-panels-' . $id ),
+		'version' => $prior,
+		'data'    => $doc,
+	);
+	$late   = Admin::single()->inline_saving_heartbeat_received( array(), array( 'panels' => wp_json_encode( $packet ) ) );
+	$expect( isset( $late['error'] ) && ! isset( $late['panels'] ) && Documents::read( $id ) === $protected, 'An old inline version bypassed the changed password.' );
+	$classic( '', 'Late version', $prior );
+	$_POST['so_panels_autosave_token'] = $held;
+	Admin::single()->save_post( $id );
+	$expect( Documents::read( $id ) === $protected && $request()->get_data()['draft']['token'] === $held, 'The older form replaced the protected page or its recovery copy.' );
+	$classic( '', 'Updated tour', Drafts::version( $id ) );
+	$_POST['so_panels_autosave_token'] = $held;
+	Admin::single()->checkClassicSave( 'update-post_' . $id, true );
+	$setPassword( '' );
+	$expect(
+		'Updated tour' === Documents::read( $id )['layout']['widgets'][0]['text'] &&
+		'' === get_post_field( 'post_password', $id, 'raw' ) && null === $request()->get_data()['draft'],
+		'The current form could not clear protection along with a widget edit.'
+	);
+
+	// A password change in our own form cannot authorize an unrelated
+	// audience change that finishes before the widget data is validated.
+	$classic( $password, 'Late tour', Drafts::version( $id ) );
+	$changeAudience = static function ( $post ) use ( $id ) {
+		if ( $id === $post ) {
+			$rule = array(
+				'target' => 'content',
+				'action' => 'disable_logged_out',
+			);
+			update_post_meta( $id, 'siteorigin_premium_meta', array( 'toggle_visibility' => $rule ) );
+		}
+	};
+	add_action( 'save_post', $changeAudience, 8 );
+	try {
+		$setPassword( $password );
+	} finally {
+		remove_action( 'save_post', $changeAudience, 8 );
+	}
+	$expect(
+		'Updated tour' === Documents::read( $id )['layout']['widgets'][0]['text'] &&
+		'content' === ( get_post_meta( $id, 'siteorigin_premium_meta', true )['toggle_visibility']['target'] ?? null ),
+		'Changing a password bypassed a simultaneous audience change.'
+	);
+	$_POST = array();
+	delete_post_meta( $id, 'siteorigin_premium_meta' );
+	$setPassword( '' );
+
 	$before_title = get_post_field( 'post_title', $id, 'raw' );
 	$before_rest  = Documents::read( $id );
 	update_post_meta( $id, '_edit_lock', $locked );
