@@ -171,6 +171,23 @@ try {
 		}
 	}
 
+	$capture();
+	$drop( array( $slot, $parked ) );
+	$trimmed = $read();
+	$pending = get_option( $record );
+	$veto    = static function ( $new, $old ) {
+		return $old;
+	};
+	add_filter( 'pre_update_option_sidebars_widgets', $veto, 10, 2 );
+	try {
+		$return();
+		$expect( $trimmed === $read() && $pending === get_option( $record ), 'A refused sidebar update cannot consume recovery information.' );
+	} finally {
+		remove_filter( 'pre_update_option_sidebars_widgets', $veto );
+	}
+	$return();
+	$expect( $baseline === $read() && false === get_option( $record ), 'A later successful restore clears the record.' );
+
 	// Deliberate changes to an area always win, even when a different area is recoverable.
 	foreach ( array( 'remove', 'add', 'reorder', 'clear', 'header', 'inactive', 'changed', 'deleted', 'theme', 'shape', 'unregistered' ) as $case ) {
 		wp_set_sidebars_widgets( $baseline );

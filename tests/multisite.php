@@ -292,6 +292,8 @@ try {
 	$downgrade( $id, $first, $second, $user, $raw, $visit, $expect );
 	$revisions = require __DIR__ . '/network/revisions.php';
 	$revisions( $id, $first, $second, $user, $doc, $visit, $expect );
+	$placements = require __DIR__ . '/network/sidebars.php';
+	$placements( $first, $second, $visit, $expect );
 	foreach ( $sites as $blog ) {
 		$visit(
 			$blog,

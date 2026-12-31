@@ -10,7 +10,9 @@ Page Builder 3 remembers which areas contained its widgets when you disable it o
 
 Recovery runs once for each returning type. It compares the theme, the surviving widgets in order and the saved settings for each missing widget. A changed area, a moved widget or an edited instance stays as you left it. You can edit a neighboring paragraph or resave the same order. Page Builder stores IDs and a checksum in a site option excluded from autoloading. It does not keep a second copy of the widget text.
 
-For a placement lost before the upgrade, a provider disabled by removing its files or a network-wide plugin change, review each site manually. Look in **Inactive Widgets** before creating a replacement. Move the existing widget back to its intended area, then verify its public output and any display rules. Compare with the backup if the original is missing.
+On multisite, a network deactivation checks the network's live sites in batches of 100. A plugin that is still active on an individual site keeps running there. Allow extra time for a large network. After reactivation, visit each affected site so WordPress loads its own theme and widget settings. The first visit can be a public page or the Widgets screen. A small list of pending widget types loads with that site's options until recovery finishes.
+
+For a placement lost before the upgrade or a provider disabled by removing its files, review each site manually. Look in **Inactive Widgets** before creating a replacement. Move the existing widget back to its intended area, then verify its public output and any display rules. Compare with the backup if the original is missing.
 
 ## Editing with another author
 
