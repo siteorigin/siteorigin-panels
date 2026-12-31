@@ -92,7 +92,17 @@ async function httpTests(
 			ready && php.exitCode === null,
 			'Unable to start the disposable WordPress server.',
 		);
-		if (browser)
+		if (browser) {
+			// The previous bundle uses synchronous PHP forms. Ask the actual
+			// plugin about its version, since release ZIPs can be renamed.
+			const forms = widgets
+				? wp([
+						'eval',
+						"echo version_compare( SOW_BUNDLE_VERSION, '2.0.0-dev', '>=' ) ? 'modern' : 'classic';",
+					]).trim()
+				: 'absent';
+			assert.match(forms, /^(modern|classic|absent)$/);
+			const asyncForms = forms === 'modern';
 			run(
 				process.execPath,
 				[
@@ -102,6 +112,7 @@ async function httpTests(
 					'tests/copy-review.browser.mjs',
 					'tests/editor.browser.mjs',
 					'tests/editor-surfaces.browser.mjs',
+					...(asyncForms ? ['tests/browser/editor-bundle-flush.mjs'] : []),
 					'tests/post-list.browser.mjs',
 					'tests/preferences.browser.mjs',
 					'tests/css-preview.browser.mjs',
@@ -124,6 +135,7 @@ async function httpTests(
 						// Old PHP maps can look like sparse arrays or reorder in
 						// JavaScript. Exercise editing and reloading the real ZIP.
 						WP_TEST_EDITOR_ORDER: '1',
+						WP_TEST_BUNDLE_FLUSH: asyncForms ? '1' : '0',
 						WP_TOGGLE_PLUGINS: widgets ? '1' : '0',
 						WP_CLI_PATH: cli,
 						WP_ROOT: site,
@@ -131,6 +143,7 @@ async function httpTests(
 					},
 				},
 			);
+		}
 		if (mcp) {
 			const { checkAdapter } = await import('./ci/mcp.mjs');
 			const content = join(site, 'wp-content');

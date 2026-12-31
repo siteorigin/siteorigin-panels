@@ -98,9 +98,12 @@ Set `WP_BROWSER` to `chromium`, `firefox` or `webkit` when running a browser tes
 
 When the browser profile includes Widgets Bundle, CI also tests deactivation on the fresh install. It reads a Classic page and a Layout block in all four states of the free plugins. With Premium active at startup it exercises all eight combinations. It checks responsive images, public links, conditional content and an unavailable form notice. It changes an article while Page Builder is off, then verifies the live list after reactivation, unchanged saved content and restoration of the original plugins.
 
+With Widgets Bundle 2 active, the runner also checks pending form changes in Classic and Gutenberg. Preview should show the latest input without saving it. Apply and Save must wait for validation, and the icon picker must keep its own keyboard shortcuts.
+
 For manual runs of the following suites, use disposable loopback sites with `WP_ALLOW_WRITES=1`, `WP_ROOT`, `WP_CLI_PATH`, `WP_BASE_URL` and an administrator login name in `WP_USER`. Run them one at a time.
 
 The editor browser tests sign in with `WP_PASSWORD`. The widget setup check in `tests/requests.browser.mjs` installs a temporary local widget script provider and removes it after the run. It checks both page editors and the dashboard. On classic themes it also opens the native Widgets screen.
 
+* `WP_TEST_BUNDLE_FLUSH=1 node --test tests/browser/editor-bundle-flush.mjs` requires the Button and Editor widgets in Widgets Bundle 2.
 * `WP_TOGGLE_PLUGINS=1 node --test tests/portability.browser.mjs` starts with Page Builder and Widgets Bundle active. Activate Premium before the run to include it in the deactivation checks.
 * `WP_TEST_LAZY_LOAD=1 node --test tests/backgrounds.browser.mjs` requires Lazy Load by WP Rocket with images enabled and a local image in the media library. Run it with each parallax setting. It checks ordinary, transparent and parallax backgrounds with scripting enabled and disabled.
