@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T10:05:13+00:00\n"
+"POT-Creation-Date: 2026-12-31T10:29:01+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -4372,6 +4372,10 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Use WordPress’s page controls to finish saving this post."
+msgstr ""
+
+#: assets/editor.js:8
+msgid "Your edits are still in the editor. Use the WordPress save controls to review and save all changes together."
 msgstr ""
 
 #: assets/editor.js:8
