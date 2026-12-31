@@ -290,6 +290,55 @@ try {
 		Settings::single()->clear_cache();
 	}
 
+	// A product template can let its theme own vertical spacing even when
+	// the site has a nonzero default. It must not change the next layout.
+	$inline  = false;
+	$layout  = static function ( $options ) use ( &$inline ) {
+		return array(
+			'margin-bottom'               => 35,
+			'inline-styles'               => $inline,
+			'responsive'                  => false,
+			'widget-mobile-margin-bottom' => '',
+		) + $options;
+	};
+	$spacing = false;
+	$product = static function ( $gap, $row, $cell, $data, $id ) use ( &$spacing ) {
+		return $id === 'product' ? $spacing : $gap;
+	};
+	$initial = $appearance;
+	add_filter( 'siteorigin_panels_settings', $layout, 200 );
+	add_filter( 'siteorigin_panels_css_cell_margin_bottom', $product, 95, 5 );
+	try {
+		foreach ( array( 'legacy', 'modern' ) as $appearance ) {
+			foreach ( array( $render, $floats ) as $view ) {
+				foreach ( array( false, null, '', 'px', '1.25em', '0px' ) as $spacing ) {
+					$rules = $view->generate_css( 'product', $titles );
+					$off   = in_array( $spacing, array( false, null, '', 'px' ), true );
+					$expect( ! preg_match( '/(?:margin-bottom|--so-widget-gap):35px\b/', $rules ), 'An explicit widget gap decision must not reinstate the site default.' );
+					if ( $off && $appearance === 'legacy' ) {
+						$expect( ! preg_match( '/\.so-panel\{margin-bottom:|#panel-product-0-0-0\{margin-bottom:/', $rules ), 'Classic leaves the space between widgets to the theme.' );
+					} else {
+						$property = $appearance === 'modern' && $view === $render ? '--so-widget-gap' : 'margin-bottom';
+						$expect( false !== strpos( $rules, $property . ':' . ( $off ? '0px' : $spacing ) ), 'Honor lengths, zero and Modern base-gap cancellation.' );
+					}
+				}
+				$expect( false !== strpos( $view->generate_css( 'article', $titles ), ':35px' ), 'The next layout retains its default.' );
+			}
+		}
+		$appearance = 'legacy';
+		$inline     = true;
+		Settings::single()->clear_cache();
+		foreach ( array( false, '', null, '0px', '0', 0, '1.25em' ) as $spacing ) {
+			$html = $render->render( 'product', false, $titles );
+			$expect( ( '1.25em' === $spacing ) === ( strpos( $html, 'margin-bottom:' ) !== false ), 'Only a nonzero gap becomes an inline Classic widget style.' );
+		}
+	} finally {
+		$appearance = $initial;
+		remove_filter( 'siteorigin_panels_settings', $layout, 200 );
+		remove_filter( 'siteorigin_panels_css_cell_margin_bottom', $product, 95 );
+		Settings::single()->clear_cache();
+	}
+
 	// A theme may supply its own rows after running the layout filters.
 	$doc['widgets'][] = array(
 		'text'        => 'Original text',

@@ -15,20 +15,25 @@ final class Grid {
 		$options   = siteorigin_panels_setting() + Settings::defaults();
 		$base      = '#pl-' . $id;
 		$margin    = Styles::length( $options['margin-bottom'], '30px' );
-		$widgetGap = apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $margin, false, false, $data, $id );
+		$filtered  = apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $margin, false, false, $data, $id );
+		// WooCommerce templates let the theme space their widgets. Classic
+		// omits the declaration. Modern also needs to cancel its base 30px gap.
+		$widgetGap = in_array( $filtered, array( false, null, '', 'px' ), true )
+			? ( $preserve ? '' : '0px' )
+			: Styles::length( $filtered, $margin );
 		$lastGap   = Styles::length( apply_filters( 'siteorigin_panels_css_cell_last_margin_bottom', '0px', false, false, $data, $id ) );
 		$classic   = null;
 		if ( $oldFloats ) {
-			LegacyGrid::defaults( $sheet, $base, $options, Styles::length( $widgetGap, $margin ), $lastGap );
+			LegacyGrid::defaults( $sheet, $base, $options, $widgetGap, $lastGap );
 		} elseif ( $useFlex ) {
-			$classic = new ClassicGrid( $sheet, $base, $options, Styles::length( $widgetGap, $margin ), $lastGap );
+			$classic = new ClassicGrid( $sheet, $base, $options, $widgetGap, $lastGap );
 		}
 		$grid = ! $legacy && ! $classic;
 		if ( $grid ) {
 			$sheet->add_css(
 				$base,
 				array(
-					'--so-widget-gap' => Styles::length( $widgetGap, $margin ),
+					'--so-widget-gap' => $widgetGap,
 					'--so-last-gap'   => $lastGap !== '0px' ? $lastGap : '',
 				)
 			);
@@ -146,7 +151,7 @@ final class Grid {
 					$widgetStyle = (array) ( Layout::info( $widget )['style'] ?? array() );
 					$rules       = (array) apply_filters( 'siteorigin_panels_css_widget_css', array(), $widgetStyle, $row, $ri, $cell, (int) $ci - 1, $widget, $wi, $data, $id );
 					if ( $legacy && ! isset( $rules['margin'] ) && ! isset( $rules['margin-bottom'] ) ) {
-						$rules['margin-bottom'] = $remaining ? Styles::length( $widgetGap, $margin ) : $lastGap;
+						$rules['margin-bottom'] = $remaining ? $widgetGap : $lastGap;
 					}
 					$sheet->add_css( $target, $rules );
 					if ( $classic || $options['responsive'] ) {

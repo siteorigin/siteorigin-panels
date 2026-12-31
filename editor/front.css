@@ -136,7 +136,8 @@
 :where(.panel-layout) .panel-grid-cell > .panel-cell-style {
 	min-block-size: 100%;
 }
-:where(.panel-layout) .so-panel:not(.panel-last-child) {
+/* Classic themes can supply their own spacing when the widget gap is disabled. */
+:where(.panel-layout:not([data-so-layout|='classic'])) .so-panel:not(.panel-last-child) {
 	margin-block-end: var(--so-widget-gap);
 }
 .panel-layout .so-panel.panel-last-child {

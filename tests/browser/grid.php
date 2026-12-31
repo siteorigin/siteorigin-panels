@@ -122,6 +122,10 @@ if ( strpos( $mode, 'selectors' ) !== false ) {
 		'link_color_hover' => '#883C18',
 	);
 }
+if ( strpos( $mode, 'no-gap' ) !== false ) {
+	add_filter( 'siteorigin_panels_css_cell_margin_bottom', '__return_false' );
+	$data['widgets'][0]['panels_info']['style'] = array();
+}
 if ( strpos( $mode, 'boxes' ) !== false ) {
 	$data['grid_cells'][0]['style']             = array(
 		'padding'          => '5px',

@@ -63,6 +63,37 @@ async function measure(page, width) {
 	});
 }
 test(
+	'Disabling the widget gap lets a Classic theme control spacing and cancels the Modern fallback',
+	{ skip, timeout: 90000 },
+	async (t) => {
+		const browser = await engine.launch();
+		t.after(() => browser.close());
+		const page = await browser.newPage();
+		await page.route('**/*', (route) =>
+			['127.0.0.1', '[::1]', 'localhost'].includes(new URL(route.request().url()).hostname)
+				? route.continue()
+				: route.abort(),
+		);
+		for (const layout of ['classic', 'classic-legacy', 'modern', 'modern-legacy']) {
+			for (const position of ['sheet', 'inline']) {
+				const mode = layout + '-' + position + '-no-gap';
+				await page.setContent(documentFor(mode));
+				const first = page.locator('#panel-317-0-0-0');
+				const gap = () => first.evaluate((e) => getComputedStyle(e).marginBottom);
+				assert.ok(await page.locator('link[rel="stylesheet"]').evaluate((e) => !!e.sheet));
+				for (const width of [1280, 390]) {
+					await page.setViewportSize({ width, height: 800 });
+					assert.equal(await gap(), '0px', mode + ' at ' + width);
+				}
+				if (layout.startsWith('classic')) {
+					await page.addStyleTag({ content: '.so-panel { margin-bottom: 11px }' });
+					assert.equal(await gap(), '11px', mode + ' with theme spacing');
+				}
+			}
+		}
+	},
+);
+test(
 	'Responsive grid, spacing and background extension hooks preserve outer and inner boxes',
 	{ skip, timeout: 120000 },
 	async (t) => {

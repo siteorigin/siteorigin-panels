@@ -417,7 +417,7 @@ class Renderer {
 			} elseif ( ! $is_last ) {
 				$gap   = Styles::length( siteorigin_panels_setting( 'margin-bottom' ), '30px' );
 				$space = Styles::length( apply_filters( 'siteorigin_panels_css_cell_margin_bottom', $gap, false, false, array(), $post_id ) );
-				if ( $space !== '' ) {
+				if ( $space !== '' && ( ! $classic || ( '0px' !== $space && '0' !== $space ) ) ) {
 					$attributes['style'] = 'margin-bottom:' . ( $classic ? $space : 'var(--so-widget-gap,' . $space . ')' );
 				}
 			}
