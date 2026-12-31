@@ -295,7 +295,8 @@ final class BlockSpans {
 		return $cursor ? $out . substr( $body, $cursor ) : $body;
 	}
 
-	private static function attributes( string $body ): array {
+	/** Byte offset and literal attribute JSON for each Layout in parser order. */
+	public static function attributes( string $body ): array {
 		$ranges = array();
 		foreach ( self::delimiters( $body ) as $entry ) {
 			list( $kind, $at, $length ) = $entry;
