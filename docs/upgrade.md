@@ -207,6 +207,8 @@ Follow the [draft review steps](#check-a-conversion-draft) for private pages and
 
 Check Post Loop templates, Post Content widgets, popup layouts and shop descriptions as a signed-out visitor. A Post Loop theme template receives whole post objects, so Page Builder omits an inaccessible entry before the theme runs. A block visibility rule cannot grant access to the document. Check the same page as a reader with permission and verify that it still appears.
 
+If WooCommerce generates link previews, check a product search and a category with no description or image. They can inherit the shop’s manual excerpt and featured image. Page Builder leaves out restricted shop details on these cards. A category’s own description and thumbnail take precedence. An audience rule on an attachment still applies when the category selects it directly.
+
 For translated pages the draft keeps the source language and starts separately from the original translations. Check the language and translation links before publishing. If the language changed after review, reopen the review. Converting in place keeps the original translation relationship. See [multilingual test coverage](translations.md#check-conversion-drafts).
 
 Page Builder omits reader-specific and scheduled sections from shared HTML copies, generated excerpts and its search indexing output. A visibility rule on a Group covers the Layout and all other blocks inside it. Move a public introduction outside the Group if it should stay visible when Premium is inactive. Device-specific styling leaves the text available. A conditional section still exists in the editable data. Use WordPress permissions and appropriate content protection for private material. Display settings alone cannot provide access control.

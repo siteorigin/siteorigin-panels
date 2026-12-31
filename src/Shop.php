@@ -47,10 +47,13 @@ class Shop {
 
 	/** A provider may supply its own tags or re-enable a disabled card. */
 	public function sharingTags( $tags, $context = null ) {
-		if ( ! $tags || ! $context instanceof \WP_Post || (int) $context->ID !== self::catalogPageId() ) {
+		if ( ! $tags || ! is_array( $tags ) ) {
 			return $tags;
 		}
-		return self::shareable( (int) $context->ID ) ? $tags : array();
+		if ( $context instanceof \WP_Post && (int) $context->ID === self::catalogPageId() ) {
+			return self::shareable( (int) $context->ID ) ? $tags : array();
+		}
+		return CatalogFallbacks::filter( $tags, $context );
 	}
 
 	public static function is_shop_description_context() {

@@ -58,6 +58,8 @@ return static function ( int $shop, WP_Query $query, WP_Post $checkout, callable
 	};
 	try {
 		$check( true, 'public shop' );
+		$catalog = require __DIR__ . '/catalog.php';
+		$catalog( $shop, $save, $expect );
 		foreach ( array( 'page', 'content' ) as $target ) {
 			$rule = array(
 				'target'   => $target,

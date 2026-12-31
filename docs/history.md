@@ -240,6 +240,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 51dc9df6, dee8f825, e32b5e93 | Corp, North, Unwind and Vantage inspect Gallery posts before block rendering. Let templates promote a native shortcode while a Layout owns the shortcodes in its widget settings. Keep the original gallery indices for independently filtered Bundle blocks. | `tests/gallery-posts.php`, `tests/portable-media.php` |
 | eebd0b1c, f0260537 | WordPress 6.0 block style handlers can return null after another callback skipped a broken block. Repeat the guard after styles and detach both callbacks when the Block widget ends. Keep valid siblings and explicit replacement HTML. | `tests/portable-blocks.php` |
 | 51dc9df6, e32b5e93, ac952a54 | When the plugin is off, an ordinary Text gallery with explicit IDs should retain readable pictures in order. Preserve attachment restrictions and user links. Vantage leaves non-slider selections to core and Events Manager delegates explicit IDs. Keep unknown providers and code examples inert. | `tests/portable-media.php`, `tests/gallery-posts.php` |
+| 82995e92, e2e13ef7, a0a79c00 | WooCommerce search and product taxonomy cards have their own titles and links. They can borrow the manual excerpt and thumbnail independently from the selected shop. Keep explicit term choices, including matching text and images, and honor an attachment’s own audience. | `tests/shop/catalog.php` uses WooCommerce’s card provider for two search pages, product categories, tags and available brands. |
 
 ## Reviewing changes
 
