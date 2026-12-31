@@ -89,9 +89,13 @@ try {
 	) as $route => $orders ) {
 		$route = '/wp/v2/' . $route;
 		$edit  = $read( $route, 'edit' );
+		$draft = $route === '/wp/v2/blocks/' . $pattern;
+		$expect( ( $edit['siteoriginCanDetachLayout'] ?? null ) === ( $draft ? false : null ), 'A draft pattern must not detach. Pages have no pattern decision.' );
 		$expect( ( $edit['siteoriginLayoutOrders'] ?? null ) === $orders, 'Order belongs to a different entity at ' . $route );
 		$view = $read( $route, 'view' );
 		$hint = $route === '/wp/v2/blocks/' . $pattern && isset( $view['content']['raw'] ) ? $orders : null;
+		$expect( ( $view['siteoriginCanDetachLayout'] ?? null ) === ( $hint ? false : null ), 'Pattern status is available only with editable raw pattern content.' );
+		$expect( ! isset( $read( $route, 'edit', 'id,title' )['siteoriginCanDetachLayout'] ), 'No decision on summary responses.' );
 		$expect( ( $view['siteoriginLayoutOrders'] ?? null ) === $hint, 'Wrong order hints in a view response at ' . $route );
 		$expect( ! isset( $read( $route, 'view', 'id,title' )['siteoriginLayoutOrders'] ), 'A summary view received editor hints.' );
 		$expect( ! isset( $read( $route, 'edit', 'id,title' )['siteoriginLayoutOrders'] ), 'No raw content was requested.' );
@@ -100,7 +104,13 @@ try {
 	$raw     = static function ( $id, $context ) use ( $fixture ) {
 		return BlockSpans::editResponse( new WP_REST_Response( $fixture ), get_post( $id ), array( 'context' => $context ) )->get_data();
 	};
-	$expect( $raw( $pattern, 'view' ) === $fixture + array( 'siteoriginLayoutOrders' => array( $expected( 11, 'coast' ) ) ), 'The editor lost keyed order in a pattern view.' );
+	$expect(
+		$raw( $pattern, 'view' ) === $fixture + array(
+			'siteoriginCanDetachLayout' => false,
+			'siteoriginLayoutOrders'    => array( $expected( 11, 'coast' ) ),
+		),
+		'The editor lost keyed order in a pattern view.'
+	);
 	$expect( $raw( $page, 'view' ) === $fixture && $raw( $pattern, 'embed' ) === $fixture, 'Order hints escaped a pattern view.' );
 	$user = get_current_user_id();
 	try {
@@ -111,6 +121,39 @@ try {
 	}
 	$expect( get_post_field( 'post_content', $pattern, 'raw' ) === $source && get_post_field( 'post_content', $page, 'raw' ) === $body, 'A read modified the pattern or its host.' );
 
+	$visible = $seed( 'wp_block', $plain );
+	$expect(
+		wp_update_post(
+			array(
+				'ID'          => $visible,
+				'post_status' => 'publish',
+			)
+		) === $visible,
+		'Publish temporary pattern.'
+	);
+	$route = '/wp/v2/blocks/' . $visible;
+	$expect( ( $read( $route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === true, 'Unrestricted patterns can be detached.' );
+	$expect( ( $raw( $visible, 'view' )['siteoriginCanDetachLayout'] ?? null ) === true, 'A pattern editor can read the unrestricted decision.' );
+	$expect( ! isset( $raw( $visible, 'embed' )['siteoriginCanDetachLayout'] ), 'The pattern decision escaped an embed.' );
+	$rules = array(
+		'toggle_visibility' => array(
+			'target' => 'content',
+			'action' => 'hide',
+		),
+	);
+	update_post_meta( $visible, 'siteorigin_premium_meta', $rules );
+	$expect( ( $read( $route, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'A saved visibility rule must keep the source reference.' );
+	$expect( ( $raw( $visible, 'view' )['siteoriginCanDetachLayout'] ?? null ) === false, 'Editable raw pattern views respect visibility.' );
+	delete_post_meta( $visible, 'siteorigin_premium_meta' );
+	wp_update_post(
+		array(
+			'ID'            => $visible,
+			'post_password' => 'Protected test pattern',
+		)
+	);
+	$expect( ( $raw( $visible, 'edit' )['siteoriginCanDetachLayout'] ?? null ) === false, 'Password-protected patterns cannot detach.' );
+	$ordinary = new WP_REST_Response( array( 'content' => array( 'raw' => '<p>Outline</p>' ) ) );
+	$expect( ! isset( BlockSpans::editResponse( $ordinary, get_post( $visible ), array( 'context' => 'edit' ) )->data['siteoriginCanDetachLayout'] ), 'An unrelated pattern received a decision.' );
 	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
 		$controller            = get_post_type_object( $type )->get_rest_controller();
 		$template              = new WP_Block_Template();

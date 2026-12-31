@@ -192,6 +192,11 @@ final class BlockSpans {
 		if ( ( $context !== 'edit' && ! $pattern ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return $response;
 		}
+		if ( $post->post_type === 'wp_block' ) {
+			// Native Detach discards the source pattern's post-level gates.
+			// Keep the rule itself private, including when Premium is inactive.
+			$response->data['siteoriginCanDetachLayout'] = $post->post_status === 'publish' && $post->post_password === '' && ! Audience::document( $post->ID );
+		}
 		$response->data['content']['raw'] = self::restoreMaps( $post->post_content, $body );
 		// A post, a reusable pattern and its host may all have a first Layout.
 		// Describe only the keys present in this editor response after filtering.
