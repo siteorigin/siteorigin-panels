@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T14:45:57+00:00\n"
+"POT-Creation-Date: 2026-12-31T14:48:45+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -819,19 +819,19 @@ msgstr ""
 msgid "This page has changed since the last conversion. Undo changes from other plugins in reverse order or check WordPress revisions before restoring."
 msgstr ""
 
-#: src/Drafts.php:63
+#: src/Drafts.php:81
 msgid "A newer version is available. Check the latest changes before saving again."
 msgstr ""
 
-#: src/Drafts.php:99
+#: src/Drafts.php:117
 msgid "You cannot edit this document."
 msgstr ""
 
-#: src/Drafts.php:121
+#: src/Drafts.php:139
 msgid "The recovery copy is incomplete."
 msgstr ""
 
-#: src/Drafts.php:138
+#: src/Drafts.php:156
 msgid "Could not save a recovery copy."
 msgstr ""
 
