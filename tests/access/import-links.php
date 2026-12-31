@@ -20,6 +20,9 @@ $expect = static function ( $ok, $message ) use ( &$checks ) {
 	}
 	++$checks;
 };
+if ( defined( 'DISALLOW_UNFILTERED_HTML' ) && DISALLOW_UNFILTERED_HTML ) {
+	$expect( ! current_user_can( 'unfiltered_html' ) && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' ), 'Run with the normal WordPress post filters.' );
+}
 
 foreach ( array( false, true ) as $rewrite ) {
 	$slug = 'panels-xml-' . strtolower( wp_generate_password( 14, false ) );
@@ -193,9 +196,14 @@ foreach ( array( false, true ) as $rewrite ) {
 				}
 				continue;
 			}
-			$expect( false !== strpos( $body, 'src="' . $dest . '" alt="Quay"' ), 'Keep the native image at its imported location.' );
+			// WordPress can reorder attributes when the importing user has filtered HTML.
+			$blocks = parse_blocks( $body );
+			$images = wp_list_filter( $blocks, array( 'blockName' => 'core/image' ) );
+			$expect( 1 === count( $images ), 'Keep the native image in its own block.' );
+			$image = new WP_HTML_Tag_Processor( reset( $images )['innerHTML'] );
+			$expect( $image->next_tag( 'IMG' ) && $dest === $image->get_attribute( 'src' ), 'Keep the native image at its imported location.' );
+			$expect( 'Quay' === $image->get_attribute( 'alt' ) && ! $image->next_tag( 'IMG' ), 'Keep the native alternative text and a single photo.' );
 			$expect( ( 1 === $position ) === ( 0 === strpos( $body, '<p>Newer edit</p>' ) ), 'Keep independent edits.' );
-			$blocks   = parse_blocks( $body );
 			$record   = end( $blocks )['attrs']['panelsData'];
 			$expected = $position ? $old : $new;
 			$expect( $expected === $record['grids'][0]['style']['background_image_attachment'], 'Apply the new background only on the untouched draft.' );

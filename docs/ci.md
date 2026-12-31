@@ -91,9 +91,10 @@ Use a disposable WordPress 6.7 or later installation on 127.0.0.1. Set the envir
 
 ```sh
 wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true);' eval-file tests/access/import-links.php
+wp --user=builder --exec='define("WP_LOAD_IMPORTERS",true); define("DISALLOW_UNFILTERED_HTML",true);' eval-file tests/access/import-links.php
 ```
 
-The test streams a bundled WordPress image from disk. It imports a native Image and a Layout from a site in a subdirectory, with the rewrite option on and off. A local attachment already occupies the source number. A second draft changes during import and must keep that edit. Two more pages compare the first stored copy and the final text for public and restricted audiences. The test removes its own documents and files.
+The test streams a bundled WordPress image from disk. It imports a native Image and a Layout from a site in a subdirectory, with the rewrite option on and off. A local attachment already occupies the source number. A second draft changes during import and must keep that edit. Three more pages compare public, restricted and scheduled copies before and after the photo arrives. The second run checks the same pages with WordPress HTML filtering enabled. The native block must keep one image, its address and its alternative text even if the filter changes the order of the attributes. The test removes its own documents and files.
 
 ## Checking public metadata
 
