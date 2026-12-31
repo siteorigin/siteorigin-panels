@@ -231,13 +231,43 @@ async function saveSite(page, record) {
 	}, record);
 }
 
+async function editAssignedTemplate(page, template) {
+	const settings = control(page, 'Settings').first();
+	const closed = (await settings.getAttribute('aria-pressed')) === 'false';
+	try {
+		// Gutenberg remembers a closed inspector across editor sessions.
+		if (closed) await settings.click();
+		const tab = page.getByRole('tab', { name: 'Page', exact: true });
+		if ((await tab.isVisible()) && (await tab.getAttribute('aria-selected')) === 'false')
+			await tab.click();
+		const toggle = control(page, 'Template: ' + template.title);
+		const previous = control(page, 'Template options');
+		await toggle.or(previous).first().click();
+		await page
+			.locator('button:visible')
+			.filter({ hasText: /^Edit( template)?$/ })
+			.last()
+			.click();
+		await entityReady(page, template);
+	} finally {
+		if (closed && (await settings.getAttribute('aria-pressed')) === 'true')
+			await settings.click();
+	}
+}
+
 async function editOriginal(page, template, record, wrapper) {
 	await editSite(page, template);
 	await canvas(page)
 		.locator('[data-type="' + wrapper + '"]')
 		.first()
 		.click();
-	await control(page, 'Edit original').first().click();
+	const action = control(page, 'Edit original');
+	// WordPress 6.6 labels the template part toolbar action simply Edit.
+	const edit =
+		wrapper === 'core/template-part'
+			? action.or(control(page.getByRole('toolbar'), 'Edit'))
+			: action;
+	await edit.first().click();
 	await entityReady(page, record);
 }
 
@@ -448,31 +478,14 @@ export async function checkSiteEditor(t) {
 		await editOriginal(page, template, pattern, 'core/block');
 		await change(page, pattern, 0, 'Shared notes', 'Shared from template');
 		await editSite(page, entry);
+		await pageMode(page, 'post-only');
 		await change(page, entry, 0, 'Page notes', 'Page from site editor');
 
 		// Reopen the assigned template through the post sidebar. Changes
 		// belong to the template and must not overwrite the underlying draft.
 		await gutenberg(page, entry.id);
 		await preview(page, 0, 'Page from site editor');
-		const settings = control(page, 'Settings').first();
-		const closed = (await settings.getAttribute('aria-pressed')) === 'false';
-		try {
-			// Gutenberg remembers a closed inspector across editor sessions.
-			if (closed) await settings.click();
-			const tab = page.getByRole('tab', { name: 'Page', exact: true });
-			if ((await tab.isVisible()) && (await tab.getAttribute('aria-selected')) === 'false')
-				await tab.click();
-			await control(page, 'Template: ' + template.title).click();
-			await page
-				.locator('button:visible')
-				.filter({ hasText: /^Edit$/ })
-				.last()
-				.click();
-			await entityReady(page, template);
-		} finally {
-			if (closed && (await settings.getAttribute('aria-pressed')) === 'true')
-				await settings.click();
-		}
+		await editAssignedTemplate(page, template);
 		await change(page, template, 1, 'New template notes', 'Template from page', 'template');
 		assert.ok(previews.some(([title, id]) => title === 'Template from page' && id === 0));
 		await assertSaved(page, entry, 'Page from site editor');
@@ -619,6 +632,16 @@ export async function checkTemplatePreview(t) {
 			await editSite(page, template);
 			await verify();
 		}
+		// The post sidebar also opens the assigned template in the same
+		// app. Switching entity must drop the previous preview's page ID.
+		await gutenberg(page, entries[0].id);
+		await pageMode(page, 'template-locked');
+		await verify(entries[0]);
+		const previousDocument = await page.evaluateHandle(() => window.document);
+		await editAssignedTemplate(page, template);
+		assert.ok(await previousDocument.evaluate((before) => before === window.document));
+		await previousDocument.dispose();
+		await verify();
 	} finally {
 		await fixture.remove();
 	}
