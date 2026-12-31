@@ -24,6 +24,7 @@ class Compatibility {
 		require_once __DIR__ . '/integrations.php';
 		Seo::register();
 		ThemeGalleries::register();
+		ThemeVideo::register();
 		Backgrounds::register();
 		if ( is_admin() ) {
 			AdminAssets::single();

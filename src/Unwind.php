@@ -78,8 +78,9 @@ final class Unwind {
 		}
 		foreach ( $pages as $index => $page ) {
 			if ( is_string( $page ) && false !== stripos( $page, '<img' ) ) {
-				$pages[ $index ] = BlockSpans::previewImages(
+				$pages[ $index ] = BlockSpans::previewCopies(
 					$page,
+					'<img',
 					static function ( $preview ) use ( $key ) {
 						return self::defer( $preview, $key );
 					}
