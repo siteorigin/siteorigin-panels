@@ -42,6 +42,13 @@ declare global {
 			isKeyboardEvent: Record<string, (event: KeyboardEvent, character: string) => boolean>;
 		};
 		blocks: any;
+		coreData?: {
+			useEntityProp: (
+				kind: string,
+				type: string,
+				property: string,
+			) => [unknown, ...unknown[]];
+		};
 		autop: { autop: (content: string) => string };
 		blockSerializationDefaultParser?: { parse: (value: string) => any[] };
 		data: any;

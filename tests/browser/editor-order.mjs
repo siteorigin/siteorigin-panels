@@ -260,6 +260,95 @@ async function checkCards(board, titles) {
 		);
 }
 
+export async function checkRevisionOrder(t) {
+	const { revisions } = localSite(
+		"'revisions' => version_compare($GLOBALS['wp_version'], '7.2', '>=') && WP_POST_REVISIONS,",
+	);
+	if (!revisions) return t.skip('This site lacks the WordPress 7.2 visual revisions editor.');
+	const page = await session(t);
+	const id = seed(t, true, 'menu');
+	const saved = inspect(id, true);
+	const paragraph = '<!-- wp:paragraph --><p>Full tide</p><!-- /wp:paragraph -->';
+	const count = cli(
+		'eval',
+		`
+			wp_save_post_revision(${id});
+			wp_update_post(wp_slash(array('ID'=>${id},'post_content'=>'${paragraph}')));
+			wp_save_post_revision(${id});
+			echo count(wp_get_post_revisions(${id}));
+		`,
+		'--skip-plugins',
+	);
+	assert.ok(Number(count) >= 2);
+	const board = await gutenberg(page, id);
+	const open = page.getByRole('button', { name: /Open revisions screen/ });
+	if (!(await open.isVisible())) {
+		const settings = control(page, 'Settings').first();
+		if ((await settings.getAttribute('aria-pressed')) !== 'true') await settings.click();
+	}
+	await open.click();
+	const slider = page.getByRole('slider', { name: 'Revision' });
+	await slider.waitFor();
+	const changes = control(page, 'Show changes');
+	async function checkPreview() {
+		const preview = board.frameLocator('iframe.sop-frame').locator('body');
+		await preview.getByText('High ground', { exact: true }).waitFor();
+		const content = await preview.innerText();
+		const order = [names[0], names[1], ...nested, names[3]];
+		let previous = -1;
+		for (const name of order) {
+			const position = content.indexOf(name);
+			assert.ok(position > previous, 'Unexpected position of ' + name + ' in ' + content);
+			previous = position;
+		}
+		assert.equal(await board.locator('.sop-preview-edit, .sop-board').count(), 0);
+		assert.equal(
+			await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()),
+			false,
+		);
+	}
+	// The newest revision has only a paragraph. Its comparison still
+	// displays the previous revision's removed layouts in the old order.
+	if ((await changes.getAttribute('aria-pressed')) !== 'true') await changes.click();
+	await checkPreview();
+	await slider.press('Home');
+	await changes.click();
+	await page.waitForFunction(() => {
+		const blocks = wp.data.select('core/block-editor').getBlocks();
+		return blocks.length === 4 && !blocks[0].attributes.__revisionDiffStatus;
+	});
+	await checkPreview();
+	assert.equal((await post(page, id)).content.raw, paragraph);
+	await control(page, 'Restore').click();
+	const undo = control(page.locator('.components-snackbar'), 'Undo');
+	await undo.waitFor();
+	const restored = (await post(page, id)).content.raw;
+	const persisted = inspect(id, true);
+	await undo.click();
+	await page.waitForFunction(() => {
+		const editor = wp.data.select('core/editor');
+		return (
+			!editor.isSavingPost() &&
+			!editor.isEditedPostDirty() &&
+			wp.data.select('core/block-editor').getBlocks().length === 1
+		);
+	});
+	assert.equal((await post(page, id)).content.raw, paragraph);
+	assert.deepEqual(
+		persisted.map((item) => item.order),
+		saved.map((item) => item.order),
+	);
+	assert.equal(persisted[0].doc.widgets.details.panels_data.widgets.line.title, 'Railway');
+	assert.equal(persisted[1].doc.widgets.east.title, 'Sheltered cove');
+	const hidden = await page.evaluate((raw) => {
+		const block = wp.blockSerializationDefaultParser
+			.parse(raw)
+			.find((item) => item.attrs?.metadata?.blockVisibility === false);
+		return block?.innerHTML;
+	}, restored);
+	assert.equal(hidden, '', 'The hidden sibling remains hidden with no readable copy');
+}
+
 async function editFromPreview(page, board, index, before, after) {
 	await control(board, 'Live editor').click();
 	const modal = dialog(page);

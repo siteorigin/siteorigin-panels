@@ -59,6 +59,7 @@ import {
 	checkMenuOrder,
 	checkNumberedRows,
 	checkPendingOrder,
+	checkRevisionOrder,
 	checkStoredOrder,
 } from './browser/editor-order.mjs';
 
@@ -250,6 +251,11 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 		'Classic restores an interrupted session after another save changed the original map',
 		{ skip, timeout: 120000 },
 		checkInterruptedOrder,
+	);
+	test(
+		'Gutenberg compares historic layouts in order and restores a removed layout with Undo',
+		{ skip, timeout: 120000 },
+		checkRevisionOrder,
 	);
 	test(
 		'Gutenberg duplicates a historic block and keeps deep changes separate across saves',

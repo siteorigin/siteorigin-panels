@@ -1,5 +1,7 @@
 import { audienceScope, hasOtherLayouts, otherLayouts } from './block-transfer.ts';
-import { canvasOrders, leavesPatternRule, orderForBlock } from './block-order.ts';
+import { boundary, canvasOrders, leavesPatternRule, orderForBlock } from './block-order.ts';
+import { comparedContent, revisionIndex, revisionOrder } from './revision-order.ts';
+import type { LayoutOrder } from './collections.ts';
 import { QuickAdd } from './block-insert.tsx';
 import { LayoutCommands } from './block-commands.tsx';
 import { useBlockControls } from './clipboard.ts';
@@ -7,9 +9,9 @@ import { useOrderedCopy } from './block-copy.ts';
 import { needsSaveReview, postSaveResult } from './block-save.ts';
 import { LockedBlockBackup, postLockMessage } from './recovery-download.tsx';
 import { legacyButtonParagraphs } from './block-fallback.ts';
-import { codeEdits, copyOrder, menuAttributes, menuSource } from './copy-order.ts';
+import { codeEdits, copyOrder, menuAttributes, menuSource, selfContained } from './copy-order.ts';
 import { layoutLabel } from './block-label.ts';
-import { inMode, layoutEditingMode, permissions } from './supports.ts';
+import { inMode, layoutEditingMode, permissions, type EditingMode } from './supports.ts';
 import { editorView } from './extensions.ts';
 import { blockView } from './seo.ts';
 import { asGroup, canMakeGroup, conversionSupport, transforms } from './blocks.ts';
@@ -19,7 +21,7 @@ import { Builder, type Commands } from './builder.tsx';
 import { blockName, config, display, libraryLabel } from './config.ts';
 import { exportStem } from './transfer.ts';
 import { EditingContext, layoutPostId, PostContext, postNumber } from './context.ts';
-import { bool, readStored, targets, type Data, type Layout, type Page } from './layout.ts';
+import { bool, fields, readStored, targets, type Data, type Layout, type Page } from './layout.ts';
 import { Icon } from './ui.tsx';
 import type { ValidationHost } from './validation.ts';
 
@@ -52,20 +54,79 @@ function describe(value: unknown, attributes: Attributes) {
 	}
 }
 
-function LayoutBlock({
+// A revision and the active document can have completely different row
+// and widget orders. Use the revision's own WordPress provider, and only
+// for read-only previews with historical maps.
+function RevisionLayout({ type, ...props }: Edit & { type: string }) {
+	const [body] = wp.coreData!.useEntityProp('postType', type, 'content');
+	const [revision] = wp.coreData!.useEntityProp('postType', type, 'id');
+	const removed = fields(props.attributes.__revisionDiffStatus).status === 'removed';
+	const { source, index } = wp.data.useSelect(
+		(select: (name: string) => any) => ({
+			source: removed
+				? comparedContent(
+						select('core'),
+						select('core/editor').getCurrentPost(),
+						type,
+						revision,
+					)
+				: body,
+			index: revisionIndex(select('core/block-editor'), props.clientId, removed),
+		}),
+		[type, revision, body, removed, props.clientId],
+	);
+	const order = wp.element.useMemo(
+		() => revisionOrder(source, index, props.attributes),
+		[source, index, props.attributes],
+	);
+	return <LayoutView {...props} mode="disabled" reviewOrder={order} />;
+}
+
+function LayoutBlock(props: Edit) {
+	const { clientId, context, attributes } = props;
+	const mode = wp.data.useSelect(
+		(select: (store: string) => any) => {
+			const blocks = select('core/block-editor');
+			const state = layoutEditingMode(blocks, clientId);
+			if (
+				state !== 'disabled' ||
+				!blocks.getSettings?.().isPreviewMode ||
+				!context?.postType ||
+				!context.postId ||
+				!wp.coreData?.useEntityProp ||
+				boundary(blocks, clientId)
+			)
+				return state;
+			const editor = select('core/editor');
+			return editor?.getCurrentPostType?.() === context.postType &&
+				postNumber(context.postId) &&
+				postNumber(context.postId) === postNumber(editor.getCurrentPostId?.())
+				? 'review'
+				: state;
+		},
+		[clientId, context?.postType, context?.postId],
+	);
+	if (
+		mode === 'review' &&
+		context?.postType &&
+		attributes.panelsData &&
+		!selfContained(attributes.panelsData)
+	)
+		return <RevisionLayout {...props} type={context.postType} />;
+	return <LayoutView {...props} mode={mode === 'review' ? 'disabled' : mode} />;
+}
+
+function LayoutView({
 	attributes,
 	setAttributes,
 	clientId,
 	toggleSelection,
 	context,
 	isSelected,
-}: Edit) {
+	mode,
+	reviewOrder,
+}: Edit & { mode: EditingMode; reviewOrder?: LayoutOrder }) {
 	const registry = wp.data.useRegistry();
-	const mode = wp.data.useSelect(
-		(select: (store: string) => any) =>
-			layoutEditingMode(select('core/block-editor'), clientId),
-		[clientId],
-	);
 	const supports = wp.element.useMemo(
 		() => inMode(permissions(config.builderSupports), mode),
 		[mode, config.builderSupports],
@@ -151,7 +212,7 @@ function LayoutBlock({
 			canvasOrders(select('core/editor'), config, select('core')),
 		[config.postId, config.layoutOrders],
 	);
-	const layoutOrder = wp.data.useSelect(
+	const storedOrder = wp.data.useSelect(
 		(select: (store: string) => any) =>
 			orderForBlock(
 				orders,
@@ -163,6 +224,7 @@ function LayoutBlock({
 			),
 		[clientId, attributes.builder_id, orders, context?.postType, context?.postId],
 	);
+	const layoutOrder = reviewOrder ?? storedOrder;
 	useOrderedCopy(root, clientId, layoutOrder);
 	const controls = registry.dispatch('core/block-editor');
 	const editor = registry.select('core/editor');
