@@ -184,6 +184,8 @@ try {
 				$expect( strpos( $locked, 'New trail bulletin' ) === false && strpos( $locked, 'ranger' ) === false, 'Protected event content appeared in the overview.' );
 			}
 			$providers[] = 'event listing template';
+			$details     = require __DIR__ . '/access/event-description.php';
+			$details( $create, $expect, $news );
 		}
 	}
 
