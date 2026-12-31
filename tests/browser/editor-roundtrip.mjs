@@ -330,6 +330,50 @@ test(
 );
 
 test(
+	'Gutenberg can reopen a custom HTML widget with optional list and table tags',
+	{ skip, timeout: 65000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await gutenberg(page);
+		const original =
+			'<ul><li>Morning<li>Afternoon</ul><table><tr><td>Lunch</td><td>Noon</td></tr></table>';
+		await page.evaluate(
+			({ name, title, content }) => {
+				const panelsData = {
+					grids: [{ cells: 1 }],
+					grid_cells: [{ grid: 0, weight: 1 }],
+					widgets: [
+						{
+							title: 'Tide chart',
+							content,
+							panels_info: { class: 'WP_Widget_Custom_HTML', grid: 0, cell: 0 },
+						},
+					],
+				};
+				wp.data.dispatch('core/editor').editPost({ title });
+				wp.data
+					.dispatch('core/block-editor')
+					.insertBlocks([wp.blocks.createBlock(name, { panelsData })]);
+			},
+			{ name: blockName, title, content: original },
+		);
+		await board.waitFor();
+		const id = await saveBlock(page);
+		await gutenberg(page, id);
+		const [saved] = await getBlocks(page);
+		assert.equal(saved.name, blockName);
+		assert.equal(saved.isValid, true);
+		assert.equal(saved.attributes.panelsData.widgets[0].content, original);
+		assert.match(saved.attributes.soFallback, /<li>Morning<\/li><li>Afternoon<\/li>/);
+		assert.match(
+			saved.attributes.soFallback,
+			/<tbody><tr><td>Lunch<\/td><td>Noon<\/td><\/tr><\/tbody>/,
+		);
+		await board.waitFor();
+	},
+);
+
+test(
 	'Gutenberg reopens a saved Hero button paragraph alongside a valid copy and a self-closing Layout',
 	{ skip, timeout: 65000 },
 	async (t) => {

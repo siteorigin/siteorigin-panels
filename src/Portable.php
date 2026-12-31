@@ -131,7 +131,7 @@ final class Portable {
 		// Decimal entities can become WordPress shortcode placeholders when
 		// KSES runs again. Hex survives both the save and a second content pass.
 		return strtr(
-			wp_kses_post( self::fitMedia( $html ) ),
+			PortableTags::complete( wp_kses_post( self::fitMedia( $html ) ) ),
 			array(
 				'['      => '&#x5B;',
 				']'      => '&#x5D;',

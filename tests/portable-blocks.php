@@ -13,15 +13,15 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! in_array( wp_get_environment_type(),
 	throw new RuntimeException( 'Run on a disposable WordPress installation as an administrator.' );
 }
 
-$checks    = 0;
-$expect    = static function ( $ok, $note ) use ( &$checks ) {
+$checks   = 0;
+$expect   = static function ( $ok, $note ) use ( &$checks ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( $note );
 	}
 	++$checks;
 };
-$pages     = array();
-$create    = static function ( string $content ) use ( &$pages ) {
+$pages    = array();
+$create   = static function ( string $content ) use ( &$pages ) {
 	$id = wp_insert_post(
 		wp_slash(
 			array(
@@ -39,28 +39,48 @@ $create    = static function ( string $content ) use ( &$pages ) {
 	$pages[] = $id;
 	return $id;
 };
-$archive   = 0;
-$mode      = 'posts';
-$front     = static function () use ( &$mode ) {
+$archive  = 0;
+$mode     = 'posts';
+$front    = static function () use ( &$mode ) {
 	return $mode;
 };
-$target    = static function () use ( &$archive ) {
+$target   = static function () use ( &$archive ) {
 	return $archive;
 };
-$renders   = 0;
-$count     = static function ( $result, $block ) use ( &$renders ) {
+$renders  = 0;
+$count    = static function ( $result, $block ) use ( &$renders ) {
 	if ( $result === null && 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
 		++$renders;
 	}
 	return $result;
 };
-$settings  = static function ( $options ) {
+$settings = static function ( $options ) {
 	$options['copy-content'] = true;
 	return $options;
 };
-$html      = static function ( $body ) {
+$html     = static function ( $body ) {
 	return Portable::widget( 'WP_Widget_Block', array( 'content' => $body ) );
 };
+// Gutenberg compares the saved HTML tokens with a browser-parsed fragment.
+// Browser-supplied tags count even when the omission is valid in authored HTML.
+$omissions = array(
+	'<table><tr><td>07:00</td></tr></table>'        => '<table><tbody><tr><td>07:00</td></tr></tbody></table>',
+	'<ul><li>First<li>Second</ul>'                  => '<ul><li>First</li><li>Second</li></ul>',
+	'<p>Before<div>In the bay</div>'                => '<p>Before</p><div>In the bay</div>',
+	'<section><p>First<p>Last</section>'            => '<section><p>First</p><p>Last</p></section>',
+	'<ol><li>North<ul><li>Jetty</ul><li>South</ol>' => '<ol><li>North<ul><li>Jetty</li></ul></li><li>South</li></ol>',
+	'<dl><dt>Tide<dd>Low<dt>Wind<dd>Calm</dl>'      => '<dl><dt>Tide</dt><dd>Low</dd><dt>Wind</dt><dd>Calm</dd></dl>',
+	'<table><caption>Hours</caption><thead><tr><th>Time<tbody><tr><td>Sunrise</table>' => '<table><caption>Hours</caption><thead><tr><th>Time</th></tr></thead><tbody><tr><td>Sunrise</td></tr></tbody></table>',
+	'<table><tr><td>A<td>B<tr><td>C<td>D</table>'   => '<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>',
+);
+foreach ( $omissions as $input => $canonical ) {
+	$copy = Portable::widget( 'WP_Widget_Custom_HTML', array( 'content' => $input ) );
+	$expect( $copy === $canonical, 'Complete optional tags in a portable widget. Input was ' . $input );
+	$expect( Portable::safe( $copy ) === $copy, 'A second content pass must not rewrite an explicit fragment.' );
+}
+$explicit = '<div><table><tbody class="days"><tr><td><table><tbody><tr><td>High</td></tr></tbody></table></td></tr></tbody></table></div>';
+$expect( $explicit === Portable::safe( $explicit ), 'Keep existing sections, attributes and nested tables intact.' );
+$expect( '<p>&lt;li&gt; &#x5B;weather&#x5D;</p>' === Portable::safe( '<p>&lt;li&gt; [weather]' ), 'Optional closures keep examples escaped and shortcodes inert.' );
 $display   = static function ( $body ) {
 	ob_start();
 	try {

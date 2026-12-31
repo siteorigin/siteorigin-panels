@@ -225,6 +225,7 @@ This record links older commits on the develop branch to observable behavior in 
 | 2d6a12ca, 0209cc58, b58483c6 | A widget provider can return formatting or a nonbreaking space even when its text has disappeared. Check the readable content in each saved section during a refresh, including a nested layout surrounded by other blocks. | `tests/copy-review.php` |
 | ff1ddfa7, 018b9776, 218384a9, 327a2e1c | Post Content takes the current translated title with safe formatting. Its content mode renders an active layout directly so theme content filters cannot substitute an old copy. Keep the unused `content` option dormant, preserve extension fields and match registered option keys exactly. | `tests/post-content.php`, `tests/document-access.php` |
 | ae83ef1c, f716bc85, de9268ac, f3d2ccd9 | Admin extensions can suppress the extra Add New option, the Classic notice and the Premium promotion. Check the old AJAX form response with a signed request. Pass the widget class and original unslashed settings once after validating editor access. | `tests/extension-screens.php`, `tests/widget-controls.php` |
+| 3ea59cfb, 8dbbf5ba | A page copy should stay close to the original content without running registered shortcodes. The browser expands optional HTML tags before Gutenberg validates the copy. | Keep the original widget fields. Write explicit list, paragraph and table boundaries only in the portable fragment. Exercise a real Custom HTML block save, reload and validation. |
 
 ## Reviewing changes
 
