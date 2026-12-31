@@ -1,7 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from '../editor/layout.ts';
-import { viewport, plainLayout, previewExtent, shell } from '../editor/preview-document.ts';
+import {
+	viewport,
+	fittedHeight,
+	plainLayout,
+	previewExtent,
+	shell,
+} from '../editor/preview-document.ts';
 
 test('Preview shells carry the resolved document language and the WordPress RTL body class', () => {
 	const arabic = shell([], true, 'rtl', 'ar_EG');
@@ -142,4 +148,21 @@ test('Preview viewports honor site breakpoints before fitting a narrow editing p
 		viewport('tablet', 880, true, { 'mobile-width': null, 'tablet-width': -50 }).pixels,
 		820,
 	);
+});
+
+test('Wide breakpoints retain a real desktop viewport without unbounded frame dimensions', () => {
+	const settings = { 'mobile-width': 4500, 'tablet-width': 5120 };
+	assert.equal(viewport('tablet', 320, true, settings).pixels, 4501);
+	assert.equal(viewport('desktop', 320, true, settings).pixels, 5121);
+	assert.equal(viewport('desktop', 320, false, settings).scale, 1);
+	for (const width of [10000, 1000000]) {
+		const { pixels, scale } = viewport('desktop', 320, true, { 'tablet-width': width });
+		assert.equal(pixels, 10001);
+		assert.equal(scale, 320 / pixels);
+		const height = fittedHeight(920, pixels, scale);
+		assert.ok(height > 0);
+		assert.ok(height * pixels <= 4096 * 4096);
+	}
+	assert.equal(fittedHeight(760, 1280, 0.5), 1520);
+	assert.equal(fittedHeight(900, 1280, 0.01), 12000);
 });

@@ -151,6 +151,11 @@ export function replaceContents(
 
 export type Device = 'desktop' | 'tablet' | 'mobile';
 
+// Settings::width() accepts breakpoints up to 10,000 CSS pixels. Desktop
+// needs the first pixel outside both inclusive media queries.
+const maxBreakpoint = 10000;
+const maxHeight = 12000;
+
 /** A narrow editor pane must not silently turn the desktop view into a
  * mobile page. Size the CSS viewport first, then scale the rendered frame. */
 export function viewport(
@@ -161,7 +166,7 @@ export function viewport(
 ) {
 	function width(key: string, fallback: number) {
 		const value = parseInt(String(settings[key]), 10);
-		return Number.isFinite(value) && value >= 200 ? Math.min(value, 4095) : fallback;
+		return Number.isFinite(value) && value >= 200 ? Math.min(value, maxBreakpoint) : fallback;
 	}
 	const mobile = width('mobile-width', 780);
 	const tablet = width('tablet-width', 1024);
@@ -170,9 +175,20 @@ export function viewport(
 			? Math.min(390, mobile)
 			: device === 'tablet'
 				? Math.max(mobile + 1, Math.min(820, tablet))
-				: Math.max(1280, mobile + 1, tablet + 1, Math.floor(available));
+				: Math.min(
+						maxBreakpoint + 1,
+						Math.max(1280, mobile + 1, tablet + 1, Math.floor(available)),
+					);
 	const scale = available > 0 && fit ? Math.min(1, available / pixels) : 1;
 	return { pixels, scale };
+}
+
+/** Fitting an ultrawide layout on a phone can otherwise request a frame
+ * tens of thousands of pixels tall. Limit its area to a 4096² CSS surface.
+ * The frame scrolls vertically while keeping its media-query width. */
+export function fittedHeight(available: number, pixels: number, scale: number) {
+	const areaLimit = Math.floor((4096 * 4096) / pixels);
+	return Math.min(maxHeight, areaLimit, Math.ceil(available / scale));
 }
 
 /**
@@ -182,7 +198,7 @@ export function viewport(
  * viewport and clip any unused space. Ordinary tall layouts still fit in full.
  */
 export function previewExtent(frame: HTMLIFrameElement, root: HTMLElement, inline: boolean) {
-	const cap = inline ? 12000 : 1600;
+	const cap = inline ? maxHeight : 1600;
 	const clamp = (px: number) => Math.max(92, Math.min(cap, px));
 	const screen = clamp(frame.ownerDocument.defaultView?.innerHeight || 768);
 	const measure = () => Math.ceil(root.getBoundingClientRect().height) + 4;

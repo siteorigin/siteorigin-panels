@@ -30,6 +30,8 @@ The existing release stores a layout in `grids`, `grid_cells` and `widgets`. Ver
 
 ## Preview behavior
 
+In Live Editor, Desktop must sit above both configured breakpoints, including the maximum of 10,000 px. The [wide preview test](../tests/browser/editor-live.mjs) checks real media queries on a 390 px display. For unusually wide layouts, the fitted frame [bounds its height and area](../tests/preview.test.mjs) and scrolls vertically while preserving its CSS width.
+
 Rows that use viewport-height units such as `100vh` must not change the size of the viewport that defines those units on every render. For height-dependent layouts the inline preview uses the editor canvas height. It can scroll internally when more content follows. Ordinary tall layouts expand to their natural height up to 12,000 pixels.
 
 The released Live Editor tests cover changes to individual DOM nodes, wrappers, executable widgets and page-wide CSS. The new renderer returns the entire layout and generated CSS together. A plain layout can reuse its document while replacing the managed subtree and stylesheet. A changed stylesheet list, embedded content, a shortcode or an unfamiliar widget gets a fresh passive document. The [browser cases](../tests/browser/editor-live.mjs) compare the managed HTML and CSS with a fresh render after moving, resizing, styling, adding and deleting content. They also exercise delayed and failed requests, retries, keyboard activation, scroll preservation and mobile layout.

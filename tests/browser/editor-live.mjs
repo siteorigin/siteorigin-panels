@@ -394,6 +394,52 @@ test(
 );
 
 test(
+	'Live Editor keeps Desktop outside wide tablet breakpoints on a narrow display',
+	{ skip, timeout: 50000 },
+	async (t) => {
+		const page = await session(t);
+		const board = await draft(page);
+		await control(board, 'One column').click();
+		await addText(page, board, 'Bay', 'The upper path.');
+		// Scope the unusually wide breakpoints to this editor tab.
+		await page.evaluate(() => {
+			Object.assign(window.SiteOriginPanelsConfig.settings, {
+				'mobile-width': 4500,
+				'tablet-width': 5120,
+				'tablet-layout': true,
+			});
+		});
+		await control(board, 'Live editor').click();
+		await page.setViewportSize({ width: 390, height: 844 });
+		const live = dialog(page);
+		async function measure(width) {
+			const result = await page.waitForFunction((width) => {
+				const frame = document.querySelector('.sop-viewport--fit iframe.sop-frame');
+				const view = frame?.contentWindow;
+				if (view?.innerWidth !== width || frame.getAttribute('aria-busy') !== 'false')
+					return;
+				const bounds = frame.getBoundingClientRect();
+				const fitted = Math.min(width, frame.parentElement.clientWidth);
+				if (Math.abs(bounds.width - fitted) > 1 || bounds.height < 30) return;
+				return {
+					mobile: view.matchMedia('(max-width: 4500px)').matches,
+					tablet: view.matchMedia('(min-width: 4501px) and (max-width: 5120px)').matches,
+					area: view.innerWidth * view.innerHeight,
+				};
+			}, width);
+			const { mobile, tablet, area } = await result.jsonValue();
+			assert.ok(area <= 4096 * 4096);
+			return { mobile, tablet };
+		}
+		assert.deepEqual(await measure(5121), { mobile: false, tablet: false });
+		await control(live, 'Tablet').click();
+		assert.deepEqual(await measure(4501), { mobile: false, tablet: true });
+		await control(live, 'Mobile').click();
+		assert.deepEqual(await measure(390), { mobile: true, tablet: false });
+	},
+);
+
+test(
 	'Live editor keeps real CSS breakpoints on narrow RTL screens, including keyboard and passive embed controls',
 	{ skip, timeout: 75000 },
 	async (t) => {

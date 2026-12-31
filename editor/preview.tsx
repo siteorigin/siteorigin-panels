@@ -7,6 +7,7 @@ import {
 	shell,
 	replaceContents,
 	viewport,
+	fittedHeight,
 	previewExtent,
 	type Device,
 } from './preview-document.ts';
@@ -440,7 +441,7 @@ export function Preview({
 			style={{
 				height: live
 					? fit && space.height
-						? Math.ceil(space.height / scale)
+						? fittedHeight(space.height, pixels, scale)
 						: '100%'
 					: extent.frame,
 				width: live ? pixels : space.canvas || '100%',
