@@ -675,13 +675,24 @@ wp.domReady(() => {
 					postRoute,
 					user,
 					documentVersion,
-					() => {
+					(visibilityEdit) => {
 						const editor = wp.data.select('core/editor');
 						// Leave real-time collaboration and other entities to core.
+						if (
+							window.__experimentalEnableRealTimeCollaboration ||
+							postId !== Number(editor?.getCurrentPostId?.())
+						)
+							return false;
+						if (!visibilityEdit)
+							return editor?.isSavingPost?.() || editor?.isAutosavingPost?.();
+						// Only the pending record itself may advance this editor's
+						// version. A separate REST request is an independent writer.
+						const core = wp.data.select('core');
+						const key = ['postType', editor.getCurrentPostType(), postId] as const;
 						return (
-							!window.__experimentalEnableRealTimeCollaboration &&
-							postId === Number(editor?.getCurrentPostId?.()) &&
-							(editor?.isSavingPost?.() || editor?.isAutosavingPost?.())
+							core?.isSavingEntityRecord?.(...key) &&
+							core.getEntityRecordEdits?.(...key)?.siteorigin_premium_meta ===
+								visibilityEdit
 						);
 					},
 					versionNotice,

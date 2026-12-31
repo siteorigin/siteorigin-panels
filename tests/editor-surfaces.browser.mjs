@@ -43,7 +43,7 @@ import {
 	checkThemeFiles,
 } from './browser/editor-site.mjs';
 import { checkHome } from './browser/editor-home.mjs';
-import { checkPremium } from './browser/editor-premium.mjs';
+import { checkDocumentVisibility, checkPremium } from './browser/editor-premium.mjs';
 import { checkRtl } from './browser/editor-rtl.mjs';
 import { checkRole } from './browser/editor-roles.mjs';
 import { checkClassicFlex } from './browser/editor-flex.mjs';
@@ -327,6 +327,13 @@ if (process.env.WP_TEST_EDITOR_ORDER === '1') {
 		checkClonedOrder,
 	);
 }
+
+if (process.env.WP_TEST_EDITOR_VISIBILITY === '1')
+	test(
+		'Gutenberg keeps editing a Layout after a document-only visibility save and refuses stale edits',
+		{ skip, timeout: 120000 },
+		checkDocumentVisibility,
+	);
 
 if (process.env.WP_TEST_EDITOR_PREMIUM === '1')
 	test(

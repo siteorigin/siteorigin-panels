@@ -35,7 +35,12 @@ type Write = {
 	path?: string;
 	url?: string;
 	method?: string;
-	data?: { id?: number | string; content?: unknown; siteoriginNativeBase?: string };
+	data?: {
+		id?: number | string;
+		content?: unknown;
+		siteorigin_premium_meta?: object;
+		siteoriginNativeBase?: string;
+	};
 	headers?: Record<string, string>;
 };
 type Result = { id?: number; content?: { raw?: string }; siteoriginDocumentVersion?: string };
@@ -98,13 +103,13 @@ async function nativeVersion(raw: string) {
 
 /** WordPress locks are per user. Two tabs belonging to that user may
  * update the same draft, including via the author's autosave endpoint.
- * The server only provides this route on a saved post's own screen. */
+ * The server only provides this route on the post's own editor screen. */
 export function guardPostVersion(
 	id: number,
 	path: string,
 	user: number,
 	initial: string,
-	saving: () => boolean,
+	saving: (visibilityEdit?: object) => boolean,
 	notify?: (id: number, conflict: boolean) => void,
 	firstLayout = false,
 ): VersionGuard {
@@ -115,18 +120,34 @@ export function guardPostVersion(
 	};
 	let conflicted = false;
 	return (request, next) => {
+		const data = request.data;
 		if (
 			request.url ||
 			(request.path !== path && request.path !== path + '/autosaves') ||
 			!['PUT', 'POST', 'PATCH'].includes(request.method ?? '') ||
-			typeof request.data?.content !== 'string' ||
-			(request.data.id !== undefined && Number(request.data.id) !== id) ||
-			!version.test(current.version) ||
-			!saving()
+			!data ||
+			(data.id !== undefined && Number(data.id) !== id) ||
+			!version.test(current.version)
 		)
 			return next(request);
 		const base = current;
-		if (base.first && !conflicted && !hasLayout.test(request.data.content)) {
+		const content = data.content;
+		if (typeof content !== 'string' || !saving()) {
+			// Core can save just the entity's edited fields. Changing the
+			// document audience also rewrites the Layout's stored HTML.
+			const meta = data.siteorigin_premium_meta;
+			if (
+				base.first ||
+				request.path !== path ||
+				data.id === undefined ||
+				(content !== undefined && typeof content !== 'string') ||
+				!meta ||
+				!Object.prototype.hasOwnProperty.call(meta, 'toggle_visibility') ||
+				!saving(meta)
+			)
+				return next(request);
+		}
+		if (base.first && !conflicted && typeof content === 'string' && !hasLayout.test(content)) {
 			// Leave native updates completely unmarked. A genuine update to
 			// this post can change the body against which a first insertion
 			// must be checked. Private autosave revisions have another ID.

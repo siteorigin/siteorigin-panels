@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { cli, localSite } from './editor-cli.mjs';
 import { session } from './session.mjs';
+import { seedGuide, walkingGuide } from './editor-pace.mjs';
 import {
 	apply,
 	blockName,
+	dialog,
 	getBlocks,
 	gutenberg,
 	insert,
+	post,
 	saveBlock,
 	textbox,
 } from './editor-page.mjs';
@@ -15,6 +18,129 @@ import {
 const plugin = 'siteorigin-premium';
 const file = plugin + '/siteorigin-premium.php';
 const options = { animation_type: 'pulse', animation_hide: false, disable_mobile: true };
+
+/** The entity editor may save only the changed fields. A document rule
+ * still changes the HTML kept with each Layout for use without plugins. */
+export async function checkDocumentVisibility(t) {
+	const site = localSite(
+		"'visibility' => class_exists('SiteOrigin_Premium') && SiteOrigin_Premium::single()->is_addon_active('plugin/toggle-visibility'),",
+	);
+	assert.equal(site.visibility, true, 'Enable the Premium Toggle Visibility add-on');
+	const page = await session(t);
+	const id = await seedGuide(page, true, walkingGuide(2));
+	assert.ok(Number.isSafeInteger(id) && id > 0);
+	t.after(() => cli('post', 'delete', String(id), '--force'));
+	const board = await gutenberg(page, id);
+	await board.waitFor();
+	const path = '/wp/v2/pages/' + id;
+	const requests = [];
+	page.on('request', (request) => {
+		const url = new URL(request.url());
+		if (
+			(url.searchParams.get('rest_route') ?? url.pathname).endsWith(path) &&
+			['PUT', 'POST', 'PATCH'].includes(request.method())
+		)
+			requests.push({
+				header: request.headers()['x-siteorigin-layout-base'],
+				data: request.postDataJSON(),
+			});
+	});
+	const metadata = (target) => ({
+		siteorigin_premium_meta: {
+			toggle_visibility: { target, action: 'disable_logged_out' },
+		},
+	});
+	const entity = async (fields, conflict = false) => {
+		const previous = requests.length;
+		const error = await page.evaluate(
+			async ({ id, fields }) => {
+				const key = ['postType', 'page', id];
+				wp.data.dispatch('core/editor').editPost(fields);
+				await wp.data.dispatch('core').saveEditedEntityRecord(...key);
+				return wp.data.select('core').getLastEntitySaveError(...key)?.code;
+			},
+			{ id, fields },
+		);
+		assert.equal(error, conflict ? 'so_layout_changed' : undefined);
+		assert.equal(requests.length, previous + 1);
+		const last = requests.at(-1);
+		assert.equal(last.data.content, undefined);
+		if (fields.siteorigin_premium_meta) assert.match(last.header, /^\d+:\d+:[a-f0-9]{64}$/);
+		else assert.equal(last.header, undefined);
+		return last;
+	};
+	const read = async () => {
+		const saved = await post(page, id);
+		const layouts = await page.evaluate(
+			({ raw, name }) =>
+				wp.blockSerializationDefaultParser
+					.parse(raw)
+					.filter((block) => block.blockName === name),
+			{ raw: saved.content.raw, name: blockName },
+		);
+		assert.equal(layouts.length, 2);
+		return { saved, layouts };
+	};
+	const initial = await read();
+	assert.ok(initial.layouts.every((layout) => layout.innerHTML.trim()));
+	// Standalone API clients and unrelated entity fields are left alone.
+	await page.evaluate(
+		({ id, path, meta }) => wp.apiFetch({ path, method: 'POST', data: { id, ...meta } }),
+		{ id, path, meta: metadata('none') },
+	);
+	assert.equal(requests.length, 1);
+	assert.equal(requests[0].header, undefined);
+	await entity({ excerpt: 'Morning walks' });
+	const covered = await entity({ ...metadata('content'), excerpt: 'Harbour guide' });
+	assert.equal(covered.data.excerpt, 'Harbour guide');
+	const hidden = await read();
+	assert.ok(
+		hidden.layouts.every((layout) => !layout.innerHTML.trim() && !layout.attrs.contentPreview),
+	);
+	assert.deepEqual(
+		hidden.layouts.map((x) => x.attrs.panelsData),
+		initial.layouts.map((x) => x.attrs.panelsData),
+	);
+	assert.equal(hidden.saved.excerpt.raw, 'Harbour guide');
+
+	if (await board.locator('.sop-preview-edit').count())
+		await board.locator('.sop-preview-edit').press('Enter');
+	await board.locator('.sop-card-main').first().click();
+	await textbox(page, 'Title').fill('Under the bridge');
+	await dialog(page).getByRole('checkbox', { name: 'Save all changes now' }).check();
+	await apply(page);
+	await board.getByText('Changes saved.', { exact: true }).waitFor();
+	const edited = await read();
+	assert.equal(edited.layouts[0].attrs.panelsData.widgets[0].title, 'Under the bridge');
+	assert.ok(edited.layouts.every((layout) => !layout.innerHTML.trim()));
+	await entity(metadata('none'));
+	const shown = await read();
+	assert.ok(shown.layouts.every((layout) => layout.innerHTML.trim()));
+	assert.equal(shown.saved.excerpt.raw, 'Harbour guide');
+	assert.deepEqual(shown.layouts[1].attrs.panelsData, initial.layouts[1].attrs.panelsData);
+
+	const other = await page.context().newPage();
+	await gutenberg(other, id);
+	await other.evaluate(() => {
+		const first = wp.data.select('core/block-editor').getBlocks()[0];
+		wp.data.dispatch('core/block-editor').updateBlockAttributes(first.clientId, {
+			content: 'A different editor changed this paragraph.',
+		});
+	});
+	await saveBlock(other);
+	const latest = (await post(other, id)).content.raw;
+	assert.match(latest, /different editor/);
+	await page.bringToFront();
+	await entity(metadata('content'), true);
+	const unchanged = await post(page, id);
+	assert.equal(unchanged.content.raw, latest);
+	assert.equal(unchanged.siteorigin_premium_meta.toggle_visibility.target, 'none');
+	await board
+		.locator('xpath=ancestor::*[@data-block][1]')
+		.getByRole('button', { name: 'Download edited layout' })
+		.waitFor();
+}
+
 function active() {
 	// WordPress may leave sparse numeric keys after plugin deactivation.
 	return Object.values(JSON.parse(cli('option', 'get', 'active_plugins', '--format=json')));

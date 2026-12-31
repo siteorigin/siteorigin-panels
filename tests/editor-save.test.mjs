@@ -91,6 +91,50 @@ test('A post version is scoped to this editor, content, route, account and save 
 	});
 });
 
+test('Only an active Layout entity save can advance the version from visibility metadata', async () => {
+	const path = '/wp/v2/pages/5';
+	const meta = {
+		toggle_visibility: { target: 'content', action: 'disable_logged_out' },
+		custom_body_class: { body_classes: 'estuary' },
+	};
+	const request = { path, method: 'PUT', data: { id: 5, siteorigin_premium_meta: meta } };
+	let saving = false;
+	const editing = (record) => saving && record === meta;
+	const guard = guardPostVersion(5, path, 7, '1'.repeat(64), editing);
+	const native = guardPostVersion(5, path, 7, '1'.repeat(64), editing, undefined, true);
+	const unchanged = async (check, input) => {
+		await check(input, async (actual) => {
+			assert.equal(actual, input);
+			return { id: 5 };
+		});
+	};
+	await unchanged(guard, request);
+	saving = true;
+	await unchanged(native, request);
+	for (const edit of [
+		{ path: path + '/autosaves' },
+		{ path: path + '0' },
+		{ data: { siteorigin_premium_meta: meta } },
+		{ data: { ...request.data, id: 9 } },
+		{ data: { ...request.data, content: { raw: 'Unsupported' } } },
+		{ data: { ...request.data, siteorigin_premium_meta: { ...meta } } },
+	])
+		await unchanged(guard, { ...request, ...edit });
+	const any = guardPostVersion(5, path, 7, '1'.repeat(64), () => true);
+	for (const entry of [{}, { custom_body_class: meta.custom_body_class }, Object.create(meta)])
+		await unchanged(any, { ...request, data: { id: 5, siteorigin_premium_meta: entry } });
+
+	const field = 'X-SiteOrigin-Layout-Base';
+	for (const [i, data] of [request.data, { ...request.data, content: 'Same post' }].entries()) {
+		const reply = await guard({ ...request, data }, async (actual) => {
+			assert.equal(actual.data, data);
+			assert.equal(actual.headers[field], '5:7:' + String(i + 1).repeat(64));
+			return { id: 5, siteoriginDocumentVersion: String(i + 2).repeat(64), ...data };
+		});
+		assert.deepEqual(reply, data);
+	}
+});
+
 test('An owner autosave advances the page base, an older response cannot rewind it', async () => {
 	const path = '/wp/v2/pages/5';
 	const guard = guardPostVersion(5, path, 3, '1'.repeat(64), () => true);
