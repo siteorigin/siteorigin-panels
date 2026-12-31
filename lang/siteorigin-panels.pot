@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T07:58:22+00:00\n"
+"POT-Creation-Date: 2026-12-31T08:05:41+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -893,24 +893,24 @@ msgstr ""
 msgid "desaturated-yellow"
 msgstr ""
 
-#: src/EditorRequests.php:59
+#: src/EditorRequests.php:83
 msgid "Open this page again before saving the layout."
 msgstr ""
 
-#: src/EditorRequests.php:64
+#: src/EditorRequests.php:88
 msgid "Another editor changed the page. Review it before saving."
 msgstr ""
 
-#: src/EditorRequests.php:93
+#: src/EditorRequests.php:120
 msgid "You cannot edit this content."
 msgstr ""
 
-#: src/EditorRequests.php:120
+#: src/EditorRequests.php:147
 msgid "Choose a widget and check its settings."
 msgstr ""
 
-#: src/EditorRequests.php:180
-#: src/EditorRequests.php:204
+#: src/EditorRequests.php:207
+#: src/EditorRequests.php:231
 msgid "Choose a valid layout to preview."
 msgstr ""
 
