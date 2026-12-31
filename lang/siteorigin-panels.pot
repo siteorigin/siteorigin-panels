@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T14:05:38+00:00\n"
+"POT-Creation-Date: 2026-12-31T14:30:22+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -2654,6 +2654,10 @@ msgstr ""
 
 #: assets/editor.js:1
 msgid "Page Builder accepts clipboard items up to 16 MiB."
+msgstr ""
+
+#: assets/editor.js:1
+msgid "Go to layout download"
 msgstr ""
 
 #: assets/editor.js:1
