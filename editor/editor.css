@@ -378,10 +378,13 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	height: min(88vh, 920px);
 }
 .components-modal__frame.sop-modal--fullscreen {
-	height: calc(100vh - 48px);
-	width: calc(100vw - 48px);
-	max-height: calc(100vh - 48px);
+	height: 100vh;
+	height: 100dvh;
+	width: 100%;
+	max-height: none;
 	max-width: none;
+	border-radius: 0;
+	border: 0;
 }
 .sop-modal .components-modal__content {
 	flex: 1 1 auto;
@@ -1160,34 +1163,70 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 }
 .sop-board,
 .sop-live-editor {
-	--sop-board-padding: 16px;
-	--sop-row-padding: 10px;
-	background: var(--sop-tint);
+	--sop-board-padding: 14px;
+	--sop-tool-size: 24px;
+	background: #fff;
 }
 .sop-board {
-	border: 1px solid var(--sop-border);
-	border-radius: 9px;
+	border: 1px solid #c3c4c7;
 	position: relative;
+}
+#siteorigin-panels-metabox > .inside:has([data-so-post] .sop-board) {
+	margin: 0;
+	padding: 0;
+}
+#siteorigin-panels-metabox .sop-host--classic > .sop-board {
+	border: 0;
 }
 .sop .sop-toolbar {
 	display: flex;
-	gap: 10px;
+	gap: 6px;
 	align-items: center;
 	justify-content: space-between;
 	flex-wrap: wrap;
-	padding: 12px var(--sop-board-padding);
-	border-bottom: 1px solid var(--sop-border);
-	border-radius: 9px 9px 0 0;
-	background: #fff;
+	padding: 5px 9px;
+	border-bottom: 1px solid #dcdcde;
+	background: #f6f7f7;
+}
+.sop .sop-toolbar__insert {
+	gap: 4px;
+}
+.sop .sop-toolbar .sop-btn {
+	border-radius: 3px;
+	font-size: 12px;
+	font-weight: 400;
+	gap: 4px;
+	min-height: 28px;
+	min-width: 28px;
+	padding: 3px;
+}
+.sop .sop-toolbar__insert .sop-btn {
+	border-color: #c3c4c7;
+	color: #2c3338;
+	padding-inline: 8px;
+}
+.sop .sop-toolbar .sop-btn > .sop-icon,
+.sop .sop-grid .sop-btn > .sop-icon {
+	width: 16px;
+	height: 16px;
+}
+.sop .sop-toolbar__edit .sop-btn span {
+	display: none;
+}
+@container sop-board (min-width: 680px) {
+	.sop .sop-toolbar__edit .sop-btn span {
+		display: inline;
+		padding-inline-end: 6px;
+	}
 }
 .sop .sop-toolbar__edit {
 	margin-inline-start: auto;
-	gap: 2px;
+	gap: 1px;
 }
 .sop .sop-toolbar__edit .sop-actions-menu {
 	margin-inline-start: 4px;
 	padding-inline-start: 4px;
-	border-inline-start: 1px solid var(--sop-faint);
+	border-inline-start: 1px solid #dcdcde;
 }
 .sop .sop-empty {
 	text-align: center;
@@ -1219,19 +1258,15 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 .sop .sop-grid {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
-	padding: var(--sop-board-padding);
+	padding: 8px var(--sop-board-padding);
 	width: 100%;
 	min-width: 0;
 }
 .sop .sop-row {
+	--sop-frame: #cde4ee;
+	--sop-frame-active: #b5d8ed;
 	position: relative;
-	padding: 0 var(--sop-row-padding) var(--sop-row-padding);
 	min-width: 0;
-	border: 1px solid #cbd7e1;
-	border-radius: var(--sop-radius);
-	background: #fff;
-	box-shadow: 0 1px 3px #21354c05;
 }
 @media screen {
 	.sop
@@ -1241,11 +1276,13 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 		contain-intrinsic-block-size: auto var(--sop-row-height);
 	}
 }
-.sop .sop-row--colored {
-	border-inline-start: 3px solid var(--sop-row-rest);
-}
-.sop .sop-row--colored:is(:hover, :focus-within) {
-	border-inline-start-color: var(--sop-row-active);
+/* The frame carries the user's row colour. Leave the card background
+   neutral so a custom palette never changes text contrast. */
+@supports (color: color-mix(in srgb, blue, white)) {
+	.sop .sop-row--colored {
+		--sop-frame: color-mix(in srgb, var(--sop-row-rest) 20%, #f7fdff);
+		--sop-frame-active: color-mix(in srgb, var(--sop-row-active) 31%, #f7fdff);
+	}
 }
 .sop .sop-row-heading,
 .sop .sop-row-name,
@@ -1253,30 +1290,44 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 4px;
 	min-width: 0;
 }
 .sop .sop-row-heading {
-	min-height: 42px;
+	min-height: calc(var(--sop-tool-size) + 2px);
+}
+.sop .sop-row .sop-btn {
+	border-radius: 2px;
+	min-height: var(--sop-tool-size);
+	min-width: var(--sop-tool-size);
+	padding: 2px;
 }
 .sop .sop-row-heading .sop-actions {
 	gap: 1px;
 	flex-wrap: nowrap;
 }
+.sop .sop-row-heading .sop-btn:is(.sop-row-edit, .sop-handle):not(:hover, :focus-visible) {
+	background: #f6f7f7;
+	border-color: #dcdcde;
+	color: #50575e;
+}
 .sop .sop-row-name {
-	margin-inline-start: -5px;
 	justify-content: flex-start;
 }
 .sop .sop-row-name .sop-row-label {
 	font-size: 13px;
-	line-height: 1.4;
+	line-height: 1.35;
 	font-weight: 600;
+	color: #2c3338;
 	overflow: hidden;
 	display: block;
 	text-align: start;
 	text-overflow: ellipsis;
-	cursor: text;
-	padding-inline: 4px;
+	padding-inline: 3px;
+}
+.sop .sop-row-name .sop-row-label--auto {
+	color: #50575e;
+	font-weight: 400;
+	font-size: 12px;
 }
 .sop .sop-visibility {
 	display: inline-flex;
@@ -1302,108 +1353,104 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 }
 .sop .sop-columns--wrapped {
 	grid-template-columns: repeat(auto-fit, minmax(min(188px, 100%), 1fr));
-	gap: 10px;
+	column-gap: 10px;
+}
+.sop .sop-columns .sop-divider {
+	margin-bottom: var(--sop-tool-size);
+	background: #eff6f9;
+	background: color-mix(in srgb, var(--sop-frame) 42%, white);
+}
+.sop .sop-columns .sop-divider::before {
+	width: 0;
+	height: 16px;
+	border-inline-start: 3px dotted var(--sop-divider, #647a8a);
+	background: none;
+	border-radius: 0;
+}
+.sop .sop-columns .sop-divider:is(:hover, :focus-visible, :active)::before {
+	border-color: var(--sop-divider-hover, var(--sop-accent));
+}
+/* A single tool line below the frame doubles as the inter-row space.
+   The plus stays after the last widget for keyboard and pointer drops. */
+.sop .sop-column {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-rows: 1fr auto;
+	min-width: 0;
+	container: sop-column / inline-size;
+}
+.sop .sop-column-head {
+	grid-area: 2 / 1;
+	height: var(--sop-tool-size);
 }
 .sop .sop-column-number {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.sop .sop-column {
-	display: flex;
-	flex-direction: column;
-	gap: 7px;
-	align-items: stretch;
-	min-width: 0;
-	background: #eef3f8;
-	border-radius: 5px;
-	border: 1px solid #dce5ed;
-	padding: 6px 8px 8px;
-	container-type: inline-size;
-	container-name: sop-column;
-}
-.sop .sop-column:is(.is-current, :focus-within) {
-	border-color: #7eb1dc;
-	background: #eef6fd;
-}
-.sop .sop-column-head {
-	justify-content: flex-start;
-}
-.sop .sop-column-head .sop-btn {
-	display: flex;
-	align-items: center;
-	justify-content: flex-start;
+.sop .sop-column .sop-column-head > .sop-btn {
 	gap: 4px;
-	flex: 1;
 	font-size: 11px;
-	min-height: 24px;
-	font-weight: 600;
-	letter-spacing: 0.01em;
 	color: var(--sop-muted);
-	padding: 2px 3px;
 	font-variant-numeric: tabular-nums;
+	padding-inline: 4px;
 }
-.sop .sop-column-head .sop-btn.sop-plain > .sop-icon,
-.sop .sop-column-head .sop-visibility {
-	margin-inline-start: auto;
-}
-.sop .sop-column-head .sop-btn.sop-icon {
-	min-width: 24px;
-	min-height: 24px;
-	justify-content: center;
-}
-.sop .sop-column-head .sop-btn:hover {
-	background: #d9e9f8;
+.sop .sop-column-head .sop-btn > .sop-icon {
+	width: 14px;
+	height: 14px;
 }
 .sop .sop-widget-list {
+	grid-area: 1 / 1 / 2 / -1;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	flex: 1;
+	gap: 5px;
 	min-width: 0;
+	min-height: 56px;
+	background: var(--sop-frame);
+	padding: 5px;
 }
-.sop .sop-widget-list:empty {
-	display: none;
+.sop .sop-column:is(.is-current, :focus-within, :hover) > .sop-widget-list {
+	background: var(--sop-frame-active);
+}
+.sop .sop-column:is(.is-current, :focus-within) > .sop-widget-list {
+	box-shadow: inset 0 0 0 1px var(--sop-row-active, var(--sop-accent));
 }
 .sop .sop-card {
 	display: flex;
 	align-items: center;
-	justify-content: flex-start;
 	min-width: 0;
-	gap: 2px;
+	min-height: 46px;
 	position: relative;
-	background: #fff;
-	border: 1px solid #cfdce7;
-	border-radius: 5px;
-	padding: 5px 4px;
-	box-shadow: 0 1px 2px #21354c05;
+	background: #fcfcfd;
+	border: 1px solid #b8cdd9;
+	border-color: color-mix(in srgb, var(--sop-frame) 84%, #484f56);
+	border-radius: 2px;
 }
-.sop .sop-card:hover {
-	border-color: #99b9d3;
-	box-shadow: 0 2px 4px #2038540d;
+.sop .sop-card:is(:hover, :focus-within) {
+	border-color: #72a4c5;
+	background: #fff;
 }
 .sop .sop-live-editor .sop-card[data-so-highlight] {
 	outline: 2px solid var(--sop-accent);
 	outline-offset: 1px;
 }
 .sop .sop-card > .sop-handle {
-	min-width: 22px;
-	padding: 2px;
-	color: #74899b;
+	color: #657785;
 }
 .sop .sop-card-main {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
-	gap: 10px;
+	align-self: stretch;
+	gap: 5px;
 	text-align: start;
 	border: 0;
-	color: var(--sop-ink);
+	color: #2c3338;
 	background: none;
 	box-shadow: none;
-	padding: 5px 2px;
-	border-radius: 3px;
+	padding: 5px 9px;
+	border-radius: 0;
 	font-size: 13px;
 }
 .sop .sop-card-main:hover {
@@ -1414,7 +1461,6 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 .sop .sop-card-text {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
 	flex: 1;
 	min-width: 0;
 }
@@ -1424,7 +1470,7 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	line-height: 1.45;
+	line-height: 17px;
 	letter-spacing: 0;
 }
 .sop .sop-card-text strong {
@@ -1433,33 +1479,60 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 }
 .sop .sop-card-text small {
 	font-size: 12px;
-	color: var(--sop-muted);
+	color: #50575e;
 }
 .sop .sop-card--unavailable small {
 	color: #9d4913;
 }
-.sop .sop-add-widget {
-	flex-shrink: 0;
-	min-height: 36px;
-	border: 1px dashed #bfd0df !important;
-	text-align: center;
+.sop .sop-row .sop-add-widget {
+	grid-area: 2 / 2;
+	gap: 2px;
 	font-size: 12px;
-	gap: 4px;
+	font-weight: 400;
+	padding-inline: 4px;
 }
-.sop .sop-add-widget:hover:enabled {
-	border-color: #74a8cd !important;
-	background: white;
-}
-.sop .sop-column:has(.sop-widget-list:empty) .sop-add-widget {
-	flex: 1;
-	min-height: 64px;
+.sop .sop-row .sop-add-widget--empty {
+	grid-area: 1 / 1 / 2 / -1;
+	margin: 5px;
+	color: #31536d;
+	background: #ffffffb8;
+	border: 1px dashed #96acb8;
 }
 .sop .sop-insert-row {
+	align-self: center;
+	gap: 3px;
 	background: transparent;
-	min-height: 38px;
-	border-style: dashed;
-	border-color: #bccbd9;
+	min-height: 26px;
+	padding: 2px 8px;
+	font-size: 12px;
+	font-weight: 400;
 	color: var(--sop-muted);
+	border-color: transparent;
+}
+/* Preserve the same click targets and focus order when secondary actions
+   are revealed. Touch users always get the controls without a hover. */
+@media (hover: hover) and (pointer: fine) {
+	.sop .sop-row:not(:hover, :focus-within, .so-hidden-row) .sop-row-label--auto,
+	.sop
+		.sop-row:not(:hover, :focus-within)
+		.sop-row-heading
+		.sop-actions
+		> .sop-btn:not(.sop-handle, .sop-row-edit),
+	.sop
+		.sop-row:not(:hover, :focus-within)
+		.sop-row-heading
+		.sop-actions:has(.sop-row-edit)
+		> .sop-actions-menu,
+	.sop .sop-column:not(:hover, :focus-within, .so-hidden-cell) > .sop-column-head,
+	.sop .sop-column:not(:hover, :focus-within) > .sop-add-widget:not(.sop-add-widget--empty),
+	.sop
+		.sop-card:not(:hover, :focus-within)
+		> :is(.sop-handle, .sop-duplicate, .sop-actions-menu) {
+		opacity: 0;
+	}
+}
+.sop .sop-columns:has(> .sop-divider:is(:hover, :focus)) .sop-column > .sop-column-head {
+	opacity: 1;
 }
 .sop .sop-grid[data-dragging] {
 	user-select: none;
@@ -1590,32 +1663,80 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	background: var(--sop-accent-light);
 	border-color: var(--sop-accent);
 }
+/* The preview owns its entire side of the window. The control bar is a
+   separate grid row so translated labels can wrap without covering edits. */
 .sop .sop-live {
 	display: grid;
-	grid-template-columns: clamp(370px, 33%, 580px) minmax(0, 1fr);
+	grid-template-columns: clamp(342px, 25%, 400px) minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr);
+	grid-template-areas: 'tools preview' 'editor preview';
 	height: 100%;
 	min-height: 0;
 	overflow: hidden;
 }
 .sop .sop-live--full {
 	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: 'tools' 'preview';
+}
+.sop .sop-live > .sop-dialog__bar {
+	grid-area: tools;
+	gap: 4px;
+	padding: 6px 8px;
+	border-top: 0;
+	border-bottom: 1px solid #c3c4c7;
+	background: #f0f0f1;
+}
+.sop .sop-live .sop-dialog__bar .sop-actions {
+	gap: 3px;
+}
+.sop .sop-live .sop-dialog__bar .sop-btn {
+	min-height: 30px;
+	min-width: 28px;
+	padding: 4px;
+	font-size: 12px;
+	border-radius: 3px;
+	gap: 4px;
+}
+.sop .sop-live .sop-main-actions .sop-btn {
+	padding-inline: 7px;
+}
+.sop .sop-live .sop-switch {
+	background: none;
+	padding: 0;
+	gap: 0;
 }
 .sop .sop-live-editor {
-	border-inline-end: 1px solid var(--sop-border);
+	grid-area: editor;
+	--sop-board-padding: 9px;
+	position: relative;
 	overflow: auto;
 	min-height: 0;
 }
-.sop .sop-live-editor .sop-toolbar {
-	border-radius: 0;
+.sop .sop-live-editor,
+.sop .sop-live:not(.sop-live--full) > .sop-dialog__bar {
+	border-inline-end: 1px solid #c3c4c7;
 }
-.sop .sop-live-editor {
-	position: relative;
+.sop .sop-live-editor .sop-toolbar {
+	padding-inline: 8px;
+}
+.sop .sop-live-editor .sop-toolbar__edit {
+	margin-inline-start: 0;
+}
+@container sop-board (max-width: 347px) {
+	.sop .sop-live-editor .sop-dimensions {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
 }
 .sop .sop-live .sop-feedback {
 	top: auto;
 	bottom: 8px;
 }
 .sop .sop-live-preview {
+	grid-area: preview;
 	position: relative;
 	background: #d7e0e8;
 	min-width: 0;
@@ -1638,9 +1759,7 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 .sop-modal--fullscreen .sop-dialog__body {
 	overflow: hidden;
 }
-.sop .sop-live .sop-row {
-	padding-bottom: 10px;
-}
+
 .sop .sop-live .sop-grid {
 	padding-bottom: 130px;
 }
@@ -1649,7 +1768,7 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 .sop .sop-btn.sop-duplicate {
 	display: none;
 }
-@container sop-column (min-width:240px) {
+@container sop-column (min-width: 288px) {
 	.sop .sop-card > .sop-duplicate {
 		display: inline-flex;
 	}
@@ -1659,63 +1778,57 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 		display: inline-flex;
 	}
 }
-@container sop-column (max-width:200px) {
-	.sop .sop-card .sop-widget-icon {
+@container sop-column (max-width: 210px) {
+	.sop .sop-add-widget:not(.sop-add-widget--empty) span {
 		display: none;
 	}
-	.sop .sop-card .sop-btn.sop-icon {
-		min-width: 22px;
-		padding: 2px;
-	}
-	.sop .sop-card {
-		padding-inline: 2px;
-		gap: 0;
-	}
 }
-@container sop-column (max-width:120px) {
+@container sop-column (max-width: 149px) {
 	.sop .sop-card {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		grid-template-rows: auto auto;
-		justify-items: center;
+		min-height: calc(2 * var(--sop-tool-size) + 2px);
 	}
-	.sop .sop-card .sop-card-main {
-		grid-column: 1/-1;
-		grid-row: 1;
-		width: 100%;
-		text-align: center;
+	.sop .sop-card-main {
+		padding-inline: 5px var(--sop-tool-size);
 	}
-	.sop .sop-card .sop-card-text strong {
-		white-space: normal;
-		overflow-wrap: anywhere;
+	.sop .sop-card > :is(.sop-handle, .sop-actions-menu) {
+		position: absolute;
+		inset-inline-end: 0;
+	}
+	.sop .sop-card > .sop-handle {
+		top: 0;
+	}
+	.sop .sop-card > .sop-actions-menu {
+		bottom: 0;
+	}
+	.sop .sop-card-text strong {
 		font-size: 12px;
 	}
 	.sop .sop-card-text small {
-		display: none;
+		font-size: 11px;
 	}
+	.sop .sop-column-head .sop-btn.sop-plain > .sop-icon,
+	.sop .sop-column-number,
+	.sop .sop-column-head .sop-btn[aria-describedby] .sop-column-width,
 	.sop .sop-add-widget span {
 		display: none;
 	}
+	.sop .sop-column .sop-column-head > .sop-btn {
+		padding-inline: 1px;
+	}
 }
 @container sop-board (max-width:630px) {
-	.sop-board,
-	.sop-live-editor {
+	.sop-board {
 		--sop-board-padding: 10px;
-		--sop-row-padding: 8px;
 	}
-	.sop .sop-toolbar__layouts {
+	.sop .sop-toolbar__layouts span {
 		display: none;
-	}
-	.sop .sop-grid {
-		gap: 10px;
 	}
 }
 @container sop-board (max-width:460px) {
-	.sop .sop-columns {
+	.sop .sop-board .sop-columns {
 		grid-template-columns: minmax(0, 1fr) !important;
-		gap: 8px;
 	}
-	.sop .sop-columns .sop-divider {
+	.sop .sop-board .sop-columns .sop-divider {
 		display: none;
 	}
 	.sop .sop-empty {
@@ -1729,31 +1842,39 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 		width: 44px;
 		height: 26px;
 	}
-	.sop .sop-toolbar {
-		gap: 6px;
-	}
-	.sop .sop-toolbar__insert {
-		display: flex;
-		width: 100%;
-	}
-	.sop .sop-toolbar__insert .sop-btn:not(.sop-toolbar__layouts) {
-		flex: 1;
+	.sop .sop-toolbar .sop-toolbar__insert .sop-btn {
 		padding-inline: 6px;
 	}
-	.sop .sop-toolbar__edit {
-		margin: 0;
-		justify-content: space-between;
-		flex: 1;
+	.sop .sop-toolbar__insert .sop-btn span {
+		display: none;
+	}
+}
+@media (pointer: coarse) {
+	.sop-board,
+	.sop-live-editor {
+		--sop-tool-size: 32px;
+	}
+	.sop .sop-toolbar .sop-btn {
+		min-width: 32px;
+		min-height: 32px;
+	}
+}
+@media (max-width: 520px) {
+	.sop .sop-live--full .sop-dimensions,
+	.sop .sop-live .sop-main-actions .sop-primary .sop-icon {
+		display: none;
 	}
 }
 @media (max-width: 850px) {
 	.sop .sop-live:not(.sop-live--full) {
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-areas: 'tools' 'editor' 'preview';
+		grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr);
 	}
-	.sop .sop-live-editor {
+	.sop .sop-live-editor,
+	.sop .sop-live:not(.sop-live--full) > .sop-dialog__bar {
 		border-inline-end: 0;
-		border-block-end: 1px solid var(--sop-border);
+		border-block-end: 1px solid #c3c4c7;
 	}
 	.sop .sop-preview-edit {
 		opacity: 1;

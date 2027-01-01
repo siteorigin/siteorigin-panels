@@ -143,6 +143,7 @@ type Host = {
 	owner?: Controller;
 	recovery?: React.ReactNode;
 	kind?: 'classic' | 'block' | 'field' | 'home';
+	postLayout?: () => boolean;
 	commands?: React.MutableRefObject<Commands | null>;
 	preview?: boolean;
 	edit?: () => void;
@@ -372,6 +373,7 @@ function Editor({
 	commands: suppliedCommands,
 	owner,
 	kind = 'field',
+	postLayout,
 	preview = false,
 	edit,
 	convert,
@@ -419,7 +421,11 @@ function Editor({
 	);
 	const [live, expand] = useState(initialLive && supports.liveEditor);
 	const rememberFocus = useBoardFocus(scope.root, live, !!preview, !!modal);
-	const [device, setDevice] = useState<Device>('desktop');
+	const [device, setDevice] = useState<Device>(() =>
+		window.matchMedia('(max-width: 520px) and (pointer: coarse)').matches
+			? 'mobile'
+			: 'desktop',
+	);
 	const [fit, fitFrame] = useState(true);
 	const [dimensions, measure] = useState('');
 	const [info, say] = useState('');
@@ -1167,6 +1173,11 @@ function Editor({
 			disabled: !count,
 		});
 	function tools(timeline: History, compact = false) {
+		const addWidgetLabel = wp.i18n.__('Add widget', 'siteorigin-panels');
+		const addRowLabel = wp.i18n.__('Add row', 'siteorigin-panels');
+		const layoutsLabel = wp.i18n.__('Layouts', 'siteorigin-panels');
+		const historyLabel = wp.i18n.__('History', 'siteorigin-panels');
+		const liveLabel = wp.i18n.__('Live editor', 'siteorigin-panels');
 		return (
 			<div
 				className="sop-toolbar so-builder-toolbar"
@@ -1175,25 +1186,27 @@ function Editor({
 			>
 				<div className="sop-actions sop-toolbar__insert">
 					{supports.addWidget && (supports.addRow || !!addresses(page).length) && (
-						<Button tone="primary" icon="add" onClick={() => begin()}>
-							{wp.i18n.__('Add widget', 'siteorigin-panels')}
+						<Button icon="add" onClick={() => begin()} label={addWidgetLabel}>
+							<span>{addWidgetLabel}</span>
 						</Button>
 					)}
 					{supports.addRow && (
-						<Button icon="row" onClick={() => addRow()}>
-							{wp.i18n.__('Add row', 'siteorigin-panels')}
+						<Button icon="row" onClick={() => addRow()} label={addRowLabel}>
+							<span>{addRowLabel}</span>
 						</Button>
 					)}
-					{supports.prebuilt && !compact && (
+					{supports.prebuilt && (
 						<Button
 							icon="grid"
+							label={layoutsLabel}
 							className="sop-toolbar__layouts"
 							onClick={() => open({ kind: 'library' })}
 						>
-							{wp.i18n.__('Layouts', 'siteorigin-panels')}
+							<span>{layoutsLabel}</span>
 						</Button>
 					)}
 				</div>
+				{compact && <output className="sop-dimensions">{dimensions}</output>}
 				<div className="sop-actions sop-toolbar__edit">
 					{supports.history && (
 						<>
@@ -1219,19 +1232,23 @@ function Editor({
 							/>
 							<Tool
 								icon="history"
-								label={wp.i18n.__('History', 'siteorigin-panels')}
+								label={historyLabel}
 								onClick={() => open({ kind: 'history' })}
-							/>
+							>
+								<span>{historyLabel}</span>
+							</Tool>
 						</>
 					)}
 					{supports.liveEditor && !compact && (
 						<Tool
 							icon="preview"
 							data-so-live=""
-							label={wp.i18n.__('Live editor', 'siteorigin-panels')}
+							label={liveLabel}
 							onClick={openLive}
 							disabled={!page.rows.length}
-						/>
+						>
+							<span>{liveLabel}</span>
+						</Tool>
 					)}
 					<Actions
 						label={wp.i18n.__('More layout actions', 'siteorigin-panels')}
@@ -1243,6 +1260,7 @@ function Editor({
 	}
 	const canvas = (
 		<Canvas
+			live={live}
 			previewWidth={previewWidth}
 			hasOtherLayouts={!!otherLayouts}
 			siblings={
@@ -1454,45 +1472,51 @@ function Editor({
 						size="fullscreen"
 						title={wp.i18n.__('Live editor', 'siteorigin-panels')}
 						close={() => expand(false)}
-						aside={
-							<>
-								<Tool
-									icon="columns"
-									label={wp.i18n.__('Toggle editing panel', 'siteorigin-panels')}
-									aria-pressed={!collapsed}
-									onClick={() => collapse(!collapsed)}
-								/>
-								<Devices device={device} set={setDevice} />
-								<Tool
-									icon="fit"
-									label={wp.i18n.__('Fit preview to window', 'siteorigin-panels')}
-									aria-pressed={fit}
-									onClick={() => fitFrame(!fit)}
-								/>
-								<output className="sop-dimensions">{dimensions}</output>
-							</>
-						}
-						actions={
-							<>
-								<Button onClick={() => expand(false)}>
-									{wp.i18n.__('Close', 'siteorigin-panels')}
-								</Button>
-								{save && (
-									<Button
-										icon="save"
-										tone="primary"
-										disabled={saving}
-										onClick={() => void saveHost()}
-									>
-										{saving
-											? wp.i18n.__('Saving…', 'siteorigin-panels')
-											: wp.i18n.__('Save changes', 'siteorigin-panels')}
-									</Button>
-								)}
-							</>
-						}
 					>
 						<div className={'sop-live' + (collapsed ? ' sop-live--full' : '')}>
+							<header className="sop-dialog__bar">
+								<div className="sop-actions">
+									<Tool
+										icon="columns"
+										label={wp.i18n.__(
+											'Toggle editing panel',
+											'siteorigin-panels',
+										)}
+										aria-pressed={!collapsed}
+										onClick={() => collapse(!collapsed)}
+									/>
+									<Devices device={device} set={setDevice} />
+									<Tool
+										icon="fit"
+										label={wp.i18n.__(
+											'Fit preview to window',
+											'siteorigin-panels',
+										)}
+										aria-pressed={fit}
+										onClick={() => fitFrame(!fit)}
+									/>
+									{collapsed && (
+										<output className="sop-dimensions">{dimensions}</output>
+									)}
+								</div>
+								<div className="sop-actions sop-main-actions">
+									<Button onClick={() => expand(false)}>
+										{wp.i18n.__('Close', 'siteorigin-panels')}
+									</Button>
+									{save && (
+										<Button
+											icon="save"
+											tone="primary"
+											disabled={saving}
+											onClick={() => void saveHost()}
+										>
+											{saving
+												? wp.i18n.__('Saving…', 'siteorigin-panels')
+												: wp.i18n.__('Save changes', 'siteorigin-panels')}
+										</Button>
+									)}
+								</div>
+							</header>
 							{!collapsed && (
 								<aside
 									className="sop-live-editor sop-builder"
@@ -1515,6 +1539,7 @@ function Editor({
 									measured={measure}
 									dismiss={() => expand(false)}
 									live
+									postLayout={kind === 'classic' || postLayout?.()}
 									editing={!!modal}
 									edit={editWidget}
 								/>

@@ -20,6 +20,60 @@ class LiveEditor {
 		add_action( 'template_redirect', array( $this, 'xss_headers' ), 0 );
 	}
 
+	/** Identify the post's own content block without rendering the surrounding theme. */
+	public static function postLayout( int $id ): string {
+		if ( ! $id || ! function_exists( 'wp_is_block_theme' ) || ! wp_is_block_theme() || ! function_exists( 'resolve_block_template' ) ) {
+			return '';
+		}
+		$post = get_post( $id );
+		if ( ! $post || ! is_post_type_viewable( $post->post_type ) ) {
+			return '';
+		}
+
+		$page  = 'page' === $post->post_type;
+		$slugs = array();
+		if ( $page && 'page' === get_option( 'show_on_front' ) && $id === (int) get_option( 'page_on_front' ) ) {
+			$slugs[] = 'front-page';
+		}
+		$custom = get_page_template_slug( $post );
+		if ( $custom && ! validate_file( $custom ) ) {
+			$slugs[] = $custom;
+		}
+		$base = $page ? 'page' : 'single-' . $post->post_type;
+		if ( $post->post_name ) {
+			$slugs[] = $base . '-' . $post->post_name;
+		}
+		$slugs[]  = $page ? 'page-' . $id : $base;
+		$slugs[]  = $page ? 'page' : 'single';
+		$slugs[]  = 'singular';
+		$slugs[]  = 'index';
+		$template = resolve_block_template( $page ? 'page' : 'single', array_unique( $slugs ), '' );
+		if ( empty( $template->content ) ) {
+			return '';
+		}
+		$blocks = parse_blocks( $template->content );
+		if ( function_exists( 'resolve_pattern_blocks' ) ) {
+			$blocks = resolve_pattern_blocks( $blocks );
+		}
+		while ( $blocks ) {
+			$block = array_pop( $blocks );
+			$name  = $block['blockName'] ?? '';
+			if ( 'core/post-content' === $name ) {
+				$layout = $block['attrs']['layout'] ?? array();
+				// Only reproduce the global constraint. Flow layouts and custom
+				// widths must not be clamped to the theme's default column.
+				if ( 'constrained' === ( $layout['type'] ?? '' ) && empty( $layout['contentSize'] ) ) {
+					return 'full' === ( $block['attrs']['align'] ?? '' ) ? 'padded' : 'constrained';
+				}
+				return '';
+			}
+			if ( ! in_array( $name, array( 'core/query', 'core/post-template' ), true ) && ! empty( $block['innerBlocks'] ) ) {
+				array_push( $blocks, ...$block['innerBlocks'] );
+			}
+		}
+		return '';
+	}
+
 	public static function url( $post ): string {
 		$preview = $post instanceof \WP_Post && is_post_type_viewable( $post->post_type ) && current_user_can( 'edit_post', $post->ID )
 			? get_preview_post_link( $post ) : '';

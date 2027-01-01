@@ -119,7 +119,7 @@ for (const mode of ['Classic', 'Gutenberg']) {
 			await modal.locator('.sop-main-actions .sop-primary').press('Enter');
 			await item.getByText('Cape Point', { exact: true }).waitFor();
 			await focusedItem();
-			await header.press('Enter');
+			await control(modal.locator('.sop-live > header'), 'Close').press('Enter');
 			await focused(launcher);
 			assert.match(await content(), /Cape Point/);
 		},

@@ -25,6 +25,7 @@ type Response = {
 	contentPreview?: string;
 	previewLang?: string;
 	previewDir?: 'ltr' | 'rtl';
+	postLayout?: 'constrained' | 'padded' | '';
 };
 type Snapshot = {
 	page: Page;
@@ -39,6 +40,7 @@ type Props = {
 	edit?: (target: Target) => void;
 	device?: Device;
 	live?: boolean;
+	postLayout?: boolean;
 	editing?: boolean;
 	inline?: boolean;
 	fit?: boolean;
@@ -118,6 +120,7 @@ export function Preview({
 	edit,
 	device = 'desktop',
 	live = false,
+	postLayout = false,
 	editing = false,
 	inline = false,
 	fit = true,
@@ -180,6 +183,11 @@ export function Preview({
 	const [pending, set] = useState(true);
 	const [message, problem] = useState('');
 	const [result, display] = useState<Snapshot | null>(null);
+	const template = useRef<{
+		postId: number;
+		language?: string;
+		layout: NonNullable<Response['postLayout']>;
+	} | null>(null);
 	const generation = useRef(0);
 	const requested = useRef<number | null>(null);
 	const [extent, size] = useState({ frame: 145, visible: 145 });
@@ -212,7 +220,19 @@ export function Preview({
 			const widgetKeys = Array.isArray(panelsData.widgets)
 				? undefined
 				: new Map(Object.keys(panelsData.widgets).map((key, i) => [key, i]));
-			post<Response>('preview', { postId, panelsData, previewLanguage }, signal)
+			// Resolve the surrounding template once per open post and language.
+			// Reordering a widget should only render the changed layout.
+			const previous = template.current;
+			const layout =
+				postLayout && previous?.postId === postId && previous.language === previewLanguage
+					? previous.layout
+					: undefined;
+			const resolve = postLayout && layout === undefined;
+			post<Response>(
+				'preview',
+				{ postId, panelsData, previewLanguage, ...(resolve && { postLayout: true }) },
+				signal,
+			)
 				.then((reply) => {
 					if (!active) return;
 					if (!reply || typeof reply.html !== 'string' || typeof reply.css !== 'string')
@@ -224,11 +244,18 @@ export function Preview({
 						);
 					if (frame.current?.contentWindow)
 						scroll.current = frame.current.contentWindow.scrollY;
+					if (resolve)
+						template.current = {
+							postId,
+							language: previewLanguage,
+							layout: reply.postLayout ?? '',
+						};
 					const source = shell(
 						config.previewStyles || [],
 						interactive,
 						reply.previewDir || document.documentElement.dir,
 						reply.previewLang || document.documentElement.lang,
+						postLayout ? (layout ?? reply.postLayout) : undefined,
 					);
 					const reuse = plainLayout(page, reply.html, legacy().live_editor_swap_widgets);
 					const frameKey = [postId, source, reuse ? 'static' : ++generation.current].join(
@@ -256,7 +283,7 @@ export function Preview({
 			window.clearTimeout(timeout);
 			queueMicrotask(() => controller.abort());
 		};
-	}, [page, session, postId, previewLanguage, interactive]);
+	}, [page, session, postId, previewLanguage, interactive, postLayout]);
 	// A static update reuses the document and swaps its managed content.
 	// A new shell is populated only once the fresh frame has finished loading.
 	useLayoutEffect(() => {

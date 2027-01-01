@@ -19,6 +19,21 @@ test('Preview shells carry the resolved document language and the WordPress RTL 
 	assert.match(shell([], false, 'auto', ''), /<html lang="en" dir="ltr">/);
 });
 
+test('Live preview applies the theme constraint outside the editable layout only when requested', () => {
+	const preview = (mode) => shell([], true, 'ltr', 'en', mode);
+	assert.match(
+		preview('padded'),
+		/class="wp-block-post-content is-layout-constrained has-global-padding"><main data-so-preview>/,
+	);
+	assert.match(
+		preview('constrained'),
+		/class="wp-block-post-content is-layout-constrained"><main data-so-preview>/,
+	);
+	for (const mode of [undefined, '', 'other']) {
+		assert.doesNotMatch(preview(mode), /is-layout-constrained|has-global-padding/);
+	}
+});
+
 test('Fitting a passive preview keeps viewport heights stable and limits very tall documents', () => {
 	const style = { height: '147px' };
 	const frame = {

@@ -147,15 +147,19 @@ final class Routes {
 			return PreviewLanguage::render(
 				$id,
 				$request['previewLanguage'] ?? null,
-				static function () use ( $id, $key, $data ) {
+				static function () use ( $id, $key, $data, $request ) {
 					$renderer = Plugin::renderer();
 					$html     = $renderer->render( $key, false, $data, $tree, true );
 					$css      = $renderer->generate_css( $key, $data, $tree ) . $renderer->pending_css();
-					return array(
+					$response = array(
 						'html'           => $html,
 						'css'            => $css,
 						'contentPreview' => Audience::document( $id ) ? '' : Portable::layout( $data ),
 					);
+					if ( true === ( $request['postLayout'] ?? false ) ) {
+						$response['postLayout'] = LiveEditor::postLayout( $id );
+					}
+					return $response;
 				}
 			);
 		} catch ( \InvalidArgumentException $error ) {

@@ -3,10 +3,8 @@ import { visibility } from './audience.ts';
 import type { Subject } from './exchange.ts';
 import { columnCounts, initialRow } from './presets.ts';
 import {
-	className,
 	config,
 	legacy,
-	label,
 	rowColor,
 	providerRevision,
 	widgetUnavailable,
@@ -39,7 +37,6 @@ import {
 import { Divider, percentage, RatioPicture } from './row.tsx';
 import { Button, Icon, Tool, columnName, rowName } from './ui.tsx';
 import { Actions, type MenuAction } from './menu.tsx';
-import { WidgetIcon } from './widget.tsx';
 const { useState, useLayoutEffect } = wp.element;
 const { sprintf } = wp.i18n;
 
@@ -78,6 +75,7 @@ function indicator(id: string, ...sources: unknown[]) {
 }
 
 type Props = {
+	live: boolean;
 	container: React.MutableRefObject<HTMLDivElement | null>;
 	previewWidth: React.MutableRefObject<number>;
 	supports: Supports;
@@ -143,16 +141,21 @@ function useRowSizes(enabled: boolean) {
 	return observer;
 }
 
-// The divider should stay mounted while a drag changes the proportions.
-// Apply the minimum card width to the settled layout on every other pass.
-function wrapColumns(source: Row, width: number | undefined, resizing: boolean) {
+const dividerWidth = 12;
+function minimumColumnWidth(live: boolean) {
+	return live ? 96 : 122;
+}
+// Keep dividers mounted while dragging. Check individual column widths
+// again after the new proportions settle.
+function wrapColumns(source: Row, width: number | undefined, resizing: boolean, live: boolean) {
 	const count = source.columns.length;
 	if (count < 2 || width === undefined) return false;
-	const available = width - 26 - 12 * (count - 1);
+	if (!live && width < 430) return true;
+	const minimum = minimumColumnWidth(live);
+	const available = width - dividerWidth * (count - 1);
 	return (
-		width < 430 ||
-		available < 122 * count ||
-		(!resizing && weights(source).some((value) => value * available < 122))
+		available < minimum * count ||
+		(!resizing && weights(source).some((value) => value * available < minimum))
 	);
 }
 
@@ -185,18 +188,21 @@ export function Canvas(props: Props) {
 	const [resizing, keepDivider] = useState('');
 	const sizes = useRowSizes(page.rows.length >= 12);
 	const populated = page.rows.length > 0;
+	// The Live Editor has a dedicated narrow panel. Keep its two- and
+	// three-column rows proportional whenever the compact controls fit.
+	const { live } = props;
 	// Measuring a freshly mounted canvas should only render rows again if
 	// their columns need to wrap. Later resizes can also change card heights.
 	const wrapped = wp.element.useMemo(
-		() => page.rows.map((row) => wrapColumns(row, size?.width, resizing === row.key)),
-		[page.rows, size, resizing],
+		() => page.rows.map((row) => wrapColumns(row, size?.width, resizing === row.key, live)),
+		[page.rows, size, resizing, live],
 	);
 	useLayoutEffect(() => {
 		// The inline preview and board share a host. Allow for the widest
-		// built-in board padding (16px) and border (1px) on both sides. If
+		// built-in board padding (14px) and border (1px) on both sides. If
 		// all columns fit, let the observer measure the grid without forcing
 		// layout of every new card. Resolve uncertain widths before paint.
-		const clearance = previewWidth.current - 34;
+		const clearance = previewWidth.current - 30;
 		previewWidth.current = 0;
 		const grid = container.current;
 		if (!grid) return;
@@ -204,7 +210,7 @@ export function Canvas(props: Props) {
 		let measured = 0;
 		if (
 			clearance <= 0 ||
-			commands.current.page.rows.some((row) => wrapColumns(row, clearance, false))
+			commands.current.page.rows.some((row) => wrapColumns(row, clearance, false, live))
 		) {
 			const style = host.getComputedStyle(grid);
 			measured = Math.floor(
@@ -233,7 +239,7 @@ export function Canvas(props: Props) {
 			observer.disconnect();
 			host.cancelAnimationFrame(frame);
 		};
-	}, [populated, previewWidth]);
+	}, [populated, previewWidth, live]);
 	if (!populated) {
 		const back = backToClassic && (
 			<Button tone="plain" icon="left" onClick={backToClassic}>
@@ -316,6 +322,7 @@ export function Canvas(props: Props) {
 					host={commands}
 					hasOtherLayouts={hasOtherLayouts}
 					supports={supports}
+					minimum={minimumColumnWidth(live)}
 					crowded={wrapped[ri]}
 					revision={sizes ? (size?.revision ?? 0) : 0}
 					description={description}
@@ -348,6 +355,7 @@ type RowProps = {
 	host: BoardCommands;
 	hasOtherLayouts: boolean;
 	supports: Supports;
+	minimum: number;
 	crowded: boolean;
 	revision: number;
 	description: string;
@@ -367,6 +375,7 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 	host,
 	hasOtherLayouts,
 	supports,
+	minimum,
 	crowded,
 	revision,
 	description,
@@ -466,7 +475,6 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 		const col = row.columns[target.column];
 		const widget = col.widgets[target.position];
 		const title = widgetTitle(widget);
-		const name = className(widget.info.class);
 		const missing = widgetUnavailable(widget);
 		const detail = missing
 			? wp.i18n.__('Widget unavailable', 'siteorigin-panels')
@@ -512,6 +520,27 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 				data-so-focus-key={widget.key}
 				data-so-menu="widget"
 			>
+				{notice?.description}
+				<button
+					type="button"
+					className="sop-card-main"
+					disabled={locked}
+					aria-describedby={notice?.id}
+					title={notice?.title(action) ?? action}
+					onClick={() => host.current.editWidget(target)}
+				>
+					<span className="sop-sr-only">
+						{locked
+							? wp.i18n.__('Read-only widget', 'siteorigin-panels')
+							: wp.i18n.__('Edit widget', 'siteorigin-panels')}
+					</span>
+					{notice?.icon}
+					<span className="sop-card-text">
+						<strong>{title}</strong>
+						{detail && <small>{detail}</small>}
+					</span>
+					{locked && <Icon name="lock" size={14} />}
+				</button>
 				{movable && (
 					<Tool
 						icon="drag"
@@ -533,27 +562,6 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 						}
 					/>
 				)}
-				{notice?.description}
-				<button
-					type="button"
-					className="sop-card-main"
-					disabled={locked}
-					aria-describedby={notice?.id}
-					title={notice?.title(action) ?? action}
-					onClick={() => host.current.editWidget(target)}
-				>
-					<span className="sop-sr-only">
-						{locked
-							? wp.i18n.__('Read-only widget', 'siteorigin-panels')
-							: wp.i18n.__('Edit widget', 'siteorigin-panels')}
-					</span>
-					{notice?.icon ?? <WidgetIcon name={name} />}
-					<span className="sop-card-text">
-						<strong>{title}</strong>
-						{detail && <small>{detail}</small>}
-					</span>
-					{locked && <Icon name="lock" size={14} />}
-				</button>
 				{supports.addWidget && !locked && (
 					<Tool
 						className="sop-duplicate"
@@ -674,31 +682,16 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 		>
 			<div className="sop-row-heading">
 				<div className="sop-row-name">
-					{supports.moveRow && (
-						<Tool
-							icon="drag"
-							className="sop-handle so-row-move"
-							label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), name)}
-							aria-keyshortcuts="ArrowUp ArrowDown"
-							title={wp.i18n.__(
-								'Drag or use the up and down arrow keys',
-								'siteorigin-panels',
-							)}
-							disabled={rowCount === 1 && !hasOtherLayouts}
-							onClick={(event) =>
-								host.current.reorder.activate(event, () => host.current.moveRow(ri))
-							}
-							onPointerDown={(event) =>
-								host.current.reorder.start(event, { kind: 'row', index: ri })
-							}
-							onKeyDownCapture={(event) => moveKey(event, move)}
-						/>
-					)}
 					{notice?.description}
 					<Button
 						disabled={!supports.editRow}
 						tone="plain"
-						className="sop-row-label"
+						className={
+							'sop-row-label' +
+							(typeof row.fields.label === 'string' && row.fields.label.trim()
+								? ''
+								: ' sop-row-label--auto')
+						}
 						aria-describedby={notice?.id}
 						title={notice?.title(name)}
 						onClick={menu}
@@ -709,21 +702,11 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 				</div>
 				<div className="sop-actions">
 					{supports.editRow && (
-						<>
-							<Tool
-								icon="edit"
-								label={sprintf(wp.i18n.__('Edit %s', 'siteorigin-panels'), name)}
-								onClick={menu}
-							/>
-							<Tool
-								icon="style"
-								label={sprintf(
-									wp.i18n.__('Styles for %s', 'siteorigin-panels'),
-									name,
-								)}
-								onClick={() => host.current.editRow(ri, true)}
-							/>
-						</>
+						<Tool
+							icon="style"
+							label={sprintf(wp.i18n.__('Styles for %s', 'siteorigin-panels'), name)}
+							onClick={() => host.current.editRow(ri, true)}
+						/>
 					)}
 					{commands.duplicate && (
 						<Tool
@@ -800,6 +783,34 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 							},
 						]}
 					/>
+					{supports.editRow && (
+						<Tool
+							className="sop-row-edit"
+							icon="edit"
+							label={sprintf(wp.i18n.__('Edit %s', 'siteorigin-panels'), name)}
+							onClick={menu}
+						/>
+					)}
+					{supports.moveRow && (
+						<Tool
+							icon="drag"
+							className="sop-handle so-row-move"
+							label={sprintf(wp.i18n.__('Move %s', 'siteorigin-panels'), name)}
+							aria-keyshortcuts="ArrowUp ArrowDown"
+							title={wp.i18n.__(
+								'Drag or use the up and down arrow keys',
+								'siteorigin-panels',
+							)}
+							disabled={rowCount === 1 && !hasOtherLayouts}
+							onClick={(event) =>
+								host.current.reorder.activate(event, () => host.current.moveRow(ri))
+							}
+							onPointerDown={(event) =>
+								host.current.reorder.start(event, { kind: 'row', index: ri })
+							}
+							onKeyDownCapture={(event) => moveKey(event, move)}
+						/>
+					)}
 				</div>
 			</div>
 			{!count ? (
@@ -820,7 +831,9 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 					style={{
 						gridTemplateColumns: crowded
 							? undefined
-							: widths.map((value) => 'minmax(122px,' + value + 'fr)').join(' 12px '),
+							: widths
+									.map((value) => `minmax(${minimum}px,${value}fr)`)
+									.join(` ${dividerWidth}px `),
 					}}
 				>
 					{row.columns.map((column, ci) => {
@@ -849,6 +862,11 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 										!current && host.current.choose(column.key)
 									}
 								>
+									<div className="sop-widget-list">
+										{column.widgets.map((_, position) =>
+											widgetCard({ ...addr, position }),
+										)}
+									</div>
 									<div className="sop-column-head">
 										{cellNotice?.description}
 										<Button
@@ -867,7 +885,9 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 													{columnName(ci)} ·{' '}
 												</span>
 											)}
-											<span>{percentage(widths[ci])}%</span>
+											<span className="sop-column-width">
+												{percentage(widths[ci])}%
+											</span>
 											{cellNotice?.icon ??
 												(supports.editRow && (
 													<Icon name="style" size={14} />
@@ -901,15 +921,15 @@ const CanvasRow = wp.element.memo(function CanvasRow({
 											/>
 										)}
 									</div>
-									<div className="sop-widget-list">
-										{column.widgets.map((_, position) =>
-											widgetCard({ ...addr, position }),
-										)}
-									</div>
 									{supports.addWidget && (
 										<Button
 											tone="subtle"
-											className="sop-add-widget"
+											className={
+												'sop-add-widget' +
+												(column.widgets.length
+													? ''
+													: ' sop-add-widget--empty')
+											}
 											icon="add"
 											onClick={() =>
 												host.current.addWidget({

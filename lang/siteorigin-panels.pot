@@ -1,4 +1,4 @@
-# Copyright (C) 2026 SiteOrigin
+# Copyright (C) 2027 SiteOrigin
 # This file is distributed under the GPL-3.0-or-later.
 msgid ""
 msgstr ""
@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T18:37:34+00:00\n"
+"POT-Creation-Date: 2027-01-01T19:27:06+00:00\n"
 "Project-Id-Version: Page Builder by SiteOrigin 3.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/siteorigin-panels\n"
 "X-Domain: siteorigin-panels\n"
@@ -1546,15 +1546,15 @@ msgstr ""
 msgid "Review settings"
 msgstr ""
 
-#: src/LiveEditor.php:46
+#: src/LiveEditor.php:100
 msgid "Open the preview again from the editor."
 msgstr ""
 
-#: src/LiveEditor.php:58
+#: src/LiveEditor.php:112
 msgid "The preview and the requested page do not match."
 msgstr ""
 
-#: src/LiveEditor.php:62
+#: src/LiveEditor.php:116
 msgid "Open the current layout in its editor to preview it."
 msgstr ""
 
@@ -1700,6 +1700,7 @@ msgid "Layout block opens in"
 msgstr ""
 
 #: src/Preferences.php:23
+#: assets/editor.js:3
 #: assets/editor.js:8
 msgid "Preview"
 msgstr ""
@@ -2052,11 +2053,11 @@ msgstr ""
 msgid "Could not preview an incomplete layout."
 msgstr ""
 
-#: src/Routes.php:173
+#: src/Routes.php:177
 msgid "Widget unavailable."
 msgstr ""
 
-#: src/Routes.php:204
+#: src/Routes.php:208
 msgid "Choose a registered widget."
 msgstr ""
 
@@ -2081,12 +2082,12 @@ msgid "Design"
 msgstr ""
 
 #: src/StyleFields.php:57
-#: assets/editor.js:8
+#: assets/editor.js:3
 msgid "Tablet"
 msgstr ""
 
 #: src/StyleFields.php:58
-#: assets/editor.js:8
+#: assets/editor.js:3
 msgid "Mobile"
 msgstr ""
 
@@ -2439,6 +2440,7 @@ msgstr ""
 
 #. translators: %d is the number of layout rows.
 #: src/Tools.php:227
+#: assets/editor.js:3
 #: assets/editor.js:8
 #, js-format,php-format
 msgid "%d row"
@@ -2448,6 +2450,7 @@ msgstr[1] ""
 
 #. translators: %d is the number of widgets.
 #: src/Tools.php:229
+#: assets/editor.js:3
 #: assets/editor.js:8
 #, js-format,php-format
 msgid "%d widget"
@@ -2524,6 +2527,7 @@ msgid "This layout is incomplete. The last saved layout has been kept."
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:8
 msgid "Layouts"
 msgstr ""
@@ -2575,11 +2579,13 @@ msgid "Cancel"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:8
 msgid "Duplicate widget"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:8
 msgid "Duplicate row"
 msgstr ""
@@ -2589,11 +2595,13 @@ msgid "Create a copy with these settings. The original stays unchanged."
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:8
 msgid "Delete widget"
 msgstr ""
 
 #: assets/editor.js:1
+#: assets/editor.js:3
 #: assets/editor.js:8
 msgid "Delete row"
 msgstr ""
@@ -2704,6 +2712,7 @@ msgid "Your latest layout edits may be missing from the saved revision. Before l
 msgstr ""
 
 #: assets/editor.js:2
+#: assets/editor.js:3
 #: assets/editor.js:8
 msgid "Edit widget"
 msgstr ""
@@ -2722,13 +2731,11 @@ msgstr ""
 
 #: assets/editor.js:3
 #: assets/editor.js:6
-#: assets/editor.js:8
 msgid "Move up"
 msgstr ""
 
 #: assets/editor.js:3
 #: assets/editor.js:6
-#: assets/editor.js:8
 msgid "Move down"
 msgstr ""
 
@@ -2914,7 +2921,6 @@ msgid "Row styles"
 msgstr ""
 
 #: assets/editor.js:3
-#: assets/editor.js:8
 msgid "Column styles"
 msgstr ""
 
@@ -3038,6 +3044,682 @@ msgid "Apply this action to the selected content?"
 msgstr ""
 
 #: assets/editor.js:3
+msgid "Hide on all devices"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Hide on desktop"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Hide on tablets"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Hide on phones"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Hide for signed-in visitors"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Hide for signed-out visitors"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "User role rules"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Schedule"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Visibility settings"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Return to classic editor"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "No rows in this template."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "One column"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Two columns"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Narrow left"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Narrow right"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Three columns"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Four columns"
+msgstr ""
+
+#. translators: %d is the number of equal-width columns in the available row layout.
+#: assets/editor.js:3
+#, js-format
+msgid "%d column"
+msgid_plural "%d columns"
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/editor.js:3
+msgid "Choose columns for your first row"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Custom row"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Use existing content"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Add widget"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Move column…"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Duplicate column"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Copy column"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Paste"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Delete column"
+msgstr ""
+
+#. translators: %s: Row or column name in the delete dialog.
+#: assets/editor.js:3
+#, js-format
+msgid "%s and all its widgets"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Widget unavailable"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "This widget is read-only."
+msgstr ""
+
+#. translators: %s: Name of the row or widget to edit.
+#: assets/editor.js:3
+#: assets/editor.js:8
+#, js-format
+msgid "Edit %s"
+msgstr ""
+
+#. translators: 1: New widget position. 2: Total widgets in this column.
+#: assets/editor.js:3
+#, js-format
+msgid "Moved widget to position %1$d of %2$d"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Read-only widget"
+msgstr ""
+
+#. translators: %s: Name of the item to move.
+#: assets/editor.js:3
+#, js-format
+msgid "Move %s"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Drag or use the up and down arrow keys"
+msgstr ""
+
+#. translators: %s: Row or widget name.
+#: assets/editor.js:3
+#, js-format
+msgid "%s actions"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Widget styles"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Move to…"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Duplicate"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Copy"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Paste below"
+msgstr ""
+
+#. translators: 1: New row position. 2: Total rows in the layout.
+#: assets/editor.js:3
+#, js-format
+msgid "Moved row to position %1$d of %2$d"
+msgstr ""
+
+#. translators: %s: Name of the item being styled.
+#: assets/editor.js:3
+#, js-format
+msgid "Styles for %s"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Move row to…"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Copy row"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Add row below…"
+msgstr ""
+
+#. translators: %s: Name of the item being styled.
+#: assets/editor.js:3
+#, js-format
+msgid "Edit %s styles"
+msgstr ""
+
+#. translators: 1: Row name. 2: Column name.
+#: assets/editor.js:3
+#, js-format
+msgid "%1$s, %2$s actions"
+msgstr ""
+
+#. translators: 1: Row name. 2: Column name.
+#: assets/editor.js:3
+#, js-format
+msgid "Add widget to %1$s, %2$s"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Resize columns"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Add columns"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "At the start"
+msgstr ""
+
+#. translators: %s: Item preceding the insertion point.
+#: assets/editor.js:3
+#, js-format
+msgid "After %s"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Position"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Destination"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "New row at the end"
+msgstr ""
+
+#. translators: %s: Name of the row losing its last column.
+#: assets/editor.js:3
+#, js-format
+msgid "%s will keep one empty column."
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Move column"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Move widget"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Move"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Layout block"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "This layout"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Keep a copy in this layout"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The original row will keep one empty column."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Use WordPress Undo to restore both layouts together."
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "The layouts could not be updated together. Check both layouts and try again."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Starter layouts"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "No matching layouts."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Filter this page"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Category"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "All categories"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Niches"
+msgstr ""
+
+#. translators: %d is the number of layouts visible on the current results page.
+#: assets/editor.js:3
+#, js-format
+msgid "%d layout on this page"
+msgid_plural "%d layouts on this page"
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/editor.js:3
+msgid "Clear filters"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The layout list could not be read."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Finding layouts…"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:6
+msgid "Previous"
+msgstr ""
+
+#. translators: 1: Current page number. 2: Total number of pages.
+#: assets/editor.js:3
+#, js-format
+msgid "Page %1$d of %2$d"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:6
+msgid "Next"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "No matching layouts found."
+msgstr ""
+
+#. translators: %s: Layout name.
+#: assets/editor.js:3
+#, js-format
+msgid "Preview %s in a new tab"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The directory preference could not be saved."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Saved and starter layouts"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Browse layouts"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Search layouts"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Browse"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Search"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Online layout searches use the selected directory."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Allow this site to contact the online layout directory for listings and search results. This preference applies to your account. You can turn it off here."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Disable online layouts"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Enable and browse"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Preview width"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Desktop"
+msgstr ""
+
+#. translators: 1: Preview width in pixels. 2: Zoom percentage.
+#: assets/editor.js:3
+#, js-format
+msgid "%1$d px · %2$d%%"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The preview is taking longer than expected. You can continue editing."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The preview returned an unexpected response."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Layout preview"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Open the WordPress preview to view embedded media."
+msgstr ""
+
+#. translators: 1: Widget number. 2: Widget label.
+#: assets/editor.js:3
+#, js-format
+msgid "Edit widget %1$d · %2$s"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Preparing preview…"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Updating preview…"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Import file"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "This change is restricted by the layout template."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Choose a JSON file up to 16 MiB."
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Export layout"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Replace layout"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Insert"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Layout source"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Library"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Clipboard"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Choose another"
+msgstr ""
+
+#. translators: %d: Number of widgets in the column.
+#: assets/editor.js:3
+#, js-format
+msgid "Column with %d widget"
+msgid_plural "Column with %d widgets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/editor.js:3
+msgid "Insertion position"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Insert before"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Insert after"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Replace"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Inserting rows keeps the current layout settings. Choose Replace to use the imported layout settings."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Replace the current layout, including all rows and widgets."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Drop a Page Builder JSON file here"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Choose file"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Use the last item copied in this editor"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Clear saved copy"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Review the Page Builder 2 clipboard"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Clipboard access is unavailable. Paste the data into the field below."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Read device clipboard"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Paste a copied row, column, widget or layout"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Review before inserting"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "History"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Close"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Restore"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Current"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Original"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The layout was empty at this point."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Keep the Block widget for live content such as the latest posts. A static HTML copy cannot update automatically."
+msgstr ""
+
+#. translators: 1: Row count with label. 2: Widget count with label.
+#: assets/editor.js:3
+#, js-format
+msgid "Review %1$s and %2$s"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Empty column"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "This page already includes a SiteOrigin Layout block. Edit it in the block editor to keep its settings and surrounding content."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The WordPress Block widget is unavailable here. Use the block editor to keep all the blocks on this page."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Review conversion options"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The recovered layout is incomplete."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Use the existing content?"
+msgstr ""
+
+#: assets/editor.js:3
+#: assets/editor.js:8
+msgid "Import layout"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Import content"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Choose how to import this page."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Keep the original HTML together"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Place all the WordPress content in a single widget."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Recover rows and widgets"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Rebuild the layout from the settings found in the HTML. Review it before saving."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "The existing WordPress content will become a single widget. Review it before saving the page."
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Checking the HTML for a layout…"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "Try again"
+msgstr ""
+
+#: assets/editor.js:3
+msgid "No complete layout was found. Keep the HTML together to preserve the page."
+msgstr ""
+
+#: assets/editor.js:3
 msgid "Undo block change"
 msgstr ""
 
@@ -3122,16 +3804,6 @@ msgstr ""
 
 #: assets/editor.js:6
 msgid "This text includes markup best edited in HTML. Your original formatting is preserved."
-msgstr ""
-
-#: assets/editor.js:6
-#: assets/editor.js:8
-msgid "Previous"
-msgstr ""
-
-#: assets/editor.js:6
-#: assets/editor.js:8
-msgid "Next"
 msgstr ""
 
 #: assets/editor.js:6
@@ -3270,50 +3942,6 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Automatically add paragraphs"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Preview width"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Desktop"
-msgstr ""
-
-#. translators: 1: Preview width in pixels. 2: Zoom percentage.
-#: assets/editor.js:8
-#, js-format
-msgid "%1$d px · %2$d%%"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The preview is taking longer than expected. You can continue editing."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The preview returned an unexpected response."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Layout preview"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Open the WordPress preview to view embedded media."
-msgstr ""
-
-#. translators: 1: Widget number. 2: Widget label.
-#: assets/editor.js:8
-#, js-format
-msgid "Edit widget %1$d · %2$s"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Preparing preview…"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Updating preview…"
 msgstr ""
 
 #. translators: 1: Selection action. 2: Search result title.
@@ -3537,10 +4165,6 @@ msgid "Recommended"
 msgstr ""
 
 #: assets/editor.js:8
-msgid "Add widget"
-msgstr ""
-
-#: assets/editor.js:8
 msgid "Search widgets"
 msgstr ""
 
@@ -3562,16 +4186,6 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Applying…"
-msgstr ""
-
-#. translators: %s: Name of the row or widget to edit.
-#: assets/editor.js:8
-#, js-format
-msgid "Edit %s"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Close"
 msgstr ""
 
 #: assets/editor.js:8
@@ -3611,10 +4225,6 @@ msgid "Label"
 msgstr ""
 
 #: assets/editor.js:8
-msgid "This widget is read-only."
-msgstr ""
-
-#: assets/editor.js:8
 msgid "Widget label"
 msgstr ""
 
@@ -3624,594 +4234,6 @@ msgstr ""
 
 #: assets/editor.js:8
 msgid "Discard widget changes?"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Hide on all devices"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Hide on desktop"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Hide on tablets"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Hide on phones"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Hide for signed-in visitors"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Hide for signed-out visitors"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "User role rules"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Schedule"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Visibility settings"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Return to classic editor"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "No rows in this template."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "One column"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Two columns"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Narrow left"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Narrow right"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Three columns"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Four columns"
-msgstr ""
-
-#. translators: %d is the number of equal-width columns in the available row layout.
-#: assets/editor.js:8
-#, js-format
-msgid "%d column"
-msgid_plural "%d columns"
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/editor.js:8
-msgid "Choose columns for your first row"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Custom row"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Use existing content"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Move column…"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Duplicate column"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Copy column"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Paste"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Delete column"
-msgstr ""
-
-#. translators: %s: Row or column name in the delete dialog.
-#: assets/editor.js:8
-#, js-format
-msgid "%s and all its widgets"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Widget unavailable"
-msgstr ""
-
-#. translators: 1: New widget position. 2: Total widgets in this column.
-#: assets/editor.js:8
-#, js-format
-msgid "Moved widget to position %1$d of %2$d"
-msgstr ""
-
-#. translators: %s: Name of the item to move.
-#: assets/editor.js:8
-#, js-format
-msgid "Move %s"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Drag or use the up and down arrow keys"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Read-only widget"
-msgstr ""
-
-#. translators: %s: Row or widget name.
-#: assets/editor.js:8
-#, js-format
-msgid "%s actions"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Widget styles"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Move to…"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Duplicate"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Copy"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Paste below"
-msgstr ""
-
-#. translators: 1: New row position. 2: Total rows in the layout.
-#: assets/editor.js:8
-#, js-format
-msgid "Moved row to position %1$d of %2$d"
-msgstr ""
-
-#. translators: %s: Name of the item being styled.
-#: assets/editor.js:8
-#, js-format
-msgid "Styles for %s"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Move row to…"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Copy row"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Add row below…"
-msgstr ""
-
-#. translators: %s: Name of the item being styled.
-#: assets/editor.js:8
-#, js-format
-msgid "Edit %s styles"
-msgstr ""
-
-#. translators: 1: Row name. 2: Column name.
-#: assets/editor.js:8
-#, js-format
-msgid "%1$s, %2$s actions"
-msgstr ""
-
-#. translators: 1: Row name. 2: Column name.
-#: assets/editor.js:8
-#, js-format
-msgid "Add widget to %1$s, %2$s"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Resize columns"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Add columns"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "At the start"
-msgstr ""
-
-#. translators: %s: Item preceding the insertion point.
-#: assets/editor.js:8
-#, js-format
-msgid "After %s"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Position"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Destination"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "New row at the end"
-msgstr ""
-
-#. translators: %s: Name of the row losing its last column.
-#: assets/editor.js:8
-#, js-format
-msgid "%s will keep one empty column."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Move column"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Move widget"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Move"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Layout block"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "This layout"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Keep a copy in this layout"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The original row will keep one empty column."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Use WordPress Undo to restore both layouts together."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The layouts could not be updated together. Check both layouts and try again."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Starter layouts"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "No matching layouts."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Filter this page"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Category"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "All categories"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Niches"
-msgstr ""
-
-#. translators: %d is the number of layouts visible on the current results page.
-#: assets/editor.js:8
-#, js-format
-msgid "%d layout on this page"
-msgid_plural "%d layouts on this page"
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/editor.js:8
-msgid "Clear filters"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The layout list could not be read."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Finding layouts…"
-msgstr ""
-
-#. translators: 1: Current page number. 2: Total number of pages.
-#: assets/editor.js:8
-#, js-format
-msgid "Page %1$d of %2$d"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "No matching layouts found."
-msgstr ""
-
-#. translators: %s: Layout name.
-#: assets/editor.js:8
-#, js-format
-msgid "Preview %s in a new tab"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The directory preference could not be saved."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Saved and starter layouts"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Browse layouts"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Search layouts"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Browse"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Search"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Online layout searches use the selected directory."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Allow this site to contact the online layout directory for listings and search results. This preference applies to your account. You can turn it off here."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Disable online layouts"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Enable and browse"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "This is not a complete Page Builder layout. Check the file or clipboard contents. Your layout is unchanged."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Import file"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "This change is restricted by the layout template."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Choose a JSON file up to 16 MiB."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Export layout"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Replace layout"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Insert"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Layout source"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Library"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Clipboard"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Choose another"
-msgstr ""
-
-#. translators: %d: Number of widgets in the column.
-#: assets/editor.js:8
-#, js-format
-msgid "Column with %d widget"
-msgid_plural "Column with %d widgets"
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/editor.js:8
-msgid "Insertion position"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Insert before"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Insert after"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Replace"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Inserting rows keeps the current layout settings. Choose Replace to use the imported layout settings."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Replace the current layout, including all rows and widgets."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Drop a Page Builder JSON file here"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Choose file"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Use the last item copied in this editor"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Clear saved copy"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Review the Page Builder 2 clipboard"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Clipboard access is unavailable. Paste the data into the field below."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Read device clipboard"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Paste a copied row, column, widget or layout"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Review before inserting"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "History"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Restore"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Current"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Original"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The layout was empty at this point."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Keep the Block widget for live content such as the latest posts. A static HTML copy cannot update automatically."
-msgstr ""
-
-#. translators: 1: Row count with label. 2: Widget count with label.
-#: assets/editor.js:8
-#, js-format
-msgid "Review %1$s and %2$s"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Empty column"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "This page already includes a SiteOrigin Layout block. Edit it in the block editor to keep its settings and surrounding content."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The WordPress Block widget is unavailable here. Use the block editor to keep all the blocks on this page."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Review conversion options"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The recovered layout is incomplete."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Use the existing content?"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Import layout"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Import content"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Choose how to import this page."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Keep the original HTML together"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Place all the WordPress content in a single widget."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Recover rows and widgets"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Rebuild the layout from the settings found in the HTML. Review it before saving."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "The existing WordPress content will become a single widget. Review it before saving the page."
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Checking the HTML for a layout…"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "Try again"
-msgstr ""
-
-#: assets/editor.js:8
-msgid "No complete layout was found. Keep the HTML together to preserve the page."
 msgstr ""
 
 #: assets/editor.js:8
@@ -4357,11 +4379,11 @@ msgid "Convert to WordPress blocks"
 msgstr ""
 
 #: assets/editor.js:8
-msgid "Layout tools"
+msgid "Live editor"
 msgstr ""
 
 #: assets/editor.js:8
-msgid "Live editor"
+msgid "Layout tools"
 msgstr ""
 
 #: assets/editor.js:8

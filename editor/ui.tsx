@@ -194,6 +194,7 @@ export function Dialog({
 			overlayClassName="sop-screen-overlay"
 			className={'sop-modal sop-modal--' + size + ' ' + classname}
 			title={title}
+			{...(type === 'builder' && { __experimentalHideHeader: true, contentLabel: title })}
 			shouldCloseOnClickOutside={false}
 			onRequestClose={(event?: unknown) => {
 				if (event === undefined && closeLatePatterns(body.current)) return;

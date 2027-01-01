@@ -2,6 +2,8 @@
 
 ## Edit and move content
 
+Choose the pencil above a row to edit it. Its drag handle moves the whole row. Hover over a widget or tab into it to reveal its own move handle and actions. Column tools appear just below the widgets. The plus button adds a widget to that column. Touch screens show the tools without hovering.
+
 In the block editor, insert **SiteOrigin Layout**. Start with a column preset, choose a layout, or import a JSON export. In a classic page, open Page Builder. When the page already has classic content, review the import before saving. The classic import reads the original source unless the visual editor has unsaved changes.
 
 With quick add enabled, the **Add SiteOrigin Layout** button appears on an empty post or page. Press **Tab** from the empty Paragraph to reach it. Press **Shift+Tab** to return or **Enter** to insert the Layout.
@@ -72,6 +74,10 @@ In Gutenberg, each widget change you apply in a Layout block gets its own WordPr
 WordPress limits the Media Library to accounts that can upload files. If you lack that permission, use the URL field in an Image, Audio or Video widget. You can still edit captions, alternative text and background fallbacks. Editing another field leaves the selected attachment in place.
 
 ## Preview, conversion and recovery
+
+Live Editor opens across the window. On a computer the controls stay beside the preview. On a phone they sit above it and the preview starts in Mobile view. Use **Toggle editing panel** to see more of the page at any time.
+
+When a block theme uses its standard content width, Live Editor applies that width to the page layout. Full-width templates, explicitly aligned Layout blocks and nested editors keep their own sizing. Use WordPress preview to check the complete theme, including the header, navigation and footer.
 
 Live Editor has Desktop, Tablet and Mobile views. **Fit preview to window** scales the selected viewport to the available space. Switch it off to inspect the page at actual size. In a Gutenberg block, the canvas controls responsive breakpoints and the theme controls the content width. A narrow column on a desktop page can still show two widgets side by side.
 

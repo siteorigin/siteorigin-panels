@@ -119,7 +119,7 @@ test(
 			);
 			for (const button of [control(modal, 'Close').last(), control(modal, 'Save changes')]) {
 				const pos = await button.boundingBox();
-				assert.ok(pos.y >= box.y + box.height - 1 && pos.y + pos.height <= 321);
+				assert.ok(pos.y >= 0 && pos.y + pos.height <= box.y + 1);
 			}
 			await retry.click();
 		}

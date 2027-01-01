@@ -562,6 +562,11 @@ function LayoutView({
 						commands={api}
 						owner={owner}
 						kind="block"
+						postLayout={() =>
+							!attributes.align &&
+							registry.select('core/block-editor').getBlockParents?.(clientId)
+								?.length === 0
+						}
 						layoutOrder={layoutOrder}
 						audience={copyAudience}
 						exportName={exportName}
