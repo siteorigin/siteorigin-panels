@@ -823,7 +823,7 @@ class SiteOrigin_Panels_Widgets_Gallery extends WP_Widget {
 		$shortcode_attr = array();
 
 		foreach ( $instance as $k => $v ) {
-			if ( empty( $v ) ) {
+			if ( empty( $v ) || ! is_scalar( $v ) ) {
 				continue;
 			}
 			$shortcode_attr[] = sanitize_key( $k ) . '="' . esc_attr( $v ) . '"';
