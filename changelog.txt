@@ -6,6 +6,7 @@
 * Content — Added reversible draft conversions, HTML recovery, revision handling and readable fallback content.
 * Front end — Rebuilt responsive rows with CSS Grid and separate styles for nested layouts.
 * Integrations — Reworked widget extensions, multilingual fields and content analysis for search plugins.
+* Integrations — Preserved links and image descriptions in historical Layout previews without fetching images during search analysis.
 * Tooling — Added a TypeScript build, WordPress PHP formatting, a WP-CLI conversion command and automated browser tests.
 
 = 2.39.0 – 30 November 2026 =

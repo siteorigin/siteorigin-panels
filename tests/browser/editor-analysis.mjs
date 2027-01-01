@@ -4,6 +4,45 @@ import { session, skip } from './session.mjs';
 import { blockName, control, draft, addText, gutenberg } from './editor-page.mjs';
 
 test(
+	'Reading old and current Layout previews for SEO preserves image metadata without fetching images',
+	{ skip, timeout: 45000 },
+	async (t) => {
+		const page = await session(t);
+		await gutenberg(page);
+		const requests = [];
+		await page.route('**/*so-analysis-photo*', (route) => {
+			requests.push(route.request().url());
+			return route.fulfill({ status: 204 });
+		});
+		const projections = await page.evaluate((name) => {
+			const html =
+				'<div class="panel-layout"><section><a href="/trail/">View the path</a>' +
+				'<img src="/so-analysis-photo.png" alt="Path to the cove"></section></div>';
+			const preview = JSON.stringify(html).replaceAll('/', '\\/');
+			return [html, preview].map((contentPreview) => {
+				const header = JSON.stringify({ contentPreview });
+				return window.SiteOriginPanels.analysis('<!-- wp:' + name + ' ' + header + ' /-->');
+			});
+		}, blockName);
+		// Let the browser dispatch any requests caused by moving the image
+		// through the main document while unwrapping the two containers.
+		await page.evaluate(
+			() =>
+				new Promise((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				),
+		);
+		assert.deepEqual(requests, []);
+		for (const html of projections) {
+			assert.match(html, /<a href="\/trail\/">View the path<\/a>/);
+			assert.match(html, /<img src="\/so-analysis-photo\.png" alt="Path to the cove">/);
+			assert.doesNotMatch(html, /panel-layout|section|\\/);
+		}
+		assert.equal(projections[0], projections[1]);
+	},
+);
+
+test(
 	'SEO analysis exposes only visitor content and keeps mixed Gutenberg blocks in document order',
 	{ skip, timeout: 150000 },
 	async (t) => {

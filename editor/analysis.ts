@@ -20,6 +20,22 @@ export function fragment(data: unknown, fallback = '', order?: unknown): Fragmen
 }
 
 const layoutName = 'siteorigin-panels/layout-block';
+// Page Builder 2 also stored the rendered HTML as a JSON string inside
+// the block attributes. Decode one layer for analysis only. Later writers
+// can supply ordinary markup or literal text, including quoted headings.
+function savedPreview(value: unknown): string {
+	if (typeof value !== 'string') return '';
+	if (/^\s*"/.test(value)) {
+		try {
+			const decoded: unknown = JSON.parse(value);
+			if (typeof decoded === 'string' && /^\s*</.test(decoded)) return decoded;
+		} catch {
+			// A leading quote can be part of the content.
+		}
+	}
+	return value;
+}
+
 function decode(
 	text: string,
 	fallback: string,
@@ -30,11 +46,7 @@ function decode(
 		const fields = JSON.parse(text || '{}');
 		return fragment(
 			fields?.panelsData,
-			fallback.trim()
-				? fallback
-				: typeof fields?.contentPreview === 'string'
-					? fields.contentPreview
-					: '',
+			fallback.trim() ? fallback : savedPreview(fields?.contentPreview),
 			typeof position === 'number'
 				? orderForRecord(orders, position, fields?.builder_id, fields?.panelsData)
 				: position,

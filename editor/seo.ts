@@ -66,7 +66,9 @@ export function forAnalysis(markup: string) {
 		const type = node.localName;
 		if (!semantic.has(type)) {
 			if (group.has(type)) node.append(' ');
-			const children = document.createDocumentFragment();
+			// Using the editor document here makes WebKit start image loads
+			// as soon as an image leaves the template, even while detached.
+			const children = node.ownerDocument.createDocumentFragment();
 			while (node.firstChild) children.append(node.firstChild);
 			node.replaceWith(children);
 			continue;

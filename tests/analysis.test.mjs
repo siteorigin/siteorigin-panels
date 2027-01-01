@@ -52,6 +52,26 @@ test('SEO analysis accepts historic content previews and ignores unrelated or un
 	assert.deepEqual(missing(malformed, new Map()), []);
 });
 
+test('Layout analysis unwraps a historical JSON preview only when the saved block has no HTML', () => {
+	const html = '<div><a href="/trail/">Sunrise</a><img src="/beach.png" alt="Cove"></div>';
+	const encoded = JSON.stringify(html).replaceAll('/', '\\/');
+	const saved = (contentPreview) => layouts(parts(block({ contentPreview })))[0].fallback;
+	assert.equal(saved(encoded), html);
+	assert.equal(saved(html), html);
+	assert.equal(saved('"A quoted heading"'), '"A quoted heading"');
+	assert.equal(saved('"Incomplete'), '"Incomplete');
+	assert.equal(saved({ html }), '');
+	assert.equal(
+		saved(JSON.stringify('<p>[toggle_visibility]Private[/toggle_visibility]</p>')),
+		'',
+	);
+	const latest = '<p>Newer copy</p>';
+	assert.equal(
+		layouts(parts(start({ contentPreview: encoded }) + latest + close))[0].fallback,
+		latest,
+	);
+});
+
 test('SEO rendering batches unique layouts and caches even an intentionally empty response', () => {
 	const items = Array.from({ length: 44 }, (_, i) => fragment(page('Page ' + i)));
 	const cache = new Map([[items[0].key, '']]);
