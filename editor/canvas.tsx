@@ -75,7 +75,7 @@ function indicator(id: string, ...sources: unknown[]) {
 }
 
 type Props = {
-	live: boolean;
+	compactColumns: boolean;
 	container: React.MutableRefObject<HTMLDivElement | null>;
 	previewWidth: React.MutableRefObject<number>;
 	supports: Supports;
@@ -142,16 +142,21 @@ function useRowSizes(enabled: boolean) {
 }
 
 const dividerWidth = 12;
-function minimumColumnWidth(live: boolean) {
-	return live ? 96 : 122;
+function minimumColumnWidth(compactColumns: boolean) {
+	return compactColumns ? 96 : 122;
 }
 // Keep dividers mounted while dragging. Check individual column widths
 // again after the new proportions settle.
-function wrapColumns(source: Row, width: number | undefined, resizing: boolean, live: boolean) {
+function wrapColumns(
+	source: Row,
+	width: number | undefined,
+	resizing: boolean,
+	compactColumns: boolean,
+) {
 	const count = source.columns.length;
 	if (count < 2 || width === undefined) return false;
-	if (!live && width < 430) return true;
-	const minimum = minimumColumnWidth(live);
+	if (!compactColumns && width < 430) return true;
+	const minimum = minimumColumnWidth(compactColumns);
 	const available = width - dividerWidth * (count - 1);
 	return (
 		available < minimum * count ||
@@ -188,14 +193,17 @@ export function Canvas(props: Props) {
 	const [resizing, keepDivider] = useState('');
 	const sizes = useRowSizes(page.rows.length >= 12);
 	const populated = page.rows.length > 0;
-	// The Live Editor has a dedicated narrow panel. Keep its two- and
-	// three-column rows proportional whenever the compact controls fit.
-	const { live } = props;
+	// In the Classic editor and Live Editor the compact controls leave
+	// enough space to keep common rows proportional, even on a phone.
+	const { compactColumns } = props;
 	// Measuring a freshly mounted canvas should only render rows again if
 	// their columns need to wrap. Later resizes can also change card heights.
 	const wrapped = wp.element.useMemo(
-		() => page.rows.map((row) => wrapColumns(row, size?.width, resizing === row.key, live)),
-		[page.rows, size, resizing, live],
+		() =>
+			page.rows.map((row) =>
+				wrapColumns(row, size?.width, resizing === row.key, compactColumns),
+			),
+		[page.rows, size, resizing, compactColumns],
 	);
 	useLayoutEffect(() => {
 		// The inline preview and board share a host. Allow for the widest
@@ -210,7 +218,9 @@ export function Canvas(props: Props) {
 		let measured = 0;
 		if (
 			clearance <= 0 ||
-			commands.current.page.rows.some((row) => wrapColumns(row, clearance, false, live))
+			commands.current.page.rows.some((row) =>
+				wrapColumns(row, clearance, false, compactColumns),
+			)
 		) {
 			const style = host.getComputedStyle(grid);
 			measured = Math.floor(
@@ -239,7 +249,7 @@ export function Canvas(props: Props) {
 			observer.disconnect();
 			host.cancelAnimationFrame(frame);
 		};
-	}, [populated, previewWidth, live]);
+	}, [populated, previewWidth, compactColumns]);
 	if (!populated) {
 		const back = backToClassic && (
 			<Button tone="plain" icon="left" onClick={backToClassic}>
@@ -322,7 +332,7 @@ export function Canvas(props: Props) {
 					host={commands}
 					hasOtherLayouts={hasOtherLayouts}
 					supports={supports}
-					minimum={minimumColumnWidth(live)}
+					minimum={minimumColumnWidth(compactColumns)}
 					crowded={wrapped[ri]}
 					revision={sizes ? (size?.revision ?? 0) : 0}
 					description={description}

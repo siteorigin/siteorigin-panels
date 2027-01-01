@@ -109,6 +109,9 @@ test(
 		await page.evaluate((data) => window.soPanelsBuilderView.setData(data), sample());
 		await board.locator('.sop-card').nth(6).waitFor();
 		const before = await layout(page);
+		const inline = await geometry(board);
+		assert.equal(inline.lines, 4, 'Keep all four rows together at phone width');
+		assert.equal(inline.clipped, false);
 		await control(board, 'Live editor').tap();
 		const modal = dialog(page);
 		const pane = modal.locator('.sop-live-editor');
@@ -132,6 +135,10 @@ test(
 		assert.ok(region.height >= 280);
 		await control(modal, 'Close').tap();
 		await board.locator('.sop-card').nth(6).waitFor();
+		await board.locator('.sop-columns--wrapped').first().waitFor();
+		const narrow = await geometry(board);
+		assert.ok(narrow.lines > inline.lines);
+		assert.equal(narrow.clipped, false);
 		assert.deepEqual(await layout(page), before);
 	},
 );

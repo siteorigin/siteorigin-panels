@@ -1260,7 +1260,7 @@ function Editor({
 	}
 	const canvas = (
 		<Canvas
-			live={live}
+			compactColumns={live || kind === 'classic'}
 			previewWidth={previewWidth}
 			hasOtherLayouts={!!otherLayouts}
 			siblings={

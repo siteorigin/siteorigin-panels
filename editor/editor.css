@@ -1825,10 +1825,10 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	}
 }
 @container sop-board (max-width:460px) {
-	.sop .sop-board .sop-columns {
+	.sop-builder:not(.sop-host--classic) > .sop-board .sop-columns {
 		grid-template-columns: minmax(0, 1fr) !important;
 	}
-	.sop .sop-board .sop-columns .sop-divider {
+	.sop-builder:not(.sop-host--classic) > .sop-board .sop-columns .sop-divider {
 		display: none;
 	}
 	.sop .sop-empty {
