@@ -2028,6 +2028,9 @@ class SiteOrigin_Panels_Admin {
 
 		$builder_id = 'gbp' . uniqid();
 		$panels_data['widgets'] = SiteOrigin_Panels_Admin::single()->process_raw_widgets( $panels_data['widgets'], false, true, true );
+		if ( ! current_user_can( 'unfiltered_html' ) ) {
+			$panels_data['widgets'] = self::kses_deep( $panels_data['widgets'] );
+		}
 		$panels_data = SiteOrigin_Panels_Styles_Admin::single()->sanitize_all( $panels_data );
 		$sowb_active = class_exists( 'SiteOrigin_Widgets_Bundle' );
 
