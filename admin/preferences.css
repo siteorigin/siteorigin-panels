@@ -20,6 +20,18 @@
 .so-pref-heading .wp-heading-inline {
 	font-weight: 600;
 }
+.so-preferences[data-so-preferences] .so-pref-heading .wp-heading-inline {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+.so-preferences[data-so-preferences] .so-pref-heading .wp-heading-inline::before {
+	content: '';
+	flex: 0 0 32px;
+	height: 34px;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='%2350575e'%3E%3Cpath opacity='.2' d='M0 25 16 16 32 25 16 34Z'/%3E%3Cpath opacity='.32' d='M0 17 16 8 32 17 16 26Z'/%3E%3Cpath opacity='.42' d='M0 9 16 0 32 9 16 18Z'/%3E%3C/g%3E%3C/svg%3E")
+		center / contain no-repeat;
+}
 .so-pref-heading input[type='search'] {
 	min-width: 15rem;
 	padding: 0.15rem 0.7rem;
