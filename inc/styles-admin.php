@@ -521,7 +521,7 @@ class SiteOrigin_Panels_Styles_Admin {
 
 	public function panels_data_migrations( $panels_data ) {
 		// Full Width Stretch Migrations.
-		if ( empty( $panels_data['grids'] ) ) {
+		if ( empty( $panels_data['grids'] ) || ! is_array( $panels_data['grids'] ) ) {
 			return $panels_data;
 		}
 
@@ -683,7 +683,7 @@ class SiteOrigin_Panels_Styles_Admin {
 			}
 		}
 
-		if ( ! empty( $panels_data['grids'] ) ) {
+		if ( ! empty( $panels_data['grids'] ) && is_array( $panels_data['grids'] ) ) {
 			// The rows
 			for ( $i = 0; $i < count( $panels_data['grids'] ); $i ++ ) {
 				if ( ! is_array( $panels_data['grids'][ $i ] ) ) {
