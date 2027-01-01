@@ -420,6 +420,11 @@ body.post-new-php.modal-open #poststuff:has([data-so-post]) {
 	border-bottom: 1px solid var(--sop-border);
 	background: white;
 }
+/* WordPress 5.9 always renders the modal header. Live Editor has its own
+ * Close button and names the dialog with contentLabel on every version. */
+.sop-modal--fullscreen > .components-modal__content > .components-modal__header {
+	display: none;
+}
 .sop-modal .components-modal__header .components-button {
 	inset-inline: auto;
 }

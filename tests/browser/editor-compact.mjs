@@ -82,6 +82,10 @@ for (const mode of ['Classic', 'Gutenberg']) {
 			const modal = dialog(page);
 			const live = modal.locator('.sop-live-editor');
 			await live.locator('.sop-card').nth(6).waitFor();
+			assert.equal(
+				await page.getByRole('dialog', { name: 'Live editor', exact: true }).count(),
+				1,
+			);
 			await modal.frameLocator('iframe.sop-frame').locator('[data-so-edit="6"]').waitFor();
 			const sidebar = await geometry(live);
 			assert.equal(sidebar.lines, 4);
@@ -89,6 +93,7 @@ for (const mode of ['Classic', 'Gutenberg']) {
 			assert.ok(sidebar.tools <= 44 && sidebar.rows.every((h) => h <= 114));
 			const preview = modal.locator('.sop-live-preview');
 			const bounds = await preview.boundingBox();
+			assert.equal(bounds.y, 0, 'A second WordPress header must not push down the preview');
 			assert.ok(bounds.width >= 1079 && bounds.height >= 989, JSON.stringify(bounds));
 			await control(modal, 'Toggle editing panel').click();
 			await live.waitFor({ state: 'detached' });

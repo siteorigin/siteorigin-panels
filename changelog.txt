@@ -3,6 +3,7 @@
 = 3.0.0 – Development build =
 * Editor — Introduced a WordPress React editor for classic layouts and SiteOrigin Layout blocks, with nested editing, keyboard controls and preview.
 * Editor — Restored compact rows and a full-window Live Editor with a narrow editing panel and theme-aware preview width.
+* Editor — Removed the extra Live Editor title bar on older WordPress versions.
 * Content — Added reversible draft conversions, HTML recovery, revision handling and readable fallback content.
 * Front end — Rebuilt responsive rows with CSS Grid and separate styles for nested layouts.
 * Integrations — Reworked widget extensions, multilingual fields and content analysis for search plugins.
